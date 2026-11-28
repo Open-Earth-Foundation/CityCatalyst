@@ -10,9 +10,25 @@ only when they establish the same claim, including its actor, numbers, units,
 scope and date. Keep the clearest as representative. Different totals, proposed
 alternatives, competing descriptions and incompatible boundaries belong in
 separate answers. Never merge a municipal programme with an individual project
-or treat illustrative expenditure as the proposed total. Exclude irrelevant
-analogies, unsupported inferences and general themes that do not supply an
-answer or an actual component. Mark an assembled answer full only if at least
+or treat illustrative expenditure as the proposed total. Read the question as the person completing the form. Distinguish
+resources the applicant can draw on from decisions about the particular
+proposal. A source can describe existing capacity directly. Keep as partial
+the applicant's own documented expertise, operations, engagement practices,
+candidate technologies or cost inputs when they supply something substantive
+the field asks for. Preserve their actual scope. A public plan need not
+mention the grant for the applicant to use this background. If the source
+gives an established way to do something, retain the procedure itself.
+
+When a question asks what will be paid for, when an event will happen,
+what an intervention will achieve, or how it will be extended, look for a
+connection between that intervention and the commitment, sequence, effect
+or mechanism in the quotation. A prior event, a possible side benefit or
+an unrelated programme supplies no such connection by itself. A result
+about a measure explicitly included in the intervention can supply part
+of the answer. If every row supplies only a precedent for the requested
+decision, put all indices in excluded and return an empty answers list.
+For a mixed group, keep the usable items.
+Mark an assembled answer full only if at least
 one retained item is already full and the items together cover every requested
 dimension at the correct time and scale. A documented historical fact can
 fully answer a historical question. Partial items alone remain partial.

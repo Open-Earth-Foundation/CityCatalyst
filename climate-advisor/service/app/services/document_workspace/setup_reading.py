@@ -1,4 +1,4 @@
-"""Read each partition once for all configured points and verify every returned quote."""
+"""Read groups of application fields against a shared, page-addressable source."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from hashlib import sha256
 
 from app.models.cnb.concept_note_application_context import ApplicationContextTemplate
@@ -18,21 +18,20 @@ from app.models.db.document_workspace import (
     DocumentSetupSnapshot,
 )
 from app.services.cnb.source_analysis import (
+    SourceSegment,
     SourceUnit,
     partition_source_pages,
     prompt_token_count,
     render_partition,
     run_agent,
-    segment_source_anchor,
     source_unit_anchor,
 )
 from app.services.document_workspace.evidence_review import (
     QuotedFinding,
     SourceFindings,
-    citation_context,
     citation_order,
+    group_findings,
     locate_quote,
-    review_findings,
 )
 from app.services.document_workspace.field_search import search_field_findings
 from app.services.document_workspace.narrative_synthesis import synthesize_narratives
@@ -134,9 +133,12 @@ async def read_setup_source(
 
     # Partition with the same full-form framing for ordinary forms. Very large
     # forms still fit because each real primary request carries only one group.
-    def token_count(text):
+    def token_count(text: str, instructions: str = prompt) -> int:
         return prompt_token_count(
-            prompt, text, model=model.name, fallback_encoding=budget.tokenizer_encoding
+            instructions,
+            text,
+            model=model.name,
+            fallback_encoding=budget.tokenizer_encoding,
         )
 
     partition_budget = point_partition_tokens(settings)
@@ -159,27 +161,48 @@ async def read_setup_source(
         question=framing,
         source_label=source.source.source_label,
     )
-    original_units = {source_unit_anchor(unit): unit.text for unit in source.units}
     semaphore = asyncio.Semaphore(budget.cnb_sources.max_concurrency)
 
-    async def read(partition, targets):
-        permitted = {point["key"] for point in targets}
+    def source_prefix(partition: Sequence[SourceSegment]) -> str:
+        """Serialize the immutable source before the varying question in one JSON object."""
         payload = json.loads(
-            render_partition(
-                partition,
-                question=requirements_question(targets),
-                source_label=source.source.source_label,
-            )
+            render_partition(partition, source_label=source.source.source_label)
         )
         for index, section in enumerate(payload["sections"]):
             section["index"] = index
+        return json.dumps(payload, ensure_ascii=False)[:-1] + ", "
+
+    def reader_input(prefix: str, targets: list[dict]) -> str:
+        """Render the exact source and question used in the model request."""
+        question_json = json.dumps(requirements_question(targets), ensure_ascii=False)
+        return prefix + '"question": ' + question_json + "}"
+
+    def whole_document_prompt(prefix: str) -> str:
+        """Select the whole-document instructions only if every indexed request fits."""
+        whole = settings.llm.prompts.get_prompt("document_setup_whole_reading")
+        for group in groups:
+            if token_count(reader_input(prefix, group), whole) > partition_budget:
+                return prompt
+        return whole
+
+    async def read(
+        partition: Sequence[SourceSegment],
+        targets: list[dict],
+        prefix: str,
+        *,
+        instructions: str,
+        reuse: bool = False,
+    ) -> list[QuotedFinding]:
+        """Extract and locally validate the fields requested in this group."""
+        permitted = {point["key"] for point in targets}
         async with semaphore:
             output = await run_agent(
                 name="Document setup source reader",
-                prompt=prompt,
+                prompt=instructions,
                 model_config=model,
                 output_type=SourceFindings,
-                input_text=json.dumps(payload, ensure_ascii=False),
+                input_text=reader_input(prefix, targets),
+                cache_prefix_length=len(prefix) if reuse else 0,
                 client=client,
                 runner=runner,
             )
@@ -209,7 +232,6 @@ async def read_setup_source(
                 r"(?:^|/)page-([1-9][0-9]*)(?=/|$)", segment.anchor or ""
             )
             page = segment.page or (int(heading_pages[-1]) if heading_pages else None)
-            original = original_units[segment_source_anchor(segment)]
             verified.append(
                 QuotedFinding(
                     item.key,
@@ -221,10 +243,28 @@ async def read_setup_source(
                         "page_number": page,
                         "source_anchor": segment.anchor,
                     },
-                    citation_context(original, segment.text, quote),
                 )
             )
         return verified
+
+    async def read_partition(partition: Sequence[SourceSegment]) -> list[QuotedFinding]:
+        """Finish the first real question before later groups reuse its source."""
+        prefix = source_prefix(partition)
+        instructions = prompt
+        if len(partitions) == 1:
+            instructions = await asyncio.to_thread(whole_document_prompt, prefix)
+        findings = []
+        for group in groups:
+            findings.extend(
+                await read(
+                    partition,
+                    group,
+                    prefix,
+                    instructions=instructions,
+                    reuse=len(groups) > 1,
+                )
+            )
+        return findings
 
     async def focused_reads():
         if len(partitions) < 2:
@@ -259,7 +299,11 @@ async def read_setup_source(
         batches = await asyncio.to_thread(targeted_passages, partitions, points, plan)
         async with asyncio.TaskGroup() as tasks:
             reads = [
-                tasks.create_task(read(segments, targets))
+                tasks.create_task(
+                    read(
+                        segments, targets, source_prefix(segments), instructions=prompt
+                    )
+                )
                 for targets, segments in batches
             ]
         return [item for job in reads for item in job.result()]
@@ -277,16 +321,11 @@ async def read_setup_source(
     # source table or a late chapter cannot crowd out earlier form fields.
     async with asyncio.TaskGroup() as tasks:
         targeted = tasks.create_task(optional_focused_reads())
-        reads = [
-            tasks.create_task(read(partition, group))
-            for partition in partitions
-            for group in groups
-        ]
+        reads = [tasks.create_task(read_partition(partition)) for partition in partitions]
         reads.append(targeted)
     findings = [item for job in reads for item in job.result()]
     if len(partitions) > 1 and budget.cnb_sources.independent_field_search_enabled:
-        # A primary reader has not independently established completeness yet.
-        # Search every field before the single source-grounded support decision.
+        # Independent retrieval can contribute additional literal source locations.
         try:
             findings.extend(
                 await search_field_findings(
@@ -304,20 +343,8 @@ async def read_setup_source(
             logger.warning(
                 "Additional field search unavailable (%s)", type(exc).__name__
             )
-    reviewed = await review_findings(
-        findings,
-        [[requirement_fields(p) for p in group] for group in groups],
-        scope=scope or {},
-        source_label=source.source.source_label,
-        prompt=settings.llm.prompts.get_prompt("document_evidence_review"),
-        model=model,
-        semaphore=semaphore,
-        client=client,
-        runner=runner,
-        invoke=run_agent,
-    )
     assembled = await synthesize_narratives(
-        reviewed,
+        group_findings(findings),
         [requirement_fields(p) for p in points],
         scope=scope or {},
         source_label=source.source.source_label,
@@ -359,7 +386,7 @@ def enrich_source_findings(
 
 
 def enrich_findings(findings, original_units):
-    """Only the finished proposals gain presentation context; review inputs stay stable."""
+    """Attach presentation context to the finished proposals at their exact locations."""
     enrich = citation_enricher(original_units)
     return {
         key: {answer: enrich(citations) for answer, citations in answers.items()}

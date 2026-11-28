@@ -8,7 +8,6 @@ from app.services.cnb.source_analysis import prompt_token_count, run_agent
 from app.services.document_workspace.evidence_review import (
     QuotedFinding,
     SourceFindings,
-    citation_context,
     locate_quote,
 )
 from app.services.document_workspace.passage_index import (
@@ -92,7 +91,6 @@ def verified_rows(output, windows, point, label):
                 item.support,
                 value,
                 citation,
-                citation_context(window.original, window.text, quote),
             )
         )
     return rows
@@ -110,7 +108,7 @@ async def search_field_findings(
     semaphore=None,
     max_tokens=FIELD_SEARCH_TOKENS,
 ):
-    """Find additional unreviewed QuotedFinding objects with at most 1+N calls."""
+    """Find additional source-grounded findings with at most 1+N calls."""
     active = [public(p) for p in points]
     if not active or not source.units:
         return []

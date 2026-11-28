@@ -1,11 +1,15 @@
 """Prove that partial evidence retains its original words, page and disposition."""
 
+import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
+import pytest
+from agents import Runner
 from app.config.settings import get_settings
 from app.services.cnb.source_analysis import SourceBlock, SourceSegment
-from app.services.document_workspace.evidence_review import ReviewedEvidence
 from app.services.document_workspace.setup_reading import (
     SourceFindings,
     read_setup_source,
@@ -14,6 +18,105 @@ from app.services.document_workspace.targeted_search import (
     SourceSearchPlan,
     targeted_passages,
 )
+from openai import AsyncOpenAI
+
+
+@pytest.mark.parametrize(
+    ("base_url", "model", "explicit", "field_count"),
+    [
+        ("https://openrouter.ai/api/v1", "openai/gpt-6.2-sol", True, 17),
+        ("https://openrouter.ai/api/v1", "openai/gpt-6.2-sol", True, 1),
+        ("https://api.openai.com/v1", "gpt-6.2-sol", True, 17),
+        ("https://openrouter.ai/api/v1", "other/model", False, 17),
+    ],
+)
+async def test_registered_reader_reuses_source_before_each_independent_question(
+    base_url, model, explicit, field_count
+):
+    settings = get_settings().model_copy(deep=True)
+    settings.llm.models.cnb_point_reader.name = model
+    points = [{"key": f"point_{i}", "answer_type": "text"} for i in range(field_count)]
+    source = SimpleNamespace(
+        source=SimpleNamespace(source_label="Register"),
+        units=[
+            SourceBlock(anchor="section", text='Town "Łódź" appears in the register.')
+        ],
+    )
+    received = []
+    pending = False
+
+    async def reply(request):
+        nonlocal pending
+        assert not pending, (
+            "The next question arrived before the previous one completed"
+        )
+        pending = True
+        await asyncio.sleep(0)
+        body = json.loads(request.content)
+        assert request.url.path.endswith("/responses")
+        assert body["model"] == model and body["store"] is False
+        (message,) = body["input"]
+        assert message["role"] == "user"
+        if explicit:
+            assert body["prompt_cache_options"] == {"mode": "explicit"}
+        else:
+            assert "prompt_cache_options" not in body
+        if explicit and field_count > 8:
+            prefix, question = message["content"]
+            assert prefix["prompt_cache_breakpoint"] == {"mode": "explicit"}
+            assert "prompt_cache_breakpoint" not in question
+            assert "requirements" not in prefix["text"]
+            payload = json.loads(prefix["text"] + question["text"])
+            cache = (prefix["text"], body["prompt_cache_key"])
+        else:
+            assert "prompt_cache_key" not in body
+            payload = json.loads(message["content"])
+            cache = None
+        assert payload["sections"][0]["index"] == 0
+        assert payload["sections"][0]["text"] == source.units[0].text
+        received.append(
+            (cache, [r["key"] for r in json.loads(payload["question"])["requirements"]])
+        )
+        pending = False
+        return httpx.Response(
+            200,
+            json={
+                "id": "resp_test",
+                "object": "response",
+                "created_at": 1,
+                "status": "completed",
+                "model": model,
+                "output": [
+                    {
+                        "id": "msg_test",
+                        "type": "message",
+                        "role": "assistant",
+                        "status": "completed",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": '{"findings":[]}',
+                                "annotations": [],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    async with AsyncOpenAI(
+        api_key="local-test",
+        base_url=base_url,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(reply)),
+        max_retries=0,
+    ) as client:
+        result = await read_setup_source(
+            points, source, settings=settings, client=client, runner=Runner
+        )
+    assert result == {}
+    assert len(received) == (field_count + 7) // 8
+    assert len({cache for cache, _ in received}) == 1
+    assert [k for _, group in received for k in group] == [p["key"] for p in points]
 
 
 async def test_verified_native_markdown_keeps_the_physical_page_and_excludes_invented_quotes(
@@ -55,10 +158,7 @@ async def test_verified_native_markdown_keeps_the_physical_page_and_excludes_inv
             },
         ]
     )
-    reviewed = ReviewedEvidence(
-        selections=[{"key": "people", "direct": [], "components": [0]}]
-    )
-    run = AsyncMock(side_effect=[results, reviewed])
+    run = AsyncMock(side_effect=[results])
     monkeypatch.setattr("app.services.document_workspace.setup_reading.run_agent", run)
     source = SimpleNamespace(
         source=SimpleNamespace(source_label="Development plan"),
@@ -111,10 +211,7 @@ async def test_normal_reader_keeps_profile_metadata_for_complete_local_name_repe
             }
         ]
     )
-    reviewed = ReviewedEvidence(
-        selections=[{"key": "authority", "direct": [0], "components": []}]
-    )
-    invoke = AsyncMock(side_effect=[results, reviewed])
+    invoke = AsyncMock(side_effect=[results])
     monkeypatch.setattr(
         "app.services.document_workspace.setup_reading.run_agent", invoke
     )
@@ -151,7 +248,7 @@ async def test_normal_reader_keeps_profile_metadata_for_complete_local_name_repe
     assert [c["page_number"] for c in citations] == [4, 6]
     assert not citations[0].get("repeated_from_anchor")
     assert citations[1]["repeated_from_anchor"] == "page-1/page-4/block-a"
-    assert invoke.await_count == 2
+    invoke.assert_awaited_once()
 
 
 def test_bilingual_terms_retrieve_the_original_table_from_a_long_polish_source():

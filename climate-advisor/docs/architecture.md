@@ -397,7 +397,14 @@ Explicit semantic keys share values across declared chapters; fallback keys are
 template/chapter scoped. Candidates retain verified quotes and immutable source
 identities and require human confirmation. Conflicting new evidence preserves an
 accepted value while reopening the confirmation work. Structured extraction uses
-the configured source reader and restores evidence positions in code.
+the configured source reader and restores evidence positions in code. Each
+partition is read against successive groups of form requirements. On supported
+OpenAI models, the first group writes a reusable document prefix and later
+groups can read it from the provider cache. Different partitions can be read
+concurrently. A whole-document prompt is selected only for a single partition
+whose full indexed payload fits every question group's budget. Multi-partition
+and focused reads share the passage prompt. Local quote, attribution and type checks feed the reader's
+support and citations directly to candidate grouping and narrative assembly.
 Candidate values use an explicit string/integer/number model schema, matching
 the supported point types and the provider's strict structured-output contract.
 The scoped Clima UI guide describes the same five tabs and distinguishes point

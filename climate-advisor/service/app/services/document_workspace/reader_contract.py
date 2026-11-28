@@ -8,9 +8,7 @@ from app.services.document_workspace.semantic_passages import (
 )
 
 REQUIREMENTS_PER_READ = 8
-REVIEW_CONTEXT_CHARS = 2400
-REVIEW_BATCH_CHARS = 28000
-POINT_READER_VERSION = 6
+POINT_READER_VERSION = 8
 FIELD_SEARCH_TOKENS = 8000
 SEARCH_PLAN_INPUT_TOKENS = 8000
 SEARCH_PLAN_TOTAL_TOKENS = 16000
@@ -52,16 +50,14 @@ def point_reader_contract(settings):
             name: settings.llm.prompts.get_prompt(name)
             for name in (
                 "document_setup_reading",
+                "document_setup_whole_reading",
                 "document_setup_search",
-                "document_evidence_review",
                 "document_narrative_synthesis",
             )
         },
         "partition_tokens": point_partition_tokens(settings),
         "tokenizer": budget.tokenizer_encoding,
         "group_size": REQUIREMENTS_PER_READ,
-        "review_context_chars": REVIEW_CONTEXT_CHARS,
-        "review_batch_chars": REVIEW_BATCH_CHARS,
         "narrative_input_chars": NARRATIVE_INPUT_CHARS,
         "narrative_section_items": NARRATIVE_SECTION_ITEMS,
     }

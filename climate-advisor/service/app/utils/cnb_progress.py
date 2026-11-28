@@ -8,9 +8,8 @@ from types import SimpleNamespace
 from typing import Any, Literal
 from uuid import uuid4
 
-from agents import Agent, RunConfig, RunResultStreaming
+from agents import Agent, RunConfig, RunResultStreaming, TResponseInputItem
 from anyio import CancelScope
-
 from app.utils.sse import format_sse
 
 _sink: ContextVar[Callable[[bytes], Awaitable[None]] | None] = ContextVar(
@@ -152,7 +151,7 @@ def _summary_done(item_id: str, index: int, text: str | None) -> SimpleNamespace
 async def run_with_cnb_reasoning(
     runner: Any,
     agent: Agent,
-    payload: str,
+    payload: str | list[TResponseInputItem],
     *,
     run_config: RunConfig,
     stage: Literal["planning", "reviewing", "reading"],

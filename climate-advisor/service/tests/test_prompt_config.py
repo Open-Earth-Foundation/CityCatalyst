@@ -42,6 +42,8 @@ def test_configured_prompt_files_use_required_schema_blocks() -> None:
         "cnb_chat_suggestions": prompts.cnb_chat_suggestions,
         "document_point_extraction": prompts.document_point_extraction,
         "document_point_question": prompts.document_point_question,
+        "document_setup_reading": prompts.document_setup_reading,
+        "document_setup_whole_reading": prompts.document_setup_whole_reading,
         "core": prompts.core,
         "chat": prompts.chat,
         "stationary_energy_review": prompts.stationary_energy_review,

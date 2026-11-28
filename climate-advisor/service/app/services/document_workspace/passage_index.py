@@ -44,7 +44,6 @@ def slices(text, target=1900):
 @dataclass(frozen=True)
 class Window:
     text: str
-    original: str
     page: int | None
     anchor: str | None
     zone: object
@@ -89,7 +88,7 @@ class SourceIndex:
                     re.search(r"\S\s*\|\s*\S|\S[ \t]{2,}\S", text)
                     and re.search(r"\d", text)
                 )
-                self.windows.append(Window(text, unit.text, page, anchor, zone, table))
+                self.windows.append(Window(text, page, anchor, zone, table))
                 if page:
                     self.by_page[page].append(index)
                 tokens = words(text)

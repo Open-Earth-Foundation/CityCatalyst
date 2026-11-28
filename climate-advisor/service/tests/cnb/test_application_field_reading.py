@@ -9,7 +9,6 @@ from app.config.settings import get_settings
 from app.services.cnb.source_analysis import SourceBlock, SourcePage
 from app.services.document_workspace import field_search, setup_reading
 from app.services.document_workspace.evidence_review import (
-    ReviewedEvidence,
     SourceFindings,
 )
 from app.services.document_workspace.field_search import FilePlan, search_field_findings
@@ -17,10 +16,104 @@ from app.services.document_workspace.reader_contract import point_reader_contrac
 from app.services.document_workspace.targeted_search import SourceSearchPlan
 
 
+async def test_whole_document_prompt_requires_all_actual_indexed_groups_to_fit(monkeypatch):
+    settings = get_settings().model_copy(deep=True)
+    source = source_file(SourcePage(1, "Recorded municipal decisions. " * 25))
+    points = [{"key": f"p{i}", "answer_type": "text"} for i in range(9)]
+    points[-1]["description"] = ('Count all "municipal" records. ' * 50).strip()
+    whole = settings.llm.prompts.get_prompt("document_setup_whole_reading")
+    broad = settings.llm.prompts.get_prompt("document_setup_reading")
+    assert whole != broad
+    calls = []
+
+    async def capture(**call):
+        assert call["output_type"] is SourceFindings
+        calls.append(call)
+        return SourceFindings(findings=[])
+
+    monkeypatch.setattr(setup_reading, "run_agent", capture)
+
+    async def read_at(limit):
+        calls.clear()
+        monkeypatch.setattr(setup_reading, "point_partition_tokens", lambda _: limit)
+        assert (
+            await setup_reading.read_setup_source(
+                points, source, settings=settings, client=None, runner=None
+            )
+            == {}
+        )
+        assert len(calls) == 2
+        return [call["prompt"] for call in calls]
+
+    # The last group sets the real upper bound, including quote escaping and section indices.
+    assert await read_at(38_000) == [whole, whole]
+    counts = [
+        setup_reading.prompt_token_count(
+            whole,
+            call["input_text"],
+            model=settings.llm.models.cnb_point_reader.name,
+            fallback_encoding=settings.llm.generation.prompt_budget.tokenizer_encoding,
+        )
+        for call in calls
+    ]
+    assert counts[0] < counts[1]
+    assert await read_at(counts[1]) == [whole, whole]
+    assert await read_at(counts[1] - 1) == [broad, broad]
+
+
+async def test_multi_partition_and_focused_reads_use_the_passage_prompt(monkeypatch):
+    settings = get_settings().model_copy(deep=True)
+    source = source_file(
+        *[SourcePage(i, "Council water strategy. " * 65) for i in range(1, 8)]
+    )
+    points = [{"key": f"p{i}", "answer_type": "text"} for i in range(9)]
+    broad = settings.llm.prompts.get_prompt("document_setup_reading")
+    monkeypatch.setattr(setup_reading, "point_partition_tokens", lambda _: 1800)
+    monkeypatch.setattr(
+        setup_reading,
+        "targeted_passages",
+        lambda partitions, points, plan: [(points[:1], partitions[0][:1])],
+    )
+    calls = []
+
+    async def capture(**call):
+        if call["output_type"] is SourceSearchPlan:
+            return SourceSearchPlan(queries=[])
+        assert call["output_type"] is SourceFindings and call["prompt"] == broad
+        calls.append(call)
+        return SourceFindings(findings=[])
+
+    monkeypatch.setattr(setup_reading, "run_agent", capture)
+    assert (
+        await setup_reading.read_setup_source(
+            points, source, settings=settings, client=None, runner=None
+        )
+        == {}
+    )
+    assert sum(call["cache_prefix_length"] > 0 for call in calls) >= 4
+    assert sum(call["cache_prefix_length"] == 0 for call in calls) == 1
+
+
 def source_file(*units):
     return SimpleNamespace(
         source=SimpleNamespace(source_label="Council record"), units=units
     )
+
+
+@pytest.mark.parametrize(
+    "changed", ["document_setup_reading", "document_setup_whole_reading"]
+)
+def test_either_reader_prompt_invalidates_stored_findings(monkeypatch, changed):
+    settings = get_settings().model_copy(deep=True)
+    baseline = point_reader_contract(settings)
+    loader = type(settings.llm.prompts).get_prompt
+
+    def revised(prompts, name):
+        content = loader(prompts, name)
+        return content + " (revised)" if name == changed else content
+
+    monkeypatch.setattr(type(settings.llm.prompts), "get_prompt", revised)
+    assert point_reader_contract(settings) != baseline
 
 
 @pytest.mark.parametrize(
@@ -85,18 +178,6 @@ async def test_long_source_keeps_primary_and_independently_discovered_locations(
                     }
                 ]
             )
-        if model is ReviewedEvidence:
-            candidates = payload["points"][0]["candidates"]
-            assert len(candidates) == (2 if enabled else 1)
-            return model(
-                selections=[
-                    {
-                        "key": "asset",
-                        "direct": [c["index"] for c in candidates],
-                        "components": [],
-                    }
-                ]
-            )
         assert model is SourceFindings
         if payload.get("mode") == "read":
             index = next(
@@ -121,7 +202,7 @@ async def test_long_source_keeps_primary_and_independently_discovered_locations(
         == calls.count("Independently read one application field")
         == int(enabled)
     )
-    assert calls.count("Review evidence for application requirements") == 1
+    assert "Review evidence for application requirements" not in calls
     assert calls.count("Document setup source reader") > 1
     assert calls.count("Document requirement search terms") == 1
     assert rank.await_count == int(enabled and embedding != "unconfigured")
@@ -252,8 +333,6 @@ async def test_secondary_failure_keeps_the_completed_primary_read(monkeypatch):
     async def reader(**args):
         if args["output_type"] is SourceSearchPlan:
             raise TimeoutError()
-        if args["output_type"] is ReviewedEvidence:
-            raise TimeoutError()
         payload = json.loads(args["input_text"])
         if payload["sections"][0]["text"] == "Existing team.":
             return SourceFindings(
@@ -280,6 +359,6 @@ async def test_secondary_failure_keeps_the_completed_primary_read(monkeypatch):
         client=None,
         runner=None,
     )
-    (citation,) = values["team"][("partial", "Existing team")]
+    (citation,) = values["team"][("full", "Existing team")]
     assert (citation["quote"], citation["page_number"]) == ("Existing team.", 1)
     optional.assert_awaited_once()

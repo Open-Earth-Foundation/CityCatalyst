@@ -900,9 +900,17 @@ or a workspace open with a different template rebuilds them, reusing the
 unchanged document analysis.
 
 For registered application forms, `cnb_point_reader` reads the source against
-small groups of requirements in form order. A source-language search locates
-additional passages in long documents. Each quotation is verified against its
-original page or Markdown block and reviewed for the specific requirement.
+small groups of requirements in form order. Groups for the same partition run
+in sequence and share a document-first prompt prefix. Supported OpenAI models
+reuse this prefix through the Responses API, including through OpenRouter.
+If one partition contains the complete source and every indexed request fits
+the prompt budget, the reader uses `document_setup_whole_reading`. Larger
+sources, focused passages and complete sources too close to the limit use
+`document_setup_reading`.
+A source-language search locates additional passages in long documents. The
+reader assigns support for each requirement during extraction. Local checks
+match each quotation to its original page or Markdown block and validate its
+value and attribution.
 The applicant can confirm a directly supported answer. A relevant component
 remains available as context. For a narrative field, complementary items from the same source
 can appear together. Each item keeps its supporting quotations and locations.
@@ -913,7 +921,7 @@ in bold. Both come from the same original page or Markdown block. The optional
 `quote_context` is added on the next source read, including cached reads. The
 original quote and location identify the proposal across reads and preserve
 the applicant's review decision.
-For short text fields explicitly linked to the city profile, a fully reviewed
+For short text fields explicitly linked to the city profile, a fully supported
 complete label/value line can retain up to 24 identical locations in the same
 source. Added locations carry `repeated_from_anchor` and are derived evidence,
 not additional independent confirmations. Numeric facts, substrings, translated

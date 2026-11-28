@@ -1,22 +1,13 @@
-"""Regression coverage for independent review of exact, page-local citations."""
+"""Regression coverage for locally grounded answers and stable candidate identity."""
 
-import asyncio
-import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import pytest
 from app.config.settings import get_settings
 from app.services.cnb.source_analysis import SourceBlock, SourcePage
 from app.services.document_workspace.evidence_review import (
-    EvidenceSelection,
     QuotedFinding,
-    ReviewedEvidence,
-    citation_context,
-    keep_selections,
-    review_batches,
-    review_findings,
+    group_findings,
 )
 from app.services.document_workspace.reader_contract import point_reader_contract
 from app.services.document_workspace.setup_reading import (
@@ -25,7 +16,6 @@ from app.services.document_workspace.setup_reading import (
     ordered_point_definitions,
     source_text_fingerprint,
 )
-from pydantic import ValidationError
 
 
 def finding(page, support="full"):
@@ -35,77 +25,15 @@ def finding(page, support="full"):
         support,
         75,
         {"source_label": "Plan", "page_number": page, "quote": quote},
-        "District heating: " + quote,
     )
 
 
-def test_review_context_keeps_exact_table_and_paragraph_boundaries():
-    table = "Amount and currency\r\nStation A  |  75 PLN  |  2020\r\nStation B  |  80 PLN  |  2021"
-    assert citation_context(table, table, "75 PLN") == "Station A  |  75 PLN  |  2020"
-    original = "Prelude\r\n \r\nThe cost covers lighting\r\nand district heating.\r\n\r\nNext paragraph."
-    assert (
-        citation_context(original, "covers lighting\r\nand", "lighting")
-        == "The cost covers lighting\r\nand district heating."
-    )
-    assert citation_context("Cost 75 or 75", "Cost 75 or 75", "75") is None
-
-
-async def test_every_quotation_is_reviewed_and_only_approved_locations_are_kept():
-    findings = [
-        finding(8, "partial"),
-        finding(6),
-        finding(3),
-        finding(2),
-        finding(1),
-        finding(2),
-    ]
-    checked = ReviewedEvidence(
-        selections=[{"key": "cost", "direct": [2, 2, 4], "components": [0]}]
-    )
-    invoke = AsyncMock(return_value=checked)
-    result = await review_findings(
-        findings,
-        [[{"key": "cost"}]],
-        scope={},
-        source_label="Plan",
-        prompt="Review",
-        model=None,
-        semaphore=asyncio.Semaphore(1),
-        client=None,
-        runner=None,
-        invoke=invoke,
-    )
-    batch = json.loads(invoke.await_args.kwargs["input_text"])["points"][0][
-        "candidates"
-    ]
-    assert [item["citations"][0]["page_number"] for item in batch] == [1, 2, 3, 6, 8]
-    assert batch[4]["citations"][0]["context"] == "District heating: Source row 8"
-    assert [c["page_number"] for c in result["cost"][("full", 75)]] == [3]
-    assert [c["page_number"] for c in result["cost"][("partial", 75)]] == [1, 8]
-    assert all("context" not in c for cs in result["cost"].values() for c in cs)
-
-
-@pytest.mark.parametrize("direct,components", [([-1], []), ([1], []), ([0], [0])])
-def test_invalid_and_contradictory_review_indices_are_rejected(direct, components):
-    only = {"cost": ({"key": "cost"}, [finding(1)])}
-    with pytest.raises(ValueError):
-        keep_selections(
-            only, [EvidenceSelection(key="cost", direct=direct, components=components)]
-        )
-    with pytest.raises(ValidationError):
-        EvidenceSelection(key="cost", direct=[True], components=[])
-
-
-def test_review_split_keeps_every_local_index_and_is_order_independent():
-    values = [finding(9), finding(2), finding(7)]
-
-    def locations(findings):
-        return [
-            [item.citation["page_number"] for item in batch["cost"][1]]
-            for batch in review_batches(findings, [[{"key": "cost"}]], char_budget=100)
-        ]
-
-    assert locations(values) == locations(reversed(values)) == [[2], [7], [9]]
+def test_group_findings_preserves_support_and_distinct_locations():
+    findings = [finding(8, "partial"), finding(6), finding(3), finding(2), finding(2)]
+    grouped = group_findings(findings)
+    assert grouped == group_findings(reversed(findings))
+    assert [c["page_number"] for c in grouped["cost"][("full", 75)]] == [2, 3, 6]
+    assert [c["page_number"] for c in grouped["cost"][("partial", 75)]] == [8]
 
 
 def test_reader_cache_depends_on_effective_configuration_and_physical_text():

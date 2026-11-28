@@ -46,7 +46,7 @@ from app.services.cnb.source_quote_context import (
     recover_quotation_context,
 )
 from app.services.openrouter_client import build_openrouter_client_options
-from app.utils.cnb_model_settings import cnb_model_settings
+from app.utils.cnb_model_settings import cnb_model_settings, source_cache_input
 from app.utils.cnb_progress import has_cnb_progress_sink, run_with_cnb_reasoning
 from app.utils.concept_note_context import (
     omit_context_identifiers,
@@ -1194,6 +1194,7 @@ async def run_agent(
     client: AsyncOpenAI,
     runner: Any,
     expected_sections: int | None = None,
+    cache_prefix_length: int | None = None,
 ) -> OutputModel:
     """Run one tool-free worker with its configured model and reasoning effort."""
     # Constrain the provider's array length as well as checking coverage in code.
@@ -1205,7 +1206,11 @@ async def run_agent(
             minItems=expected_sections,
             maxItems=expected_sections,
         )
-    # Select reasoning by worker role even when both roles share one model.
+    # Only primary and focused source reads opt into the explicit cache policy.
+    settings = cnb_model_settings(model_config.reasoning_effort)
+    agent_input = source_cache_input(
+        input_text, model_config.name, cache_prefix_length, settings
+    )
     agent = Agent(
         name=name,
         instructions=prompt,
@@ -1213,7 +1218,7 @@ async def run_agent(
             model=model_config.name,
             openai_client=client,
         ),
-        model_settings=cnb_model_settings(model_config.reasoning_effort),
+        model_settings=settings,
         output_type=output_schema,
         tools=[],
     )
@@ -1222,7 +1227,7 @@ async def run_agent(
             run_result = await run_with_cnb_reasoning(
                 runner,
                 agent,
-                input_text,
+                agent_input,
                 run_config=RunConfig(
                     tracing_disabled=True, trace_include_sensitive_data=False
                 ),
@@ -1232,7 +1237,7 @@ async def run_agent(
         try:
             run_result = await runner.run(
                 agent,
-                input_text,
+                agent_input,
                 run_config=RunConfig(
                     tracing_disabled=True, trace_include_sensitive_data=False
                 ),
@@ -1243,7 +1248,7 @@ async def run_agent(
             # own tracing policy when they do not accept a RunConfig.
             if "unexpected keyword argument 'run_config'" not in str(exc):
                 raise
-            run_result = await runner.run(agent, input_text)
+            run_result = await runner.run(agent, agent_input)
         return output_type.model_validate(run_result.final_output)
     except SourceAnalysisError:
         raise

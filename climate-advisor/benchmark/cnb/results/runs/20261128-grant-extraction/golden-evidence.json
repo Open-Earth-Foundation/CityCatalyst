@@ -1,0 +1,241 @@
+{
+  "arm": "baseline",
+  "fixture_commit": "f243854ed661e0f6f64d8237917b6b83052bef13",
+  "evidence": {
+    "returned": {
+      "fact_hits": 26,
+      "fact_total": 32,
+      "pair_hits": 23,
+      "pair_total": 34,
+      "valid_citations": 121
+    },
+    "presented": {
+      "fact_hits": 26,
+      "fact_total": 32,
+      "pair_hits": 23,
+      "pair_total": 34,
+      "valid_citations": 121
+    }
+  },
+  "cases": {
+    "harbor-point-heat-resilience": {
+      "returned": {
+        "fact_hits": 10,
+        "fact_total": 11,
+        "pair_hits": 10,
+        "pair_total": 12,
+        "valid_citations": 34,
+        "integrity_failures": [],
+        "facts": {
+          "population": false,
+          "extreme-heat-days": true,
+          "flooded-intersections": true,
+          "cool-corridors": true,
+          "green-stormwater-infrastructure": true,
+          "programme-financing": true,
+          "lead-agency": true,
+          "delivery-period": true,
+          "canopy-target": true,
+          "partners": true,
+          "monitoring": true
+        },
+        "pairs": {
+          "population::climate_context": "not_extracted",
+          "extreme-heat-days::climate_context": "in_chapter",
+          "flooded-intersections::climate_context": "in_chapter",
+          "cool-corridors::project_components": "in_chapter",
+          "green-stormwater-infrastructure::project_components": "in_chapter",
+          "programme-financing::financing": "misrouted",
+          "programme-financing::project_summary": "in_chapter",
+          "lead-agency::implementation": "in_chapter",
+          "delivery-period::project_summary": "in_chapter",
+          "canopy-target::expected_results": "in_chapter",
+          "partners::implementation": "in_chapter",
+          "monitoring::implementation": "in_chapter"
+        }
+      },
+      "presented": {
+        "fact_hits": 10,
+        "fact_total": 11,
+        "pair_hits": 10,
+        "pair_total": 12,
+        "valid_citations": 34,
+        "integrity_failures": [],
+        "facts": {
+          "population": false,
+          "extreme-heat-days": true,
+          "flooded-intersections": true,
+          "cool-corridors": true,
+          "green-stormwater-infrastructure": true,
+          "programme-financing": true,
+          "lead-agency": true,
+          "delivery-period": true,
+          "canopy-target": true,
+          "partners": true,
+          "monitoring": true
+        },
+        "pairs": {
+          "population::climate_context": "not_extracted",
+          "extreme-heat-days::climate_context": "in_chapter",
+          "flooded-intersections::climate_context": "in_chapter",
+          "cool-corridors::project_components": "in_chapter",
+          "green-stormwater-infrastructure::project_components": "in_chapter",
+          "programme-financing::financing": "misrouted",
+          "programme-financing::project_summary": "in_chapter",
+          "lead-agency::implementation": "in_chapter",
+          "delivery-period::project_summary": "in_chapter",
+          "canopy-target::expected_results": "in_chapter",
+          "partners::implementation": "in_chapter",
+          "monitoring::implementation": "in_chapter"
+        }
+      },
+      "reported_fields": 19,
+      "form_fields": 20,
+      "app_rows": 43
+    },
+    "krakow-flood-drainage-plan": {
+      "returned": {
+        "fact_hits": 7,
+        "fact_total": 10,
+        "pair_hits": 7,
+        "pair_total": 10,
+        "valid_citations": 44,
+        "integrity_failures": [],
+        "facts": {
+          "plan-horizon": true,
+          "coordinator": false,
+          "three-threat-levels": true,
+          "specific-objectives": false,
+          "small-retention-programme": false,
+          "monitoring-indicator": true,
+          "financing-risk": true,
+          "total-cost-city": true,
+          "cost-is-estimate": true,
+          "financing-sources": true
+        },
+        "pairs": {
+          "plan-horizon::zadania": "in_chapter",
+          "coordinator::wnioskodawca": "not_extracted",
+          "three-threat-levels::uzasadnienie": "in_chapter",
+          "specific-objectives::uzasadnienie": "not_extracted",
+          "small-retention-programme::zadania": "not_extracted",
+          "monitoring-indicator::wskazniki": "in_chapter",
+          "financing-risk::ryzyka": "in_chapter",
+          "total-cost-city::budzet": "in_chapter",
+          "cost-is-estimate::budzet": "in_chapter",
+          "financing-sources::budzet": "in_chapter"
+        }
+      },
+      "presented": {
+        "fact_hits": 7,
+        "fact_total": 10,
+        "pair_hits": 7,
+        "pair_total": 10,
+        "valid_citations": 44,
+        "integrity_failures": [],
+        "facts": {
+          "plan-horizon": true,
+          "coordinator": false,
+          "three-threat-levels": true,
+          "specific-objectives": false,
+          "small-retention-programme": false,
+          "monitoring-indicator": true,
+          "financing-risk": true,
+          "total-cost-city": true,
+          "cost-is-estimate": true,
+          "financing-sources": true
+        },
+        "pairs": {
+          "plan-horizon::zadania": "in_chapter",
+          "coordinator::wnioskodawca": "not_extracted",
+          "three-threat-levels::uzasadnienie": "in_chapter",
+          "specific-objectives::uzasadnienie": "not_extracted",
+          "small-retention-programme::zadania": "not_extracted",
+          "monitoring-indicator::wskazniki": "in_chapter",
+          "financing-risk::ryzyka": "in_chapter",
+          "total-cost-city::budzet": "in_chapter",
+          "cost-is-estimate::budzet": "in_chapter",
+          "financing-sources::budzet": "in_chapter"
+        }
+      },
+      "reported_fields": 14,
+      "form_fields": 18,
+      "app_rows": 49
+    },
+    "richfield-flood-risk": {
+      "returned": {
+        "fact_hits": 9,
+        "fact_total": 11,
+        "pair_hits": 6,
+        "pair_total": 12,
+        "valid_citations": 43,
+        "integrity_failures": [],
+        "facts": {
+          "prioritization-criteria": false,
+          "flood-risk-area-count": true,
+          "selected-areas-and-concepts": true,
+          "selected-sites": true,
+          "concept-level-costs": false,
+          "cost-basis": true,
+          "concept-cost-figures": true,
+          "wilson-pond-damages": true,
+          "alternatives-not-pursued": true,
+          "social-vulnerability": true,
+          "woodlawn-cost-range": true
+        },
+        "pairs": {
+          "prioritization-criteria::project_analysis": "not_extracted",
+          "flood-risk-area-count::flood_damages": "in_chapter",
+          "selected-areas-and-concepts::project_activities": "misrouted",
+          "selected-sites::project_description": "misrouted",
+          "selected-sites::project_activities": "misrouted",
+          "concept-level-costs::project_financing": "not_extracted",
+          "cost-basis::project_financing": "in_chapter",
+          "concept-cost-figures::project_financing": "in_chapter",
+          "wilson-pond-damages::flood_damages": "in_chapter",
+          "alternatives-not-pursued::project_analysis": "in_chapter",
+          "social-vulnerability::flood_damages": "misrouted",
+          "woodlawn-cost-range::project_financing": "in_chapter"
+        }
+      },
+      "presented": {
+        "fact_hits": 9,
+        "fact_total": 11,
+        "pair_hits": 6,
+        "pair_total": 12,
+        "valid_citations": 43,
+        "integrity_failures": [],
+        "facts": {
+          "prioritization-criteria": false,
+          "flood-risk-area-count": true,
+          "selected-areas-and-concepts": true,
+          "selected-sites": true,
+          "concept-level-costs": false,
+          "cost-basis": true,
+          "concept-cost-figures": true,
+          "wilson-pond-damages": true,
+          "alternatives-not-pursued": true,
+          "social-vulnerability": true,
+          "woodlawn-cost-range": true
+        },
+        "pairs": {
+          "prioritization-criteria::project_analysis": "not_extracted",
+          "flood-risk-area-count::flood_damages": "in_chapter",
+          "selected-areas-and-concepts::project_activities": "misrouted",
+          "selected-sites::project_description": "misrouted",
+          "selected-sites::project_activities": "misrouted",
+          "concept-level-costs::project_financing": "not_extracted",
+          "cost-basis::project_financing": "in_chapter",
+          "concept-cost-figures::project_financing": "in_chapter",
+          "wilson-pond-damages::flood_damages": "in_chapter",
+          "alternatives-not-pursued::project_analysis": "in_chapter",
+          "social-vulnerability::flood_damages": "misrouted",
+          "woodlawn-cost-range::project_financing": "in_chapter"
+        }
+      },
+      "reported_fields": 10,
+      "form_fields": 24,
+      "app_rows": 43
+    }
+  }
+}

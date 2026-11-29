@@ -1,0 +1,86 @@
+[
+  {
+    "key": "activities.funded_list",
+    "name": "Activities to be funded",
+    "held": false,
+    "reference": "not_found",
+    "control": [
+      "partly",
+      "wrong"
+    ],
+    "candidate": [
+      "not_found",
+      "missing correctly"
+    ]
+  },
+  {
+    "key": "stakeholders.timing_objectives",
+    "name": "Timing and objective of each activity",
+    "held": false,
+    "reference": "not_found",
+    "control": [
+      "partly",
+      "wrong"
+    ],
+    "candidate": [
+      "not_found",
+      "missing correctly"
+    ]
+  },
+  {
+    "key": "sectors.other",
+    "name": "Other sectors targeted",
+    "held": false,
+    "reference": "partly",
+    "control": [
+      "not_found",
+      "missed"
+    ],
+    "candidate": [
+      "partly",
+      "right"
+    ]
+  },
+  {
+    "key": "impacts.co2_avoided",
+    "name": "Avoided CO2 emissions",
+    "held": false,
+    "reference": "not_found",
+    "control": [
+      "partly",
+      "wrong"
+    ],
+    "candidate": [
+      "not_found",
+      "missing correctly"
+    ]
+  },
+  {
+    "key": "impacts.other",
+    "name": "Other expected impacts",
+    "held": false,
+    "reference": "not_found",
+    "control": [
+      "partly",
+      "wrong"
+    ],
+    "candidate": [
+      "not_found",
+      "missing correctly"
+    ]
+  },
+  {
+    "key": "replication.networks",
+    "name": "Networks and partners for sharing",
+    "held": false,
+    "reference": "partly",
+    "control": [
+      "partly",
+      "wrong"
+    ],
+    "candidate": [
+      "partly",
+      "right"
+    ]
+  }
+]

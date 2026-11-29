@@ -32,6 +32,7 @@ from app.services.document_workspace.evidence_review import (
     citation_order,
     group_findings,
     locate_quote,
+    proposes_declared_type,
 )
 from app.services.document_workspace.field_search import search_field_findings
 from app.services.document_workspace.narrative_synthesis import synthesize_narratives
@@ -343,6 +344,11 @@ async def read_setup_source(
             logger.warning(
                 "Additional field search unavailable (%s)", type(exc).__name__
             )
+    # A typed field takes a stated value. Related prose belongs to the narrative
+    # fields that ask for components, inputs or context.
+    findings = [
+        item for item in findings if proposes_declared_type(item, definitions[item.key])
+    ]
     assembled = await synthesize_narratives(
         group_findings(findings),
         [requirement_fields(p) for p in points],

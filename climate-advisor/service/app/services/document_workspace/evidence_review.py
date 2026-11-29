@@ -9,6 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
+# A number, a date and a configured choice are either stated by the source or absent.
+TYPED_ANSWERS = frozenset({"number", "date", "choice"})
+
 
 class SourceFinding(BaseModel):
     key: str
@@ -39,6 +42,19 @@ class QuotedFinding:
     support: str
     value: str | int | float
     citation: dict
+
+
+def proposes_declared_type(finding: QuotedFinding, definition: dict) -> bool:
+    """Keep partial prose away from fields that accept only a typed value.
+
+    Partial evidence carries an English description, never a number in the
+    field's unit, a date or one of its configured choices. Such a row cannot be
+    accepted as the answer, so only full evidence is reported for typed fields.
+    """
+    return (
+        finding.support == "full"
+        or definition.get("answer_type") not in TYPED_ANSWERS
+    )
 
 
 def citation_order(citation: dict) -> tuple:

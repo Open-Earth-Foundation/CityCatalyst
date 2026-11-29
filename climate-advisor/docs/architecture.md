@@ -405,6 +405,11 @@ concurrently. A whole-document prompt is selected only for a single partition
 whose full indexed payload fits every question group's budget. Multi-partition
 and focused reads share the passage prompt. Local quote, attribution and type checks feed the reader's
 support and citations directly to candidate grouping and narrative assembly.
+Typed fields (number, date, choice) keep full evidence only. Narrative assembly uses
+the `cnb_narrative_synthesizer` model. The reading reuse key covers its model and
+prompt as well as the primary reader configuration. Assembly applies every
+unambiguous placement or rejection in a layout and keeps a row the model repeated
+inconsistently or omitted as separate evidence.
 Candidate values use an explicit string/integer/number model schema, matching
 the supported point types and the provider's strict structured-output contract.
 The scoped Clima UI guide describes the same five tabs and distinguishes point

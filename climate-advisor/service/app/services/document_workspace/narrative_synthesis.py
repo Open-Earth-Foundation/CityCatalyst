@@ -15,7 +15,7 @@ from app.services.document_workspace.evidence_review import citation_order
 from app.services.document_workspace.reader_contract import (
     NARRATIVE_INPUT_CHARS,
     NARRATIVE_SECTION_ITEMS,
-    point_reader_model,
+    narrative_synthesis_model,
 )
 from pydantic import BaseModel, StrictInt
 
@@ -101,17 +101,58 @@ def contribution_batches(entries, source_label):
         yield batch
 
 
-def check_layout(layout, count):
-    """The model can only place or explicitly reject an existing contribution."""
-    indices = list(layout.excluded)
-    for answer in layout.answers:
-        if not answer.sections or any(not section.items for section in answer.sections):
-            raise ValueError("Empty narrative answer or section")
+def accountable_layout(
+    layout: NarrativeLayout, count: int
+) -> tuple[list[NarrativeAnswer], list[int]]:
+    """Honour every unambiguous decision and return the rows left without one.
+
+    A long layout can repeat or omit one index. Such a slip must not void the
+    model's other placements and rejections. A row is settled when exactly one
+    item or the excluded list names it; an item repeated verbatim counts once.
+    A row that is missing, or that two different decisions claim, is returned
+    unsettled together with the rest of any item it belonged to, so no citation
+    is attached to a claim the model did not clearly assign it to.
+    """
+    # Step 1: count the distinct decisions that claim each row
+    claims: dict[int, set[tuple]] = defaultdict(set)
+    for position, answer in enumerate(layout.answers):
         for section in answer.sections:
             for item in section.items:
-                indices.extend([item.value, *item.equivalent])
-    if sorted(indices) != list(range(count)):
-        raise ValueError("Narrative layout must account for every index exactly once")
+                decision = (position, section.dimension, item.value, *item.equivalent)
+                for index in (item.value, *item.equivalent):
+                    claims[index].add(decision)
+    for index in layout.excluded:
+        claims[index].add(("excluded",))
+    settled = {
+        index
+        for index, decisions in claims.items()
+        if 0 <= index < count and len(decisions) == 1
+    }
+
+    # Step 2: keep items whose rows are all settled, once each
+    answers, placed = [], set()
+    for answer in layout.answers:
+        sections = []
+        for section in answer.sections:
+            items = []
+            for item in section.items:
+                indices = {item.value, *item.equivalent}
+                if (
+                    indices <= settled
+                    and len(indices) == 1 + len(item.equivalent)
+                    and item.value not in placed
+                ):
+                    items.append(item)
+                    placed |= indices
+            if items:
+                sections.append(
+                    NarrativeSection(dimension=section.dimension, items=items)
+                )
+        if sections:
+            answers.append(NarrativeAnswer(support=answer.support, sections=sections))
+    rejected = {index for index in layout.excluded if index in settled}
+    unsettled = [i for i in range(count) if i not in placed and i not in rejected]
+    return answers, unsettled
 
 
 NUMBER = re.compile(r"(?<!\w)[+−-]?\d+(?:[.,]\d+)*")
@@ -217,14 +258,32 @@ def render_answer(answer, rows, *, split_input, max_chars):
 
 
 def apply_layout(rows, layout, *, split_input=False, max_chars=MAX_ANSWER_CHARS):
-    check_layout(layout, len(rows))
+    """Render the model's settled decisions and keep unsettled rows as they were read."""
+    answers, unsettled = accountable_layout(layout, len(rows))
     result = {}
-    for answer in layout.answers:
+
+    def retain(support: Support, value: str, citations: list[dict]) -> None:
+        """Merge one rendered answer's citations without repeating a location."""
+        dest = result.setdefault((support, value), [])
+        dest.extend(c for c in citations if c not in dest)
+
+    for answer in answers:
         for support, value, citations in render_answer(
             answer, rows, split_input=split_input, max_chars=max_chars
         ):
-            dest = result.setdefault((support, value), [])
-            dest.extend(c for c in citations if c not in dest)
+            retain(support, value, citations)
+    # Reviewed evidence stays available unless the model clearly rejected it.
+    # A split batch cannot establish completeness, as for every assembled answer.
+    for index in unsettled:
+        row = rows[index]
+        support = "partial" if split_input else row.support
+        retain(support, row.value, annotated_citations([(row.value, [row])]))
+    if unsettled:
+        logger.warning(
+            "Narrative layout left %d of %d contributions without one clear decision",
+            len(unsettled),
+            len(rows),
+        )
     return result
 
 
@@ -246,7 +305,7 @@ async def synthesize_narratives(
     )
     result = dict(reviewed)
     prompt = settings.llm.prompts.get_prompt("document_narrative_synthesis")
-    model = point_reader_model(settings)
+    model = narrative_synthesis_model(settings)
 
     async def arrange(point, rows, split_input):
         try:
@@ -271,7 +330,7 @@ async def synthesize_narratives(
             return apply_layout(rows, layout, split_input=split_input)
         except Exception as exc:  # noqa: BLE001 -- any optional composition failure must retain reviewed evidence.
             # Presentation is optional. Keep verified proposals if the provider
-            # cannot group this batch or returns ambiguous/unknown indices.
+            # cannot group this batch.
             logger.warning(
                 "Retained %d reviewed contributions after narrative grouping failed (%s)",
                 len(rows),

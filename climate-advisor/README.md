@@ -912,8 +912,14 @@ reader assigns support for each requirement during extraction. Local checks
 match each quotation to its original page or Markdown block and validate its
 value and attribution.
 The applicant can confirm a directly supported answer. A relevant component
-remains available as context. For a narrative field, complementary items from the same source
-can appear together. Each item keeps its supporting quotations and locations.
+remains available as context for text and narrative fields. A number, date or
+choice field proposes only a value the source states. Related prose, such as
+one measure's cost for a requested total, stays with the narrative fields that
+ask for components. For a narrative field, GPT-6.1 Terra groups complementary items from
+the same source using worked examples in the assembly prompt. Each item keeps its
+supporting quotations and locations.
+When the grouping model repeats or omits a row, its other decisions still
+apply and that row stays available as separate evidence.
 A reviewer can expand the evidence for an individual item in the workspace.
 When a quotation depends on an adjacent table header, list introduction or
 sentence, the workspace can show the surrounding words with the cited phrase

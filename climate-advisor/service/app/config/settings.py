@@ -138,6 +138,7 @@ class ModelsConfig(BaseModel):
     funder_identity: ResearchModelConfig
     cnb_source_reader: ResearchModelConfig
     cnb_point_reader: ResearchModelConfig | None = None
+    cnb_narrative_synthesizer: ResearchModelConfig | None = None
     cnb_point_embedding_model: str | None = None
     cnb_source_synthesizer: ResearchModelConfig
     cnb_golden_set_judge: ResearchModelConfig | None = None

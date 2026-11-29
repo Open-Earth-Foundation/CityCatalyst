@@ -8,7 +8,7 @@ from app.services.document_workspace.semantic_passages import (
 )
 
 REQUIREMENTS_PER_READ = 8
-POINT_READER_VERSION = 8
+POINT_READER_VERSION = 9
 FIELD_SEARCH_TOKENS = 8000
 SEARCH_PLAN_INPUT_TOKENS = 8000
 SEARCH_PLAN_TOTAL_TOKENS = 16000
@@ -34,6 +34,11 @@ def point_reader_model(settings):
     return models.cnb_point_reader or models.cnb_source_reader
 
 
+def narrative_synthesis_model(settings):
+    """Resolve the model for grouping reviewed narrative rows."""
+    return settings.llm.models.cnb_narrative_synthesizer or point_reader_model(settings)
+
+
 def point_partition_tokens(settings):
     return min(
         settings.llm.generation.prompt_budget.cnb_sources.max_partition_tokens, 38_000
@@ -46,6 +51,7 @@ def point_reader_contract(settings):
     contract = {
         "version": POINT_READER_VERSION,
         "model": point_reader_model(settings).model_dump(mode="json"),
+        "narrative_model": narrative_synthesis_model(settings).model_dump(mode="json"),
         "prompts": {
             name: settings.llm.prompts.get_prompt(name)
             for name in (

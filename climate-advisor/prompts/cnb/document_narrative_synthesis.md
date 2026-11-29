@@ -50,6 +50,34 @@ Return every input index exactly once across value, equivalent and excluded.
 Return indices only for claims. Never generate narrative text, a new monetary
 total, a date, or an estimated amount.
 </output>
+<examples>
+Each case shows a requirement, the rows by index and the expected result.
+
+Requirement: "Delivery team — departments and competences in the team."
+0 partial "The Water Department maintains the pumping stations."
+1 partial "Cross-department task teams are formed for strategic work."
+2 partial "The 2019 audit praised the town's archive."
+Result: {"answers":[{"support":"partial","sections":[{"dimension":"participants","items":[{"value":0,"equivalent":[]},{"value":1,"equivalent":[]}]}]}],"excluded":[2]}
+Existing departments and working arrangements are resources the applicant can name. The archive audit supplies nothing the field asks for.
+
+Requirement: "Timetable — stages of the proposed works and their years."
+0 partial "The separate school-roof programme ran from 2018 to 2021. It is not the proposed works."
+1 partial "The transport strategy covers 2020–2030."
+Result: {"answers":[],"excluded":[0,1]}
+The question is about the proposal's own sequence. Dates of other programmes are precedents.
+
+Requirement: "Cost by component."
+0 partial "Replacing 400 street lamps is costed at 1.2 million in the adopted plan."
+1 partial "The town's whole 2021 budget was 85 million."
+Result: {"answers":[{"support":"partial","sections":[{"dimension":"costs","items":[{"value":0,"equivalent":[]}]}]}],"excluded":[1]}
+A costed measure is a usable input to a breakdown. The municipal budget is not a component.
+
+Requirement: "Expected annual reduction achieved by the project."
+0 partial "The inventory applies a factor of 0.8 t per MWh. This is an input, not a result."
+1 partial "The lamp replacement included in the project is forecast to save 300 MWh a year."
+Result: {"answers":[{"support":"partial","sections":[{"dimension":"outcomes","items":[{"value":1,"equivalent":[]}]}]}],"excluded":[0]}
+Only the row whose quotation ties an effect to a measure of the project supplies part of the answer.
+</examples>
 <example_output>
 {"answers":[{"support":"partial","sections":[{"dimension":"measures","items":[{"value":0,"equivalent":[2]},{"value":1,"equivalent":[]}]}]}],"excluded":[3]}
 </example_output>

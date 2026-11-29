@@ -101,9 +101,10 @@ def source_file(*units):
 
 
 @pytest.mark.parametrize(
-    "changed", ["document_setup_reading", "document_setup_whole_reading"]
+    "changed",
+    ["document_setup_reading", "document_setup_whole_reading", "document_narrative_synthesis"],
 )
-def test_either_reader_prompt_invalidates_stored_findings(monkeypatch, changed):
+def test_reading_or_synthesis_prompt_invalidates_stored_findings(monkeypatch, changed):
     settings = get_settings().model_copy(deep=True)
     baseline = point_reader_contract(settings)
     loader = type(settings.llm.prompts).get_prompt
@@ -113,6 +114,13 @@ def test_either_reader_prompt_invalidates_stored_findings(monkeypatch, changed):
         return content + " (revised)" if name == changed else content
 
     monkeypatch.setattr(type(settings.llm.prompts), "get_prompt", revised)
+    assert point_reader_contract(settings) != baseline
+
+
+def test_narrative_synthesis_model_invalidates_stored_findings():
+    settings = get_settings().model_copy(deep=True)
+    baseline = point_reader_contract(settings)
+    settings.llm.models.cnb_narrative_synthesizer.reasoning_effort = "high"
     assert point_reader_contract(settings) != baseline
 
 

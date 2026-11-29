@@ -173,7 +173,7 @@ async def test_verified_native_markdown_keeps_the_physical_page_and_excludes_inv
         [
             {
                 "key": "people",
-                "answer_type": "number",
+                "answer_type": "text",
                 "label": "Population",
                 "description": "Resident population",
             }
@@ -193,6 +193,63 @@ async def test_verified_native_markdown_keeps_the_physical_page_and_excludes_inv
     assert citation["quote"] == "46   291\nmieszkańców"
     assert '"index": 0' in run.await_args_list[0].kwargs["input_text"]
     assert "Krosno" in run.await_args.kwargs["input_text"]
+
+
+@pytest.mark.parametrize(
+    ("answer_type", "full_value", "extra"),
+    [
+        ("number", 8600000, {"unit": "EUR"}),
+        ("choice", "Confirmed", {"choices": ["Confirmed", "Not confirmed"]}),
+        ("date", "2024-03-01", {}),
+    ],
+)
+async def test_typed_fields_report_a_stated_value_and_never_related_prose(
+    monkeypatch, answer_type, full_value, extra
+):
+    """A component, a department or a precedent is not a number, a choice or a date."""
+
+    def finding(key, support, value):
+        return {
+            "key": key,
+            "support": support,
+            "applies_to": "applicant",
+            "section": 0,
+            "value": value,
+            "quote": "Modernizacja oświetlenia 8,60 mln",
+        }
+
+    results = SourceFindings(
+        findings=[
+            finding("typed", "partial", "One measure costs 8.60 million, not the total."),
+            finding("typed_stated", "partial", "A related figure for another scope."),
+            finding("typed_stated", "full", full_value),
+            finding("breakdown", "partial", "Street lighting costs 8.60 million."),
+        ]
+    )
+    monkeypatch.setattr(
+        "app.services.document_workspace.setup_reading.run_agent",
+        AsyncMock(side_effect=[results]),
+    )
+    source = SimpleNamespace(
+        source=SimpleNamespace(source_label="Low-emission plan"),
+        units=[SourceBlock(anchor="page-4", text="Modernizacja oświetlenia 8,60 mln")],
+    )
+    values = await read_setup_source(
+        [
+            {"key": "typed", "answer_type": answer_type, **extra},
+            {"key": "typed_stated", "answer_type": answer_type, **extra},
+            {"key": "breakdown", "answer_type": "text"},
+        ],
+        source,
+        settings=get_settings(),
+        client=None,
+        runner=None,
+    )
+    assert "typed" not in values
+    assert list(values["typed_stated"]) == [("full", full_value)]
+    assert list(values["breakdown"]) == [
+        ("partial", "Street lighting costs 8.60 million.")
+    ]
 
 
 async def test_normal_reader_keeps_profile_metadata_for_complete_local_name_repeats(

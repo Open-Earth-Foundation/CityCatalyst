@@ -8,7 +8,7 @@ import FormatAdapterService from "@/backend/FormatAdapterService";
 import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
-import NiccdiesImportService from "@/backend/NiccdiesImportService";
+import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryImportService from "@/backend/InventoryImportService";
 import InventoryReplaceService, {
   IMPORT_REPLACE_LABEL,

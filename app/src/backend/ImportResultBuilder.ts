@@ -2,7 +2,7 @@ import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
 import FileParserService from "@/backend/FileParserService";
-import NiccdiesImportService from "@/backend/NiccdiesImportService";
+import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import type { ImportedInventoryFile } from "@/models/ImportedInventoryFile";

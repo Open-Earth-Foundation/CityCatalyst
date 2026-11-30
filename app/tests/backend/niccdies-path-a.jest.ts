@@ -8,18 +8,18 @@ import FileParserService from "@/backend/FileParserService";
 import {
   matchElecOtherKeyword,
   matchNiccdiesSummaryMapping,
-} from "@/backend/niccdies-mapping";
+} from "@/backend/ingest/niccdies-mapping";
 import {
   applyNiccdiesStructureFieldOverrides,
   extractNiccdiesInventory,
   niccdiesMappingPreview,
-} from "@/backend/NiccdiesImportService";
+} from "@/backend/ingest/NiccdiesImportService";
 import { niccdiesFieldOverrideKey } from "@/util/GHGI/niccdies-field-map";
-import { niccdiesGpcChoices } from "@/backend/niccdies-mapping";
+import { niccdiesGpcChoices } from "@/backend/ingest/niccdies-mapping";
 import {
   isNiccdiesSheetList,
   niccdiesSheetsToParse,
-} from "@/backend/niccdies-workbook";
+} from "@/backend/ingest/niccdies-workbook";
 
 const SAMPLE_44 = [
   "Instructions",

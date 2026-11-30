@@ -43,14 +43,14 @@ export const NICCDIES_STRUCTURE_FIELDS: Array<{
     labelKey: "niccdies-field-summary-label",
     defaultMap: "activityDataSource",
     required: true,
-    exampleKind: "label",
+    exampleKind: "summaryLabel",
   },
   {
     id: "summaryValue",
     labelKey: "niccdies-field-summary-value",
     defaultMap: "totalCO2e",
     required: true,
-    exampleKind: "value",
+    exampleKind: "summaryValue",
   },
   {
     id: "gpcRef",

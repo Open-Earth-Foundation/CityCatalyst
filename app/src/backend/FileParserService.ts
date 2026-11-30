@@ -14,7 +14,7 @@ import {
   isNiccdiesFormSheet,
   isNiccdiesSheetList,
   niccdiesSheetsToParse,
-} from "@/backend/niccdies-workbook";
+} from "@/backend/ingest/niccdies-workbook";
 import { logger } from "@/services/logger";
 
 export interface ParsedSheet {

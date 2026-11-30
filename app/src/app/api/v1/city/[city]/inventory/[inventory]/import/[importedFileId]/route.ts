@@ -196,12 +196,12 @@ import { previewImportRows } from "@/backend/ImportRowPreviewService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import FileParserService from "@/backend/FileParserService";
 import { isCirisIgnorableHeader } from "@/backend/ciris-workbook";
-import { niccdiesGpcChoices } from "@/backend/niccdies-mapping";
+import { niccdiesGpcChoices } from "@/backend/ingest/niccdies-mapping";
 import {
   extractNiccdiesInventory,
   niccdiesMappingPreview,
   type NiccdiesMappingPreviewRow,
-} from "@/backend/NiccdiesImportService";
+} from "@/backend/ingest/NiccdiesImportService";
 import { countRowsWithEmptyEmissionCells } from "@/util/empty-emission-rows";
 import {
   exampleValuesFromRecord,
@@ -694,7 +694,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
           fieldMappings: niccdiesMappings.map((row) => ({
             sourceColumn: row.sourceLabel,
             mappedField: row.gpcRef ?? "",
-            sampleValue: `${row.value.toLocaleString()} tCO2e`,
+            sampleValue: String(row.value),
           })),
           mappingPreview: null,
         };

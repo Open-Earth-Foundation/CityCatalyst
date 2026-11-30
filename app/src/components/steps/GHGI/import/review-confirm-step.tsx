@@ -25,6 +25,7 @@ import {
   rowImportWarnings,
   translateReviewImportWarning,
 } from "@/util/translate-review-import-warning";
+import { formatNumber } from "@/util/helpers";
 
 interface ReviewConfirmStepProps {
   t: TFunction;
@@ -47,6 +48,8 @@ export default function ReviewConfirmStep({
   mappingOverrides,
   onMappingChange,
 }: ReviewConfirmStepProps) {
+  const { data: userInfo } = api.useGetUserInfoQuery();
+  const numberFormat = userInfo?.numberFormat;
   const { data, isLoading, refetch } = api.useGetImportStatusQuery(
     {
       cityId,
@@ -150,7 +153,7 @@ export default function ReviewConfirmStep({
         return {
           sourceColumn: row.sourceLabel,
           mappedField: mapped,
-          sampleValue: `${row.value.toLocaleString()} tCO2e`,
+          sampleValue: `${formatNumber(row.value, numberFormat)} tCO2e`,
         };
       })
     : [];
@@ -297,7 +300,10 @@ export default function ReviewConfirmStep({
                 />
                 <VStack alignItems="flex-start" gap="4px" justifyContent="center">
                   <HStack alignItems="flex-start" gap="4px"><Text fontSize="headline.sm" fontWeight="bold">
-                    {`${Math.round(niccdiesFileTotal).toLocaleString()}`}
+                    {formatNumber(
+                      Math.round(niccdiesFileTotal),
+                      numberFormat,
+                    )}
                   </Text>
                   <Text fontSize="headline.sm" fontWeight="bold">
                      tCO2e
@@ -316,7 +322,10 @@ export default function ReviewConfirmStep({
         !reconciliation.mismatch && (
           <Text fontSize="body.sm" color="content.secondary" mb={8}>
             {t("niccdies-totals-match", {
-              value: Math.round(reconciliation.reportedTotal).toLocaleString(),
+              value: formatNumber(
+                Math.round(reconciliation.reportedTotal),
+                numberFormat,
+              ),
             })}
           </Text>
         )}
@@ -557,6 +566,7 @@ export default function ReviewConfirmStep({
       {isNiccdies && (
         <NiccdiesInventoryFieldTable
           t={t}
+          numberFormat={numberFormat}
           overrides={niccdiesRefOverrides}
           onMappingChange={onMappingChange}
           example={

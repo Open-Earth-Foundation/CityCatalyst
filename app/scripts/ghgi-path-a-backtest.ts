@@ -122,7 +122,7 @@ function withinTol(actual: number, expected: number): boolean {
 }
 
 function familyOf(fileName: string): Family {
-  if (/philippines|niccdies|ghg.?local/i.test(fileName)) return "niccdies";
+  if (/niccdies|ghg.?local/i.test(fileName)) return "niccdies";
   return /^ecrf-inventory/i.test(fileName) ? "exact-ecrf" : "near-ecrf";
 }
 

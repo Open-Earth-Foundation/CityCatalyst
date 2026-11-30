@@ -88,7 +88,7 @@ import ECRFImportService from "@/backend/ECRFImportService";
 import NiccdiesImportService, {
   extractNiccdiesInventory,
   niccdiesMappingPreview,
-} from "@/backend/NiccdiesImportService";
+} from "@/backend/ingest/NiccdiesImportService";
 import FormatAdapterService from "@/backend/FormatAdapterService";
 import {
   extractCirisWorkbookTotalTonnes,
@@ -370,8 +370,10 @@ async function runUploadProcessingInBackground(
         }
       }
     }
-    if (isNICCDIES) {
-      const niccdies = extractNiccdiesInventory(parsedData);
+    const niccdies = isNICCDIES
+      ? extractNiccdiesInventory(parsedData)
+      : undefined;
+    if (niccdies) {
       const importedSum = importResult.rows.reduce((sum, row) => {
         if (row.errors && row.errors.length > 0) return sum;
         if (row.notationKey) return sum;
@@ -386,7 +388,7 @@ async function runUploadProcessingInBackground(
         extractionSummary = {
           reportedTotals: [
             {
-              label: "NICCDIES Summary-Overall total",
+              label: "niccdies-summary-overall-total",
               value: niccdies.summaryTotalTonnes,
               year: niccdies.cityContext.inventoryYear ?? null,
               scope: null,
@@ -436,11 +438,9 @@ async function runUploadProcessingInBackground(
           hasWarnings: !!row.warnings && row.warnings.length > 0,
         })),
         ...(extractionSummary ? { extractionSummary } : {}),
-        ...(isNICCDIES
+        ...(niccdies
           ? {
-              niccdiesMappings: niccdiesMappingPreview(
-                extractNiccdiesInventory(parsedData).rows,
-              ),
+              niccdiesMappings: niccdiesMappingPreview(niccdies.rows),
               niccdiesInventoryYear:
                 niccdies.cityContext.inventoryYear ??
                 importResult.inferredYearFromFile ??

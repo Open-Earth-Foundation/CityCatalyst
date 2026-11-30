@@ -4,7 +4,7 @@ import {
   cirisMissingEcrf3,
   isCirisSheetList,
 } from "@/backend/ciris-workbook";
-import { isNiccdiesSheetList } from "@/backend/niccdies-workbook";
+import { isNiccdiesSheetList } from "@/backend/ingest/niccdies-workbook";
 import FileParserService, {
   type ParsedFileData,
 } from "@/backend/FileParserService";

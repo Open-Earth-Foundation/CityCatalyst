@@ -9,6 +9,7 @@ import {
   niccdiesFieldOverrideKey,
   type NiccdiesStructureFieldId,
 } from "@/util/GHGI/niccdies-field-map";
+import { formatNumber } from "@/util/helpers";
 
 export type NiccdiesFieldExample = {
   sourceLabel?: string | null;
@@ -23,12 +24,13 @@ function exampleForField(
   id: NiccdiesStructureFieldId,
   example: NiccdiesFieldExample | null | undefined,
   t: TFunction,
+  numberFormat?: string,
 ): string {
   if (id === "summaryLabel")
     return example?.sourceLabel?.trim() || t("not-specified");
   if (id === "summaryValue")
     return example?.value != null
-      ? `${example.value.toLocaleString()} tCO2e`
+      ? `${formatNumber(example.value, numberFormat)} tCO2e`
       : t("not-specified");
   if (id === "gpcRef") return example?.gpcRef?.trim() || t("not-specified");
   if (id === "scope")
@@ -47,10 +49,12 @@ export default function NiccdiesInventoryFieldTable({
   example,
   overrides,
   onMappingChange,
+  numberFormat,
 }: {
   t: TFunction;
   example?: NiccdiesFieldExample | null;
   overrides?: Record<string, string>;
+  numberFormat?: string;
   onMappingChange?: (fieldId: string, inventoryKey: string) => void;
 }) {
   const effective = niccdiesEffectiveFieldMap(overrides);
@@ -104,7 +108,7 @@ export default function NiccdiesInventoryFieldTable({
                   </Table.Cell>
                   <Table.Cell>
                     <Text color="content.secondary">
-                      {exampleForField(field.id, example, t)}
+                      {exampleForField(field.id, example, t, numberFormat)}
                     </Text>
                   </Table.Cell>
                   <Table.Cell>

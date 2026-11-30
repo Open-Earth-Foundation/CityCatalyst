@@ -18,6 +18,7 @@ import type { ColumnInfo, RequiredMappingOption } from "@/util/types";
 import ImportRowIssues from "./import-row-issues";
 import NiccdiesInventoryFieldTable from "./niccdies-inventory-field-table";
 import type { ImportRowDecision } from "./import-row-decisions";
+import { formatNumber } from "@/util/helpers";
 
 const MANDATORY_KEYS = new Set([
   "gpcRefNo",
@@ -61,6 +62,8 @@ export default function InventoryMappingStep({
   onMappingChange,
   canContinue,
 }: InventoryMappingStepProps) {
+  const { data: userInfo } = api.useGetUserInfoQuery();
+  const numberFormat = userInfo?.numberFormat;
   const { data, isLoading } = api.useGetImportStatusQuery(
     { cityId, inventoryId, importedFileId },
     { skip: !cityId || !inventoryId || !importedFileId },
@@ -323,7 +326,7 @@ export default function InventoryMappingStep({
                       </Table.Cell>
                       <Table.Cell>
                         <Text color="content.secondary">
-                          {row.value.toLocaleString()} tCO2e
+                          {formatNumber(row.value, numberFormat)} tCO2e
                         </Text>
                       </Table.Cell>
                       <Table.Cell>
@@ -451,6 +454,7 @@ export default function InventoryMappingStep({
       {isNiccdies && (
         <NiccdiesInventoryFieldTable
           t={t}
+          numberFormat={numberFormat}
           overrides={mappingOverrides}
           onMappingChange={onMappingChange}
           example={

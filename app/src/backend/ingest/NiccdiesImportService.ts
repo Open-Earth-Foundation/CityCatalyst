@@ -9,11 +9,11 @@ import {
   niccdiesScopeForRef,
   NICCDIES_NE_REFS,
   type NiccdiesMappingRow,
-} from "@/backend/niccdies-mapping";
+} from "@/backend/ingest/niccdies-mapping";
 import {
   NICCDIES_GENERAL_INFO_SHEET,
   NICCDIES_SUMMARY_SHEET,
-} from "@/backend/niccdies-workbook";
+} from "@/backend/ingest/niccdies-workbook";
 import {
   NICCDIES_FIELD_OVERRIDE_PREFIX,
   NICCDIES_STRUCTURE_FIELDS,
@@ -394,7 +394,7 @@ export function extractNiccdiesInventory(
   const produced = new Set<string>();
 
   if (!summary) {
-    warnings.push("NICCDIES workbook is missing Summary-Overall");
+    warnings.push("niccdies-warning-missing-summary");
     return { rows, warnings, cityContext, summaryTotalTonnes: undefined };
   }
 
@@ -426,7 +426,7 @@ export function extractNiccdiesInventory(
         methodology: "review_flag=unmapped",
       });
       warnings.push(
-        `Unmapped Summary-Overall row "${pair.label}" stored for review`,
+        `niccdies-warning-unmapped-row:${pair.label}`,
       );
       continue;
     }
@@ -460,13 +460,13 @@ export function extractNiccdiesInventory(
     0,
   );
   if (fodValue > 0 && icleiValue > 0) {
-    warnings.push("Both FOD and ICLEI landfill results are above 0; keeping FOD");
+    warnings.push("niccdies-warning-fod-iclei-keep-fod");
     rows.push(...fod);
   } else if (fodValue > 0) {
     rows.push(...fod);
   } else {
     if (fod.length > 0 && icleiValue > 0) {
-      warnings.push("FOD data entered, result 0; falling back to ICLEI");
+      warnings.push("niccdies-warning-fod-zero-use-iclei");
     }
     rows.push(...icleiInside);
     if (fodValue <= 0 && icleiValue <= 0) rows.push(...fod);
@@ -497,7 +497,7 @@ export function extractNiccdiesInventory(
         /unmapped|unclassified/.test(row.methodology)),
   );
   if (hasReview) {
-    warnings.push("Some NICCDIES rows need review (unmapped or Elec-Other lump)");
+    warnings.push("niccdies-warning-needs-review");
   }
 
   return {

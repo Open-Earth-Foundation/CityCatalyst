@@ -1,3 +1,4 @@
+import type { CreateCityRequest } from "@/util/validation";
 import { env } from "@/lib/runtime-env";
 import {
   type CityAttributes,
@@ -509,19 +510,7 @@ export const api = createApi({
         transformResponse: (response: { data: CountryEmissionsResponse }) =>
           response.data,
       }),
-      addCity: builder.mutation<
-        CityAttributes,
-        {
-          name: string;
-          locode: string;
-          area: number | undefined;
-          region: string;
-          country: string;
-          regionLocode: string;
-          countryLocode: string;
-          projectId?: string;
-        }
-      >({
+      addCity: builder.mutation<CityAttributes, CreateCityRequest>({
         query: (data) => ({
           url: `/city`,
           method: "POST",
@@ -1719,6 +1708,13 @@ export const api = createApi({
         transformResponse: (response: { data: UserAccessResponse }) =>
           response.data,
         providesTags: ["UserAccessStatus"],
+      }),
+      getRoutingProjects: builder.query<
+        Pick<ProjectWithCities, "projectId" | "organizationId">[],
+        void
+      >({
+        query: () => "user/projects/?view=routing",
+        providesTags: ["Projects"],
       }),
       getUserProjects: builder.query({
         query: () => ({

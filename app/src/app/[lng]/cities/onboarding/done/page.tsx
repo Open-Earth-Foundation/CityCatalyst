@@ -53,7 +53,7 @@ export default function OnboardingDone(props: { params: Promise<{ lng: string }>
         </Text>
       </Box>
       <Box display="flex" gap="24px" mt="24px">
-        <NextLink href={`/${lng}/cities/onboarding/setup?project=${projectId}`}>
+        <NextLink href={`/${lng}/cities/onboarding/setup${projectId ? `?project=${projectId}` : ""}`}>
           <Button
             variant="ghost"
             h={16}

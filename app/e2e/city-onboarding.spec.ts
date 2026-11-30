@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { dismissCookieConsent, selectCityFromOnboardingSearch } from "./helpers";
+import {
+  dismissCookieConsent,
+  selectCityFromOnboardingSearch,
+} from "./helpers";
 
 test("City Onboarding", async ({ page }) => {
   test.setTimeout(120000);
@@ -61,4 +64,101 @@ test("City Onboarding", async ({ page }) => {
       timeout: 15000,
     });
   }
+});
+
+test("a corrected city is saved once and becomes the invite and dashboard target", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  // Use distinct city search results without depending on the external gazetteer.
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const original = `City A ${suffix}`;
+  const corrected = `City B ${suffix}`;
+  await page.route(/\/search\/city\/?\?q=/, (route) => {
+    const name = new URL(route.request().url()).searchParams.get("q");
+    return route.fulfill({
+      json: {
+        data: [
+          { name, actor_id: `ZZ ${name}`, type: "city", root_path_geo: [] },
+        ],
+      },
+    });
+  });
+  await page.route(/\/actor\//, (route) =>
+    route.fulfill({ json: { data: {} } }),
+  );
+  await page.route(/\/boundary\/?$/, (route) =>
+    route.fulfill({
+      json: {
+        area: 1,
+        data: { type: "FeatureCollection", features: [] },
+      },
+    }),
+  );
+
+  const projects = await (
+    await page.request.get("/api/v1/user/projects/")
+  ).json();
+  const projectId = projects.at(-1)?.projectId;
+  let attempts = 0;
+  const saves: string[] = [];
+  await page.route(/\/api\/v1\/city\/?$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts++;
+    saves.push(route.request().postDataJSON().name);
+    if (attempts === 1) return route.fulfill({ status: 503, json: {} });
+    return route.continue();
+  });
+  let invite: { cityIds: string[]; projectId: string } | undefined;
+  await page.route(/\/user\/invites\/?$/, (route) => {
+    invite = route.request().postDataJSON();
+    return route.fulfill({ json: { success: true, inviteUrls: {} } });
+  });
+  await page.goto(
+    "/en/cities/onboarding/setup/" + (projectId ? `?project=${projectId}` : ""),
+  );
+  await dismissCookieConsent(page);
+  const select = async (name: string) => {
+    await page.getByTestId("setup-city-input").fill(name);
+    await page.locator(".group").getByText(name, { exact: true }).click();
+  };
+  const next = page.getByRole("button", { name: /^Continue$/i });
+  await select(original);
+  await next.click();
+  await expect(page.getByTestId("invite-collaborators-step")).toContainText(
+    original,
+  );
+  await page.getByRole("button", { name: "Go back" }).click();
+  await select(corrected);
+  await next.click();
+  await expect(page.getByTestId("invite-collaborators-step")).toContainText(
+    corrected,
+  );
+  expect(saves).toEqual([]);
+  await page.getByPlaceholder(/email/i).fill("journey-test@example.invalid");
+  await page.getByRole("button", { name: /add member/i }).click();
+  await next.click();
+  await expect(page.getByText(/failed to add city/i)).toBeVisible();
+  expect(invite).toBeUndefined();
+  await next.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByTestId("done-heading")).toBeVisible();
+  expect(saves).toEqual([corrected, corrected]);
+  const params = new URL(page.url()).searchParams;
+  const cityId = params.get("cityId");
+  const saved = await (
+    await page.request.get(`/api/v1/city/${cityId}/`)
+  ).json();
+  expect(saved.data.name).toBe(corrected);
+  expect(params.get("project")).toBe(saved.data.projectId);
+  if (projectId) expect(saved.data.projectId).toBe(projectId);
+  expect(invite).toMatchObject({
+    cityIds: [cityId],
+    projectId: saved.data.projectId,
+  });
+  await expect(
+    page.getByRole("link").filter({ has: page.getByTestId("check-dashboard") }),
+  ).toHaveAttribute("href", new RegExp(`/cities/${cityId}/?$`));
 });

@@ -1,5 +1,8 @@
 {
   "something-went-wrong": "Something went wrong",
+  "profile-load-failed": "We couldn't load your profile.",
+  "projects-load-failed": "We couldn't load your projects.",
+  "inventory-years-load-failed": "We couldn't load this city's inventory years.",
   "error-details": "Error details",
   "try-again": "Try again",
   "module-access-denied-ghgi": "Your city does not have access to the GHG Inventories module",

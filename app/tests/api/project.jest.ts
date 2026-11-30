@@ -30,6 +30,7 @@ import {
 } from "@/util/validation";
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
+import { ProjectService } from "@/backend/ProjectsService";
 import { db } from "@/models";
 import { randomUUID } from "node:crypto";
 import { Organization } from "@/models/Organization";
@@ -120,6 +121,62 @@ describe("Project API", () => {
       });
       await expectStatusCode(response, 400);
     });
+  });
+
+  it("lists each accessible routing project once, including city-only memberships", async () => {
+    const userId = randomUUID();
+    const organizationId = organization.organizationId;
+    await db.models.User.create({ userId, name: "Routing test" });
+    const [direct, member, orgOnly] = await db.models.Project.bulkCreate(
+      ["Direct", "City membership", "Organization"].map((name) => ({
+        ...projectData,
+        name,
+        projectId: randomUUID(),
+        organizationId,
+      })),
+    );
+    try {
+      expect(await ProjectService.fetchRoutingProjects(userId)).toEqual([]);
+      const city = await db.models.City.create({
+        cityId: randomUUID(),
+        name: "Member city",
+        projectId: member.projectId,
+      });
+      await city.addUser(userId);
+      await db.models.ProjectAdmin.create({
+        userId,
+        projectId: direct.projectId,
+        projectAdminId: randomUUID(),
+      });
+      const summary = (project: typeof direct) => ({
+        projectId: project.projectId,
+        organizationId,
+      });
+      expect(await ProjectService.fetchRoutingProjects(userId)).toEqual([
+        summary(direct),
+        summary(member),
+      ]);
+
+      await db.models.OrganizationAdmin.create({
+        userId,
+        organizationId,
+        organizationAdminId: randomUUID(),
+      });
+      const routes = await ProjectService.fetchRoutingProjects(userId);
+      expect(routes).toHaveLength(3);
+      expect(routes).toEqual(
+        expect.arrayContaining([direct, member, orgOnly].map(summary)),
+      );
+      const details = await ProjectService.fetchUserProjects(userId);
+      expect(
+        details.find((project) => project.projectId === member.projectId)
+          ?.cities[0].cityId,
+      ).toBe(city.cityId);
+    } finally {
+      await db.models.User.destroy({ where: { userId } });
+      await db.models.City.destroy({ where: { projectId: member.projectId } });
+      await db.models.Project.destroy({ where: { organizationId } });
+    }
   });
 
   describe("GET /api/v1/organizations/[organizationId]/projects", () => {

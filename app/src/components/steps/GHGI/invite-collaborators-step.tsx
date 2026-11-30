@@ -56,7 +56,7 @@ interface InvitedMember {
 }
 
 export interface InviteCollaboratorsStepRef {
-  sendInvites: () => Promise<{
+  sendInvites: (city?: { projectId: string; cityId: string }) => Promise<{
     inviteUrls?: Record<string, string>;
     emailFailures?: string[];
     copied?: boolean;
@@ -68,7 +68,7 @@ const InviteCollaboratorsStep = forwardRef<
   {
     lng: string;
     onValidityChange?: (canSubmit: boolean) => void;
-    createdProjectId?: string | null;
+    onboardingCity?: { name: string; projectName?: string; saved: boolean };
     // Limits the project list to this organization (otherwise all of the
     // current user's projects are offered, regardless of organization).
     organizationId?: string;
@@ -77,7 +77,7 @@ const InviteCollaboratorsStep = forwardRef<
     variant?: "page" | "modal";
   }
 >((props, ref) => {
-  const { lng, onValidityChange, createdProjectId, organizationId } = props;
+  const { lng, onValidityChange, onboardingCity, organizationId } = props;
   const variant = props.variant ?? "page";
   const isModal = variant === "modal";
   const { t } = useTranslation(lng, "onboarding");
@@ -96,7 +96,7 @@ const InviteCollaboratorsStep = forwardRef<
   // need the organization listing rather than their own memberships.
   const { data: userProjects } = useGetUserProjectsQuery(
     {},
-    { skip: !!organizationId },
+    { skip: !!organizationId || !!onboardingCity },
   );
   const { data: organizationProjects } = useGetProjectsQuery(
     { organizationId: organizationId ?? "" },
@@ -110,15 +110,10 @@ const InviteCollaboratorsStep = forwardRef<
 
   useEffect(() => {
     if (selectedProject.length > 0 || !projectsData) return;
-    if (
-      createdProjectId &&
-      projectsData.some((p) => p.projectId === createdProjectId)
-    ) {
-      setSelectedProject([createdProjectId]);
-    } else if (projectsData.length === 1) {
+    if (projectsData.length === 1) {
       setSelectedProject([projectsData[0].projectId]);
     }
-  }, [createdProjectId, projectsData, selectedProject.length]);
+  }, [projectsData, selectedProject.length]);
 
   const isCollaborator =
     accessStatus?.isCollaborator &&
@@ -165,10 +160,11 @@ const InviteCollaboratorsStep = forwardRef<
   useEffect(() => {
     onValidityChange?.(
       invitedMembers.length > 0 &&
-        selectedProject.length > 0 &&
-        inviteCityIds.length > 0,
+        (!!onboardingCity ||
+          (selectedProject.length > 0 && inviteCityIds.length > 0)),
     );
   }, [
+    onboardingCity,
     invitedMembers.length,
     selectedProject.length,
     inviteCityIds.length,
@@ -198,16 +194,13 @@ const InviteCollaboratorsStep = forwardRef<
   };
 
   useImperativeHandle(ref, () => ({
-    sendInvites: async () => {
-      if (
-        !invitedMembers.length ||
-        !selectedProject.length ||
-        !inviteCityIds.length
-      )
-        return;
+    sendInvites: async (city) => {
+      const projectId = city?.projectId ?? selectedProject[0];
+      const cityIds = city ? [city.cityId] : inviteCityIds;
+      if (!invitedMembers.length || !projectId || !cityIds.length) return;
       const result = await inviteUsers({
-        projectId: selectedProject[0],
-        cityIds: inviteCityIds,
+        projectId,
+        cityIds,
         invites: invitedMembers.map((m) => ({
           email: m.email,
           role: m.role,
@@ -258,73 +251,91 @@ const InviteCollaboratorsStep = forwardRef<
         })}
         data-testid="invite-collaborators-form-card"
       >
-        <Box>
-          <Text
-            color="content.secondary"
-            fontFamily="heading"
-            fontSize="label.lg"
-            fontWeight="medium"
-            lineHeight="20px"
-            letterSpacing="0.5px"
-            mb={1.5}
-          >
-            {t("project")}
-            <Text as="span" color="sentiment.negativeDefault">
-              {" *"}
+        {onboardingCity ? (
+          <Box>
+            <Text fontWeight="semibold">
+              {t(
+                onboardingCity.saved
+                  ? "onboarding-city-saved"
+                  : "onboarding-save-on-finish",
+                { city: onboardingCity.name },
+              )}
             </Text>
-          </Text>
-          {hasSingleProject ? (
-            <Input
-              readOnly
-              value={projectsData?.[0]?.name ?? ""}
-              h={12}
-              border="inputBox"
-              borderRadius="sm"
-              background="background.neutral"
-              color="content.tertiary"
-              data-testid="invite-collaborators-project-readonly"
-            />
-          ) : (
-            <SelectRoot
-              value={selectedProject}
-              onValueChange={(e) => {
-                setSelectedProject(e.value);
-                setSelectedCities([]);
-              }}
-              collection={projectCollection}
-              variant="outline"
-              h={12}
-              css={{
-                "& [data-part=control]": {
-                  bg: "background.default",
-                  borderRadius: "sm",
-                },
-                "& [data-part=trigger]": {
-                  h: "full",
-                  bg: "background.default",
-                  shadow: "sm",
-                  borderColor: "border.default",
-                  borderRadius: "sm",
-                },
-              }}
+            {onboardingCity.projectName && (
+              <Text>{onboardingCity.projectName}</Text>
+            )}
+            {invitedMembers.some((member) => member.role === "admin") && (
+              <Text>{t("invite-collaborators-admin-cities-info")}</Text>
+            )}
+          </Box>
+        ) : (
+          <Box>
+            <Text
+              color="content.secondary"
+              fontFamily="heading"
+              fontSize="label.lg"
+              fontWeight="medium"
+              lineHeight="20px"
+              letterSpacing="0.5px"
+              mb={1.5}
             >
-              <SelectTrigger h="full">
-                <SelectValueText
-                  placeholder={tSettings("select-a-project")}
-                  mt={1}
-                />
-              </SelectTrigger>
-              <SelectContent portalled={false}>
-                {projectCollection.items.map((p) => (
-                  <SelectItem key={p.value} item={p.value}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </SelectRoot>
-          )}
-        </Box>
-
+              {t("project")}
+              <Text as="span" color="sentiment.negativeDefault">
+                {" *"}
+              </Text>
+            </Text>
+            {hasSingleProject ? (
+              <Input
+                readOnly
+                value={projectsData?.[0]?.name ?? ""}
+                h={12}
+                border="inputBox"
+                borderRadius="sm"
+                background="background.neutral"
+                color="content.tertiary"
+                data-testid="invite-collaborators-project-readonly"
+              />
+            ) : (
+              <SelectRoot
+                value={selectedProject}
+                onValueChange={(e) => {
+                  setSelectedProject(e.value);
+                  setSelectedCities([]);
+                }}
+                collection={projectCollection}
+                variant="outline"
+                h={12}
+                css={{
+                  "& [data-part=control]": {
+                    bg: "background.default",
+                    borderRadius: "sm",
+                  },
+                  "& [data-part=trigger]": {
+                    h: "full",
+                    bg: "background.default",
+                    shadow: "sm",
+                    borderColor: "border.default",
+                    borderRadius: "sm",
+                  },
+                }}
+              >
+                <SelectTrigger h="full">
+                  <SelectValueText
+                    placeholder={tSettings("select-a-project")}
+                    mt={1}
+                  />
+                </SelectTrigger>
+                <SelectContent portalled={false}>
+                  {projectCollection.items.map((p) => (
+                    <SelectItem key={p.value} item={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </SelectRoot>
+            )}
+          </Box>
+        )}
         <Box>
           <Text
             color="content.secondary"
@@ -505,99 +516,101 @@ const InviteCollaboratorsStep = forwardRef<
         </Box>
       </Flex>
 
-      {hasCollaboratorInvite && selectedProject.length > 0 && (
-        <Box
-          {...(!isModal && {
-            bg: "background.default",
-            borderRadius: "rounded",
-            p: 6,
-            boxShadow: "1dp",
-          })}
-          data-testid="invite-collaborators-cities-card"
-        >
-          <Flex direction="column" gap={2} mb={isModal ? 4 : 6}>
-            <Text
-              fontFamily="heading"
-              fontWeight="bold"
-              fontSize="headline.sm"
-              color="content.tertiary"
-            >
-              {t("invite-collaborators-select-cities")}
-            </Text>
-            <Text color="content.tertiary" fontSize="body.md">
-              {t("invite-collaborators-select-cities-description")}
-            </Text>
-          </Flex>
-          {selectedProject.length > 0 ? (
-            <Box>
-              <Checkbox
-                checked={
-                  cityData.length > 0 &&
-                  selectedCities.length === cityData.length
-                }
-                onCheckedChange={(e) =>
-                  setSelectedCities(
-                    e.checked === true ? cityData.map((c) => c.cityId) : [],
-                  )
-                }
-                py={3}
-                mb={2}
+      {!onboardingCity &&
+        hasCollaboratorInvite &&
+        selectedProject.length > 0 && (
+          <Box
+            {...(!isModal && {
+              bg: "background.default",
+              borderRadius: "rounded",
+              p: 6,
+              boxShadow: "1dp",
+            })}
+            data-testid="invite-collaborators-cities-card"
+          >
+            <Flex direction="column" gap={2} mb={isModal ? 4 : 6}>
+              <Text
+                fontFamily="heading"
+                fontWeight="bold"
+                fontSize="headline.sm"
+                color="content.tertiary"
               >
-                <Text
-                  color="content.secondary"
-                  fontFamily="body"
-                  fontSize="body.lg"
-                  fontWeight="normal"
-                  lineHeight="24px"
-                  letterSpacing="0.5px"
+                {t("invite-collaborators-select-cities")}
+              </Text>
+              <Text color="content.tertiary" fontSize="body.md">
+                {t("invite-collaborators-select-cities-description")}
+              </Text>
+            </Flex>
+            {selectedProject.length > 0 ? (
+              <Box>
+                <Checkbox
+                  checked={
+                    cityData.length > 0 &&
+                    selectedCities.length === cityData.length
+                  }
+                  onCheckedChange={(e) =>
+                    setSelectedCities(
+                      e.checked === true ? cityData.map((c) => c.cityId) : [],
+                    )
+                  }
+                  py={3}
+                  mb={2}
                 >
-                  {t("invite-collaborators-all-cities")}
-                </Text>
-              </Checkbox>
-              <Separator borderColor="border.overlay" mb={2} />
-              <CheckboxGroup
-                value={selectedCities}
-                onValueChange={setSelectedCities}
-              >
-                <Box
-                  display="grid"
-                  gridTemplateColumns={{
-                    base: "1fr",
-                    sm: "repeat(2, 1fr)",
-                    md: "repeat(3, 1fr)",
-                  }}
-                  columnGap={3}
+                  <Text
+                    color="content.secondary"
+                    fontFamily="body"
+                    fontSize="body.lg"
+                    fontWeight="normal"
+                    lineHeight="24px"
+                    letterSpacing="0.5px"
+                  >
+                    {t("invite-collaborators-all-cities")}
+                  </Text>
+                </Checkbox>
+                <Separator borderColor="border.overlay" mb={2} />
+                <CheckboxGroup
+                  value={selectedCities}
+                  onValueChange={setSelectedCities}
                 >
-                  {cityData.map(({ cityId, name }) => (
-                    <ChakraCheckbox.Root key={cityId} value={cityId} py={3}>
-                      <ChakraCheckbox.HiddenInput />
-                      <ChakraCheckbox.Control>
-                        <ChakraCheckbox.Indicator cursor="pointer" />
-                      </ChakraCheckbox.Control>
-                      <ChakraCheckbox.Label>
-                        <Text
-                          color="content.secondary"
-                          fontFamily="body"
-                          fontSize="body.lg"
-                          fontWeight="normal"
-                          lineHeight="24px"
-                          letterSpacing="0.5px"
-                        >
-                          {name}
-                        </Text>
-                      </ChakraCheckbox.Label>
-                    </ChakraCheckbox.Root>
-                  ))}
-                </Box>
-              </CheckboxGroup>
-            </Box>
-          ) : (
-            <Text color="content.tertiary" fontSize="body.md">
-              {t("invite-collaborators-select-project-first")}
-            </Text>
-          )}
-        </Box>
-      )}
+                  <Box
+                    display="grid"
+                    gridTemplateColumns={{
+                      base: "1fr",
+                      sm: "repeat(2, 1fr)",
+                      md: "repeat(3, 1fr)",
+                    }}
+                    columnGap={3}
+                  >
+                    {cityData.map(({ cityId, name }) => (
+                      <ChakraCheckbox.Root key={cityId} value={cityId} py={3}>
+                        <ChakraCheckbox.HiddenInput />
+                        <ChakraCheckbox.Control>
+                          <ChakraCheckbox.Indicator cursor="pointer" />
+                        </ChakraCheckbox.Control>
+                        <ChakraCheckbox.Label>
+                          <Text
+                            color="content.secondary"
+                            fontFamily="body"
+                            fontSize="body.lg"
+                            fontWeight="normal"
+                            lineHeight="24px"
+                            letterSpacing="0.5px"
+                          >
+                            {name}
+                          </Text>
+                        </ChakraCheckbox.Label>
+                      </ChakraCheckbox.Root>
+                    ))}
+                  </Box>
+                </CheckboxGroup>
+              </Box>
+            ) : (
+              <Text color="content.tertiary" fontSize="body.md">
+                {t("invite-collaborators-select-project-first")}
+              </Text>
+            )}
+          </Box>
+        )}
     </Box>
   );
 });

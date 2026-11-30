@@ -1,7 +1,7 @@
 "use client";
 import { use, useEffect } from "react";
 
-import HomePage from "@/components/GHGIHomePage/HomePage";
+import QueryError from "@/components/QueryError";
 import { NavigationBar } from "@/components/navigation-bar";
 import { Box } from "@chakra-ui/react";
 import { useRouter } from "next/navigation";
@@ -16,29 +16,13 @@ export default function PrivateHome(props: {
   const router = useRouter();
   const { organization } = useOrganizationContext();
 
-  // Get user info to check if they have default city/inventory
-  const {
-    data: userInfo,
-    isLoading: userInfoLoading,
-    isError,
-  } = api.useGetUserInfoQuery();
+  const profile = api.useGetUserInfoQuery();
+  const projectQuery = api.useGetRoutingProjectsQuery();
+  const projects = projectQuery.data;
+  const ready = profile.isSuccess && projectQuery.isSuccess;
 
-  // Get the user's projects to decide between the Journey Navigator and the
-  // All Projects view for multi-project users
-  const { data: projects, isLoading: projectsLoading } =
-    api.useGetUserProjectsQuery({});
-
-  // Handle routing based on user's default city/inventory status
   useEffect(() => {
-    if (userInfoLoading || projectsLoading) return; // Wait for user info and projects to load
-    // RTK Query reports isLoading: false for a not-yet-initiated query on the
-    // first render, before its fetch has actually been dispatched, so also
-    // wait for the projects data itself to arrive before deciding.
-    if (!projects) return;
-
-    // Don't redirect to onboarding if there was an API error (e.g., rate limiting)
-    // The user should stay on the current page and retry
-    if (isError) return;
+    if (!ready || !projects) return;
 
     if (projects.length > 1) {
       // Match whichever organization is active in the sidebar org switcher
@@ -54,36 +38,7 @@ export default function PrivateHome(props: {
     }
 
     router.replace(`/${lng}/cities/`);
-  }, [
-    lng,
-    router,
-    userInfo,
-    userInfoLoading,
-    isError,
-    projects,
-    projectsLoading,
-    organization,
-  ]);
-
-  // Only render the (deprecated) fallback home page when there was an error
-  // fetching user info, so the user has something to retry from. In every
-  // other case a redirect is either pending or about to be dispatched by the
-  // effect above, so keep showing the loading state — otherwise this page
-  // briefly mounts, and its own onboarding-redirect effects race the
-  // redirect above.
-  if (!userInfoLoading && !projectsLoading && isError) {
-    return (
-      <Box
-        h="full"
-        display="flex"
-        flexDirection="column"
-        bg="background.backgroundLight"
-      >
-        <NavigationBar showMenu lng={lng} />
-        <HomePage lng={lng} isPublic={false} />
-      </Box>
-    );
-  }
+  }, [lng, router, ready, projects, organization]);
 
   return (
     <Box
@@ -93,7 +48,20 @@ export default function PrivateHome(props: {
       bg="background.backgroundLight"
     >
       <NavigationBar showMenu lng={lng} />
-      <ProgressLoader />
+      {profile.isError || projectQuery.isError ? (
+        <QueryError
+          lng={lng}
+          messageKey={
+            profile.isError ? "profile-load-failed" : "projects-load-failed"
+          }
+          retry={() => {
+            if (profile.isError) void profile.refetch();
+            if (projectQuery.isError) void projectQuery.refetch();
+          }}
+        />
+      ) : (
+        <ProgressLoader />
+      )}
     </Box>
   );
 }

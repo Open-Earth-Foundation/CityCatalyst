@@ -1,66 +1,50 @@
 "use client";
+
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { api } from "@/services/api";
-import { useGetCityYearsQuery } from "@/services/api";
+import {
+  useGetCityModuleAccessQuery,
+  useGetCityYearsQuery,
+} from "@/services/api";
+import { Modules } from "@/util/constants";
+import { isFetchBaseQueryError } from "@/util/helpers";
 import ProgressLoader from "@/components/ProgressLoader";
+import MissingCityDashboard from "@/components/missing-city-dashboard";
+import QueryError from "@/components/QueryError";
 
 export default function GHGIPage() {
   const router = useRouter();
-  const { lng, cityId, inventoryId } = useParams();
-
-  const cityIdValue = Array.isArray(cityId) ? cityId[0] : cityId;
-  const inventoryIdValue = Array.isArray(inventoryId)
-    ? inventoryId[0]
-    : inventoryId;
-
-  // Get user info to check if they have default city/inventory
-  const { data: userInfo, isLoading: userInfoLoading } =
-    api.useGetUserInfoQuery();
-
-  // Get city years to find the most recent inventory
-  const { data: cityYears, isLoading: cityYearsLoading } = useGetCityYearsQuery(
-    cityIdValue!,
-    { skip: !cityIdValue },
-  );
+  const { lng, cityId } = useParams<{ lng: string; cityId: string }>();
+  const { currentData, isSuccess, error, refetch } =
+    useGetCityYearsQuery(cityId);
+  // The layout handles denied access. Share its cached check before navigating.
+  const { currentData: access } = useGetCityModuleAccessQuery({
+    cityId,
+    moduleId: Modules.GHGI.id,
+  });
 
   useEffect(() => {
-    if (userInfoLoading || cityYearsLoading) return;
-    // no inventory in URL
-    if (!inventoryIdValue) {
-      // get the most recent inventory for the city
-      if (cityYears?.years && cityYears.years.length > 0) {
-        const mostRecentInventory = [...cityYears.years].sort(
-          (a, b) => b.year - a.year,
-        )[0];
+    if (!access?.hasAccess || !isSuccess || !currentData) return;
+    const latest = [...currentData.years].sort((a, b) => b.year - a.year)[0];
+    router.replace(
+      `/${lng}/cities/${cityId}/GHGI/${latest?.inventoryId ?? "onboarding"}`,
+    );
+  }, [access, currentData, isSuccess, cityId, lng, router]);
 
-        if (mostRecentInventory) {
-          router.replace(
-            `/${lng}/cities/${cityIdValue}/GHGI/${mostRecentInventory.inventoryId}`,
-          );
-          return;
-        }
-      } else {
-        // there are no inventories for this city, redirect to onboarding
-        router.replace(`/${lng}/cities/${cityIdValue}/GHGI/onboarding`);
-      }
-    }
-  }, [
-    userInfo,
-    cityYears,
-    userInfoLoading,
-    cityYearsLoading,
-    lng,
-    router,
-    cityIdValue,
-    inventoryIdValue,
-  ]);
-
-  // Show loading state while determining where to redirect
-  if (userInfoLoading || cityYearsLoading) {
-    return <ProgressLoader />;
+  if (
+    isFetchBaseQueryError(error) &&
+    [401, 403, 404].includes(Number(error.status))
+  ) {
+    return <MissingCityDashboard lng={lng} error={error} />;
   }
-
-  // This should not render as we always redirect
-  return null;
+  if (error) {
+    return (
+      <QueryError
+        lng={lng}
+        messageKey="inventory-years-load-failed"
+        retry={refetch}
+      />
+    );
+  }
+  return <ProgressLoader />;
 }

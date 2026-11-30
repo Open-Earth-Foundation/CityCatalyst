@@ -34,16 +34,18 @@ export function ClientRootLayout({
       },
     );
 
-  if (isUserInfoLoading || isLoadingUserAccessStatus) {
+  const hasMembership =
+    userAccessStatus?.isProjectAdmin ||
+    userAccessStatus?.isOrgOwner ||
+    userAccessStatus?.isCollaborator;
+  if ((!hasMembership && isUserInfoLoading) || isLoadingUserAccessStatus) {
     return <ProgressLoader />;
   }
 
   if (
     userAccessStatus &&
     !(
-      userAccessStatus?.isProjectAdmin ||
-      userAccessStatus?.isOrgOwner ||
-      userAccessStatus?.isCollaborator ||
+      hasMembership ||
       userInfo?.role === Roles.Admin ||
       // TODO: Remove this once we have a way to handle new user access on dev
       userInfo?.role === Roles.User

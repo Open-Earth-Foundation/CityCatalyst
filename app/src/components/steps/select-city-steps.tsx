@@ -78,14 +78,6 @@ export type CountryEmissionsEntry = {
   total_emissions: number;
 };
 
-export type OnboardingData = {
-  name: string;
-  locode: string;
-  year: number;
-  inventoryGoal: string;
-  globalWarmingPotential: string;
-};
-
 export default function SelectCityStep({
   errors,
   register,
@@ -94,7 +86,6 @@ export default function SelectCityStep({
   watch,
   ocCityData,
   setOcCityData,
-  setData,
   projectsList,
   selectedProject,
   setSelectedProject,
@@ -107,7 +98,6 @@ export default function SelectCityStep({
   watch: (name: string) => unknown;
   ocCityData?: OCCityAttributes;
   setOcCityData: (cityData: OCCityAttributes) => void;
-  setData: (data: OnboardingData) => void;
   projectsList: ProjectWithCities[] | undefined;
   selectedProject: string[];
   setSelectedProject: (val: string[]) => void;
@@ -135,16 +125,6 @@ export default function SelectCityStep({
     setLocode(city.actor_id);
     setOcCityData(city);
 
-    if (year) {
-      setData({
-        name: city.name,
-        locode: city.actor_id!,
-        year: year!,
-        globalWarmingPotential: "",
-        inventoryGoal: "",
-      });
-    }
-
     setIsCityNew(true);
   };
 
@@ -160,18 +140,6 @@ export default function SelectCityStep({
         })) ?? [],
     });
   }, [projectsList, t]);
-
-  useEffect(() => {
-    if (year && ocCityData) {
-      setData({
-        name: ocCityData.name,
-        locode: ocCityData.actor_id,
-        year: year!,
-        globalWarmingPotential: "",
-        inventoryGoal: "",
-      });
-    }
-  }, [year, ocCityData, setData]);
 
   useEffect(() => {
     if (!cityInputQuery || cityInputQuery.length === 0) {
@@ -198,7 +166,7 @@ export default function SelectCityStep({
   });
 
   useEffect(() => {
-    if (CCCityData) {
+    if (CCCityData && !ocCityData) {
       setValue("city", CCCityData.name ?? "");
       setLocode(CCCityData.locode);
       setOcCityData({
@@ -209,7 +177,7 @@ export default function SelectCityStep({
         area: 0,
       });
     }
-  }, [CCCityData, setValue, setOcCityData]);
+  }, [CCCityData, ocCityData, setValue, setOcCityData]);
 
   // react to API data changes and different year selections
   useEffect(() => {

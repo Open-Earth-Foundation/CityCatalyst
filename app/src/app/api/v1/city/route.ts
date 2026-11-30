@@ -159,7 +159,8 @@ export const POST = apiHandler(async (req, { session }) => {
         defaults: {
           projectId: randomUUID(),
           name: "Default Project",
-          description: "Default project created automatically during onboarding",
+          description:
+            "Default project created automatically during onboarding",
           cityCountLimit: 999999,
           organizationId: orgAdmin.organizationId,
         },
@@ -208,108 +209,110 @@ export const POST = apiHandler(async (req, { session }) => {
     throw new createHttpError.NotFound("Project not found");
   }
 
-  // Load additional project data needed for the rest of the function
+  const { city, created } = await db.sequelize!.transaction(
+    async (transaction) => {
+      // Serialize additions to this project so retries also respect its city limit.
+      const lockedProject = await db.models.Project.findByPk(
+        project.projectId,
+        {
+          attributes: ["cityCountLimit"],
+          lock: transaction.LOCK.UPDATE,
+          transaction,
+        },
+      );
+      if (!lockedProject)
+        throw new createHttpError.NotFound("Project not found");
+
+      const matchingCities = await db.models.City.findAll({
+        where: { projectId: project.projectId, locode: body.locode },
+        include: [
+          {
+            model: db.models.User,
+            as: "users",
+            attributes: ["userId"],
+            where: { userId: session.user.id },
+            required: false,
+            through: { attributes: [] },
+          },
+        ],
+        order: [
+          ["created", "ASC"],
+          ["cityId", "ASC"],
+        ],
+        transaction,
+      });
+      // Older projects can have several rows for one locode. Prefer the user's own city.
+      const existingCity =
+        matchingCities.find((city) => city.users.length > 0) ??
+        matchingCities[0];
+      if (existingCity) return { city: existingCity, created: false };
+      const count = await db.models.City.count({
+        where: { projectId: project.projectId },
+        transaction,
+      });
+      if (count >= Number(lockedProject.cityCountLimit)) {
+        throw new createHttpError.BadRequest("city-count-limit-reached");
+      }
+
+      const city = await db.models.City.create(
+        { ...body, cityId: randomUUID() },
+        { transaction },
+      );
+      await city.addUser(session.user.id, { transaction });
+      return { city, created: true };
+    },
+  );
+  if (!created) return NextResponse.json({ data: city });
+
   await project.reload({
     include: [
-      {
-        model: db.models.City,
-        as: "cities",
-      },
       {
         model: db.models.Organization,
         as: "organization",
         attributes: ["organizationId", "name", "logoUrl", "active"],
-        include: [
-          {
-            model: db.models.Theme,
-            as: "theme",
-          },
-        ],
+        include: [{ model: db.models.Theme, as: "theme" }],
       },
     ],
   });
 
-  if (Number(project.cities.length) >= Number(project.cityCountLimit)) {
-    logger.error(
-      `City count limit reached for project ${project.projectId}. Current count: ${project?.cities?.length}, Limit: ${project?.cityCountLimit}`,
-    );
-    throw new createHttpError.BadRequest("city-count-limit-reached");
-  }
-
-  let city = await db.models.City.findOne({
+  // we need to add an email notification here for all the admins of the organization
+  const admins = await db.models.OrganizationAdmin.findAll({
     where: {
-      locode: body.locode,
+      organizationId: project.organizationId,
     },
     include: [
       {
         model: db.models.User,
-        as: "users",
-        required: true,
-        where: {
-          userId: session.user.id,
-        },
+        as: "user",
+        attributes: ["email", "name", "preferredLanguage"],
       },
     ],
   });
 
-  if (!city) {
-    city = await db.models.City.create({
-      cityId: randomUUID(),
-      ...body,
-    });
+  // fire and forget email notification to all admins
+  EmailService.sendCityAddedNotification({
+    users: admins.map((admin) => admin.user),
+    brandInformation: {
+      color: project.organization.theme?.primaryColor,
+      logoUrl: project.organization.logoUrl || "",
+    },
+    project: project,
+    organizationName: project.organization.name as string,
+    cities: [city],
+  });
 
-    // Verify user exists before adding to city
-    const user = await db.models.User.findByPk(session.user.id);
-    if (!user) {
-      logger.error(
-        { userId: session.user.id, sessionUser: session.user },
-        "User from session does not exist in database - session/DB out of sync",
-      );
-      throw new createHttpError.InternalServerError(
-        "User account not found in database. Please log out and log in again.",
-      );
-    }
-
-    await city.addUser(session.user.id);
-    // we need to add an email notification here for all the admins of the organization
-    const admins = await db.models.OrganizationAdmin.findAll({
-      where: {
-        organizationId: project.organizationId,
-      },
-      include: [
-        {
-          model: db.models.User,
-          as: "user",
-          attributes: ["email", "name", "preferredLanguage"],
-        },
-      ],
-    });
-
-    // fire and forget email notification to all admins
-    EmailService.sendCityAddedNotification({
-      users: admins.map((admin) => admin.user),
-      brandInformation: {
-        color: project.organization.theme?.primaryColor,
-        logoUrl: project.organization.logoUrl || "",
-      },
-      project: project,
-      organizationName: project.organization.name as string,
-      cities: [city],
-    });
-
-    // Update user defaults to include the newly created city
-    try {
-      await UserService.updateDefaults(session.user.id);
-      logger.info(
-        `Updated user defaults for user ${session.user.id} after city creation`,
-      );
-    } catch (error) {
-      logger.error(
-        { error, userId: session.user.id },
-        "Failed to update user defaults after city creation",
-      );
-      // Don't fail the city creation if updating defaults fails
-    }
+  // Update user defaults to include the newly created city
+  try {
+    await UserService.updateDefaults(session.user.id);
+    logger.info(
+      `Updated user defaults for user ${session.user.id} after city creation`,
+    );
+  } catch (error) {
+    logger.error(
+      { error, userId: session.user.id },
+      "Failed to update user defaults after city creation",
+    );
+    // Don't fail the city creation if updating defaults fails
   }
 
   return NextResponse.json({ data: city });

@@ -24,9 +24,9 @@ const MissingCityDashboard = ({
   const { t } = useTranslation(lng, "dashboard");
   const router = useRouter();
 
-  // Determine if it's a 401 (access denied) or 404 (city not found)
-  const is401Error = isFetchBaseQueryError(error) && error.status === 401;
-  const isAccessDenied = is401Error;
+  const isAccessDenied =
+    isFetchBaseQueryError(error) &&
+    (error.status === 401 || error.status === 403);
 
   const title = isAccessDenied ? t("access-denied") : t("city-not-found");
 

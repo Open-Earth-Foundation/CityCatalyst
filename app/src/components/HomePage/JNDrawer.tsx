@@ -510,7 +510,10 @@ const JNDrawer = ({
   const { t } = useTranslation(lng, "dashboard");
   const router = useRouter();
   const navigateToCity = useCitySwitchNavigation(lng);
-  const { data: projectsData, isLoading } = useGetUserProjectsQuery({});
+  const { data: projectsData, isLoading } = useGetUserProjectsQuery(
+    {},
+    { skip: !isOpen },
+  );
   const { organization, setOrganization } = useOrganizationContext();
   // Load orgs with the page so the drawer can show the org select immediately.
   const { data: rawOrganizations } = api.useGetUserOrganizationsQuery();

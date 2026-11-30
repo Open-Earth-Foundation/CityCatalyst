@@ -379,7 +379,7 @@ async function walkCitiesOnboardingWizard(
   const city = nextE2ECity();
   await selectCityFromOnboardingSearch(page, city.name, city.region);
 
-  // Continue (creates the city, advances to invite collaborators)
+  // Review the selected city and invite collaborators before saving.
   {
     const continueButton = page
       .getByRole("button", { name: /^Continue$/ })

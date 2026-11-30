@@ -1,15 +1,35 @@
 import { db } from "@/models";
 import { logger } from "@/services/logger";
 import { CityResponse, ProjectWithCities } from "@/util/types";
+import { QueryTypes } from "sequelize";
 import uniqBy from "lodash/uniqBy";
 
 export class ProjectService {
+  public static async fetchRoutingProjects(userId: string) {
+    // Keep the detailed listing's access-path precedence for the fallback organization.
+    return db.sequelize!.query<
+      Pick<ProjectWithCities, "projectId" | "organizationId">
+    >(
+      `SELECT p.project_id AS "projectId", p.organization_id AS "organizationId"
+       FROM "Project" p
+       JOIN (
+         SELECT project_id, 1 AS priority FROM "ProjectAdmin" WHERE user_id = :userId
+         UNION ALL
+         SELECT p.project_id, 2 FROM "OrganizationAdmin" oa
+         JOIN "Project" p ON p.organization_id = oa.organization_id WHERE oa.user_id = :userId
+         UNION ALL
+         SELECT c.project_id, 3 FROM "CityUser" cu
+         JOIN "City" c ON c.city_id = cu.city_id WHERE cu.user_id = :userId
+       ) membership ON membership.project_id = p.project_id
+       GROUP BY p.project_id, p.organization_id
+       ORDER BY MIN(membership.priority), p.project_id`,
+      { replacements: { userId }, type: QueryTypes.SELECT },
+    );
+  }
+
   public static async fetchUserProjects(
     userId: string,
   ): Promise<ProjectWithCities[]> {
-    // perform access control
-    await db.models.User.findByPk(userId, {});
-
     const projectAdminAssociations = await db.models.ProjectAdmin.findAll({
       where: {
         userId: userId,
@@ -106,7 +126,8 @@ export class ProjectService {
           cities: assoc.project.cities.map((city) => ({
             name: city.name as string,
             cityId: city.cityId as string,
-            inventories: city.inventories as unknown as CityResponse["inventories"],
+            inventories:
+              city.inventories as unknown as CityResponse["inventories"],
             country: city.country as string,
             countryLocode: city.countryLocode as string,
             region: city.region as string,
@@ -124,7 +145,8 @@ export class ProjectService {
           cities: project.cities.map((city) => ({
             name: city.name as string,
             cityId: city.cityId as string,
-            inventories: city.inventories as unknown as CityResponse["inventories"],
+            inventories:
+              city.inventories as unknown as CityResponse["inventories"],
             country: city.country as string,
             countryLocode: city.countryLocode as string,
             region: city.region as string,
@@ -153,7 +175,8 @@ export class ProjectService {
           const city = {
             name: cityUserAsocc.city.name as string,
             cityId: cityUserAsocc.city.cityId as string,
-            inventories: cityUserAsocc.city.inventories as unknown as CityResponse["inventories"],
+            inventories: cityUserAsocc.city
+              .inventories as unknown as CityResponse["inventories"],
             country: cityUserAsocc.city.country as string,
             countryLocode: cityUserAsocc.city.countryLocode as string,
             region: cityUserAsocc.city.region as string,

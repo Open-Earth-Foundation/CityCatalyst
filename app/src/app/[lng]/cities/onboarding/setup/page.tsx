@@ -4,14 +4,14 @@ import { useTranslation } from "@/i18n/client";
 import { api, useAddCityMutation } from "@/services/api";
 
 import { OCCityAttributes } from "@/util/types";
-import { GHGIFormInputs, GHGIOnboardingData } from "@/util/GHGI/types";
+import { GHGIFormInputs } from "@/util/GHGI/types";
 import { MdArrowBack, MdArrowForward } from "react-icons/md";
 import { Box, Icon, Text, useSteps } from "@chakra-ui/react";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import type { SubmitHandler } from "react-hook-form";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import SelectCityStep from "@/components/steps/select-city-steps";
 import InviteCollaboratorsStep, {
   type InviteCollaboratorsStepRef,
@@ -26,7 +26,6 @@ import { isFetchBaseQueryError } from "@/util/helpers";
 import ProjectLimitModal from "@/components/project-limit";
 
 type Inputs = { city: string } & GHGIFormInputs;
-type OnboardingData = GHGIOnboardingData;
 
 /**
  * City onboarding (no city yet): select city → invite collaborators.
@@ -48,6 +47,7 @@ export default function OnboardingSetup(props: {
     formState: { errors },
   } = useForm<Inputs>();
 
+  const cityName = useWatch({ control, name: "city" });
   const params = useSearchParams();
   const projectId = params.get("project");
 
@@ -58,11 +58,12 @@ export default function OnboardingSetup(props: {
     { skip: !EnterpriseMode },
   );
 
-  useEffect(() => {
-    if (projectsList && projectsList.length > 0) {
-      setSelectedProject([projectsList[0].projectId]);
-    }
-  }, [projectsList]);
+  const [projectChoice, setProjectChoice] = useState<string[]>();
+  const selectedProjectId =
+    projectChoice?.[0] ?? projectId ?? projectsList?.[0]?.projectId;
+  const project = projectsList?.find(
+    (item) => item.projectId === selectedProjectId,
+  );
 
   const steps = [
     { title: t("setup-step") },
@@ -73,7 +74,7 @@ export default function OnboardingSetup(props: {
 
   const {
     value: activeStep,
-    goToNextStep,
+    setStep,
     goToPrevStep,
   } = useSteps({
     defaultStep: 0,
@@ -82,22 +83,14 @@ export default function OnboardingSetup(props: {
 
   const [addCity] = useAddCityMutation();
 
-  const [data, setData] = useState<OnboardingData>({
-    name: "",
-    locode: "",
-    year: -1,
-    inventoryGoal: "",
-    globalWarmingPotential: "",
-  });
   const [ocCityData, setOcCityData] = useState<OCCityAttributes>();
   const [isProjectLimitModalOpen, setIsProjectLimitModalOpen] = useState(false);
-  const [createdCityId, setCreatedCityId] = useState<string | null>(null);
-  const [createdProjectId, setCreatedProjectId] = useState<string | null>(
-    null,
-  );
-  const [isSubmittingStep, setIsSubmittingStep] = useState(false);
+  const [savedCity, setSavedCity] = useState<{
+    cityId: string;
+    projectId: string;
+  }>();
+  const submitting = useRef(false);
   const [isFinishing, setIsFinishing] = useState(false);
-  // Continue on the invite step requires project + email(s) + city (CC-652).
   const [canSubmitInvite, setCanSubmitInvite] = useState(false);
 
   const inviteStepRef = useRef<InviteCollaboratorsStepRef>(null);
@@ -107,104 +100,73 @@ export default function OnboardingSetup(props: {
     showErrorToast();
   };
 
-  const { data: cityArea } = api.useGetCityBoundaryQuery(
+  const { currentData: cityArea } = api.useGetCityBoundaryQuery(
     ocCityData?.actor_id ?? "",
     { skip: !ocCityData?.actor_id },
   );
 
-  // Final step: send invites (if any) and finish onboarding. The user's
-  // default city is already set server-side when the city is created.
-  // Inventory creation happens separately, outside onboarding.
-  const finishOnboarding = async () => {
-    setIsFinishing(true);
-    const doneParams = new URLSearchParams();
-    if (projectId) doneParams.set("project", projectId);
-    if (createdCityId) doneParams.set("cityId", createdCityId);
-    router.push(`/${lng}/cities/onboarding/done?${doneParams.toString()}`);
-    setIsFinishing(false);
-  };
-
-  // Step 0: validate project limit, create city, then advance to invite.
-  const onSubmit: SubmitHandler<Inputs> = async (formData) => {
-    if (activeStep !== 0) return;
-
-    // Guaranteed by the disabled state of the submit button, which requires ocCityData.
+  const onSubmit: SubmitHandler<Inputs> = () => {
     if (!ocCityData) return;
-
-    const selectedProjectId =
-      selectedProject.length > 0 ? selectedProject[0] : undefined;
-    if (EnterpriseMode && selectedProjectId) {
-      const project = projectsList?.find(
-        (proj) => proj.projectId === selectedProjectId,
-      );
-      const isCityAlreadyAdded = project?.cities.some(
-        (city) =>
-          city.name === formData.city && city.locode === ocCityData?.actor_id,
-      );
-      if (
-        Number(project?.cities.length) >=
-          Number(project?.cityCountLimit as unknown as string) &&
-        !isCityAlreadyAdded
-      ) {
-        setIsProjectLimitModalOpen(true);
-        return;
-      }
+    if (
+      project &&
+      project.cities.length >= Number(project.cityCountLimit) &&
+      !project.cities.some((city) => city.locode === ocCityData.actor_id)
+    ) {
+      setIsProjectLimitModalOpen(true);
+      return;
     }
-
-    const nextData: OnboardingData = {
-      ...data,
-      ...formData,
-      locode: ocCityData.actor_id,
-      name: ocCityData.name,
-    };
-    setData(nextData);
-
-    if (!createdCityId) {
-      setIsSubmittingStep(true);
-      const area = cityArea?.area ?? ocCityData?.area ?? undefined;
-      const region = ocCityData?.root_path_geo.filter(
-        (item) => item.type === "adm1",
-      )[0];
-      const country = ocCityData?.root_path_geo.filter(
-        (item) => item.type === "country",
-      )[0];
-
-      try {
-        const city = await addCity({
-          name: nextData.name,
-          locode: nextData.locode!,
-          area: area ? Math.round(area) : undefined,
-          region: region?.name ?? undefined,
-          country: country?.name ?? undefined,
-          regionLocode: region?.actor_id ?? undefined,
-          countryLocode: country?.actor_id ?? undefined,
-          projectId: EnterpriseMode ? selectedProjectId : undefined,
-        }).unwrap();
-        setCreatedCityId(city?.cityId ?? null);
-        setCreatedProjectId(city?.projectId ?? null);
-      } catch (err: unknown) {
-        logger.error({ err }, "Onboarding - Failed to add city");
-        const errorData = isFetchBaseQueryError(err)
-          ? (err.data as { error?: { message?: string } })
-          : undefined;
-        makeErrorToast(
-          t("failed-to-add-city"),
-          t(errorData?.error?.message ?? ""),
-        );
-        setIsSubmittingStep(false);
-        return;
-      }
-      setIsSubmittingStep(false);
-    }
-    goToNextStep();
+    if (selectedProjectId) setProjectChoice([selectedProjectId]);
+    setStep(inviteCollaboratorsStepIndex);
   };
 
-  const [selectedProject, setSelectedProject] = useState<string[]>([]);
-  useEffect(() => {
-    if (projectId) {
-      setSelectedProject([projectId!]);
+  const finishOnboarding = async (withInvites: boolean) => {
+    if (submitting.current || !ocCityData) return;
+    submitting.current = true;
+    setIsFinishing(true);
+    let target = savedCity;
+    try {
+      if (!target) {
+        const area = cityArea?.area ?? ocCityData.area;
+        const region = ocCityData.root_path_geo.find(
+          (item) => item.type === "adm1",
+        );
+        const country = ocCityData.root_path_geo.find(
+          (item) => item.type === "country",
+        );
+        const city = await addCity({
+          name: ocCityData.name,
+          locode: ocCityData.actor_id,
+          area: area ? Math.round(area) : undefined,
+          region: region?.name,
+          country: country?.name,
+          regionLocode: region?.actor_id,
+          countryLocode: country?.actor_id,
+          projectId: selectedProjectId,
+        }).unwrap();
+        if (!city.projectId)
+          throw new Error("Saved city is missing its project");
+        target = { cityId: city.cityId, projectId: city.projectId };
+        setSavedCity(target);
+      }
+      if (withInvites) await inviteStepRef.current!.sendInvites(target);
+      const doneParams = new URLSearchParams({
+        cityId: target.cityId,
+        project: target.projectId,
+      });
+      router.push(`/${lng}/cities/onboarding/done?${doneParams}`);
+    } catch (err) {
+      logger.error({ err }, "Failed to finish city onboarding");
+      const detail = isFetchBaseQueryError(err)
+        ? (err.data as { error?: { message?: string } })?.error?.message
+        : undefined;
+      makeErrorToast(
+        t(target ? "invite-failed" : "failed-to-add-city"),
+        detail ? t(detail) : undefined,
+      );
+      submitting.current = false;
+      setIsFinishing(false);
     }
-  }, [projectId]);
+  };
 
   if (isLoading) {
     return <ProgressLoader />;
@@ -218,6 +180,7 @@ export default function OnboardingSetup(props: {
       <Box pt={16} pb={16} maxW="full" mx="auto" w={contentWidth}>
         <Button
           variant="ghost"
+          disabled={isFinishing || !!savedCity}
           onClick={() => {
             if (activeStep === 0) {
               router.back();
@@ -250,11 +213,10 @@ export default function OnboardingSetup(props: {
               watch={watch}
               ocCityData={ocCityData}
               setOcCityData={setOcCityData}
-              setData={setData}
               control={control}
               projectsList={projectsList}
-              selectedProject={selectedProject}
-              setSelectedProject={setSelectedProject}
+              selectedProject={selectedProjectId ? [selectedProjectId] : []}
+              setSelectedProject={setProjectChoice}
               t={t}
             />
           )}
@@ -263,7 +225,14 @@ export default function OnboardingSetup(props: {
               ref={inviteStepRef}
               lng={lng}
               onValidityChange={setCanSubmitInvite}
-              createdProjectId={createdProjectId}
+              onboardingCity={{
+                name: ocCityData!.name,
+                projectName:
+                  project?.name === "cc_project_default"
+                    ? t("citycatalyst-demo")
+                    : project?.name,
+                saved: !!savedCity,
+              }}
             />
           )}
         </Box>
@@ -292,8 +261,7 @@ export default function OnboardingSetup(props: {
                   onClick={handleSubmit(onSubmit)}
                   h="64px"
                   type="submit"
-                  loading={isSubmittingStep}
-                  disabled={isSubmittingStep || !ocCityData}
+                  disabled={!ocCityData || cityName !== ocCityData.name}
                 >
                   <Text
                     fontFamily="button.md"
@@ -316,7 +284,7 @@ export default function OnboardingSetup(props: {
                     variant="ghost"
                     color="content.link"
                     loading={isFinishing}
-                    onClick={finishOnboarding}
+                    onClick={() => finishOnboarding(false)}
                   >
                     <Text
                       fontFamily="button.md"
@@ -334,14 +302,7 @@ export default function OnboardingSetup(props: {
                     h="64px"
                     loading={isFinishing}
                     disabled={!canSubmitInvite || isFinishing}
-                    onClick={async () => {
-                      try {
-                        await inviteStepRef.current?.sendInvites();
-                      } catch {
-                        makeErrorToast(t("invite-failed"));
-                      }
-                      await finishOnboarding();
-                    }}
+                    onClick={() => finishOnboarding(true)}
                   >
                     <Text
                       fontFamily="button.md"

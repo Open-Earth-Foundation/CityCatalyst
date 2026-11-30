@@ -163,6 +163,8 @@
   "recent-searches-no-results": "You have no recent searches",
   "failed-to-add-city": "Failed to add city",
   "failed-to-create-inventory": "Failed to create inventory",
+  "onboarding-save-on-finish": "Finish this step to save {{city}}, or go back to change your selection.",
+  "onboarding-city-saved": "{{city}} is saved.",
   "project": "Project",
   "select-project": "Select Project",
   "city-count-limit-reached": "City count limit reached",

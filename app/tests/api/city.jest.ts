@@ -30,7 +30,7 @@ import { Roles } from "@/util/types";
 import { Project } from "@/models/Project";
 
 const cityData: Omit<CreateCityRequest, "projectId"> = {
-  locode: "XX_CITY",
+  locode: randomUUID(),
   name: "Test City",
   country: "Test Country",
   region: "Test Region",
@@ -156,18 +156,54 @@ describe("City API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it("should create a city as org admin", async () => {
+  it("reuses an existing city in the selected project without changing its members", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
 
     const req = mockRequest({ ...cityData, projectId: project?.projectId });
     const res = await createCity(req, emptyParams);
     await expectStatusCode(res, 200);
     const { data } = await res.json();
+    assert.equal(data.cityId, city.cityId);
+    assert.deepEqual(
+      (await city.getUsers()).map((user) => user.userId),
+      [collaboratorUserId],
+    );
     assert.equal(data.locode, cityData.locode);
     assert.equal(data.name, cityData.name);
     assert.equal(data.country, cityData.country);
     assert.equal(data.region, cityData.region);
     assert.equal(data.area, cityData.area);
+  });
+
+  it("creates one city and one membership for concurrent saves", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    const locode = randomUUID();
+    const body = { ...cityData, locode, projectId: project.projectId };
+    try {
+      const responses = await Promise.all([
+        createCity(mockRequest(body), emptyParams),
+        createCity(mockRequest(body), emptyParams),
+      ]);
+      for (const response of responses) await expectStatusCode(response, 200);
+      const [first, second] = await Promise.all(
+        responses.map((response) => response.json()),
+      );
+      assert.equal(first.data.cityId, second.data.cityId);
+      assert.equal(first.data.projectId, project.projectId);
+      assert.equal(await db.models.City.count({ where: { locode } }), 1);
+      assert.equal(
+        await db.models.CityUser.count({
+          where: { cityId: first.data.cityId, userId: orgAdminUserId },
+        }),
+        1,
+      );
+    } finally {
+      await db.models.User.update(
+        { defaultCityId: null },
+        { where: { userId: orgAdminUserId } },
+      );
+      await db.models.City.destroy({ where: { locode } });
+    }
   });
 
   it("should reject city creation as collaborator", async () => {

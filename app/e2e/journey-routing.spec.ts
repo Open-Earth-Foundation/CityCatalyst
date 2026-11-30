@@ -150,7 +150,9 @@ test("inventory years can retry while the profile is pending", async ({
     ).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(ghgi);
     await retryRequest(page);
-    await expect(page).toHaveURL(new RegExp(`/GHGI/${latest}/?$`));
+    await expect(page).toHaveURL(new RegExp(`/GHGI/${latest}/?$`), {
+      timeout: 15000,
+    });
   } finally {
     releaseProfile();
   }

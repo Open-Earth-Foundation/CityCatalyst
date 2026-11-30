@@ -8,6 +8,7 @@ import FormatAdapterService from "@/backend/FormatAdapterService";
 import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
+import NiccdiesImportService from "@/backend/NiccdiesImportService";
 import InventoryImportService from "@/backend/InventoryImportService";
 import InventoryReplaceService, {
   IMPORT_REPLACE_LABEL,
@@ -44,7 +45,7 @@ export function ensureBulkRowsNeedNoReview(result: ECRFImportResult): void {
   }
 }
 
-export type BulkInventoryAcceptedKind = "ecrf" | "near-ecrf";
+export type BulkInventoryAcceptedKind = "ecrf" | "near-ecrf" | "niccdies";
 
 function extensionOf(filename: string): string {
   const i = filename.lastIndexOf(".");
@@ -73,6 +74,9 @@ export function classifyBulkInventoryFile(validation: ValidationResult): {
   }
   if (validation.cirisWithoutEcrf) {
     return { kind: "not_ecrf", detectedType: "ciris_without_ecrf" };
+  }
+  if (validation.isNICCDIES) {
+    return { kind: "niccdies", detectedType: "niccdies" };
   }
   if (validation.isBIOMATEC) {
     return { kind: "not_ecrf", detectedType: "biomatec" };
@@ -104,6 +108,9 @@ export async function buildBulkInventoryImportResult(args: {
   inventoryYear?: number | null;
 }): Promise<ECRFImportResult> {
   const parsed = await FileParserService.parseFile(args.buffer, args.fileType);
+  if (args.kind === "niccdies") {
+    return NiccdiesImportService.process(parsed);
+  }
   if (args.kind === "near-ecrf") {
     const extracted = FormatAdapterService.extractNearEcrfRows(
       parsed,
@@ -375,6 +382,8 @@ export class InventoryFileAutoImportService {
               detectedColumns: validation.detectedColumns,
               adapterType:
                 classified.kind === "near-ecrf" ? "near-ecrf" : undefined,
+              isNICCDIES:
+                classified.kind === "niccdies" ? true : undefined,
               inferredYearFromFile: importResult.inferredYearFromFile,
             },
             rowCount: importResult.rowCount,

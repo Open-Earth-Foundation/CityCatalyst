@@ -224,7 +224,11 @@ export async function filterSpreadsheetToSheets(
         .replace(/<legacyDrawing\b[^>]*\/>/gi, "")
         .replace(/<legacyDrawingHF\b[^>]*\/>/gi, "")
         .replace(/<oleObjects\b[^>]*>[\s\S]*?<\/oleObjects>/gi, "")
-        .replace(/<controls\b[^>]*>[\s\S]*?<\/controls>/gi, "");
+        .replace(/<controls\b[^>]*>[\s\S]*?<\/controls>/gi, "")
+        // NICCDIES .xlsm sheets keep hyperlink rIds after rels are stripped;
+        // ExcelJS then crashes on rels[hyperlink.rId].Target.
+        .replace(/<hyperlinks\b[^>]*>[\s\S]*?<\/hyperlinks>/gi, "")
+        .replace(/<tableParts\b[^>]*>[\s\S]*?<\/tableParts>/gi, "");
       zip.file(sheetPath, cleanedSheet);
     }
     const sheetRelsPath = `xl/worksheets/_rels/${base}.rels`;

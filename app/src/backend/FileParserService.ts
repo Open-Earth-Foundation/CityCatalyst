@@ -10,6 +10,11 @@ import {
   preferEcrf3SheetName,
   sheetNameLooksLikeEcrf3,
 } from "@/backend/ciris-workbook";
+import {
+  isNiccdiesFormSheet,
+  isNiccdiesSheetList,
+  niccdiesSheetsToParse,
+} from "@/backend/niccdies-workbook";
 import { logger } from "@/services/logger";
 
 export interface ParsedSheet {
@@ -30,6 +35,8 @@ export interface ParsedFileData {
   sourceSheetNames?: string[];
   /** CIRIS/CDP multi-sheet workbook (eCRF_3 + helper tabs). */
   isCIRIS?: boolean;
+  /** NICCDIES GHG Local community workbook (Philippines LGU template). */
+  isNICCDIES?: boolean;
 }
 
 /**
@@ -39,37 +46,43 @@ export interface ParsedFileData {
 export default class FileParserService {
   /**
    * Parse an XLSX/XLSM file from a buffer.
-   * CIRIS workbooks only materialize eCRF_3 (+ Report/Overview) so ExcelJS
-   * does not expand the full ~53-sheet template into memory.
+   * CIRIS and NICCDIES workbooks only materialize the sheets Path A needs so
+   * ExcelJS does not expand the full template (or crash on VML/hyperlinks).
    */
   public static async parseXLSX(buffer: Buffer): Promise<ParsedFileData> {
     let loadBuffer = buffer;
     let sourceSheetNames: string[] | undefined;
     let isCIRIS = false;
+    let isNICCDIES = false;
 
     try {
       sourceSheetNames = await listSpreadsheetSheetNames(buffer);
+      isNICCDIES = isNiccdiesSheetList(sourceSheetNames);
       isCIRIS =
-        isCirisSheetList(sourceSheetNames) ||
-        cirisMissingEcrf3(sourceSheetNames);
-      if (isCIRIS) {
-        const keep = cirisSheetsToParse(sourceSheetNames);
-        if (keep.length > 0) {
-          loadBuffer = await filterSpreadsheetToSheets(buffer, keep);
-          logger.info(
-            {
-              ingest: true,
-              sheetCount: sourceSheetNames.length,
-              keptSheets: keep,
-            },
-            "[ciris] selective sheet parse",
-          );
-        }
+        !isNICCDIES &&
+        (isCirisSheetList(sourceSheetNames) ||
+          cirisMissingEcrf3(sourceSheetNames));
+      const keep = isNICCDIES
+        ? niccdiesSheetsToParse(sourceSheetNames)
+        : isCIRIS
+          ? cirisSheetsToParse(sourceSheetNames)
+          : [];
+      if (keep.length > 0) {
+        loadBuffer = await filterSpreadsheetToSheets(buffer, keep);
+        logger.info(
+          {
+            ingest: true,
+            sheetCount: sourceSheetNames.length,
+            keptSheets: keep,
+            format: isNICCDIES ? "niccdies" : "ciris",
+          },
+          "[ingest] selective sheet parse",
+        );
       }
     } catch (error) {
       logger.warn(
         { err: error },
-        "[ciris] selective sheet filter failed; loading full workbook",
+        "[ingest] selective sheet filter failed; loading full workbook",
       );
     }
 
@@ -115,10 +128,12 @@ export default class FileParserService {
       // CIRIS Report/Overview sheets have sparse/empty header rows; still keep
       // numeric total cells under stable Column N keys. Do not invent headers
       // for eCRF_3 (would surface as unmapped Column N in the mapping UI).
+      const isNiccdiesForm = isNICCDIES && isNiccdiesFormSheet(worksheet.name);
       const synthesizeMissingHeaders =
         !sheetNameLooksLikeEcrf3(worksheet.name) &&
         (/^report$/i.test(worksheet.name) ||
-          /^results_overview$/i.test(worksheet.name));
+          /^results_overview$/i.test(worksheet.name) ||
+          isNiccdiesForm);
       if (synthesizeMissingHeaders) {
         for (let col = 1; col <= maxCol; col++) {
           if (!headers[col]) headers[col] = `Column ${col}`;
@@ -126,7 +141,9 @@ export default class FileParserService {
       }
 
       // Data starts at Excel row 2 (row 1 is the header; exceljs is 1-based).
-      for (let rowNum = 2; rowNum <= lastUsedRow; rowNum++) {
+      // NICCDIES Summary-Overall / General Info are label/value forms.
+      const firstDataRow = isNiccdiesForm ? 1 : 2;
+      for (let rowNum = firstDataRow; rowNum <= lastUsedRow; rowNum++) {
         const row = worksheet.getRow(rowNum);
         const rowData: Record<string, string | number | null> = {};
 
@@ -164,7 +181,11 @@ export default class FileParserService {
 
     // Prefer exact eCRF_3 over Light_eCRF_3 (includes() matched Light first).
     const preferredName = preferEcrf3SheetName(sheets.map((s) => s.name));
+    const niccdiesSummary = isNICCDIES
+      ? sheets.find((s) => /^summary-overall$/i.test(s.name))
+      : undefined;
     const primarySheet =
+      niccdiesSummary ||
       (preferredName
         ? sheets.find((s) => s.name === preferredName)
         : undefined) ||
@@ -178,6 +199,7 @@ export default class FileParserService {
       fileType: "xlsx",
       sourceSheetNames,
       isCIRIS: isCIRIS || undefined,
+      isNICCDIES: isNICCDIES || undefined,
     };
   }
 

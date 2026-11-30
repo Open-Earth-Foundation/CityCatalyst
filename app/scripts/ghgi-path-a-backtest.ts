@@ -44,7 +44,7 @@ const RECALL_BAR = 0.99;
 const PRECISION_BAR = 0.99;
 const CLASS_BAR = 0.98;
 
-type Family = "exact-ecrf" | "near-ecrf";
+type Family = "exact-ecrf" | "near-ecrf" | "niccdies";
 
 interface AnswerKeyRow {
   city: string;
@@ -122,12 +122,16 @@ function withinTol(actual: number, expected: number): boolean {
 }
 
 function familyOf(fileName: string): Family {
+  if (/philippines|niccdies|ghg.?local/i.test(fileName)) return "niccdies";
   return /^ecrf-inventory/i.test(fileName) ? "exact-ecrf" : "near-ecrf";
 }
 
 function isInventoryXlsx(file: string): boolean {
   const s = slug(file);
-  return s.endsWith("xlsx") && !s.startsWith("answer_keys");
+  return (
+    (s.endsWith("xlsx") || s.endsWith("xlsm")) &&
+    !s.startsWith("answer_keys")
+  );
 }
 
 /** e.g. Banana_CRFFormat_2022_20261106.xlsx → { city, year } */
@@ -303,7 +307,11 @@ async function expectedByGpc(
     toUploadFile(buffer, fileName),
   );
   const classified = classifyBulkInventoryFile(validation);
-  if (classified.kind !== "ecrf" && classified.kind !== "near-ecrf") {
+  if (
+    classified.kind !== "ecrf" &&
+    classified.kind !== "near-ecrf" &&
+    classified.kind !== "niccdies"
+  ) {
     return { values, notations };
   }
   const importResult = await buildBulkInventoryImportResult({

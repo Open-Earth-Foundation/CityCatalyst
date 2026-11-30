@@ -15,7 +15,10 @@ import type { ExtractedRow } from "./InventoryExtractionService";
 import type { ImportRowIssue, ParentSupersededDetail } from "@/util/types";
 import { supersedeParentRows } from "./import/parent-child-rows";
 import { resolveImportedTotalCO2e } from "./InventoryImportService";
-import { isOmittedGPCReference } from "@/util/GHGI/reported-totals";
+import {
+  isOmittedGPCReference,
+  isUnsplitSubsectorRef,
+} from "@/util/GHGI/reported-totals";
 import type { ActivityClass } from "@/util/GHGI/activity-class-rules";
 import { excelRowNumber } from "@/util/excel-row-number";
 
@@ -66,21 +69,29 @@ export function supersedeParentsWithChildren(
   }
   const candidates = rows
     .map((row, index) => ({ row, index }))
-    // An excluded child must not replace a parent that counts in the total.
+    // An excluded child must not replace a parent that counts in the total,
+    // whether the row or its reference (III.x.3, I.4.4) excludes it at save.
     .filter(
       ({ row }) =>
         !row.errors?.length &&
         row.subsectorId &&
-        !(row.omitFromTotal && row.subcategoryId !== null),
+        !(
+          row.subcategoryId !== null &&
+          (row.omitFromTotal || isOmittedGPCReference(row.gpcRefNo))
+        ),
     );
   const superseded = supersedeParentRows(
-    candidates.map(({ row, index }) => ({
-      index,
-      subsectorId: row.subsectorId,
-      subcategoryId: row.subcategoryId,
-      co2eq: resolveImportedTotalCO2e(row) ?? null,
-      notationKey: row.notationKey ?? null,
-    })),
+    candidates.map(({ row, index }) => {
+      // Save stores zero as no value (a notation key row stays a notation key).
+      const co2eq = resolveImportedTotalCO2e(row);
+      return {
+        index,
+        subsectorId: row.subsectorId,
+        subcategoryId: row.subcategoryId,
+        co2eq: hasSignedNumericValue(co2eq) ? co2eq : null,
+        notationKey: row.notationKey ?? null,
+      };
+    }),
   );
   for (const { index, severity, ...detail } of superseded) {
     const row = rows[index];
@@ -443,7 +454,7 @@ export default class ECRFImportService {
       }
 
       // Look up GPC reference number in database
-      const gpcMapping = await this.lookupGPCReference(gpcRefNo);
+      let gpcMapping = await this.lookupGPCReference(gpcRefNo);
       if (!gpcMapping) {
         rowErrors.push(
           `GPC reference number "${gpcRefNo}" not found in taxonomy`,
@@ -462,6 +473,11 @@ export default class ECRFImportService {
         });
         continue;
       }
+      ({ gpcRefNo, mapping: gpcMapping } = await this.childForStatedScope(
+        gpcRefNo,
+        gpcMapping,
+        statedScope,
+      ));
 
       // Extract gas values
       const co2 = this.extractGasValue(row, headers, detectedColumns.co2);
@@ -835,6 +851,55 @@ export default class ECRFImportService {
    * Otherwise looks up SubSector by referenceNumber: sectors IV-V (no
    * subcategories), and sectors I-III reported at subsector level
    */
+  /**
+   * A subsector reference with one stated scope (`I.3`, "Scope 1") is the
+   * child with that scope (`I.3.1`), so two scopes of one subsector never
+   * merge into one unscoped value. Only when exactly one child has that scope
+   * and the totals count it (never I.4.4 or III.x.3); otherwise, for example a
+   * scope text naming several scopes, the row stays at subsector level.
+   */
+  public static async childForStatedScope(
+    gpcRefNo: string,
+    mapping: NonNullable<
+      Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>
+    >,
+    scopeLabel: string | null | undefined,
+  ): Promise<{
+    gpcRefNo: string;
+    mapping: NonNullable<
+      Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>
+    >;
+  }> {
+    const scope = scopeFromLabel(scopeLabel);
+    if (
+      scope == null ||
+      mapping.subcategoryId != null ||
+      !isUnsplitSubsectorRef(gpcRefNo)
+    )
+      return { gpcRefNo, mapping };
+    const children = (
+      await db.models.SubCategory.findAll({
+        where: { subsectorId: mapping.subsectorId },
+        include: [{ model: db.models.Scope, as: "scope" }],
+      })
+    ).filter(
+      (child) =>
+        child.referenceNumber &&
+        !isOmittedGPCReference(child.referenceNumber) &&
+        scopeFromLabel(child.scope?.scopeName) === scope,
+    );
+    if (children.length !== 1 || !children[0].scopeId)
+      return { gpcRefNo, mapping };
+    return {
+      gpcRefNo: children[0].referenceNumber!,
+      mapping: {
+        ...mapping,
+        subcategoryId: children[0].subcategoryId,
+        scopeId: children[0].scopeId,
+      },
+    };
+  }
+
   public static async lookupGPCReference(gpcRefNo: string): Promise<{
     sectorId: string;
     subsectorId: string;
@@ -977,7 +1042,7 @@ export default class ECRFImportService {
       );
       const activityHint =
         row.activityType?.trim() || row.category?.trim() || undefined;
-      const gpcRefNo =
+      let gpcRefNo =
         row.gpcRefNo?.trim() ||
         resolveGpcRefFromLabels({
           sector: row.sector,
@@ -1009,7 +1074,7 @@ export default class ECRFImportService {
         continue;
       }
 
-      const gpcMapping = await this.lookupGPCReference(gpcRefNo);
+      let gpcMapping = await this.lookupGPCReference(gpcRefNo);
       if (!gpcMapping) {
         errors.push(
           `Row ${sourceRowNumber}: GPC reference "${gpcRefNo}" not in taxonomy`,
@@ -1027,6 +1092,11 @@ export default class ECRFImportService {
         });
         continue;
       }
+      ({ gpcRefNo, mapping: gpcMapping } = await this.childForStatedScope(
+        gpcRefNo,
+        gpcMapping,
+        row.scope,
+      ));
 
       const scopeFromFile = row.scope?.trim();
       const resolvedScopeId =

@@ -18,6 +18,7 @@ import {
 import { POST as approveImport } from "@/app/api/v1/city/[city]/inventory/[inventory]/import/approve/route";
 import {
   findPendingRows,
+  findReviewRows,
   previewImportRows,
 } from "@/backend/ImportRowPreviewService";
 import {
@@ -218,6 +219,20 @@ describe("subsector-level GPC references", () => {
       (r) => r.totalEmissions.toString() === "100000",
     )!;
     expect(scoped.unsplitReferences ?? []).toEqual([]);
+  });
+
+  it("an asked row carries the source's total inclusion to the review", async () => {
+    const extracted = await ECRFImportService.fromExtractedRows([
+      {
+        ...row("I.3", 20, true),
+        scopeBasis: "combined",
+        totalInclusion: "excluded",
+      },
+    ]);
+    extracted.requiresReferenceReview = true;
+    const [held] = findReviewRows(extracted);
+    expect(held.issue).toBe("gpc-subsector-scope-combined");
+    expect(held.totalInclusion).toBe("excluded");
   });
 
   it("carries scope basis and total inclusion onto the review", async () => {
@@ -547,6 +562,96 @@ describe("subsector-level GPC references", () => {
         if (entry?.labels?.importedFileId === file.id) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+    });
+  });
+
+  describe("subtotal rule uses the save-time rules (review round 2)", () => {
+    it("keeps a counted subtotal when its only detail is excluded by reference", async () => {
+      const { inventoryId, extracted } = await importRows([
+        row("III.1", 100),
+        row("III.1.3", 20),
+      ]);
+      const parent = extracted.rows.find((r) => r.gpcRefNo === "III.1")!;
+      expect(parent.errors).toBeUndefined();
+      const results = await getEmissionResults(inventoryId);
+      expect(results.totalEmissions.toNumber()).toBe(100_000);
+      const refs = (await stored(inventoryId))
+        .map((v) => v.gpcReferenceNumber)
+        .sort();
+      expect(refs).toEqual(["III.1", "III.1.3"]);
+    });
+
+    it("keeps a subtotal when its only detail is a notation key with zero", async () => {
+      const { inventoryId, extracted } = await importRows([
+        row("I.3", 100),
+        { ...row("I.3.1", 0), notationKey: "NE" } as ReturnType<typeof row>,
+      ]);
+      const parent = extracted.rows.find((r) => r.gpcRefNo === "I.3")!;
+      expect(parent.errors).toBeUndefined();
+      const results = await getEmissionResults(inventoryId);
+      expect(results.totalEmissions.toNumber()).toBe(100_000);
+    });
+  });
+
+  describe("subsector row with a stated scope (review round 2)", () => {
+    const scoped = (gpcRefNo: string, totalCO2e: number, scope: string) => ({
+      ...row(gpcRefNo, totalCO2e),
+      scope,
+    });
+
+    it("stores each stated scope under its child reference", async () => {
+      const { inventoryId, extracted } = await importRows([
+        scoped("I.3", 100, "Scope 1"),
+        scoped("I.3", 20, "2"),
+      ]);
+      expect(extracted.rows.map((r) => r.gpcRefNo)).toEqual(["I.3.1", "I.3.2"]);
+      const values = Object.fromEntries(
+        (await stored(inventoryId)).map((v) => [
+          v.gpcReferenceNumber,
+          BigInt(v.co2eq as unknown as string),
+        ]),
+      );
+      expect(values).toEqual({ "I.3.1": 100_000n, "I.3.2": 20_000n });
+    });
+
+    it("never maps to a reference the totals leave out", async () => {
+      const extracted = await ECRFImportService.fromExtractedRows([
+        scoped("I.4", 10, "1"),
+        scoped("III.1", 10, "1"),
+        scoped("III.1", 10, "3"),
+      ]);
+      expect(extracted.rows.map((r) => r.gpcRefNo)).toEqual([
+        "I.4.1",
+        "III.1.1",
+        "III.1.2",
+      ]);
+    });
+
+    it("keeps the subsector row when the scope names several scopes", async () => {
+      const extracted = await ECRFImportService.fromExtractedRows([
+        scoped("I.3", 10, "Scope 1, 2 & 3"),
+      ]);
+      expect(extracted.rows[0].gpcRefNo).toBe("I.3");
+      expect(extracted.rows[0].subcategoryId).toBeNull();
+    });
+
+    it("an eCRF sheet row with a stated scope goes to its child", async () => {
+      const headers = ["GPC ref. no.", "Scope", "Total CO2e"];
+      const sheet = {
+        name: "Inventory",
+        headers,
+        rows: [
+          { [headers[0]]: "I.3", [headers[1]]: "1", [headers[2]]: 100 },
+          { [headers[0]]: "I.3", [headers[1]]: "2", [headers[2]]: 20 },
+        ],
+        rowNumbers: [2, 3],
+      };
+      const processed = await ECRFImportService.processECRFFile(
+        { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
+        { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+      );
+      expect(processed.rows.map((r) => r.gpcRefNo)).toEqual(["I.3.1", "I.3.2"]);
+      expect(processed.validRowCount).toBe(2);
     });
   });
 });

@@ -42,6 +42,37 @@ describe("heldRowDecisions", () => {
     });
   });
 
+  it("leaves out an asked subsector row the source marks excluded", () => {
+    const { decisions, included } = heldRowDecisions(
+      [
+        review({
+          rowIndex: 2,
+          issue: "gpc-subsector-scope-combined",
+          suggestedRefNo: "I.3",
+          totalInclusion: "excluded",
+        }),
+      ],
+      "file-1",
+    );
+    expect(included).toBe(1);
+    expect(decisions["2"].reviewDecision).toBe("omit");
+  });
+
+  it("keeps an asked subsector row the source does not mark excluded", () => {
+    const { decisions } = heldRowDecisions(
+      [
+        review({
+          rowIndex: 2,
+          issue: "gpc-subsector-scope-combined",
+          suggestedRefNo: "I.3",
+          totalInclusion: "included",
+        }),
+      ],
+      "file-1",
+    );
+    expect(decisions["2"].reviewDecision).toBe("keep");
+  });
+
   it("includes a reference-conflict row with the scope the catalogue expects, since keep is disabled for it", () => {
     const { decisions, included } = heldRowDecisions(
       [

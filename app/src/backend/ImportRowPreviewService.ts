@@ -231,6 +231,7 @@ function toReview(row: ImportRow, issue: ImportRowIssue): ImportRowReview {
     decision: review.decision,
     ...(issue === "gpc-subsector-scope-combined" && {
       scopeText: combinedScopeText(row),
+      totalInclusion: review.totalInclusion ?? null,
     }),
     referenceOptions: Array.from(
       new Set([

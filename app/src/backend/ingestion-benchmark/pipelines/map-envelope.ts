@@ -5,13 +5,15 @@
  *
  * An `excluded` row maps to `omitFromTotal: true`, so approve stores it out of
  * the total. Approve ignores rowType, unit and category. A subsector reference
- * with a null scope is mapped as given: approve stores it at subsector level,
- * or drops it as `gpc-parent-superseded` / `gpc-parent-gap` when its child
+ * is mapped as given. With one stated scope approve stores it as the child
+ * with that scope (`I.3` scope 1 as `I.3.1`); with a null scope it stores it at
+ * subsector level, or drops it as `gpc-parent-superseded` / `gpc-parent-gap` when its child
  * rows came too (CC-1311); `lostRows` counts those by issue code.
  * `scope_basis` and `total_inclusion` are copied as given: on an unsplit
  * subsector row, `combined` or `unclear` makes the review ask whether the
  * value belongs in the totals (`gpc-subsector-scope-combined`); the runner
- * keeps held rows, so the score is unchanged.
+ * keeps such a row, or leaves it out of the total when the source marks it
+ * `excluded`.
  */
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import type { PipelineAttempt } from "@/backend/ingestion-benchmark/report";

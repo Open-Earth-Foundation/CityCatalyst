@@ -1152,6 +1152,8 @@ export interface ImportRowReview {
     "keep" | "reclassify" | "correct-scope" | "skip" | "omit" | "unsure" | null;
   /** Row text naming several scopes, for gpc-subsector-scope-combined; null when only pipeline flags raised it. */
   scopeText?: string | null;
+  /** External pipeline `total_inclusion` of an asked row, for gpc-subsector-scope-combined. */
+  totalInclusion?: string | null;
   finalScope?: string | null;
   decisionToken?: string;
   finalCatalogueScope?: number | null;

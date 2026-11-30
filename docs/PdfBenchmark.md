@@ -126,7 +126,7 @@ Open `report.md` in the run folder. It has:
 - **Per case:** verdict, attempts passed, recall, precision, value accuracy, classification accuracy, notation keys (recovered/scored), distractors stored, unscoped rows (mean per scored attempt), total within tolerance, 10x count, cost, tokens, runtime per stage, and the tolerance rule used.
 - **Notes:** cases on the legacy tolerance, row-scored cases whose `textTables` is still unknown in the manifest, cases whose application total is off but would be within tolerance after removing the GPC-excluded references the app does not flag yet (CC-1201), cases left out of the baseline, held rows included at approve, and each `needs_review` attempt with its reason (the references and how many of their rows are counted and left out; no values).
 
-  The runner includes every row the import review holds back, whatever its issue (a reference conflict gets the scope the catalogue expects), except `merge-total-inclusion-mixed` rows, which end the attempt as `needs_review`. A reviewer might skip some of them, such as `direction-unconfirmed` rows. The scores therefore measure what the model extracted, not what a reviewed import would store.
+  The runner includes every row the import review holds back, whatever its issue (a reference conflict gets the scope the catalogue expects; a `gpc-subsector-scope-combined` row marked `total_inclusion: excluded` is left out of the total, as the source says), except `merge-total-inclusion-mixed` rows, which end the attempt as `needs_review`. A reviewer might skip some of them, such as `direction-unconfirmed` rows. The scores therefore measure what the model extracted, not what a reviewed import would store.
 
 An attempt passes when it is `scored`, its total is within tolerance and it is not 10x off. The total is the application's own: every stored value it does not omit from the total. The benchmark does not remove anything more. GPC keeps more references out of BASIC and BASIC+ than the app flags today (CC-1201); the adjusted total that removes them is a diagnostic in `results.json` and the Notes, never a pass. A case passes when all 3 attempts pass.
 
@@ -168,8 +168,9 @@ The mapping is field by field, with no repair or guessing.
 - `row_role` `emission`, `removal` and `notation` become rows. `information` rows are dropped and counted. Any other role is skipped and counted under `unknownRowRoles`.
 - A `notation` row has no value; its `notation_key` is kept in canonical form.
 - `total_inclusion: excluded` maps to `omitFromTotal: true`: the row is stored and left out of the application total (CC-1311).
-- `scope_basis` and `total_inclusion` are carried to the row review. On an unsplit subsector row, `combined` or `unclear` holds the row with `gpc-subsector-scope-combined`; the runner keeps every held row, so scores do not change.
+- `scope_basis` and `total_inclusion` are carried to the row review. On an unsplit subsector row, `combined` or `unclear` holds the row with `gpc-subsector-scope-combined`; the runner keeps it, or leaves it out of the total when its `total_inclusion` is `excluded`.
 - Rows of one reference are stored as one value with one `omitFromTotal`. When their `total_inclusion` disagrees, the review holds them with `merge-total-inclusion-mixed` and approve refuses to merge them until they agree. The runner does not decide for them: any choice changes which amounts count (keeping both rows of `I.3.1` = 100 t `included` and 20 t `excluded` would count 120 t). The attempt ends before approve as `needs_review`, with a message naming the references, and is not scored. This applies to `--pipeline precomputed` and to the built-in model alike.
+- A parent reference with one stated scope (`I.3`, scope 1) is stored as the child with that scope (`I.3.1`) when exactly one child counted in the totals has it (never `I.4.4` or `III.x.3`), so two scopes of one subsector never merge into one unscoped value. A scope text naming several scopes keeps the row at subsector level.
 - Approve drops some mapped rows. Since CC-1311 a parent reference such as `I.3` with `scope: null` is stored at subsector level, unless its child rows (`I.3.1`, ...) came in the same envelope: then it is dropped as `gpc-parent-superseded`, or as `gpc-parent-gap` when the children sum differs from it by more than the larger of 1% and 1 t. A row with neither a value nor a notation key is dropped too. The report lists them as lost rows, by import issue code, in the Pipeline notes. `unexplained` or `notSkipped` marks a mismatch between the rows approve skipped and the issues it reported.
 
 The Pipeline notes table shows these counts per attempt, with the reported totals, scope basis and cost. It is not scored.
@@ -189,7 +190,7 @@ The vendor generators (Mistral annotations, Reducto Deep Extract, LlamaExtract A
 ### Limits
 
 - The result depends on the pipeline's instructions and on a model that can change; the envelope `version` records what ran.
-- Approve cannot carry `total_inclusion` or scope for parent references, so some correct pipeline output is lost (see the Pipeline notes and the score variant).
+- Approve cannot carry the scope of a parent reference when no single counted child has it, so some correct pipeline output is lost (see the Pipeline notes and the score variant).
 - No baseline, no regression verdict and no comparison with the built-in import: read the report side by side.
 
 ## MLflow

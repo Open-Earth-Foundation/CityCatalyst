@@ -176,3 +176,21 @@ test("a forbidden years request displays the city access notice", async ({
   await expect(page.getByText("Access Denied", { exact: true })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(ghgi);
 });
+
+test("denied module access returns home even if an inventory exists", async ({
+  page,
+}) => {
+  await page.route(/\/modules\/[^/]+\/access\/?$/, (route) =>
+    route.fulfill({ json: { data: { hasAccess: false } } }),
+  );
+  await page.route(/\/years\/?$/, (route) =>
+    route.fulfill({
+      json: { data: { years: [{ year: 2024, inventoryId: latest }] } },
+    }),
+  );
+  await page.route(/\/user\/projects\/?\?view=routing$/, (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.goto(ghgi);
+  await expect(page).toHaveURL(/\/en\/cities\/$/);
+});

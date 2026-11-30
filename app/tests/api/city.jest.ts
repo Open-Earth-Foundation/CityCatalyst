@@ -156,23 +156,44 @@ describe("City API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it("reuses an existing city in the selected project without changing its members", async () => {
+  it("creates the admin's own city when only another member has the same locode", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
 
-    const req = mockRequest({ ...cityData, projectId: project?.projectId });
-    const res = await createCity(req, emptyParams);
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
-    assert.equal(data.cityId, city.cityId);
-    assert.deepEqual(
-      (await city.getUsers()).map((user) => user.userId),
-      [collaboratorUserId],
-    );
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
+    const body = { ...cityData, projectId: project.projectId };
+    let createdCityId: string | undefined;
+    try {
+      const res = await createCity(mockRequest(body), emptyParams);
+      await expectStatusCode(res, 200);
+      const { data } = await res.json();
+      assert.notEqual(data.cityId, city.cityId);
+      createdCityId = data.cityId;
+      assert.equal(data.projectId, project.projectId);
+      assert.equal(data.locode, city.locode);
+      assert.deepEqual(
+        (await city.getUsers()).map((user) => user.userId),
+        [collaboratorUserId],
+      );
+      assert.equal(
+        await db.models.CityUser.count({
+          where: { cityId: data.cityId, userId: orgAdminUserId },
+        }),
+        1,
+      );
+      const admin = await db.models.User.findByPk(orgAdminUserId);
+      assert.equal(admin?.defaultCityId, data.cityId);
+
+      const retry = await createCity(mockRequest(body), emptyParams);
+      await expectStatusCode(retry, 200);
+      assert.equal((await retry.json()).data.cityId, data.cityId);
+    } finally {
+      if (createdCityId) {
+        await db.models.User.update(
+          { defaultCityId: null },
+          { where: { defaultCityId: createdCityId } },
+        );
+        await db.models.City.destroy({ where: { cityId: createdCityId } });
+      }
+    }
   });
 
   it("creates one city and one membership for concurrent saves", async () => {

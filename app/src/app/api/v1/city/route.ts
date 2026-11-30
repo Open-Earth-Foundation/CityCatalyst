@@ -223,15 +223,16 @@ export const POST = apiHandler(async (req, { session }) => {
       if (!lockedProject)
         throw new createHttpError.NotFound("Project not found");
 
-      const matchingCities = await db.models.City.findAll({
+      // A locode can belong to several teams. Only reuse the caller's city.
+      const existingCity = await db.models.City.findOne({
         where: { projectId: project.projectId, locode: body.locode },
         include: [
           {
             model: db.models.User,
             as: "users",
-            attributes: ["userId"],
+            attributes: [],
             where: { userId: session.user.id },
-            required: false,
+            required: true,
             through: { attributes: [] },
           },
         ],
@@ -241,10 +242,6 @@ export const POST = apiHandler(async (req, { session }) => {
         ],
         transaction,
       });
-      // Older projects can have several rows for one locode. Prefer the user's own city.
-      const existingCity =
-        matchingCities.find((city) => city.users.length > 0) ??
-        matchingCities[0];
       if (existingCity) return { city: existingCity, created: false };
       const count = await db.models.City.count({
         where: { projectId: project.projectId },

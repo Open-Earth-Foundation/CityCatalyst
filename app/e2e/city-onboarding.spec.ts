@@ -1,8 +1,27 @@
-import { test, expect } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+import { DEFAULT_ORGANIZATION_ID } from "@/util/constants";
 import {
   dismissCookieConsent,
   selectCityFromOnboardingSearch,
 } from "./helpers";
+
+const test = base.extend<{ projectId: string }>({
+  projectId: async ({ request }, runTest) => {
+    const response = await request.post(
+      `/api/v1/organizations/${DEFAULT_ORGANIZATION_ID}/projects/`,
+      {
+        data: { name: `Onboarding ${crypto.randomUUID()}`, cityCountLimit: 1 },
+      },
+    );
+    await expect(response).toBeOK();
+    const { projectId } = await response.json();
+    await runTest(projectId);
+    // Deleting this test's project also removes any city its wizard saved.
+    await expect(
+      await request.delete(`/api/v1/projects/${projectId}/`),
+    ).toBeOK();
+  },
+});
 
 test("City Onboarding", async ({ page }) => {
   test.setTimeout(120000);
@@ -68,6 +87,7 @@ test("City Onboarding", async ({ page }) => {
 
 test("a corrected city is saved once and becomes the invite and dashboard target", async ({
   page,
+  projectId,
 }) => {
   test.setTimeout(120000);
   // Use distinct city search results without depending on the external gazetteer.
@@ -96,10 +116,6 @@ test("a corrected city is saved once and becomes the invite and dashboard target
     }),
   );
 
-  const projects = await (
-    await page.request.get("/api/v1/user/projects/")
-  ).json();
-  const projectId = projects.at(-1)?.projectId;
   let attempts = 0;
   const saves: string[] = [];
   await page.route(/\/api\/v1\/city\/?$/, async (route) => {
@@ -109,14 +125,13 @@ test("a corrected city is saved once and becomes the invite and dashboard target
     if (attempts === 1) return route.fulfill({ status: 503, json: {} });
     return route.continue();
   });
-  let invite: { cityIds: string[]; projectId: string } | undefined;
+  const invites: { cityIds: string[]; projectId: string }[] = [];
   await page.route(/\/user\/invites\/?$/, (route) => {
-    invite = route.request().postDataJSON();
+    invites.push(route.request().postDataJSON());
+    if (invites.length === 1) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({ json: { success: true, inviteUrls: {} } });
   });
-  await page.goto(
-    "/en/cities/onboarding/setup/" + (projectId ? `?project=${projectId}` : ""),
-  );
+  await page.goto(`/en/cities/onboarding/setup/?project=${projectId}`);
   await dismissCookieConsent(page);
   const select = async (name: string) => {
     await page.getByTestId("setup-city-input").fill(name);
@@ -139,11 +154,14 @@ test("a corrected city is saved once and becomes the invite and dashboard target
   await page.getByRole("button", { name: /add member/i }).click();
   await next.click();
   await expect(page.getByText(/failed to add city/i)).toBeVisible();
-  expect(invite).toBeUndefined();
+  expect(invites).toHaveLength(0);
   await next.evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
+  await expect(page.getByText(/failed to send invitations/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Go back" })).toBeDisabled();
+  await next.click();
   await expect(page.getByTestId("done-heading")).toBeVisible();
   expect(saves).toEqual([corrected, corrected]);
   const params = new URL(page.url()).searchParams;
@@ -153,12 +171,19 @@ test("a corrected city is saved once and becomes the invite and dashboard target
   ).json();
   expect(saved.data.name).toBe(corrected);
   expect(params.get("project")).toBe(saved.data.projectId);
-  if (projectId) expect(saved.data.projectId).toBe(projectId);
-  expect(invite).toMatchObject({
-    cityIds: [cityId],
-    projectId: saved.data.projectId,
-  });
+  expect(saved.data.projectId).toBe(projectId);
+  expect(invites).toHaveLength(2);
+  for (const invite of invites) {
+    expect(invite).toMatchObject({
+      cityIds: [cityId],
+      projectId: saved.data.projectId,
+    });
+  }
   await expect(
     page.getByRole("link").filter({ has: page.getByTestId("check-dashboard") }),
   ).toHaveAttribute("href", new RegExp(`/cities/${cityId}/?$`));
+  await page.getByTestId("add-new-city").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/onboarding/setup/?.*project=${projectId}$`),
+  );
 });

@@ -8,7 +8,9 @@ import NextLink from "next/link";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { useSearchParams } from "next/navigation";
 
-export default function OnboardingDone(props: { params: Promise<{ lng: string }> }) {
+export default function OnboardingDone(props: {
+  params: Promise<{ lng: string }>;
+}) {
   const { lng } = use(props.params);
   const { t } = useTranslation(lng, "onboarding");
   const searchParams = useSearchParams();
@@ -53,7 +55,9 @@ export default function OnboardingDone(props: { params: Promise<{ lng: string }>
         </Text>
       </Box>
       <Box display="flex" gap="24px" mt="24px">
-        <NextLink href={`/${lng}/cities/onboarding/setup${projectId ? `?project=${projectId}` : ""}`}>
+        <NextLink
+          href={`/${lng}/cities/onboarding/setup${projectId ? `?project=${projectId}` : ""}`}
+        >
           <Button
             variant="ghost"
             h={16}

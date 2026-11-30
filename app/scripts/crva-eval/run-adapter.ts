@@ -36,6 +36,8 @@ const MAX_EXTRA_FAILED_RUNS = 2;
 export interface RunStats {
   run: number;
   status: "ok" | "failed";
+  /** Participation in an extraction vote or union. */
+  extractionJobs?: { completed: number; expected: number };
   minutes: number;
   parts: number;
   /** Pages of the original PDF in each part; missing in run files written before it existed. */
@@ -198,6 +200,17 @@ export function runsTableMarkdown(stats: RunStats[]): string {
   type Row = [string, (s: RunStats) => string | number];
   const rows: Row[] = [
     ["Final state", (s) => (s.status === "ok" ? "review" : "failed")],
+    ...(stats.some((s) => s.extractionJobs)
+      ? [
+          [
+            "Extraction jobs completed",
+            (s: RunStats) =>
+              s.extractionJobs
+                ? `${s.extractionJobs.completed}/${s.extractionJobs.expected}`
+                : "—",
+          ] satisfies Row,
+        ]
+      : []),
     [
       `Fields with at least one value (of ${CRVA_FIELD_IDS.length})`,
       (s) => s.fieldsWithValue,

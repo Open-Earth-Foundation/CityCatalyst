@@ -447,32 +447,16 @@ export function judgeClientConfig(
   };
 }
 
-/**
- * One judge call for one field: aligns each model value to a gold row and
- * grades it. Gold rows with no value are left to the scorer. Pass all gold
- * rows: the other fields' ids and rows are offered for Misattribution. Throws
- * JudgeCallError when the answer is cut off or is not a judgments object.
- */
-export async function judgeField(input: {
-  client: LLMClient;
+interface JudgeFieldInput {
   model: string;
   fieldId: string;
   goldRows: GoldRow[];
   values: CrvaDraftValue[];
   figures: CrvaFigure[];
-}): Promise<{ judgments: Judgment[]; request: unknown; response: unknown }> {
-  // The client picks its model by role, so a client built for extraction
-  // would silently judge with the extraction model.
-  const configured = input.client.getConfig().models.crva_extraction.name;
-  if (configured !== input.model) {
-    throw new Error(
-      `Judge client is configured for ${configured}, expected ${input.model}`,
-    );
-  }
-  if (input.values.length === 0) {
-    return { judgments: [], request: null, response: null };
-  }
+}
 
+/** Build the exact logged request so the scorer can verify saved verdicts. */
+export function prepareJudgeRequest(input: JudgeFieldInput) {
   const goldRows = input.goldRows.filter(
     (row) => row.fieldId === input.fieldId && row.status !== "N/A",
   );
@@ -482,13 +466,6 @@ export async function judgeField(input: {
   const otherRows = input.goldRows.filter(
     (row) => row.fieldId !== input.fieldId && row.status !== "N/A",
   );
-  // Keys as given and as shown in the prompt, so either spelling is accepted.
-  const otherKeys = new Map<string, Set<string>>();
-  for (const row of otherRows) {
-    const keys = otherKeys.get(row.fieldId) ?? new Set<string>();
-    keys.add(row.itemKey).add(cell(row.itemKey));
-    otherKeys.set(row.fieldId, keys);
-  }
   const options = {
     use: "crva_extraction" as const,
     messages: [
@@ -509,6 +486,36 @@ export async function judgeField(input: {
     maxTokens: MAX_TOKENS,
   };
   const request = { model: input.model, fieldId: input.fieldId, ...options };
+  return { request, options, goldRows, otherRows };
+}
+
+/**
+ * One judge call for one field: aligns each model value to a gold row and
+ * grades it. Gold rows with no value are left to the scorer. Pass all gold
+ * rows: the other fields' ids and rows are offered for Misattribution. Throws
+ * JudgeCallError when the answer is cut off or is not a judgments object.
+ */
+export async function judgeField(
+  input: JudgeFieldInput & { client: LLMClient },
+): Promise<{ judgments: Judgment[]; request: unknown; response: unknown }> {
+  // The client picks its model by role.
+  const configured = input.client.getConfig().models.crva_extraction.name;
+  if (configured !== input.model) {
+    throw new Error(
+      `Judge client is configured for ${configured}, expected ${input.model}`,
+    );
+  }
+  if (input.values.length === 0) {
+    return { judgments: [], request: null, response: null };
+  }
+  const { request, options, goldRows, otherRows } = prepareJudgeRequest(input);
+  // Keys as given and as shown in the prompt, so either spelling is accepted.
+  const otherKeys = new Map<string, Set<string>>();
+  for (const row of otherRows) {
+    const keys = otherKeys.get(row.fieldId) ?? new Set<string>();
+    keys.add(row.itemKey).add(cell(row.itemKey));
+    otherKeys.set(row.fieldId, keys);
+  }
 
   const result = await input.client.complete(options);
   const response = {

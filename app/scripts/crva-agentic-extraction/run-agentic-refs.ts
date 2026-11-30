@@ -20,7 +20,7 @@
  *     [--reference-mode union|replace] [--no-c1-split] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
  *
  * Recovery, no new jobs: --results-dir <run folder> converts the result-<job>.json
- * files there again (after a usage refresh, say), reusing its references.json.
+ * files there again, using its run-plan.json and references.json.
  *
  * Needs the pdf-extraction service running with gpt-6.1-sol and medium effort (OCR off), and
  * OPENAI_API_KEY in app/.env for the reference mapping (LLM_BASE_URL="").
@@ -34,6 +34,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import env from "@next/env";
+import { z } from "zod";
 import { createLLMClient, loadLLMConfig } from "@/backend/llm";
 import { readOcrCache } from "../crva-eval/ocr-cache";
 import { judgeClientConfig } from "../crva-eval/judge";
@@ -82,6 +83,40 @@ function argValue(flag: string, fallback?: string): string {
 export interface RunPlan {
   runs: number;
   combine: "none" | "vote" | "union";
+}
+
+const ReferenceMode = z.enum(["union", "replace"]);
+const RunPlanSchema = z.object({
+  runs: z.number().int().min(1).max(5),
+  combine: z.enum(["none", "vote", "union"]),
+});
+const SavedRunPlan = RunPlanSchema.extend({
+  groupsMode: z.boolean(),
+  referenceMode: ReferenceMode,
+  jobIds: z.array(z.string()),
+}).refine(
+  (plan) =>
+    (!plan.groupsMode || plan.runs === 1) &&
+    (plan.runs === 1) === (plan.combine === "none") &&
+    (plan.combine !== "vote" || plan.runs >= 3) &&
+    JSON.stringify(plan.jobIds) ===
+      JSON.stringify(expectedJobs(plan, plan.groupsMode)),
+  "Invalid job IDs or combination rule",
+);
+
+function expectedJobs(plan: RunPlan, groupsMode: boolean): string[] {
+  if (groupsMode) return CRVA_GROUPS.map((g) => g.id);
+  if (plan.runs === 1) return [SINGLE];
+  return Array.from({ length: plan.runs }, (_, k) => `${SINGLE}-${k + 1}`);
+}
+
+async function readJsonIfPresent(file: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(file, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 /**
@@ -150,6 +185,11 @@ async function referencePass(
 }
 
 async function main() {
+  const requestedReferenceMode = ReferenceMode.safeParse(
+    argValue("--reference-mode", "union"),
+  );
+  if (!requestedReferenceMode.success)
+    throw new Error("--reference-mode must be union or replace");
   env.loadEnvConfig(APP_DIR);
   const city = argValue("--city");
   const pdf = path.resolve(argValue("--pdf"));
@@ -159,28 +199,90 @@ async function main() {
   const resultsDir = process.argv.includes("--results-dir")
     ? path.resolve(argValue("--results-dir"))
     : null;
-  // Recovery reads the plan from the result files there; a new run from the flags.
-  const savedRuns = resultsDir
-    ? existsSync(path.join(resultsDir, `result-${SINGLE}.json`))
-      ? 1
-      : [1, 2, 3, 4, 5].filter((k) =>
-          existsSync(path.join(resultsDir, `result-${SINGLE}-${k}.json`)),
-        ).length
-    : null;
-  const groupsMode = resultsDir
-    ? savedRuns === 0
-    : process.argv.includes("--groups");
-  const plan: RunPlan =
-    savedRuns === null
-      ? runPlan(process.argv)
-      : groupsMode || savedRuns === 1
-        ? { runs: 1, combine: "none" }
-        : runPlan([...process.argv, "--runs", String(savedRuns)]);
-  const jobIds = groupsMode
-    ? CRVA_GROUPS.map((g) => g.id)
-    : plan.runs === 1
-      ? [SINGLE]
-      : Array.from({ length: plan.runs }, (_, k) => `${SINGLE}-${k + 1}`);
+  const saved = resultsDir
+    ? await readJsonIfPresent(path.join(resultsDir, "run-plan.json"))
+    : undefined;
+  const previous = (
+    resultsDir
+      ? await readJsonIfPresent(path.join(resultsDir, "run-1.json")).catch(
+          (error: unknown) => {
+            if (!(error instanceof SyntaxError)) throw error;
+            console.warn(
+              "Ignoring invalid run-1.json from the previous conversion.",
+            );
+            return undefined;
+          },
+        )
+      : undefined
+  ) as
+    | {
+        stats?: { minutes?: number };
+        agentic?: {
+          mode?: "groups" | typeof SINGLE;
+          plan?: RunPlan;
+          referenceMode?: z.infer<typeof ReferenceMode> | null;
+          recovered?: boolean;
+          fingerprint?: string | null;
+        };
+      }
+    | undefined;
+  // Older recovery guessed from the files it found, so only trust fresh summaries.
+  const legacy = previous?.agentic?.recovered ? undefined : previous?.agentic;
+  const specifiedGroups = process.argv.includes("--groups");
+  const hasFlag = (flag: string) => process.argv.includes(flag);
+  let settings: z.infer<typeof SavedRunPlan>;
+  if (saved !== undefined) {
+    settings = SavedRunPlan.parse(saved);
+  } else if (
+    legacy?.plan &&
+    (legacy.mode === SINGLE || legacy.mode === "groups")
+  ) {
+    const groupsMode = legacy.mode === "groups";
+    const plan = RunPlanSchema.parse(legacy.plan);
+    settings = SavedRunPlan.parse({
+      ...plan,
+      groupsMode,
+      referenceMode: groupsMode ? "union" : legacy.referenceMode,
+      jobIds: expectedJobs(plan, groupsMode),
+    });
+  } else {
+    if (
+      resultsDir &&
+      !specifiedGroups &&
+      (!hasFlag("--runs") ||
+        (argValue("--runs") !== "1" && !hasFlag("--combine")) ||
+        !hasFlag("--reference-mode"))
+    ) {
+      throw new Error(
+        "No saved run plan. Supply the original --runs, --combine (for multiple runs) and --reference-mode, or --groups.",
+      );
+    }
+    const plan = runPlan(process.argv);
+    settings = {
+      ...plan,
+      groupsMode: specifiedGroups,
+      referenceMode: requestedReferenceMode.data,
+      jobIds: expectedJobs(plan, specifiedGroups),
+    };
+  }
+  const { runs, combine, groupsMode, referenceMode, jobIds } = settings;
+  const plan: RunPlan = { runs, combine };
+  if (resultsDir && (saved !== undefined || legacy?.plan)) {
+    for (const [flag, value] of [
+      ["--runs", String(runs)],
+      ["--combine", combine],
+      ["--reference-mode", referenceMode],
+    ]) {
+      if (
+        hasFlag(flag) &&
+        argValue(flag) !== value &&
+        !(groupsMode && flag === "--reference-mode")
+      )
+        throw new Error(`${flag} conflicts with saved run plan`);
+    }
+    if (specifiedGroups && !groupsMode)
+      throw new Error("--groups conflicts with saved run plan");
+  }
   const outDir =
     resultsDir ??
     path.join(
@@ -192,6 +294,13 @@ async function main() {
       new Date().toISOString().replace(/[:.]/g, "-"),
     );
   await mkdir(path.join(outDir, "inputs"), { recursive: true });
+  if (saved === undefined) {
+    await writeFile(
+      path.join(outDir, "run-plan.json"),
+      JSON.stringify(settings, null, 2),
+      { flag: "wx" },
+    );
+  }
 
   const entries = findReferenceEntries(ocr.pages);
   const options = { referencePass: entries.length > 0 };
@@ -203,7 +312,6 @@ async function main() {
   let minutes = Number(argValue("--minutes", "0"));
   let config: Awaited<ReturnType<typeof checkService>> | null = null;
   let references: SavedReferences | null = null;
-  let previousFingerprint: string | null = null;
   const referencesPath = path.join(outDir, "references.json");
 
   if (!resultsDir) {
@@ -294,18 +402,9 @@ async function main() {
       const jobId = existsSync(log)
         ? parseJobId(await readFile(log, "utf8"))
         : null;
-      jobs.push({ group, jobId, exitCode: 0 });
+      jobs.push({ group, jobId, exitCode: null });
     }
-    const previousPath = path.join(outDir, "run-1.json");
-    if (existsSync(previousPath)) {
-      const previous = JSON.parse(await readFile(previousPath, "utf8")) as {
-        stats?: { minutes?: number };
-        agentic?: { fingerprint?: string | null };
-      };
-      if (!process.argv.includes("--minutes"))
-        minutes = previous.stats?.minutes ?? 0;
-      previousFingerprint = previous.agentic?.fingerprint ?? null;
-    }
+    if (!hasFlag("--minutes")) minutes = previous?.stats?.minutes ?? 0;
     if (existsSync(referencesPath)) {
       references = JSON.parse(await readFile(referencesPath, "utf8"));
     } else if (options.referencePass) {
@@ -317,13 +416,21 @@ async function main() {
 
   const loaded = await Promise.all(
     jobIds.map(async (group) => {
-      const file = path.join(outDir, `result-${group}.json`);
-      const envelope: unknown = existsSync(file)
-        ? JSON.parse(await readFile(file, "utf8"))
-        : { result: null, execution_status: "missing" };
-      return { group, envelope };
+      const envelope = await readJsonIfPresent(
+        path.join(outDir, `result-${group}.json`),
+      );
+      return {
+        group,
+        missing: envelope === undefined,
+        envelope: envelope ?? {
+          result: null,
+          execution_status: envelope === undefined ? "missing" : "invalid",
+        },
+      };
     }),
   );
+  const missing = loaded.filter((job) => job.missing).map((job) => job.group);
+  if (missing.length) console.warn(`Missing results: ${missing.join(", ")}`);
   const fromReferences = references
     ? referenceItems(
         references.entries,
@@ -334,9 +441,6 @@ async function main() {
   // Groups: the A1 job already left the reference list out. Single job: union
   // (wave 2.6, default) keeps the job's A1.2a items no reference item covers;
   // replace (wave 2.5) drops them.
-  const referenceMode = argValue("--reference-mode", "union");
-  if (referenceMode !== "union" && referenceMode !== "replace")
-    throw new Error("--reference-mode must be union or replace");
 
   /** One converted run from some of the loaded jobs (all groups, or one single job). */
   const convert = (subset: typeof loaded) => {
@@ -367,7 +471,11 @@ async function main() {
       ocr,
       ocrOn: false,
     });
-    return { merged, bundle, envelope, stats };
+    // A missing file provides no turn count. Count only jobs with saved data.
+    const missingCount = subset.filter((job) => job.missing).length;
+    stats.llmCalls -= missingCount;
+    if (stats.modelTurns !== undefined) stats.modelTurns -= missingCount;
+    return { merged, bundle, stats };
   };
 
   const parts =
@@ -398,14 +506,7 @@ async function main() {
           mode: plan.combine,
         });
   const bundle = combined?.bundle ?? parts[0].bundle;
-  const jobStats = combined
-    ? {
-        ...combined.stats,
-        status: parts.some((p) => p.stats.status === "failed")
-          ? ("failed" as const)
-          : combined.stats.status,
-      }
-    : parts[0].stats;
+  const jobStats = combined?.stats ?? parts[0].stats;
   const envelope = mergeEnvelopes(loaded.map((l) => l.envelope));
   const merged = {
     ambiguousItems: parts.reduce((t, p) => t + p.merged.ambiguousItems, 0),
@@ -429,7 +530,7 @@ async function main() {
       {
         stats,
         warnings: [],
-        bundle,
+        bundle: stats.status === "ok" ? bundle : null,
         agentic: {
           mode: groupsMode ? "groups" : SINGLE,
           referenceMode: groupsMode ? null : referenceMode,
@@ -439,7 +540,9 @@ async function main() {
           model: config?.model ?? MODEL,
           reasoningEffort: config?.reasoning_effort ?? "medium",
           fingerprint:
-            config?.implementation_fingerprint ?? previousFingerprint,
+            config?.implementation_fingerprint ??
+            previous?.agentic?.fingerprint ??
+            null,
           referencesMissing: options.referencePass && !references,
           ambiguousItems: merged.ambiguousItems,
           usage: envelope.usage,
@@ -478,7 +581,7 @@ async function main() {
     `run 1: ${stats.status}${stats.error ? ` (${stats.error})` : ""}; status ${envelope.execution_status}`,
   );
   console.log(`Wrote ${outDir}`);
-  if (jobs.some((j) => j.exitCode !== 0) || stats.status === "failed") {
+  if (stats.status === "failed") {
     process.exitCode = 1;
   }
 }

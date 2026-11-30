@@ -10,8 +10,10 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import { coverage, precision, summarize } from "./report";
 import type { RunStats } from "./run-adapter";
+import { SCORE_INPUT_FILE, scoreInputFingerprint } from "./score";
 import type { ScoredRow } from "./types";
 
 export interface CompareInput {
@@ -52,8 +54,32 @@ const HEADER = [
   "Model turns (mean)",
 ];
 
+function byExtractionJobs({
+  label,
+  stats,
+  scored,
+}: CompareInput): CompareInput[] {
+  if (!stats.some((s) => s.extractionJobs)) return [{ label, stats, scored }];
+  const groups = new Map<string, CompareInput>();
+  stats.forEach((stat, i) => {
+    const jobs = stat.extractionJobs;
+    const suffix = jobs
+      ? `${jobs.completed}/${jobs.expected} jobs`
+      : "jobs unknown";
+    const group = groups.get(suffix) ?? {
+      label: `${label} (${suffix})`,
+      stats: [],
+      scored: [],
+    };
+    group.stats.push(stat);
+    group.scored.push(scored[i] ?? null);
+    groups.set(suffix, group);
+  });
+  return [...groups.values()];
+}
+
 /**
- * One row per label. The v0 numbers use the same row filter and functions as
+ * One row per label and extraction job count. The v0 numbers use the same row filter and functions as
  * report.md, so they match it for a single run.
  */
 export function compareRows(inputs: CompareInput[]): string {
@@ -61,7 +87,7 @@ export function compareRows(inputs: CompareInput[]): string {
     `| ${HEADER.join(" | ")} |`,
     `| ${HEADER.map(() => "---").join(" | ")} |`,
   ];
-  for (const { label, scored, stats } of inputs) {
+  for (const { label, scored, stats } of inputs.flatMap(byExtractionJobs)) {
     // Every number comes from the same runs: ok and scored.
     const used = stats.flatMap((s, i) => {
       const rows = scored[i];
@@ -125,7 +151,8 @@ export function compareRows(inputs: CompareInput[]): string {
 }
 
 async function readDir(label: string, dir: string): Promise<CompareInput> {
-  const numbers = (await readdir(dir))
+  const files = await readdir(dir);
+  const numbers = files
     .map((f) => /^run-(\d+)\.json$/.exec(f))
     .filter((m): m is RegExpExecArray => m !== null)
     .map((m) => Number(m[1]))
@@ -135,15 +162,32 @@ async function readDir(label: string, dir: string): Promise<CompareInput> {
   for (const n of numbers) {
     const run = JSON.parse(
       await readFile(path.join(dir, `run-${n}.json`), "utf8"),
-    ) as { stats: RunStats };
+    ) as { stats: RunStats; bundle: CrvaDraftBundle | null };
     stats.push(run.stats);
+    const scoreDir = path.join(dir, `score-run-${n}`);
+    const requiresFingerprint =
+      run.stats.extractionJobs !== undefined ||
+      (n === 1 && files.includes("run-plan.json"));
     try {
+      const fingerprint = await readFile(
+        path.join(scoreDir, SCORE_INPUT_FILE),
+        "utf8",
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT" && !requiresFingerprint) {
+          return null; // Legacy score without a fingerprint.
+        }
+        throw error;
+      });
+      if (
+        fingerprint !== null &&
+        fingerprint !== scoreInputFingerprint(run.bundle, run.stats)
+      ) {
+        scored.push(null);
+        continue;
+      }
       scored.push(
         JSON.parse(
-          await readFile(
-            path.join(dir, `score-run-${n}`, "scored.json"),
-            "utf8",
-          ),
+          await readFile(path.join(scoreDir, "scored.json"), "utf8"),
         ) as ScoredRow[],
       );
     } catch {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   CRVA_FIELD_IDS,
   type CrvaDraftBundle,
@@ -12,6 +13,19 @@ import {
   type ScoredRow,
   type Verdict,
 } from "./types";
+import type { RunStats } from "./run-adapter";
+
+export const SCORE_INPUT_FILE = "score-input.sha256";
+
+/** Identifies the bundle and participation that a saved score describes. */
+export function scoreInputFingerprint(
+  bundle: CrvaDraftBundle | null,
+  stats: RunStats,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify({ bundle, extractionJobs: stats.extractionJobs }))
+    .digest("hex");
+}
 
 type Source = CrvaDraftValue["source"];
 

@@ -24,7 +24,7 @@ npx tsx scripts/crva-eval/run-adapter.ts --pdf <path-to-pdf> --city buenos-aires
 npx tsx scripts/crva-eval/score-run.ts --gold <path-to-gold.xlsx> --run reports/crva-eval/buenos-aires/<timestamp>/run-1.json --city buenos-aires
 ```
 
-Options: `--max-part-mib <n>` on `run-adapter.ts` sets the largest PDF part (default 15). On `score-run.ts`, fields already in `judge.jsonl` are reused, and only v0 fields missing from it are sent to the judge (LLM calls); `--rejudge` renames the existing log to `judge.<timestamp>.jsonl` and judges every field again; `--seed 1285` changes the review sample. `--pdf <path> [--max-part-mib 15]` is for run files recorded before part pages existed: it splits the PDF again (deterministic) and, if the page count matches the gold and the part count matches the run, `report.md` shows the part pages labelled "recomputed from the PDF"; otherwise it warns and keeps "part pages not recorded". It is ignored when the run file already has part pages, and the run file is never rewritten.
+Options: `--max-part-mib <n>` on `run-adapter.ts` sets the largest PDF part (default 15). On `score-run.ts`, verdicts from `judge.jsonl` are reused when the judge request matches, including ordered values, evidence and answer-key rows. Fields with missing or changed inputs are judged again. `--rejudge` renames the existing log to `judge.<timestamp>.jsonl` and judges every field again. `--seed 1285` changes the review sample. `--pdf <path> [--max-part-mib 15]` is for run files recorded before part pages existed: it splits the PDF again (deterministic) and, if the page count matches the gold and the part count matches the run, `report.md` shows the part pages labelled "recomputed from the PDF"; otherwise it warns and keeps "part pages not recorded". It is ignored when the run file already has part pages, and the run file is never rewritten.
 
 `score-run.ts` refuses a failed run (`bundle` null) and a gold file whose `PDF pages` differs from the run's page count. It warns when the Header's PDF file name differs from the run's file (case and an `_escaneado` suffix are ignored). Only the 12 v0 fields with at least one value are judged; a field whose judge call fails twice is listed in `report.md` under Run and shown as `field not judged`.
 
@@ -44,7 +44,7 @@ It writes `reports/crva-eval/<city>/ocr/` (or `--out`): the page texts and figur
 npx tsx scripts/crva-eval/compare.ts --label v0 --dir <run dir> --label A --dir <run dir> --label B --dir <run dir> [--out <file>]
 ```
 
-It reads `run-<n>.json` and `score-run-<n>/scored.json` of each directory. Only runs that are ok and scored are used, for every number. The `Runs` column shows how many, plus failed runs and ok runs without a score (`2 (1 failed, 1 unscored)`). One row per label: runs; share correct in the v0 fields under the accepted rule (min-max over runs); v0 coverage and precision under the accepted rule (the mean of the per-run rates; same functions and v0-field filter as `report.md`, so a single run matches it); values kept, dropped share, minutes, prompt and completion tokens, and model turns (means; model turns for agent runs only, `—` for v0).
+It reads `run-<n>.json` and `score-run-<n>/scored.json` of each directory. Planned or combined extractions need a score that matches the current bundle and completion counts. The `Runs` column counts usable scores, failed runs and runs without a current score (`2 (1 failed, 1 unscored)`). When completion counts are available, each label gets a row per count, such as `2/3 jobs` and `3/3 jobs`. The metrics use the same v0 field filter as `report.md` and include share correct, coverage, precision, values kept, dropped share, minutes, tokens and model turns.
 
 ## Output
 
@@ -55,6 +55,7 @@ It reads `run-<n>.json` and `score-run-<n>/scored.json` of each directory. Only 
 | `run-<n>.json`, `runs.md`   | Adapter output and run statistics, including the part page ranges and dropped values per reason               |
 | `score-run-<n>/scored.csv`  | Columns to paste into the Sheet                                                                               |
 | `score-run-<n>/scored.json` | The same rows with the judge's reasons, partial reason, error cause and the gold side                         |
+| `score-run-<n>/score-input.sha256` | Identifies the run bundle and extraction job counts used to produce the score |
 | `score-run-<n>/judge.jsonl` | One line per judge call (request, response, judgments or error)                                               |
 | `score-run-<n>/review.csv`  | Uncertain rows plus a seeded sample of confident verdicts, gold and model side by side, for a person to check |
 | `score-run-<n>/report.md`   | Share correct, coverage, precision, verdict counts, status matrix, examples, traps, thresholds, run details   |

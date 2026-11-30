@@ -13,6 +13,10 @@ import {
   VERDICT_DEFINITIONS,
 } from "../scripts/crva-eval/judge";
 import {
+  judgmentsFromLog,
+  modelsFromLog,
+} from "../scripts/crva-eval/score-run";
+import {
   ERROR_CAUSES,
   PARTIAL_REASONS,
   VERDICTS,
@@ -101,6 +105,85 @@ function run(client: LLMClient, values: CrvaDraftValue[]) {
     figures: FIGURES,
   });
 }
+
+describe("judge log reuse", () => {
+  it("reuses identical requests and invalidates changed, reordered, or newly evidenced values", async () => {
+    const values = [value("First reference"), value("Second reference")];
+    const { client } = stubClient([judgment({}), judgment({ valueIndex: 1 })]);
+    const entry = {
+      ...(await run(client, values)),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const otherValue: CrvaDraftValue = {
+      ...values[0],
+      fieldId: "A1.1",
+      value: "Coastline",
+    };
+    const other = {
+      ...(await judgeField({
+        client,
+        model: MODEL,
+        fieldId: "A1.1",
+        goldRows: GOLD_ROWS,
+        values: [otherValue],
+        figures: FIGURES,
+      })),
+      fieldId: "A1.1",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = {
+      goldRows: GOLD_ROWS,
+      bundle: { values: [...values, otherValue], figures: FIGURES },
+    };
+    // Real logs are read back from JSON; their structure is the same as this copy.
+    const lines = JSON.parse(JSON.stringify([entry, other]));
+    expect(Object.keys(judgmentsFromLog(lines, input))).toEqual([
+      "A1.2a",
+      "A1.1",
+    ]);
+    const changedLists = [
+      [
+        { ...values[0], value: { name: "Different reference", year: 1961 } },
+        values[1],
+      ],
+      [values[1], values[0]],
+      [
+        {
+          ...values[0],
+          source: {
+            ...values[0].source,
+            quote: "Different evidence from the same page",
+          },
+        },
+        values[1],
+      ],
+    ];
+    for (const changed of changedLists) {
+      const changedInput = {
+        ...input,
+        bundle: { ...input.bundle, values: [...changed, otherValue] },
+      };
+      expect(Object.keys(judgmentsFromLog(lines, changedInput))).toEqual([
+        "A1.1",
+      ]);
+      expect(modelsFromLog([entry], changedInput)).toEqual([]);
+    }
+    expect(
+      judgmentsFromLog(lines, {
+        ...input,
+        goldRows: GOLD_ROWS.map((r, i) =>
+          i === 0 ? { ...r, evidence: "Updated answer-key evidence" } : r,
+        ),
+      }),
+    ).not.toHaveProperty("A1.2a");
+    expect(judgmentsFromLog([{ ...entry, request: null }], input)).toEqual({});
+  });
+});
 
 /** Client stub that answers with raw content, for malformed answers. */
 function rawClient(content: string, finishReason = "stop") {

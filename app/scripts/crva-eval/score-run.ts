@@ -5,8 +5,8 @@
  *
  * Needs JUDGE_MODEL. Refuses a gold file whose page count differs from the
  * run's. Output goes to score-run-<n>/ (or the plain directory name given by --out, e.g. score-run-1-b for a second judging) next to the run file: scored.csv,
- * scored.json, judge.jsonl, review.csv and report.md. Fields already in
- * judge.jsonl are reused; --rejudge renames it to judge.<timestamp>.jsonl first.
+ * scored.json, judge.jsonl, review.csv and report.md. Verdicts for unchanged
+ * judge inputs are reused; --rejudge renames the log to judge.<timestamp>.jsonl.
  */
 import {
   appendFile,
@@ -18,6 +18,7 @@ import {
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import env from "@next/env";
 import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
 import {
@@ -26,13 +27,26 @@ import {
 } from "@/backend/ingest/plugins/ccra/draft-schema";
 import { createLLMClient, loadLLMConfig } from "@/backend/llm";
 import { readGoldWorkbook } from "./gold";
-import { JudgeCallError, judgeClientConfig, judgeField } from "./judge";
+import {
+  JudgeCallError,
+  judgeClientConfig,
+  judgeField,
+  prepareJudgeRequest,
+} from "./judge";
 import { buildReport } from "./report";
 import type { RunStats } from "./run-adapter";
 import { splitPdf } from "./split-pdf";
-import { reviewCsv, reviewSample, scoreRun, sheetCsv } from "./score";
+import {
+  reviewCsv,
+  reviewSample,
+  SCORE_INPUT_FILE,
+  scoreInputFingerprint,
+  scoreRun,
+  sheetCsv,
+} from "./score";
 import {
   goldFieldId,
+  type GoldRow,
   type GoldWorkbook,
   type Judgment,
   type PartRange,
@@ -65,21 +79,69 @@ export function judgeAdapterField(
   return judgeField({ ...rest, fieldId: goldFieldId(adapterFieldId) });
 }
 
-/** Rebuilds judgments from the last ok line of each field. */
+interface JudgeLogInputs {
+  bundle: Pick<CrvaDraftBundle, "values" | "figures">;
+  goldRows: GoldRow[];
+}
+
+/** Selects only requests whose original judgment inputs can be verified. */
+function matchingJudgeLines(
+  lines: JudgeLogLine[],
+  inputs?: JudgeLogInputs,
+): JudgeLogLine[] {
+  const requests = new Map<
+    string,
+    ReturnType<typeof prepareJudgeRequest>["request"] | null
+  >();
+  return lines.filter((line) => {
+    if (!line.ok || !line.judgments) return false;
+    if (!inputs) return true;
+    if (!line.request || !line.model) return false;
+    if (!requests.has(line.fieldId)) {
+      const values = inputs.bundle.values.filter(
+        (v) => v.fieldId === line.fieldId,
+      );
+      requests.set(
+        line.fieldId,
+        values.length === 0
+          ? null
+          : prepareJudgeRequest({
+              model: line.model,
+              fieldId: goldFieldId(line.fieldId),
+              goldRows: inputs.goldRows,
+              values,
+              figures: inputs.bundle.figures,
+            }).request,
+      );
+    }
+    const request = requests.get(line.fieldId);
+    // Preserve the recorded model when resuming. --rejudge requests a new model run.
+    return (
+      request != null &&
+      isDeepStrictEqual(line.request, { ...request, model: line.model })
+    );
+  });
+}
+
+/** Rebuilds judgments from the last matching ok line of each field. */
 export function judgmentsFromLog(
   lines: JudgeLogLine[],
+  inputs?: JudgeLogInputs,
 ): Record<string, Judgment[]> {
   const result: Record<string, Judgment[]> = {};
-  for (const line of lines) {
+  for (const line of matchingJudgeLines(lines, inputs)) {
     if (line.ok && line.judgments) result[line.fieldId] = line.judgments;
   }
   return result;
 }
 
 /** Models of the lines that produced the used judgments (last ok line per field). */
-export function modelsFromLog(lines: JudgeLogLine[]): string[] {
+export function modelsFromLog(
+  lines: JudgeLogLine[],
+  inputs?: JudgeLogInputs,
+): string[] {
   const last = new Map<string, string>();
-  for (const line of lines) {
+  for (const line of matchingJudgeLines(lines, inputs)) {
     if (line.ok && line.judgments) {
       last.set(line.fieldId, line.model ?? "unknown");
     }
@@ -278,13 +340,14 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   const logPath = path.join(outDir, "judge.jsonl");
 
-  // A kept log means no LLM calls for fields it already judged.
+  // Reuse verdicts only when the ordered values, evidence and gold inputs match.
   if (rejudge) {
     const backup = await backupJudgeLog(logPath);
     if (backup) console.log(`Previous judge log kept as ${backup}`);
   }
   const cached = rejudge ? null : await readLog(logPath);
-  const judgments = judgmentsFromLog(cached ?? []);
+  const judgeInputs = { bundle, goldRows: gold.rows };
+  const judgments = judgmentsFromLog(cached ?? [], judgeInputs);
 
   const toJudge = CRVA_FIELD_IDS.filter(
     (id) => !judgments[id] && bundle.values.some((v) => v.fieldId === id),
@@ -331,7 +394,10 @@ async function main() {
   }
 
   // Read the log back so freshly judged fields count too.
-  const judgeModels = modelsFromLog((await readLog(logPath)) ?? []);
+  const judgeModels = modelsFromLog(
+    (await readLog(logPath)) ?? [],
+    judgeInputs,
+  );
   const rows = scoreRun({ gold, bundle, judgments });
   await writeFile(path.join(outDir, "scored.csv"), sheetCsv(rows));
   await writeFile(
@@ -357,6 +423,10 @@ async function main() {
     }),
   );
   console.log(`Wrote ${outDir}`);
+  await writeFile(
+    path.join(outDir, SCORE_INPUT_FILE),
+    scoreInputFingerprint(bundle, stats),
+  );
   if (failedFields.length > 0) {
     console.error(`Fields not judged: ${failedFields.join(", ")}`);
   }

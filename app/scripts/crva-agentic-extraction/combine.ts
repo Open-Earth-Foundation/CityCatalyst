@@ -9,8 +9,9 @@
  * Matching: a field's key (A1.2a name and year; name; hazard × group or sector;
  * factor; title; or the text itself), word tokens without accents, stopwords
  * and plural "s". Two values match when key overlap (Jaccard) is at least 0.6, or
- * at least 0.4 with whole-value overlap at least 0.5; A1.2a also needs the same
- * year. A cluster keeps the value with the longest quote.
+ * at least 0.4 with whole-value overlap at least 0.5. A1.2a also needs the same
+ * year. For C1, hazard and group or sector must each reach 0.6 on their own.
+ * A cluster keeps the value with the longest quote.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -92,6 +93,16 @@ function wholeText(value: CrvaDraftValue): string {
 /** Whether two values of different runs state the same item. */
 export function sameValue(a: CrvaDraftValue, b: CrvaDraftValue): boolean {
   if (a.fieldId !== b.fieldId) return false;
+  if (a.fieldId === "C1.1a" || a.fieldId === "C1.2a") {
+    const left = a.value as Parts;
+    const right = b.value as Parts;
+    const affected = a.fieldId === "C1.1a" ? "group" : "sector";
+    return ["hazard", affected].every((part) => {
+      const x = tokens(str(left[part]));
+      const y = tokens(str(right[part]));
+      return x.size > 0 && y.size > 0 && jaccard(x, y) >= KEY_MATCH;
+    });
+  }
   if (a.fieldId === "A1.2a") {
     const year = (x: CrvaDraftValue) =>
       ((x.value as Parts | null)?.year ?? null) as unknown;
@@ -193,14 +204,31 @@ export function combineRuns(input: {
   mode: "vote" | "union";
   min?: number;
 }): { bundle: CrvaDraftBundle; stats: RunStats; valuesPerRun: number[] } {
-  const valuesPerRun = input.bundles.map((b) => b.values);
+  const valuesPerRun = input.bundles.map((b, i) =>
+    input.stats[i].status === "ok" ? b.values : [],
+  );
+  const completed = input.stats.filter((s) => s.status === "ok").length;
+  const expected = input.stats.length;
+  const min = input.mode === "vote" ? (input.min ?? 2) : 1;
   const values =
     input.mode === "vote"
-      ? voteValues(valuesPerRun, input.min ?? 2)
+      ? voteValues(valuesPerRun, min)
       : unionValues(valuesPerRun);
+  const bundle = combinedBundle(input.bundles, values);
+  const stats = combinedStats(input.stats, values.length);
   return {
-    bundle: combinedBundle(input.bundles, values),
-    stats: combinedStats(input.stats, values.length),
+    bundle,
+    stats: {
+      ...stats,
+      status: completed >= min ? "ok" : "failed",
+      error:
+        completed >= min
+          ? undefined
+          : `Only ${completed}/${expected} extraction jobs completed; ${input.mode} needs ${min}`,
+      extractionJobs: { completed, expected },
+      fieldsWithValue: CRVA_FIELD_IDS.length - bundle.uncoveredFields.length,
+      figures: bundle.figures.length,
+    },
     valuesPerRun: valuesPerRun.map((v) => v.length),
   };
 }
@@ -225,14 +253,15 @@ async function main() {
   const runs = await Promise.all(
     inputs.map(async (f) => JSON.parse(await readFile(f, "utf8"))),
   );
-  const bundles = runs.map((r) => r.bundle as CrvaDraftBundle);
-  const valuesPerRun = bundles.map((b) => b.values);
-  const values =
-    mode === "vote" ? voteValues(valuesPerRun, min) : unionValues(valuesPerRun);
-  const stats = combinedStats(
-    runs.map((r) => r.stats as RunStats),
-    values.length,
-  );
+  const baseBundle = runs.find((r) => r.bundle)?.bundle as
+    CrvaDraftBundle | undefined;
+  if (!baseBundle) throw new Error("None of the run files contains a bundle");
+  const { bundle, stats, valuesPerRun } = combineRuns({
+    bundles: runs.map((r) => r.bundle ?? { ...baseBundle, values: [] }),
+    stats: runs.map((r) => r.stats as RunStats),
+    mode,
+    min,
+  });
   const run = Number(path.basename(out).match(/run-(\d+)\.json$/)?.[1] ?? 1);
   await writeFile(
     out,
@@ -240,13 +269,13 @@ async function main() {
       {
         stats: { ...stats, run },
         warnings: [],
-        bundle: combinedBundle(bundles, values),
+        bundle: stats.status === "ok" ? bundle : null,
         combined: {
           mode,
           min: mode === "vote" ? min : null,
           inputs,
-          valuesPerRun: valuesPerRun.map((v) => v.length),
-          kept: values.length,
+          valuesPerRun,
+          kept: bundle.values.length,
         },
       },
       null,
@@ -254,8 +283,9 @@ async function main() {
     ),
   );
   console.log(
-    `${mode}: ${valuesPerRun.map((v) => v.length).join(" + ")} values -> ${values.length}; wrote ${out}`,
+    `${mode}: ${valuesPerRun.join(" + ")} values -> ${bundle.values.length}; wrote ${out}`,
   );
+  if (stats.status === "failed") process.exitCode = 1;
 }
 
 if (

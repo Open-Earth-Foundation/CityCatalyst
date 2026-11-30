@@ -117,6 +117,30 @@ describe("clusterValues", () => {
 });
 
 describe("voteValues", () => {
+  it.each([
+    ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
+    ["C1.1a", { group: "children" }, { group: "elderly" }],
+  ])("does not count shared hazard words as agreement in %s", (field, a, b) => {
+    const hazard = "extreme heat events";
+    const description = "Impacts documented in the climate report";
+    expect(
+      voteValues(
+        [
+          [v(field, { hazard, description, ...a })],
+          [
+            v(
+              field,
+              { hazard, description, ...b },
+              "a much longer quote from the same report",
+            ),
+          ],
+          [],
+        ],
+        2,
+      ),
+    ).toEqual([]);
+  });
+
   const runs = [
     [
       c12("Olas de calor", "Energía", "Cortes", "cita corta aqui"),
@@ -229,6 +253,7 @@ describe("combineRuns", () => {
       promptTokens: 600,
       minutes: 12,
       valuesKept: 1,
+      extractionJobs: { completed: 3, expected: 3 },
     });
     expect(out.valuesPerRun).toEqual([2, 1, 0]);
   });
@@ -240,5 +265,38 @@ describe("combineRuns", () => {
       mode: "union",
     });
     expect(out.bundle.values).toHaveLength(2);
+  });
+
+  it("counts only completed jobs in a vote, retaining failed-job costs", () => {
+    const out = combineRuns({
+      bundles: [bundle([drought]), bundle([heat, drought]), bundle([heat])],
+      stats: [
+        { ...stats(100, 10), status: "failed", error: "repair failed" },
+        stats(200, 12),
+        stats(300, 11),
+      ],
+      mode: "vote",
+    });
+    expect(out.bundle.values).toEqual([heat]);
+    expect(out.stats).toMatchObject({
+      status: "ok",
+      extractionJobs: { completed: 2, expected: 3 },
+      promptTokens: 600,
+    });
+    expect(out.stats.error).toBeUndefined();
+  });
+
+  it("marks a vote with only one completed job as failed", () => {
+    const failed = { ...stats(100, 10), status: "failed" as const };
+    const out = combineRuns({
+      bundles: [bundle([heat]), bundle([heat]), bundle([heat])],
+      stats: [stats(200, 12), failed, failed],
+      mode: "vote",
+    });
+    expect(out.bundle.values).toEqual([]);
+    expect(out.stats).toMatchObject({
+      status: "failed",
+      extractionJobs: { completed: 1, expected: 3 },
+    });
   });
 });

@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import { coverage, precision, summarize } from "../scripts/crva-eval/report";
 import { compareRows } from "../scripts/crva-eval/compare";
@@ -60,6 +65,25 @@ const half = [
 const all = [row({ rowNumber: 2 }), row({ rowNumber: 3 })];
 
 describe("compareRows", () => {
+  it("compares two and three completed extraction jobs on separate rows", () => {
+    const complete = Object.assign(stats(1), {
+      extractionJobs: { completed: 3, expected: 3 },
+    });
+    const partial = Object.assign(stats(2), {
+      extractionJobs: { completed: 2, expected: 3 },
+    });
+    const legacy = stats(3);
+    const table = compareRows([
+      {
+        label: "vote",
+        stats: [complete, partial, legacy],
+        scored: [all, half, all],
+      },
+    ]);
+    expect(table).toContain("| vote (3/3 jobs) | 1 | 100.0% |");
+    expect(table).toContain("| vote (2/3 jobs) | 1 | 50.0% |");
+    expect(table).toContain("| vote (jobs unknown) | 1 | 100.0% |");
+  });
   it("prints a header and one row per label", () => {
     const table = compareRows([
       { label: "v0", scored: [half], stats: [stats(1)] },
@@ -157,4 +181,53 @@ describe("compareRows", () => {
     expect(lines[2].split(" | ")[col]).toBe("200");
     expect(lines[3].split(" | ")[col]).toBe("\u2014");
   });
+});
+
+it("does not report the old score as a 3/3 result after recovering a third job", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "crva-compare-"));
+  try {
+    const scoreDir = path.join(dir, "score-run-1");
+    await mkdir(scoreDir);
+    await writeFile(path.join(dir, "run-plan.json"), "{}");
+    await writeFile(path.join(scoreDir, "scored.json"), JSON.stringify(all));
+    const bundle = { values: ["same extraction value"] };
+    const expected = 3;
+    const compare = () =>
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "scripts/crva-eval/compare.ts",
+          "--label",
+          "vote",
+          "--dir",
+          dir,
+        ],
+        { encoding: "utf8", timeout: 10_000 },
+      );
+    const writeRun = (completed: number) =>
+      writeFile(
+        path.join(dir, "run-1.json"),
+        JSON.stringify({
+          stats: { ...stats(1), extractionJobs: { completed, expected } },
+          bundle,
+        }),
+      );
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          bundle,
+          extractionJobs: { completed: 2, expected },
+        }),
+      )
+      .digest("hex");
+    await writeFile(path.join(scoreDir, "score-input.sha256"), fingerprint);
+    await writeRun(2);
+    expect(compare().stdout).toContain("| vote (2/3 jobs) | 1 | 100.0% |");
+    await writeRun(3);
+    expect(compare().stdout).toContain("| vote (3/3 jobs) | 0 (1 unscored) |");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

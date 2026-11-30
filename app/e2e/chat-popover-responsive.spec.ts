@@ -58,6 +58,33 @@ async function openPopover(page: Page) {
 test.describe("Clima Chat Popover Responsive Design", () => {
   test.setTimeout(60_000);
 
+  test("accepting the disclaimer moves focus into the composer", async ({
+    page,
+  }) => {
+    const { cityId } = await createCityAndInventoryViaApi(page.request);
+    await page.goto(`/en/cities/${cityId}/`);
+    await dismissCookieConsent(page);
+    const trigger = page.locator("[data-ai-button]");
+    await trigger.press("Enter");
+    const disclaimer = page.getByRole("dialog", {
+      name: "Introducing Clima AI",
+    });
+    const input = page.getByPlaceholder("Ask assistant anything...");
+    await expect(disclaimer).toBeVisible();
+    await expect(input).toBeHidden();
+    await disclaimer
+      .getByRole("button", { name: "Start Using Clima AI" })
+      .click();
+    await expect(disclaimer).toBeHidden();
+    await expect(input).toBeFocused();
+    await page.keyboard.type("Draft");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(input).toHaveValue("Draft");
+    await expect(input).toBeFocused();
+  });
+
   test("popover fits within mobile viewport at 390px width", async ({
     page,
   }) => {

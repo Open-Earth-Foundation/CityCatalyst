@@ -138,11 +138,13 @@ export const OrganizationContextProvider = ({
       }}
     >
       {children}
-      <AccountFrozenWarningModal
-        isOpen={showFrozenModal}
-        onOpenChange={setShowFrozenModal}
-        closeFunction={() => setShowFrozenModal(false)}
-      />
+      {(organization?.active === false || showFrozenModal) && (
+        <AccountFrozenWarningModal
+          isOpen={showFrozenModal}
+          onOpenChange={setShowFrozenModal}
+          closeFunction={() => setShowFrozenModal(false)}
+        />
+      )}
     </OrganizationContext.Provider>
   );
 };

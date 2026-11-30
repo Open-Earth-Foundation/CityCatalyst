@@ -1,66 +1,23 @@
 import React, { useEffect, useRef } from "react";
-import { Box, HStack, Icon, IconButton, Spacer } from "@chakra-ui/react";
+import { Box, HStack, Icon, IconButton, Spacer, Text } from "@chakra-ui/react";
 import { BsStars } from "react-icons/bs";
 import { MdCheckCircle, MdContentCopy } from "react-icons/md";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { createChatMarkdownComponents } from "@/components/shared/chat-markdown-components";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { Message } from "@/utils/chatUtils";
 import { PulsingAIIcon } from "./PulsingAIIcon";
 
-const markdownComponents = createChatMarkdownComponents({
-  paragraph: {
-    fontSize: "16px",
-    lineHeight: "24px",
-    color: "inherit",
-  },
-  h1: {
-    fontSize: "xl",
-    lineHeight: "1.4",
-    color: "inherit",
-  },
-  h2: {
-    fontSize: "lg",
-    lineHeight: "1.4",
-    color: "inherit",
-  },
-  h3: {
-    fontSize: "md",
-    lineHeight: "1.4",
-    color: "inherit",
-  },
-  list: {
-    lineHeight: "24px",
-    color: "inherit",
-  },
-  inlineColor: "inherit",
-  code: {
-    bg: "blackAlpha.100",
-    fontSize: "sm",
-    color: "inherit",
-  },
-  pre: {
-    bg: "blackAlpha.100",
-    borderRadius: "md",
-    fontSize: "sm",
-  },
-  table: {
-    fontSize: "sm",
-    headBg: "blackAlpha.100",
-    color: "inherit",
-  },
-  borderColor: "border.overlay",
-});
+const ChatMessageMarkdown = React.lazy(() => import("./ChatMessageMarkdown"));
 
 interface ChatMessageListProps {
   messages: Message[];
+  greeting: string;
   isGenerating?: boolean;
   assistantStartedResponding?: boolean;
 }
 
 export function ChatMessageList({
   messages,
+  greeting,
   isGenerating,
   assistantStartedResponding,
 }: ChatMessageListProps) {
@@ -136,12 +93,17 @@ export function ChatMessageList({
                     borderColor="border.overlay"
                   >
                     <>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={isUser ? undefined : markdownComponents}
-                      >
-                        {m.text}
-                      </ReactMarkdown>
+                      {i === 0 &&
+                      m.role === "assistant" &&
+                      m.text === greeting ? (
+                        <Text fontSize="16px" lineHeight="24px">
+                          {m.text}
+                        </Text>
+                      ) : (
+                        <React.Suspense fallback={m.text}>
+                          <ChatMessageMarkdown text={m.text} isUser={isUser} />
+                        </React.Suspense>
+                      )}
                       {!isUser &&
                         i === messages.length - 1 &&
                         messages.length > 1 && (

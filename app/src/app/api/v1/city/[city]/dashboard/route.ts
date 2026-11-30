@@ -2,6 +2,7 @@ import { apiHandler } from "@/util/api";
 import { NextResponse } from "next/server";
 import UserService from "@/backend/UserService";
 import { ModuleDashboardService } from "@/backend/ModuleDashboardService";
+import { PermissionService } from "@/backend/permissions/PermissionService";
 import PopulationService from "@/backend/PopulationService";
 import { db } from "@/models";
 import createHttpError from "http-errors";
@@ -170,15 +171,29 @@ export const GET = apiHandler(async (req, { params, session }) => {
         // CCRA dashboard data
         deferCcra
           ? Promise.resolve(null)
-          : ModuleDashboardService.getCCRADashboardData(
-              cityId,
-              latestInventory,
-              undefined,
-              city,
-            ).catch((err) => {
-              logger.error({ error: err }, "Error fetching CCRA dashboard");
-              return null;
-            }),
+          : PermissionService.checkAccess(
+              session,
+              {
+                inventoryId,
+                organizationId: city.project?.organizationId ?? undefined,
+              },
+              {
+                includeResource: false,
+                allowPublicRead: latestInventory?.isPublic !== false,
+              },
+            )
+              .then(() =>
+                ModuleDashboardService.getCCRADashboardData(
+                  cityId,
+                  latestInventory,
+                  undefined,
+                  city,
+                ),
+              )
+              .catch((err) => {
+                logger.error({ error: err }, "Error fetching CCRA dashboard");
+                return null;
+              }),
         // Organization data
         getOrganizationForInventory(inventoryId, session).catch((err) => {
           logger.error({ error: err }, "Error fetching organization");

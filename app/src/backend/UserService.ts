@@ -171,25 +171,21 @@ export default class UserService {
       return inventory;
     }
 
-    if (!session) throw new createHttpError.Unauthorized("Unauthorized");
+    if (!session?.user?.id) throw new createHttpError.Unauthorized("Unauthorized");
+    // The inventory query already joined its city's members.
+    if (inventory.city.users.some((user) => user.userId === session.user.id)) {
+      return inventory;
+    }
     const hasOrgLevelAccess = await hasOrgOwnerLevelAccess(
-      inventory.city?.project?.organizationId,
-      session.user?.id,
+      inventory.city.project?.organizationId,
+      session.user.id,
     );
+    if (hasOrgLevelAccess) return inventory;
 
-    const hasProjectLevelAccess = inventory.city?.projectId
-      ? await hasProjectOwnerLevelAccess(
-          inventory.city.projectId,
-          session.user.id,
-        )
+    const hasProjectLevelAccess = inventory.city.projectId
+      ? await hasProjectOwnerLevelAccess(inventory.city.projectId, session.user.id)
       : false;
-
-    const hasNoCityAccess =
-      inventory.city.users.length === 0 ||
-      !session?.user?.id ||
-      !inventory.city.users.map((u) => u.userId).includes(session?.user?.id);
-
-    if (!hasOrgLevelAccess && !hasProjectLevelAccess && hasNoCityAccess) {
+    if (!hasProjectLevelAccess) {
       throw new createHttpError.Unauthorized(
         "User is not part of this inventory's city",
       );

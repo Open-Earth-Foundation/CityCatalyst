@@ -1456,42 +1456,20 @@ const UUID_REGEX =
 export async function syncRankedActionSelectionsAcrossLanguages(
   hiaRankingId: string,
 ): Promise<void> {
-  const rows = await db.models.HighImpactActionRanked.findAll({
-    where: { hiaRankingId },
-    attributes: ["actionId", "isSelected"],
-  });
-
-  const selectedActionIds = [
-    ...new Set(
-      rows.filter((row) => row.isSelected).map((row) => row.actionId),
-    ),
-  ];
-
-  if (selectedActionIds.length === 0) {
-    await db.models.HighImpactActionRanked.update(
-      { isSelected: false },
-      { where: { hiaRankingId } },
-    );
-    return;
-  }
-
-  await db.models.HighImpactActionRanked.update(
-    { isSelected: true },
-    {
-      where: {
-        hiaRankingId,
-        actionId: { [Op.in]: selectedActionIds },
-      },
-    },
-  );
-  await db.models.HighImpactActionRanked.update(
-    { isSelected: false },
-    {
-      where: {
-        hiaRankingId,
-        actionId: { [Op.notIn]: selectedActionIds },
-      },
-    },
+  // A translated row needs repair only when another language selected the
+  // same action. Consistent rows must keep their timestamps and row versions.
+  await db.sequelize!.query(
+    `UPDATE "HighImpactActionRanked" AS missing
+        SET is_selected = TRUE, last_updated = CURRENT_TIMESTAMP
+      WHERE missing.hia_ranking_id = $rankingId
+        AND NOT missing.is_selected
+        AND EXISTS (
+          SELECT 1 FROM "HighImpactActionRanked" AS selected
+          WHERE selected.hia_ranking_id = missing.hia_ranking_id
+            AND selected.action_id = missing.action_id
+            AND selected.is_selected
+        )`,
+    { bind: { rankingId: hiaRankingId } },
   );
 }
 

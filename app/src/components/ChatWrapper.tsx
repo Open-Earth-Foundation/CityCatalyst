@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { isDashboardRoute, isPreAuthRoute } from "@/util/iframe-routes";
 
-// Load the launcher only on routes that show it. The popover loads the
-// conversation UI separately when opened.
+// Eligible routes load the launcher and composer together. Formatted messages
+// load the Markdown renderer separately.
 const ChatPopover = dynamic(() => import("@/components/ChatBot/chat-popover"), {
   ssr: false,
 });

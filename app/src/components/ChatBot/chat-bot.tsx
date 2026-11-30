@@ -41,6 +41,7 @@ export default function ChatBot({
     <Box display="flex" flexDirection="column" w="full" flex="1" minH={0}>
       <ChatMessageList
         messages={messages}
+        greeting={t("initial-message")}
         isGenerating={isGenerating}
         assistantStartedResponding={assistantStartedResponding}
       />

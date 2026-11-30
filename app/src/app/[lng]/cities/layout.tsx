@@ -3,7 +3,6 @@
 import { NavigationBar } from "@/components/navigation-bar";
 import { Box } from "@chakra-ui/react";
 import { useGetOrganizationQuery } from "@/services/api";
-import ProgressLoader from "@/components/ProgressLoader";
 import { use } from "react";
 import { useTheme } from "next-themes";
 import { useEffect } from "react";
@@ -24,7 +23,7 @@ export default function CitiesLayout(props: {
   const { setTheme } = useTheme();
 
   // Get organization data using organizationId from context
-  const { data: orgData, isLoading: isOrgDataLoading } =
+  const { currentData: orgData } =
     useGetOrganizationQuery(organization?.organizationId ?? "", {
       skip: !organization?.organizationId,
     });
@@ -40,11 +39,7 @@ export default function CitiesLayout(props: {
     if (orgData.theme?.themeKey) {
       setTheme(orgData.theme.themeKey);
     }
-  }, [isOrgDataLoading, orgData, organization, setOrganization, setTheme]);
-
-  if (isOrgDataLoading) {
-    return <ProgressLoader />;
-  }
+  }, [orgData, organization, setOrganization, setTheme]);
 
   return (
     <Box

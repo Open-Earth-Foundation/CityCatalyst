@@ -21,14 +21,20 @@ export default function ClimaAIAssistantDisclaimerDialog({
   open,
   onOpenChange,
   onAccept,
+  finalFocusEl,
 }: {
   t: TFunction;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAccept: () => void;
+  finalFocusEl: () => HTMLElement | null;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(e) => onOpenChange(e.open)}
+      finalFocusEl={finalFocusEl}
+    >
       <Portal>
         <Dialog.Backdrop zIndex={9999} />
         <Dialog.Positioner zIndex={9999}>

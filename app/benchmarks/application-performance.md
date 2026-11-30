@@ -1,37 +1,46 @@
 # CityCatalyst application performance on PR 3478
 
-Local production measurements from November 30, 2026. Browser figures are medians of three cold Chromium contexts per condition. Direct sector timings are medians of five requests per fixture after warm-up. Each timing group had exclusive use of the benchmark runners. Durations include local server and browser scheduling.
+Dashboard and chat were remeasured against the pre-performance PR commit (`578aacd13`). The previous revision (`9818c3db2`) measured 4.508 s to the ordinary dashboard header, 1.051 s for the concurrent dashboard sequence and 394 ms to first chat input. Those runs occurred at a different time on shared hardware. The comparison below uses two production servers against the same fixtures. After one warm-up, the coordinator alternated which build ran first in each of five rounds, using a fresh Chromium context per navigation. The concurrent API test used five batches of four clients per build. Timings are local medians. Sector and artwork figures are from the earlier matched runs, with five warmed endpoint requests and three cold browser visits per condition.
 
-| User action | Baseline | After | Change and check |
+| User action | Original | Revised | Change and check |
 | --- | ---: | ---: | --- |
-| Open the private dashboard, 30 ms risk fixture | 3.975 s header, 5.713 s last widget | 4.508 s header, 5.443 s last widget | Fetch climate risks separately. Inventory, action and risk content all rendered. |
-| Open the same dashboard, 1,400 ms risk fixture | 6.371 s header, 7.978 s last widget | 4.826 s header, 7.124 s last widget | Inventory and action controls appear with the header. Both also worked when risks returned HTTP 503. |
+| Open the dashboard, 30 ms synthetic risk response | 3.21 s header, 4.52 s last widget | 2.72 s header, 4.03 s last widget | One consolidated request preloaded during document navigation. All three modules rendered. |
+| Open the dashboard, 1,400 ms synthetic risk response | 5.53 s header, 6.29 s last widget | 2.50 s header, 3.77 s last widget | One consolidated request preloaded during document navigation. All three modules rendered. |
+| Fetch four concurrent dashboard responses, API-only run | 382 ms | 498 ms | All three widgets returned. The original response omitted organization branding. |
+| Fetch four concurrent dashboards including the required theme | 488 ms | 409 ms | Each client also obtained the organization theme. Both builds returned the same brand. |
+| Navigate with chat closed | 58,467 B chat JS | 15,800 B chat JS | The Markdown renderer loads on the first conversation message after the greeting. |
+| Open chat after accepting the disclaimer | 23.7 ms to input | 25.6 ms to input | The composer is available on the first click. Focus, Escape and the draft were checked. |
 | Request the small stationary energy sector | 198 ms, 37,682 B | 41 ms, 3,895 B | Sum in PostgreSQL. Default detail response still includes 38 activities. |
 | Request the heavy stationary energy sector | 2,794 ms, 20,667,147 B | 80 ms, 4,060 B | Same 21 inventory values, 22,800 activities. Both responses agree on totals, percentages, scopes and sources. |
-| Navigate with chat closed | 58,467 B chat JavaScript, 24.2 ms evaluation | 9,716 B, 3.4 ms evaluation | Defer the conversation UI. Excluded routes downloaded zero chat chunks in both builds. |
-| Open chat for the first time after accepting the disclaimer | 54 ms to editable input | 394 ms | First click downloads 50,112 B. Reopen took 50 ms before and 45 ms after. Keyboard focus and the draft survived reopening. |
 | Finish onboarding on a throttled phone | 303,113 B transferred, artwork visible at 7.045 s | 100,394 B transferred, artwork visible at 2.132 s | Serve a resolution-matched WebP. Compared screenshots at the same size and pixel density. |
 
 ## Dashboard
 
-The consolidated API consumers still receive all three widgets. The signed-in dashboard opts into a response without CCRA and uses the existing authorized CCRA endpoint. The inventory and HIAP services reuse the city and locode obtained during authorization. City/project/organization data can load alongside inventories and population. Historical sums need inventory IDs and can start as soon as the inventory list is available.
+The first implementation fetched the risk widget only after the browser had received and rendered the overview. The signed-in dashboard now uses one consolidated request. On an authenticated document navigation the response advertises a credentialed fetch preload for the exact RTK Query URL. The authorization checks still run on the API request. The preload is scoped to the private city dashboard document. Browser traces showed one successful core response per visit. SPA transitions continue to use the consolidated API without a document preload.
 
-| Stage in the 1,400 ms synthetic case | Baseline | After |
+The layout keeps the page mounted while refreshing organization branding. A dashboard with a known city can show the header while number-format preferences load. The widget code downloads while the data request is in flight. A separate rendering boundary lets the city header appear before the charts. A sufficiently long risk-service wait can still hold up the consolidated data, particularly on an in-app navigation. The slow fixture measures a fresh navigation with a 1,400 ms upstream delay.
+
+| Widget first visible | Original, 30 ms | Revised, 30 ms | Original, 1,400 ms | Revised, 1,400 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Inventory control | 3.21 s | 3.41 s | 5.53 s | 3.31 s |
+| Actions control | 3.21 s | 3.41 s | 5.53 s | 3.31 s |
+| Risk result | 3.21 s | 3.41 s | 5.53 s | 3.31 s |
+
+| Slow-fixture timing | Original | Revised |
 | --- | ---: | ---: |
-| Initial authorization city query | 17 ms | 13 ms |
-| Inventory and population query span | 8 ms | 37 ms |
-| GHGI query span | 28 ms | 30 ms |
-| HIAP query span | 63 ms | 82 ms |
-| Historical total query start, relative to overview request | 1,482 ms | 295 ms |
-| City/project query start, relative to overview request | 1,489 ms | 258 ms |
-| Overview completed on server | 1,496 ms | 447 ms |
-| Overview HTTP duration observed by browser | 1,755 ms | 473 ms |
+| City scope query span | 17 ms | 12 ms |
+| Inventories and population query span | 13 ms | 18 ms |
+| GHGI query span | 23 ms | 33 ms |
+| HIAP query span | 99 ms | 81 ms |
+| Historical totals query start after overview request | 1,537 ms | 89 ms |
+| City/project query start after overview request | 1,556 ms | 72 ms |
+| Overview completed on server | 1,573 ms | 1,597 ms |
 
-The populated browser visit issued 34 → 24 SQL statements across the overview, risk widget, branding fallback and duplicate inventory results. Under the 30 ms fixture their summed PostgreSQL client durations were 554 → 516 ms. Under the slow fixture they were 439 → 638 ms. These sums include overlapping driver waits. The whole navigation had 17 → 16 application API responses excluding redirects, and 17 → 12 redirects.
+With a 30 ms upstream, the browser started the consolidated request 1,800 → 103 ms after navigation, and the inventory and action controls appeared at 3.21 → 3.41 s. The normal visit issued 34 → 18 SQL statements across the dashboard, duplicate inventory-results request and branding fallback. The core request used 23 → 18. Summed client-observed SQL durations across those related requests were 649 → 538 ms in the normal case and 492 → 257 ms in the slow case. These durations include overlapping driver waits.
 
-The normal header took 533 ms longer and the risks appeared at 5.366 s, up from 3.975 s. With the slow fixture the risks appeared at 7.124 s, up from 6.371 s. In a separate warm test of four concurrent core dashboards per batch, the median time to receive all core data rose from 467 to 1,051 ms (three batches, 12 samples). The overview alone took 559 ms after the split. Core SQL statements rose from 23 to 24 per visit, and cumulative client query time across the 12 samples rose from 6.84 to 9.58 s. This test excludes the branding fallback and duplicate chart HTTP requests that the browser previously made.
+With only API clients active, ten alternating four-client batches (40 requests per build) measured 382 → 498 ms per completed request. In the interleaved browser workload the same API test measured 395 → 566 ms. Both compare the complete three-widget response for the same signed-in member and the same 30 ms risk fixture. The original core response omitted organization branding. A separate ten-batch run required each client to obtain the organization theme as well, fetching the existing fallback only when needed. That complete data sequence measured 488 → 409 ms. The standalone endpoint still costs 116 ms more per request in the API-only run, and the first healthy controls appeared 199 ms later with the fast risk fixture. To isolate the remaining server delay, record pool-acquisition time separately from PostgreSQL execution while issuing four parallel requests. Keep the CCRA permission check and branding fields present in both variants, then vary only when the historical sum begins.
 
-The member saw all healthy widget data. No session returned 401, unrelated users and expired CCRA access returned 403, and the theme and logo matched the organization endpoint. An empty city rendered its header and empty state. These single-case functional controls were excluded from timing medians. Forecast and boundary services were unavailable locally. Last-widget timing includes settlement of the visible GHGI requests and the fixture-backed risk and action content.
+The member saw all healthy widget data. Unauthenticated requests returned 401. An unrelated account and an expired module returned 403 on the standalone CCRA endpoint and null CCRA in the consolidated response, and the theme and logo matched the organization endpoint. An empty city rendered its header and empty state. These single-case functional controls were excluded from timing medians. Forecast and boundary services were unavailable locally. Last-widget timing includes settlement of the visible GHGI requests and the fixture-backed risk and action content.
 
 ## Sector results
 
@@ -44,23 +53,27 @@ The GHGI scope table uses per-source totals by scope, gross emissions, percentag
 | Sum of Sequelize statement timings | 177 ms | 23 ms | 1,155 ms | 65 ms |
 | Handler through response body | 198 ms | 41 ms | 2,794 ms | 80 ms |
 
-On the final build the small stationary energy table appeared 1.790 → 1.784 s after the results-tab click, effectively unchanged. Reopening the tab improved from 696 to 117 ms. The heavy table appeared in 4.472 → 1.247 s, and reopening took 3.878 s → 189 ms. On the heavy fixture, switching to transportation took 4.467 s → 288 ms. Across the stationary, transportation, waste and return sequence there were five sector GET responses and five redirects at baseline, compared with four GET responses and zero sector redirects after. The source drawer opened on every run.
+In the sector benchmark the small stationary energy table appeared 1.790 → 1.784 s after the results-tab click, effectively unchanged. Reopening the tab improved from 696 to 117 ms. The heavy table appeared in 4.472 → 1.247 s, and reopening took 3.878 s → 189 ms. On the heavy fixture, switching to transportation took 4.467 s → 288 ms. Across the stationary, transportation, waste and return sequence there were five sector GET responses and five redirects at baseline, compared with four GET responses and zero sector redirects after. The source drawer opened on every run.
 
 The heavy baseline spent about 1.6 s outside measured SQL calls. It constructed activity models, summed their emissions repeatedly and serialized over 20 MB of JSON. The summary groups activity emissions in PostgreSQL and transfers one result per inventory value into the service. Detailed requests still compute each value's activity total once. The locally served sector JSON was uncompressed in Chromium, so encoded and decoded body bytes were equal.
 
 Normalized comparison across stationary energy, transportation, waste and other scope 3 matched on both fixtures. The checks cover values without activities, null activity emissions, omitted rows, negative emissions, source priority, scopes, gross totals, percentages, and integers exceeding JavaScript's safe range and PostgreSQL's signed bigint range when summed. Rows with unspecified order can appear in a different sequence. Equal activity timestamps previously allowed summary and detail to choose different sources for 4 of 10 deliberately tied inventory values. Using activity ID as the secondary sort key reduced the discrepancy to 0 of 10.
 
-## Chat and artwork
+## Chat
 
-Chat-related JavaScript actually fetched on the eligible route, in encoded body bytes for the two measured builds. Files common to the page independent of chat are excluded from this attribution.
+Opening a blank composer previously waited for the conversation bundle and its Suspense boundary. The revised launcher includes the input, suggestions and localized greeting. The first conversation message after the greeting triggers the deferred Markdown parser. The message list can render that content without suspending the input. A regression covers bold Markdown and GFM strikethrough with synthetic messages.
 
-| When | Chunks and encoded bytes |
-| --- | --- |
-| Baseline, before interaction | `2io4x0oi29-tr.js` 13,444 · `038aml59fc8wg.js` 715 · `41ui_84c93k8w.js` 44,308 |
-| After, before interaction | `22a6c6k8sm5bt.js` 283 · `0-a26vdr7h9sn.js` 9,433 |
-| After, on first open | `2-lsgm_f_jun4.js` 5,089 · `038aml59fc8wg.js` 715 · `41ui_84c93k8w.js` 44,308 |
+Before interaction the chat-related chunks used 58,467 → 15,800 encoded bytes, 16.10 → 3.39 ms of V8 background parsing and 22.16 → 4.79 ms of inclusive script evaluation. Across all initial page JavaScript, encoded bytes were 678,637 → 635,904. First click to an editable input took 23.7 → 25.6 ms, and reopening took 24.7 → 16.6 ms. The previous revision measured 394 ms on first open. The composer required no extra chat chunk at first open. Tests covered the disclaimer, keyboard focus, retained draft and contextual suggestions without sending a model request.
 
-The chat-related decoded JavaScript fell from 187,341 to 26,793 B. Background V8 parse time fell from 11.30 to 2.08 ms, and inclusive main-thread script evaluation fell from 24.22 to 3.42 ms. Opening the deferred UI incurred 11.71 ms of background parsing and 23.23 ms of evaluation. Across all initial JavaScript (including unrelated prefetch) the eligible page went from 51 chunks / 663,361 B to 52 / 629,432 B. Login went from 46 / 591,715 B to 46 / 591,860 B. Login and the public dashboard showed no launcher. First-use disclaimer acceptance, keyboard opening, Escape, focus return, a retained draft and contextual suggestions passed. The probe stopped at an editable input and recorded zero model requests. A separate unscored check immediately after restarting the production server took 1.11 s on first open, compared with the 394 ms median with the server warmed.
+Original chat startup chunks were `2io4x0oi29-tr.js` (13,444 B), `038aml59fc8wg.js` (715 B), `41ui_84c93k8w.js` (44,308 B).
+
+Revised chat startup chunks were `3lkewu8um4zt_.js` (249 B), `038aml59fc8wg.js` (715 B), `2219mm625yrp9.js` (14,836 B).
+
+The final auth control had no launcher and downloaded zero chat startup chunks. Its full page downloaded 45 script chunks (584,763 encoded bytes).
+
+The final public control had no launcher and downloaded zero chat startup chunks. Its full page downloaded 55 script chunks (902,645 encoded bytes).
+
+## Onboarding artwork
 
 The source SVG measured 997,270 B on disk and 304,191 B with local gzip level 9. Chromium received 302,813 encoded bytes and reported 303,113 transfer bytes including overhead. Mobile requested the 2× WebP (100,094 B encoded, 100,394 B transferred). Desktop requested the 1× image (46,120 B encoded, 46,420 B transferred). The original SVG is retained as the source artwork.
 
@@ -84,11 +97,13 @@ Use the locked app dependencies, a migrated and seeded PostgreSQL database, and 
 - The GHGI widget and the standalone results endpoint computed the same top emissions. On the populated fixture their responses agreed on all six sectors and all 200 subsector entries. Reusing the authorized widget result removes the second HTTP request and seven SQL statements. Inventory-only reports continue to fetch the standalone endpoint.
 - Organization prefetch selected a nonexistent timestamp column. The fallback request added four SQL statements and held back the header. The dashboard now reads the mapped timestamp and loads the theme with the organization.
 - Many app requests received an HTTP 308 to add a trailing slash. The changed private dashboard, CCRA and sector queries now request the canonical URLs. To measure the remaining opportunity, start with a fresh browser profile, preserve the Network log, and count redirect/final-response pairs under `/api/v1/`. Apply the trailing slash before the query string on one read endpoint and repeat at 120 ms latency. Changing all client routes would also require checking upload, mutation and external URL handling.
-- A successful HIAP ranking triggered a database UPDATE during a dashboard GET. `ActionService.getActions` calls `syncRankedActionSelectionsAcrossLanguages` to repair historical drift. To isolate its cost, seed a ranking with identical selections in two languages, record the row timestamps, then revisit the dashboard with SQL logging. Repeat with a disagreement across translations. Moving repair off the read path needs coverage for historical data and simultaneous selection edits.
+- The HIAP ranking read rewrote unchanged rows on every visit, which could contend with other dashboard readers. The repair now performs a single conditional PostgreSQL update for missing translations of selected actions. A consistent ranking keeps its row versions. To reproduce, open a populated dashboard twice and compare `xmin` on its ranked actions. Then clear one translated selection and repeat. Only that translation should change.
+- The organization and inventory access checks could repeat owner lookups after the inventory query had already joined the signed-in city member. The member check now returns from that join, with the existing organization and project owner checks for other accounts. The consolidated CCRA check reuses the inventory and organization context already read from PostgreSQL.
 - The login waterfall included a 27,957-byte module catalogue and three unauthorized account or organization requests from navigation that signed-out users could not open. Guarding those queries and the closed organization drawer reduced these four requests to zero. The login form still rendered and signed-in navigation continued loading its data.
-- The normal dashboard still spent a median 1.46 s from overview response to visible header, versus 1.24 s at baseline. The user-info request had already completed in the median trace. Capture a Chromium Performance profile from the overview response to the first `hero-city-name` paint, then compare a header-only render on the same populated fixture to isolate work in the child widgets. The measured four-concurrent-request regression also warrants repeating the core API test under representative network latency and PostgreSQL pool settings.
-- On first chat open the three deferred chunks had all arrived 97–111 ms after the click in the three traces. The input appeared 364–470 ms after the click. To isolate the remaining wait, instrument the popover-open callback, deferred import resolution and textarea ref callback on the same cold route. Compare the existing Suspense reveal with rendering the loaded component immediately upon import resolution, and repeat keyboard focus, Escape and draft-retention checks.
+- An intermediate build timed out during a dashboard navigation after 25 s. Its process also stopped answering static asset requests. Three live stack samples mapped the render loop to the closed frozen-account warning calling `useTranslation` during server rendering. The global organization provider now mounts this warning once it knows the organization is frozen, or while an existing warning is open. Active organizations skip that render. In five additional cold document navigations per build, all ten reached DOMContentLoaded. The median was 0.23 → 0.30 s. The frozen-account warning opened, dismissed and reopened in the frozen-organization control. The separate Next.js prerender warning about `Math.random()` also appeared on the original build.
 
 ## Verification
 
-The final production build completed compilation, TypeScript checks and prerendering. Next.js reported a dependency security advisory after prerender on the baseline and on one final invocation. Repeating the final build with the same locked versions exited successfully. Nine focused Jest suites passed all 155 assertions, and the Chromium responsive suite passed its five cases and authentication setup. After the source-attribution correction, the production build was used again for the sector medians, dashboard and access controls, chat and excluded routes, and mobile and desktop artwork checks.
+Verified on a production build with the repository’s PostgreSQL and Chromium fixtures. The dashboard controls covered an empty city, a failing risk upstream, denied inventory access, expired module access and organization branding. The sector controls checked the summary and full HTTP responses plus the source drawer. The onboarding control verified the mobile and desktop assets.
+
+Eleven focused Jest suites passed 146 tests, with 4 existing skips. Chromium passed six UI cases and the authentication setup, including keyboard focus after accepting the disclaimer. ESLint found one existing set-state-in-effect error at the organization provider’s localStorage hydration. The original file produces the same diagnostic. Next.js completed compilation, type checking and prerendering. Its dependency advisory caused the first build invocation to exit after prerendering. A repeat with the same locked versions succeeded.

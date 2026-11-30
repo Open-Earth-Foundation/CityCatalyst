@@ -24,6 +24,8 @@ import { randomUUID } from "node:crypto";
 
 import { GET, PATCH } from "@/app/api/v1/inventory/[inventory]/hiap/route";
 import * as HiapApiService from "@/backend/hiap/HiapApiService";
+import { syncRankedActionSelectionsAcrossLanguages } from "@/backend/hiap/HiapService";
+import { QueryTypes } from "sequelize";
 import GlobalAPIService from "@/backend/GlobalAPIService";
 
 describe("Inventory HIAP API", () => {
@@ -392,6 +394,29 @@ describe("Inventory HIAP API", () => {
       expect(refreshedPt?.isSelected).toBe(true);
       expect(refreshedEnOther?.isSelected).toBe(false);
       expect(refreshedPtOther?.isSelected).toBe(false);
+
+      // Reproduce historical drift, then verify repeated reads leave the
+      // already-correct translations alone, including their row versions.
+      await db.models.HighImpactActionRanked.update(
+        { isSelected: false },
+        { where: { id: ptSelected.id } },
+      );
+      const versions = () =>
+        db.sequelize!.query<{ id: string; version: string }>(
+          'SELECT id, xmin::text AS version FROM "HighImpactActionRanked" WHERE hia_ranking_id = $ranking ORDER BY id',
+          { bind: { ranking: ranking.id }, type: QueryTypes.SELECT },
+        );
+      const beforeRepair = await versions();
+      await syncRankedActionSelectionsAcrossLanguages(ranking.id);
+      const afterRepair = await versions();
+      expect((await ptSelected.reload()).isSelected).toBe(true);
+      expect(
+        afterRepair
+          .filter((r, i) => r.version !== beforeRepair[i].version)
+          .map((r) => r.id),
+      ).toEqual([ptSelected.id]);
+      await syncRankedActionSelectionsAcrossLanguages(ranking.id);
+      expect(await versions()).toEqual(afterRepair);
 
       await db.models.HighImpactActionRanked.destroy({
         where: {

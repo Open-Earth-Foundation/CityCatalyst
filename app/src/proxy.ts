@@ -212,6 +212,20 @@ async function next(req: NextRequestWithAuth): Promise<NextMiddlewareResult> {
     response.status >= 300 &&
     response.status < 400;
   if (req.method === "GET" && !isPrefetch && !isRedirect) {
+    // Start the authorized dashboard request while a fresh document loads its JS.
+    const dashboard = basePath.match(
+      /^\/([a-z]{2})\/cities\/([\da-f-]+)\/dashboard\/?$/i,
+    );
+    if (dashboard && req.headers.get("sec-fetch-dest") === "document") {
+      const [, locale, cityId] = dashboard;
+      response ??= NextResponse.next();
+      if (response instanceof Response) {
+        response.headers.append(
+          "Link",
+          `</api/v1/city/${cityId}/dashboard/?lng=${locale}>; rel=preload; as=fetch; crossorigin=use-credentials`,
+        );
+      }
+    }
     const consentCookie = req.cookies.get(CONSENT_COOKIE_NAME)?.value;
     const subjectKey = req.cookies.get(CONSENT_SUBJECT_COOKIE)?.value;
     after(() => {

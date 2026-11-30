@@ -4,7 +4,7 @@ import { useTranslation } from "@/i18n/client";
 import { api } from "@/services/api";
 import { useInventoryOrganization } from "@/hooks/use-inventory-organization";
 import { Box, HStack, useDisclosure, Image } from "@chakra-ui/react";
-import { use } from "react";
+import { use, useEffect } from "react";
 import ProgressLoader from "../ProgressLoader";
 import { Hero } from "../HomePageJN/Hero";
 import { MdBarChart } from "react-icons/md";
@@ -12,10 +12,16 @@ import { HeadlineMedium } from "@/components/package/Texts/Headline";
 import ModalPublish from "../GHGIHomePage/DownloadAndShareModals/ModalPublish";
 import { CityWithProjectDataResponse, InventoryResponse } from "@/util/types";
 import { Button } from "../ui/button";
-import { ModuleDashboardWidgets } from "../ModuleWidgets";
+import dynamic from "next/dynamic";
 import MissingCityDashboard from "../missing-city-dashboard";
 import { isFetchBaseQueryError } from "@/util/helpers";
 import Footer from "../Sections/Footer";
+
+const loadWidgets = () =>
+  import("../ModuleWidgets").then((module) => module.ModuleDashboardWidgets);
+const ModuleDashboardWidgets = dynamic(loadWidgets, {
+  loading: () => <ProgressLoader />,
+});
 
 export default function CitiesDashboardPage({
   params,
@@ -39,22 +45,26 @@ export default function CitiesDashboardPage({
     onClose: onPublishClose,
   } = useDisclosure();
 
-  // Climate risks load separately so their upstream request cannot block the overview.
   const {
-    data: dashboardData,
-    isLoading: isDashboardLoading,
+    currentData: dashboardData,
+    isFetching: isDashboardFetching,
     error: dashboardError,
   } = api.useGetCityDashboardQuery(
     {
       cityId: cityIdFromParam!,
       lng,
       isPublic,
-      deferCcra: !isPublic,
     },
     {
       skip: !cityIdFromParam,
     },
   );
+
+  useEffect(() => {
+    // Overlap the chart download with the dashboard request. The rendered
+    // dynamic component handles import errors if the preload fails.
+    void loadWidgets().catch(() => {});
+  }, []);
 
   // Extract data from consolidated response
   const city = dashboardData?.city;
@@ -82,7 +92,11 @@ export default function CitiesDashboardPage({
     );
   }
 
-  if (isDashboardLoading || isUserInfoLoading || isInventoryOrgDataLoading) {
+  if (
+    (isDashboardFetching && !dashboardData) ||
+    (!cityIdFromParam && isUserInfoLoading) ||
+    isInventoryOrgDataLoading
+  ) {
     return <ProgressLoader />;
   }
 
@@ -129,7 +143,7 @@ export default function CitiesDashboardPage({
               isPublic={isPublic}
               ghgiData={widgets?.ghgi}
               hiapData={widgets?.hiap}
-              ccraData={isPublic ? widgets?.ccra : undefined}
+              ccraData={widgets?.ccra}
               inventories={inventories}
               city={city as CityWithProjectDataResponse | undefined}
               population={population}

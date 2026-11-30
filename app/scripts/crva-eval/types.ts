@@ -101,6 +101,10 @@ export interface GoldWorkbook {
   traps: TrapEntry[];
 }
 
+/** Reason recorded when the judge's response omitted a value index. */
+export const MISSING_JUDGE_VALUE =
+  "judge check: judge returned no judgment for this value";
+
 /** The judge's reading of one model value of a field. */
 export interface Judgment {
   /** Index into the field's values in bundle order. */

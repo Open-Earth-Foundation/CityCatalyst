@@ -11,9 +11,9 @@
  * [--minutes <wall time>] instead of --pipeline-dir to convert a result saved by hand.
  *
  * Needs the pdf-extraction service running (run-demo.cmd) with gpt-6.1-sol and medium effort,
- * and the inputs from scripts/crva-agentic-extraction/inputs.ts.
+ * and the pipeline's extractor/prompts/user.md template.
  * Output: app/reports/crva-eval/<city>/agentic-extraction-ocr-<on|off>/<timestamp>/ with
- * client.log (job ID), result.json (raw envelope), run-1.json and runs.md.
+ * inputs/, client.log (job ID), result.json (raw envelope), run-1.json and runs.md.
  */
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync } from "node:fs";
@@ -33,6 +33,7 @@ import {
   agenticItems,
   agenticRunStats,
 } from "./convert";
+import { crvaJsonSchema, crvaUserPrompt } from "./inputs";
 
 export const MODEL = "gpt-6.1-sol";
 const EFFORT = "medium";
@@ -221,20 +222,23 @@ async function main() {
   } else {
     const pipelineDir = path.resolve(argValue("--pipeline-dir"));
     const baseUrl = argValue("--base-url", "http://127.0.0.1:8080");
-    const inputs = path.join(
-      APP_DIR,
-      "reports",
-      "crva-eval",
-      "agentic-extraction-inputs",
-    );
+    const inputs = path.join(outDir, "inputs");
     const schema = path.join(inputs, "crva-v0.schema.json");
     const userPrompt = path.join(inputs, "crva-user-prompt.md");
     const python = path.join(pipelineDir, ".venv", "Scripts", "python.exe");
-    for (const file of [pdf, schema, userPrompt, python]) {
+    for (const file of [pdf, python]) {
       if (!existsSync(file)) throw new Error(`Not found: ${file}`);
     }
+    const defaultPrompt = await readFile(
+      path.join(pipelineDir, "extractor", "prompts", "user.md"),
+      "utf8",
+    );
     config = await checkService(baseUrl, ocrOn);
-    await mkdir(outDir, { recursive: true });
+    await mkdir(inputs, { recursive: true });
+    await Promise.all([
+      writeFile(schema, JSON.stringify(crvaJsonSchema(), null, 2)),
+      writeFile(userPrompt, crvaUserPrompt(defaultPrompt)),
+    ]);
     const logPath = path.join(outDir, "client.log");
     const started = Date.now();
     const exitCode = await runClient({

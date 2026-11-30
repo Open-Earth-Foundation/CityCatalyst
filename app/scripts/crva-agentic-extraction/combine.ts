@@ -3,7 +3,7 @@
  * per field, by majority vote or union, and writes one harness run file that
  * scripts/crva-eval/score-run.ts scores unchanged. Offline: no agent calls.
  *
- *   npx tsx scripts/crva-agentic-extraction/combine.ts --mode vote|union [--min 2] \
+ *   npx tsx scripts/crva-agentic-extraction/combine.ts --mode vote|union [--min <votes>] \
  *     --out <dir>/run-<n>.json <run-a.json> <run-b.json> [<run-c.json>...]
  *
  * Matching: a field's key (A1.2a name and year; name; hazard × group or sector;
@@ -142,24 +142,47 @@ export function clusterValues(runs: CrvaDraftValue[][]): Cluster[] {
   return clusters;
 }
 
-const longestQuote = (c: Cluster) =>
-  c.values.reduce((best, v) =>
+const longestQuote = (values: CrvaDraftValue[]) =>
+  values.reduce((best, v) =>
     v.source.quote.length > best.source.quote.length ? v : best,
   );
 
-/** Values found in at least `min` runs, one per cluster. */
+/** Values with direct support from at least `min` distinct runs. */
 export function voteValues(
   runs: CrvaDraftValue[][],
   min: number,
 ): CrvaDraftValue[] {
-  return clusterValues(runs)
-    .filter((c) => new Set(c.runs).size >= min)
-    .map(longestQuote);
+  const available = runs.map((values) => [...values]);
+  const candidates = runs.flatMap((values, run) =>
+    values.map((value) => ({ run, value })),
+  );
+  candidates.sort(
+    (a, b) => b.value.source.quote.length - a.value.source.quote.length,
+  );
+
+  const accepted: CrvaDraftValue[] = [];
+  for (const { run, value } of candidates) {
+    const ownIndex = available[run].indexOf(value);
+    if (ownIndex < 0) continue;
+    const votes = available.map((values, voterRun) =>
+      voterRun === run
+        ? ownIndex
+        : values.findIndex((other) => sameValue(value, other)),
+    );
+    if (votes.filter((index) => index >= 0).length < min) continue;
+    accepted.push(value);
+
+    // Each extracted value can support only one accepted result.
+    votes.forEach((index, voterRun) => {
+      if (index >= 0) available[voterRun].splice(index, 1);
+    });
+  }
+  return accepted;
 }
 
 /** Every value once, one per cluster. */
 export function unionValues(runs: CrvaDraftValue[][]): CrvaDraftValue[] {
-  return clusterValues(runs).map(longestQuote);
+  return clusterValues(runs).map(({ values }) => longestQuote(values));
 }
 
 /** A bundle of the combined values; dropped values are not combined. */
@@ -194,9 +217,14 @@ export function combinedStats(stats: RunStats[], values: number): RunStats {
   };
 }
 
+function majorityVotes(plannedRuns: number): number {
+  return Math.floor(plannedRuns / 2) + 1;
+}
+
 /**
  * Combines whole runs of one report: vote keeps values found in at least `min`
- * runs (default 2), union keeps every value once. The stats sum the runs' tokens.
+ * runs (default a majority of the planned jobs), union keeps every value once.
+ * The stats sum the runs' tokens.
  */
 export function combineRuns(input: {
   bundles: CrvaDraftBundle[];
@@ -209,7 +237,8 @@ export function combineRuns(input: {
   );
   const completed = input.stats.filter((s) => s.status === "ok").length;
   const expected = input.stats.length;
-  const min = input.mode === "vote" ? (input.min ?? 2) : 1;
+  const min =
+    input.mode === "vote" ? (input.min ?? majorityVotes(expected)) : 1;
   const values =
     input.mode === "vote"
       ? voteValues(valuesPerRun, min)
@@ -243,7 +272,7 @@ async function main() {
   const mode = arg("--mode");
   if (mode !== "vote" && mode !== "union")
     throw new Error("--mode must be vote or union");
-  const min = Number(arg("--min", "2"));
+  const minText = process.argv.includes("--min") ? arg("--min") : undefined;
   const out = path.resolve(arg("--out"));
   const flags = new Set(["--mode", "--min", "--out"]);
   const inputs = process.argv
@@ -253,6 +282,8 @@ async function main() {
   const runs = await Promise.all(
     inputs.map(async (f) => JSON.parse(await readFile(f, "utf8"))),
   );
+  const min =
+    minText === undefined ? majorityVotes(runs.length) : Number(minText);
   const baseBundle = runs.find((r) => r.bundle)?.bundle as
     CrvaDraftBundle | undefined;
   if (!baseBundle) throw new Error("None of the run files contains a bundle");

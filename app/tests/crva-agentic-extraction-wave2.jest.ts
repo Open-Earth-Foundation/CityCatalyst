@@ -92,6 +92,7 @@ describe("groupUserPrompt", () => {
       const prompt = groupUserPrompt("<role>Default</role>", group, {
         referencePass: true,
       });
+      expect(prompt.includes("Example item (from another report)")).toBe(false);
       expect(prompt.startsWith("<role>Default</role>")).toBe(true);
       for (const tag of [
         "<value_rules>",

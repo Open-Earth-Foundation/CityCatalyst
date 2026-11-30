@@ -165,6 +165,28 @@ describe("voteValues", () => {
     );
   });
 
+  it("uses the longest quote among values with direct support for the quorum", () => {
+    const first = c12("heavy winter rainfall", "transport", "High water");
+    const middle = c12(
+      "heavy winter rainfall flooding",
+      "transport",
+      "High water",
+    );
+    const last = c12(
+      "winter rainfall flooding",
+      "transport",
+      "High water",
+      "a much longer quote from the same report about high water and transport",
+    );
+    const runs = [[first], [middle], [last], [], []];
+    expect(voteValues(runs, 3)).toEqual([middle]);
+    expect(voteValues([[first], [last], [middle], [], []], 3)).toEqual([
+      middle,
+    ]);
+    expect(voteValues([[first, last], [middle], []], 2)).toEqual([last]);
+    expect(unionValues(runs)).toEqual([last]);
+  });
+
   it("unions every value once", () => {
     expect(unionValues(runs)).toHaveLength(3);
   });
@@ -256,6 +278,27 @@ describe("combineRuns", () => {
       extractionJobs: { completed: 3, expected: 3 },
     });
     expect(out.valuesPerRun).toEqual([2, 1, 0]);
+  });
+
+  it("requires 3 votes from five planned jobs even when only three complete", () => {
+    const failed = { ...stats(100, 10), status: "failed" as const };
+    const ok = stats(100, 10);
+    const out = combineRuns({
+      bundles: [
+        bundle([heat, drought]),
+        bundle([heat, drought]),
+        bundle([heat]),
+        bundle([drought]),
+        bundle([drought]),
+      ],
+      stats: [ok, ok, ok, failed, failed],
+      mode: "vote",
+    });
+    expect(out.bundle.values).toEqual([heat]);
+    expect(out.stats).toMatchObject({
+      status: "ok",
+      extractionJobs: { completed: 3, expected: 5 },
+    });
   });
 
   it("unions every value once", () => {

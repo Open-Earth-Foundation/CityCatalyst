@@ -37,6 +37,7 @@ import { buildReport } from "./report";
 import type { RunStats } from "./run-adapter";
 import { splitPdf } from "./split-pdf";
 import {
+  isUnjudgedRow,
   reviewCsv,
   reviewSample,
   SCORE_INPUT_FILE,
@@ -46,6 +47,7 @@ import {
 } from "./score";
 import {
   goldFieldId,
+  MISSING_JUDGE_VALUE,
   type GoldRow,
   type GoldWorkbook,
   type Judgment,
@@ -94,7 +96,12 @@ function matchingJudgeLines(
     ReturnType<typeof prepareJudgeRequest>["request"] | null
   >();
   return lines.filter((line) => {
-    if (!line.ok || !line.judgments) return false;
+    if (
+      !line.ok ||
+      !line.judgments ||
+      line.judgments.some((judgment) => judgment.reason === MISSING_JUDGE_VALUE)
+    )
+      return false;
     if (!inputs) return true;
     if (!line.request || !line.model) return false;
     if (!requests.has(line.fieldId)) {
@@ -352,7 +359,6 @@ async function main() {
   const toJudge = CRVA_FIELD_IDS.filter(
     (id) => !judgments[id] && bundle.values.some((v) => v.fieldId === id),
   );
-  const failedFields: string[] = [];
   if (toJudge.length > 0) {
     const client = createLLMClient(
       judgeClientConfig(loadLLMConfig(), judgeModel),
@@ -376,8 +382,13 @@ async function main() {
             values: bundle.values.filter((v) => v.fieldId === fieldId),
             figures: bundle.figures,
           });
-          Object.assign(line, { ok: true, ...result });
+          const incomplete = result.judgments.some(
+            (judgment) => judgment.reason === MISSING_JUDGE_VALUE,
+          );
+          Object.assign(line, result, { ok: !incomplete });
           judgments[fieldId] = result.judgments;
+          if (incomplete)
+            line.error = "Judge returned an incomplete set of judgments";
         } catch (err) {
           line.error = err instanceof Error ? err.message : String(err);
           if (err instanceof JudgeCallError) {
@@ -389,7 +400,6 @@ async function main() {
         await appendFile(logPath, JSON.stringify(line) + "\n");
         if (line.ok) return;
       }
-      failedFields.push(fieldId);
     });
   }
 
@@ -399,6 +409,9 @@ async function main() {
     judgeInputs,
   );
   const rows = scoreRun({ gold, bundle, judgments });
+  const failedFields = [
+    ...new Set(rows.filter(isUnjudgedRow).map((row) => row.fieldId)),
+  ];
   await writeFile(path.join(outDir, "scored.csv"), sheetCsv(rows));
   await writeFile(
     path.join(outDir, "scored.json"),
@@ -429,6 +442,7 @@ async function main() {
   );
   if (failedFields.length > 0) {
     console.error(`Fields not judged: ${failedFields.join(", ")}`);
+    process.exitCode = 1;
   }
 }
 

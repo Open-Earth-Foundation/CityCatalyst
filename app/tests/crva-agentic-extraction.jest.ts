@@ -462,23 +462,17 @@ describe("crvaUserPrompt", () => {
     expect(prompt).toContain("<granularity_rules>");
   });
 
-  it("has a field guide entry with an example in its item shape for every field", () => {
+  it("guides every field without including example answers", () => {
     const prompt = crvaUserPrompt("<role>Default</role>");
     expect(prompt).toContain("<field_guide>");
+    expect(prompt.includes("Example item (from another report)")).toBe(false);
     for (const id of CRVA_FIELD_IDS as CrvaFieldId[]) {
       const guide = CRVA_FIELD_GUIDE[id];
       expect(guide.definition.length).toBeGreaterThan(20);
       expect(guide.notThis.length).toBeGreaterThan(10);
-      const item = CRVA_ITEM_SCHEMAS[id] as JsonObject;
-      if (item.type === "string") {
-        expect(typeof guide.example).toBe("string");
-      } else {
-        expect(Object.keys(guide.example as object)).toEqual(
-          Object.keys(item.properties),
-        );
-      }
       expect(prompt).toContain(`### ${id}`);
-      expect(prompt).toContain(JSON.stringify(guide.example));
+      expect(prompt).toContain(`Belongs: ${guide.definition}`);
+      expect(prompt).toContain(`Does not belong: ${guide.notThis}`);
     }
   });
 

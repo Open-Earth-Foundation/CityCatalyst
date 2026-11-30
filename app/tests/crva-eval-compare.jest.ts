@@ -139,6 +139,32 @@ describe("compareRows", () => {
     expect(line).toMatch(/\| 40 \|$/);
   });
 
+  it("excludes legacy partial scores while keeping recorded gold gaps", () => {
+    const pending = row({
+      kind: "extra",
+      verdict: null,
+      notes: "not judged; adapter field A2.4a",
+    });
+    const omittedIndex = row({
+      kind: "extra",
+      verdict: null,
+      reason: "judge check: judge returned no judgment for this value",
+    });
+    const goldGap = row({ kind: "extra", verdict: null, notes: "GOLD GAP" });
+    const table = compareRows([
+      {
+        label: "A",
+        scored: [
+          [...all, pending],
+          [...all, omittedIndex],
+          [...half, goldGap],
+        ],
+        stats: [stats(1), stats(2), stats(3)],
+      },
+    ]);
+    expect(table).toContain("| A | 1 (2 incomplete) | 50.0% |");
+  });
+
   it("gives the same numbers as report.ts on the v0 rows", () => {
     const rows = [
       row({ rowNumber: 2 }),

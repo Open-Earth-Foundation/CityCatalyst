@@ -5,6 +5,7 @@ import type {
 } from "@/backend/ingest/plugins/ccra/draft-schema";
 import {
   ERROR_CAUSES,
+  MISSING_JUDGE_VALUE,
   MODEL_STATUSES,
   NO_CAUSE_VERDICTS,
   PARTIAL_REASONS,
@@ -576,12 +577,7 @@ export async function judgeField(
   }
 
   const judgments = input.values.map(
-    (_, index) =>
-      byIndex.get(index) ??
-      unmatched(
-        index,
-        "judge check: judge returned no judgment for this value",
-      ),
+    (_, index) => byIndex.get(index) ?? unmatched(index, MISSING_JUDGE_VALUE),
   );
   return { judgments, request, response };
 }

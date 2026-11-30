@@ -6,6 +6,7 @@ import {
 } from "@/backend/ingest/plugins/ccra/draft-schema";
 import {
   ADAPTER_TO_GOLD_FIELD,
+  MISSING_JUDGE_VALUE,
   goldFieldId,
   type GoldRow,
   type GoldWorkbook,
@@ -41,6 +42,17 @@ const FIGURE_WORDS =
 
 /** Eval note of a value the judge never covered. */
 export const NOT_JUDGED = "not judged";
+
+/** Detects an unjudged value in both current and historical score files. */
+export function isUnjudgedRow(row: ScoredRow): boolean {
+  return (
+    row.kind === "extra" &&
+    (row.notes === NOT_JUDGED ||
+      row.notes.startsWith(`${NOT_JUDGED}; adapter field `) ||
+      row.reason === MISSING_JUDGE_VALUE)
+  );
+}
+
 /** Eval note of a value the gold missed. */
 export const GOLD_GAP = "GOLD GAP";
 
@@ -162,9 +174,6 @@ export function scoreRun(input: {
         (k) => ADAPTER_TO_GOLD_FIELD[k] === fieldId,
       ) ?? fieldId;
     const fieldJudgments = judgments[adapterId] ?? [];
-    // An empty list is the same as a field the judge never reached.
-    const notJudged =
-      isV0Field && fieldJudgments.length === 0 && values.length > 0;
     const rows = goldRows.filter((r) => r.fieldId === fieldId);
     // N/A rows take no value; a judgment naming one becomes an extra.
     const fillable = new Map<string, GoldRow[]>();
@@ -177,8 +186,13 @@ export function scoreRun(input: {
     const seen = new Set<number>();
     for (const judgment of fieldJudgments) {
       const value = values[judgment.valueIndex];
-      // Bad or repeated indexes are ignored; the value falls to "not judged".
-      if (!value || seen.has(judgment.valueIndex)) continue;
+      // Missing or invalid judgments leave the value visible as "not judged".
+      if (
+        !value ||
+        judgment.reason === MISSING_JUDGE_VALUE ||
+        seen.has(judgment.valueIndex)
+      )
+        continue;
       seen.add(judgment.valueIndex);
       const key = judgment.itemKey;
       if (!judgment.goldGap && key !== null && fillable.has(key)) {
@@ -198,6 +212,7 @@ export function scoreRun(input: {
       if (seen.has(index)) return;
       extras.push({ index, row: unjudgedRow(fieldId, value, trapPages) });
     });
+    const notJudged = isV0Field && seen.size < values.length;
 
     const filled = new Map<number, Match>();
     for (const [key, matches] of byKey) {

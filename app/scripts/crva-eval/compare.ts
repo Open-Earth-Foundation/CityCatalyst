@@ -5,7 +5,7 @@
  *     --label B --dir <run dir> [--out <file>]
  *
  * Reads run-<n>.json and score-run-<n>/scored.json of each directory. Failed
- * runs and ok runs without a score are counted apart and left out of the numbers.
+ * runs and runs without a complete score are counted apart and left out of the numbers.
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -13,7 +13,11 @@ import { pathToFileURL } from "node:url";
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import { coverage, precision, summarize } from "./report";
 import type { RunStats } from "./run-adapter";
-import { SCORE_INPUT_FILE, scoreInputFingerprint } from "./score";
+import {
+  isUnjudgedRow,
+  SCORE_INPUT_FILE,
+  scoreInputFingerprint,
+} from "./score";
 import type { ScoredRow } from "./types";
 
 export interface CompareInput {
@@ -88,18 +92,22 @@ export function compareRows(inputs: CompareInput[]): string {
     `| ${HEADER.map(() => "---").join(" | ")} |`,
   ];
   for (const { label, scored, stats } of inputs.flatMap(byExtractionJobs)) {
-    // Every number comes from the same runs: ok and scored.
+    // Every metric uses only successful runs with complete judge coverage.
+    let failed = 0;
+    let unscored = 0;
+    let incomplete = 0;
     const used = stats.flatMap((s, i) => {
       const rows = scored[i];
-      return s.status === "ok" && rows ? [{ stats: s, rows }] : [];
+      if (s.status !== "ok") failed += 1;
+      else if (!rows) unscored += 1;
+      else if (rows.some(isUnjudgedRow)) incomplete += 1;
+      else return [{ stats: s, rows }];
+      return [];
     });
-    const failed = stats.filter((s) => s.status !== "ok").length;
-    const unscored = stats.filter(
-      (s, i) => s.status === "ok" && !scored[i],
-    ).length;
     const extra = [
       ...(failed ? [`${failed} failed`] : []),
       ...(unscored ? [`${unscored} unscored`] : []),
+      ...(incomplete ? [`${incomplete} incomplete`] : []),
     ];
     const v0 = used.map((u) => u.rows.filter((r) => r.isV0Field));
     const dropped = used.map(({ stats: s }) => {

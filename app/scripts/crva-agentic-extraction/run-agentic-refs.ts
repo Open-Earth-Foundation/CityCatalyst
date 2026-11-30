@@ -35,10 +35,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import env from "@next/env";
 import { z } from "zod";
-import { createLLMClient, loadLLMConfig } from "@/backend/llm";
+import { createLLMClient, loadLLMConfig, type LLMClient } from "@/backend/llm";
 import { readOcrCache } from "../crva-eval/ocr-cache";
 import { judgeClientConfig } from "../crva-eval/judge";
-import { APP_DIR, runsTableMarkdown } from "../crva-eval/run-adapter";
+import {
+  APP_DIR,
+  runsTableMarkdown,
+  type RunStats,
+} from "../crva-eval/run-adapter";
 import { redactSecrets } from "../crva-agent/run-stats";
 import {
   assembleAgenticBundle,
@@ -93,6 +97,7 @@ const RunPlanSchema = z.object({
 const SavedRunPlan = RunPlanSchema.extend({
   groupsMode: z.boolean(),
   referenceMode: ReferenceMode,
+  referencePass: z.boolean().optional(),
   jobIds: z.array(z.string()),
 }).refine(
   (plan) =>
@@ -166,10 +171,10 @@ interface SavedReferences {
 }
 
 async function referencePass(
+  client: LLMClient,
   entries: ReferenceEntry[],
   model: string,
 ): Promise<SavedReferences> {
-  const client = createLLMClient(judgeClientConfig(loadLLMConfig(), model));
   const usage = { promptTokens: 0, completionTokens: 0 };
   const { references, stats } = await mapReferences(entries, async (batch) => {
     const result = await client.complete({
@@ -223,6 +228,8 @@ async function main() {
           referenceMode?: z.infer<typeof ReferenceMode> | null;
           recovered?: boolean;
           fingerprint?: string | null;
+          references?: unknown;
+          referencesMissing?: boolean;
         };
       }
     | undefined;
@@ -267,6 +274,13 @@ async function main() {
   }
   const { runs, combine, groupsMode, referenceMode, jobIds } = settings;
   const plan: RunPlan = { runs, combine };
+  const entries = findReferenceEntries(ocr.pages);
+  const options = { referencePass: entries.length > 0 };
+  const referencesExpected =
+    settings.referencePass ??
+    (options.referencePass ||
+      previous?.agentic?.referencesMissing === true ||
+      previous?.agentic?.references != null);
   if (resultsDir && (saved !== undefined || legacy?.plan)) {
     for (const [flag, value] of [
       ["--runs", String(runs)],
@@ -297,13 +311,15 @@ async function main() {
   if (saved === undefined) {
     await writeFile(
       path.join(outDir, "run-plan.json"),
-      JSON.stringify(settings, null, 2),
+      JSON.stringify(
+        { ...settings, referencePass: referencesExpected },
+        null,
+        2,
+      ),
       { flag: "wx" },
     );
   }
 
-  const entries = findReferenceEntries(ocr.pages);
-  const options = { referencePass: entries.length > 0 };
   const jobs: {
     group: string;
     jobId: string | null;
@@ -312,6 +328,7 @@ async function main() {
   let minutes = Number(argValue("--minutes", "0"));
   let config: Awaited<ReturnType<typeof checkService>> | null = null;
   let references: SavedReferences | null = null;
+  let referenceError: string | undefined;
   const referencesPath = path.join(outDir, "references.json");
 
   if (!resultsDir) {
@@ -328,12 +345,23 @@ async function main() {
     );
     const started = Date.now();
     const referenceModel = argValue("--reference-model", "gpt-5.6-luna");
+    const referenceClient = options.referencePass
+      ? createLLMClient(judgeClientConfig(loadLLMConfig(), referenceModel))
+      : null;
     // Saved as soon as it is done, so a crash during the jobs keeps the paid pass.
-    const referenceRun = options.referencePass
-      ? referencePass(entries, referenceModel).then(async (saved) => {
-          await writeFile(referencesPath, JSON.stringify(saved, null, 2));
-          return saved;
-        })
+    const referenceRun = referenceClient
+      ? referencePass(referenceClient, entries, referenceModel)
+          .then(async (saved) => {
+            await writeFile(referencesPath, JSON.stringify(saved, null, 2));
+            return saved;
+          })
+          .catch((error: unknown) => {
+            // Keep collecting job results even if the independent pass fails first.
+            referenceError = redactSecrets(
+              `Reference pass failed: ${String(error)}`,
+            );
+            return null;
+          })
       : Promise.resolve(null);
     // allSettled: one client that fails to start must not lose the others' job IDs.
     const settled = await Promise.allSettled(
@@ -405,14 +433,27 @@ async function main() {
       jobs.push({ group, jobId, exitCode: null });
     }
     if (!hasFlag("--minutes")) minutes = previous?.stats?.minutes ?? 0;
-    if (existsSync(referencesPath)) {
-      references = JSON.parse(await readFile(referencesPath, "utf8"));
-    } else if (options.referencePass) {
-      console.warn(
-        "references.json is missing: A1.2a has no reference-list items, and the A1 job skipped the list.",
-      );
+    if (settings.referencePass !== false) {
+      try {
+        references =
+          ((await readJsonIfPresent(referencesPath)) as
+            SavedReferences | undefined) ?? null;
+      } catch (error) {
+        referenceError = redactSecrets(
+          `Could not read references.json: ${String(error)}`,
+        );
+      }
     }
   }
+  if (referencesExpected && references === null && !referenceError) {
+    referenceError =
+      "references.json is missing: restore the reference pass output and retry recovery.";
+  }
+  if (referenceError) console.error(referenceError);
+  const withReferenceStatus = (stats: RunStats): RunStats =>
+    referenceError
+      ? { ...stats, status: "failed", error: referenceError }
+      : stats;
 
   const loaded = await Promise.all(
     jobIds.map(async (group) => {
@@ -488,9 +529,9 @@ async function main() {
       path.join(outDir, `part-${k + 1}.json`),
       JSON.stringify(
         {
-          stats: { ...part.stats, run: k + 1 },
+          stats: withReferenceStatus({ ...part.stats, run: k + 1 }),
           warnings: [],
-          bundle: part.bundle,
+          bundle: referenceError ? null : part.bundle,
         },
         null,
         2,
@@ -512,18 +553,20 @@ async function main() {
     ambiguousItems: parts.reduce((t, p) => t + p.merged.ambiguousItems, 0),
   };
   // The reference pass (one per report) is part of the run's cost.
-  const stats = references
-    ? {
-        ...jobStats,
-        promptTokens: jobStats.promptTokens + references.usage.promptTokens,
-        completionTokens:
-          jobStats.completionTokens + references.usage.completionTokens,
-        llmCalls:
-          jobStats.llmCalls +
-          references.stats.batches +
-          references.stats.retries,
-      }
-    : jobStats;
+  const stats = withReferenceStatus(
+    references
+      ? {
+          ...jobStats,
+          promptTokens: jobStats.promptTokens + references.usage.promptTokens,
+          completionTokens:
+            jobStats.completionTokens + references.usage.completionTokens,
+          llmCalls:
+            jobStats.llmCalls +
+            references.stats.batches +
+            references.stats.retries,
+        }
+      : jobStats,
+  );
   await writeFile(
     path.join(outDir, "run-1.json"),
     JSON.stringify(
@@ -543,7 +586,7 @@ async function main() {
             config?.implementation_fingerprint ??
             previous?.agentic?.fingerprint ??
             null,
-          referencesMissing: options.referencePass && !references,
+          referencesMissing: referencesExpected && references === null,
           ambiguousItems: merged.ambiguousItems,
           usage: envelope.usage,
           jobs: loaded.map(({ group, envelope: e }) => {

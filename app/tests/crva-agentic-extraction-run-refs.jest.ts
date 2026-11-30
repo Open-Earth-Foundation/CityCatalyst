@@ -1,8 +1,36 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
+
+function runAgentic(...args: string[]) {
+  const config = {
+    ready: true,
+    model: "gpt-6.1-sol",
+    reasoning_effort: "medium",
+  };
+  const stubFetch = `globalThis.fetch = async () => Response.json(${JSON.stringify(config)});`;
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--import",
+      `data:text/javascript,${encodeURIComponent(stubFetch)}`,
+      "scripts/crva-agentic-extraction/run-agentic.ts",
+      ...args,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+}
 
 function runRefs(...args: string[]) {
   return spawnSync(
@@ -129,6 +157,87 @@ describe("run-agentic-refs CLI", () => {
     });
   });
 
+  it.each(["union", "replace", "groups"])(
+    "refuses to score a %s recovery without its planned reference pass",
+    async (mode) => {
+      await recoveryFixture(async (dir, args) => {
+        const plan =
+          mode === "groups"
+            ? {
+                groupsMode: true,
+                runs: 1,
+                combine: "none",
+                referenceMode: "union",
+                jobIds: ["A1", "A2", "B1C1", "D1", "E1"],
+              }
+            : { ...savedPlan, referenceMode: mode };
+        await save(dir, "run-plan.json", plan);
+        await writeFile(
+          path.join(dir, "ocr", "page-001.md"),
+          `${QUOTE}\n\n## References\n\nExample Office. (2021). A coast survey.`,
+        );
+        for (const id of plan.jobIds) {
+          await save(dir, `result-${id}.json`, found(null));
+        }
+        const result = runRefs(...args);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("references.json is missing");
+        const run = JSON.parse(
+          await readFile(path.join(dir, "run-1.json"), "utf8"),
+        );
+        expect(run).toMatchObject({
+          stats: { status: "failed" },
+          bundle: null,
+          agentic: { referencesMissing: true },
+        });
+        for (const job of run.agentic.jobs) {
+          expect(job.status).toBe("completed");
+        }
+        if (mode !== "groups") {
+          const part = JSON.parse(
+            await readFile(path.join(dir, "part-1.json"), "utf8"),
+          );
+          expect(part).toMatchObject({
+            stats: { status: "failed" },
+            bundle: null,
+          });
+        }
+      });
+    },
+  );
+
+  it("requires the saved reference pass even if the current OCR has no reference section", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await save(dir, "run-plan.json", { ...savedPlan, referencePass: true });
+      for (const id of savedPlan.jobIds) {
+        await save(dir, `result-${id}.json`, found(null));
+      }
+      const result = runRefs(...args);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("references.json is missing");
+    });
+  });
+
+  it("keeps a saved plan without a reference pass after OCR is refreshed", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await save(dir, "run-plan.json", { ...savedPlan, referencePass: false });
+      await writeFile(
+        path.join(dir, "ocr", "page-001.md"),
+        `${QUOTE}\n\n## References\n\nExample Office. (2021). A coast survey.`,
+      );
+      for (const id of savedPlan.jobIds) {
+        await save(dir, `result-${id}.json`, found("Coastline"));
+      }
+      const result = runRefs(...args);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+      const run = JSON.parse(
+        await readFile(path.join(dir, "run-1.json"), "utf8"),
+      );
+      expect(run.agentic.referencesMissing).toBe(false);
+    });
+  });
+
   it("recovers from the saved plan after the previous summary was interrupted", async () => {
     await recoveryFixture(async (dir, args) => {
       await save(dir, "run-plan.json", savedPlan);
@@ -143,6 +252,32 @@ describe("run-agentic-refs CLI", () => {
         await readFile(path.join(dir, "run-1.json"), "utf8"),
       );
       expect(run.stats.extractionJobs).toEqual({ completed: 3, expected: 3 });
+    });
+  });
+
+  it("marks two of five recovered jobs insufficient for a majority", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await save(dir, "run-plan.json", {
+        ...savedPlan,
+        runs: 5,
+        jobIds: [...savedPlan.jobIds, "single-4", "single-5"],
+      });
+      await save(dir, "result-single-1.json", found("Coastline"));
+      await save(dir, "result-single-5.json", found("Coastline"));
+
+      const result = runRefs(...args);
+      expect(result.status).toBe(1);
+      const run = JSON.parse(
+        await readFile(path.join(dir, "run-1.json"), "utf8"),
+      );
+      expect(run).toMatchObject({
+        stats: {
+          status: "failed",
+          error: "Only 2/5 extraction jobs completed; vote needs 3",
+          extractionJobs: { completed: 2, expected: 5 },
+        },
+        bundle: null,
+      });
     });
   });
 
@@ -221,11 +356,59 @@ describe("run-agentic-refs CLI", () => {
       const plan = JSON.parse(
         await readFile(path.join(dir, "run-plan.json"), "utf8"),
       );
-      expect(plan).toEqual(savedPlan);
+      expect(plan).toEqual({ ...savedPlan, referencePass: false });
       const run = JSON.parse(
         await readFile(path.join(dir, "run-1.json"), "utf8"),
       );
       expect(run.stats.extractionJobs).toEqual({ completed: 3, expected: 3 });
+    });
+  });
+});
+
+describe("run-agentic CLI", () => {
+  it("writes fresh inputs from the selected pipeline before starting the client", async () => {
+    await recoveryFixture(async (dir, args) => {
+      const city = path.basename(dir);
+      const pdf = path.join(dir, "report.pdf");
+      const prompts = path.join(dir, "extractor", "prompts");
+      const python = path.join(dir, ".venv", "Scripts");
+      const reports = path.resolve("reports", "crva-eval", city);
+      await mkdir(prompts, { recursive: true });
+      await mkdir(python, { recursive: true });
+      await writeFile(pdf, "");
+      // Exists for preflight but cannot start a client or trigger a model call.
+      await writeFile(path.join(python, "python.exe"), "");
+      await writeFile(path.join(prompts, "user.md"), "Current pipeline prompt");
+      try {
+        runAgentic(
+          "--city",
+          city,
+          "--pdf",
+          pdf,
+          "--ocr",
+          args[5],
+          "--ocr-mode",
+          "off",
+          "--pipeline-dir",
+          dir,
+        );
+        const parent = path.join(reports, "agentic-extraction-ocr-off");
+        const runs = await readdir(parent).catch(() => []);
+        expect(runs).toHaveLength(1);
+        const inputs = path.join(parent, runs[0], "inputs");
+        const prompt = await readFile(
+          path.join(inputs, "crva-user-prompt.md"),
+          "utf8",
+        );
+        expect(prompt.startsWith("Current pipeline prompt")).toBe(true);
+        expect(prompt).toContain("<field_guide>");
+        const schema = JSON.parse(
+          await readFile(path.join(inputs, "crva-v0.schema.json"), "utf8"),
+        );
+        expect(schema.required).toContain("A1.1");
+      } finally {
+        await rm(reports, { recursive: true, force: true });
+      }
     });
   });
 });

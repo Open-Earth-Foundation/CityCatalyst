@@ -107,6 +107,21 @@ function run(client: LLMClient, values: CrvaDraftValue[]) {
 }
 
 describe("judge log reuse", () => {
+  it("does not reuse an older successful log when its judge skipped a value", async () => {
+    const values = [value("First reference"), value("Second reference")];
+    const { client } = stubClient([judgment({})]);
+    const entry = {
+      ...(await run(client, values)),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = { goldRows: GOLD_ROWS, bundle: { values, figures: FIGURES } };
+    expect(judgmentsFromLog([entry], input)).toEqual({});
+    expect(modelsFromLog([entry], input)).toEqual([]);
+  });
+
   it("reuses identical requests and invalidates changed, reordered, or newly evidenced values", async () => {
     const values = [value("First reference"), value("Second reference")];
     const { client } = stubClient([judgment({}), judgment({ valueIndex: 1 })]);

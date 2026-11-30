@@ -10,7 +10,11 @@ const test = base.extend<{ projectId: string }>({
     const response = await request.post(
       `/api/v1/organizations/${DEFAULT_ORGANIZATION_ID}/projects/`,
       {
-        data: { name: `Onboarding ${crypto.randomUUID()}`, cityCountLimit: 1 },
+        data: {
+          name: `Onboarding ${crypto.randomUUID()}`,
+          description: "City onboarding test",
+          cityCountLimit: 1,
+        },
       },
     );
     await expect(response).toBeOK();
@@ -131,7 +135,13 @@ test("a corrected city is saved once and becomes the invite and dashboard target
     if (invites.length === 1) return route.fulfill({ status: 503, json: {} });
     return route.fulfill({ json: { success: true, inviteUrls: {} } });
   });
-  await page.goto(`/en/cities/onboarding/setup/?project=${projectId}`);
+  // The wizard input is server-rendered before its form handlers are attached.
+  await Promise.all([
+    page.waitForResponse(
+      (res) => /\/api\/v1\/user\/?$/.test(res.url()) && res.ok(),
+    ),
+    page.goto(`/en/cities/onboarding/setup/?project=${projectId}`),
+  ]);
   await dismissCookieConsent(page);
   const select = async (name: string) => {
     await page.getByTestId("setup-city-input").fill(name);
@@ -153,13 +163,19 @@ test("a corrected city is saved once and becomes the invite and dashboard target
   await page.getByPlaceholder(/email/i).fill("journey-test@example.invalid");
   await page.getByRole("button", { name: /add member/i }).click();
   await next.click();
-  await expect(page.getByText(/failed to add city/i)).toBeVisible();
+  const saveError = page.getByRole("status", { name: /failed to add city/i });
+  await saveError.getByRole("button", { name: "Dismiss notification" }).click();
   expect(invites).toHaveLength(0);
   await next.evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
-  await expect(page.getByText(/failed to send invitations/i)).toBeVisible();
+  const inviteError = page.getByRole("status", {
+    name: /failed to send invitations/i,
+  });
+  await inviteError
+    .getByRole("button", { name: "Dismiss notification" })
+    .click();
   await expect(page.getByRole("button", { name: "Go back" })).toBeDisabled();
   await next.click();
   await expect(page.getByTestId("done-heading")).toBeVisible();

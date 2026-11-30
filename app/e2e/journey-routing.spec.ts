@@ -1,5 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { skipCookieConsent } from "./helpers";
+
+// Cold Next.js routes can take several seconds to compile on a dev server.
+const expect = baseExpect.configure({ timeout: 15000 });
+test.describe.configure({ timeout: 60000 });
 
 const firstOrganization = "d541f44c-6b4a-468f-9647-e62d92865894";
 const activeOrganization = "fabde3bb-5829-43dc-9569-f0d892bc5968";
@@ -150,9 +154,7 @@ test("inventory years can retry while the profile is pending", async ({
     ).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(ghgi);
     await retryRequest(page);
-    await expect(page).toHaveURL(new RegExp(`/GHGI/${latest}/?$`), {
-      timeout: 15000,
-    });
+    await expect(page).toHaveURL(new RegExp(`/GHGI/${latest}/?$`));
   } finally {
     releaseProfile();
   }

@@ -688,8 +688,9 @@ export default class FileValidatorService {
       {
         key: "emissionFactorSource",
         terms: [
+          "emission factor - source",
           "emission factor source",
-          "emission_factor_source",
+          "ef - source",
           "ef source",
           "ef_source",
         ],
@@ -697,10 +698,20 @@ export default class FileValidatorService {
       {
         key: "emissionFactorDescription",
         terms: [
+          "emission factor - description",
           "emission factor description",
-          "emission_factor_description",
+          "ef - description",
           "ef description",
           "ef_description",
+        ],
+      },
+      {
+        key: "emissionFactorYear",
+        terms: [
+          "emission factor - year",
+          "emission factor year",
+          "ef - year",
+          "ef year",
         ],
       },
       // Emission factor value columns (CO2, CH4, N2O, Unit, Total CO2e)

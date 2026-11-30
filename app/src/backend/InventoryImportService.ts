@@ -875,6 +875,10 @@ export default class InventoryImportService {
                     metadata.emissionFactorUnit = row.emissionFactorUnit;
                   }
 
+                  if (row.emissionFactorYear != null) {
+                    metadata.emissionFactorYear = row.emissionFactorYear;
+                  }
+
                   if (row.emissionFactorCO2 != null) {
                     metadata.emissionFactorCO2 = row.emissionFactorCO2;
                   }

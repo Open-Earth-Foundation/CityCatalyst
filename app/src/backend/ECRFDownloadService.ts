@@ -408,6 +408,7 @@ export default class ECRFDownloadService {
               activity_type: null,
               emission_factor_unit: null,
               emission_factor_source: null,
+              emission_factor_year: null,
               emission_co2: null,
               emission_ch4: null,
               emission_n2o: null,
@@ -514,6 +515,9 @@ export default class ECRFDownloadService {
                 activityValue.metadata?.emissionFactorName,
               emission_factor_description:
                 activityValue.metadata?.emissionFactorTypeReference,
+              emission_factor_year: this.metaNumber(
+                metadata.emissionFactorYear,
+              ),
               activity_unit: fileActivityUnit || activityUnit,
               methodology:
                 fileMethodology || t(methodologyDescription ?? ""),
@@ -638,6 +642,11 @@ export default class ECRFDownloadService {
           }
         }
       });
+      this.writeEmissionFactorYear(
+        targetRow,
+        worksheet,
+        this.metaNumber(dataSection.emission_factor_year),
+      );
     });
 
     visitedScopes[referenceValue as string] = true;
@@ -650,6 +659,38 @@ export default class ECRFDownloadService {
     if (inventoryYear == null) return;
     // eCRF_3 column A is a year dropdown seeded with "Please select", not {{inventory_year}}.
     row.getCell(1).value = inventoryYear;
+  }
+
+  /** Column T has no {{placeholder}}; match the CIRIS/eCRF header. */
+  private static writeEmissionFactorYear(
+    row: Excel.Row,
+    worksheet: Worksheet,
+    emissionFactorYear: number | null,
+  ) {
+    if (emissionFactorYear == null) return;
+    const col = this.findHeaderColumn(worksheet, "emission factor - year");
+    if (col == null) return;
+    row.getCell(col).value = emissionFactorYear;
+  }
+
+  private static findHeaderColumn(
+    worksheet: Worksheet,
+    needle: string,
+  ): number | undefined {
+    const want = needle.toLowerCase();
+    const last = Math.min(worksheet.rowCount, 40);
+    for (let r = 1; r <= last; r++) {
+      let found: number | undefined;
+      worksheet.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
+        if (found != null) return;
+        const text = String(cell.value ?? "")
+          .toLowerCase()
+          .trim();
+        if (text === want || text.includes(want)) found = col;
+      });
+      if (found != null) return found;
+    }
+    return undefined;
   }
 
   private static markRowAsNotEstimated(

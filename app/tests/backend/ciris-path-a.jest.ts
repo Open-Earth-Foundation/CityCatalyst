@@ -133,6 +133,9 @@ describe("CC-1217 CIRIS Path A helpers", () => {
     });
     const validation = await FileValidatorService.validateFileStructure(file);
     expect(validation.detectedColumns?.emissionFactorUnit).toBeDefined();
+    expect(validation.detectedColumns?.emissionFactorSource).toBeDefined();
+    expect(validation.detectedColumns?.emissionFactorDescription).toBeDefined();
+    expect(validation.detectedColumns?.emissionFactorYear).toBeDefined();
     expect(validation.detectedColumns?.emissionFactorCO2).toBeDefined();
     expect(validation.detectedColumns?.emissionFactorCH4).toBeDefined();
     expect(validation.detectedColumns?.emissionFactorN2O).toBeDefined();

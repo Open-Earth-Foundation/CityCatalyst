@@ -258,6 +258,35 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     expect(row?.getCell(14).value).toBe(69.3);
   });
 
+  it("writes CIRIS EF year, description, and source (columns T, V, W)", async () => {
+    const buffer = await ECRFDownloadService.downloadECRF(
+      baseInventory([
+        {
+          co2eq: 1000000n,
+          activityData: { "activity-value": 10 },
+          metadata: {
+            activityTitle: "activity-value",
+            dataQuality: "low",
+            emissionFactorYear: 2023,
+            emissionFactorTypeReference: "US EPA Emissions Factor",
+            emissionFactorName: "EPA_EF",
+            emissionFactorUnit: "tCO2e/Therm",
+          },
+          gasValues: [],
+        },
+      ]),
+    );
+
+    const workbook = new Excel.Workbook();
+    await workbook.xlsx.load(
+      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
+    expect(row?.getCell(20).value).toBe(2023);
+    expect(row?.getCell(22).value).toBe("US EPA Emissions Factor");
+    expect(row?.getCell(23).value).toBe("EPA_EF");
+  });
+
   it("still applies AR5 GWP when only native GasValue kg amounts exist", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
       baseInventory([

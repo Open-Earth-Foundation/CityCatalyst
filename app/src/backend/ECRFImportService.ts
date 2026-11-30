@@ -69,6 +69,7 @@ export interface ECRFRowData {
   activityDataQuality?: string;
   emissionFactorSource?: string;
   emissionFactorDescription?: string;
+  emissionFactorYear?: number;
   emissionFactorUnit?: string;
   emissionFactorCO2?: number;
   emissionFactorCH4?: number;
@@ -567,12 +568,17 @@ export default class ECRFImportService {
       const emissionFactorSourceHeader =
         detectedColumns.emissionFactorSource !== undefined
           ? headers[detectedColumns.emissionFactorSource]
-          : this.findHeader(headers, [
-              "emission factor source",
-              "emission_factor_source",
-              "ef source",
-              "ef_source",
-            ]);
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - source",
+                "emission factor source",
+                "ef - source",
+                "ef source",
+                "ef_source",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
       const emissionFactorSource = emissionFactorSourceHeader
         ? row[emissionFactorSourceHeader]?.toString().trim()
         : undefined;
@@ -580,15 +586,41 @@ export default class ECRFImportService {
       const emissionFactorDescriptionHeader =
         detectedColumns.emissionFactorDescription !== undefined
           ? headers[detectedColumns.emissionFactorDescription]
-          : this.findHeader(headers, [
-              "emission factor description",
-              "emission_factor_description",
-              "ef description",
-              "ef_description",
-            ]);
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - description",
+                "emission factor description",
+                "ef - description",
+                "ef description",
+                "ef_description",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
       const emissionFactorDescription = emissionFactorDescriptionHeader
         ? row[emissionFactorDescriptionHeader]?.toString().trim()
         : undefined;
+
+      const emissionFactorYearHeader =
+        detectedColumns.emissionFactorYear !== undefined
+          ? headers[detectedColumns.emissionFactorYear]
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - year",
+                "emission factor year",
+                "ef - year",
+                "ef year",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
+      const efYear = emissionFactorYearHeader
+        ? parseNumericCell(row[emissionFactorYearHeader])
+        : null;
+      const emissionFactorYear =
+        typeof efYear === "number" && efYear >= 1900 && efYear <= 2100
+          ? efYear
+          : undefined;
 
       const emissionFactorUnitHeader =
         detectedColumns.emissionFactorUnit !== undefined
@@ -737,6 +769,7 @@ export default class ECRFImportService {
         activityDataQuality,
         emissionFactorSource,
         emissionFactorDescription,
+        emissionFactorYear,
         emissionFactorUnit,
         emissionFactorCO2,
         emissionFactorCH4,
@@ -1099,6 +1132,13 @@ export default class ECRFImportService {
         emissionFactorSource: row.emissionFactorSource?.trim() || undefined,
         emissionFactorDescription:
           row.emissionFactorDescription?.trim() || undefined,
+        emissionFactorYear:
+          row.emissionFactorYear != null &&
+          Number.isFinite(row.emissionFactorYear) &&
+          row.emissionFactorYear >= 1900 &&
+          row.emissionFactorYear <= 2100
+            ? row.emissionFactorYear
+            : undefined,
         emissionFactorCO2: num(row.emissionFactorCO2),
         emissionFactorCH4: num(row.emissionFactorCH4),
         emissionFactorN2O: num(row.emissionFactorN2O),

@@ -1,4 +1,4 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
+import { Box, HStack } from "@chakra-ui/react";
 import { TFunction } from "i18next";
 import React from "react";
 import {
@@ -58,9 +58,10 @@ export const ActivityDataSection = ({
     >
       <ModalField
         invalid={!!activityErrors?.[title]}
-        label={<Text truncate>{t(title)}</Text>}
+        label={t(title)}
         required
         flex="2"
+        truncateLabel
       >
         <HStack w="full">
           <FormattedNumberInput

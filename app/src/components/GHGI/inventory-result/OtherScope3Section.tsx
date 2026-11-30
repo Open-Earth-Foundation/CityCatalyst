@@ -25,11 +25,12 @@ const OtherScope3Section: React.FC<OtherScope3SectionProps> = ({
   inventoryId,
   numberFormat,
 }) => {
-  const { data } = api.useGetSectorBreakdownQuery({
+  const { currentData } = api.useGetSectorBreakdownQuery({
     inventoryId,
     sector: OTHER_SCOPE_3_SECTOR,
+    view: "summary",
   });
-  const rows = data?.omittedFromTotal ?? [];
+  const rows = currentData?.omittedFromTotal ?? [];
   if (rows.length === 0) {
     return null;
   }

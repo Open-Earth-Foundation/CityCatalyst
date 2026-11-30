@@ -1,8 +1,15 @@
 "use client";
 
-import { Icon, PopoverHeader, useDisclosure } from "@chakra-ui/react";
-import React, { useCallback, useEffect, useState } from "react";
-import ChatBot, { type ChatBotProps } from "./chat-bot";
+import { Icon, PopoverHeader, Spinner, useDisclosure } from "@chakra-ui/react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ChatBotProps } from "./chat-bot";
 import ClimaAIAssistantDisclaimerDialog from "./clima-ai-assistant-disclaimer-dialog";
 import { useTranslation } from "@/i18n/client";
 import { AskAiIcon } from "../icons";
@@ -20,6 +27,8 @@ import { OpenChangeDetails } from "@zag-js/popover";
 import { api } from "@/services/api";
 import { useAIButtonPosition } from "@/hooks/useAIButtonPosition";
 
+const ChatBot = lazy(() => import("./chat-bot"));
+
 export default function ChatPopover({
   lng,
   inventoryId,
@@ -29,12 +38,19 @@ export default function ChatPopover({
   inventoryId?: string; // optional value to override the default inventory ID
 }) {
   const { open, onOpen, onClose } = useDisclosure();
-  const inputRef = React.useRef(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const setInputRef = useCallback(
+    (input: HTMLTextAreaElement | null) => {
+      inputRef.current = input;
+      // On the first open the popover can finish opening before the input loads.
+      if (open) input?.focus({ preventScroll: true });
+    },
+    [open],
+  );
   const { t } = useTranslation(lng as string, "chat");
 
   // Disclaimer dialog state
   const [showDisclaimer, setShowDisclaimer] = useState(false);
-  const [hasAcceptedDisclaimer, setHasAcceptedDisclaimer] = useState(false);
 
   // Context-specific suggestions injected by external components via custom event
   const [contextSuggestions, setContextSuggestions] =
@@ -48,33 +64,24 @@ export default function ChatPopover({
   const effectiveInventoryId =
     inventoryId ?? userInfo?.defaultInventoryId ?? undefined;
 
-  // Check if user has accepted disclaimer on mount
-  useEffect(() => {
-    const disclaimerAccepted = localStorage.getItem(
-      "clima-ai-disclaimer-accepted",
-    );
-    setHasAcceptedDisclaimer(disclaimerAccepted === "true");
-  }, []);
-
   const onOpenChange = useCallback(
     (e: OpenChangeDetails) => {
       if (!e.open) {
         onClose();
       } else {
         // Check if user needs to see disclaimer first
-        if (!hasAcceptedDisclaimer) {
+        if (localStorage.getItem("clima-ai-disclaimer-accepted") !== "true") {
           setShowDisclaimer(true);
         } else {
           onOpen();
         }
       }
     },
-    [hasAcceptedDisclaimer, onClose, onOpen],
+    [onClose, onOpen],
   );
 
   const handleDisclaimerAccept = () => {
     localStorage.setItem("clima-ai-disclaimer-accepted", "true");
-    setHasAcceptedDisclaimer(true);
     setShowDisclaimer(false);
     onOpen();
   };
@@ -119,6 +126,7 @@ export default function ChatPopover({
         onAccept={handleDisclaimerAccept}
       />
       <PopoverRoot
+        lazyMount
         open={open}
         initialFocusEl={() => inputRef.current}
         onOpenChange={onOpenChange}
@@ -187,12 +195,22 @@ export default function ChatPopover({
             display="flex"
             flexDirection="column"
           >
-            <ChatBot
-              inputRef={inputRef}
-              t={t}
-              inventoryId={effectiveInventoryId}
-              contextSuggestions={contextSuggestions}
-            />
+            <Suspense
+              fallback={
+                <Spinner
+                  m="auto"
+                  role="status"
+                  aria-label={t("loading-chat")}
+                />
+              }
+            >
+              <ChatBot
+                inputRef={setInputRef}
+                t={t}
+                inventoryId={effectiveInventoryId}
+                contextSuggestions={contextSuggestions}
+              />
+            </Suspense>
           </PopoverBody>
           <PopoverCloseTrigger color="base.light" boxSize={10} mr={4} mt={4} />
         </PopoverContent>

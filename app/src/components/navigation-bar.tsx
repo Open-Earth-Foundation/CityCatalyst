@@ -93,16 +93,21 @@ export function NavigationBar({
   // Use custom hook to extract route params - more reliable for route changes
   const { cityId: cityIdFromRoute, pathname } = useRouteParams();
 
+  const { data: session, status } = useSession();
+  const skipAccountNavigation = isAuth && status !== "authenticated";
   const { data: userAccessStatus } = useGetUserAccessStatusQuery(
     {},
     {
-      skip: isPublic,
+      skip: isPublic || skipAccountNavigation,
     },
   );
 
-  const { data: session, status } = useSession();
-  const { data: userInfo } = api.useGetUserInfoQuery();
-  const { data: allModules } = useGetModulesQuery();
+  const { data: userInfo } = api.useGetUserInfoQuery(undefined, {
+    skip: skipAccountNavigation,
+  });
+  const { data: allModules } = useGetModulesQuery(undefined, {
+    skip: skipAccountNavigation,
+  });
   const { data: rawOrganizations } = api.useGetUserOrganizationsQuery(
     undefined,
     {
@@ -118,7 +123,9 @@ export function NavigationBar({
   const [getProjects] = api.useLazyGetProjectsQuery();
   const [getProjectModulesTrigger] = api.useLazyGetProjectModulesQuery();
   const router = useRouter();
-  const navigateToCity = useCitySwitchNavigation(lng);
+  const navigateToCity = useCitySwitchNavigation(lng, {
+    skip: skipAccountNavigation,
+  });
 
   const onChangeLanguage = async (language: string) => {
     Cookies.set("i18next", language, { path: "/", sameSite: "strict" });
@@ -645,18 +652,19 @@ export function NavigationBar({
             </Box>
           </Box>
         </Box>
-        {/* JN Drawer */}
-        <JNDrawer
-          lng={activeLng}
-          currentCityId={currentCityId}
-          organizationId={
-            (currentOrganizationId ??
-              userAccessStatus?.organizationId) as string
-          }
-          isOpen={isDrawerOpen}
-          onClose={() => setIsDrawerOpen(false)}
-          onOpenChange={({ open }) => setIsDrawerOpen(open)}
-        />
+        {showMenu && !isPublic && (
+          <JNDrawer
+            lng={activeLng}
+            currentCityId={currentCityId}
+            organizationId={
+              (currentOrganizationId ??
+                userAccessStatus?.organizationId) as string
+            }
+            isOpen={isDrawerOpen}
+            onClose={() => setIsDrawerOpen(false)}
+            onOpenChange={({ open }) => setIsDrawerOpen(open)}
+          />
+        )}
       </Box>
       {isFrozen && !isPublic && !isAuth && (
         <Box py={2} px={16} bg="sentiment.warningDefault" w="full" zIndex={50}>

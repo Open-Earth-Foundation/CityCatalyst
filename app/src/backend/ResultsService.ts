@@ -351,7 +351,7 @@ export async function getEmissionResultsBatch(
 
 // Type for raw query result from InventoryValue join query
 interface InventoryValueQueryResult {
-  co2eq: bigint;
+  co2eq: string;
   subsector_name: string;
   scope_name: string;
   datasource_id: string;
@@ -363,30 +363,42 @@ interface InventoryValueQueryResult {
   subcategory_name: string | null;
 }
 
-interface InventoryValuesBySector {
-  sector_name?: SectorNamesInDB;
-  subsector_name: string;
-  scope_name: string;
-  co2eq: bigint;
-  datasource_name: string;
-  datasource_id: string;
-  datasource_source_type: string | null;
-  inventory_value_id: string;
-  gpc_reference_number: string | null;
-  omit_from_total: boolean;
-  subcategory_name: string | null;
-  activities: ActivityValue[];
+interface InventoryValuesBySector extends InventoryValueQueryResult {
+  activities?: ActivityValue[];
 }
 
 /** Every stored value of a sector, including those omitted from totals. */
 const fetchInventoryValuesBySector = async (
   inventoryId: string,
   sectorName: SectorNamesInFE,
-) => {
-  // Get individual inventory values with their activities
+  summaryOnly: boolean,
+): Promise<InventoryValuesBySector[]> => {
   const rawQuery = `
+    WITH sector_values AS (
+      SELECT iv.*
+      FROM "InventoryValue" iv
+      JOIN "Sector" s ON iv.sector_id = s.sector_id
+      WHERE iv.inventory_id = :inventoryId
+        AND iv.co2eq IS NOT NULL
+        AND s.sector_name = :sectorName
+    )
+    ${
+      summaryOnly
+        ? `
+    , activity_summary AS (
+      SELECT av.inventory_value_id,
+             -- An existing activity with no emissions contributes zero.
+             COALESCE(SUM(av.co2eq), 0) AS co2eq,
+             (ARRAY_AGG(av.datasource_id ORDER BY av.created, av.id)
+               FILTER (WHERE iv.datasource_id IS NULL AND av.datasource_id IS NOT NULL))[1] AS datasource_id
+      FROM "ActivityValue" av
+      JOIN sector_values iv ON iv.id = av.inventory_value_id
+      GROUP BY av.inventory_value_id
+    )`
+        : ""
+    }
     SELECT
-      iv.co2eq,
+      ${summaryOnly ? "COALESCE(av_source.co2eq, iv.co2eq)::text" : "iv.co2eq"} AS co2eq,
       ss.subsector_name,
       scope.scope_name,
       COALESCE(iv.datasource_id, av_source.datasource_id) AS datasource_id,
@@ -396,48 +408,55 @@ const fetchInventoryValuesBySector = async (
       iv.gpc_reference_number,
       iv.omit_from_total,
       sc.subcategory_name
-    FROM "InventoryValue" iv
-           JOIN "Sector" s ON iv.sector_id = s.sector_id
+    FROM sector_values iv
            JOIN "SubSector" ss ON iv.sub_sector_id = ss.subsector_id
            LEFT JOIN "SubCategory" sc ON iv.sub_category_id = sc.subcategory_id
            LEFT JOIN "Scope" scope ON scope.scope_id = COALESCE(sc.scope_id, ss.scope_id)
-           -- File imports cite their source on the activities, not the inventory value
+           -- File imports can cite their source on the activities.
+           ${
+             summaryOnly
+               ? `
+           LEFT JOIN activity_summary av_source ON av_source.inventory_value_id = iv.id
+           `
+               : `
            LEFT JOIN LATERAL (
              SELECT av.datasource_id
              FROM "ActivityValue" av
              WHERE av.inventory_value_id = iv.id AND av.datasource_id IS NOT NULL
-             ORDER BY av.created
+             ORDER BY av.created, av.id
              LIMIT 1
-           ) av_source ON true
+           ) av_source ON iv.datasource_id IS NULL
+           `
+           }
            LEFT JOIN "DataSourceI18n" ds
              ON ds.datasource_id = COALESCE(iv.datasource_id, av_source.datasource_id)
-    WHERE iv.inventory_id = (:inventoryId)
-      and iv.co2eq IS NOT NULL
-      AND (s.sector_name) = (:sectorName)
   `;
   const sectorNameDB = SectorMappingsFromFEToDB[sectorName as SectorNamesInFE];
 
-  const inventoryValues = (await db.sequelize!.query(rawQuery, {
-    replacements: {
-      inventoryId,
-      sectorName: sectorNameDB,
+  const inventoryValues = await db.sequelize!.query<InventoryValueQueryResult>(
+    rawQuery,
+    {
+      replacements: {
+        inventoryId,
+        sectorName: sectorNameDB,
+      },
+      type: QueryTypes.SELECT,
     },
-    type: QueryTypes.SELECT,
-  })) as InventoryValueQueryResult[];
+  );
 
-  // Get all relevant InventoryValue IDs
+  if (summaryOnly || inventoryValues.length === 0) {
+    return inventoryValues;
+  }
+
   const inventoryValueIds = inventoryValues.map(
     (row) => row.inventory_value_id,
   );
 
-  let activityInstances: ActivityValue[] = [];
-  if (inventoryValueIds.length > 0) {
-    activityInstances = await ActivityValue.findAll({
-      where: {
-        inventoryValueId: { [Op.in]: inventoryValueIds },
-      },
-    });
-  }
+  const activityInstances = await ActivityValue.findAll({
+    where: {
+      inventoryValueId: { [Op.in]: inventoryValueIds },
+    },
+  });
   const activitiesGrouped: Record<string, ActivityValue[]> = groupBy(
     activityInstances,
     "inventoryValueId",
@@ -455,13 +474,14 @@ const fetchInventoryValuesBySector = async (
 
 /** Sum of an InventoryValue's activities' co2eq, or its own co2eq when it has no activities */
 function sumItemCo2eq(item: InventoryValuesBySector): Decimal {
-  if (item.activities.length > 0) {
-    return item.activities.reduce(
-      (sum, activity) => sum.plus(bigIntToDecimal(activity.co2eq ?? 0n)),
-      new Decimal(0),
+  if (item.activities?.length) {
+    const total = item.activities.reduce(
+      (sum, activity) => sum + BigInt(activity.co2eq ?? 0),
+      0n,
     );
+    return bigIntToDecimal(total);
   }
-  return bigIntToDecimal(item.co2eq ?? 0n);
+  return new Decimal(item.co2eq);
 }
 
 /** One row per value: an omitted row has no share of the sector total. */
@@ -486,6 +506,7 @@ function toOmittedActivityData(
 export const getEmissionsBreakdownBatch = async (
   inventoryId: string,
   sectorName: SectorNamesInFE,
+  summaryOnly = false,
 ): Promise<
   GroupedActivityResult & {
     byScope: ActivityDataByScope[];
@@ -497,11 +518,12 @@ export const getEmissionsBreakdownBatch = async (
     const allValuesForSector = await fetchInventoryValuesBySector(
       inventoryId,
       sectorName,
+      summaryOnly,
     );
     // Omitted rows stay visible, in their own list: nothing below may count them.
-    const emissionsForSector = allValuesForSector.filter(
-      (item) => !item.omit_from_total,
-    );
+    const emissionsForSector = allValuesForSector
+      .filter((item) => !item.omit_from_total)
+      .map((item) => ({ ...item, totalEmissions: sumItemCo2eq(item) }));
     const omittedFromTotal = allValuesForSector
       .filter((item) => item.omit_from_total)
       .map(toOmittedActivityData);
@@ -514,10 +536,11 @@ export const getEmissionsBreakdownBatch = async (
     // Sector total used as the % denominator: only non-negative (emissions, not removals)
     // items count, so a removal-heavy sector can't push another sub-sector's % over 100 -
     // see CC-749.
-    const grossTotalEmissions = emissionsForSector.reduce((sum, item) => {
-      const itemSum = sumItemCo2eq(item);
-      return itemSum.isNegative() ? sum : sum.plus(itemSum);
-    }, new Decimal(0));
+    const grossTotalEmissions = emissionsForSector.reduce(
+      (sum, { totalEmissions }) =>
+        totalEmissions.isNegative() ? sum : sum.plus(totalEmissions),
+      new Decimal(0),
+    );
 
     const resultsByScope = Object.entries(bySubSectorAndDataSource).map(
       ([, scopeValues]) => {
@@ -529,30 +552,18 @@ export const getEmissionsBreakdownBatch = async (
 
         // Aggregate emissions by scope
         Object.entries(byScope).forEach(([scopeName, scopeItems]) => {
-          // Sum the co2eq from all activities for this inventory value
-          const scopeEmissions = scopeItems.reduce((sum, item) => {
-            if (item.activities.length > 0) {
-              // Sum the co2eq from all activities for this inventory value
-              const activitySum = item.activities.reduce(
-                (activitySum, activity) =>
-                  activitySum.plus(bigIntToDecimal(activity.co2eq || 0n)),
-                new Decimal(0),
-              );
-              return sum.plus(activitySum);
-            } else {
-              return sum.plus(bigIntToDecimal(item.co2eq || 0n));
-            }
-          }, new Decimal(0));
+          const scopeEmissions = scopeItems.reduce(
+            (sum, item) => sum.plus(item.totalEmissions),
+            new Decimal(0),
+          );
           scopes[scopeName] = scopeEmissions;
           totalSubSectorEmissions =
             totalSubSectorEmissions.plus(scopeEmissions);
-          return scopeEmissions;
         });
 
-        // Collect all activities from this subsector/datasource combination
-        const activities = scopeValues.flatMap(
-          (scopeValue) => scopeValue.activities,
-        );
+        const activities = summaryOnly
+          ? undefined
+          : scopeValues.flatMap((scopeValue) => scopeValue.activities ?? []);
 
         const percentage = calculatePercentage(
           totalSubSectorEmissions,
@@ -583,12 +594,13 @@ export const getEmissionsBreakdownBatch = async (
 export async function getEmissionsBreakdown(
   inventory: string,
   sectorName: SectorNamesInFE,
+  summaryOnly = false,
 ): Promise<{
   byScope: ActivityDataByScope[];
   grossTotalEmissions: Decimal;
   omittedFromTotal: OmittedActivityData[];
 }> {
-  return getEmissionsBreakdownBatch(inventory, sectorName);
+  return getEmissionsBreakdownBatch(inventory, sectorName, summaryOnly);
 }
 
 /** entry point for results */

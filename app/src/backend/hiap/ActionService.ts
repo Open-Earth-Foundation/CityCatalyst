@@ -16,8 +16,10 @@ export default class ActionService {
     inventoryId: string,
     type: ACTION_TYPES,
     lng: LANGUAGES,
+    loadedLocode?: string | null,
   ) {
-    const locode = await InventoryService.getLocode(inventoryId);
+    const locode =
+      loadedLocode || (await InventoryService.getLocode(inventoryId));
 
     // First try to find a ranking that includes the requested language
     let ranking = await db.models.HighImpactActionRanking.findOne({

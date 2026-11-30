@@ -31,7 +31,7 @@ export default function OnboardingDone(props: {
       alignItems="center"
       bgRepeat="no-repeat"
       backgroundPosition="top"
-      bgImage="url('/assets/city_vector_onboarding.svg')"
+      bgImage="image-set(url('/assets/city_vector_onboarding.webp') 1x, url('/assets/city_vector_onboarding@2x.webp') 2x)"
     >
       <Heading
         mt={12}

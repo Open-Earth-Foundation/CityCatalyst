@@ -39,7 +39,7 @@ export default function CitiesDashboardPage({
     onClose: onPublishClose,
   } = useDisclosure();
 
-  // Single consolidated API call for all dashboard data
+  // Climate risks load separately so their upstream request cannot block the overview.
   const {
     data: dashboardData,
     isLoading: isDashboardLoading,
@@ -49,6 +49,7 @@ export default function CitiesDashboardPage({
       cityId: cityIdFromParam!,
       lng,
       isPublic,
+      deferCcra: !isPublic,
     },
     {
       skip: !cityIdFromParam,
@@ -128,7 +129,7 @@ export default function CitiesDashboardPage({
               isPublic={isPublic}
               ghgiData={widgets?.ghgi}
               hiapData={widgets?.hiap}
-              ccraData={widgets?.ccra}
+              ccraData={isPublic ? widgets?.ccra : undefined}
               inventories={inventories}
               city={city as CityWithProjectDataResponse | undefined}
               population={population}

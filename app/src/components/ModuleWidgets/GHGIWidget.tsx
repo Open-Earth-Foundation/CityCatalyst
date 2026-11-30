@@ -101,6 +101,7 @@ export const GHGIWidget: React.FC<GHGIWidgetProps> = ({
 
   return (
     <ReportResults
+      prefetchedResults={ghgiData}
       lng={lng}
       inventory={ghgiData?.inventory as InventoryResponse}
       isPublic={isPublic}

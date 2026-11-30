@@ -20,6 +20,12 @@
  *         required: true
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: view
+ *         schema:
+ *           type: string
+ *           enum: [summary]
+ *         description: Return grouped scope results and omitted rows. The default response also includes activity records.
  *     responses:
  *       200:
  *         description: Breakdown wrapped in data.
@@ -88,13 +94,19 @@ import {
 } from "@/backend/ResultsService";
 
 export const GET = apiHandler(
-  async (_req, { session, params: { inventory, sectorName } }) => {
+  async (
+    _req,
+    { session, params: { inventory, sectorName }, searchParams },
+  ) => {
     // ensure inventory belongs to user (read-only access)
-    await PermissionService.canAccessInventory(session, inventory);
+    await PermissionService.canAccessInventory(session, inventory, {
+      includeResource: false,
+    });
 
     const emissionsBreakdown = await getEmissionsBreakdown(
       inventory,
       sectorName as SectorNamesInFE,
+      searchParams.view === "summary",
     );
     return NextResponse.json({
       data: emissionsBreakdown,

@@ -4,6 +4,7 @@ import { GET as getBreakdown } from "@/app/api/v1/inventory/[inventory]/results/
 
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import {
+  createRequest,
   expectStatusCode,
   mockRequest,
   setupTests,
@@ -336,5 +337,175 @@ describe("Results API", () => {
     }
 
     expect(result).toEqual(expected);
+  });
+
+  it("returns matching summary totals and keeps details on the default response", async () => {
+    const scope2 = await db.models.Scope.findOne({
+      where: { scopeName: "2" },
+    });
+    const scope2Subcategory = await db.models.SubCategory.findOne({
+      where: { subsectorId: subSector1.subsectorId, scopeId: scope2!.scopeId },
+    });
+    const sourceId = "6bbbab3d-2978-4e7d-a2a7-295ecf35f338";
+    const [firstSourceActivityId, secondSourceActivityId] = [
+      randomUUID(),
+      randomUUID(),
+    ].sort();
+    const sourceTimestamp = new Date("2024-01-01");
+
+    const removedId = randomUUID();
+    const nullActivityId = randomUUID();
+    const largeActivityId = randomUUID();
+    const omittedId = randomUUID();
+    const preciseEmission = 9007199254740993n;
+    const scope2Total = preciseEmission + 12000000000000000001n;
+    await db.models.InventoryValue.bulkCreate([
+      {
+        id: randomUUID(),
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector1.subsectorId,
+        subCategoryId: scope2Subcategory!.subcategoryId,
+        gpcReferenceNumber: "summary-precise",
+        co2eq: preciseEmission,
+      },
+      {
+        id: randomUUID(),
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector1.subsectorId,
+        subCategoryId: "942f2e36-ab1f-3fbf-af9e-31d997f518c7",
+        gpcReferenceNumber: "summary-mixed-removal",
+        co2eq: -50n,
+      },
+      {
+        id: largeActivityId,
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector1.subsectorId,
+        subCategoryId: scope2Subcategory!.subcategoryId,
+        gpcReferenceNumber: "summary-large-activity",
+        co2eq: 120n,
+      },
+      {
+        id: removedId,
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector2.subsectorId,
+        subCategoryId: "58a9822a-fae0-3831-9f8b-4ec1fb48a54f",
+        gpcReferenceNumber: "summary-removal",
+        co2eq: 800n,
+      },
+      {
+        id: nullActivityId,
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector1.subsectorId,
+        subCategoryId: scope2Subcategory!.subcategoryId,
+        gpcReferenceNumber: "summary-null-activity",
+        co2eq: 700n,
+      },
+      {
+        id: omittedId,
+        inventoryId,
+        sectorId: sector.sectorId,
+        subSectorId: subSector1.subsectorId,
+        subCategoryId: scope2Subcategory!.subcategoryId,
+        gpcReferenceNumber: "summary-omitted",
+        co2eq: 50n,
+        omitFromTotal: true,
+      },
+    ]);
+    await db.models.ActivityValue.bulkCreate([
+      {
+        id: randomUUID(),
+        inventoryValueId: largeActivityId,
+        co2eq: 6000000000000000000n,
+      },
+      {
+        id: randomUUID(),
+        inventoryValueId: largeActivityId,
+        co2eq: 6000000000000000001n,
+      },
+      {
+        id: secondSourceActivityId,
+        inventoryValueId: removedId,
+        datasourceId: "814d43fd-42bf-49f9-a10f-2c5486cf0344",
+        co2eq: -100n,
+        created: sourceTimestamp,
+      },
+      {
+        id: firstSourceActivityId,
+        inventoryValueId: removedId,
+        datasourceId: sourceId,
+        co2eq: -2000n,
+        created: sourceTimestamp,
+      },
+      {
+        id: randomUUID(),
+        inventoryValueId: nullActivityId,
+      },
+      {
+        id: randomUUID(),
+        inventoryValueId: omittedId,
+        co2eq: 4000n,
+      },
+    ]);
+
+    const readBreakdown = async (view?: "summary") => {
+      const response = await getBreakdown(
+        createRequest(
+          `http://localhost/api/v1/inventory/${inventoryId}/results/stationary-energy/${view ? `?view=${view}` : ""}`,
+        ),
+        {
+          params: Promise.resolve({
+            inventory: inventoryId,
+            sectorName: "stationary-energy",
+          }),
+        },
+      );
+      await expectStatusCode(response, 200);
+      const { data } = await response.json();
+      return data;
+    };
+
+    const detail = await readBreakdown();
+    const summary = await readBreakdown("summary");
+    expect(summary.grossTotalEmissions).toBe((scope2Total + 1250n).toString());
+    expect(summary.byScope).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          activityTitle: subSector1.subsectorName,
+          scopes: { "1": "900", "2": scope2Total.toString() },
+          totalEmissions: (scope2Total + 900n).toString(),
+          percentage: 100,
+        }),
+        expect.objectContaining({
+          activityTitle: subSector2.subsectorName,
+          datasource_id: sourceId,
+          totalEmissions: "-2100",
+          percentage: null,
+        }),
+      ]),
+    );
+    expect(summary.omittedFromTotal).toEqual([
+      expect.objectContaining({
+        gpcReferenceNumber: "summary-omitted",
+        scopes: { "2": "4000" },
+        percentage: null,
+        totalEmissions: "4000",
+      }),
+    ]);
+    expect(detail.omittedFromTotal[0].activities).toEqual([
+      expect.objectContaining({ inventoryValueId: omittedId, co2eq: "4000" }),
+    ]);
+
+    for (const list of ["byScope", "omittedFromTotal"] as const) {
+      expect(summary[list]).toHaveLength(detail[list].length);
+      for (const { activities, ...row } of detail[list]) {
+        expect(Array.isArray(activities)).toBe(true);
+        expect(summary[list]).toContainEqual(row);
+      }
+    }
   });
 });

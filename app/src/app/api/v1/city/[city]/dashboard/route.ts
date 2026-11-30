@@ -42,6 +42,12 @@ import { sqlOmitFromTotal } from "@/util/GHGI/reported-totals";
  *         schema:
  *           type: string
  *         description: Language code for localized content, defaults to en
+ *       - in: query
+ *         name: deferCcra
+ *         required: false
+ *         schema:
+ *           type: boolean
+ *         description: Leave the CCRA widget null so a client can fetch it separately.
  *     responses:
  *       200:
  *         description: Consolidated dashboard data
@@ -89,6 +95,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
   const cityId = params.city;
   const searchParams = new URL(req.url).searchParams;
   const lng = searchParams.get("lng") || "en";
+  const deferCcra = searchParams.get("deferCcra") === "true";
 
   if (!session) {
     throw new createHttpError.Unauthorized("Unauthorized");
@@ -101,7 +108,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
   }
 
   // Fetch all data in parallel
-  const [inventories, populationData] = await Promise.all([
+  const [inventories, populationData, cityWithRelations] = await Promise.all([
     // Get all inventories for the city
     db.models.Inventory.findAll({
       where: { cityId },
@@ -109,6 +116,29 @@ export const GET = apiHandler(async (req, { params, session }) => {
     }),
     // Get most recent population
     PopulationService.getMostRecentPopulationDataForCity(cityId),
+    db.models.City.findByPk(cityId, {
+      include: [
+        {
+          model: db.models.Project,
+          as: "project",
+          attributes: ["projectId", "name", "organizationId"],
+          include: [
+            {
+              model: db.models.Organization,
+              as: "organization",
+              attributes: ["organizationId", "name", "logoUrl", "active"],
+              include: [
+                {
+                  model: db.models.Theme,
+                  as: "theme",
+                  attributes: ["themeKey"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
   ]);
 
   const latestInventory = inventories[0] as Inventory | undefined;
@@ -121,6 +151,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
         ModuleDashboardService.getGHGIDashboardData(
           cityId,
           latestInventory,
+          city,
         ).catch((err) => {
           // Log error but don't fail the entire request
           logger.error({ error: err }, "Error fetching GHGI dashboard");
@@ -131,18 +162,23 @@ export const GET = apiHandler(async (req, { params, session }) => {
           cityId,
           latestInventory,
           lng,
+          city,
         ).catch((err) => {
           logger.error({ error: err }, "Error fetching HIAP dashboard");
           return null;
         }),
         // CCRA dashboard data
-        ModuleDashboardService.getCCRADashboardData(
-          cityId,
-          latestInventory,
-        ).catch((err) => {
-          logger.error({ error: err }, "Error fetching CCRA dashboard");
-          return null;
-        }),
+        deferCcra
+          ? Promise.resolve(null)
+          : ModuleDashboardService.getCCRADashboardData(
+              cityId,
+              latestInventory,
+              undefined,
+              city,
+            ).catch((err) => {
+              logger.error({ error: err }, "Error fetching CCRA dashboard");
+              return null;
+            }),
         // Organization data
         getOrganizationForInventory(inventoryId, session).catch((err) => {
           logger.error({ error: err }, "Error fetching organization");
@@ -156,56 +192,13 @@ export const GET = apiHandler(async (req, { params, session }) => {
         Promise.resolve(null),
       ];
 
-  const [ghgiData, hiapData, ccraData, organization] =
-    await Promise.all(widgetPromises);
-
-  // Compute totalEmissions for all inventories from InventoryValue.co2eq sums
-  const totalEmissionsByInventory: Record<string, number | null> = {};
-  if (inventories.length > 0) {
-    const inventoryIds = inventories.map((inv) => inv.inventoryId);
-    const emissionRows = (await db.sequelize!.query(
-      `SELECT inventory_id,
-        CASE WHEN COUNT(*) > 0 THEN COALESCE(SUM(co2eq), 0) ELSE NULL END AS sum
-       FROM "InventoryValue"
-       WHERE inventory_id IN (:inventoryIds)
-         AND ${sqlOmitFromTotal()}
-       GROUP BY inventory_id`,
-      {
-        replacements: { inventoryIds },
-        type: QueryTypes.SELECT,
-        raw: true,
-      },
-    )) as { inventory_id: string; sum: number | null }[];
-
-    for (const row of emissionRows) {
-      totalEmissionsByInventory[row.inventory_id] = row.sum;
-    }
-  }
-
-  // Fetch city with project/organization data
-  const cityWithRelations = await db.models.City.findByPk(cityId, {
-    include: [
-      {
-        model: db.models.Project,
-        as: "project",
-        attributes: ["projectId", "name", "organizationId"],
-        include: [
-          {
-            model: db.models.Organization,
-            as: "organization",
-            attributes: ["organizationId", "name", "logoUrl", "active"],
-            include: [
-              {
-                model: db.models.Theme,
-                as: "theme",
-                attributes: ["themeKey"],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  });
+  const [
+    [ghgiData, hiapData, ccraData, organization],
+    totalEmissionsByInventory,
+  ] = await Promise.all([
+    Promise.all(widgetPromises),
+    getInventoryTotals(inventories),
+  ]);
 
   const response: CityDashboardResponse = {
     city: cityWithRelations as CityDashboardResponse["city"],
@@ -239,6 +232,32 @@ export const GET = apiHandler(async (req, { params, session }) => {
   return NextResponse.json({ data: response });
 });
 
+async function getInventoryTotals(inventories: Inventory[]) {
+  // Compute totalEmissions for all inventories from InventoryValue.co2eq sums
+  const totalEmissionsByInventory: Record<string, number | null> = {};
+  if (inventories.length > 0) {
+    const inventoryIds = inventories.map((inv) => inv.inventoryId);
+    const emissionRows = (await db.sequelize!.query(
+      `SELECT inventory_id,
+        CASE WHEN COUNT(*) > 0 THEN COALESCE(SUM(co2eq), 0) ELSE NULL END AS sum
+       FROM "InventoryValue"
+       WHERE inventory_id IN (:inventoryIds)
+         AND ${sqlOmitFromTotal()}
+       GROUP BY inventory_id`,
+      {
+        replacements: { inventoryIds },
+        type: QueryTypes.SELECT,
+        raw: true,
+      },
+    )) as { inventory_id: string; sum: number | null }[];
+
+    for (const row of emissionRows) {
+      totalEmissionsByInventory[row.inventory_id] = row.sum;
+    }
+  }
+  return totalEmissionsByInventory;
+}
+
 /**
  * Helper function to get organization data for an inventory
  */
@@ -269,7 +288,14 @@ async function getOrganizationForInventory(
                   "active",
                   "contactEmail",
                   "created",
-                  "lastUpdated",
+                  "last_updated",
+                ],
+                include: [
+                  {
+                    model: db.models.Theme,
+                    as: "theme",
+                    attributes: ["themeId", "themeKey"],
+                  },
                 ],
               },
             ],
@@ -289,10 +315,8 @@ async function getOrganizationForInventory(
     return null;
   }
 
-  let theme = null;
-  if (organization.themeId) {
-    theme = await db.models.Theme.findByPk(organization.themeId);
-  }
+  const theme = organization.theme;
+  const lastUpdated = organization.get("last_updated") as Date | undefined;
 
   return {
     organizationId: organization.organizationId,
@@ -301,7 +325,7 @@ async function getOrganizationForInventory(
     active: organization.active,
     contactEmail: organization.contactEmail ?? "",
     created: organization.created?.toISOString() ?? "",
-    last_updated: organization.lastUpdated?.toISOString() ?? "",
+    last_updated: lastUpdated?.toISOString() ?? "",
     theme: {
       themeId: theme?.themeId ?? "",
       themeKey: theme?.themeKey ?? "",

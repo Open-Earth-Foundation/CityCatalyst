@@ -13,11 +13,14 @@ import type { ModuleAttributes } from "@/models/Module";
  * Modules table's `url`) when it's available for the target city, and
  * showing a toast when it isn't.
  */
-export function useCitySwitchNavigation(lng: string) {
+export function useCitySwitchNavigation(
+  lng: string,
+  options?: { skip: boolean },
+) {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation(lng, "navigation");
-  const { data: allModules } = useGetModulesQuery();
+  const { data: allModules } = useGetModulesQuery(undefined, options);
 
   return useCallback(
     (newCityId: string, projectModules: ModuleAttributes[]) => {

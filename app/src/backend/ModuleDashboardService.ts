@@ -10,26 +10,36 @@ import { ModuleService } from "@/backend/ModuleService";
 import { Modules } from "@/util/constants";
 import createHttpError from "http-errors";
 import { Inventory } from "@/models/Inventory";
+import type { City } from "@/models/City";
 import { CcraService, TopRisksResult } from "./ccra/CcraService";
 import { fetchCCRATopRisksDataFromAdaptaBrazil } from "./ccra/CcraApiService";
 import ActionService from "./hiap/ActionService";
 
 export class ModuleDashboardService {
+  private static async resolveCity(
+    cityId: string,
+    loadedCity?: Pick<City, "cityId" | "projectId" | "locode">,
+  ) {
+    const city =
+      loadedCity?.cityId === cityId
+        ? loadedCity
+        : await db.models.City.findOne({ where: { cityId } });
+    if (!city) {
+      throw new createHttpError.NotFound("city-not-found");
+    }
+    return city;
+  }
+
   /**
    * Get GHGI module dashboard data
    */
   public static async getGHGIDashboardData(
     cityId: string,
     inventory: Inventory,
+    loadedCity?: Pick<City, "cityId" | "projectId" | "locode">,
   ): Promise<Record<string, unknown>> {
     try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
-
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+      const city = await this.resolveCity(cityId, loadedCity);
 
       // Check if the project has access to the GHGI module
       const hasModuleAccess = await ModuleService.hasModuleAccess(
@@ -81,15 +91,10 @@ export class ModuleDashboardService {
     cityId: string,
     inventory: Inventory,
     lng: string = "en",
+    loadedCity?: Pick<City, "cityId" | "projectId" | "locode">,
   ): Promise<Record<string, unknown>> {
     try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
-
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+      const city = await this.resolveCity(cityId, loadedCity);
 
       // Check if the project has access to the HIAP module
       const hasModuleAccess = await ModuleService.hasModuleAccess(
@@ -106,12 +111,14 @@ export class ModuleDashboardService {
         inventory.inventoryId,
         ACTION_TYPES.Mitigation,
         lng as LANGUAGES,
+        city.locode,
       );
 
       const adaptationData = await this.getHIAPStatusData(
         inventory.inventoryId,
         ACTION_TYPES.Adaptation,
         lng as LANGUAGES,
+        city.locode,
       );
 
       return {
@@ -131,15 +138,10 @@ export class ModuleDashboardService {
     cityId: string,
     inventory: Inventory,
     resilienceScore?: number | null,
+    loadedCity?: Pick<City, "cityId" | "projectId" | "locode">,
   ): Promise<TopRisksResult & { inventoryId: string; error?: string }> {
     try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
-
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+      const city = await this.resolveCity(cityId, loadedCity);
 
       // Check module access
       const hasModuleAccess = await ModuleService.hasModuleAccess(
@@ -193,10 +195,11 @@ export class ModuleDashboardService {
     inventoryId: string,
     type: ACTION_TYPES,
     lng: LANGUAGES,
+    locode?: string | null,
   ): Promise<Record<string, unknown>> {
     try {
       const { ranking, rankedActions, unrankedActions } =
-        await ActionService.getActions(inventoryId, type, lng);
+        await ActionService.getActions(inventoryId, type, lng, locode);
 
       if (!ranking) {
         return {

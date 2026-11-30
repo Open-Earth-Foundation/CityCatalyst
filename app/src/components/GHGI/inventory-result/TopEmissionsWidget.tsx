@@ -2,6 +2,7 @@ import { Box, Card, Center, Heading, Table } from "@chakra-ui/react";
 import { TFunction } from "i18next";
 import type {
   InventoryResponse,
+  ResultsResponse,
   SectorEmission,
   TopEmission,
 } from "@/util/types";
@@ -90,14 +91,19 @@ const TopEmissionsWidget = ({
   inventory,
   isPublic,
   numberFormat,
+  prefetchedResults,
 }: {
   t: TFunction<"translation", undefined>;
   inventory?: InventoryResponse;
   isPublic: boolean;
+  prefetchedResults?: ResultsResponse;
   numberFormat?: string;
 }) => {
-  const { data: results, isLoading: isTopEmissionsResponseLoading } =
-    api.useGetResultsQuery(inventory!.inventoryId!);
+  const { currentData, isLoading: isTopEmissionsResponseLoading } =
+    api.useGetResultsQuery(inventory?.inventoryId ?? "", {
+      skip: !!prefetchedResults || !inventory?.inventoryId,
+    });
+  const results = prefetchedResults ?? currentData;
 
   function getPercentagesForProgress(): SegmentedProgressValues[] {
     const bySector: SectorEmission[] = results?.totalEmissions.bySector ?? [];

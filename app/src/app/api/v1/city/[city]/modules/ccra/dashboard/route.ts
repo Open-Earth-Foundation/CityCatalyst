@@ -57,7 +57,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Modules } from "@/util/constants";
 import createHttpError from "http-errors";
-import { Inventory } from "@/models/Inventory";
+import { db } from "@/models";
 
 const paramsSchema = z.object({
   city: z.string().uuid("City ID must be a valid UUID"),
@@ -77,13 +77,19 @@ export const GET = apiHandler(async (req: Request, context) => {
   });
 
   // Check if user can access this inventory (handles public inventories automatically)
-  const { resource } = await PermissionService.canAccessInventory(
-    session,
-    inventoryId,
-    { includeResource: true },
-  );
+  await PermissionService.canAccessInventory(session, inventoryId, {
+    includeResource: false,
+  });
 
-  const inventory = resource as Inventory;
+  const inventory = await db.models.Inventory.findByPk(inventoryId, {
+    include: [
+      {
+        model: db.models.City,
+        as: "city",
+        attributes: ["cityId", "projectId", "locode"],
+      },
+    ],
+  });
 
   if (!inventory) {
     throw new createHttpError.NotFound("Inventory not found");
@@ -100,6 +106,8 @@ export const GET = apiHandler(async (req: Request, context) => {
   const ccraData = await ModuleDashboardService.getCCRADashboardData(
     cityId,
     inventory,
+    undefined,
+    inventory.city,
   );
 
   return NextResponse.json({

@@ -1,6 +1,11 @@
 "use client";
 import { useTranslation } from "@/i18n/client";
-import { CityYearData, InventoryResponse, SectorEmission } from "@/util/types";
+import type {
+  CityYearData,
+  InventoryResponse,
+  ResultsResponse,
+  SectorEmission,
+} from "@/util/types";
 import { Box, Card, Heading, HStack, Icon, Tabs, Text } from "@chakra-ui/react";
 import { Button } from "@/components/ui/button";
 import { MdOpenInNew } from "react-icons/md";
@@ -48,35 +53,40 @@ function SectorTabs({
   lng,
   isPublic,
   numberFormat,
+  prefetchedResults,
 }: {
   t: TFunction;
   inventory: InventoryResponse;
   lng: string;
   isPublic: boolean;
   numberFormat?: string;
+  prefetchedResults?: ResultsResponse;
 }) {
   const { t: tData } = useTranslation(lng, "data");
   const [selectedTab, setSelectedTab] = useState(SECTORS[0].name);
   const [selectedTableView] = useState<TableView>(TableView.BY_ACTIVITY);
-  const [isLoadingNewData, setIsLoadingNewData] = useState(false);
   const getDataForSector = (sectorName: string) =>
     results?.totalEmissions.bySector.find(
       (e) =>
         toKebabCase(e.sectorName).toLowerCase() === toKebabCase(sectorName),
     );
 
-  const { data: results, isLoading: isTopEmissionsResponseLoading } =
-    api.useGetResultsQuery(inventory!.inventoryId!);
+  const { currentData, isLoading: isTopEmissionsResponseLoading } =
+    api.useGetResultsQuery(inventory.inventoryId, {
+      skip: !!prefetchedResults,
+    });
+  const results = prefetchedResults ?? currentData;
 
   const {
-    data: sectorBreakdown,
-    isLoading: isResultsLoading,
+    currentData: sectorBreakdown,
+    isFetching,
     error,
-    refetch,
   } = api.useGetSectorBreakdownQuery({
     inventoryId: inventory!.inventoryId!,
     sector: selectedTab,
+    view: "summary",
   });
+  const isResultsLoading = isFetching && !sectorBreakdown;
 
   const { showErrorToast } = UseErrorToast({
     title: t("something-went-wrong"),
@@ -91,12 +101,8 @@ function SectorTabs({
     }
   }, [error, showErrorToast]);
 
-  useEffect(() => {
-    setIsLoadingNewData(true);
-    refetch().finally(() => setIsLoadingNewData(false));
-  }, [selectedTab, refetch]);
-
-  const isEmptyInventory = isBreakdownEmpty(sectorBreakdown);
+  const isEmptyInventory =
+    !isResultsLoading && isBreakdownEmpty(sectorBreakdown);
 
   return (
     <Tabs.Root
@@ -148,10 +154,7 @@ function SectorTabs({
           false && // ON-3126 restore view by activity
           selectedTableView === TableView.BY_ACTIVITY;
         const shouldShowTableByScope =
-          !isEmptyInventory &&
-          inventory &&
-          !isResultsLoading &&
-          !isLoadingNewData; // &&
+          name === selectedTab && !!sectorBreakdown && !isEmptyInventory; // &&
         // selectedTableView === TableView.BY_SCOPE; ON-3126 restore view by activity
         return (
           <Tabs.Content value={name} key={name}>
@@ -169,9 +172,7 @@ function SectorTabs({
                       numberFormat={numberFormat}
                     />
                     <Box flex={1} />
-                    {(isResultsLoading || isLoadingNewData) && (
-                      <ProgressLoader />
-                    )}
+                    {isResultsLoading && <ProgressLoader />}
                   </HStack>
                 </Card.Header>
                 <Card.Body>
@@ -242,12 +243,14 @@ function EmissionsBreakdown({
   lng,
   isPublic,
   numberFormat,
+  prefetchedResults,
 }: {
   t: TFunction;
   inventory: InventoryResponse;
   lng: string;
   isPublic: boolean;
   numberFormat?: string;
+  prefetchedResults?: ResultsResponse;
 }) {
   return (
     <>
@@ -269,6 +272,7 @@ function EmissionsBreakdown({
         {t("view-total-emissions-data-by-GPC-required-sectors")}
       </Text>
       <SectorTabs
+        prefetchedResults={prefetchedResults}
         t={t}
         inventory={inventory}
         lng={lng}
@@ -475,6 +479,7 @@ export default function ReportResults({
   inventory,
   isPublic,
   population,
+  prefetchedResults,
   showTabHeader = true,
   context = "inventory",
 }: {
@@ -482,22 +487,22 @@ export default function ReportResults({
   inventory?: InventoryResponse;
   population?: PopulationAttributes;
   isPublic: boolean;
+  prefetchedResults?: ResultsResponse;
   showTabHeader?: boolean;
   context?: "dashboard" | "inventory";
 }) {
   const { t } = useTranslation(lng, "dashboard");
   const router = useRouter();
 
+  const { data: userInfo } = api.useGetUserInfoQuery(undefined, {
+    skip: isPublic || !inventory,
+  });
+
   if (!inventory) {
     return null;
   }
 
-  // Determine what to show based on context
   const showOpenCCInventories = context === "dashboard" && !isPublic;
-
-  const { data: userInfo } = api.useGetUserInfoQuery(undefined, {
-    skip: isPublic,
-  });
 
   return (
     <Box display="flex" flexDirection="column" gap={8} w="full">
@@ -552,6 +557,7 @@ export default function ReportResults({
           numberFormat={userInfo?.numberFormat}
         />
         <TopEmissionsWidget
+          prefetchedResults={prefetchedResults}
           t={t}
           inventory={inventory}
           isPublic={isPublic}
@@ -572,6 +578,7 @@ export default function ReportResults({
         numberFormat={userInfo?.numberFormat}
       />
       <EmissionsBreakdown
+        prefetchedResults={prefetchedResults}
         t={t}
         inventory={inventory}
         lng={lng}

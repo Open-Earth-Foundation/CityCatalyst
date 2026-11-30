@@ -481,17 +481,13 @@ export const api = createApi({
         {
           inventoryId: string;
           sector: string;
+          view?: "summary";
         }
       >({
-        query: ({
-          inventoryId,
-          sector,
-        }: {
-          inventoryId: string;
-          sector: string;
-        }) => {
-          return `inventory/${inventoryId}/results/${sector}`;
-        },
+        query: ({ inventoryId, sector, view }) => ({
+          url: `inventory/${inventoryId}/results/${sector}/`,
+          params: view ? { view } : undefined,
+        }),
         transformResponse: (response: { data: SectorBreakdownResponse }) =>
           response.data,
         providesTags: ["SectorBreakdown"],
@@ -2057,7 +2053,7 @@ export const api = createApi({
           `city/${cityId}/modules/ghgi/dashboard?inventoryId=${inventoryId}`,
         transformResponse: (response: { data: GHGInventorySummary }) =>
           response.data,
-        providesTags: ["CityDashboard", "Modules", "GHGIDashboard"],
+        providesTags: ["CityDashboard", "Modules", "GHGIDashboard", "ReportResults"],
       }),
       getCityHIAPDashboard: builder.query<
         HIAPSummary,
@@ -2073,24 +2069,30 @@ export const api = createApi({
         { cityId: string; inventoryId: string }
       >({
         query: ({ cityId, inventoryId }) =>
-          `city/${cityId}/modules/ccra/dashboard?inventoryId=${inventoryId}`,
+          `city/${cityId}/modules/ccra/dashboard/?inventoryId=${inventoryId}`,
         transformResponse: (response: { data: CCRASummary }) => response.data,
         providesTags: ["CityDashboard", "Modules", "CCRADashboard"],
       }),
       getCityDashboard: builder.query<
         CityDashboardResponse,
-        { cityId: string; lng?: string; isPublic?: boolean }
+        {
+          cityId: string;
+          lng?: string;
+          isPublic?: boolean;
+          deferCcra?: boolean;
+        }
       >({
-        query: ({ cityId, lng = "en", isPublic = false }) => {
+        query: ({ cityId, lng = "en", isPublic = false, deferCcra = false }) => {
           const basePath = isPublic
             ? `public/city/${cityId}/dashboard`
-            : `city/${cityId}/dashboard`;
-          return `${basePath}?lng=${lng}`;
+            : `city/${cityId}/dashboard/`;
+          return `${basePath}?lng=${lng}${!isPublic && deferCcra ? "&deferCcra=true" : ""}`;
         },
         transformResponse: (response: { data: CityDashboardResponse }) =>
           response.data,
         providesTags: [
           "CityDashboard",
+          "ReportResults",
           "CitiesAndInventories",
           "Inventories",
           "CityData",

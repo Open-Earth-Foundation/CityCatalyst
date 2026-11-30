@@ -688,8 +688,9 @@ export default class FileValidatorService {
       {
         key: "emissionFactorSource",
         terms: [
+          "emission factor - source",
           "emission factor source",
-          "emission_factor_source",
+          "ef - source",
           "ef source",
           "ef_source",
         ],
@@ -697,10 +698,20 @@ export default class FileValidatorService {
       {
         key: "emissionFactorDescription",
         terms: [
+          "emission factor - description",
           "emission factor description",
-          "emission_factor_description",
+          "ef - description",
           "ef description",
           "ef_description",
+        ],
+      },
+      {
+        key: "emissionFactorYear",
+        terms: [
+          "emission factor - year",
+          "emission factor year",
+          "ef - year",
+          "ef year",
         ],
       },
       // Emission factor value columns (CO2, CH4, N2O, Unit, Total CO2e)
@@ -709,6 +720,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - unit",
           "emission factor unit",
+          "ef - unit",
           "ef unit",
           "ef_unit",
         ],
@@ -718,6 +730,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - co2",
           "emission factor co2",
+          "ef - co2",
           "ef co2",
           "ef_co2",
         ],
@@ -727,6 +740,8 @@ export default class FileValidatorService {
         terms: [
           "emission factor - ch4",
           "emission factor ch4",
+          "ef - ch4",
+          "ef- ch4",
           "ef ch4",
           "ef_ch4",
         ],
@@ -736,6 +751,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - n2o",
           "emission factor n2o",
+          "ef - n2o",
           "ef n2o",
           "ef_n2o",
         ],
@@ -745,6 +761,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - total co2e",
           "emission factor total co2e",
+          "ef - total co2e",
           "ef total co2e",
           "ef_total co2e",
         ],

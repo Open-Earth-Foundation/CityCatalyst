@@ -11,9 +11,13 @@ const SOURCE = {
   quote: "The report covers the coast.",
 };
 
-it.each([true, false])(
-  "score-run exits nonzero only when values remain unjudged (candidates: %s)",
-  async (candidates) => {
+const REASON = "Answer-key text that must stay in the local report only.";
+const PROVIDER_ERROR = "Provider error with private prompt content";
+
+it.each(["complete", "incomplete", "omission", "provider error"] as const)(
+  "score-run reports the %s case without putting judge text in its cache",
+  async (scenario) => {
+    const candidates = scenario !== "omission";
     const dir = await mkdtemp(path.join(os.tmpdir(), "crva-score-run-"));
     try {
       const answerKey = new Excel.Workbook();
@@ -65,7 +69,7 @@ it.each([true, false])(
             itemKey: "-",
             verdict: "Correct",
             modelStatus: "FOUND",
-            reason: "The same area.",
+            reason: REASON,
             uncertain: false,
             goldGap: false,
             misattributedTo: null,
@@ -78,7 +82,17 @@ it.each([true, false])(
         choices: [
           {
             finish_reason: "stop",
-            message: { content: JSON.stringify(judgeReply) },
+            message: {
+              content: JSON.stringify({
+                judgments:
+                  scenario === "complete"
+                    ? [
+                        ...judgeReply.judgments,
+                        { ...judgeReply.judgments[0], valueIndex: 1 },
+                      ]
+                    : judgeReply.judgments,
+              }),
+            },
           },
         ],
       };
@@ -86,7 +100,11 @@ it.each([true, false])(
       const stubFetch = `
         import { createRequire } from "node:module";
         import { pathToFileURL } from "node:url";
-        globalThis.fetch = async () => Response.json(${JSON.stringify(modelReply)});
+        globalThis.fetch = async () => ${
+          scenario === "provider error"
+            ? `Response.json({ error: { message: ${JSON.stringify(PROVIDER_ERROR)} } }, { status: 400 })`
+            : `Response.json(${JSON.stringify(modelReply)})`
+        };
         const require = createRequire(process.cwd() + "/package.json");
         require("openai/shims/web");
         const webShim = require.resolve("openai/shims/web");
@@ -129,7 +147,9 @@ it.each([true, false])(
       const rows = JSON.parse(
         await readFile(path.join(scoreDir, "scored.json"), "utf8"),
       );
-      expect(result.status).toBe(candidates ? 1 : 0);
+      expect(result.status).toBe(
+        scenario === "incomplete" || scenario === "provider error" ? 1 : 0,
+      );
       if (candidates) {
         const logs = (
           await readFile(path.join(scoreDir, "judge.jsonl"), "utf8")
@@ -142,12 +162,38 @@ it.each([true, false])(
             return { ok, error };
           }),
         ).toEqual(
-          Array(2).fill({
-            ok: false,
-            error: "Judge returned an incomplete set of judgments",
-          }),
+          scenario === "complete"
+            ? [{ ok: true, error: undefined }]
+            : Array(2).fill({
+                ok: false,
+                error:
+                  scenario === "provider error"
+                    ? "Judge request failed"
+                    : "Judge returned an incomplete set of judgments",
+              }),
         );
-        expect(result.stderr).toContain("Fields not judged: A1.1");
+        for (const line of logs) {
+          expect(JSON.parse(line).inputSha256).toMatch(/^[a-f0-9]{64}$/);
+          expect(JSON.parse(line)).not.toHaveProperty("request");
+          expect(JSON.parse(line)).not.toHaveProperty("response");
+          expect(line).not.toContain(SOURCE.quote);
+          expect(line).not.toContain(REASON);
+          expect(line).not.toContain(PROVIDER_ERROR);
+        }
+        if (scenario !== "complete")
+          expect(result.stderr).toContain("Fields not judged: A1.1");
+        expect(result.stderr).not.toContain(PROVIDER_ERROR);
+        if (scenario === "provider error") {
+          expect(
+            rows.some(
+              ({ modelValue, verdict }) =>
+                modelValue === "The coast" && verdict === "Correct",
+            ),
+          ).toBe(false);
+          return;
+        }
+        expect(JSON.stringify(rows)).toContain(REASON);
+        if (scenario === "complete") return;
         expect(rows).toEqual(
           expect.arrayContaining([
             expect.objectContaining({

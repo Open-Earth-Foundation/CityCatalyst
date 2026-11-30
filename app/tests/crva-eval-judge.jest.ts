@@ -157,10 +157,21 @@ describe("judge log reuse", () => {
     };
     // Real logs are read back from JSON; their structure is the same as this copy.
     const lines = JSON.parse(JSON.stringify([entry, other]));
+    const digests = [entry, other].map(
+      ({ request, response: _response, ...line }) => ({
+        ...line,
+        inputSha256: createHash("sha256")
+          .update(JSON.stringify(request))
+          .digest("hex"),
+      }),
+    );
     expect(Object.keys(judgmentsFromLog(lines, input))).toEqual([
       "A1.2a",
       "A1.1",
     ]);
+    expect(judgmentsFromLog(digests, input)).toEqual(
+      judgmentsFromLog(lines, input),
+    );
     const changedLists = [
       [
         { ...values[0], value: { name: "Different reference", year: 1961 } },
@@ -184,6 +195,9 @@ describe("judge log reuse", () => {
         bundle: { ...input.bundle, values: [...changed, otherValue] },
       };
       expect(Object.keys(judgmentsFromLog(lines, changedInput))).toEqual([
+        "A1.1",
+      ]);
+      expect(Object.keys(judgmentsFromLog(digests, changedInput))).toEqual([
         "A1.1",
       ]);
       expect(modelsFromLog([entry], changedInput)).toEqual([]);
@@ -769,3 +783,4 @@ describe("judgeClientConfig", () => {
     expect(base.models.crva_extraction.name).toBe("b");
   });
 });
+import { createHash } from "node:crypto";

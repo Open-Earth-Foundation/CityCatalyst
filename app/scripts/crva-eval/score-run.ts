@@ -8,6 +8,7 @@
  * scored.json, judge.jsonl, review.csv and report.md. Verdicts for unchanged
  * judge inputs are reused; --rejudge renames the log to judge.<timestamp>.jsonl.
  */
+import { createHash } from "node:crypto";
 import {
   appendFile,
   mkdir,
@@ -61,8 +62,10 @@ export interface JudgeLogLine {
   model: string;
   attempt: number;
   ok: boolean;
-  request: unknown;
-  response: unknown;
+  inputSha256?: string;
+  /** Legacy logs only. A complete request can verify an old judgment locally. */
+  request?: unknown;
+  response?: unknown;
   judgments?: Judgment[];
   error?: string;
 }
@@ -86,6 +89,12 @@ interface JudgeLogInputs {
   goldRows: GoldRow[];
 }
 
+function judgeInputSha256(
+  request: ReturnType<typeof prepareJudgeRequest>["request"],
+): string {
+  return createHash("sha256").update(JSON.stringify(request)).digest("hex");
+}
+
 /** Selects only requests whose original judgment inputs can be verified. */
 function matchingJudgeLines(
   lines: JudgeLogLine[],
@@ -103,7 +112,7 @@ function matchingJudgeLines(
     )
       return false;
     if (!inputs) return true;
-    if (!line.request || !line.model) return false;
+    if ((!line.request && !line.inputSha256) || !line.model) return false;
     if (!requests.has(line.fieldId)) {
       const values = inputs.bundle.values.filter(
         (v) => v.fieldId === line.fieldId,
@@ -123,10 +132,11 @@ function matchingJudgeLines(
     }
     const request = requests.get(line.fieldId);
     // Preserve the recorded model when resuming. --rejudge requests a new model run.
-    return (
-      request != null &&
-      isDeepStrictEqual(line.request, { ...request, model: line.model })
-    );
+    if (!request) return false;
+    const reconstructed = { ...request, model: line.model };
+    return line.inputSha256 === undefined
+      ? isDeepStrictEqual(line.request, reconstructed)
+      : line.inputSha256 === judgeInputSha256(reconstructed);
   });
 }
 
@@ -364,37 +374,49 @@ async function main() {
       judgeClientConfig(loadLLMConfig(), judgeModel),
     );
     await mapPool(toJudge, getLlmChunkConcurrency(), async (fieldId) => {
+      const input = {
+        model: judgeModel,
+        goldRows: gold.rows,
+        values: bundle.values.filter((v) => v.fieldId === fieldId),
+        figures: bundle.figures,
+      };
+      const { request } = prepareJudgeRequest({
+        ...input,
+        fieldId: goldFieldId(fieldId),
+      });
+      const inputSha256 = judgeInputSha256(request);
       for (let attempt = 1; attempt <= 2; attempt++) {
         const line: JudgeLogLine = {
           fieldId,
           model: judgeModel,
           attempt,
           ok: false,
-          request: null,
-          response: null,
+          inputSha256,
         };
         try {
-          const result = await judgeAdapterField({
+          const { judgments: result } = await judgeAdapterField({
+            ...input,
             client,
-            model: judgeModel,
             adapterFieldId: fieldId,
-            goldRows: gold.rows,
-            values: bundle.values.filter((v) => v.fieldId === fieldId),
-            figures: bundle.figures,
           });
-          const incomplete = result.judgments.some(
+          const incomplete = result.some(
             (judgment) => judgment.reason === MISSING_JUDGE_VALUE,
           );
-          Object.assign(line, result, { ok: !incomplete });
-          judgments[fieldId] = result.judgments;
-          if (incomplete)
+          line.ok = !incomplete;
+          judgments[fieldId] = result;
+          if (incomplete) {
             line.error = "Judge returned an incomplete set of judgments";
-        } catch (err) {
-          line.error = err instanceof Error ? err.message : String(err);
-          if (err instanceof JudgeCallError) {
-            line.request = err.request;
-            line.response = err.response;
+          } else {
+            line.judgments = result.map(({ reason: _reason, ...judgment }) => ({
+              ...judgment,
+              reason: "Cached judge verdict",
+            }));
           }
+        } catch (err) {
+          line.error =
+            err instanceof JudgeCallError
+              ? err.message
+              : "Judge request failed";
           console.error(`judge ${fieldId} attempt ${attempt}: ${line.error}`);
         }
         await appendFile(logPath, JSON.stringify(line) + "\n");

@@ -456,7 +456,7 @@ interface JudgeFieldInput {
   figures: CrvaFigure[];
 }
 
-/** Build the exact logged request so the scorer can verify saved verdicts. */
+/** Build the request used to fingerprint and verify saved verdicts. */
 export function prepareJudgeRequest(input: JudgeFieldInput) {
   const goldRows = input.goldRows.filter(
     (row) => row.fieldId === input.fieldId && row.status !== "N/A",

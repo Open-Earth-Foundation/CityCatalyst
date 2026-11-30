@@ -20,7 +20,8 @@ The published runs are exploratory. Earlier prompts included items from the Buen
   - `convert.ts` (`mergeGroupResults`, `riskRowItems`, `mergeEnvelopes`): joins the five results, groups risk table rows into one E1.1a item per hazard × receptor (or appends them to a text item with the same hazard × receptor), and sums usage and repairs.
   - `run-agentic-refs.ts`: runs three extraction jobs in parallel by default, writes each as `part-<k>.json` and combines their results into `run-1.json`. In vote mode, both job completion and each value must reach a strict majority of the planned jobs, such as two of three or three of five. `compare.ts` separates runs by the number of jobs completed. Use `--runs 1` for one job, `--combine union` to keep items seen in any completed job, or `--groups` for five field-group jobs that must all complete.
   - Each single job uses the full schema and prompt. With `--reference-mode union` (default), A1.2a keeps the reference pass plus job items that the pass did not cover. `--reference-mode replace` uses only the reference pass when available. Stats include the reference pass tokens.
-  - The runner writes `run-plan.json` with the planned jobs, combination settings and whether a reference pass is expected before starting extraction. The run folder also contains `result-<job>.json`, `client-<job>.log` and, when available, `references.json`. `--results-dir <folder>` uses the saved plan, reports missing results and converts the available files without launching jobs. If an expected reference pass is missing, the run records a failure and preserves the raw job results for another recovery with `references.json` restored. For older folders, recovery uses the plan from an original run's `run-1.json` when available. Otherwise pass the original `--runs`, `--combine` (for multiple runs) and `--reference-mode`, or `--groups`. If recovery changes the bundle or the job count, rerun `score-run.ts` to include the recovered run in comparisons.
+  - The runner writes `run-plan.json` before extraction with the planned jobs, combination settings, reference-pass requirement and SHA-256 fingerprints of the PDF bytes and OCR content. `--results-dir <folder>` verifies both inputs before writing any artifacts, then converts the saved `result-<job>.json` files without launching jobs. Restore `references.json` if the plan requires it and recovery records a missing reference pass.
+  - When a manifest is missing, the original `run-1.json` can supply the plan, and a summary with verified input fingerprints can supply those fingerprints. Use the original `--runs`, `--combine` (for multiple runs) and `--reference-mode`, or `--groups`, when the settings were never saved. Folders without both recorded input fingerprints cannot be converted safely. Keep their existing artifacts. If recovery changes the bundle or job count, rerun `score-run.ts` before using the recovered run in comparisons.
 
 ## Setup
 
@@ -52,10 +53,11 @@ npx tsx scripts/crva-agentic-extraction/run-agentic.ts --city buenos-aires --pdf
 - Each new run generates its schema and prompt in its own `inputs/` directory, using the current `inputs.ts` rules and the selected pipeline's prompt template.
 - Output: `reports/crva-eval/<city>/agentic-extraction-ocr-<on|off>/<timestamp>/` with `inputs/`, `client.log` (job ID), `result.json` (raw result), `run-1.json` (stats, bundle, job ID, usage, repair summary) and `runs.md`.
 
-Score and compare as for adapter runs:
+Score with the project-approved judge endpoint. Keep the gold workbook, scored outputs and legacy logs in local, access-restricted storage. Compare the scored runs as for adapter runs.
 
 ```bash
-LLM_BASE_URL="" npx tsx scripts/crva-eval/score-run.ts --gold <gold.xlsx> --run <run dir>/run-1.json --city buenos-aires
+: "${AUTHORIZED_CRVA_JUDGE_URL:?Set the project-approved judge endpoint}"
+LLM_BASE_URL="$AUTHORIZED_CRVA_JUDGE_URL" npx tsx scripts/crva-eval/score-run.ts --gold <gold.xlsx> --run <run dir>/run-1.json --city buenos-aires
 npx tsx scripts/crva-eval/compare.ts --label v0 --dir <v0 run dir> --label agentic-off --dir <run dir> --label agentic-on --dir <run dir>
 ```
 

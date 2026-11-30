@@ -29,14 +29,15 @@
  * result-<job>.json, references.json, run-1.json and runs.md. Job IDs are printed;
  * delete the jobs with DELETE /v1/extractions/<id> once their usage is saved.
  */
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import env from "@next/env";
 import { z } from "zod";
 import { createLLMClient, loadLLMConfig, type LLMClient } from "@/backend/llm";
-import { readOcrCache } from "../crva-eval/ocr-cache";
+import { readOcrCache, type OcrCache } from "../crva-eval/ocr-cache";
 import { judgeClientConfig } from "../crva-eval/judge";
 import {
   APP_DIR,
@@ -90,6 +91,8 @@ export interface RunPlan {
 }
 
 const ReferenceMode = z.enum(["union", "replace"]);
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+const RunInputs = z.object({ pdfSha256: sha256, ocrSha256: sha256 });
 const RunPlanSchema = z.object({
   runs: z.number().int().min(1).max(5),
   combine: z.enum(["none", "vote", "union"]),
@@ -99,6 +102,7 @@ const SavedRunPlan = RunPlanSchema.extend({
   referenceMode: ReferenceMode,
   referencePass: z.boolean().optional(),
   jobIds: z.array(z.string()),
+  inputs: RunInputs.optional(),
 }).refine(
   (plan) =>
     (!plan.groupsMode || plan.runs === 1) &&
@@ -122,6 +126,30 @@ async function readJsonIfPresent(file: string): Promise<unknown> {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
+}
+
+async function fingerprintInputs(
+  pdf: string,
+  ocr: OcrCache,
+): Promise<z.infer<typeof RunInputs>> {
+  const pdfHash = createHash("sha256");
+  for await (const chunk of createReadStream(pdf)) pdfHash.update(chunk);
+  const { file, pageCount, ocrModel, figures, partRanges, pages } = ocr;
+  return {
+    pdfSha256: pdfHash.digest("hex"),
+    ocrSha256: createHash("sha256")
+      .update(
+        JSON.stringify({
+          file,
+          pageCount,
+          ocrModel,
+          figures,
+          partRanges,
+          pages: [...pages],
+        }),
+      )
+      .digest("hex"),
+  };
 }
 
 /**
@@ -230,6 +258,7 @@ async function main() {
           fingerprint?: string | null;
           references?: unknown;
           referencesMissing?: boolean;
+          inputs?: unknown;
         };
       }
     | undefined;
@@ -297,6 +326,28 @@ async function main() {
     if (specifiedGroups && !groupsMode)
       throw new Error("--groups conflicts with saved run plan");
   }
+  const original =
+    settings.inputs ?? RunInputs.safeParse(previous?.agentic?.inputs).data;
+  if (resultsDir && !original) {
+    throw new Error(
+      "No verified input fingerprints in run-plan.json or run-1.json. Restore an original artifact with the PDF and OCR fingerprints before recovering.",
+    );
+  }
+  const inputs = await fingerprintInputs(pdf, ocr);
+  if (
+    original?.pdfSha256 !== undefined &&
+    original.pdfSha256 !== inputs.pdfSha256
+  )
+    throw new Error(
+      "PDF input fingerprint mismatch. Supply the original PDF before recovering.",
+    );
+  if (
+    original?.ocrSha256 !== undefined &&
+    original.ocrSha256 !== inputs.ocrSha256
+  )
+    throw new Error(
+      "OCR input fingerprint mismatch. Supply the original OCR cache before recovering.",
+    );
   const outDir =
     resultsDir ??
     path.join(
@@ -312,7 +363,7 @@ async function main() {
     await writeFile(
       path.join(outDir, "run-plan.json"),
       JSON.stringify(
-        { ...settings, referencePass: referencesExpected },
+        { ...settings, referencePass: referencesExpected, inputs },
         null,
         2,
       ),
@@ -580,6 +631,7 @@ async function main() {
           plan,
           valuesPerRun: combined?.valuesPerRun ?? null,
           recovered: resultsDir !== null,
+          inputs,
           model: config?.model ?? MODEL,
           reasoningEffort: config?.reasoning_effort ?? "medium",
           fingerprint:

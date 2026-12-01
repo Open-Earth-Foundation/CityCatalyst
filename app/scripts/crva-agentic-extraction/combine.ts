@@ -169,6 +169,10 @@ export function voteValues(
   min: number,
 ): CrvaDraftValue[] {
   const available = runs.map((values) => [...values]);
+  const hasExactQuorum = (value: CrvaDraftValue) =>
+    available.filter((values) =>
+      values.some((other) => sameContent(value, other)),
+    ).length >= min;
   const candidates = runs.flatMap((values, run) =>
     values.map((value) => ({ run, value })),
   );
@@ -182,11 +186,12 @@ export function voteValues(
     if (ownIndex < 0) continue;
     const votes = available.map((values, voterRun) => {
       if (voterRun === run) return ownIndex;
-      // A near match must not consume a vote when the run has the exact value.
       const exact = values.findIndex((other) => sameContent(value, other));
-      return exact >= 0
-        ? exact
-        : values.findIndex((other) => sameValue(value, other));
+      if (exact >= 0) return exact;
+      // A different candidate can use this vote to reach an exact quorum.
+      return values.findIndex(
+        (other) => sameValue(value, other) && !hasExactQuorum(other),
+      );
     });
     if (votes.filter((index) => index >= 0).length < min) continue;
     accepted.push(value);

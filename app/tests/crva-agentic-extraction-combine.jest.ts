@@ -117,6 +117,18 @@ describe("clusterValues", () => {
 });
 
 describe("voteValues", () => {
+  it("keeps the exact majority when a different reference has a longer quote", () => {
+    const earlierValue = { name: "City Climate Risk Assessment 2020", year: null };
+    const earlier = v("A1.2a", earlierValue, "The 2020 assessment");
+    const secondVote = v("A1.2a", { ...earlierValue }, "2020 assessment");
+    const later = v(
+      "A1.2a",
+      { name: "City Climate Risk Assessment 2050", year: null },
+      "A much longer citation for the separate 2050 assessment",
+    );
+    expect(voteValues([[earlier], [secondVote], [later]], 2)).toEqual([earlier]);
+  });
+
   it("keeps each reference when all runs contain the same similar titles", () => {
     const references = () => [
       v(

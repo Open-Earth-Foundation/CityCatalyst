@@ -149,85 +149,16 @@ export interface CrvaPromptRule {
 }
 
 /**
- * Do's and don'ts of prompt v1 (CC-1290), one per error pattern of the baseline runs, with
- * worked examples. Each example lists its gold rows, which `exclude-rows.ts` leaves out
+ * Do's and don'ts of prompt v1 (CC-1290), one per error pattern P1 to P8 of the error doc agreed
+ * with the gold owner (R1 fixes P1, and so on; P9 is code, not prompt), with worked examples. Each example lists its gold rows, which `exclude-rows.ts` leaves out
  * when the run is scored, so the examples are never graded.
  */
 export const CRVA_V1_RULES: CrvaPromptRule[] = [
   {
     id: "R1",
-    kind: "dont",
-    rule: "Do not put text that belongs to a neighbouring item into a value. A value holds only what the report says about its own hazard, group, sector or source. When one sentence, table row or list names several sectors, groups or sources, return one item for each, and keep each item's text to that one.",
-    fixes: "P1 merged items",
-    examples: [
-      {
-        city: "buenos-aires",
-        fieldId: "C1.2a",
-        page: 71,
-        passage:
-          "En lo que respecta a las inundaciones fluviales, los elementos expuestos son similares. Destacan los comercios y domicilios del barrio de las Flores, Belgrano, Caballito y Villa Crespo, que se han visto con frecuencia anegados debido al desborde de los arroyos (entubados) de Maldonado y Vega. Ejemplo de ello es la inundación ocurrida en el año 2012, en la cual se registraron 145 mm de lluvia y desbordaron el arroyo Vega afectando a los comercios, calles y viviendas en Belgrano (DesInventar, 2020).",
-        expected: [
-          {
-            hazard: "Inundaciones fluviales",
-            sector: "Industria y comercio",
-            description:
-              "Los comercios de los barrios de las Flores, Belgrano, Caballito y Villa Crespo se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a los comercios en Belgrano.",
-          },
-          {
-            hazard: "Inundaciones fluviales",
-            sector: "Hábitat urbano",
-            description:
-              "Los domicilios de esos barrios se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a las calles y viviendas en Belgrano.",
-          },
-        ],
-        goldRows: [
-          "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
-          "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
-        ],
-      },
-      {
-        city: "buenos-aires",
-        fieldId: "A1.2a",
-        page: 180,
-        passage:
-          "- Ecosistema de Gobierno Abierto BA Data\nhttps://data.buenosaires.gob.ar/\n- Información geoespacial del Instituto Geográfico Nacional (IGN)\nhttp://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG\n- Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires\nhttps://idecaba.estadisticaciudad.gob.ar/",
-        expected: [
-          {
-            author: "Ecosistema de Gobierno Abierto BA Data",
-            title: "Ecosistema de Gobierno Abierto BA Data",
-            year: null,
-            used_for: null,
-          },
-          {
-            author: "Instituto Geográfico Nacional (IGN)",
-            title:
-              "Información geoespacial del Instituto Geográfico Nacional (IGN)",
-            year: null,
-            used_for: null,
-          },
-          {
-            author:
-              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
-            title:
-              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
-            year: null,
-            used_for: null,
-          },
-        ],
-        goldRows: [
-          "A1.2a/Ecosistema de Gobierno Abierto BA Data",
-          "A1.2a/Información geoespacial del IGN",
-          "A1.2a/Infraestructura de Datos Espaciales CABA",
-        ],
-      },
-    ],
-  },
-  {
-    id: "R2",
     kind: "do",
-    rule: "Put everything the report says about an item into its description: the figures, rates, projections and dates in the same paragraph and in the sentences around it. Do not stop at the first sentence that names the item.",
-    fixes:
-      "P2 one passage where the report describes the item in several places",
+    rule: "Before you write an item, collect what the report says about it in every section, not only in the first passage that names it. Put all of it in one item, with the figures, rates, projections, dates and qualifiers the text gives.",
+    fixes: "P1 Item built from one passage; the gold joins several",
     examples: [
       {
         city: "seattle",
@@ -244,53 +175,6 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
         ],
         goldRows: ["A2.5a/Older adults"],
       },
-    ],
-  },
-  {
-    id: "R3",
-    kind: "do",
-    rule: "Return an item for every hazard, group, sector, feature or factor the report names, even when the report gives it one sentence or one bullet. Read the whole report for each field and do not stop after the first few items.",
-    fixes: "P3 short items omitted",
-    examples: [
-      {
-        city: "buenos-aires",
-        fieldId: "B1.2a",
-        page: 72,
-        passage:
-          "La aparición de periodos de sequía ha afectado también al área de estudio ocasionando pérdidas indirectas sobre el precio de los alimentos de la ciudad de Buenos Aires (Celis et al., 2008).\n\nEn la provincia de Buenos Aires, se han registrado sequías los años 1879, 1883, 1910, 1917, 1918, 1921, 1925, 1929, 1930, 1936, 1937, 1938, 1939, 1950, 1952, 1954, 1955, 1956, 1959, 1960, 1962, 1963, 1967, 1968, 1970, 1971, 1972, 1974, 1975, 1976, 1977, 1979, 1981, 1983, 1988, 1989, 1995, 1996, 1997, 1998, 1999, 2004, 2005, 2006, 2007 y 2008. Las más graves fueron las que se produjeron en 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica de la provincia y la producción agropecuaria, generando un impacto económico significativo (Scarpati y Capriolo, 2012).",
-        expected: [
-          {
-            name: "Sequías",
-            description:
-              "Los periodos de sequía han afectado al área de estudio y han causado pérdidas indirectas sobre el precio de los alimentos de la ciudad. En la provincia se han registrado sequías entre 1879 y 2008; las más graves fueron las de 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica y a la producción agropecuaria, con un impacto económico significativo.",
-          },
-        ],
-        goldRows: ["B1.2a/Sequías"],
-      },
-      {
-        city: "seattle",
-        fieldId: "D1.1a",
-        page: 80,
-        passage:
-          "Seattle's overall drinking water supply is projected to exceed demand through at least 2060 (Seattle Public Utilities, 2019a).",
-        expected: [
-          {
-            category: "service",
-            factor: "Drinking water supply projected to exceed demand",
-            description:
-              "Seattle's overall drinking water supply is projected to exceed demand through at least 2060.",
-          },
-        ],
-        goldRows: ["D1.1a/Drinking water supply margin"],
-      },
-    ],
-  },
-  {
-    id: "R4",
-    kind: "do",
-    rule: "Keep the figures and qualifiers the text gives for an item: counts, shares, thresholds, dates and periods, scenarios and horizons, and for a data source whether it was included in the analysis. A value without them is incomplete.",
-    fixes: "P4 qualifier or figure dropped",
-    examples: [
       {
         city: "buenos-aires",
         fieldId: "A2.5a",
@@ -306,54 +190,57 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
         ],
         goldRows: ["A2.5a/Población con IVSD alto y muy alto"],
       },
-      {
-        city: "seattle",
-        fieldId: "B1.2a",
-        page: 94,
-        passage:
-          "During the heat dome event, Seattle experienced temperatures that were 30°F warmer than the historical average for the same time period. Seattle set temperature records of 108°F, and there were three consecutive days with temperatures that exceeded 100°F. Other neighboring cities saw temperatures exceed 110°F (National Weather Service, 2021).",
-        expected: [
-          {
-            name: "Extreme heat",
-            description:
-              "During the heat dome event Seattle set temperature records of 108°F, with three consecutive days above 100°F and temperatures 30°F warmer than the historical average for the same period.",
-          },
-        ],
-        goldRows: ["B1.2a/Extreme heat"],
-      },
     ],
   },
   {
-    id: "R5",
-    kind: "dont",
-    rule: "Do not return a method indicator, a statistic from the socioeconomic profile or a note about missing data as a vulnerable group, a sector or a limit to adaptive capacity. Indicators used to build an index, appendix notes on data availability and general economic context are items of those fields only when the report presents them as such.",
-    fixes: "P5 misattribution to the wrong field",
+    id: "R2",
+    kind: "do",
+    rule: "When the report has no adaptive capacity section, read every sector chapter. Take each statement of something that helps the city cope (D1.1a) or that reduces its ability to cope (D1.2a).",
+    fixes:
+      "P2 Capacity factors and limits missed when the report has no capacity chapter",
     examples: [
-      {
-        city: "buenos-aires",
-        fieldId: "A2.5a",
-        page: 47,
-        passage:
-          "|  Condiciones Habitacionales | Vivienda | Hacinamiento crítico | % Tres o más personas en habitación de la misma vivienda  |\n|   |  Servicios Básicos | Falta de acceso a la red pública de agua potable | % de viviendas sin acceso a red pública de agua.  |\n|   |   |  Falta de acceso a desagües cloacales | % de viviendas con descarga de aguas residuales sanitarias sin conexión a la red pública cloacal  |\n|  Condiciones Económicas | Trabajo | Desocupados | % de población mayor a 18 años desocupada  |\n|   |  Educación | Nivel educativo de los jefes del hogar | % de personas sin secundario completo  |\n\nTabla 7. Indicadores elegidos para construir el IVSD revisado (Elaboración propia)",
-        expected: [],
-        goldRows: [],
-      },
       {
         city: "seattle",
         fieldId: "D1.2a",
-        page: 137,
+        page: 52,
         passage:
-          "|  Indicator | Vulnerability Element | Relevance & Considerations  |\n| --- | --- | --- |\n|  People who are houseless | Sensitivity | No high-quality spatial data available  |\n|  Cultural and community centers | Adaptive Capacity | Limited data available  |\n|  Social cohesion | Adaptive Capacity | Limited data available  |",
-        expected: [],
-        goldRows: [],
+          "Approximately 46 percent of Seattle's households do not have access to air conditioning, suggesting that Seattle residents are not as prepared to cope with heatwaves than other cities' residents. While air conditioning and cooling capacity has increased across the city since the 2021 heat dome event, some groups such as renters, low-income households, and people who live in older housing units that may have structural challenges for air conditioning retrofits, do not have equal capacity to install air conditioning.",
+        expected: [
+          {
+            category: "socio_economic",
+            factor: "Households without air conditioning",
+            description:
+              "Approximately 46 percent of households do not have access to air conditioning, so residents are not as prepared to cope with heatwaves; renters, low-income households and people in older housing units do not have equal capacity to install it.",
+          },
+        ],
+        goldRows: [
+          "D1.1a/Air conditioning and cooling capacity",
+          "D1.2a/Lack of air conditioning",
+        ],
+      },
+      {
+        city: "seattle",
+        fieldId: "D1.1a",
+        page: 62,
+        passage:
+          "SCL has taken measures to reduce the sensitivity and increase the reliability of their transmission system to landslides, such as building redundancy in transmission line routes and designing a higher energy load capacity for each transmission line to distribute more energy if other lines are damaged from hazards such as landslides. Additionally, the majority of SCL transmission towers are made of steel and concrete, making them less susceptible to damage during a landslide.",
+        expected: [
+          {
+            category: "physical_environmental",
+            factor: "Redundant transmission routes and higher loading design",
+            description:
+              "SCL built redundancy into its transmission line routes and designed a higher energy load capacity for each line, to distribute more energy if other lines are damaged by hazards such as landslides; most SCL transmission towers are steel and concrete, which makes them less susceptible to landslide damage.",
+          },
+        ],
+        goldRows: ["D1.1a/Transmission system redundancy and design"],
       },
     ],
   },
   {
-    id: "R6",
+    id: "R3",
     kind: "do",
-    rule: "For A1.2a, also return each dataset or source named outside the reference list: appendix tables of indicators and their sources, source lines of figures and tables, and sources named in the methods. Return one item per source, with its year and what the report used it for.",
-    fixes: "P6 data sources outside the reference list",
+    rule: "In a table of data sources, return one item per row: the indicator, every source in the cell, the year, and whether the analysis used it. When a caption, a sentence or a list names two sources, return two items. Also return the sources named outside the reference list: appendix tables, source lines of figures and tables, and the methods.",
+    fixes: "P3 Data sources in tables and appendices missed or cut short",
     examples: [
       {
         city: "seattle",
@@ -400,18 +287,185 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
       {
         city: "buenos-aires",
         fieldId: "A1.2a",
-        page: 100,
+        page: 180,
         passage:
-          "Figura 61. Temperatura superficial (Elaboración propia, derivada de imagen Landsat 8, 3 febrero 2020).",
+          "- Ecosistema de Gobierno Abierto BA Data\nhttps://data.buenosaires.gob.ar/\n- Información geoespacial del Instituto Geográfico Nacional (IGN)\nhttp://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG\n- Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires\nhttps://idecaba.estadisticaciudad.gob.ar/",
         expected: [
           {
-            author: "Landsat 8",
-            title: "Imagen Landsat 8 del 3 de febrero de 2020",
-            year: 2020,
-            used_for: "Mapa de temperatura superficial (Figura 61)",
+            author: "Ecosistema de Gobierno Abierto BA Data",
+            title: "Ecosistema de Gobierno Abierto BA Data",
+            year: null,
+            used_for: null,
+          },
+          {
+            author: "Instituto Geográfico Nacional (IGN)",
+            title:
+              "Información geoespacial del Instituto Geográfico Nacional (IGN)",
+            year: null,
+            used_for: null,
+          },
+          {
+            author:
+              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
+            title:
+              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
+            year: null,
+            used_for: null,
           },
         ],
-        goldRows: ["A1.2a/Imágenes Landsat 8 (USGS)"],
+        goldRows: [
+          "A1.2a/Ecosistema de Gobierno Abierto BA Data",
+          "A1.2a/Información geoespacial del IGN",
+          "A1.2a/Infraestructura de Datos Espaciales CABA",
+        ],
+      },
+    ],
+  },
+  {
+    id: "R4",
+    kind: "do",
+    rule: "For each hazard and receptor, give the risk level from the table and the report's own sentence about how risk changes with the scenario, the return period or the time horizon.",
+    fixes: "P4 Risk results: summary matrix missed, trend sentence dropped",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "E1.1a",
+        page: 166,
+        passage:
+          "En lo que respecta a los centros educativos, localizados por todo CABA, su afección aumenta a medida que incrementa el periodo de retorno, escenario climático y horizonte temporal. Además, su nivel de riesgo varía no solo debido al nivel de amenaza, sino también a su vulnerabilidad, que depende del tipo de centro educativo. En este sentido, los centros de primaria e infantil, caracterizados por su alta vulnerabilidad, que están situados en áreas con un mayor nivel de amenaza, registran el mayor nivel de riesgo (Figura 148 y Figura 149). Este es el caso del centro escolar de primaria localizado en la Dársena Sur, que es el único centro educativo con un nivel de riesgo “Muy Alto” en ambos periodos de retorno y bajo los distintos escenarios y horizontes temporales.",
+        expected: [
+          {
+            title: "Inundaciones costeras sobre centros educativos",
+            description:
+              "La afección de los centros educativos aumenta a medida que incrementa el periodo de retorno, el escenario climático y el horizonte temporal. Los centros de primaria e infantil, de alta vulnerabilidad y situados en áreas de mayor amenaza, registran el mayor nivel de riesgo; el centro de primaria de la Dársena Sur es el único con nivel “Muy Alto” en ambos periodos de retorno y bajo los distintos escenarios y horizontes.",
+            hazards: ["Inundaciones costeras"],
+            affected: ["Centros educativos"],
+          },
+        ],
+        goldRows: ["E1.1a/Inundaciones costeras (sudestadas) × Educación"],
+      },
+    ],
+  },
+  {
+    id: "R5",
+    kind: "do",
+    rule: "A sentence about an event that already happened (a date, a named event, the past tense) is an observed impact. Take one item per hazard and sector or group, wherever it is in the report.",
+    fixes: "P5 Past impacts missed",
+    examples: [
+      {
+        city: "seattle",
+        fieldId: "C1.2a",
+        page: 75,
+        passage:
+          "The West Point Treatment Plan has historically been impacted by flooding. In February 2017, high tides and heavy rains induced electrical circuit malfunction that shut down the operating system (Department of Ecology State of Washington, 2017). This led to the release of 235 million gallons of untreated wastewater – including 30 million gallons of raw sewage – into Puget Sound (Willmsen & Mapes, 2017). This event endangered staff at the facility and caused water quality impacts for local beaches and nearshore habitats as much as a year after the event (King County, 2018; Willmsen & Mapes, 2017).",
+        expected: [
+          {
+            hazard: "Coastal flooding and heavy rain",
+            sector: "Wastewater",
+            description:
+              "In February 2017 high tides and heavy rains caused an electrical circuit malfunction that shut down the operating system of the West Point Treatment Plant, releasing 235 million gallons of untreated wastewater, including 30 million gallons of raw sewage, into Puget Sound; water quality impacts on local beaches and nearshore habitats lasted as much as a year.",
+          },
+        ],
+        goldRows: [
+          "C1.2a/Wastewater × Coastal flooding and heavy rain (2017 West Point)",
+        ],
+      },
+    ],
+  },
+  {
+    id: "R6",
+    kind: "dont",
+    rule: "When one passage covers several sectors, groups or hazards, each item keeps only the part about its own sector, group or hazard. Do not copy the text of a neighbouring item into a value.",
+    fixes: "P6 One paragraph copied into several items",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "C1.2a",
+        page: 71,
+        passage:
+          "En lo que respecta a las inundaciones fluviales, los elementos expuestos son similares. Destacan los comercios y domicilios del barrio de las Flores, Belgrano, Caballito y Villa Crespo, que se han visto con frecuencia anegados debido al desborde de los arroyos (entubados) de Maldonado y Vega. Ejemplo de ello es la inundación ocurrida en el año 2012, en la cual se registraron 145 mm de lluvia y desbordaron el arroyo Vega afectando a los comercios, calles y viviendas en Belgrano (DesInventar, 2020).",
+        expected: [
+          {
+            hazard: "Inundaciones fluviales",
+            sector: "Industria y comercio",
+            description:
+              "Los comercios de los barrios de las Flores, Belgrano, Caballito y Villa Crespo se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a los comercios en Belgrano.",
+          },
+          {
+            hazard: "Inundaciones fluviales",
+            sector: "Hábitat urbano",
+            description:
+              "Los domicilios de esos barrios se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a las calles y viviendas en Belgrano.",
+          },
+        ],
+        goldRows: [
+          "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
+          "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
+        ],
+      },
+    ],
+  },
+  {
+    id: "R7",
+    kind: "dont",
+    rule: "Do not return a method indicator, a statistic from the socioeconomic profile or a note about missing data as a vulnerable group, a sector or a limit to adaptive capacity. An indicator of an index is not a vulnerable group. A note that an indicator has no data is about the study's method, not a limit to the city's adaptive capacity. A2.4 describes the sector or system itself, not the city's economy or health profile.",
+    fixes: "P7 Value in the wrong field",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "A2.5a",
+        page: 47,
+        passage:
+          "|  Condiciones Habitacionales | Vivienda | Hacinamiento crítico | % Tres o más personas en habitación de la misma vivienda  |\n|   |  Servicios Básicos | Falta de acceso a la red pública de agua potable | % de viviendas sin acceso a red pública de agua.  |\n|   |   |  Falta de acceso a desagües cloacales | % de viviendas con descarga de aguas residuales sanitarias sin conexión a la red pública cloacal  |\n|  Condiciones Económicas | Trabajo | Desocupados | % de población mayor a 18 años desocupada  |\n|   |  Educación | Nivel educativo de los jefes del hogar | % de personas sin secundario completo  |\n\nTabla 7. Indicadores elegidos para construir el IVSD revisado (Elaboración propia)",
+        expected: [],
+        goldRows: [],
+      },
+      {
+        city: "seattle",
+        fieldId: "D1.2a",
+        page: 137,
+        passage:
+          "|  Indicator | Vulnerability Element | Relevance & Considerations  |\n| --- | --- | --- |\n|  People who are houseless | Sensitivity | No high-quality spatial data available  |\n|  Cultural and community centers | Adaptive Capacity | Limited data available  |\n|  Social cohesion | Adaptive Capacity | Limited data available  |",
+        expected: [],
+        goldRows: [],
+      },
+    ],
+  },
+  {
+    id: "R8",
+    kind: "do",
+    rule: "A report may have no section for a field. Then look for its items across the whole report: physical features where hazards are explained, secondary hazards where impacts are described. Return an item for each one the report names, even when it gets one sentence.",
+    fixes: "P8 Items scattered through the report missed",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "B1.2a",
+        page: 72,
+        passage:
+          "La aparición de periodos de sequía ha afectado también al área de estudio ocasionando pérdidas indirectas sobre el precio de los alimentos de la ciudad de Buenos Aires (Celis et al., 2008).\n\nEn la provincia de Buenos Aires, se han registrado sequías los años 1879, 1883, 1910, 1917, 1918, 1921, 1925, 1929, 1930, 1936, 1937, 1938, 1939, 1950, 1952, 1954, 1955, 1956, 1959, 1960, 1962, 1963, 1967, 1968, 1970, 1971, 1972, 1974, 1975, 1976, 1977, 1979, 1981, 1983, 1988, 1989, 1995, 1996, 1997, 1998, 1999, 2004, 2005, 2006, 2007 y 2008. Las más graves fueron las que se produjeron en 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica de la provincia y la producción agropecuaria, generando un impacto económico significativo (Scarpati y Capriolo, 2012).",
+        expected: [
+          {
+            name: "Sequías",
+            description:
+              "Los periodos de sequía han afectado al área de estudio y han causado pérdidas indirectas sobre el precio de los alimentos de la ciudad. En la provincia se han registrado sequías entre 1879 y 2008; las más graves fueron las de 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica y a la producción agropecuaria, con un impacto económico significativo.",
+          },
+        ],
+        goldRows: ["B1.2a/Sequías"],
+      },
+      {
+        city: "seattle",
+        fieldId: "A2.1b",
+        page: 27,
+        passage:
+          "Landslides are likely to occur in areas with steep slopes, such as in the Delridge and Interbay areas, especially in winter and spring months when heavy precipitation events typically occur (Strauch et al., 2019).",
+        expected: [
+          {
+            name: "Steep slopes",
+            description:
+              "Landslides are likely to occur in areas with steep slopes, such as Delridge and Interbay, especially in winter and spring months when heavy precipitation events typically occur.",
+          },
+        ],
+        goldRows: ["A2.1b/Steep slopes (Delridge, Interbay)"],
       },
     ],
   },

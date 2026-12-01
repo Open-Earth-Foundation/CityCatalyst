@@ -950,20 +950,40 @@ describe("CRVA_V1_RULES (CC-1290)", () => {
   it("pins the example gold rows", () => {
     expect(exampleGoldRows("buenos-aires")).toEqual([
       "A1.2a/Ecosistema de Gobierno Abierto BA Data",
-      "A1.2a/Imágenes Landsat 8 (USGS)",
       "A1.2a/Información geoespacial del IGN",
       "A1.2a/Infraestructura de Datos Espaciales CABA",
       "A2.5a/Población con IVSD alto y muy alto",
       "B1.2a/Sequías",
       "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
       "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
+      "E1.1a/Inundaciones costeras (sudestadas) × Educación",
     ]);
     expect(exampleGoldRows("seattle")).toEqual([
       "A1.2a/Appendix A: Extreme precipitation, 2040-2069 and 2070-2099",
       "A1.2a/Appendix A: Sea level rise",
+      "A2.1b/Steep slopes (Delridge, Interbay)",
       "A2.5a/Older adults",
-      "B1.2a/Extreme heat",
-      "D1.1a/Drinking water supply margin",
+      "C1.2a/Wastewater × Coastal flooding and heavy rain (2017 West Point)",
+      "D1.1a/Air conditioning and cooling capacity",
+      "D1.1a/Transmission system redundancy and design",
+      "D1.2a/Lack of air conditioning",
     ]);
+  });
+
+  it("numbers each rule after the pattern of the CC-1290 error doc it fixes", () => {
+    // P9 (reference step code) is not a prompt problem and has no rule.
+    expect(CRVA_V1_RULES.map((r) => r.id)).toEqual([
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+    ]);
+    for (const rule of CRVA_V1_RULES) {
+      expect(rule.fixes.startsWith(`P${rule.id.slice(1)} `)).toBe(true);
+    }
   });
 });

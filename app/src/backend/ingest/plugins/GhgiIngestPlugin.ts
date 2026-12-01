@@ -54,8 +54,8 @@ function toFile(buffer: Buffer, originalFileName: string): File {
 }
 
 /**
- * GHGI structured import (eCRF / near-eCRF / CIRIS eCRF_3). PDF, BIOMATEC, and
- * mapping/AI formats are unknown_format so they never call OpenAI.
+ * GHGI structured import (eCRF / near-eCRF / CIRIS eCRF_3 / NICCDIES).
+ * PDF, BIOMATEC, and mapping/AI formats are unknown_format so they never call OpenAI.
  */
 export class GhgiIngestPlugin implements IngestPlugin {
   readonly moduleId = "ghgi" as const;
@@ -187,7 +187,11 @@ export class GhgiIngestPlugin implements IngestPlugin {
     adapted: unknown,
   ): "auto" | "review" | "reject" {
     const payload = adapted as GhgiAdaptedPayload;
-    if (payload.kind === "ecrf" || payload.kind === "near-ecrf") {
+    if (
+      payload.kind === "ecrf" ||
+      payload.kind === "near-ecrf" ||
+      payload.kind === "niccdies"
+    ) {
       return "auto";
     }
     return "reject";

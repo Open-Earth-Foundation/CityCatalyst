@@ -46,7 +46,7 @@ const RECALL_BAR = 0.99;
 const PRECISION_BAR = 0.99;
 const CLASS_BAR = 0.98;
 
-type Family = "exact-ecrf" | "near-ecrf" | "ciris";
+type Family = "exact-ecrf" | "near-ecrf" | "niccdies" | "ciris";
 
 interface AnswerKeyRow {
   city: string;
@@ -124,6 +124,7 @@ function withinTol(actual: number, expected: number): boolean {
 }
 
 function familyOf(fileName: string): Family {
+  if (/niccdies|ghg.?local/i.test(fileName)) return "niccdies";
   if (/ciris/i.test(fileName)) return "ciris";
   return /^ecrf-inventory/i.test(fileName) ? "exact-ecrf" : "near-ecrf";
 }
@@ -314,7 +315,11 @@ async function expectedByGpc(
     toUploadFile(buffer, fileName),
   );
   const classified = classifyBulkInventoryFile(validation);
-  if (classified.kind !== "ecrf" && classified.kind !== "near-ecrf") {
+  if (
+    classified.kind !== "ecrf" &&
+    classified.kind !== "near-ecrf" &&
+    classified.kind !== "niccdies"
+  ) {
     return { values, notations };
   }
   const importResult = await buildBulkInventoryImportResult({

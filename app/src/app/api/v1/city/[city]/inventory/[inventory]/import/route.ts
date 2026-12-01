@@ -85,6 +85,10 @@ import UserService from "@/backend/UserService";
 import FileValidatorService from "@/backend/FileValidatorService";
 import FileParserService from "@/backend/FileParserService";
 import ECRFImportService from "@/backend/ECRFImportService";
+import NiccdiesImportService, {
+  extractNiccdiesInventory,
+  niccdiesMappingPreview,
+} from "@/backend/ingest/NiccdiesImportService";
 import FormatAdapterService from "@/backend/FormatAdapterService";
 import {
   extractCirisWorkbookTotalTonnes,
@@ -258,12 +262,13 @@ async function runUploadProcessingInBackground(
     // ── Adapters A/B/C: normalize, then hand off to AI interpretation (Path B) ──
     // CIRIS with valid eCRF_3 stays on Path A (isCIRIS is a format flag only).
     const usePathB =
-      !!validationResult.isBIOMATEC ||
-      (!!validationResult.adapterType && !validationResult.isCIRIS) ||
-      (!validationResult.isCIRIS &&
-        !FileValidatorService.hasDistinctRequiredECRFColumns(
-          validationResult.detectedColumns || {},
-        ));
+      !validationResult.isNICCDIES &&
+      (!!validationResult.isBIOMATEC ||
+        (!!validationResult.adapterType && !validationResult.isCIRIS) ||
+        (!validationResult.isCIRIS &&
+          !FileValidatorService.hasDistinctRequiredECRFColumns(
+            validationResult.detectedColumns || {},
+          )));
 
     // Path B: BIOMATEC, matched adapter, or non-eCRF tabular without distinct columns.
     if (usePathB) {
@@ -275,6 +280,7 @@ async function runUploadProcessingInBackground(
           detectedColumns: validationResult.detectedColumns,
           isCIRIS: validationResult.isCIRIS ?? false,
           isBIOMATEC: validationResult.isBIOMATEC ?? false,
+          isNICCDIES: validationResult.isNICCDIES ?? false,
           adapterType: validationResult.adapterType,
           isMultiCity: validationResult.isMultiCity ?? false,
           headerKey: validationResult.headerKey,
@@ -304,10 +310,14 @@ async function runUploadProcessingInBackground(
     }
 
     const parsedData = await FileParserService.parseFile(buffer, fileType);
-    const importResult = await ECRFImportService.processECRFFile(
-      parsedData,
-      validationResult.detectedColumns || {},
-    );
+    const isNICCDIES =
+      validationResult.isNICCDIES === true || parsedData.isNICCDIES === true;
+    const importResult = isNICCDIES
+      ? await NiccdiesImportService.process(parsedData)
+      : await ECRFImportService.processECRFFile(
+          parsedData,
+          validationResult.detectedColumns || {},
+        );
 
     const isCIRIS =
       validationResult.isCIRIS === true || parsedData.isCIRIS === true;
@@ -374,6 +384,40 @@ async function runUploadProcessingInBackground(
         );
       }
     }
+    const niccdies = isNICCDIES
+      ? extractNiccdiesInventory(parsedData)
+      : undefined;
+    if (niccdies) {
+      const importedSum = importResult.rows.reduce((sum, row) => {
+        if (row.errors && row.errors.length > 0) return sum;
+        if (row.notationKey) return sum;
+        if (isOmittedGPCReference(row.gpcRefNo)) return sum;
+        const value =
+          typeof row.totalCO2e === "number" && Number.isFinite(row.totalCO2e)
+            ? row.totalCO2e
+            : 0;
+        return sum + value;
+      }, 0);
+      if (niccdies.summaryTotalTonnes != null) {
+        extractionSummary = {
+          reportedTotals: [
+            {
+              label: "niccdies-summary-overall-total",
+              value: niccdies.summaryTotalTonnes,
+              year: niccdies.cityContext.inventoryYear ?? null,
+              scope: null,
+              sector: null,
+              subsector: null,
+              level: "total",
+            },
+          ],
+          droppedRows: {},
+          importedSum,
+          yearAssumed: false,
+          targetYear: importResult.inferredYearFromFile ?? null,
+        };
+      }
+    }
 
     await importedFile.update({
       importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
@@ -387,6 +431,7 @@ async function runUploadProcessingInBackground(
         detectedColumns: validationResult.detectedColumns,
         inferredYearFromFile: importResult.inferredYearFromFile,
         isCIRIS: isCIRIS || undefined,
+        isNICCDIES: isNICCDIES || undefined,
         processingResults: {
           rowCount: importResult.rowCount,
           validRowCount: importResult.validRowCount,
@@ -407,6 +452,15 @@ async function runUploadProcessingInBackground(
           hasWarnings: !!row.warnings && row.warnings.length > 0,
         })),
         ...(extractionSummary ? { extractionSummary } : {}),
+        ...(niccdies
+          ? {
+              niccdiesMappings: niccdiesMappingPreview(niccdies.rows),
+              niccdiesInventoryYear:
+                niccdies.cityContext.inventoryYear ??
+                importResult.inferredYearFromFile ??
+                null,
+            }
+          : {}),
         ...(isCIRIS
           ? { cityContext: extractCirisCityContext(parsedData.sheets) }
           : {}),

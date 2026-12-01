@@ -10,7 +10,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { publishableSummary } from "@/backend/ingestion-benchmark/redact";
+import {
+  publishableSummary,
+  withholdTotalFactors,
+} from "@/backend/ingestion-benchmark/redact";
 
 export function redactResultsText(text: string): string {
   const out = JSON.stringify(publishableSummary(JSON.parse(text)), null, 2);
@@ -23,9 +26,9 @@ const MISSING_ROWS_SECTION =
 const TOTAL_DIFF = /[+-]?\d+(?:\.\d+)?% \((within|outside) tolerance\)/g;
 
 export function redactReportText(text: string): string {
-  return text
-    .replace(MISSING_ROWS_SECTION, "")
-    .replace(TOTAL_DIFF, "$1 tolerance");
+  return withholdTotalFactors(
+    text.replace(MISSING_ROWS_SECTION, "").replace(TOTAL_DIFF, "$1 tolerance"),
+  );
 }
 
 if (process.argv[1] && process.argv[1].includes("redact-results")) {

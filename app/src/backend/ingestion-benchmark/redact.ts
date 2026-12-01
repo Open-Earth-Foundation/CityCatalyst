@@ -36,8 +36,20 @@ export type PublishedScore = Omit<FileScore, KeyContent> & {
 /** Verdict fields that give the expected total back with the stored total. */
 const VERDICT_KEY_CONTENT = ["attemptTotalFactors"] as const;
 
-/** The factors of the gate's total-error reason, as gate.ts writes them. */
-const TOTAL_FACTORS_TEXT = /\(best now [\d.]+x vs [\d.]+x\)/g;
+/**
+ * The factors of the gate's total-error reason. gate.ts builds the fragment
+ * with `totalFactorsText`, and `withholdTotalFactors` removes exactly that
+ * shape (a factor may read Infinity when every attempt has none), so the
+ * two cannot drift apart.
+ */
+export const totalFactorsText = (best: number, worst: number): string =>
+  `(best now ${best.toFixed(2)}x vs ${worst.toFixed(2)}x)`;
+
+const TOTAL_FACTORS_TEXT = /\(best now [^()]*x vs [^()]*x\)/g;
+
+/** Text (a gate reason, or a whole report.md) without the total factors. */
+export const withholdTotalFactors = (text: string): string =>
+  text.replace(TOTAL_FACTORS_TEXT, "(factors withheld)");
 
 /** Case and run fields of the earlier harness (PR #3317) that held key values. */
 const LEGACY_CASE_FIELDS = ["reference"];
@@ -117,9 +129,7 @@ const publishedGate = (gate: Json): Json => ({
   ...(Array.isArray(gate.reasons)
     ? {
         reasons: gate.reasons.map((reason) =>
-          typeof reason === "string"
-            ? reason.replace(TOTAL_FACTORS_TEXT, "(factors withheld)")
-            : reason,
+          typeof reason === "string" ? withholdTotalFactors(reason) : reason,
         ),
       }
     : {}),
@@ -127,6 +137,10 @@ const publishedGate = (gate: Json): Json => ({
     ? { baseline: publishedVerdict(gate.baseline as Json) }
     : {}),
 });
+
+/** Gates as they are published (results.json, report.md): no total factors. */
+export const publishableGates = <T extends object>(gates: T[]): T[] =>
+  gates.map((gate) => publishedGate(gate as Json) as T);
 
 /**
  * Copy of a run summary (or a whole results.json, or an older one) with every
@@ -141,7 +155,7 @@ export function publishableSummary<T extends object>(summary: T): T {
       ? { verdicts: (source.verdicts as Json[]).map(publishedVerdict) }
       : {}),
     ...(Array.isArray(source.gates)
-      ? { gates: (source.gates as Json[]).map(publishedGate) }
+      ? { gates: publishableGates(source.gates as Json[]) }
       : {}),
     results: (source.results as Json[]).map((result) => ({
       ...without(result, LEGACY_CASE_FIELDS),

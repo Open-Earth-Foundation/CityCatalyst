@@ -1,19 +1,31 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KeyFile } from "@/backend/ingestion-benchmark/answer-keys";
 import { compareWithBaseline } from "@/backend/ingestion-benchmark/baseline";
-import { caseVerdict } from "@/backend/ingestion-benchmark/metrics";
+import { gateAgainstBaseline } from "@/backend/ingestion-benchmark/gate";
+import {
+  caseVerdict,
+  type CaseVerdict,
+} from "@/backend/ingestion-benchmark/metrics";
 import {
   publishableSummary,
   redactScore,
+  withholdTotalFactors,
 } from "@/backend/ingestion-benchmark/redact";
-import type {
-  CaseResult,
-  PipelineAttempt,
-  RunEntry,
-  RunSummary,
+import {
+  writeRunArtifact,
+  type CaseResult,
+  type PipelineAttempt,
+  type RunEntry,
+  type RunSummary,
 } from "@/backend/ingestion-benchmark/report";
 import { rescoreCase } from "@/backend/ingestion-benchmark/rescore";
 import {
@@ -170,6 +182,91 @@ describe("redactScore", () => {
   });
 });
 
+/** Real gate output for a case that trips the total-error rule. */
+const trippedGate = (
+  current: (number | null)[],
+  baseline: (number | null)[],
+) => {
+  const stub = (factors: (number | null)[]) =>
+    ({
+      id: "T-001",
+      attempts: 3,
+      attemptsPassed: 0,
+      casePasses: false,
+      recallFailedAsZero: null,
+      tenXAttempts: 0,
+      costUsd: null,
+      failureModes: {},
+      attemptTotalFactors: factors,
+      attemptTotalsWithinTolerance: factors.map(() => false),
+    }) as unknown as CaseVerdict;
+  return gateAgainstBaseline(
+    stub(current),
+    {
+      id: "T-001",
+      status: "compared",
+      baseline: stub(baseline),
+      rescored: false,
+    },
+    null,
+  );
+};
+
+const FACTOR_CASES: [string, (number | null)[], (number | null)[]][] = [
+  ["finite factors", [12.34, 15], [1.5, 1.2]],
+  ["every current factor null", [null, null], [1.5, 1.2]],
+  // A baseline with only null factors cannot trip the rule (worst is Infinity).
+];
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+describe("total factors in gate reasons", () => {
+  it.each(FACTOR_CASES)(
+    "are withheld from real gate output: %s",
+    (_n, c, b) => {
+      const gate = trippedGate(c, b);
+      const reason = gate.reasons.join("; ");
+      expect(reason).toContain("best now");
+      const out = withholdTotalFactors(reason);
+      expect(out).toContain("(factors withheld)");
+      expect(out).not.toContain("best now");
+      expect(out).not.toMatch(/(\d|Infinity|NaN)x/);
+      const published = JSON.stringify(
+        publishableSummary({ ...summaryOf([caseResult()]), gates: [gate] }),
+      );
+      expect(published).not.toContain("best now");
+      expect(published).not.toMatch(/(\d|Infinity|NaN)x/);
+    },
+  );
+
+  it("are withheld from the report.md written to disk, and the gate keeps them", () => {
+    const gate = trippedGate([12.34, 15], [1.5, 1.2]);
+    const outRoot = mkdtempSync(join(tmpdir(), "redact-report-"));
+    dirs.push(outRoot);
+    const folder = writeRunArtifact({
+      outRoot,
+      summary: summaryOf([caseResult()]),
+      verdicts: [],
+      blocks: [],
+      gates: [gate],
+    });
+    const report = readFileSync(join(folder, "report.md"), "utf8");
+    expect(report).toContain("(factors withheld)");
+    expect(report).not.toContain("best now");
+    // The console text of the run still has the factors.
+    expect(gate.reasons.join("; ")).toContain("best now 12.34x vs 1.50x");
+  });
+
+  it("are withheld when an old report.md is cleaned", () => {
+    const text = `| T-001 | regression | regression: ${trippedGate([null], [1.5]).reasons[0]} |`;
+    expect(text).toContain("best now Infinityx");
+    expect(redactReportText(text)).not.toContain("best now");
+  });
+});
+
 describe("publishableSummary", () => {
   it("redacts every score and the legacy fields, and leaves the input untouched", () => {
     const legacyRun = { ...run(1), totalDiffPct: 12.5 };
@@ -193,8 +290,7 @@ describe("publishableSummary", () => {
       totalWithinToleranceAll: false,
       attemptTotalFactors: [10, 1.02, null],
     };
-    const reason =
-      "regression: every total is out of tolerance and further off than the worst baseline attempt (best now 12.34x vs 1.50x)";
+    const reason = trippedGate([12.34, 15], [1.5, 1.2]).reasons[0];
     const input = {
       ...summaryOf([caseResult()]),
       verdicts: [verdict],

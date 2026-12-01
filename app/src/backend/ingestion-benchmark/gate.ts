@@ -22,6 +22,7 @@ import {
   type Comparison,
 } from "@/backend/ingestion-benchmark/baseline";
 import type { CaseVerdict } from "@/backend/ingestion-benchmark/metrics";
+import { totalFactorsText } from "@/backend/ingestion-benchmark/redact";
 import {
   caseUsage,
   costUsd,
@@ -181,7 +182,7 @@ export function gateAgainstBaseline(
     ) {
       hits.push({
         verdict: "regression",
-        text: `every total is out of tolerance and further off than the worst baseline attempt (best now ${best(current.attemptTotalFactors).toFixed(2)}x vs ${worst(base.attemptTotalFactors).toFixed(2)}x)`,
+        text: `every total is out of tolerance and further off than the worst baseline attempt ${totalFactorsText(best(current.attemptTotalFactors), worst(base.attemptTotalFactors))}`,
       });
     }
     if (current.tenXAttempts >= base.tenXAttempts + TEN_X_MARGIN) {

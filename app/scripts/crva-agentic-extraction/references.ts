@@ -5,6 +5,8 @@
  * named under tables and figures. Nothing here reads the gold.
  */
 import { z } from "zod";
+import { LLMError, LLMErrorCode } from "@/backend/llm/types";
+import { redactSecrets } from "../crva-agent/run-stats";
 import type { AgenticItem } from "./convert";
 
 export interface ReferenceEntry {
@@ -268,7 +270,10 @@ function validBatch(answer: unknown, size: number): MappedReference[] | null {
 
 /**
  * Maps entries in batches of 30. A batch whose answer does not have exactly one
- * item per entry is retried once, then falls back to fallbackReference.
+ * item per entry is retried once, then falls back to fallbackReference. A failed
+ * call counts as a bad answer, except an authentication or configuration error,
+ * which no retry can fix: it is rethrown. The first failed call and a pass where
+ * every entry fell back are logged as warnings.
  */
 export async function mapReferences(
   entries: ReferenceEntry[],
@@ -279,6 +284,23 @@ export async function mapReferences(
 }> {
   const stats = { batches: 0, retries: 0, fallbacks: 0 };
   const references: MappedReference[] = [];
+  let warned = false;
+  const failedCall = (error: unknown) => {
+    if (
+      error instanceof LLMError &&
+      (error.code === LLMErrorCode.AUTH || error.code === LLMErrorCode.CONFIG)
+    )
+      throw error;
+    if (!warned) {
+      warned = true;
+      console.warn(
+        redactSecrets(
+          `Reference mapping call failed (later failures are not logged): ${String(error)}`,
+        ),
+      );
+    }
+    return null;
+  };
   for (let i = 0; i < entries.length; i += BATCH_SIZE) {
     const batch = entries.slice(i, i + BATCH_SIZE).map((e) => e.text);
     stats.batches += 1;
@@ -286,7 +308,7 @@ export async function mapReferences(
     for (let attempt = 0; attempt < 2 && !mapped; attempt++) {
       if (attempt > 0) stats.retries += 1;
       mapped = validBatch(
-        await complete(batch).catch(() => null),
+        await complete(batch).catch(failedCall),
         batch.length,
       );
     }
@@ -295,6 +317,11 @@ export async function mapReferences(
       mapped = batch.map(fallbackReference);
     }
     references.push(...mapped);
+  }
+  if (entries.length > 0 && stats.fallbacks === entries.length) {
+    console.warn(
+      `Reference mapping got no usable LLM answer: all ${entries.length} entries were parsed from their text instead.`,
+    );
   }
   return { references, stats };
 }

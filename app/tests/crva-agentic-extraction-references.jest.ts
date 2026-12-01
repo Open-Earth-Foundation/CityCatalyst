@@ -1,4 +1,12 @@
-import { describe, expect, it } from "@jest/globals";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import { LLMError, LLMErrorCode } from "@/backend/llm/types";
 import {
   captionSources,
   fallbackReference,
@@ -113,6 +121,12 @@ describe("fallbackReference", () => {
 });
 
 describe("mapReferences", () => {
+  // Failed calls and total fallbacks are logged; keep the test output clean.
+  beforeEach(() => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   const entries = Array.from({ length: 35 }, (_, i) => ({
     page: 1,
     text: `Author${i} (2001). Title ${i}.`,
@@ -179,6 +193,47 @@ describe("mapReferences", () => {
       throw new Error("down");
     });
     expect(stats.fallbacks).toBe(1);
+  });
+
+  describe("failure warnings", () => {
+    const logged = () =>
+      jest.mocked(console.warn).mock.calls.map((call) => String(call[0]));
+
+    it("warns once with the redacted error and again when every entry fell back", async () => {
+      const { stats } = await mapReferences(entries, async () => {
+        throw new Error("connection refused for key sk-abc123");
+      });
+      expect(stats).toEqual({ batches: 2, retries: 2, fallbacks: 35 });
+      expect(logged()).toEqual([
+        expect.stringContaining("connection refused for key sk-***"),
+        expect.stringContaining("all 35 entries"),
+      ]);
+    });
+
+    it("does not warn about a total fallback when a failed call succeeds on retry", async () => {
+      let calls = 0;
+      const { stats } = await mapReferences(entries, async (batch) => {
+        calls += 1;
+        if (calls === 1) throw new Error("socket hang up");
+        return answer(batch);
+      });
+      expect(stats).toEqual({ batches: 2, retries: 1, fallbacks: 0 });
+      expect(logged()).toEqual([expect.stringContaining("socket hang up")]);
+    });
+
+    it.each([LLMErrorCode.AUTH, LLMErrorCode.CONFIG])(
+      "stops at the first %s error instead of falling back",
+      async (code) => {
+        let calls = 0;
+        await expect(
+          mapReferences(entries, async () => {
+            calls += 1;
+            throw new LLMError("Incorrect API key provided", code);
+          }),
+        ).rejects.toMatchObject({ code });
+        expect(calls).toBe(1);
+      },
+    );
   });
 });
 

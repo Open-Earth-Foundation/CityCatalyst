@@ -508,12 +508,20 @@ async function main() {
 
   const loaded = await Promise.all(
     jobIds.map(async (group) => {
+      // A job killed while writing leaves truncated JSON: that job did not
+      // complete, but the others can still be combined.
+      let invalid = false;
       const envelope = await readJsonIfPresent(
         path.join(outDir, `result-${group}.json`),
-      );
+      ).catch((error: unknown) => {
+        if (!(error instanceof SyntaxError)) throw error;
+        invalid = true;
+        return null;
+      });
       return {
         group,
         missing: envelope === undefined,
+        invalid,
         envelope: envelope ?? {
           result: null,
           execution_status: envelope === undefined ? "missing" : "invalid",
@@ -523,6 +531,9 @@ async function main() {
   );
   const missing = loaded.filter((job) => job.missing).map((job) => job.group);
   if (missing.length) console.warn(`Missing results: ${missing.join(", ")}`);
+  const invalid = loaded.filter((job) => job.invalid).map((job) => job.group);
+  if (invalid.length)
+    console.warn(`Invalid results (not JSON): ${invalid.join(", ")}`);
   const fromReferences = references
     ? referenceItems(
         references.entries,
@@ -563,8 +574,10 @@ async function main() {
       ocr,
       ocrOn: false,
     });
-    // A missing file provides no turn count. Count only jobs with saved data.
-    const missingCount = subset.filter((job) => job.missing).length;
+    // A missing or unparseable file provides no turn count. Count only jobs with saved data.
+    const missingCount = subset.filter(
+      (job) => job.missing || job.invalid,
+    ).length;
     stats.llmCalls -= missingCount;
     if (stats.modelTurns !== undefined) stats.modelTurns -= missingCount;
     return { merged, bundle, stats };

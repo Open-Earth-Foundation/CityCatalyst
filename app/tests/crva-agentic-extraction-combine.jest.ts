@@ -141,6 +141,42 @@ describe("voteValues", () => {
     ).toEqual([]);
   });
 
+  // One or two tokens per part: Jaccard 0.6 alone would need identical token sets.
+  it.each([
+    ["C1.2a", { sector: "Salud" }, { sector: "Salud pública" }],
+    ["C1.1a", { group: "Niños" }, { group: "Niños y niñas" }],
+  ])(
+    "counts an added qualifier on the affected part as agreement in %s",
+    (field, a, b) => {
+      const hazard = "Olas de calor";
+      const description = "Impactos documentados";
+      const longer = v(
+        field,
+        { hazard, description, ...b },
+        "una cita mucho más larga del mismo informe",
+      );
+      expect(
+        voteValues(
+          [[v(field, { hazard, description, ...a })], [longer], []],
+          2,
+        ),
+      ).toEqual([longer]);
+    },
+  );
+
+  it("does not count a qualified hazard as agreement for the same sector", () => {
+    expect(
+      voteValues(
+        [
+          [c12("Inundaciones", "Transporte", "Cortes de vías")],
+          [c12("Inundaciones costeras", "Transporte", "Cortes de vías")],
+          [],
+        ],
+        2,
+      ),
+    ).toEqual([]);
+  });
+
   const runs = [
     [
       c12("Olas de calor", "Energía", "Cortes", "cita corta aqui"),

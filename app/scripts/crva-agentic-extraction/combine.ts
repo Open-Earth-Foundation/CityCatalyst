@@ -10,7 +10,9 @@
  * factor; title; or the text itself), word tokens without accents, stopwords
  * and plural "s". Two values match when key overlap (Jaccard) is at least 0.6, or
  * at least 0.4 with whole-value overlap at least 0.5. A1.2a also needs the same
- * year. For C1, hazard and group or sector must each reach 0.6 on their own.
+ * year. For C1, hazard and group or sector must each match on their own: the
+ * hazard at 0.6; the group or sector at 0.6 or when one side's words are all in
+ * the other ("Salud" and "Salud pública").
  * A cluster keeps the value with the longest quote.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -58,6 +60,11 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
+function isSubset(a: Set<string>, b: Set<string>): boolean {
+  for (const t of a) if (!b.has(t)) return false;
+  return true;
+}
+
 type Parts = Record<string, unknown>;
 const str = (x: unknown) => (typeof x === "string" ? x : "");
 
@@ -100,7 +107,11 @@ export function sameValue(a: CrvaDraftValue, b: CrvaDraftValue): boolean {
     return ["hazard", affected].every((part) => {
       const x = tokens(str(left[part]));
       const y = tokens(str(right[part]));
-      return x.size > 0 && y.size > 0 && jaccard(x, y) >= KEY_MATCH;
+      if (x.size === 0 || y.size === 0) return false;
+      if (jaccard(x, y) >= KEY_MATCH) return true;
+      // A qualifier on a hazard can name another hazard; on a group or sector
+      // ("Salud" vs "Salud pública") it is the same item.
+      return part === affected && (isSubset(x, y) || isSubset(y, x));
     });
   }
   if (a.fieldId === "A1.2a") {

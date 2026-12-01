@@ -12,20 +12,18 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 
+// A fixed literal: no value is interpolated into the stub's source text.
+const STUB_FETCH =
+  'globalThis.fetch = async () => Response.json({ ready: true, model: "gpt-6.1-sol", reasoning_effort: "medium" });';
+
 function runAgentic(...args: string[]) {
-  const config = {
-    ready: true,
-    model: "gpt-6.1-sol",
-    reasoning_effort: "medium",
-  };
-  const stubFetch = `globalThis.fetch = async () => Response.json(${JSON.stringify(config)});`;
   return spawnSync(
     process.execPath,
     [
       "--import",
       "tsx",
       "--import",
-      `data:text/javascript,${encodeURIComponent(stubFetch)}`,
+      `data:text/javascript,${encodeURIComponent(STUB_FETCH)}`,
       "scripts/crva-agentic-extraction/run-agentic.ts",
       ...args,
     ],
@@ -34,19 +32,13 @@ function runAgentic(...args: string[]) {
 }
 
 function runRefs(...args: string[]) {
-  const config = {
-    ready: true,
-    model: "gpt-6.1-sol",
-    reasoning_effort: "medium",
-  };
-  const stubFetch = `globalThis.fetch = async () => Response.json(${JSON.stringify(config)});`;
   return spawnSync(
     process.execPath,
     [
       "--import",
       "tsx",
       "--import",
-      `data:text/javascript,${encodeURIComponent(stubFetch)}`,
+      `data:text/javascript,${encodeURIComponent(STUB_FETCH)}`,
       "scripts/crva-agentic-extraction/run-agentic-refs.ts",
       ...args,
     ],
@@ -221,6 +213,39 @@ describe("run-agentic-refs CLI", () => {
         await readFile(path.join(dir, "part-3.json"), "utf8"),
       );
       expect(part3.stats.run).toBe(3);
+    });
+  });
+
+  it("recovers a three-job vote when one result file is truncated JSON", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await savePlan(dir, savedPlan);
+      await save(dir, "result-single-1.json", found("Coastline"));
+      // A job killed while writing its result.
+      await writeFile(
+        path.join(dir, "result-single-2.json"),
+        '{"execution_status": "completed", "result": {"data": {"A1.1": ["Coast',
+      );
+      await save(dir, "result-single-3.json", found("Coastline"));
+      const result = runRefs(...args);
+      expect(result.stderr).toContain("Invalid results (not JSON): single-2");
+      expect(result.stderr).not.toContain("Missing results");
+      expect(result.status).toBe(0);
+      const run = JSON.parse(
+        await readFile(path.join(dir, "run-1.json"), "utf8"),
+      );
+      expect(run.stats).toMatchObject({
+        status: "ok",
+        extractionJobs: { completed: 2, expected: 3 },
+        llmCalls: 2,
+      });
+      expect(run.agentic.valuesPerRun).toEqual([1, 0, 1]);
+      expect(run.bundle.values.map((v: { value: string }) => v.value)).toEqual([
+        "Coastline",
+      ]);
+      expect(run.agentic.jobs[1]).toMatchObject({
+        group: "single-2",
+        status: "invalid",
+      });
     });
   });
 

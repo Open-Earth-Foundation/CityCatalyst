@@ -129,11 +129,13 @@ export default class FileParserService {
       // numeric total cells under stable Column N keys. Do not invent headers
       // for eCRF_3 (would surface as unmapped Column N in the mapping UI).
       const isNiccdiesForm = isNICCDIES && isNiccdiesFormSheet(worksheet.name);
+      const isEcrf1 = /^ecrf_1$/i.test(worksheet.name);
       const synthesizeMissingHeaders =
         !sheetNameLooksLikeEcrf3(worksheet.name) &&
         (/^report$/i.test(worksheet.name) ||
           /^results_overview$/i.test(worksheet.name) ||
-          isNiccdiesForm);
+          isNiccdiesForm ||
+          isEcrf1);
       if (synthesizeMissingHeaders) {
         for (let col = 1; col <= maxCol; col++) {
           if (!headers[col]) headers[col] = `Column ${col}`;
@@ -141,8 +143,8 @@ export default class FileParserService {
       }
 
       // Data starts at Excel row 2 (row 1 is the header; exceljs is 1-based).
-      // NICCDIES Summary-Overall / General Info are label/value forms.
-      const firstDataRow = isNiccdiesForm ? 1 : 2;
+      // NICCDIES Summary-Overall / General Info and eCRF_1 are label/value forms.
+      const firstDataRow = isNiccdiesForm || isEcrf1 ? 1 : 2;
       for (let rowNum = firstDataRow; rowNum <= lastUsedRow; rowNum++) {
         const row = worksheet.getRow(rowNum);
         const rowData: Record<string, string | number | null> = {};

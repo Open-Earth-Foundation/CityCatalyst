@@ -193,6 +193,8 @@ The standard score is the headline. A pipeline can report an unsplit subsector (
 
 The vendor generators (Mistral annotations, Reducto Deep Extract, LlamaExtract Agentic Plus) and the runs of the 19 Nov 2026 study were removed from the branch before merge. They are kept in commit `54b066c8a`; the study report is `docs/ingestion-accuracy-runs/external-pipelines-2026-11-19.md`. A rows folder can come from any pipeline that writes the layout above, for example Mirco's agent pipeline.
 
+`app/scripts/ghgi-agentic-extraction/` makes such a rows folder from Mirco's agent pipeline on the held-out cases (CC-1370): a runner with a job ledger (no job is submitted twice), a cost cap, and `summary.ts`, which reads the scores of a held-out run without opening its rows. See its [README](../app/scripts/ghgi-agentic-extraction/README.md). Held-out run folders are not committed; the first run is reported in [`heldout-agent-baseline-2026-12-01.md`](./ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md).
+
 ### Limits
 
 - The result depends on the pipeline's instructions and on a model that can change; the envelope `version` records what ran.

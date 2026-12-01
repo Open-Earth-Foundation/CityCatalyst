@@ -51,6 +51,7 @@ Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<pa
    - `@/modules/<package>/server`: server-only code, for route handlers, Server Components and other packages' server code. A Client Component that imports it fails the build.
 
    One `index.ts` that mixed both would pull server code into every client bundle that imports the package. `src/i18n/` already splits into `client.ts` and `server.ts` for this reason. Both entry points follow the same dependency rules (rule 4).
+
 2. **Contract-shaped interfaces.** Functions exported from `index.ts` take and return the shapes in `platform-contracts` v1: the OpenAPI v1 schemas for synchronous calls and the `events/v1` envelope and payloads for asynchronous ones. A function that has no contract counterpart yet is still exported with an explicit type, and a contract addition is proposed in `platform-contracts`.
 3. **No foreign models.** A package never imports another package's Sequelize models. It calls the owner's front door or reacts to the owner's events.
 4. **Allowed dependencies.** Arrows point from the importer to the package it may import. Anything not drawn is forbidden.

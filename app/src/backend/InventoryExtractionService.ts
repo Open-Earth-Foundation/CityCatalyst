@@ -182,6 +182,7 @@ export type ExtractedRow = {
   emissionFactorUnit?: string | null;
   emissionFactorSource?: string | null;
   emissionFactorDescription?: string | null;
+  emissionFactorYear?: number | null;
   emissionFactorCO2?: number | null;
   emissionFactorCH4?: number | null;
   emissionFactorN2O?: number | null;

@@ -40,12 +40,19 @@ function resolveNotationFromActivity(args: {
   return { notationKey: undefined, activityType: args.activityType };
 }
 
+function isMeaningfulParsedCell(value: string | number | null): boolean {
+  if (value == null) return false;
+  const text = String(value).trim();
+  if (!text) return false;
+  if (/^please select$/i.test(text)) return false;
+  if (/^\{\{/.test(text)) return false;
+  return true;
+}
+
 function isBlankParsedRow(
   row: Record<string, string | number | null>,
 ): boolean {
-  return !Object.values(row).some(
-    (value) => value != null && String(value).trim() !== "",
-  );
+  return !Object.values(row).some((value) => isMeaningfulParsedCell(value));
 }
 
 /**
@@ -75,6 +82,12 @@ export function supersedeParentsWithChildren(
       ({ row }) =>
         !row.errors?.length &&
         row.subsectorId &&
+        // A sibling-mapped reference (II.5.3) has no subcategory but is no subsector value.
+        !(
+          row.subcategoryId === null &&
+          !isUnsplitSubsectorRef(row.gpcRefNo) &&
+          /^(I|II|III)\./.test(row.gpcRefNo)
+        ) &&
         !(
           row.subcategoryId !== null &&
           (row.omitFromTotal || isOmittedGPCReference(row.gpcRefNo))
@@ -166,11 +179,14 @@ export interface ECRFRowData {
   activityDataQuality?: string;
   emissionFactorSource?: string;
   emissionFactorDescription?: string;
+  emissionFactorYear?: number;
   emissionFactorUnit?: string;
   emissionFactorCO2?: number;
   emissionFactorCH4?: number;
   emissionFactorN2O?: number;
   emissionFactorTotalCO2e?: number;
+  /** File explanation for a notation key (CIRIS AD / method description). */
+  notationExplanation?: string;
   year?: number;
   rowIndex: number;
   /** 1-based row number in the uploaded file, when known. */
@@ -332,6 +348,56 @@ export default class ECRFImportService {
         ? row[scopeHeader]?.toString()
         : undefined;
 
+      // Skip empty template rows before inferring a GPC or raising missing-GPC.
+      const earlyNotationHeader =
+        detectedColumns.notationKey !== undefined
+          ? headers[detectedColumns.notationKey]
+          : this.findHeader(headers, [
+              "notation key",
+              "notation_key",
+              "notation",
+            ]);
+      const earlyNotation = earlyNotationHeader
+        ? row[earlyNotationHeader]?.toString().trim()
+        : undefined;
+      const earlyActivityHeader =
+        detectedColumns.activityType !== undefined
+          ? headers[detectedColumns.activityType]
+          : this.findHeader(headers, [
+              "fuel type or activity",
+              "activity_name",
+              "activity name",
+              "activity type",
+              "activity_type",
+              "fuel type",
+              "fuel_type",
+              "fuel",
+            ]);
+      const earlyActivity = earlyActivityHeader
+        ? row[earlyActivityHeader]?.toString().trim()
+        : undefined;
+      const earlyNotationResolved = resolveNotationFromActivity({
+        notationKey: earlyNotation || undefined,
+        activityType: earlyActivity || undefined,
+      }).notationKey;
+      const earlyHasEmissions =
+        hasSignedNumericValue(
+          this.extractGasValue(row, headers, detectedColumns.co2),
+        ) ||
+        hasSignedNumericValue(
+          this.extractGasValue(row, headers, detectedColumns.ch4),
+        ) ||
+        hasSignedNumericValue(
+          this.extractGasValue(row, headers, detectedColumns.n2o),
+        ) ||
+        hasSignedNumericValue(
+          this.extractGasValue(row, headers, detectedColumns.totalCO2e),
+        );
+      if (!earlyHasEmissions && !earlyNotationResolved) {
+        rowsSkippedEmptyEmissions += 1;
+        continue;
+      }
+
       if (!gpcRefNo && (hasSectorColumn || hasSubsectorColumn)) {
         const rawSector = hasSectorColumn
           ? row[headers[detectedColumns.sector!]]?.toString().trim()
@@ -403,58 +469,8 @@ export default class ECRFImportService {
         continue;
       }
 
-      // Skip empty CIRIS/eCRF template rows before taxonomy lookups.
-      // Treat activity_name notation labels (e.g. "Not Occuring") as real content.
-      const earlyNotationHeader =
-        detectedColumns.notationKey !== undefined
-          ? headers[detectedColumns.notationKey]
-          : this.findHeader(headers, [
-              "notation key",
-              "notation_key",
-              "notation",
-            ]);
-      const earlyNotation = earlyNotationHeader
-        ? row[earlyNotationHeader]?.toString().trim()
-        : undefined;
-      const earlyActivityHeader =
-        detectedColumns.activityType !== undefined
-          ? headers[detectedColumns.activityType]
-          : this.findHeader(headers, [
-              "activity_name",
-              "activity name",
-              "activity type",
-              "activity_type",
-              "fuel type",
-              "fuel_type",
-              "fuel",
-            ]);
-      const earlyActivity = earlyActivityHeader
-        ? row[earlyActivityHeader]?.toString().trim()
-        : undefined;
-      const earlyNotationResolved = resolveNotationFromActivity({
-        notationKey: earlyNotation || undefined,
-        activityType: earlyActivity || undefined,
-      }).notationKey;
-      const earlyHasEmissions =
-        hasSignedNumericValue(
-          this.extractGasValue(row, headers, detectedColumns.co2),
-        ) ||
-        hasSignedNumericValue(
-          this.extractGasValue(row, headers, detectedColumns.ch4),
-        ) ||
-        hasSignedNumericValue(
-          this.extractGasValue(row, headers, detectedColumns.n2o),
-        ) ||
-        hasSignedNumericValue(
-          this.extractGasValue(row, headers, detectedColumns.totalCO2e),
-        );
-      if (!earlyHasEmissions && !earlyNotationResolved) {
-        rowsSkippedEmptyEmissions += 1;
-        continue;
-      }
-
-      // Look up GPC reference number in database
-      let gpcMapping = await this.lookupGPCReference(gpcRefNo);
+      // Look up GPC reference number in database (II.5.3 etc. can use a sibling).
+      let gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
       if (!gpcMapping) {
         rowErrors.push(
           `GPC reference number "${gpcRefNo}" not found in taxonomy`,
@@ -637,6 +653,16 @@ export default class ECRFImportService {
         ? row[methodologyHeader]?.toString().trim()
         : undefined;
 
+      const notationExplanationHeader = this.findHeader(headers, [
+        "description of method(s) used or explanation for using notation key(s)",
+        "explanation for using notation",
+        "notation key explanation",
+        "unavailable explanation",
+      ]);
+      const notationExplanation = notationExplanationHeader
+        ? row[notationExplanationHeader]?.toString().trim()
+        : undefined;
+
       // Get activity data source header (using detectedColumns index or findHeader)
       const activityDataSourceHeader =
         detectedColumns.activityDataSource !== undefined
@@ -668,12 +694,17 @@ export default class ECRFImportService {
       const emissionFactorSourceHeader =
         detectedColumns.emissionFactorSource !== undefined
           ? headers[detectedColumns.emissionFactorSource]
-          : this.findHeader(headers, [
-              "emission factor source",
-              "emission_factor_source",
-              "ef source",
-              "ef_source",
-            ]);
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - source",
+                "emission factor source",
+                "ef - source",
+                "ef source",
+                "ef_source",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
       const emissionFactorSource = emissionFactorSourceHeader
         ? row[emissionFactorSourceHeader]?.toString().trim()
         : undefined;
@@ -681,15 +712,41 @@ export default class ECRFImportService {
       const emissionFactorDescriptionHeader =
         detectedColumns.emissionFactorDescription !== undefined
           ? headers[detectedColumns.emissionFactorDescription]
-          : this.findHeader(headers, [
-              "emission factor description",
-              "emission_factor_description",
-              "ef description",
-              "ef_description",
-            ]);
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - description",
+                "emission factor description",
+                "ef - description",
+                "ef description",
+                "ef_description",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
       const emissionFactorDescription = emissionFactorDescriptionHeader
         ? row[emissionFactorDescriptionHeader]?.toString().trim()
         : undefined;
+
+      const emissionFactorYearHeader =
+        detectedColumns.emissionFactorYear !== undefined
+          ? headers[detectedColumns.emissionFactorYear]
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - year",
+                "emission factor year",
+                "ef - year",
+                "ef year",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
+      const efYear = emissionFactorYearHeader
+        ? parseNumericCell(row[emissionFactorYearHeader])
+        : null;
+      const emissionFactorYear =
+        typeof efYear === "number" && efYear >= 1900 && efYear <= 2100
+          ? efYear
+          : undefined;
 
       const emissionFactorUnitHeader =
         detectedColumns.emissionFactorUnit !== undefined
@@ -697,6 +754,7 @@ export default class ECRFImportService {
           : this.findHeader(headers, [
               "emission factor - unit",
               "emission factor unit",
+              "ef - unit",
               "ef unit",
               "ef_unit",
             ]);
@@ -710,19 +768,38 @@ export default class ECRFImportService {
         row,
         headers,
         detectedColumns.emissionFactorCO2,
-        ["emission factor - co2", "emission factor co2", "ef co2", "ef_co2"],
+        [
+          "emission factor - co2",
+          "emission factor co2",
+          "ef - co2",
+          "ef co2",
+          "ef_co2",
+        ],
       );
       const emissionFactorCH4 = this.extractEmissionFactorValue(
         row,
         headers,
         detectedColumns.emissionFactorCH4,
-        ["emission factor - ch4", "emission factor ch4", "ef ch4", "ef_ch4"],
+        [
+          "emission factor - ch4",
+          "emission factor ch4",
+          "ef - ch4",
+          "ef- ch4",
+          "ef ch4",
+          "ef_ch4",
+        ],
       );
       const emissionFactorN2O = this.extractEmissionFactorValue(
         row,
         headers,
         detectedColumns.emissionFactorN2O,
-        ["emission factor - n2o", "emission factor n2o", "ef n2o", "ef_n2o"],
+        [
+          "emission factor - n2o",
+          "emission factor n2o",
+          "ef - n2o",
+          "ef n2o",
+          "ef_n2o",
+        ],
       );
       const emissionFactorTotalCO2e = this.extractEmissionFactorValue(
         row,
@@ -731,6 +808,7 @@ export default class ECRFImportService {
         [
           "emission factor - total co2e",
           "emission factor total co2e",
+          "ef - total co2e",
           "ef total co2e",
           "ef_total co2e",
         ],
@@ -757,12 +835,28 @@ export default class ECRFImportService {
         );
       }
 
+      const statedScopeNumber = scopeFromLabel(statedScope);
+      let scopeId = gpcMapping.scopeId ?? "";
+      if (gpcMapping.usedSibling && statedScopeNumber != null) {
+        for (const [id, scopeNumber] of catalogueScopes) {
+          if (scopeNumber === statedScopeNumber) {
+            scopeId = id;
+            break;
+          }
+        }
+      }
+      const catalogueScope = gpcMapping.usedSibling
+        ? undefined
+        : catalogueScopes.has(gpcMapping.scopeId ?? "")
+          ? (catalogueScopes.get(gpcMapping.scopeId ?? "") ?? null)
+          : undefined;
+
       rows.push({
         gpcRefNo,
         sectorId: gpcMapping.sectorId,
         subsectorId: gpcMapping.subsectorId,
         subcategoryId: gpcMapping.subcategoryId,
-        scopeId: gpcMapping.scopeId ?? "",
+        scopeId,
         review: {
           sector: hasSectorColumn
             ? (row[headers[detectedColumns.sector!]]?.toString() ?? null)
@@ -771,13 +865,9 @@ export default class ECRFImportService {
             ? (row[headers[detectedColumns.subsector!]]?.toString() ?? null)
             : null,
           category: activityType ?? null,
-          scope: statedScope || null,
-          catalogueScope: catalogueScopes.has(gpcMapping.scopeId ?? "")
-            ? (catalogueScopes.get(gpcMapping.scopeId ?? "") ?? null)
-            : undefined,
-          finalCatalogueScope: catalogueScopes.has(gpcMapping.scopeId ?? "")
-            ? (catalogueScopes.get(gpcMapping.scopeId ?? "") ?? null)
-            : undefined,
+          scope: statedScope?.trim() || null,
+          catalogueScope,
+          finalCatalogueScope: catalogueScope,
           refSource: statedReference
             ? ("document" as const)
             : ("inferred" as const),
@@ -798,10 +888,13 @@ export default class ECRFImportService {
         activityAmount,
         activityUnit,
         methodology,
+        notationExplanation:
+          notationExplanation || (notationKey ? methodology : undefined),
         activityDataSource,
         activityDataQuality,
         emissionFactorSource,
         emissionFactorDescription,
+        emissionFactorYear,
         emissionFactorUnit,
         emissionFactorCO2,
         emissionFactorCH4,
@@ -846,30 +939,23 @@ export default class ECRFImportService {
   }
 
   /**
-   * Look up GPC reference number in database
-   * For sectors I-III: looks up SubCategory by referenceNumber
-   * Otherwise looks up SubSector by referenceNumber: sectors IV-V (no
-   * subcategories), and sectors I-III reported at subsector level
-   */
-  /**
    * A subsector reference with one stated scope (`I.3`, "Scope 1") is the
    * child with that scope (`I.3.1`), so two scopes of one subsector never
    * merge into one unscoped value. Only when exactly one child has that scope
    * and the totals count it (never I.4.4 or III.x.3); otherwise, for example a
    * scope text naming several scopes, the row stays at subsector level.
    */
-  public static async childForStatedScope(
+  public static async childForStatedScope<
+    M extends {
+      subsectorId: string;
+      subcategoryId: string | null;
+      scopeId: string | null;
+    },
+  >(
     gpcRefNo: string,
-    mapping: NonNullable<
-      Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>
-    >,
+    mapping: M,
     scopeLabel: string | null | undefined,
-  ): Promise<{
-    gpcRefNo: string;
-    mapping: NonNullable<
-      Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>
-    >;
-  }> {
+  ): Promise<{ gpcRefNo: string; mapping: M }> {
     const scope = scopeFromLabel(scopeLabel);
     if (
       scope == null ||
@@ -900,6 +986,12 @@ export default class ECRFImportService {
     };
   }
 
+  /**
+   * Look up GPC reference number in database
+   * For sectors I-III: looks up SubCategory by referenceNumber
+   * Otherwise looks up SubSector by referenceNumber: sectors IV-V (no
+   * subcategories), and sectors I-III reported at subsector level
+   */
   public static async lookupGPCReference(gpcRefNo: string): Promise<{
     sectorId: string;
     subsectorId: string;
@@ -982,6 +1074,34 @@ export default class ECRFImportService {
       subcategoryId: null,
       scopeId: subsector.scopeId ?? null,
     };
+  }
+
+  /**
+   * II.5.3 (off-road scope 3) is used in CIRIS BASIC packs as NE but is not
+   * always a catalogue subcategory. Reuse the sibling II.5.1 / II.5.2 IDs.
+   */
+  public static async lookupGPCReferenceOrSibling(gpcRefNo: string): Promise<{
+    sectorId: string;
+    subsectorId: string;
+    subcategoryId: string | null;
+    scopeId: string | null;
+    usedSibling?: boolean;
+  } | null> {
+    const direct = await this.lookupGPCReference(gpcRefNo);
+    if (direct) return direct;
+    const parts = gpcRefNo.split(".");
+    if (parts.length < 3) return null;
+    for (const suffix of ["1", "2", "3"]) {
+      if (parts[2] === suffix) continue;
+      const sibling = `${parts[0]}.${parts[1]}.${suffix}`;
+      const mapped = await this.lookupGPCReference(sibling);
+      if (mapped) {
+        // Keep the file's GPC ref on the row; do not attach a sibling subcategory
+        // or treat the sibling's scope as this reference's catalogue scope.
+        return { ...mapped, subcategoryId: null, usedSibling: true };
+      }
+    }
+    return null;
   }
 
   /**
@@ -1074,7 +1194,7 @@ export default class ECRFImportService {
         continue;
       }
 
-      let gpcMapping = await this.lookupGPCReference(gpcRefNo);
+      let gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
       if (!gpcMapping) {
         errors.push(
           `Row ${sourceRowNumber}: GPC reference "${gpcRefNo}" not in taxonomy`,
@@ -1135,12 +1255,16 @@ export default class ECRFImportService {
           finalScope: scopeById.has(resolvedScopeId)
             ? String(scopeById.get(resolvedScopeId))
             : null,
-          catalogueScope: scopeById.has(gpcMapping.scopeId ?? "")
-            ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
-            : undefined,
-          finalCatalogueScope: scopeById.has(gpcMapping.scopeId ?? "")
-            ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
-            : undefined,
+          catalogueScope: gpcMapping.usedSibling
+            ? undefined
+            : scopeById.has(gpcMapping.scopeId ?? "")
+              ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
+              : undefined,
+          finalCatalogueScope: gpcMapping.usedSibling
+            ? undefined
+            : scopeById.has(gpcMapping.scopeId ?? "")
+              ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
+              : undefined,
           refSource: row.refSource ?? null,
           directionEvidence: row.directionEvidence ?? null,
           directionEvidenceFound: row.directionEvidenceFound ?? null,
@@ -1181,12 +1305,23 @@ export default class ECRFImportService {
             activityType,
           });
         })(),
+        notationExplanation:
+          row.notationKey?.trim() && row.methodology?.trim()
+            ? row.methodology.trim()
+            : undefined,
         activityDataSource: row.activityDataSource?.trim() || undefined,
         activityDataQuality: row.activityDataQuality?.trim() || undefined,
         emissionFactorUnit: row.emissionFactorUnit?.trim() || undefined,
         emissionFactorSource: row.emissionFactorSource?.trim() || undefined,
         emissionFactorDescription:
           row.emissionFactorDescription?.trim() || undefined,
+        emissionFactorYear:
+          row.emissionFactorYear != null &&
+          Number.isFinite(row.emissionFactorYear) &&
+          row.emissionFactorYear >= 1900 &&
+          row.emissionFactorYear <= 2100
+            ? row.emissionFactorYear
+            : undefined,
         emissionFactorCO2: num(row.emissionFactorCO2),
         emissionFactorCH4: num(row.emissionFactorCH4),
         emissionFactorN2O: num(row.emissionFactorN2O),

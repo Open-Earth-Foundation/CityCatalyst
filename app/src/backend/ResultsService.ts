@@ -10,7 +10,10 @@ import { Inventory } from "@/models/Inventory";
 import { logger } from "@/services/logger";
 import { Op } from "sequelize";
 import { ActivityValue } from "@/models/ActivityValue";
-import { sqlOmitFromTotal } from "@/util/GHGI/reported-totals";
+import {
+  isUnsplitSubsectorRef,
+  sqlOmitFromTotal,
+} from "@/util/GHGI/reported-totals";
 
 function multiplyBigIntByFraction(
   stringValue: string,
@@ -558,7 +561,12 @@ export const getEmissionsBreakdownBatch = async (
         const unsplitReferences = [
           ...new Set(
             scopeValues
-              .filter((v) => !v.scope_name && v.gpc_reference_number)
+              // A sibling-mapped reference (II.5.3) has no scope either, but it is no subsector value.
+              .filter(
+                (v) =>
+                  !v.scope_name &&
+                  isUnsplitSubsectorRef(v.gpc_reference_number),
+              )
               .map((v) => v.gpc_reference_number!),
           ),
         ];

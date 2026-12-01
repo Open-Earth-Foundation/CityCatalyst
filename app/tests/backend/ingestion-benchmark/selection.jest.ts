@@ -144,10 +144,10 @@ describe("cases.json", () => {
     expect(
       heldOut.slice(5).map((c) => [c.city, c.country, c.year, c.fileName]),
     ).toEqual([
-      ["Aspen", "USA", 2023, "Aspen, USA 2023.pdf"],
-      ["Worcester", "USA", 2023, "Worcester, USA 2023.pdf"],
-      ["Montevideo", "Uruguay", 2021, "Montevideo, Uruguay 2021.pdf"],
-      ["Columbus", "USA", 2023, "Columbus, USA 2023.pdf"],
+      ["Aspen", "USA", 2023, "Aspen 2023.pdf"],
+      ["Worcester", "USA", 2023, "Worcester 2023.pdf"],
+      ["Montevideo", "Uruguay", 2021, "Montevideo 2021.pdf"],
+      ["Columbus", "USA", 2023, "Columbus 2023.pdf"],
     ]);
   });
 });

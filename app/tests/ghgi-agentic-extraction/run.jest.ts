@@ -146,7 +146,7 @@ describe("resolvePdfs", () => {
       message = (error as Error).message;
     }
     expect(message).toContain(
-      "PDF not found for C-034: Worcester, USA 2023.pdf",
+      "PDF not found for C-034: Worcester 2023.pdf",
     );
     const montevideo = cases.find((c) => c.id === "C-035") as HarnessCase;
     expect(message).toContain(

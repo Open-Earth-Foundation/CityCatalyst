@@ -91,4 +91,9 @@ Every field of the output is picked by name from an allow-list, never copied fro
 npx tsx scripts/ghgi-agentic-extraction/summary.ts --results <run folder>/results.json --ledger <out folder>/jobs.json [--json]
 ```
 
+Per-case totals within tolerance and 10x attempts come from the `verdicts` the benchmark stored in `results.json` (the redacted scores cannot reproduce them); a file without `verdicts` is refused (exit 2).
+
+- `Mean recall, row cases (failed attempts as 0)` is the figure comparable with the 19 Nov tuning-set result: the mean over cases with value rows, no eligibility filter. `Parent-refs variant recall (upper bound)` is the same mean over the row cases that have a variant figure.
+- `Benchmark headline recall (eligible cases only)` is the benchmark's own headline (cases it marks `eligible`), `n/a` when none is eligible.
+
 A missing file or bad arguments print one line and exit 2.

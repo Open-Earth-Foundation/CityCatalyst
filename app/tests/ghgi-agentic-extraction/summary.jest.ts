@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { KeyFile } from "@/backend/ingestion-benchmark/answer-keys";
+import {
+  blockSummaries,
+  caseVerdict,
+} from "@/backend/ingestion-benchmark/metrics";
+import { publishableSummary } from "@/backend/ingestion-benchmark/redact";
 import type {
   CaseResult,
   PipelineAttempt,
@@ -35,13 +41,13 @@ const score = (over: Partial<FileScore> = {}): FileScore => ({
   notationRecovered: 0,
   distractorsStored: [
     {
-      valueT: 777,
+      valueT: 70707,
       gpc: "I.9.9",
       what: "Invented distractor",
       failureMode: "x",
     },
   ],
-  unexpectedStored: [{ gpc: "II.9.9", scope: "1", valueT: 555 }],
+  unexpectedStored: [{ gpc: "II.9.9", scope: "1", valueT: 55515 }],
   missingRows: [
     { description: "Invented missing row", gpc: "I.1.1", value: 4242 },
   ],
@@ -91,7 +97,11 @@ const run = (n: number, over: Partial<RunEntry> = {}): RunEntry => ({
   ...over,
 });
 
-const caseResult = (id: string, runs: RunEntry[]): CaseResult => ({
+const caseResult = (
+  id: string,
+  runs: RunEntry[],
+  eligible = true,
+): CaseResult => ({
   id,
   file: "invented.pdf",
   kind: "city",
@@ -102,14 +112,24 @@ const caseResult = (id: string, runs: RunEntry[]): CaseResult => ({
   runs,
   stableTotal: true,
   block: "held-out",
-  eligible: true,
+  eligible,
   totalOnly: false,
 });
 
-const results = (cases: CaseResult[]): Partial<RunSummary> => ({
-  runsPerFile: 3,
-  results: cases,
-});
+// The file the benchmark writes: the full summary plus its verdicts and
+// blocks, every score redacted (no expected total survives).
+const results = (cases: CaseResult[]): Partial<RunSummary> => {
+  const summary = { runsPerFile: 3, results: cases };
+  const verdicts = cases.map((c) =>
+    caseVerdict(c, { keyValueRows: 10 } as KeyFile),
+  );
+  const blocks = blockSummaries(verdicts, {
+    validated: 0,
+    "held-out": cases.length,
+    dev: 0,
+  });
+  return publishableSummary({ ...summary, verdicts, blocks, gates: [] });
+};
 
 const ledger = (
   caseId: string,
@@ -152,7 +172,12 @@ const fixture = () =>
       caseResult("X-001", [
         run(1, {
           pipeline: pipeline({
-            lostRows: { "gpc-reference-unknown": 2, "Invented Row Label": 5 },
+            lostRows: {
+              "gpc-reference-unknown": 2,
+              notSkipped: 3,
+              unexplained: 1,
+              "Invented Row Label": 5,
+            },
           }),
         }),
         run(2, {
@@ -163,19 +188,35 @@ const fixture = () =>
           failureMode: "extraction_error",
           ok: false,
           score: null,
+          message: "LEAK-MESSAGE-91",
+          zeroRowsReason: "LEAK-ZEROREASON-92",
+          warnings: ["LEAK-WARNING-93"],
           pipeline: pipeline({ executionStatus: "failed", variantScore: null }),
         }),
       ]),
-      caseResult("X-002", [
-        run(1, {
-          score: score({
-            rowRecall: 1,
-            rowPrecision: 1,
-            totalWithinTolerance: false,
+      caseResult(
+        "X-002",
+        [
+          run(1, {
+            score: score({
+              rowRecall: 1,
+              rowPrecision: 1,
+              storedTotal: 1234560,
+              totalWithinTolerance: false,
+            }),
           }),
+          run(2, { score: score({ rowRecall: 1, rowPrecision: 1 }) }),
+          run(3, { score: score({ rowRecall: 1, rowPrecision: 1 }) }),
+        ],
+        false,
+      ),
+      caseResult("X-003", [
+        run(1, { score: score({ rowRecall: 0.5, rowPrecision: 0.5 }) }),
+        run(2, { score: score({ rowRecall: 0.5, rowPrecision: 0.5 }) }),
+        run(3, {
+          score: score({ rowRecall: 0.5, rowPrecision: 0.5 }),
+          pipeline: pipeline({ usage: {} }),
         }),
-        run(2, { score: score({ rowRecall: 1, rowPrecision: 1 }) }),
-        run(3, { score: score({ rowRecall: 1, rowPrecision: 1 }) }),
       ]),
     ]),
     [
@@ -185,22 +226,23 @@ const fixture = () =>
       ledger("X-002", 1, 60, 0.5),
       ledger("X-002", 2, 60, 0.5),
       ledger("X-002", 3, 60, 0.5),
+      ledger("X-003", 1, 30, 0.25),
+      ledger("X-003", 2, 30, 0.25),
+      ledger("X-003", 3, 30, 0.25),
     ],
   );
+
+const X1 = (0.8 + 0.6 + 0) / 3;
 
 describe("summarize", () => {
   it("counts a failed attempt as 0 recall and averages precision over scored attempts", () => {
     const { resultsPath, ledgerPath } = fixture();
     const summary = summarize(resultsPath, ledgerPath, ["X-002"]);
     const x1 = summary.cases.find((c) => c.caseId === "X-001")!;
-    expect(x1.meanRecall).toBeCloseTo((0.8 + 0.6 + 0) / 3);
+    expect(x1.meanRecall).toBeCloseTo(X1);
     expect(x1.meanPrecision).toBeCloseTo((0.9 + 0.7) / 2);
     expect(x1.attempts[2].failureMode).toBe("extraction_error");
     expect(x1.attempts[0].failureMode).toBe("scored");
-    expect(x1.totalWithinToleranceAll).toBe(false);
-    expect(x1.attempts[0].lostByIssueCode).toEqual({
-      "gpc-reference-unknown": 2,
-    });
     expect(x1.attempts[0].missingRowCount).toBe(1);
     expect(x1.variantRecall).toBeCloseTo((0.9 + 0.7 + 0) / 3);
     expect(x1.recallMin).toBeCloseTo(0);
@@ -208,6 +250,30 @@ describe("summarize", () => {
     expect(summary.failedAttempts).toEqual([
       { caseId: "X-001", attempt: 3, failureMode: "extraction_error" },
     ]);
+  });
+
+  it("reads totals within tolerance and 10x attempts from the stored verdicts of the redacted file", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    expect(readFileSync(resultsPath, "utf8")).not.toContain("expectedTotal");
+    const summary = summarize(resultsPath, ledgerPath, ["X-002"]);
+    const byId = Object.fromEntries(summary.cases.map((c) => [c.caseId, c]));
+    expect(byId["X-003"].totalWithinToleranceAll).toBe(true);
+    expect(byId["X-001"].totalWithinToleranceAll).toBe(false);
+    expect(byId["X-002"].tenXAttempts).toBe(1);
+    expect(byId["X-001"].tenXAttempts).toBe(0);
+    expect(summary.overall.casesWithinTolerance).toBe(1);
+    expect(summary.overall.casesWithTotal).toBe(3);
+    expect(summary.overall.tenXAttempts).toBe(1);
+  });
+
+  it("refuses a results.json without verdicts", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const old = JSON.parse(readFileSync(resultsPath, "utf8"));
+    delete old.verdicts;
+    writeFileSync(resultsPath, JSON.stringify(old));
+    expect(() => summarize(resultsPath, ledgerPath)).toThrow(
+      "results.json has no verdicts",
+    );
   });
 
   it("takes wall time and cost from the ledger and tokens from the results", () => {
@@ -218,25 +284,81 @@ describe("summarize", () => {
     expect(x1.attempts[2].wallSeconds).toBeNull();
     expect(x1.attempts[0].costUsd).toBe(1.5);
     expect(x1.meanCostUsd).toBeCloseTo(1.25);
-    expect(summary.costUsd).toBeCloseTo(4);
-    expect(summary.tokens).toEqual({ input: 6000, cached: 3600, output: 300 });
+    expect(summary.costUsd).toBeCloseTo(4.75);
+    expect(summary.tokens).toEqual({ input: 8000, cached: 4800, output: 400 });
+    expect(summary.tokenAttempts).toEqual({ withUsage: 8, total: 9 });
+  });
+
+  it("shows absent token usage as n/a", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const old = JSON.parse(readFileSync(resultsPath, "utf8"));
+    for (const r of old.results) for (const x of r.runs) x.pipeline.usage = {};
+    writeFileSync(resultsPath, JSON.stringify(old));
+    const summary = summarize(resultsPath, ledgerPath);
+    expect(summary.tokens).toEqual({ input: null, cached: null, output: null });
+    expect(renderMarkdown(summary)).toContain("input n/a");
   });
 
   it("takes the overall measures as a macro mean and splits the apart group", () => {
     const { resultsPath, ledgerPath } = fixture();
     const summary = summarize(resultsPath, ledgerPath, ["X-002"]);
-    const x1 = (0.8 + 0.6 + 0) / 3;
-    expect(summary.overall.cases).toBe(2);
-    expect(summary.overall.meanRecall).toBeCloseTo((x1 + 1) / 2);
+    expect(summary.overall.cases).toBe(3);
+    expect(summary.overall.rowCases).toBe(3);
+    expect(summary.overall.meanRecall).toBeCloseTo((X1 + 1 + 0.5) / 3);
+    // Headline: eligible cases only (X-001 and X-003).
+    expect(summary.overall.headlineRecall).toBeCloseTo((X1 + 0.5) / 2);
+    expect(summary.overall.eligibleCases).toBe(2);
     expect(summary.apart.apart.cases).toBe(1);
     expect(summary.apart.apart.meanRecall).toBeCloseTo(1);
-    expect(summary.apart.rest.cases).toBe(1);
-    expect(summary.apart.rest.meanRecall).toBeCloseTo(x1);
+    expect(summary.apart.apart.headlineRecall).toBeNull();
+    expect(summary.apart.apart.eligibleCases).toBe(0);
+    expect(summary.apart.rest.cases).toBe(2);
+    expect(summary.apart.rest.meanRecall).toBeCloseTo((X1 + 0.5) / 2);
   });
 
-  it("carries no key or row content, even when the input has it", () => {
+  it("averages the variant over row cases that have one, a null variant row recall as 0", () => {
     const { resultsPath, ledgerPath } = fixture();
-    const json = JSON.stringify(summarize(resultsPath, ledgerPath, ["X-002"]));
+    const old = JSON.parse(readFileSync(resultsPath, "utf8"));
+    // X-003: variant score present with null row recall counts 0.
+    for (const x of old.results[2].runs)
+      x.pipeline.variantScore.rowRecall = null;
+    // X-002: a scored attempt without a variant score leaves the case out.
+    delete old.results[1].runs[0].pipeline.variantScore;
+    writeFileSync(resultsPath, JSON.stringify(old));
+    const summary = summarize(resultsPath, ledgerPath, ["X-002"]);
+    expect(summary.overall.variantCases).toBe(2);
+    expect(summary.overall.meanVariantRecall).toBeCloseTo(
+      ((0.9 + 0.7 + 0) / 3 + 0) / 2,
+    );
+  });
+
+  it("keeps issue codes and the notSkipped and unexplained counters, drops other keys", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const summary = summarize(resultsPath, ledgerPath);
+    expect(summary.lostByIssueCode).toEqual({
+      "gpc-reference-unknown": 2,
+      notSkipped: 3,
+      unexplained: 1,
+    });
+    const md = renderMarkdown(summary);
+    expect(md).toContain("`notSkipped`");
+    expect(md).toContain("`unexplained`");
+  });
+
+  it("maps an unknown failure mode to unknown", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const old = JSON.parse(readFileSync(resultsPath, "utf8"));
+    old.results[0].runs[2].failureMode = "Invented Mode Text";
+    writeFileSync(resultsPath, JSON.stringify(old));
+    const summary = summarize(resultsPath, ledgerPath);
+    expect(summary.failedAttempts[0].failureMode).toBe("unknown");
+  });
+
+  it("carries no key, row or free-text content, even when the input has it", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const summary = summarize(resultsPath, ledgerPath, ["X-002"]);
+    const json = JSON.stringify(summary);
+    const md = renderMarkdown(summary);
     for (const key of [
       "source_label",
       "description",
@@ -245,6 +367,7 @@ describe("summarize", () => {
       "totalDiffPct",
       "distractorsStored",
       "unexpectedStored",
+      "attemptTotalFactors",
     ]) {
       expect(json).not.toContain(key);
     }
@@ -258,26 +381,37 @@ describe("summarize", () => {
       "31337",
       "123456",
       "4242",
-      "777",
-      "555",
+      "70707",
+      "55515",
       "I.1.1",
       "Row Label",
+      "LEAK-MESSAGE-91",
+      "LEAK-ZEROREASON-92",
+      "LEAK-WARNING-93",
     ]) {
       expect(json).not.toContain(content);
+      expect(md).not.toContain(content);
     }
   });
 });
 
 describe("renderMarkdown", () => {
-  it("renders the tables from the summary alone", () => {
+  it("renders the labelled figures and the rule from the summary alone", () => {
     const { resultsPath, ledgerPath } = fixture();
     const md = renderMarkdown(summarize(resultsPath, ledgerPath, ["X-002"]));
     expect(md).toContain("X-001");
     expect(md).toContain("extraction_error");
     expect(md).toContain("gpc-reference-unknown");
     expect(md).toContain("Value accuracy");
-    expect(md).toContain("47%");
-    expect(md).toContain("US$ 4.00");
-    expect(md).not.toContain("Invented");
+    expect(md).toContain("Mean recall, row cases (failed attempts as 0)");
+    expect(md).toContain("Benchmark headline recall (eligible cases only)");
+    expect(md).toContain("Parent-refs variant recall (upper bound)");
+    expect(md).toContain("66% (n = 3)");
+    expect(md).toContain("n/a (0 eligible cases)");
+    expect(md).toContain("1 of 3");
+    expect(md).toContain("2 of 2 cases");
+    expect(md).toContain("8 of 9 attempts had usage");
+    expect(md).toContain("US$ 4.75");
+    expect(md).toContain("macro mean over row cases");
   });
 });

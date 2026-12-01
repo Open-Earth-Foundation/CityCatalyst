@@ -20,6 +20,7 @@ import {
 } from "../../scripts/ghgi-agentic-extraction/inputs";
 import {
   clientArgs,
+  dryRunMayWrite,
   envelopeOutcome,
   fillUnknownPages,
   estimate,
@@ -39,9 +40,11 @@ import {
   selectCases,
   settleAttempt,
   startLedger,
+  startRun,
   submitOutcome,
   takeLock,
   writeManifest,
+  type Args,
   type LedgerEntry,
 } from "../../scripts/ghgi-agentic-extraction/run";
 
@@ -862,5 +865,112 @@ describe("unknown page counts", () => {
     const bad = path.join(dir, "unreadable.pdf");
     writeFileSync(bad, "%PDF-1.7 not a real body %%EOF");
     expect(await pageCount(bad)).toBeNull();
+  });
+});
+
+describe("start order", () => {
+  it("a dry run writes only into a folder no run has started in", () => {
+    expect(dryRunMayWrite(false)).toBe(true);
+    expect(dryRunMayWrite(true)).toBe(false);
+  });
+
+  /** A started run folder with synthetic content. */
+  function startedFolder() {
+    const out = tmp();
+    mkdirSync(path.join(out, "inputs"));
+    const ledger = startLedger(null, ["C-027"], 2);
+    Object.assign(ledger[0], { status: "completed", jobId: "a", costUsd: 1 });
+    writeFileSync(
+      path.join(out, "jobs.json"),
+      JSON.stringify({ entries: ledger }),
+    );
+    writeFileSync(
+      path.join(out, "run.json"),
+      JSON.stringify({
+        harnessCommit: "c0",
+        sha256: { "inputs/schema.json": "h1" },
+      }),
+    );
+    writeFileSync(path.join(out, "inputs/schema.json"), "old schema");
+    const files = ["jobs.json", "run.json", "inputs/schema.json"];
+    const snapshot = () =>
+      files.map((f) => readFileSync(path.join(out, f)).toString("hex"));
+    return { out, snapshot };
+  }
+
+  function start(
+    out: string,
+    hash: string,
+    api: (route: string) => Promise<Response>,
+  ) {
+    const args: Args = {
+      finalTest: true,
+      cases: ["C-027"],
+      attempts: 2,
+      mircoDir: "unused",
+      out,
+      capUsd: 25,
+      dryRun: false,
+    };
+    return startRun({
+      args,
+      ids: ["C-027"],
+      cases: [],
+      pdfs: {},
+      inputs: { "inputs/schema.json": "new schema" },
+      hashes: { "inputs/schema.json": hash },
+      pages: {},
+      harnessCommit: "c1",
+      api,
+      python: () => "unused",
+      authorized: false,
+    });
+  }
+  const noApi = async (): Promise<Response> => {
+    throw new Error("the service must not be called");
+  };
+
+  it("a start refused by a live lock reads and writes nothing", async () => {
+    const { out, snapshot } = startedFolder();
+    writeFileSync(
+      path.join(out, "jobs.lock"),
+      JSON.stringify({ pid: process.pid, startedAt: "t0" }),
+    );
+    const before = snapshot();
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await start(out, "h1", noApi)).toBe(2);
+    spy.mockRestore();
+    expect(snapshot()).toEqual(before);
+    expect(existsSync(path.join(out, "jobs.lock"))).toBe(true);
+  });
+
+  it("a start refused by the input guard writes nothing and releases the lock", async () => {
+    const { out, snapshot } = startedFolder();
+    const before = snapshot();
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await start(out, "changed", noApi)).toBe(2);
+    spy.mockRestore();
+    expect(snapshot()).toEqual(before);
+    expect(existsSync(path.join(out, "jobs.lock"))).toBe(false);
+  });
+
+  it("a start refused by the config check leaves jobs.json and run.json as they were", async () => {
+    const { out, snapshot } = startedFolder();
+    const before = snapshot();
+    const api = async () =>
+      new Response(
+        JSON.stringify({
+          ready: true,
+          model: "other",
+          reasoning_effort: "medium",
+        }),
+      );
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await start(out, "h1", api)).toBe(2);
+    spy.mockRestore();
+    const after = snapshot();
+    expect(after[0]).toBe(before[0]); // jobs.json
+    expect(after[1]).toBe(before[1]); // run.json: no resuming commit yet
+    expect(existsSync(path.join(out, "jobs.lock"))).toBe(false);
   });
 });

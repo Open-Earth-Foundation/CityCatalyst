@@ -656,7 +656,7 @@ function runClient(input: {
   });
 }
 
-type Args = {
+export type Args = {
   finalTest: boolean;
   cases: string[] | null;
   attempts: number;
@@ -753,12 +753,61 @@ const tag = (e: LedgerEntry) => `${e.caseId} attempt ${e.attempt}`;
 const now = () => new Date().toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A dry run writes `inputs/` and `run.json` only into a folder no run has started in. */
+export function dryRunMayWrite(jobsJsonExists: boolean): boolean {
+  return !jobsJsonExists;
+}
+
+function freshRunRecord(input: {
+  args: Args;
+  ids: string[];
+  cases: HarnessCase[];
+  pages: Record<string, number | null>;
+  hashes: Record<string, string>;
+  harnessCommit: string;
+}): Record<string, unknown> {
+  const { args, ids, cases, pages, hashes, harnessCommit } = input;
+  return {
+    study: STUDY,
+    cases: ids,
+    attempts: args.attempts,
+    capUsd: args.capUsd,
+    settings: {
+      model: MODEL,
+      reasoningEffort: EFFORT,
+      mistralOcr: false,
+      autoRepair: true,
+      maxRepairs: MAX_REPAIRS,
+      timeoutS: CLIENT_TIMEOUT_S,
+      baseUrl: BASE_URL,
+      parallel: PARALLEL,
+    },
+    mircoCommit: git(["-C", args.mircoDir, "rev-parse", "HEAD"]),
+    harnessCommit,
+    pdfFiles: Object.fromEntries(cases.map((c) => [c.id, c.fileName])),
+    pages,
+    sha256: hashes,
+  };
+}
+
+const writeJson = (file: string, value: unknown) =>
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+
+function writeInputs(out: string, inputs: Record<string, string>) {
+  for (const dir of ["inputs", "results", "logs"])
+    mkdirSync(path.join(out, dir), { recursive: true });
+  for (const [file, text] of Object.entries(inputs))
+    writeFileSync(path.join(out, file), text);
+}
+
 async function main(): Promise<number> {
-  // Setup: anything wrong here stops before any network call (exit 2).
+  // Setup: checks and reads only, nothing written to --out (exit 2 on error).
   let args: Args;
+  let ids: string[];
   let cases: HarnessCase[];
   let pdfs: Record<string, string>;
-  let ledger: LedgerEntry[] | null;
+  let inputs: Record<string, string>;
+  let hashes: Record<string, string>;
   const pages: Record<string, number | null> = {};
   // pythonw on Windows: a detached python.exe gets its own visible console
   // window (windowsHide does not hide it); pythonw has none.
@@ -768,7 +817,7 @@ async function main(): Promise<number> {
       : path.join(mirco, ".venv", "bin", "python");
   try {
     args = parseArgs(process.argv.slice(2));
-    const ids = selectCases(args.cases, args.finalTest);
+    ids = selectCases(args.cases, args.finalTest);
     cases = loadCases(path.join(APP_DIR, "benchmarks/pdf/cases.json"), ids);
     const config = JSON.parse(
       readFileSync(
@@ -788,49 +837,15 @@ async function main(): Promise<number> {
       path.join(args.mircoDir, "benchmarks/schemas/ghgi.schema.json"),
     ])
       if (!existsSync(file)) throw new Error(`Not found: ${file}`);
-    const jobsFile = path.join(args.out, "jobs.json");
-    ledger = startLedger(
-      existsSync(jobsFile)
-        ? (
-            JSON.parse(readFileSync(jobsFile, "utf8")) as {
-              entries: LedgerEntry[];
-            }
-          ).entries
-        : null,
-      ids,
-      args.attempts,
-    );
-    const outDir = args.out;
-    const recovered = recoverUncertain(ledger, (entry) => {
-      const log = path.join(outDir, logFile(entry));
-      return existsSync(log) ? readFileSync(log, "utf8") : null;
-    });
-    for (const e of recovered.resumed)
-      console.log(`${tag(e)}: job ${e.jobId} found in its client log`);
-    for (const e of recovered.rejected)
-      console.log(
-        `${tag(e)}: rejected by the service (${e.reason?.slice("rejected_".length)}) per its client log; recorded as failed`,
-      );
-    for (const e of recovered.requeued)
-      console.log(
-        `${tag(e)}: the service refused its submit (no job) per its client log; pending again`,
-      );
-
-    // Inputs and run.json.
-    const inputsDir = path.join(args.out, "inputs");
-    mkdirSync(inputsDir, { recursive: true });
-    mkdirSync(path.join(args.out, "results"), { recursive: true });
-    mkdirSync(path.join(args.out, "logs"), { recursive: true });
-    const schemaText = readFileSync(
-      path.join(args.mircoDir, "benchmarks/schemas/ghgi.schema.json"),
-      "utf8",
-    );
     const basePrompt = readFileSync(
       path.join(args.mircoDir, "benchmarks/prompts/ghgi.md"),
       "utf8",
     );
-    const inputs: Record<string, string> = {
-      "inputs/schema.json": schemaText,
+    inputs = {
+      "inputs/schema.json": readFileSync(
+        path.join(args.mircoDir, "benchmarks/schemas/ghgi.schema.json"),
+        "utf8",
+      ),
       ...Object.fromEntries(
         cases.map((c) => [
           `inputs/user-prompt-${c.id}.md`,
@@ -838,7 +853,7 @@ async function main(): Promise<number> {
         ]),
       ),
     };
-    const hashes: Record<string, string> = {
+    hashes = {
       ...Object.fromEntries(
         Object.entries(inputs).map(([file, text]) => [
           file,
@@ -850,70 +865,14 @@ async function main(): Promise<number> {
       ),
     };
     for (const c of cases) pages[c.id] = await pageCount(pdfs[c.id]);
-    // Attempts already submitted must not be mixed with other inputs.
-    const runFile = path.join(args.out, "run.json");
-    const harnessCommit = git(["-C", APP_DIR, "rev-parse", "HEAD"]);
-    let previousRun: Record<string, unknown> | null = null;
-    if (ledger.some((e) => e.status !== "pending") && existsSync(runFile)) {
-      previousRun = JSON.parse(readFileSync(runFile, "utf8")) as Record<
-        string,
-        unknown
-      >;
-      const previous = previousRun.sha256 as Record<string, string> | undefined;
-      const changed = Object.keys(hashes).filter(
-        (k) => previous?.[k] !== hashes[k],
-      );
-      if (changed.length)
-        throw new Error(
-          `inputs changed since attempts were submitted (${changed.join(", ")}); use a new --out`,
-        );
-    }
-    for (const [file, text] of Object.entries(inputs))
-      writeFileSync(path.join(args.out, file), text);
-    // A resume keeps the first start's record and adds its own commit.
-    const resumedRun = previousRun && {
-      ...previousRun,
-      harnessCommits: [
-        ...((previousRun.harnessCommits as string[] | undefined) ?? [
-          previousRun.harnessCommit as string,
-        ]),
-        harnessCommit,
-      ],
-    };
-    writeFileSync(
-      runFile,
-      `${JSON.stringify(
-        resumedRun ?? {
-          study: STUDY,
-          cases: ids,
-          attempts: args.attempts,
-          capUsd: args.capUsd,
-          settings: {
-            model: MODEL,
-            reasoningEffort: EFFORT,
-            mistralOcr: false,
-            autoRepair: true,
-            maxRepairs: MAX_REPAIRS,
-            timeoutS: CLIENT_TIMEOUT_S,
-            baseUrl: BASE_URL,
-            parallel: PARALLEL,
-          },
-          mircoCommit: git(["-C", args.mircoDir, "rev-parse", "HEAD"]),
-          harnessCommit,
-          pdfFiles: Object.fromEntries(cases.map((c) => [c.id, c.fileName])),
-          pages,
-          sha256: hashes,
-        },
-        null,
-        2,
-      )}\n`,
-    );
   } catch (err) {
     console.error(message(err));
     return 2;
   }
+  const harnessCommit = git(["-C", APP_DIR, "rev-parse", "HEAD"]);
 
   if (args.dryRun) {
+    // No lock: a dry run never writes into a folder a run has started in.
     for (const c of cases)
       console.log(pagesLine(c.id, args.attempts, pages[c.id]));
     const filled = fillUnknownPages(cases.map((c) => pages[c.id]));
@@ -925,10 +884,16 @@ async function main(): Promise<number> {
     console.log(
       `${cases.length * args.attempts} attempts; estimate ${e.inputTokens} input tokens (${CACHED_INPUT_SHARE * 100}% cached), ${e.outputTokens} output tokens, ${usd(e.costUsd)}; cap ${usd(args.capUsd)}`,
     );
+    if (dryRunMayWrite(existsSync(path.join(args.out, "jobs.json")))) {
+      writeInputs(args.out, inputs);
+      writeJson(
+        path.join(args.out, "run.json"),
+        freshRunRecord({ args, ids, cases, pages, hashes, harnessCommit }),
+      );
+    } else console.log("existing run folder left untouched");
     return 0;
   }
 
-  // Service check: stops before any paid call.
   const headers: Record<string, string> = process.env.EXTRACTION_API_KEY
     ? { Authorization: `Bearer ${process.env.EXTRACTION_API_KEY}` }
     : {};
@@ -938,32 +903,46 @@ async function main(): Promise<number> {
       throw new Error(`${method} ${route}: HTTP ${response.status}`);
     return response;
   };
-  try {
-    const config = (await (await api("/v1/config")).json()) as {
-      ready?: boolean;
-      authentication_required?: boolean;
-      model?: string;
-      reasoning_effort?: string;
-    };
-    const problems = [
-      !config.ready && "OPENAI_API_KEY is not set",
-      config.authentication_required &&
-        !headers.Authorization &&
-        "the service needs EXTRACTION_API_KEY",
-      config.model !== MODEL && `model is ${config.model}, expected ${MODEL}`,
-      config.reasoning_effort !== EFFORT &&
-        `effort is ${config.reasoning_effort}, expected ${EFFORT}`,
-    ].filter(Boolean);
-    if (problems.length) throw new Error(`Service: ${problems.join("; ")}`);
-  } catch (err) {
-    console.error(
-      `${message(err)} (is the pdf-extraction service running at ${BASE_URL}? see README)`,
-    );
-    return 2;
-  }
+  return startRun({
+    args,
+    ids,
+    cases,
+    pdfs,
+    inputs,
+    hashes,
+    pages,
+    harnessCommit,
+    api,
+    python,
+    authorized: Boolean(headers.Authorization),
+  });
+}
 
+/**
+ * A paid start, in this order: take the lock; read the ledger and recover
+ * uncertain entries; refuse changed inputs; write `inputs/`; check the
+ * service; write `run.json`; run. Nothing in `--out` is read or written before
+ * the lock (a second start could otherwise overwrite the ledger with a stale
+ * copy), and a refused start writes neither `jobs.json` nor `run.json`.
+ */
+export async function startRun(input: {
+  args: Args;
+  ids: string[];
+  cases: HarnessCase[];
+  pdfs: Record<string, string>;
+  inputs: Record<string, string>;
+  hashes: Record<string, string>;
+  pages: Record<string, number | null>;
+  harnessCommit: string;
+  api: (route: string, method?: string) => Promise<Response>;
+  python: (mirco: string) => string;
+  authorized: boolean;
+}): Promise<number> {
+  const { args, ids, cases, inputs, hashes, harnessCommit, api } = input;
+  const out = args.out;
+  mkdirSync(out, { recursive: true });
   // Two runners on one ledger could submit the same pending attempt twice.
-  const lock = path.join(args.out, "jobs.lock");
+  const lock = path.join(out, "jobs.lock");
   const refused = takeLock(lock);
   if (refused) {
     console.error(refused);
@@ -971,16 +950,124 @@ async function main(): Promise<number> {
   }
   // Ctrl+C: the detached clients keep polling their jobs; the ledger is saved
   // after every change, so the next start resumes them by job ID.
-  process.once("SIGINT", () => {
+  const onInterrupt = () => {
     console.error(
       "Interrupted. Jobs already submitted keep running on the service; start again with the same --out to resume them by job ID.",
     );
     rmSync(lock, { force: true });
     process.exit(130);
-  });
+  };
+  process.once("SIGINT", onInterrupt);
   try {
-    return await runLedger({ args, cases, pdfs, ledger, api, python });
+    let ledger: LedgerEntry[];
+    const runFile = path.join(out, "run.json");
+    let previousRun: Record<string, unknown> | null = null;
+    try {
+      const jobsFile = path.join(out, "jobs.json");
+      ledger = startLedger(
+        existsSync(jobsFile)
+          ? (
+              JSON.parse(readFileSync(jobsFile, "utf8")) as {
+                entries: LedgerEntry[];
+              }
+            ).entries
+          : null,
+        ids,
+        args.attempts,
+      );
+      const recovered = recoverUncertain(ledger, (entry) => {
+        const log = path.join(out, logFile(entry));
+        return existsSync(log) ? readFileSync(log, "utf8") : null;
+      });
+      for (const e of recovered.resumed)
+        console.log(`${tag(e)}: job ${e.jobId} found in its client log`);
+      for (const e of recovered.rejected)
+        console.log(
+          `${tag(e)}: rejected by the service (${e.reason?.slice("rejected_".length)}) per its client log; recorded as failed`,
+        );
+      for (const e of recovered.requeued)
+        console.log(
+          `${tag(e)}: the service refused its submit (no job) per its client log; pending again`,
+        );
+      // Attempts already submitted must not be mixed with other inputs.
+      if (ledger.some((e) => e.status !== "pending") && existsSync(runFile)) {
+        previousRun = JSON.parse(readFileSync(runFile, "utf8")) as Record<
+          string,
+          unknown
+        >;
+        const previous = previousRun.sha256 as
+          Record<string, string> | undefined;
+        const changed = Object.keys(hashes).filter(
+          (k) => previous?.[k] !== hashes[k],
+        );
+        if (changed.length)
+          throw new Error(
+            `inputs changed since attempts were submitted (${changed.join(", ")}); use a new --out`,
+          );
+      }
+    } catch (err) {
+      console.error(message(err));
+      return 2;
+    }
+    writeInputs(out, inputs);
+
+    // Service check: stops before any paid call.
+    try {
+      const config = (await (await api("/v1/config")).json()) as {
+        ready?: boolean;
+        authentication_required?: boolean;
+        model?: string;
+        reasoning_effort?: string;
+      };
+      const problems = [
+        !config.ready && "OPENAI_API_KEY is not set",
+        config.authentication_required &&
+          !input.authorized &&
+          "the service needs EXTRACTION_API_KEY",
+        config.model !== MODEL && `model is ${config.model}, expected ${MODEL}`,
+        config.reasoning_effort !== EFFORT &&
+          `effort is ${config.reasoning_effort}, expected ${EFFORT}`,
+      ].filter(Boolean);
+      if (problems.length) throw new Error(`Service: ${problems.join("; ")}`);
+    } catch (err) {
+      console.error(
+        `${message(err)} (is the pdf-extraction service running at ${BASE_URL}? see README)`,
+      );
+      return 2;
+    }
+
+    // A resume keeps the first start's record and adds its own commit.
+    writeJson(
+      runFile,
+      previousRun
+        ? {
+            ...previousRun,
+            harnessCommits: [
+              ...((previousRun.harnessCommits as string[] | undefined) ?? [
+                previousRun.harnessCommit as string,
+              ]),
+              harnessCommit,
+            ],
+          }
+        : freshRunRecord({
+            args,
+            ids,
+            cases,
+            pages: input.pages,
+            hashes,
+            harnessCommit,
+          }),
+    );
+    return await runLedger({
+      args,
+      cases,
+      pdfs: input.pdfs,
+      ledger,
+      api,
+      python: input.python,
+    });
   } finally {
+    process.removeListener("SIGINT", onInterrupt);
     rmSync(lock, { force: true });
   }
 }

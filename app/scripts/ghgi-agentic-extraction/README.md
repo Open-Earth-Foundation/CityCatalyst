@@ -8,6 +8,7 @@ Every attempt is a paid OpenAI job. The runner never submits a job twice: see [L
 
 - `inputs.ts`: the per-case user prompt: the pipeline's `benchmarks/prompts/ghgi.md` plus a `case_context` line with city, year and a neutral guidance text (no answer-key information), the same as Mirco's catalogue.
 - `run.ts`: the runner: case selection, inputs, ledger, client runs and the rows folder.
+- `summary.ts`: per-case and overall scores of a scored held-out run, with no key or row content (see below).
 
 ## Held-out rule
 
@@ -44,12 +45,15 @@ Settings, fixed: model `gpt-6.1-sol`, reasoning `medium`, Mistral OCR off, `--au
 
 Order of work:
 
-1. Selects the cases (a repeated id is refused: `duplicate case id: <id>`) and finds each PDF; one error lists every missing PDF (exit 2, no network call).
-2. Writes `inputs/schema.json` (the pipeline's `ghgi.schema.json`), `inputs/user-prompt-<id>.md` and `run.json` (settings, Mirco and harness commits, SHA-256 of each input and PDF). A start that resumes submitted attempts keeps the first start's `run.json` (hashes, pages, `harnessCommit`) and appends its own commit to `harnessCommits`.
-3. `--dry-run` stops here: it prints the page count of each PDF and an estimate (per attempt 889,389 + 30,460 × pages input tokens, 94% cached, and 16,457 output tokens, at the `prices.json` price of `gpt-6.1-sol`). A PDF that pdf-lib cannot read (for example an encrypted one) has `pages: null` in `run.json` and is marked `pages unknown` in the dry run. Its estimate uses the mean page count of the other cases (40 when none is known). The PDF is still hashed and submitted as it is.
-4. Checks `GET /v1/config`: key set, model `gpt-6.1-sol`, reasoning `medium` (exit 2 otherwise).
-5. Runs the attempts. Each client runs detached (on Windows as `pythonw.exe`, so no console window opens) and writes its log to `logs/<id>-attempt-<n>.log` and its envelope beside it (`.result.json`). The runner copies the envelope to `results/<id>-attempt-<n>.json`, then deletes the job on the service (`DELETE /v1/extractions/<id>`).
-6. Writes `manifest.json` for every saved envelope, failed ones included (the scorer counts a failed attempt as 0). A rejected submit has no envelope and no manifest entry; it is also scored as a failed attempt (0).
+1. Selects the cases (a repeated id is refused: `duplicate case id: <id>`), finds each PDF (one error lists every missing PDF), reads the pipeline's schema and prompt, builds the inputs, and hashes the inputs and PDFs. Nothing in `--out` is read or written yet (exit 2 on any error, no network call).
+2. `--dry-run` stops here, without the lock: it prints the page count of each PDF and an estimate (per attempt 889,389 + 30,460 × pages input tokens, 94% cached, and 16,457 output tokens, at the `prices.json` price of `gpt-6.1-sol`). In a fresh folder it then writes `inputs/` and `run.json`. In a folder that has a `jobs.json` (a started run) it writes nothing and prints `existing run folder left untouched`. A PDF that pdf-lib cannot read (for example an encrypted one) has `pages: null` in `run.json` and is marked `pages unknown` in the dry run. Its estimate uses the mean page count of the other cases (40 when none is known). The PDF is still hashed and submitted as it is.
+3. Takes `jobs.lock` (exit 2 if another run holds it). Everything below runs under the lock, which is released at the end or on any refusal.
+4. Reads `jobs.json` (a new ledger, or the saved one for the same cases and attempts) and re-reads the client log of each uncertain entry (Recovery below). Refuses inputs or PDFs that changed after an attempt was submitted (exit 2; nothing written).
+5. Writes `inputs/schema.json` (the pipeline's `ghgi.schema.json`) and `inputs/user-prompt-<id>.md`.
+6. Checks `GET /v1/config`: key set, model `gpt-6.1-sol`, reasoning `medium` (exit 2 otherwise; `jobs.json` and `run.json` are left as they were).
+7. Writes `run.json` (settings, Mirco and harness commits, pages, SHA-256 of each input and PDF). A start that resumes submitted attempts keeps the first start's `run.json` (hashes, pages, `harnessCommit`) and appends its own commit to `harnessCommits`.
+8. Runs the attempts. Each client runs detached (on Windows as `pythonw.exe`, so no console window opens) and writes its log to `logs/<id>-attempt-<n>.log` and its envelope beside it (`.result.json`). The runner copies the envelope to `results/<id>-attempt-<n>.json`, then deletes the job on the service (`DELETE /v1/extractions/<id>`).
+9. Writes `manifest.json` for every saved envelope, failed ones included (the scorer counts a failed attempt as 0). A rejected submit has no envelope and no manifest entry; it is also scored as a failed attempt (0).
 
 The runner prints only case ids, attempt numbers, job IDs, states, token counts, cost and times. From an envelope it reads only `execution_status`, `usage`, `cost_usd` and `version`. The pipeline's envelopes carry no `cost_usd` or `version`; since `/v1/config` was checked, their tokens are priced at `gpt-6.1-sol`.
 
@@ -69,7 +73,7 @@ Exit codes: 0 every attempt saved or rejected by the service; 2 setup error (bad
 | `completed` | envelope saved, `execution_status` `completed` | skips it |
 | `failed` | envelope saved, any other `execution_status`; or the service rejected the submit (`reason: "rejected_<status>"`, no job, no envelope, `costUsd` 0) | skips it; never rerun |
 
-Never resubmit a job whose submission is uncertain: it may already be running and paid. To recover, start the same command again with the same `--out`: it skips saved attempts and resumes known jobs by ID. A folder only resumes the cases and attempts it was started with, and refuses inputs (prompt, schema, PDF) that changed after an attempt was submitted. `jobs.lock` keeps a second runner off the same folder: it holds the runner's PID and start time. A start refuses a lock whose PID is running, and takes over (and says so) a lock whose PID is not.
+Never resubmit a job whose submission is uncertain: it may already be running and paid. To recover, start the same command again with the same `--out`: it skips saved attempts and resumes known jobs by ID. A folder only resumes the cases and attempts it was started with, and refuses inputs (prompt, schema, PDF) that changed after an attempt was submitted. `jobs.lock` keeps a second runner off the same folder: it holds the runner's PID and start time. A start refuses a lock whose PID is running, and takes over (and says so) a lock whose PID is not. A lock it cannot read is refused while it is younger than 10 s (it may be being written) and taken over when older. Run one runner per `--out`, started by one operator.
 
 The client log of a submit without a job ID is read strictly (acceptance always wins; only one `POST .../v1/extractions` line counts):
 
@@ -84,7 +88,7 @@ A start applies the same reading to each `submission_uncertain` entry without a 
 
 An attempt that settles as `submission_uncertain` without a job ID during a run (the client ended before the service accepted the upload, for example on an upload timeout or with the service down) stops every new submit at once. Attempts in flight finish and are saved, and the run exits 3 naming the uncertain attempt.
 
-Operator interrupt (Ctrl+C): the runner exits (130) and removes its lock. The clients run detached, so they do not receive the interrupt and do not cancel their jobs: the jobs keep running on the service and the next start resumes them by job ID. A job that is really cancelled (for example by the client at its 7200 s deadline) is still saved as `failed`.
+Operator interrupt (Ctrl+C): the runner exits (130) and removes its lock. The clients run detached, so they do not receive the interrupt and do not cancel their jobs: the jobs keep running on the service and the next start resumes them by job ID. When a job fails, is cancelled (for example by the client at its 7200 s deadline) or needs input, the client raises and writes no output file. The entry then stays `running` and the run exits 3. The next start fetches the result by job ID and records the attempt as `failed`.
 
 When a start stops on a `submission_uncertain` entry without a job ID, look for the job in the service log and check it with `GET /v1/extractions/<id>`. A start reads the client logs first and resumes any attempt whose log has since shown `Accepted job <id>`. If the job exists, write its ID in `jobId` in `jobs.json`; the next start resumes it. Only if you are sure it was never accepted, set the entry back to `pending`.
 

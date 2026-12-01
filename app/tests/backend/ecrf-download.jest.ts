@@ -193,6 +193,102 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     );
   });
 
+  it("clones I.7.1 so CIRIS I.7.3 notation round-trips on eCRF_3", async () => {
+    const buffer = await ECRFDownloadService.downloadECRF(
+      {
+        ...baseInventory([]),
+        inventoryValues: [
+          {
+            id: "iv-i73",
+            gpcReferenceNumber: "I.7.3",
+            co2eq: 0n,
+            inputMethodology: "direct-measure",
+            dataSource: null,
+            unavailableReason: "not-estimated",
+            unavailableExplanation: "fugitive emissions outside the city",
+            activityValues: [],
+          },
+        ],
+      } as unknown as InventoryWithInventoryValuesAndActivityValues,
+    );
+
+    const workbook = new Excel.Workbook();
+    await workbook.xlsx.load(
+      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const sheet3 = workbook.getWorksheet(3);
+    let found: Excel.Row | undefined;
+    sheet3?.eachRow((row) => {
+      if (row.getCell(2).value === "I.7.3") found = row;
+    });
+    expect(found).toBeDefined();
+    expect(found?.getCell(7).value).toBe("NE");
+    expect(found?.getCell(5).value).toBe("Outside city boundary");
+  });
+
+  it("does not export empty I.4.1 / I.4.3 progress rows", async () => {
+    const buffer = await ECRFDownloadService.downloadECRF(
+      {
+        ...baseInventory([]),
+        inventoryValues: [
+          {
+            id: "iv-i11",
+            gpcReferenceNumber: "I.1.1",
+            co2eq: 1000000n,
+            inputMethodology: "direct-measure",
+            dataSource: null,
+            unavailableReason: null,
+            activityValues: [
+              {
+                co2eq: 1000000n,
+                activityData: { "activity-value": 1 },
+                metadata: { activityTitle: "activity-value" },
+                gasValues: [],
+              },
+            ],
+          },
+          {
+            id: "iv-i41",
+            gpcReferenceNumber: "I.4.1",
+            co2eq: null,
+            inputMethodology: null,
+            dataSource: null,
+            unavailableReason: null,
+            activityValues: [],
+          },
+          {
+            id: "iv-i43",
+            gpcReferenceNumber: "I.4.3",
+            co2eq: 0n,
+            inputMethodology: null,
+            dataSource: null,
+            unavailableReason: null,
+            activityValues: [],
+          },
+        ],
+      } as unknown as InventoryWithInventoryValuesAndActivityValues,
+    );
+
+    const workbook = new Excel.Workbook();
+    await workbook.xlsx.load(
+      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const sheet3 = workbook.getWorksheet(3);
+    const notations: Record<string, Excel.CellValue | undefined> = {};
+    const totals: Record<string, Excel.CellValue | undefined> = {};
+    sheet3?.eachRow((row) => {
+      const gpc = row.getCell(2).value;
+      if (gpc === "I.4.1" || gpc === "I.4.3") {
+        notations[String(gpc)] = row.getCell(7).value;
+        totals[String(gpc)] = row.getCell(28).value;
+      }
+    });
+    expect(notations["I.4.1"]).not.toBe("NE");
+    expect(notations["I.4.3"]).not.toBe("NE");
+    expect(totals["I.4.1"] === "" || totals["I.4.1"] == null).toBe(true);
+    expect(totals["I.4.3"] === "" || totals["I.4.3"] == null).toBe(true);
+  });
+
   it("does not invent NE for GPC refs the inventory never reported (CC-1153)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(baseInventory([]));
     const workbook = new Excel.Workbook();

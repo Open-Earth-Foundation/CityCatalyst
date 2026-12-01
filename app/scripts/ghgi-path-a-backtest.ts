@@ -523,6 +523,9 @@ async function scoreEcrfExport(
   totalT: number | null;
   pass: boolean;
   error?: string;
+  missing?: string[];
+  extra?: string[];
+  extraDetail?: string[];
 }> {
   try {
     const output = await loadInventoryForEcrfExport(inventoryId);
@@ -532,13 +535,48 @@ async function scoreEcrfExport(
       "eCRF-inventory-export.xlsx",
       year,
     );
-    const scored = scoreMaps(stored, exported);
+    const storedIds = new Set([
+      ...stored.values.keys(),
+      ...stored.notations.keys(),
+    ]);
+    // Empty eCRF template boxes re-import as inferred NE. Those are not
+    // stored values; they must not fail export precision.
+    const exportedNotations = new Map<string, string>();
+    for (const [gpc, note] of exported.notations) {
+      if (storedIds.has(gpc) || exported.values.has(gpc)) {
+        exportedNotations.set(gpc, note);
+      }
+    }
+    const exportedClipped = {
+      values: exported.values,
+      notations: exportedNotations,
+    };
+    const scored = scoreMaps(stored, exportedClipped);
+    const exportedIds = new Set([
+      ...exportedClipped.values.keys(),
+      ...exportedClipped.notations.keys(),
+    ]);
+    const missing = [...storedIds]
+      .filter((id) => !exportedIds.has(id))
+      .sort();
+    const extra = [...exportedIds]
+      .filter((id) => !storedIds.has(id))
+      .sort();
+    const extraDetail = extra.map((id) => {
+      const tonnes = exported.values.get(id);
+      const note = exported.notations.get(id);
+      if (tonnes != null) return `${id}=${tonnes}t`;
+      return `${id}=${note ?? "?"}`;
+    });
     return {
       recall: scored.recall,
       precision: scored.precision,
       valueAccuracy: scored.valueAccuracy,
       totalT: scored.totalExclEnergyT,
       pass: meetsScoreBars(scored),
+      missing,
+      extra,
+      extraDetail,
     };
   } catch (err) {
     return {
@@ -635,6 +673,12 @@ async function scoreStored(
     flags.push("totals miss both file total and excl. energy generation");
   }
   if (error) flags.push(error);
+  if (exportScore.missing?.length)
+    flags.push(`export missing ${exportScore.missing.join(", ")}`);
+  if (exportScore.extraDetail?.length)
+    flags.push(`export extra ${exportScore.extraDetail.join(", ")}`);
+  else if (exportScore.extra?.length)
+    flags.push(`export extra ${exportScore.extra.join(", ")}`);
 
   const pass =
     ingestStatus === "completed" &&

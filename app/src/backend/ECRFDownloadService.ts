@@ -280,9 +280,13 @@ export default class ECRFDownloadService {
 
     const visitedScopes = {};
 
-    // Walk bottom → top so inserting extra activity rows does not shift
-    // unprocessed template GPC refs (which left III.4.x etc. as NE).
     if (worksheet) {
+      // CIRIS I.7.3 (and similar .3 refs) are stored but not on the stock
+      // template. Clone the in-boundary sibling so the download round-trips.
+      this.insertMissingGpcTemplateRows(worksheet, dataDictionary);
+
+      // Walk bottom → top so inserting extra activity rows does not shift
+      // unprocessed template GPC refs (which left III.4.x etc. as NE).
       for (let rowNumber = worksheet.rowCount; rowNumber >= 2; rowNumber--) {
         const row = worksheet.getRow(rowNumber);
         row.eachCell((cell) => {
@@ -392,6 +396,7 @@ export default class ECRFDownloadService {
 
     const dataDictionary: Record<string, DataSection> = {};
     inventoryValues.forEach((inventoryValue) => {
+      if (!this.shouldExportInventoryValue(inventoryValue)) return;
       const gpcRefNo = inventoryValue.gpcReferenceNumber;
       const activityValues = inventoryValue.activityValues || [];
 
@@ -791,6 +796,62 @@ export default class ECRFDownloadService {
       return BigInt(value as bigint | number | string);
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Empty progress / adapter rows (no amount, no notation) must not land on
+   * eCRF_3. Re-import would treat them as extra GPC boxes (I.4.1 / I.4.3).
+   */
+  private static shouldExportInventoryValue(
+    inventoryValue: InventoryValueWithActivityValues,
+  ): boolean {
+    if (toShort(inventoryValue.unavailableReason)) return true;
+    const tonnes = Number(inventoryValue.co2eq ?? 0) / 1000;
+    return hasSignedNumericValue(tonnes);
+  }
+
+  /** I.7.3 → I.7.1 (in-boundary sibling on the stock template). */
+  private static donorTemplateGpc(gpc: string): string | null {
+    const parts = gpc.split(".");
+    if (parts.length < 3 || parts[2] !== "3") return null;
+    return `${parts[0]}.${parts[1]}.1`;
+  }
+
+  private static insertMissingGpcTemplateRows(
+    worksheet: Worksheet,
+    dataDictionary: Record<string, DataSection>,
+  ) {
+    const rowByGpc = new Map<string, number>();
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber < 2) return;
+      const gpc = row.getCell(2).value;
+      if (typeof gpc === "string" && gpc.trim()) {
+        rowByGpc.set(gpc.trim(), rowNumber);
+      }
+    });
+
+    const inserts: { gpc: string; donorRow: number }[] = [];
+    for (const gpc of Object.keys(dataDictionary)) {
+      if (rowByGpc.has(gpc)) continue;
+      const donorGpc = this.donorTemplateGpc(gpc);
+      if (!donorGpc) continue;
+      const donorRow = rowByGpc.get(donorGpc);
+      if (donorRow == null) continue;
+      inserts.push({ gpc, donorRow });
+    }
+    inserts.sort((a, b) => b.donorRow - a.donorRow);
+    for (const { gpc, donorRow } of inserts) {
+      const donor = worksheet.getRow(donorRow);
+      const newRow = this.cloneRowAndInsertInWorkSheet(
+        donorRow + 1,
+        donor,
+        worksheet,
+      );
+      newRow.getCell(2).value = gpc;
+      if (String(newRow.getCell(5).value ?? "") === "Direct emissions") {
+        newRow.getCell(5).value = "Outside city boundary";
+      }
     }
   }
 

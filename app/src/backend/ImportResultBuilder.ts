@@ -1,4 +1,6 @@
 import ECRFImportService, {
+  markMixedTotalInclusion,
+  supersedeParentsWithChildren,
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
 import FileParserService from "@/backend/FileParserService";
@@ -67,10 +69,19 @@ export async function applyReviewedRows(
       review.decision = "skip";
       continue;
     }
+    const askedTotal = reviewIssue(row) === "gpc-subsector-scope-combined";
+    const mixedTotal = reviewIssue(row) === "merge-total-inclusion-mixed";
     if (
       !["keep", "reclassify", "correct-scope"].includes(
         String(decision.reviewDecision),
-      )
+      ) &&
+      // Only the total-at-risk question offers "leave out" and "not sure";
+      // rows that disagree on the total offer "leave out".
+      !(
+        askedTotal &&
+        ["omit", "unsure"].includes(String(decision.reviewDecision))
+      ) &&
+      !(mixedTotal && decision.reviewDecision === "omit")
     )
       continue;
     const chosenRef =
@@ -86,7 +97,9 @@ export async function applyReviewedRows(
     const mapping =
       await ECRFImportService.lookupGPCReferenceOrSibling(chosenRef);
     if (!mapping) continue;
-    const catalogueScope = await db.models.Scope.findByPk(mapping.scopeId);
+    const catalogueScope = mapping.scopeId
+      ? await db.models.Scope.findByPk(mapping.scopeId)
+      : null;
     const expected = mapping.usedSibling
       ? (taxonomyScope(chosenRef) ?? null)
       : (scopeFromLabel(catalogueScope?.scopeName) ?? null);
@@ -135,7 +148,7 @@ export async function applyReviewedRows(
     row.sectorId = mapping.sectorId;
     row.subsectorId = mapping.subsectorId;
     row.subcategoryId = mapping.subcategoryId;
-    row.scopeId = scope?.scopeId ?? mapping.scopeId;
+    row.scopeId = scope?.scopeId ?? mapping.scopeId ?? "";
     review.suggestedRefNo = originalRef;
     review.finalScope =
       normalizedScope == null
@@ -143,8 +156,21 @@ export async function applyReviewedRows(
         : String(normalizedScope);
     review.finalCatalogueScope = expected;
     review.decision = decision.reviewDecision as
-      "keep" | "reclassify" | "correct-scope";
+      "keep" | "reclassify" | "correct-scope" | "omit" | "unsure";
+    // "Leave out" stores the value apart from the totals (GPC Box 4.1).
+    // "Not sure" does too until it is resolved: a total must not overstate
+    // (GPC accuracy principle, p. 30; Stefania 2026-11-30).
+    if (askedTotal)
+      row.omitFromTotal = ["omit", "unsure"].includes(
+        String(decision.reviewDecision),
+      );
+    else if (mixedTotal && ["keep", "omit"].includes(review.decision ?? ""))
+      row.omitFromTotal = decision.reviewDecision === "omit";
   }
+  // A reclassify can move a child into or out of a subsector (CC-1311), or
+  // next to a row of its new reference that disagrees on the total.
+  supersedeParentsWithChildren(result.rows, result.warnings);
+  markMixedTotalInclusion(result.rows);
 }
 
 // Fields a user may correct per row on PDF/AI-extracted imports.

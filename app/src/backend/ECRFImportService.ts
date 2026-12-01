@@ -12,7 +12,13 @@ import { inferInventoryYearFromSheets } from "@/util/infer-inventory-year";
 import { toCanonical } from "@/util/notation-keys";
 import { type ParsedFileData } from "./FileParserService";
 import type { ExtractedRow } from "./InventoryExtractionService";
-import type { ImportRowIssue } from "@/util/types";
+import type { ImportRowIssue, ParentSupersededDetail } from "@/util/types";
+import { supersedeParentRows } from "./import/parent-child-rows";
+import { resolveImportedTotalCO2e } from "./InventoryImportService";
+import {
+  isOmittedGPCReference,
+  isUnsplitSubsectorRef,
+} from "@/util/GHGI/reported-totals";
 import type { ActivityClass } from "@/util/GHGI/activity-class-rules";
 import { excelRowNumber } from "@/util/excel-row-number";
 
@@ -47,6 +53,110 @@ function isBlankParsedRow(
   row: Record<string, string | number | null>,
 ): boolean {
   return !Object.values(row).some((value) => isMeaningfulParsedCell(value));
+}
+
+/**
+ * CC-1311: keep the child rows (`I.3.x`) and drop a subsector-level row
+ * (`I.3`) of the same subsector, so the amount is not counted twice. The gap
+ * is reported on the dropped row, never stored. Safe to run again after review
+ * decisions change references: earlier results are cleared first.
+ */
+export function supersedeParentsWithChildren(
+  rows: ECRFRowData[],
+  warnings: string[],
+): void {
+  for (const row of rows) {
+    if (!row.parentSuperseded) continue;
+    // Drop the warning of the earlier run too, so a re-run never repeats it.
+    const stale = warnings.indexOf(parentGapWarning(row, row.parentSuperseded));
+    if (stale !== -1) warnings.splice(stale, 1);
+    delete row.parentSuperseded;
+    delete row.issue;
+    delete row.errors;
+  }
+  const candidates = rows
+    .map((row, index) => ({ row, index }))
+    // An excluded child must not replace a parent that counts in the total,
+    // whether the row or its reference (III.x.3, I.4.4) excludes it at save.
+    .filter(
+      ({ row }) =>
+        !row.errors?.length &&
+        row.subsectorId &&
+        // A sibling-mapped reference (II.5.3) has no subcategory but is no subsector value.
+        !(
+          row.subcategoryId === null &&
+          !isUnsplitSubsectorRef(row.gpcRefNo) &&
+          /^(I|II|III)\./.test(row.gpcRefNo)
+        ) &&
+        !(
+          row.subcategoryId !== null &&
+          (row.omitFromTotal || isOmittedGPCReference(row.gpcRefNo))
+        ),
+    );
+  const superseded = supersedeParentRows(
+    candidates.map(({ row, index }) => {
+      // Save stores zero as no value (a notation key row stays a notation key).
+      const co2eq = resolveImportedTotalCO2e(row);
+      return {
+        index,
+        subsectorId: row.subsectorId,
+        subcategoryId: row.subcategoryId,
+        co2eq: hasSignedNumericValue(co2eq) ? co2eq : null,
+        notationKey: row.notationKey ?? null,
+      };
+    }),
+  );
+  for (const { index, severity, ...detail } of superseded) {
+    const row = rows[index];
+    row.issue =
+      severity === "warning" ? "gpc-parent-gap" : "gpc-parent-superseded";
+    row.parentSuperseded = detail;
+    row.errors = [
+      `Replaced by ${detail.childrenCount} child rows of the same subsector`,
+    ];
+    if (severity === "warning") warnings.push(parentGapWarning(row, detail));
+  }
+}
+
+/** Stored apart from the total; omitted references always are (InventoryValue hook). */
+export function isRowOmittedFromTotal(
+  row: Pick<ECRFRowData, "gpcRefNo" | "omitFromTotal">,
+): boolean {
+  return row.omitFromTotal === true || isOmittedGPCReference(row.gpcRefNo);
+}
+
+/**
+ * Valued rows of one reference that disagree on omitFromTotal. Rows of one
+ * reference merge into one stored value (unique per inventory and reference)
+ * with one flag, so merging them would count an excluded amount or hide a
+ * counted one. The import review holds them until they agree.
+ */
+export function mixedTotalInclusionRows(rows: ECRFRowData[]): ECRFRowData[] {
+  const groups = new Map<string, ECRFRowData[]>();
+  for (const row of rows) {
+    if (row.errors?.length || !row.gpcRefNo) continue;
+    if (!hasSignedNumericValue(resolveImportedTotalCO2e(row))) continue;
+    groups.set(row.gpcRefNo, [...(groups.get(row.gpcRefNo) ?? []), row]);
+  }
+  return [...groups.values()].flatMap((group) =>
+    new Set(group.map(isRowOmittedFromTotal)).size > 1 ? group : [],
+  );
+}
+
+/**
+ * Marks those rows for the review. The mark outlives the decisions that make
+ * the rows agree, so they stay listed and the decisions can be changed.
+ */
+export function markMixedTotalInclusion(rows: ECRFRowData[]): void {
+  for (const row of mixedTotalInclusionRows(rows))
+    if (row.review) row.review.mixedTotalInclusion = true;
+}
+
+function parentGapWarning(
+  row: ECRFRowData,
+  detail: ParentSupersededDetail,
+): string {
+  return `Row ${row.sourceRowNumber ?? row.rowIndex + 1}: ${row.gpcRefNo} = ${detail.parentValue} t replaced by child rows summing ${detail.childrenSum} t (gap ${detail.gap} t)`;
 }
 
 export interface ECRFRowData {
@@ -85,6 +195,10 @@ export interface ECRFRowData {
   sourceLabel?: string;
   /** Why the row is rejected; set together with `errors`. */
   issue?: ImportRowIssue;
+  /** Stored but left out of the inventory total. */
+  omitFromTotal?: boolean;
+  /** Set when a subsector-level row is replaced by its child rows. */
+  parentSuperseded?: ParentSupersededDetail;
   errors?: string[];
   warnings?: string[];
   /** What the import review needs; extracted rows only. */
@@ -102,7 +216,14 @@ export interface ECRFRowReviewData {
   directionEvidenceFound: boolean | null;
   page: number | null;
   source: string | null;
-  decision: "keep" | "reclassify" | "correct-scope" | "skip" | null;
+  decision:
+    "keep" | "reclassify" | "correct-scope" | "skip" | "omit" | "unsure" | null;
+  /** External pipelines only: how the scope was set (`combined` = several scopes in one value). */
+  scopeBasis?: string | null;
+  /** External pipelines only: whether the source counts the row in its total. */
+  totalInclusion?: string | null;
+  /** Another row of the same reference disagrees on omitFromTotal. */
+  mixedTotalInclusion?: boolean;
   finalScope?: string | null;
   decisionToken?: string;
   catalogueScope?: number | null;
@@ -349,7 +470,7 @@ export default class ECRFImportService {
       }
 
       // Look up GPC reference number in database (II.5.3 etc. can use a sibling).
-      const gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
+      let gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
       if (!gpcMapping) {
         rowErrors.push(
           `GPC reference number "${gpcRefNo}" not found in taxonomy`,
@@ -368,6 +489,11 @@ export default class ECRFImportService {
         });
         continue;
       }
+      ({ gpcRefNo, mapping: gpcMapping } = await this.childForStatedScope(
+        gpcRefNo,
+        gpcMapping,
+        statedScope,
+      ));
 
       // Extract gas values
       const co2 = this.extractGasValue(row, headers, detectedColumns.co2);
@@ -710,7 +836,7 @@ export default class ECRFImportService {
       }
 
       const statedScopeNumber = scopeFromLabel(statedScope);
-      let scopeId = gpcMapping.scopeId;
+      let scopeId = gpcMapping.scopeId ?? "";
       if (gpcMapping.usedSibling && statedScopeNumber != null) {
         for (const [id, scopeNumber] of catalogueScopes) {
           if (scopeNumber === statedScopeNumber) {
@@ -721,8 +847,8 @@ export default class ECRFImportService {
       }
       const catalogueScope = gpcMapping.usedSibling
         ? undefined
-        : catalogueScopes.has(gpcMapping.scopeId)
-          ? (catalogueScopes.get(gpcMapping.scopeId) ?? null)
+        : catalogueScopes.has(gpcMapping.scopeId ?? "")
+          ? (catalogueScopes.get(gpcMapping.scopeId ?? "") ?? null)
           : undefined;
 
       rows.push({
@@ -763,8 +889,7 @@ export default class ECRFImportService {
         activityUnit,
         methodology,
         notationExplanation:
-          notationExplanation ||
-          (notationKey ? methodology : undefined),
+          notationExplanation || (notationKey ? methodology : undefined),
         activityDataSource,
         activityDataQuality,
         emissionFactorSource,
@@ -782,6 +907,8 @@ export default class ECRFImportService {
       });
     }
 
+    supersedeParentsWithChildren(rows, warnings);
+    markMixedTotalInclusion(rows);
     const validRows = rows.filter((r) => !r.errors || r.errors.length === 0);
     if (validRows.length === 0) {
       errors.push("No valid rows found in file");
@@ -812,15 +939,65 @@ export default class ECRFImportService {
   }
 
   /**
+   * A subsector reference with one stated scope (`I.3`, "Scope 1") is the
+   * child with that scope (`I.3.1`), so two scopes of one subsector never
+   * merge into one unscoped value. Only when exactly one child has that scope
+   * and the totals count it (never I.4.4 or III.x.3); otherwise, for example a
+   * scope text naming several scopes, the row stays at subsector level.
+   */
+  public static async childForStatedScope<
+    M extends {
+      subsectorId: string;
+      subcategoryId: string | null;
+      scopeId: string | null;
+    },
+  >(
+    gpcRefNo: string,
+    mapping: M,
+    scopeLabel: string | null | undefined,
+  ): Promise<{ gpcRefNo: string; mapping: M }> {
+    const scope = scopeFromLabel(scopeLabel);
+    if (
+      scope == null ||
+      mapping.subcategoryId != null ||
+      !isUnsplitSubsectorRef(gpcRefNo)
+    )
+      return { gpcRefNo, mapping };
+    const children = (
+      await db.models.SubCategory.findAll({
+        where: { subsectorId: mapping.subsectorId },
+        include: [{ model: db.models.Scope, as: "scope" }],
+      })
+    ).filter(
+      (child) =>
+        child.referenceNumber &&
+        !isOmittedGPCReference(child.referenceNumber) &&
+        scopeFromLabel(child.scope?.scopeName) === scope,
+    );
+    if (children.length !== 1 || !children[0].scopeId)
+      return { gpcRefNo, mapping };
+    return {
+      gpcRefNo: children[0].referenceNumber!,
+      mapping: {
+        ...mapping,
+        subcategoryId: children[0].subcategoryId,
+        scopeId: children[0].scopeId,
+      },
+    };
+  }
+
+  /**
    * Look up GPC reference number in database
    * For sectors I-III: looks up SubCategory by referenceNumber
-   * For sectors IV-V (IPPU and AFOLU): looks up SubSector by referenceNumber (no subcategories)
+   * Otherwise looks up SubSector by referenceNumber: sectors IV-V (no
+   * subcategories), and sectors I-III reported at subsector level
    */
   public static async lookupGPCReference(gpcRefNo: string): Promise<{
     sectorId: string;
     subsectorId: string;
     subcategoryId: string | null;
-    scopeId: string;
+    // Null for a subsector of sectors I-III reported without a scope split.
+    scopeId: string | null;
   } | null> {
     // First try to find SubCategory (for sectors I-III)
     const subcategory = await db.models.SubCategory.findOne({
@@ -888,17 +1065,14 @@ export default class ECRFImportService {
       return null;
     }
 
-    // Scope is on SubSector for sectors IV-V
-    const scopeId = subsector.scopeId;
-    if (!scopeId) {
-      return null;
-    }
-
+    // Sectors IV-V keep their scope on the subsector. A subsector of sectors
+    // I-III has none: the value is stored at subsector level, and approve never
+    // invents a scope for it (CC-1311).
     return {
       sectorId: sector.sectorId,
       subsectorId: subsector.subsectorId,
-      subcategoryId: null, // Sectors IV-V don't have subcategories
-      scopeId,
+      subcategoryId: null,
+      scopeId: subsector.scopeId ?? null,
     };
   }
 
@@ -910,7 +1084,7 @@ export default class ECRFImportService {
     sectorId: string;
     subsectorId: string;
     subcategoryId: string | null;
-    scopeId: string;
+    scopeId: string | null;
     usedSibling?: boolean;
   } | null> {
     const direct = await this.lookupGPCReference(gpcRefNo);
@@ -988,7 +1162,7 @@ export default class ECRFImportService {
       );
       const activityHint =
         row.activityType?.trim() || row.category?.trim() || undefined;
-      const gpcRefNo =
+      let gpcRefNo =
         row.gpcRefNo?.trim() ||
         resolveGpcRefFromLabels({
           sector: row.sector,
@@ -1020,7 +1194,7 @@ export default class ECRFImportService {
         continue;
       }
 
-      const gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
+      let gpcMapping = await this.lookupGPCReferenceOrSibling(gpcRefNo);
       if (!gpcMapping) {
         errors.push(
           `Row ${sourceRowNumber}: GPC reference "${gpcRefNo}" not in taxonomy`,
@@ -1038,12 +1212,17 @@ export default class ECRFImportService {
         });
         continue;
       }
+      ({ gpcRefNo, mapping: gpcMapping } = await this.childForStatedScope(
+        gpcRefNo,
+        gpcMapping,
+        row.scope,
+      ));
 
       const scopeFromFile = row.scope?.trim();
       const resolvedScopeId =
         scopeFromFile && scopeByName.has(scopeFromFile)
           ? scopeByName.get(scopeFromFile)!
-          : gpcMapping.scopeId;
+          : (gpcMapping.scopeId ?? "");
 
       const num = (v: number | null | undefined): number | undefined =>
         v != null && Number.isFinite(v) ? Number(v) : undefined;
@@ -1078,13 +1257,13 @@ export default class ECRFImportService {
             : null,
           catalogueScope: gpcMapping.usedSibling
             ? undefined
-            : scopeById.has(gpcMapping.scopeId)
-              ? (scopeById.get(gpcMapping.scopeId) ?? null)
+            : scopeById.has(gpcMapping.scopeId ?? "")
+              ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
               : undefined,
           finalCatalogueScope: gpcMapping.usedSibling
             ? undefined
-            : scopeById.has(gpcMapping.scopeId)
-              ? (scopeById.get(gpcMapping.scopeId) ?? null)
+            : scopeById.has(gpcMapping.scopeId ?? "")
+              ? (scopeById.get(gpcMapping.scopeId ?? "") ?? null)
               : undefined,
           refSource: row.refSource ?? null,
           directionEvidence: row.directionEvidence ?? null,
@@ -1098,6 +1277,10 @@ export default class ECRFImportService {
             : {}),
           scopeSource: row.scopeSource ?? null,
           originalScope: row.originalScope ?? null,
+          ...(row.scopeBasis != null && { scopeBasis: row.scopeBasis }),
+          ...(row.totalInclusion != null && {
+            totalInclusion: row.totalInclusion,
+          }),
         },
         co2: num(row.co2),
         ch4: num(row.ch4),
@@ -1143,8 +1326,12 @@ export default class ECRFImportService {
         emissionFactorCH4: num(row.emissionFactorCH4),
         emissionFactorN2O: num(row.emissionFactorN2O),
         emissionFactorTotalCO2e: num(row.emissionFactorTotalCO2e),
+        ...(row.omitFromTotal === true ? { omitFromTotal: true } : {}),
       });
     }
+
+    supersedeParentsWithChildren(rows, warnings);
+    markMixedTotalInclusion(rows);
 
     return {
       rows,

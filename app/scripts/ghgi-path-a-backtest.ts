@@ -1,10 +1,13 @@
 /**
  * CC-950 / CC-1217 / CC-1330: run Path A files (exact eCRF, near-eCRF, CIRIS
- * with eCRF_3) through GhgiIngestPlugin, score stored InventoryValues against
- * the answer key or source file, then generate CityCatalyst's eCRF export and
- * score that workbook against the ingested (stored) GPC values.
+ * with eCRF_3, NICCDIES) through GhgiIngestPlugin, score stored InventoryValues
+ * against the answer key or source file, then generate CityCatalyst's eCRF
+ * export and score that workbook against the ingested (stored) GPC values.
+ *
+ * CIRIS packs without eCRF_3 are not scored.
  *
  *   npx tsx scripts/ghgi-path-a-backtest.ts --files ./ingestion-script-files
+ *   npx tsx scripts/ghgi-path-a-backtest.ts --files "<CIRIS folder>"
  */
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
@@ -46,7 +49,7 @@ const RECALL_BAR = 0.99;
 const PRECISION_BAR = 0.99;
 const CLASS_BAR = 0.98;
 
-type Family = "exact-ecrf" | "near-ecrf" | "ciris";
+type Family = "exact-ecrf" | "near-ecrf" | "niccdies" | "ciris";
 
 interface AnswerKeyRow {
   city: string;
@@ -129,14 +132,17 @@ function withinTol(actual: number, expected: number): boolean {
 }
 
 function familyOf(fileName: string): Family {
+  if (/niccdies|ghg.?local/i.test(fileName)) return "niccdies";
   if (/ciris/i.test(fileName)) return "ciris";
   return /^ecrf-inventory/i.test(fileName) ? "exact-ecrf" : "near-ecrf";
 }
 
 function isInventoryXlsx(file: string): boolean {
+  if (file.startsWith("~$")) return false;
   const s = slug(file);
-  if (s.startsWith("answer_keys") || file.startsWith("~$")) return false;
-  return s.endsWith("xlsx") || s.endsWith("xlsm");
+  return (
+    (s.endsWith("xlsx") || s.endsWith("xlsm")) && !s.startsWith("answer_keys")
+  );
 }
 
 /** e.g. Banana_CRFFormat_2022_20261106.xlsx → { city, year } */
@@ -354,7 +360,11 @@ async function expectedByGpc(
     toUploadFile(buffer, fileName),
   );
   const classified = classifyBulkInventoryFile(validation);
-  if (classified.kind !== "ecrf" && classified.kind !== "near-ecrf") {
+  if (
+    classified.kind !== "ecrf" &&
+    classified.kind !== "near-ecrf" &&
+    classified.kind !== "niccdies"
+  ) {
     return { values, notations };
   }
   const importResult = await buildBulkInventoryImportResult({
@@ -613,12 +623,10 @@ async function scoreStored(
   if (family === "exact-ecrf") {
     flags.push("exact-ecrf uses DPC Mexico totals as ingest control");
   }
-  if (!key.fromWorkbook) {
-    flags.push(
-      family === "ciris"
-        ? "CIRIS; scored against eCRF_3 (no workbook key row)"
-        : "no workbook key row; scored against the source file",
-    );
+  if (family === "ciris") {
+    flags.push("CIRIS; scored against eCRF_3 (no workbook key row)");
+  } else if (!key.fromWorkbook) {
+    flags.push("no workbook key row; scored against the source file");
   }
   if (totalsMatchExclEnergy === false && totalsMatchFile === true) {
     flags.push("key?: dashboard total matches file total, not excl. I.4.4");
@@ -794,7 +802,10 @@ async function main() {
     if (!isInventoryXlsx(file) || used.has(file)) continue;
     const parsed = parseCirisName(file) ?? parseCrfFormatName(file);
     const city = parsed?.city ?? file.replace(/\.(xlsx|xlsm)$/i, "");
-    const year = parsed?.year ?? new Date().getFullYear();
+    const yearMatch = file.match(/\b(20\d{2})\b/);
+    const year =
+      parsed?.year ??
+      (yearMatch ? Number(yearMatch[1]) : new Date().getFullYear());
     results.push(
       await runCase({
         filesDir,

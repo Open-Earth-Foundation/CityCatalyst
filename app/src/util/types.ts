@@ -1016,6 +1016,8 @@ export interface ImportSummary {
   formatDetected: string;
   rowsFound: number;
   fieldsMapped: number;
+  /** Tonnes CO2e the file reports (NICCDIES Summary-Overall total). */
+  totalCO2e?: number | null;
   /**
    * Rows in the file that will not be imported because CO2, CH4, N2O, and
    * total CO2e are empty and there is no notation key.
@@ -1146,6 +1148,19 @@ export interface ReviewData {
 export interface ImportStatusResponse {
   id: string;
   importStatus: string;
+  /** NICCDIES Path A uses a source→GPC mapping table instead of column mapping. */
+  isNICCDIES?: boolean;
+  niccdiesMappings?: Array<{
+    rowKey: string;
+    mappingId: string | null;
+    sourceLabel: string;
+    value: number;
+    gpcRef: string | null;
+    gpcScope: number | null;
+    year?: number | null;
+    flow: "emission" | "removal";
+  }>;
+  niccdiesGpcChoices?: Array<{ gpcRef: string; gpcScope: number }>;
   currentStep: 1 | 2 | 3 | 4;
   fileInfo: {
     fileName: string;
@@ -1462,7 +1477,12 @@ export type ConceptNoteGapSeverity = "critical" | "noncritical";
 export type ConceptNoteGapState =
   "open" | "processing" | "resolved" | "dismissed" | "caveat";
 export type ConceptNoteGapResolutionAction =
-  "answer" | "correction" | "not_a_gap" | "defer_as_caveat" | "evidence_update";
+  | "answer"
+  | "correction"
+  | "not_a_gap"
+  | "defer_as_caveat"
+  | "evidence_update"
+  | "partial_answer";
 
 export interface ConceptNoteGapSuggestion {
   value: string;
@@ -1489,6 +1509,8 @@ export interface ConceptNoteGap {
   source_refs: string[];
   version: number;
   resolution: ConceptNoteGapResolution | null;
+  /** Answers saved from the gap form for this open version, not in the draft yet. */
+  answered_so_far?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -1576,6 +1598,15 @@ export interface ConceptNoteDraftState {
   error_code: string | null;
   overview_pending?: boolean;
   chapters: ConceptNoteDraftChapter[];
+}
+
+/** Read-only view of a note for a collaborator with access to its city. */
+export interface ConceptNotePreview {
+  run_id: string;
+  name: string;
+  city_id: string;
+  draft: ConceptNoteDraftState;
+  proposals: EditProposal[];
 }
 
 export interface ConfirmConceptNoteChapterRequest {

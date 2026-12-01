@@ -20,7 +20,9 @@
  *     [--reference-mode union|replace] [--no-c1-split] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
  *
  * Recovery, no new jobs: --results-dir <run folder> converts the result-<job>.json
- * files there again, using its run-plan.json and references.json.
+ * files there again, using its run-plan.json and references.json. If the reference
+ * pass failed and left no references.json, add --rerun-references to run it again
+ * (paid, reference model only).
  *
  * Needs the pdf-extraction service running with gpt-6.1-sol and medium effort (OCR off), and
  * OPENAI_API_KEY in app/.env for the reference mapping (LLM_BASE_URL="").
@@ -381,6 +383,21 @@ async function main() {
   let references: SavedReferences | null = null;
   let referenceError: string | undefined;
   const referencesPath = path.join(outDir, "references.json");
+  const referenceModel = argValue("--reference-model", "gpt-5.6-luna");
+  // Saved as soon as it is done, so a crash during the jobs keeps the paid pass.
+  const runReferencePass = (client: LLMClient) =>
+    referencePass(client, entries, referenceModel)
+      .then(async (saved) => {
+        await writeFile(referencesPath, JSON.stringify(saved, null, 2));
+        return saved;
+      })
+      .catch((error: unknown) => {
+        // Keep collecting job results even if the independent pass fails first.
+        referenceError = redactSecrets(
+          `Reference pass failed: ${String(error)}`,
+        );
+        return null;
+      });
 
   if (!resultsDir) {
     const pipelineDir = path.resolve(argValue("--pipeline-dir"));
@@ -395,24 +412,11 @@ async function main() {
       "utf8",
     );
     const started = Date.now();
-    const referenceModel = argValue("--reference-model", "gpt-5.6-luna");
     const referenceClient = options.referencePass
       ? createLLMClient(judgeClientConfig(loadLLMConfig(), referenceModel))
       : null;
-    // Saved as soon as it is done, so a crash during the jobs keeps the paid pass.
     const referenceRun = referenceClient
-      ? referencePass(referenceClient, entries, referenceModel)
-          .then(async (saved) => {
-            await writeFile(referencesPath, JSON.stringify(saved, null, 2));
-            return saved;
-          })
-          .catch((error: unknown) => {
-            // Keep collecting job results even if the independent pass fails first.
-            referenceError = redactSecrets(
-              `Reference pass failed: ${String(error)}`,
-            );
-            return null;
-          })
+      ? runReferencePass(referenceClient)
       : Promise.resolve(null);
     // allSettled: one client that fails to start must not lose the others' job IDs.
     const settled = await Promise.allSettled(
@@ -494,11 +498,23 @@ async function main() {
           `Could not read references.json: ${String(error)}`,
         );
       }
+      // The only paid call recovery can make, and only on request: without
+      // it a failed pass would leave completed jobs with no way to convert them.
+      if (
+        references === null &&
+        !referenceError &&
+        options.referencePass &&
+        hasFlag("--rerun-references")
+      ) {
+        references = await runReferencePass(
+          createLLMClient(judgeClientConfig(loadLLMConfig(), referenceModel)),
+        );
+      }
     }
   }
   if (referencesExpected && references === null && !referenceError) {
     referenceError =
-      "references.json is missing: restore the reference pass output and retry recovery.";
+      "references.json is missing: restore the reference pass output, or pass --rerun-references to run the reference pass again (paid), and retry recovery.";
   }
   if (referenceError) console.error(referenceError);
   const withReferenceStatus = (stats: RunStats): RunStats =>

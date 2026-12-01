@@ -11,11 +11,11 @@ const SOURCE = {
   quote: "The report covers the coast.",
 };
 
-const REASON = "Answer-key text that must stay in the local report only.";
+const REASON = "The value names the same coast as the answer key.";
 const PROVIDER_ERROR = "Provider error with private prompt content";
 
 it.each(["complete", "incomplete", "omission", "provider error"] as const)(
-  "score-run reports the %s case without putting judge text in its cache",
+  "score-run reports the %s case without putting requests or provider errors in its cache",
   async (scenario) => {
     const candidates = scenario !== "omission";
     const dir = await mkdtemp(path.join(os.tmpdir(), "crva-score-run-"));
@@ -110,34 +110,36 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
         const webShim = require.resolve("openai/shims/web");
         await import(pathToFileURL(webShim.replace(/\\.js$/, ".mjs")).href);
       `;
-      const result = spawnSync(
-        process.execPath,
-        [
-          "--import",
-          "tsx",
-          "--import",
-          `data:text/javascript,${encodeURIComponent(stubFetch)}`,
-          "scripts/crva-eval/score-run.ts",
-          "--gold",
-          goldPath,
-          "--run",
-          runPath,
-          "--city",
-          "test",
-        ],
-        {
-          encoding: "utf8",
-          timeout: 30_000,
-          env: {
-            ...process.env,
-            JUDGE_MODEL: "fixture-judge",
-            LLM_PROVIDER: "openai",
-            LLM_CONFIG_PATH: path.resolve("llm_config.yaml"),
-            LLM_BASE_URL: "http://127.0.0.1:1/v1",
-            OPENAI_API_KEY: "stub-for-offline-tests",
+      const score = () =>
+        spawnSync(
+          process.execPath,
+          [
+            "--import",
+            "tsx",
+            "--import",
+            `data:text/javascript,${encodeURIComponent(stubFetch)}`,
+            "scripts/crva-eval/score-run.ts",
+            "--gold",
+            goldPath,
+            "--run",
+            runPath,
+            "--city",
+            "test",
+          ],
+          {
+            encoding: "utf8",
+            timeout: 30_000,
+            env: {
+              ...process.env,
+              JUDGE_MODEL: "fixture-judge",
+              LLM_PROVIDER: "openai",
+              LLM_CONFIG_PATH: path.resolve("llm_config.yaml"),
+              LLM_BASE_URL: "http://127.0.0.1:1/v1",
+              OPENAI_API_KEY: "stub-for-offline-tests",
+            },
           },
-        },
-      );
+        );
+      const result = score();
       if (result.error || !result.stdout.includes("Wrote ")) {
         throw new Error(
           `Score command did not write results. ${String(result.error ?? result.status)}\n${result.stderr}`,
@@ -177,7 +179,8 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
           expect(JSON.parse(line)).not.toHaveProperty("request");
           expect(JSON.parse(line)).not.toHaveProperty("response");
           expect(line).not.toContain(SOURCE.quote);
-          expect(line).not.toContain(REASON);
+          // The judge's reason is kept so a rescore from the cache keeps it.
+          expect(line.includes(REASON)).toBe(scenario === "complete");
           expect(line).not.toContain(PROVIDER_ERROR);
         }
         if (scenario !== "complete")
@@ -193,7 +196,15 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
           return;
         }
         expect(JSON.stringify(rows)).toContain(REASON);
-        if (scenario === "complete") return;
+        if (scenario === "complete") {
+          // A second run reuses the cached verdicts and makes no judge call.
+          expect(score().status).toBe(0);
+          const again = JSON.parse(
+            await readFile(path.join(scoreDir, "scored.json"), "utf8"),
+          );
+          expect(again).toEqual(rows);
+          return;
+        }
         expect(rows).toEqual(
           expect.arrayContaining([
             expect.objectContaining({

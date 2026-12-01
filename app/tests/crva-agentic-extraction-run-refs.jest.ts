@@ -46,6 +46,42 @@ function runRefs(...args: string[]) {
   );
 }
 
+// A fixed literal: the offline transport answers the reference mapping call.
+const STUB_REFERENCE_LLM = `
+  import { createRequire } from "node:module";
+  import { pathToFileURL } from "node:url";
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"items":[{"index":0,"author":"Example Office","title":"A coast survey","year":2021}]}' } }] });
+  const require = createRequire(process.cwd() + "/package.json");
+  require("openai/shims/web");
+  const webShim = require.resolve("openai/shims/web");
+  await import(pathToFileURL(webShim.replace(/\.js$/, ".mjs")).href);
+`;
+
+function runRefsWithReferenceLlm(...args: string[]) {
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--import",
+      `data:text/javascript,${encodeURIComponent(STUB_REFERENCE_LLM)}`,
+      "scripts/crva-agentic-extraction/run-agentic-refs.ts",
+      ...args,
+    ],
+    {
+      encoding: "utf8",
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        LLM_PROVIDER: "openai",
+        LLM_CONFIG_PATH: path.resolve("llm_config.yaml"),
+        LLM_BASE_URL: "http://127.0.0.1:1/v1",
+        OPENAI_API_KEY: "stub-for-offline-tests",
+      },
+    },
+  );
+}
+
 const QUOTE = "The coastline defines the boundary of the city.";
 
 async function recoveryFixture(
@@ -307,8 +343,39 @@ describe("run-agentic-refs CLI", () => {
       const result = runRefs(...args);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("references.json is missing");
+      expect(result.stderr).toContain("--rerun-references");
     });
   });
+
+  it("reruns a missing reference pass in recovery when asked", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await writeFile(
+        path.join(dir, "ocr", "page-001.md"),
+        `${QUOTE}
+
+## References
+
+Example Office. (2021). A coast survey.`,
+      );
+      await savePlan(dir, { ...savedPlan, referencePass: true });
+      for (const id of savedPlan.jobIds) {
+        await save(dir, `result-${id}.json`, found("Coastline"));
+      }
+      const result = runRefsWithReferenceLlm(...args, "--rerun-references");
+      expect(result.status).toBe(0);
+      const references = JSON.parse(
+        await readFile(path.join(dir, "references.json"), "utf8"),
+      );
+      expect(references.references).toEqual([
+        { author: "Example Office", title: "A coast survey", year: 2021 },
+      ]);
+      const run = JSON.parse(
+        await readFile(path.join(dir, "run-1.json"), "utf8"),
+      );
+      expect(run.stats.status).toBe("ok");
+      expect(run.agentic.referencesMissing).toBe(false);
+    });
+  }, 45_000);
 
   it("keeps a saved plan without a reference pass when the input hashes match", async () => {
     await recoveryFixture(async (dir, args) => {

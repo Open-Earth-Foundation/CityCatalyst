@@ -407,10 +407,9 @@ async function main() {
           if (incomplete) {
             line.error = "Judge returned an incomplete set of judgments";
           } else {
-            line.judgments = result.map(({ reason: _reason, ...judgment }) => ({
-              ...judgment,
-              reason: "Cached judge verdict",
-            }));
+            // The reason stays in the cache: scored.json, review.csv and
+            // report.md show it, and a rescore must not lose it.
+            line.judgments = result;
           }
         } catch (err) {
           line.error =

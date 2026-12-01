@@ -78,6 +78,9 @@ export function classifyBulkInventoryFile(validation: ValidationResult): {
   if (validation.isNICCDIES) {
     return { kind: "niccdies", detectedType: "niccdies" };
   }
+  if (validation.isCIRIS === true) {
+    return { kind: "ecrf", detectedType: "ciris" };
+  }
   if (validation.isBIOMATEC) {
     return { kind: "not_ecrf", detectedType: "biomatec" };
   }

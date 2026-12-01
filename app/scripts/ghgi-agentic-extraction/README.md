@@ -1,0 +1,78 @@
+# ghgi-agentic-extraction
+
+Measures Mirco's agentic PDF extraction pipeline (`pdf-extraction/`, used unchanged) on the held-out GHGI benchmark cases (CC-1370). `run.ts` runs the pipeline's Python client on each case's PDF, 3 attempts per case by default, and writes a rows folder that the benchmark scores with `--pipeline precomputed` (layout: `docs/PdfBenchmark.md`, "External pipelines").
+
+Every attempt is a paid OpenAI job. The runner never submits a job twice: see [Ledger and recovery](#ledger-and-recovery).
+
+## Files
+
+- `inputs.ts`: the per-case user prompt: the pipeline's `benchmarks/prompts/ghgi.md` plus a `case_context` line with city, year and a neutral guidance text (no answer-key information), the same as Mirco's catalogue.
+- `run.ts`: the runner: case selection, inputs, ledger, client runs and the rows folder.
+
+## Held-out rule
+
+The cases are the held-out block of `benchmarks/pdf/cases.json` (`C-027` to `C-036`, without `C-032`). The runner refuses to start without `--final-test` and refuses any other case. Use the held-out results for scores only: do not open the envelopes, answer keys or extracted values to tune prompts or the pipeline.
+
+## Setup
+
+1. Check out the pipeline in its own worktree, without changing it, and create its virtual environment (`.venv`, as in [`../crva-agentic-extraction/README.md`](../crva-agentic-extraction/README.md)).
+2. In that folder, copy `.env.example` to `.env` and set `OPENAI_API_KEY`, `EXTRACTION_MODEL=gpt-6.1-sol` and `EXTRACTION_REASONING_EFFORT=medium`. Mistral OCR is not used. The `.env` is git-ignored; never commit it.
+3. Start the service in `cmd.exe`: `run-demo.cmd` (serves `http://127.0.0.1:8080`). If the service requires a key, set `EXTRACTION_API_KEY` in the shell that runs `run.ts`.
+4. `benchmarks/pdf/config.local.json` must name the PDF folder (`pdfDir`), as for `pdf-benchmark.ts`.
+
+## Run
+
+From `app/`:
+
+```bash
+# No network call: cases, attempts, pages per PDF and a cost estimate.
+npx tsx scripts/ghgi-agentic-extraction/run.ts --final-test --mirco-dir <pdf-extraction> \
+  --out reports/ghgi-agentic-extraction/w0-final --dry-run
+
+# Paid run.
+npx tsx scripts/ghgi-agentic-extraction/run.ts --final-test --mirco-dir <pdf-extraction> \
+  --out reports/ghgi-agentic-extraction/w0-final
+
+# Score the rows folder.
+npx tsx scripts/pdf-benchmark.ts --cases C-027,C-028,C-029,C-030,C-031,C-033,C-034,C-035,C-036 \
+  --pipeline precomputed --rows-dir reports/ghgi-agentic-extraction/w0-final
+```
+
+Options: `--cases <ids>` (comma-separated held-out ids; default all 9), `--attempts <n>` (default 3), `--cap-usd <n>` (default 25), `--dry-run`.
+
+Settings, fixed: model `gpt-6.1-sol`, reasoning `medium`, Mistral OCR off, `--auto-repair --max-repairs 3`, client timeout 7200 s (the client cancels the job at its deadline), base URL `http://127.0.0.1:8080`, up to 3 attempts in parallel.
+
+Order of work:
+
+1. Selects the cases and finds each PDF; one error lists every missing PDF (exit 2, no network call).
+2. Writes `inputs/schema.json` (the pipeline's `ghgi.schema.json`), `inputs/user-prompt-<id>.md` and `run.json` (settings, Mirco and harness commits, SHA-256 of each input and PDF).
+3. `--dry-run` stops here: it prints the page count of each PDF and an estimate (per attempt 889,389 + 30,460 × pages input tokens, 94% cached, and 16,457 output tokens, at the `prices.json` price of `gpt-6.1-sol`).
+4. Checks `GET /v1/config`: key set, model `gpt-6.1-sol`, reasoning `medium` (exit 2 otherwise).
+5. Runs the attempts, saving each envelope as `results/<id>-attempt-<n>.json` and the client log as `logs/<id>-attempt-<n>.log`, then deletes the job on the service (`DELETE /v1/extractions/<id>`).
+6. Writes `manifest.json` for every saved envelope, failed ones included (the scorer counts a failed attempt as 0).
+
+The runner prints only case ids, attempt numbers, job IDs, states, token counts, cost and times. From an envelope it reads only `execution_status`, `usage`, `cost_usd` and `version`. The pipeline's envelopes carry no `cost_usd` or `version`; since `/v1/config` was checked, their tokens are priced at `gpt-6.1-sol`.
+
+Exit codes: 0 all attempts saved; 2 setup error (bad arguments, missing PDF or file, failed config check, another run using `--out`); 3 stopped by the cap or by an uncertain submission, or attempts left to resume.
+
+`app/reports/` is git-ignored. Never commit PDFs, envelopes, answer keys, `.env` or `config.local.json`.
+
+## Ledger and recovery
+
+`jobs.json` in `--out` records one entry per case and attempt and is rewritten after every state change:
+
+| State | Meaning | Next start |
+| --- | --- | --- |
+| `pending` | not submitted | submits it |
+| `submission_uncertain` | the client was started and no job ID is known yet | with a job ID: resumes it; without: stops every new submit (exit 3) |
+| `running` | the client log showed the job ID | resumes it: polls `GET /v1/extractions/<id>`, saves `/result`; no new submit |
+| `completed` | envelope saved, `execution_status` `completed` | skips it |
+| `failed` | envelope saved, any other `execution_status` | skips it; never rerun |
+
+Never resubmit a job whose submission is uncertain: it may already be running and paid. To recover, start the same command again with the same `--out`: it skips saved attempts and resumes known jobs by ID. A folder only resumes the cases and attempts it was started with, and refuses inputs (prompt, schema, PDF) that changed after an attempt was submitted. `jobs.lock` keeps a second runner off the same folder; delete it only after a crash, when no runner is active.
+
+When a start stops on a `submission_uncertain` entry without a job ID, look for the job in the service log (the `Accepted job <id>` line is also in `logs/<id>-attempt-<n>.log` when the client got that far). If the job exists, write its ID in `jobId` in `jobs.json`; the next start resumes it. Only if you are sure it was never accepted, set the entry back to `pending`.
+
+## Cost cap
+
+Before each new submit the runner adds up the cost of the saved attempts in the ledger. Above `--cap-usd` (default US$ 25) it submits nothing more, lets the attempts in flight finish, names the attempts not run and exits 3. Attempts in flight do not count until they finish, so the total can pass the cap by up to 3 attempts. An attempt with no usage in its envelope counts as 0.

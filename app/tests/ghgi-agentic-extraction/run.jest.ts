@@ -1,0 +1,486 @@
+import { describe, expect, it } from "@jest/globals";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { readRowsDir } from "@/backend/ingestion-benchmark/pipelines/rows-dir";
+import {
+  HELD_OUT,
+  loadCases,
+  type HarnessCase,
+} from "../../scripts/ghgi-agentic-extraction/inputs";
+import {
+  clientArgs,
+  envelopeOutcome,
+  estimate,
+  ledgerStatusFor,
+  manifestEntries,
+  nextAction,
+  overCap,
+  resolvePdfs,
+  schedule,
+  selectCases,
+  settleAttempt,
+  startLedger,
+  writeManifest,
+  type LedgerEntry,
+} from "../../scripts/ghgi-agentic-extraction/run";
+
+const MANIFEST = path.resolve("benchmarks/pdf/cases.json");
+const tmp = () => mkdtempSync(path.join(os.tmpdir(), "ghgi-run-"));
+const sha256 = (bytes: Buffer | string) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+function entry(over: Partial<LedgerEntry>): LedgerEntry {
+  return {
+    caseId: "C-027",
+    attempt: 1,
+    status: "pending",
+    jobId: null,
+    submittedAt: null,
+    finishedAt: null,
+    costUsd: null,
+    ...over,
+  };
+}
+
+/** One-row envelope with an invented city and invented numbers. */
+const SYNTHETIC_ENVELOPE = {
+  job_id: "job-test",
+  execution_status: "completed",
+  version: "gpt-6.1-sol",
+  usage: {
+    input_tokens: 1_000_000,
+    output_tokens: 10_000,
+    input_tokens_details: { cached_tokens: 900_000 },
+  },
+  result: {
+    data: {
+      city: "Testville",
+      reporting_year: 2031,
+      reported_total_tco2e: 1234.5,
+      total_basis: "invented",
+      reported_gross_total_tco2e: 1234.5,
+      reported_net_total_tco2e: null,
+      reported_removals_tco2e: null,
+      total_kind: "gross",
+      reconciliation_tolerance_tco2e: null,
+      rows: [
+        {
+          source_label: "Invented stationary energy",
+          gpc_ref: "I.1",
+          scope: 1,
+          emissions_tco2e: 1234.5,
+          notation_key: null,
+          row_role: "emission",
+          total_inclusion: "included",
+          scope_basis: "explicit",
+        },
+      ],
+    },
+  },
+};
+
+describe("selectCases", () => {
+  it("needs --final-test for the held-out set", () => {
+    expect(() => selectCases(null, false)).toThrow(
+      "the held-out set needs --final-test",
+    );
+    expect(() => selectCases(["C-027"], false)).toThrow(
+      "the held-out set needs --final-test",
+    );
+  });
+
+  it("returns the nine held-out ids", () => {
+    expect(selectCases(null, true)).toEqual(HELD_OUT);
+    expect(selectCases(["C-034"], true)).toEqual(["C-034"]);
+  });
+
+  it("refuses a case outside the held-out set", () => {
+    expect(() => selectCases(["C-015"], true)).toThrow(
+      "C-015 is not a held-out case",
+    );
+  });
+});
+
+describe("resolvePdfs", () => {
+  const cases = loadCases(MANIFEST, HELD_OUT);
+
+  it("finds each PDF in the first folder that has it", () => {
+    const a = tmp();
+    const b = tmp();
+    for (const c of cases) writeFileSync(path.join(b, c.fileName), "");
+    writeFileSync(path.join(a, cases[0].fileName), "");
+    const pdfs = resolvePdfs(cases, [a, b]);
+    expect(pdfs[cases[0].id]).toBe(path.join(a, cases[0].fileName));
+    expect(pdfs[cases[1].id]).toBe(path.join(b, cases[1].fileName));
+  });
+
+  it("lists every missing PDF in one error, before any paid call", () => {
+    const dir = tmp();
+    const missing = ["C-034", "C-035"];
+    for (const c of cases)
+      if (!missing.includes(c.id))
+        writeFileSync(path.join(dir, c.fileName), "");
+    let message = "";
+    try {
+      resolvePdfs(cases, [dir]);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain(
+      "PDF not found for C-034: Worcester, USA 2023.pdf",
+    );
+    const montevideo = cases.find((c) => c.id === "C-035") as HarnessCase;
+    expect(message).toContain(
+      `PDF not found for C-035: ${montevideo.fileName}`,
+    );
+  });
+});
+
+describe("clientArgs", () => {
+  it("passes the study settings in order, with Mistral OCR off", () => {
+    const args = clientArgs({
+      city: "C-027 · X · 2020 · canonical",
+      pdf: "a.pdf",
+      schema: "s.json",
+      prompt: "p.md",
+      out: "o.json",
+    });
+    expect(args).toEqual([
+      "-m",
+      "examples.extract",
+      "--city",
+      "C-027 · X · 2020 · canonical",
+      "--city-pdf",
+      "a.pdf",
+      "--schema",
+      "s.json",
+      "--user-prompt-file",
+      "p.md",
+      "--auto-repair",
+      "--max-repairs",
+      "3",
+      "--base-url",
+      "http://127.0.0.1:8080",
+      "--timeout",
+      "7200",
+      "--output",
+      "o.json",
+    ]);
+    expect(args).not.toContain("--mistral-ocr");
+  });
+});
+
+describe("nextAction", () => {
+  it("submits only pending attempts and never resubmits", () => {
+    expect(nextAction(entry({ status: "pending" }))).toBe("submit");
+    expect(
+      nextAction(entry({ status: "submission_uncertain", jobId: null })),
+    ).toBe("stop");
+    expect(
+      nextAction(entry({ status: "submission_uncertain", jobId: "j1" })),
+    ).toBe("resume");
+    expect(nextAction(entry({ status: "running", jobId: "j1" }))).toBe(
+      "resume",
+    );
+    expect(nextAction(entry({ status: "completed", jobId: "j1" }))).toBe(
+      "skip",
+    );
+    expect(nextAction(entry({ status: "failed", jobId: "j1" }))).toBe("skip");
+  });
+});
+
+describe("ledgerStatusFor", () => {
+  it("maps only completed to completed", () => {
+    expect(ledgerStatusFor("completed")).toBe("completed");
+    for (const s of ["failed", "cancelled", "timeout", "repair_error"])
+      expect(ledgerStatusFor(s)).toBe("failed");
+  });
+});
+
+describe("overCap", () => {
+  it("sums known costs and compares with the cap", () => {
+    const costs = (...c: (number | null)[]) =>
+      c.map((costUsd, i) => entry({ attempt: i + 1, costUsd }));
+    expect(overCap(costs(10, 9, null), 25)).toBe(false);
+    expect(overCap(costs(10, 9, 7), 25)).toBe(true);
+  });
+});
+
+describe("estimate", () => {
+  it("scales per-page usage by attempts at 94% cached input", () => {
+    const e = estimate([30], 3);
+    const input = 3 * (889389 + 30460 * 30);
+    expect(e.inputTokens).toBe(input);
+    expect(e.outputTokens).toBe(3 * 16457);
+    const cost =
+      ((input * 0.06) / 1e6) * 2.0 +
+      ((input * 0.94) / 1e6) * 0.1 +
+      ((3 * 16457) / 1e6) * 10.0;
+    expect(Math.abs(e.costUsd - cost)).toBeLessThan(0.01);
+  });
+});
+
+describe("writeManifest", () => {
+  it("writes a rows folder the benchmark loader reads", () => {
+    const dir = tmp();
+    mkdirSync(path.join(dir, "results"));
+    const file = "results/C-027-attempt-1.json";
+    writeFileSync(path.join(dir, file), JSON.stringify(SYNTHETIC_ENVELOPE));
+    const pdf = path.join(dir, "invented.pdf");
+    writeFileSync(pdf, "%PDF-invented");
+    writeManifest(dir, "w0-final", [
+      { caseId: "C-027", attempt: 1, file, pdf },
+    ]);
+
+    const manifest = JSON.parse(
+      readFileSync(path.join(dir, "manifest.json"), "utf8"),
+    );
+    expect(manifest.study).toBe("ghgi-heldout-baseline");
+    expect(manifest.stage).toBe("w0-final");
+    expect(manifest.entries).toEqual([
+      {
+        case_id: "C-027",
+        attempt: 1,
+        file,
+        sha256: sha256(readFileSync(path.join(dir, file))),
+        source_pdf_sha256: sha256("%PDF-invented"),
+      },
+    ]);
+
+    const rows = readRowsDir(dir);
+    expect(rows.info).toEqual({
+      study: "ghgi-heldout-baseline",
+      stage: "w0-final",
+    });
+    const read = rows.get("C-027", 1);
+    expect(read.data.rows).toHaveLength(1);
+    expect(read.sourcePdfSha256).toBe(sha256("%PDF-invented"));
+  });
+});
+
+describe("envelopeOutcome", () => {
+  it("reads only status, usage, cost_usd and version", () => {
+    const outcome = envelopeOutcome(SYNTHETIC_ENVELOPE);
+    // 100k uncached at $2, 900k cached at $0.1, 10k output at $10.
+    expect(outcome.costUsd).toBeCloseTo(0.2 + 0.09 + 0.1, 6);
+    expect(outcome).toEqual({
+      status: "completed",
+      costUsd: outcome.costUsd,
+      inputTokens: 1_000_000,
+      outputTokens: 10_000,
+    });
+    expect(JSON.stringify(outcome)).not.toContain("Testville");
+  });
+
+  it("prefers the envelope's own cost and maps other statuses to failed", () => {
+    const outcome = envelopeOutcome({
+      ...SYNTHETIC_ENVELOPE,
+      execution_status: "repair_error",
+      cost_usd: 1.5,
+    });
+    expect(outcome.status).toBe("failed");
+    expect(outcome.costUsd).toBe(1.5);
+  });
+
+  it("treats a missing status as failed", () => {
+    expect(envelopeOutcome({ result: null }).status).toBe("failed");
+  });
+});
+
+describe("settleAttempt", () => {
+  const submitted = entry({
+    status: "running",
+    jobId: "j1",
+    submittedAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  it("a client error after acceptance leaves the job to resume, never to resubmit", () => {
+    const settled = settleAttempt(submitted, { jobId: "j1", envelope: null });
+    expect(settled.status).toBe("running");
+    expect(settled.jobId).toBe("j1");
+    expect(nextAction(settled)).toBe("resume");
+  });
+
+  it("no job ID and no envelope stays uncertain and stops the next start", () => {
+    const settled = settleAttempt(
+      entry({ status: "submission_uncertain", submittedAt: "x" }),
+      { jobId: null, envelope: null },
+    );
+    expect(settled.status).toBe("submission_uncertain");
+    expect(nextAction(settled)).toBe("stop");
+  });
+
+  it("a saved non-completed envelope is failed and never rerun", () => {
+    const settled = settleAttempt(submitted, {
+      jobId: "j1",
+      envelope: { execution_status: "cancelled", cost_usd: 0.4 },
+      now: "2026-12-01T01:00:00.000Z",
+    });
+    expect(settled).toMatchObject({
+      status: "failed",
+      costUsd: 0.4,
+      finishedAt: "2026-12-01T01:00:00.000Z",
+    });
+    expect(nextAction(settled)).toBe("skip");
+    expect(
+      manifestEntries([settled], { "C-027": "a.pdf" }).map((m) => m.file),
+    ).toEqual(["results/C-027-attempt-1.json"]);
+  });
+});
+
+describe("startLedger", () => {
+  it("creates one pending entry per case and attempt", () => {
+    const ledger = startLedger(null, ["C-027", "C-028"], 2);
+    expect(ledger.map((e) => `${e.caseId}/${e.attempt}/${e.status}`)).toEqual([
+      "C-027/1/pending",
+      "C-027/2/pending",
+      "C-028/1/pending",
+      "C-028/2/pending",
+    ]);
+  });
+
+  it("keeps the saved states on a second start", () => {
+    const saved = [
+      entry({ attempt: 1, status: "completed", jobId: "a", costUsd: 1 }),
+      entry({ attempt: 2, status: "running", jobId: "b" }),
+    ];
+    expect(startLedger(saved, ["C-027"], 2)).toEqual(saved);
+  });
+
+  it("refuses a folder started with other cases or attempts", () => {
+    const saved = [entry({ attempt: 1 }), entry({ attempt: 2 })];
+    expect(() => startLedger(saved, ["C-027"], 3)).toThrow(
+      "other cases or attempts",
+    );
+  });
+});
+
+describe("schedule", () => {
+  function fakeRunner(cost: number) {
+    const submitted: string[] = [];
+    const resumed: string[] = [];
+    const id = (e: LedgerEntry) => `${e.caseId}/${e.attempt}`;
+    return {
+      submitted,
+      resumed,
+      submit: async (e: LedgerEntry) => {
+        submitted.push(id(e));
+        await new Promise((r) => setTimeout(r, 1));
+        Object.assign(e, { status: "completed", jobId: id(e), costUsd: cost });
+      },
+      resume: async (e: LedgerEntry) => {
+        resumed.push(id(e));
+        await new Promise((r) => setTimeout(r, 1));
+        Object.assign(e, { status: "completed", costUsd: cost });
+      },
+    };
+  }
+
+  it("a second start skips completed attempts and resumes running ones", async () => {
+    const ledger = [
+      entry({ attempt: 1, status: "completed", jobId: "a", costUsd: 1 }),
+      entry({ attempt: 2, status: "running", jobId: "b" }),
+      entry({ attempt: 3 }),
+    ];
+    const runner = fakeRunner(1);
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 3,
+      ...runner,
+    });
+    expect(runner.resumed).toEqual(["C-027/2"]);
+    expect(runner.submitted).toEqual(["C-027/3"]);
+    expect(result).toEqual({ stopReason: null, notRun: [] });
+  });
+
+  it("stops submitting once the cap is passed, while in-flight attempts finish", async () => {
+    const ledger = startLedger(null, ["C-027", "C-028"], 3);
+    const runner = fakeRunner(13);
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 1,
+      ...runner,
+    });
+    expect(runner.submitted).toEqual(["C-027/1", "C-027/2"]);
+    expect(result.stopReason).toBe("cap");
+    expect(result.notRun.map((e) => `${e.caseId}/${e.attempt}`)).toEqual([
+      "C-027/3",
+      "C-028/1",
+      "C-028/2",
+      "C-028/3",
+    ]);
+  });
+
+  it("over the cap with attempts in flight: resumes them, submits nothing", async () => {
+    const ledger = [
+      entry({ attempt: 1, status: "completed", jobId: "a", costUsd: 26 }),
+      entry({ attempt: 2, status: "running", jobId: "b" }),
+      entry({ attempt: 3 }),
+    ];
+    const runner = fakeRunner(1);
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 3,
+      ...runner,
+    });
+    expect(runner.resumed).toEqual(["C-027/2"]);
+    expect(runner.submitted).toEqual([]);
+    expect(result.stopReason).toBe("cap");
+  });
+
+  it("an uncertain submission stops all new submits", async () => {
+    const ledger = [
+      entry({ attempt: 1, status: "submission_uncertain", submittedAt: "x" }),
+      entry({ attempt: 2, status: "running", jobId: "b" }),
+      entry({ attempt: 3 }),
+    ];
+    const runner = fakeRunner(1);
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 3,
+      ...runner,
+    });
+    expect(runner.submitted).toEqual([]);
+    expect(runner.resumed).toEqual(["C-027/2"]);
+    expect(result.stopReason).toBe("uncertain");
+    expect(result.notRun.map((e) => e.attempt)).toEqual([1, 3]);
+  });
+
+  it("never reruns a failed attempt", async () => {
+    const ledger = [entry({ status: "failed", jobId: "a", costUsd: 1 })];
+    const runner = fakeRunner(1);
+    await schedule({ ledger, capUsd: 25, parallel: 3, ...runner });
+    expect(runner.submitted).toEqual([]);
+    expect(runner.resumed).toEqual([]);
+  });
+
+  it("an error in one attempt leaves its state and does not stop the others", async () => {
+    const ledger = startLedger(null, ["C-027"], 2);
+    const submitted: number[] = [];
+    await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 1,
+      submit: async (e) => {
+        submitted.push(e.attempt);
+        if (e.attempt === 1) {
+          Object.assign(e, { status: "running", jobId: "j1" });
+          throw new Error("client crashed");
+        }
+        Object.assign(e, { status: "completed", costUsd: 1 });
+      },
+      resume: async () => {
+        throw new Error("not expected");
+      },
+      log: () => {},
+    });
+    expect(submitted).toEqual([1, 2]);
+    expect(ledger[0].status).toBe("running");
+  });
+});

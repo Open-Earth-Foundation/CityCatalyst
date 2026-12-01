@@ -1,0 +1,872 @@
+/**
+ * Runs Mirco's agentic extraction pipeline on the held-out GHGI cases and writes
+ * a rows folder that `pdf-benchmark.ts --pipeline precomputed --rows-dir` scores.
+ * Paid: every attempt is an OpenAI job. A job is never submitted twice: the
+ * ledger (`jobs.json`) records each attempt before the client starts, and a
+ * second start resumes known jobs by ID. See README.md.
+ *
+ *   npx tsx scripts/ghgi-agentic-extraction/run.ts --final-test --mirco-dir <pdf-extraction> \
+ *     --out reports/ghgi-agentic-extraction/<run> [--cases C-027,C-028] [--attempts 3] \
+ *     [--cap-usd 25] [--dry-run]
+ *
+ * From an envelope the runner reads only `execution_status`, `usage`, `cost_usd`
+ * and `version`, and prints only ids, attempts, states, tokens, cost and times.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { PDFDocument } from "pdf-lib";
+import { flattenUsage } from "@/backend/ingestion-benchmark/pipelines/rows-dir";
+import {
+  pipelineCostUsd,
+  type ModelPrice,
+} from "@/backend/ingestion-benchmark/report";
+import {
+  HELD_OUT,
+  buildUserPrompt,
+  cityLabel,
+  loadCases,
+  type HarnessCase,
+} from "./inputs";
+
+const APP_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
+export const MODEL = "gpt-6.1-sol";
+const EFFORT = "medium";
+const BASE_URL = "http://127.0.0.1:8080";
+/** The client cancels the job at its deadline; its 1800 s default can cut a long report. */
+const CLIENT_TIMEOUT_S = 7200;
+const MAX_REPAIRS = 3;
+const PARALLEL = 3;
+const STUDY = "ghgi-heldout-baseline";
+const POLL_MS = 30_000;
+/** Job states after which `/result` is final (Mirco's `extractor/jobs.py` TERMINAL). */
+const TERMINAL = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+  "needs_input",
+  "repair_error",
+]);
+/** Usage model of one attempt from the CC-1370 plan: fixed input, input per page, output. */
+const INPUT_TOKENS_FIXED = 889389;
+const INPUT_TOKENS_PER_PAGE = 30460;
+const OUTPUT_TOKENS = 16457;
+const CACHED_INPUT_SHARE = 0.94;
+
+export type LedgerStatus =
+  "pending" | "submission_uncertain" | "running" | "completed" | "failed";
+
+export type LedgerEntry = {
+  caseId: string;
+  attempt: number;
+  status: LedgerStatus;
+  jobId: string | null;
+  submittedAt: string | null;
+  finishedAt: string | null;
+  costUsd: number | null;
+};
+
+export function selectCases(
+  ids: string[] | null,
+  finalTest: boolean,
+): string[] {
+  if (!finalTest) throw new Error("the held-out set needs --final-test");
+  if (ids === null) return [...HELD_OUT];
+  const outside = ids.filter((id) => !HELD_OUT.includes(id));
+  if (outside.length)
+    throw new Error(
+      outside.map((id) => `${id} is not a held-out case`).join("; "),
+    );
+  return ids;
+}
+
+/** Path of each case's PDF, from the first folder that has it; one error lists every missing file. */
+export function resolvePdfs(
+  cases: HarnessCase[],
+  pdfDirs: string[],
+): Record<string, string> {
+  const found: Record<string, string> = {};
+  const missing: string[] = [];
+  for (const c of cases) {
+    const pdf = pdfDirs
+      .map((dir) => path.join(dir, c.fileName))
+      .find((file) => existsSync(file));
+    if (pdf) found[c.id] = pdf;
+    else missing.push(`PDF not found for ${c.id}: ${c.fileName}`);
+  }
+  if (missing.length) throw new Error(missing.join("\n"));
+  return found;
+}
+
+export function clientArgs(input: {
+  city: string;
+  pdf: string;
+  schema: string;
+  prompt: string;
+  out: string;
+}): string[] {
+  return [
+    "-m",
+    "examples.extract",
+    "--city",
+    input.city,
+    "--city-pdf",
+    input.pdf,
+    "--schema",
+    input.schema,
+    "--user-prompt-file",
+    input.prompt,
+    "--auto-repair",
+    "--max-repairs",
+    String(MAX_REPAIRS),
+    "--base-url",
+    BASE_URL,
+    "--timeout",
+    String(CLIENT_TIMEOUT_S),
+    "--output",
+    input.out,
+  ];
+}
+
+/** Only a pending attempt is submitted; a known job is resumed; an unknown one stops the run. */
+export function nextAction(
+  entry: LedgerEntry,
+): "submit" | "resume" | "stop" | "skip" {
+  switch (entry.status) {
+    case "pending":
+      return "submit";
+    case "submission_uncertain":
+    case "running":
+      return entry.jobId ? "resume" : "stop";
+    default:
+      return "skip";
+  }
+}
+
+export function ledgerStatusFor(executionStatus: string): LedgerStatus {
+  return executionStatus === "completed" ? "completed" : "failed";
+}
+
+/** Known costs only; an attempt still running counts as 0. */
+export function overCap(entries: LedgerEntry[], capUsd: number): boolean {
+  return entries.reduce((sum, e) => sum + (e.costUsd ?? 0), 0) > capUsd;
+}
+
+const sha256 = (file: string) =>
+  createHash("sha256").update(readFileSync(file)).digest("hex");
+
+export function writeManifest(
+  dir: string,
+  stage: string,
+  entries: { caseId: string; attempt: number; file: string; pdf: string }[],
+): void {
+  const manifest = {
+    study: STUDY,
+    stage,
+    entries: entries.map((e) => ({
+      case_id: e.caseId,
+      attempt: e.attempt,
+      file: e.file,
+      sha256: sha256(path.join(dir, e.file)),
+      source_pdf_sha256: sha256(e.pdf),
+    })),
+  };
+  writeFileSync(
+    path.join(dir, "manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+}
+
+const resultFile = (e: Pick<LedgerEntry, "caseId" | "attempt">) =>
+  `results/${e.caseId}-attempt-${e.attempt}.json`;
+
+/** Every saved envelope, failed ones too: the scorer counts a failed attempt as 0. */
+export function manifestEntries(
+  ledger: LedgerEntry[],
+  pdfs: Record<string, string>,
+) {
+  return ledger
+    .filter((e) => e.status === "completed" || e.status === "failed")
+    .map((e) => ({
+      caseId: e.caseId,
+      attempt: e.attempt,
+      file: resultFile(e),
+      pdf: pdfs[e.caseId],
+    }));
+}
+
+let price: ModelPrice | null = null;
+function modelPrice(): ModelPrice {
+  price ??= (
+    JSON.parse(
+      readFileSync(path.join(APP_DIR, "benchmarks/pdf/prices.json"), "utf8"),
+    ) as { models: Record<string, ModelPrice> }
+  ).models[MODEL];
+  if (!price) throw new Error(`prices.json has no models["${MODEL}"]`);
+  return price;
+}
+
+/** Cost of one envelope, by the benchmark's own rule (report.ts). */
+function priced(input: {
+  costUsd: number | null;
+  usage: Record<string, number>;
+  version: string | null;
+}): number | null {
+  return pipelineCostUsd(
+    {
+      costUsd: input.costUsd,
+      usage: input.usage,
+      info: {
+        id: "precomputed",
+        study: null,
+        stage: null,
+        mode: null,
+        version: input.version,
+      },
+    },
+    { models: { [MODEL]: modelPrice() } },
+  ).costUsd;
+}
+
+export function estimate(
+  pages: number[],
+  attempts: number,
+): { inputTokens: number; outputTokens: number; costUsd: number } {
+  const inputTokens =
+    attempts *
+    pages.reduce(
+      (sum, p) => sum + INPUT_TOKENS_FIXED + INPUT_TOKENS_PER_PAGE * p,
+      0,
+    );
+  const outputTokens = attempts * pages.length * OUTPUT_TOKENS;
+  const costUsd = priced({
+    costUsd: null,
+    usage: {
+      input_tokens: inputTokens,
+      "input_tokens_details.cached_tokens": inputTokens * CACHED_INPUT_SHARE,
+      output_tokens: outputTokens,
+    },
+    version: MODEL,
+  });
+  return { inputTokens, outputTokens, costUsd: costUsd ?? 0 };
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Status, cost and token counts of an envelope. Reads only `execution_status`,
+ * `usage`, `cost_usd` and `version`. Mirco's envelopes carry no `version`; the
+ * service config was checked to be MODEL, so their tokens are priced at it.
+ */
+export function envelopeOutcome(envelope: unknown): {
+  status: LedgerStatus;
+  costUsd: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+} {
+  const env = isObj(envelope) ? envelope : {};
+  const status =
+    typeof env.execution_status === "string" ? env.execution_status : "";
+  const usage = flattenUsage(env.usage);
+  const costUsd = priced({
+    costUsd:
+      typeof env.cost_usd === "number" && Number.isFinite(env.cost_usd)
+        ? env.cost_usd
+        : null,
+    usage,
+    version: typeof env.version === "string" ? env.version : MODEL,
+  });
+  return {
+    status: ledgerStatusFor(status),
+    costUsd,
+    inputTokens: usage.input_tokens ?? null,
+    outputTokens: usage.output_tokens ?? null,
+  };
+}
+
+/**
+ * The entry after the client ended or a result was fetched. Without an
+ * envelope, a known job stays `running` (resumed by ID on the next start) and
+ * an unknown one stays `submission_uncertain` (stops the next start).
+ */
+export function settleAttempt(
+  entry: LedgerEntry,
+  outcome: { jobId: string | null; envelope: unknown; now?: string },
+): LedgerEntry {
+  if (outcome.envelope != null) {
+    const { status, costUsd } = envelopeOutcome(outcome.envelope);
+    return {
+      ...entry,
+      jobId: outcome.jobId,
+      status,
+      costUsd,
+      finishedAt: outcome.now ?? new Date().toISOString(),
+    };
+  }
+  return outcome.jobId
+    ? { ...entry, jobId: outcome.jobId, status: "running" }
+    : { ...entry, jobId: null, status: "submission_uncertain" };
+}
+
+/** A new ledger, or the saved one when it plans the same cases and attempts. */
+export function startLedger(
+  saved: LedgerEntry[] | null,
+  caseIds: string[],
+  attempts: number,
+): LedgerEntry[] {
+  const planned = caseIds.flatMap((caseId) =>
+    Array.from({ length: attempts }, (_, i) => ({ caseId, attempt: i + 1 })),
+  );
+  if (!saved)
+    return planned.map((p) => ({
+      ...p,
+      status: "pending",
+      jobId: null,
+      submittedAt: null,
+      finishedAt: null,
+      costUsd: null,
+    }));
+  const key = (e: { caseId: string; attempt: number }) =>
+    `${e.caseId}/${e.attempt}`;
+  if (saved.map(key).join() !== planned.map(key).join())
+    throw new Error(
+      "jobs.json in --out was started with other cases or attempts; use the same --cases and --attempts, or a new --out",
+    );
+  return saved;
+}
+
+const message = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
+
+/**
+ * Runs up to `parallel` attempts at once: known jobs are resumed first, then
+ * pending ones submitted. An uncertain submission stops every new submit; so
+ * does passing the cap, checked before each submit. In-flight attempts finish.
+ * An attempt that throws keeps the state its runner saved.
+ */
+export async function schedule(input: {
+  ledger: LedgerEntry[];
+  capUsd: number;
+  parallel: number;
+  submit: (e: LedgerEntry) => Promise<void>;
+  resume: (e: LedgerEntry) => Promise<void>;
+  log?: (line: string) => void;
+}): Promise<{ stopReason: "cap" | "uncertain" | null; notRun: LedgerEntry[] }> {
+  const { ledger, capUsd, parallel, submit, resume } = input;
+  const log = input.log ?? console.error;
+  const withAction = (action: ReturnType<typeof nextAction>) =>
+    ledger.filter((e) => nextAction(e) === action);
+  const notRun = withAction("stop");
+  let stopReason: "cap" | "uncertain" | null = notRun.length
+    ? "uncertain"
+    : null;
+  const queue = [...withAction("resume"), ...withAction("submit")];
+
+  const worker = async () => {
+    for (let e = queue.shift(); e; e = queue.shift()) {
+      const action = nextAction(e);
+      if (action === "submit") {
+        if (stopReason === null && overCap(ledger, capUsd)) stopReason = "cap";
+        if (stopReason !== null) {
+          notRun.push(e);
+          continue;
+        }
+      } else if (action !== "resume") continue;
+      try {
+        await (action === "submit" ? submit(e) : resume(e));
+      } catch (err) {
+        log(
+          `${e.caseId} attempt ${e.attempt}: ${message(err)} (left ${e.status})`,
+        );
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: parallel }, worker));
+  notRun.sort((a, b) => ledger.indexOf(a) - ledger.indexOf(b));
+  return { stopReason, notRun };
+}
+
+export function parseJobId(log: string): string | null {
+  return log.match(/Accepted job (\S+?);/)?.[1] ?? null;
+}
+
+function failureNote(jobId: string | null): string {
+  return jobId
+    ? `Job ${jobId} was accepted: do not resubmit; start again with the same --out to resume it by job ID.`
+    : "No job ID in the client log, so the submission is uncertain: check the service log before starting again (README, Recovery).";
+}
+
+/** Spawns the Python client; reports the job ID as soon as its log shows it. */
+function runClient(input: {
+  python: string;
+  args: string[];
+  cwd: string;
+  logPath: string;
+  onJobId: (jobId: string) => void;
+}): Promise<number | null> {
+  const log = createWriteStream(input.logPath);
+  let seen = "";
+  let found = false;
+  return new Promise((resolve, reject) => {
+    const child = spawn(input.python, input.args, {
+      cwd: input.cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.on("data", (chunk: Buffer) => log.write(chunk));
+    child.stderr.on("data", (chunk: Buffer) => {
+      log.write(chunk);
+      if (found) return;
+      seen += chunk.toString("utf8");
+      const jobId = parseJobId(seen);
+      if (jobId) {
+        found = true;
+        input.onJobId(jobId);
+      }
+    });
+    // Only emitted here when the process could not be started.
+    child.on("error", (err) => log.end(() => reject(err)));
+    child.on("close", (code) => log.end(() => resolve(code)));
+  });
+}
+
+type Args = {
+  finalTest: boolean;
+  cases: string[] | null;
+  attempts: number;
+  mircoDir: string;
+  out: string;
+  capUsd: number;
+  dryRun: boolean;
+};
+
+function parseArgs(argv: string[]): Args {
+  const value = (flag: string): string | undefined => {
+    const i = argv.indexOf(flag);
+    if (i < 0) return undefined;
+    const v = argv[i + 1];
+    if (!v || v.startsWith("--")) throw new Error(`${flag} needs a value`);
+    return v;
+  };
+  const required = (flag: string) => {
+    const v = value(flag);
+    if (!v) throw new Error(`Missing ${flag}`);
+    return v;
+  };
+  const attempts = Number(value("--attempts") ?? "3");
+  const capUsd = Number(value("--cap-usd") ?? "25");
+  if (!Number.isInteger(attempts) || attempts < 1)
+    throw new Error("--attempts must be a positive integer");
+  if (!Number.isFinite(capUsd) || capUsd <= 0)
+    throw new Error("--cap-usd must be a positive number");
+  const cases = value("--cases");
+  return {
+    finalTest: argv.includes("--final-test"),
+    cases: cases ? cases.split(",").map((id) => id.trim()) : null,
+    attempts,
+    mircoDir: path.resolve(required("--mirco-dir")),
+    out: path.resolve(required("--out")),
+    capUsd,
+    dryRun: argv.includes("--dry-run"),
+  };
+}
+
+const git = (args: string[]) =>
+  execFileSync("git", args, { encoding: "utf8" }).trim();
+
+async function pageCount(pdf: string): Promise<number> {
+  const doc = await PDFDocument.load(readFileSync(pdf), {
+    ignoreEncryption: true,
+    updateMetadata: false,
+  });
+  return doc.getPageCount();
+}
+
+const usd = (v: number | null) => (v === null ? "n/a" : `$${v.toFixed(2)}`);
+const tag = (e: LedgerEntry) => `${e.caseId} attempt ${e.attempt}`;
+const now = () => new Date().toISOString();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function main(): Promise<number> {
+  // Setup: anything wrong here stops before any network call (exit 2).
+  let args: Args;
+  let cases: HarnessCase[];
+  let pdfs: Record<string, string>;
+  let ledger: LedgerEntry[] | null;
+  const python = (mirco: string) =>
+    process.platform === "win32"
+      ? path.join(mirco, ".venv", "Scripts", "python.exe")
+      : path.join(mirco, ".venv", "bin", "python");
+  try {
+    args = parseArgs(process.argv.slice(2));
+    const ids = selectCases(args.cases, args.finalTest);
+    cases = loadCases(path.join(APP_DIR, "benchmarks/pdf/cases.json"), ids);
+    const config = JSON.parse(
+      readFileSync(
+        path.join(APP_DIR, "benchmarks/pdf/config.local.json"),
+        "utf8",
+      ),
+    ) as { pdfDir?: string | string[] };
+    if (!config.pdfDir)
+      throw new Error('benchmarks/pdf/config.local.json needs "pdfDir"');
+    pdfs = resolvePdfs(
+      cases,
+      Array.isArray(config.pdfDir) ? config.pdfDir : [config.pdfDir],
+    );
+    for (const file of [
+      python(args.mircoDir),
+      path.join(args.mircoDir, "benchmarks/prompts/ghgi.md"),
+      path.join(args.mircoDir, "benchmarks/schemas/ghgi.schema.json"),
+    ])
+      if (!existsSync(file)) throw new Error(`Not found: ${file}`);
+    const jobsFile = path.join(args.out, "jobs.json");
+    ledger = startLedger(
+      existsSync(jobsFile)
+        ? (
+            JSON.parse(readFileSync(jobsFile, "utf8")) as {
+              entries: LedgerEntry[];
+            }
+          ).entries
+        : null,
+      ids,
+      args.attempts,
+    );
+
+    // Inputs and run.json.
+    const inputsDir = path.join(args.out, "inputs");
+    mkdirSync(inputsDir, { recursive: true });
+    mkdirSync(path.join(args.out, "results"), { recursive: true });
+    mkdirSync(path.join(args.out, "logs"), { recursive: true });
+    const schemaText = readFileSync(
+      path.join(args.mircoDir, "benchmarks/schemas/ghgi.schema.json"),
+      "utf8",
+    );
+    const basePrompt = readFileSync(
+      path.join(args.mircoDir, "benchmarks/prompts/ghgi.md"),
+      "utf8",
+    );
+    const inputs: Record<string, string> = {
+      "inputs/schema.json": schemaText,
+      ...Object.fromEntries(
+        cases.map((c) => [
+          `inputs/user-prompt-${c.id}.md`,
+          buildUserPrompt(basePrompt, c),
+        ]),
+      ),
+    };
+    const hashes: Record<string, string> = {
+      ...Object.fromEntries(
+        Object.entries(inputs).map(([file, text]) => [
+          file,
+          createHash("sha256").update(text).digest("hex"),
+        ]),
+      ),
+      ...Object.fromEntries(
+        cases.map((c) => [`pdf:${c.id}`, sha256(pdfs[c.id])]),
+      ),
+    };
+    // Attempts already submitted must not be mixed with other inputs.
+    const runFile = path.join(args.out, "run.json");
+    if (ledger.some((e) => e.status !== "pending") && existsSync(runFile)) {
+      const previous = (
+        JSON.parse(readFileSync(runFile, "utf8")) as {
+          sha256?: Record<string, string>;
+        }
+      ).sha256;
+      const changed = Object.keys(hashes).filter(
+        (k) => previous?.[k] !== hashes[k],
+      );
+      if (changed.length)
+        throw new Error(
+          `inputs changed since attempts were submitted (${changed.join(", ")}); use a new --out`,
+        );
+    }
+    for (const [file, text] of Object.entries(inputs))
+      writeFileSync(path.join(args.out, file), text);
+    writeFileSync(
+      runFile,
+      `${JSON.stringify(
+        {
+          study: STUDY,
+          cases: ids,
+          attempts: args.attempts,
+          capUsd: args.capUsd,
+          settings: {
+            model: MODEL,
+            reasoningEffort: EFFORT,
+            mistralOcr: false,
+            autoRepair: true,
+            maxRepairs: MAX_REPAIRS,
+            timeoutS: CLIENT_TIMEOUT_S,
+            baseUrl: BASE_URL,
+            parallel: PARALLEL,
+          },
+          mircoCommit: git(["-C", args.mircoDir, "rev-parse", "HEAD"]),
+          harnessCommit: git(["-C", APP_DIR, "rev-parse", "HEAD"]),
+          pdfFiles: Object.fromEntries(cases.map((c) => [c.id, c.fileName])),
+          sha256: hashes,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } catch (err) {
+    console.error(message(err));
+    return 2;
+  }
+
+  if (args.dryRun) {
+    const pages: number[] = [];
+    for (const c of cases) {
+      const n = await pageCount(pdfs[c.id]);
+      pages.push(n);
+      console.log(`${c.id}: ${args.attempts} attempts, ${n} pages`);
+    }
+    const e = estimate(pages, args.attempts);
+    console.log(
+      `${cases.length * args.attempts} attempts; estimate ${e.inputTokens} input tokens (${CACHED_INPUT_SHARE * 100}% cached), ${e.outputTokens} output tokens, ${usd(e.costUsd)}; cap ${usd(args.capUsd)}`,
+    );
+    return 0;
+  }
+
+  // Service check: stops before any paid call.
+  const headers: Record<string, string> = process.env.EXTRACTION_API_KEY
+    ? { Authorization: `Bearer ${process.env.EXTRACTION_API_KEY}` }
+    : {};
+  const api = async (route: string, method = "GET") => {
+    const response = await fetch(`${BASE_URL}${route}`, { method, headers });
+    if (!response.ok)
+      throw new Error(`${method} ${route}: HTTP ${response.status}`);
+    return response;
+  };
+  try {
+    const config = (await (await api("/v1/config")).json()) as {
+      ready?: boolean;
+      authentication_required?: boolean;
+      model?: string;
+      reasoning_effort?: string;
+    };
+    const problems = [
+      !config.ready && "OPENAI_API_KEY is not set",
+      config.authentication_required &&
+        !headers.Authorization &&
+        "the service needs EXTRACTION_API_KEY",
+      config.model !== MODEL && `model is ${config.model}, expected ${MODEL}`,
+      config.reasoning_effort !== EFFORT &&
+        `effort is ${config.reasoning_effort}, expected ${EFFORT}`,
+    ].filter(Boolean);
+    if (problems.length) throw new Error(`Service: ${problems.join("; ")}`);
+  } catch (err) {
+    console.error(
+      `${message(err)} (is the pdf-extraction service running at ${BASE_URL}? see README)`,
+    );
+    return 2;
+  }
+
+  // Two runners on one ledger could submit the same pending attempt twice.
+  const lock = path.join(args.out, "jobs.lock");
+  try {
+    writeFileSync(lock, String(process.pid), { flag: "wx" });
+  } catch {
+    console.error(
+      `${lock} exists: another run is using this --out. If none is running (a crashed run), delete it and start again.`,
+    );
+    return 2;
+  }
+  try {
+    return await runLedger({ args, cases, pdfs, ledger, api, python });
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+async function runLedger(input: {
+  args: Args;
+  cases: HarnessCase[];
+  pdfs: Record<string, string>;
+  ledger: LedgerEntry[];
+  api: (route: string, method?: string) => Promise<Response>;
+  python: (mirco: string) => string;
+}): Promise<number> {
+  const { args, cases, pdfs, api, python } = input;
+  const { out, mircoDir, capUsd } = args;
+  const entries = input.ledger;
+  const jobsFile = path.join(out, "jobs.json");
+  const save = () => {
+    const tmp = `${jobsFile}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify({ entries }, null, 2)}\n`);
+    renameSync(tmp, jobsFile);
+  };
+  save();
+  const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+
+  /** Saves the envelope's state, prints its summary, then deletes the stopped job. */
+  const finish = async (e: LedgerEntry, jobId: string | null, text: string) => {
+    let envelope: unknown;
+    try {
+      envelope = JSON.parse(text);
+    } catch {
+      Object.assign(e, settleAttempt(e, { jobId, envelope: null }));
+      save();
+      throw new Error(`the result is not valid JSON. ${failureNote(jobId)}`);
+    }
+    Object.assign(e, settleAttempt(e, { jobId, envelope }));
+    save();
+    const { inputTokens, outputTokens } = envelopeOutcome(envelope);
+    const minutes = e.submittedAt
+      ? (
+          (Date.parse(e.finishedAt ?? now()) - Date.parse(e.submittedAt)) /
+          60_000
+        ).toFixed(1)
+      : "n/a";
+    console.log(
+      `${tag(e)}: ${e.status}; ${inputTokens ?? "n/a"} input / ${outputTokens ?? "n/a"} output tokens; ${usd(e.costUsd)}; ${minutes} min`,
+    );
+    if (jobId)
+      await api(`/v1/extractions/${jobId}`, "DELETE").catch((err) =>
+        console.error(
+          `${tag(e)}: could not delete job ${jobId}: ${message(err)}`,
+        ),
+      );
+  };
+
+  const submit = async (e: LedgerEntry) => {
+    const c = byId[e.caseId];
+    const outFile = path.join(out, resultFile(e));
+    const logPath = path.join(
+      out,
+      "logs",
+      `${e.caseId}-attempt-${e.attempt}.log`,
+    );
+    rmSync(outFile, { force: true });
+    // Recorded before the client starts: from here on the job may exist.
+    Object.assign(e, {
+      status: "submission_uncertain",
+      jobId: null,
+      submittedAt: now(),
+      finishedAt: null,
+      costUsd: null,
+    });
+    save();
+    console.log(`${tag(e)}: submitting`);
+    let exitCode: number | null;
+    try {
+      exitCode = await runClient({
+        python: python(mircoDir),
+        args: clientArgs({
+          city: cityLabel(c),
+          pdf: pdfs[c.id],
+          schema: path.join(out, "inputs/schema.json"),
+          prompt: path.join(out, `inputs/user-prompt-${c.id}.md`),
+          out: outFile,
+        }),
+        cwd: mircoDir,
+        logPath,
+        onJobId: (jobId) => {
+          Object.assign(e, { status: "running", jobId });
+          save();
+          console.log(`${tag(e)}: running, job ${jobId}`);
+        },
+      });
+    } catch (err) {
+      // The client never started, so nothing was submitted.
+      if (e.jobId === null) {
+        Object.assign(e, { status: "pending", submittedAt: null });
+        save();
+      }
+      throw err;
+    }
+    const jobId = e.jobId ?? parseJobId(readFileSync(logPath, "utf8"));
+    if (existsSync(outFile))
+      return finish(e, jobId, readFileSync(outFile, "utf8"));
+    Object.assign(e, settleAttempt(e, { jobId, envelope: null }));
+    save();
+    throw new Error(
+      `client exited with ${exitCode} and saved no result. ${failureNote(jobId)}`,
+    );
+  };
+
+  const resume = async (e: LedgerEntry) => {
+    const jobId = e.jobId as string;
+    console.log(`${tag(e)}: resuming job ${jobId}`);
+    const deadline = Date.now() + CLIENT_TIMEOUT_S * 1000;
+    for (;;) {
+      // Read-only polling of the existing job; transient errors are retried.
+      const state = await api(`/v1/extractions/${jobId}`)
+        .then(async (r) => ((await r.json()) as { status?: string }).status)
+        .catch((err) => {
+          console.error(`${tag(e)}: polling job ${jobId}: ${message(err)}`);
+          return undefined;
+        });
+      if (state && TERMINAL.has(state)) break;
+      if (Date.now() > deadline)
+        throw new Error(
+          `job ${jobId} is still ${state ?? "unknown"} after ${CLIENT_TIMEOUT_S} s; start again to keep waiting`,
+        );
+      await sleep(POLL_MS);
+    }
+    const text = await (await api(`/v1/extractions/${jobId}/result`)).text();
+    writeFileSync(path.join(out, resultFile(e)), text);
+    await finish(e, jobId, text);
+  };
+
+  const { stopReason, notRun } = await schedule({
+    ledger: entries,
+    capUsd,
+    parallel: PARALLEL,
+    submit,
+    resume,
+  });
+
+  writeManifest(out, path.basename(out), manifestEntries(entries, pdfs));
+  const spent = entries.reduce((sum, e) => sum + (e.costUsd ?? 0), 0);
+  const count = (s: LedgerStatus) =>
+    entries.filter((e) => e.status === s).length;
+  console.log(
+    `completed ${count("completed")}, failed ${count("failed")}, unsaved ${entries.length - count("completed") - count("failed")}; spent ${usd(spent)} of the ${usd(capUsd)} cap`,
+  );
+  const names = (list: LedgerEntry[]) => list.map(tag).join(", ");
+  if (stopReason) {
+    console.error(
+      stopReason === "cap"
+        ? `Stopped: cost passed the ${usd(capUsd)} cap. Not run: ${names(notRun)}`
+        : `Stopped: a submission is uncertain (no job ID). Not run: ${names(notRun)}. See README, Recovery.`,
+    );
+    return 3;
+  }
+  const unsaved = entries.filter((e) => nextAction(e) !== "skip");
+  if (unsaved.length) {
+    console.error(
+      `Not saved: ${names(unsaved)}. Start again with the same --out to resume them by job ID.`,
+    );
+    return 3;
+  }
+  return 0;
+}
+
+if (
+  process.argv[1] &&
+  pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
+) {
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((err) => {
+      console.error(message(err));
+      process.exitCode = 1;
+    });
+}

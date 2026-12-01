@@ -359,7 +359,7 @@ async function main() {
     bundle: CrvaDraftBundle | null;
   };
   const { bundle, stats } = run;
-  if (!bundle) {
+  if (stats.status !== "ok" || !bundle) {
     console.error(
       `${runPath} is a failed run (${stats.error ?? "no bundle"}); nothing scored.`,
     );

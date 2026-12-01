@@ -158,7 +158,7 @@ export function convertEnvelope(input: {
     ocr,
     ocrOn,
   });
-  return { stats, bundle, ambiguousItems };
+  return { stats, bundle: stats.status === "ok" ? bundle : null, ambiguousItems };
 }
 
 export async function runClient(input: {

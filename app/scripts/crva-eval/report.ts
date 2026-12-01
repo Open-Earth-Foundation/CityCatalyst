@@ -1,6 +1,6 @@
 import { ADAPTER_TO_GOLD_FIELD, formatPartPages, goldFieldId } from "./types";
 import { CRVA_FIELD_IDS } from "@/backend/ingest/plugins/ccra/draft-schema";
-import type { RunStats } from "./run-adapter";
+import { validationDropShare, type RunStats } from "./run-adapter";
 import { citedPage, GOLD_GAP, NOT_JUDGED } from "./score";
 import {
   ERROR_CAUSES,
@@ -333,8 +333,7 @@ export function buildReport(input: {
   const v0 = summarize(rows, (r) => r.isV0Field);
   const other = summarize(rows, (r) => !r.isV0Field);
 
-  const total = stats.valuesKept + stats.valuesDropped;
-  const droppedShare = total === 0 ? 0 : stats.valuesDropped / total;
+  const droppedShare = validationDropShare(stats);
 
   const trapRows = rows.filter((r) => r.trap);
   const trapSummary = summarize(trapRows);
@@ -422,11 +421,13 @@ export function buildReport(input: {
       "",
       "| Threshold | Result | Status |",
       "| --- | --- | --- |",
-      check(
-        "Dropped values under 5%",
-        droppedShare < THRESHOLDS.maxDropped,
-        pct(droppedShare),
-      ),
+      droppedShare === null
+        ? "| Dropped values under 5% | — | not measured |"
+        : check(
+            "Dropped values under 5%",
+            droppedShare < THRESHOLDS.maxDropped,
+            pct(droppedShare),
+          ),
       check(
         `At least ${THRESHOLDS.minFields} of ${CRVA_FIELD_IDS.length} v0 fields with a value`,
         stats.fieldsWithValue >= THRESHOLDS.minFields,
@@ -455,7 +456,9 @@ export function buildReport(input: {
       `- Extraction model: ${input.extractionModel ?? "unknown"}`,
       `- Run ${stats.run}: ${stats.status}, ${stats.minutes} min, ${stats.parts} parts, ${stats.llmCalls} LLM calls`,
       `- Part pages: ${stats.partRanges?.length ? formatPartPages(stats.partRanges) + (input.partRangesRecomputed ? " (recomputed from the PDF)" : "") : "part pages not recorded"}`,
-      `- Values kept: ${stats.valuesKept}, dropped: ${stats.valuesDropped}`,
+      stats.extractionJobs
+        ? `- Values kept after combining: ${stats.valuesKept}. Validation drops across completed jobs: ${droppedShare === null ? "not measured" : stats.valuesDropped}.`
+        : `- Values kept: ${stats.valuesKept}, dropped: ${stats.valuesDropped}`,
       `- Fields with a value: ${stats.fieldsWithValue} of ${CRVA_FIELD_IDS.length}`,
       `- Uncertain rows: ${uncertain}`,
       `- Duplicates: ${duplicates}`,

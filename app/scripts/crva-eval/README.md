@@ -26,7 +26,7 @@ npx tsx scripts/crva-eval/score-run.ts --gold <path-to-gold.xlsx> --run reports/
 
 Options: `--max-part-mib <n>` on `run-adapter.ts` sets the largest PDF part (default 15). On `score-run.ts`, verdicts from `judge.jsonl` are reused when the SHA-256 of the rebuilt request matches, including ordered values, evidence and answer-key rows. Complete legacy requests are compared locally. Fields with missing or changed inputs are judged again. Use an approved judge for online scoring because the request includes answer-key content. `--rejudge` renames the existing log to `judge.<timestamp>.jsonl` and judges every field again. `--seed 1285` changes the review sample. `--pdf <path> [--max-part-mib 15]` is for run files recorded before part pages existed: it splits the PDF again (deterministic) and, if the page count matches the gold and the part count matches the run, `report.md` shows the part pages labelled "recomputed from the PDF"; otherwise it warns and keeps "part pages not recorded". It is ignored when the run file already has part pages, and the run file is never rewritten.
 
-`score-run.ts` refuses a failed run (`bundle` null) and a gold file whose `PDF pages` differs from the run's page count. It warns when the Header's PDF file name differs from the run's file (case and an `_escaneado` suffix are ignored). Only v0 fields with values need judge calls. If a field still has unjudged values after two attempts, the command writes diagnostic artifacts, lists the field in `report.md` and exits with status 1. Running the command again reuses complete judgments for unchanged fields and retries incomplete fields.
+`score-run.ts` requires a successful run with a bundle and a gold file whose `PDF pages` matches the run's page count. It warns when the Header's PDF file name differs from the run's file (case and an `_escaneado` suffix are ignored). Only v0 fields with values need judge calls. If a field still has unjudged values after two attempts, the command writes diagnostic artifacts, lists the field in `report.md` and exits with status 1. Running the command again reuses complete judgments for unchanged fields and retries incomplete fields.
 
 ## OCR once, compare extractors
 
@@ -45,6 +45,8 @@ npx tsx scripts/crva-eval/compare.ts --label v0 --dir <run dir> --label A --dir 
 ```
 
 It reads `run-<n>.json` and `score-run-<n>/scored.json` of each directory. Planned or combined extractions need a score that matches the current bundle and completion counts. The `Runs` column counts usable scores, failed runs, runs without a current score and runs with unjudged values (`2 (1 failed, 1 unscored, 1 incomplete)`). Only usable scores contribute to the metrics. When completion counts are available, each label gets a row per count, such as `2/3 jobs` and `3/3 jobs`. The metrics use the same v0 field filter as `report.md` and include share correct, coverage, precision, values kept, dropped share, minutes, tokens and model turns.
+
+For a vote or union, the validation drop rate uses the candidates from the completed jobs before combining. Older combined runs without those counts have no measured drop rate.
 
 ## Output
 

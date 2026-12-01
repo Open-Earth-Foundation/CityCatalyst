@@ -550,6 +550,32 @@ async function main() {
   const invalid = loaded.filter((job) => job.invalid).map((job) => job.group);
   if (invalid.length)
     console.warn(`Invalid results (not JSON): ${invalid.join(", ")}`);
+  const loggedIds = new Map(jobs.map(({ group, jobId }) => [group, jobId]));
+  const loggedGroups = new Map(jobs.map(({ group, jobId }) => [jobId, group]));
+  const acceptedIds = new Set<string>();
+  const acceptedJobIds = new Map<string, string>();
+  for (const job of loaded) {
+    const jobId = (job.envelope as { job_id?: unknown }).job_id;
+    if (typeof jobId !== "string" || !jobId) continue;
+    const expectedId = loggedIds.get(job.group);
+    const otherGroup = loggedGroups.get(jobId);
+    const problem =
+      expectedId && expectedId !== jobId
+        ? `expected ${expectedId}`
+        : otherGroup && otherGroup !== job.group
+          ? `belongs to ${otherGroup}`
+          : acceptedIds.has(jobId)
+            ? "already used by another result"
+            : null;
+    if (problem) {
+      console.warn(`${job.group}: ignoring result for ${jobId} (${problem})`);
+      job.envelope = { result: null, execution_status: "wrong_job" };
+      job.invalid = true;
+    } else {
+      acceptedIds.add(jobId);
+      acceptedJobIds.set(job.group, jobId);
+    }
+  }
   const fromReferences = references
     ? referenceItems(
         references.entries,
@@ -590,7 +616,7 @@ async function main() {
       ocr,
       ocrOn: false,
     });
-    // A missing or unparseable file provides no turn count. Count only jobs with saved data.
+    // Missing, unparseable, or mismatched files provide no usage for this slot.
     const missingCount = subset.filter(
       (job) => job.missing || job.invalid,
     ).length;
@@ -605,13 +631,19 @@ async function main() {
       : loaded.map((l) => convert([l]));
   for (const [k, part] of parts.entries()) {
     if (parts.length === 1) break;
+    const { group } = loaded[k];
+    const stats = withReferenceStatus({ ...part.stats, run: k + 1 });
     await writeFile(
       path.join(outDir, `part-${k + 1}.json`),
       JSON.stringify(
         {
-          stats: withReferenceStatus({ ...part.stats, run: k + 1 }),
+          stats,
           warnings: [],
-          bundle: referenceError ? null : part.bundle,
+          bundle: stats.status === "ok" ? part.bundle : null,
+          agentic: {
+            jobId: acceptedJobIds.get(group) ?? loggedIds.get(group) ?? null,
+            inputs,
+          },
         },
         null,
         2,
@@ -678,7 +710,7 @@ async function main() {
             };
             return {
               group,
-              jobId: jobs.find((x) => x.group === group)?.jobId ?? null,
+              jobId: loggedIds.get(group) ?? acceptedJobIds.get(group) ?? null,
               status: j.execution_status ?? null,
               repairs: j.repair?.repairs ?? null,
               usage: j.usage ?? null,

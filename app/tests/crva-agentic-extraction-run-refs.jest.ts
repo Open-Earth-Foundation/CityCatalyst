@@ -252,6 +252,48 @@ describe("run-agentic-refs CLI", () => {
     });
   });
 
+  it("does not count a malformed completed envelope toward quorum", async () => {
+    await recoveryFixture(async (dir, args) => {
+      await savePlan(dir, savedPlan);
+      await save(dir, "result-single-1.json", found("Coastline"));
+      await save(dir, "result-single-2.json", {
+        execution_status: "completed",
+        result: { fields: [] },
+      });
+      const result = runRefs(...args);
+      expect(result.status).toBe(1);
+      const run = JSON.parse(
+        await readFile(path.join(dir, "run-1.json"), "utf8"),
+      );
+      expect(run.stats.extractionJobs).toEqual({ completed: 1, expected: 3 });
+      expect(run.bundle).toBeNull();
+    });
+  });
+
+  it.each([false, true])(
+    "counts a copied result only once (client logs present: %s)",
+    async (withLogs) => {
+      await recoveryFixture(async (dir, args) => {
+        await savePlan(dir, savedPlan);
+        const envelope = { ...found("Coastline"), job_id: "job_first" };
+        await save(dir, "result-single-1.json", envelope);
+        await save(dir, "result-single-2.json", envelope);
+        if (withLogs) {
+          await writeFile(path.join(dir, "client-single-1.log"), "Accepted job job_first;");
+          await writeFile(path.join(dir, "client-single-2.log"), "Accepted job job_second;");
+        }
+        const result = runRefs(...args);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toMatch(/single-2: .*job_first/);
+        const run = JSON.parse(
+          await readFile(path.join(dir, "run-1.json"), "utf8"),
+        );
+        expect(run.stats.extractionJobs).toEqual({ completed: 1, expected: 3 });
+        expect(run.bundle).toBeNull();
+      });
+    },
+  );
+
   it("recovers a three-job vote when one result file is truncated JSON", async () => {
     await recoveryFixture(async (dir, args) => {
       await savePlan(dir, savedPlan);

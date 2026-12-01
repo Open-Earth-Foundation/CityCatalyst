@@ -15,7 +15,7 @@
  * the other ("Salud" and "Salud pública").
  * A cluster keeps the value with the longest quote.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -227,6 +227,13 @@ export function combinedBundle(
 export function combinedStats(stats: RunStats[], values: number): RunStats {
   const sum = (k: keyof RunStats) =>
     stats.reduce((t, s) => t + ((s[k] as number) ?? 0), 0);
+  const completed = stats.filter((s) => s.status === "ok");
+  const droppedByReason: RunStats["droppedByReason"] = {};
+  for (const job of completed) {
+    for (const [reason, count] of Object.entries(job.droppedByReason)) {
+      droppedByReason[reason] = (droppedByReason[reason] ?? 0) + count;
+    }
+  }
   return {
     ...stats[0],
     minutes: Math.max(...stats.map((s) => s.minutes)),
@@ -236,8 +243,16 @@ export function combinedStats(stats: RunStats[], values: number): RunStats {
     llmCalls: sum("llmCalls"),
     modelTurns: sum("modelTurns"),
     valuesKept: values,
-    valuesDropped: 0,
-    droppedByReason: {},
+    valuesKeptBeforeCombining: completed.some(
+      (s) => s.extractionJobs && s.valuesKeptBeforeCombining === undefined,
+    )
+      ? undefined
+      : completed.reduce(
+          (t, s) => t + (s.valuesKeptBeforeCombining ?? s.valuesKept),
+          0,
+        ),
+    valuesDropped: completed.reduce((t, s) => t + s.valuesDropped, 0),
+    droppedByReason,
   };
 }
 
@@ -303,17 +318,57 @@ async function main() {
     .slice(2)
     .filter((a, i, all) => !flags.has(a) && !flags.has(all[i - 1] ?? ""));
   if (inputs.length < 2) throw new Error("Give at least two run files");
+  const inputPaths = await Promise.all(inputs.map((file) => realpath(file)));
+  if (new Set(inputPaths).size !== inputPaths.length) {
+    throw new Error("Pass distinct run files");
+  }
   const runs = await Promise.all(
-    inputs.map(async (f) => JSON.parse(await readFile(f, "utf8"))),
+    inputPaths.map(
+      async (file) =>
+        JSON.parse(await readFile(file, "utf8")) as {
+          stats: RunStats;
+          bundle: CrvaDraftBundle | null;
+          agentic?: {
+            jobId?: string | null;
+            jobs?: { jobId?: string | null }[];
+            inputs?: { pdfSha256?: string };
+          };
+        },
+    ),
   );
   const min =
     minText === undefined ? majorityVotes(runs.length) : Number(minText);
-  const baseBundle = runs.find((r) => r.bundle)?.bundle as
-    CrvaDraftBundle | undefined;
+  const baseBundle = runs.find((r) => r.bundle)?.bundle;
   if (!baseBundle) throw new Error("None of the run files contains a bundle");
+  const pdfHashes = new Set(
+    runs.map(({ agentic }) => agentic?.inputs?.pdfSha256).filter(Boolean),
+  );
+  const mismatchedReport = runs.some(
+    ({ bundle }) =>
+      bundle &&
+      (bundle.file !== baseBundle.file ||
+        bundle.pageCount !== baseBundle.pageCount),
+  );
+  if (pdfHashes.size > 1 || mismatchedReport) {
+    throw new Error("All run files must describe the same report");
+  }
+  const seenJobs = new Set<string>();
+  for (const { agentic } of runs) {
+    const jobIds = new Set([
+      agentic?.jobId,
+      ...(agentic?.jobs ?? []).map((job) => job.jobId),
+    ]);
+    for (const id of jobIds) {
+      if (!id) continue;
+      if (seenJobs.has(id)) {
+        throw new Error(`Extraction job ${id} appears in multiple run files`);
+      }
+      seenJobs.add(id);
+    }
+  }
   const { bundle, stats, valuesPerRun } = combineRuns({
     bundles: runs.map((r) => r.bundle ?? { ...baseBundle, values: [] }),
-    stats: runs.map((r) => r.stats as RunStats),
+    stats: runs.map((r) => r.stats),
     mode,
     min,
   });

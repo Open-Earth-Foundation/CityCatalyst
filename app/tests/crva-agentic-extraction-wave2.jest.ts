@@ -244,6 +244,7 @@ describe("mergeEnvelopes", () => {
     const env = mergeEnvelopes([
       {
         execution_status: "completed",
+        result: { data: {}, fields: [] },
         repair: { repairs: 1 },
         usage: {
           input_tokens: 10,
@@ -254,6 +255,7 @@ describe("mergeEnvelopes", () => {
       },
       {
         execution_status: "completed",
+        result: { data: {}, fields: [] },
         repair: { repairs: 0 },
         usage: { input_tokens: 5, output_tokens: 1 },
       },
@@ -271,7 +273,7 @@ describe("mergeEnvelopes", () => {
 
   it("reports a failed job", () => {
     const env = mergeEnvelopes([
-      { execution_status: "completed", usage: {} },
+      { execution_status: "completed", result: { data: {}, fields: [] }, usage: {} },
       { execution_status: "repair_error", usage: {} },
     ]);
     expect(env.execution_status).toBe("partial: repair_error");

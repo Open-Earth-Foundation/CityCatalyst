@@ -42,7 +42,7 @@ const OutcomeSchema = z.object({
   observations: z.array(z.object({ evidence: z.array(z.unknown()) })),
 });
 const ResultSchema = z.object({
-  data: z.record(z.string(), z.unknown()).catch({}),
+  data: z.record(z.string(), z.unknown()),
   fields: z.array(z.unknown()),
 });
 const EnvelopeSchema = z.object({
@@ -64,6 +64,14 @@ const UsageSchema = z.object({
     .object({ reasoning_tokens: z.number().catch(0) })
     .catch({ reasoning_tokens: 0 }),
 });
+
+function resultProblem(
+  result: unknown,
+  status: string | undefined,
+): string | undefined {
+  if (status !== "completed") return status ?? "unknown";
+  if (!ResultSchema.safeParse(result).success) return "missing or invalid result";
+}
 
 /** RFC 6901 pointer segments. */
 function pointerSegments(pointer: string): string[] {
@@ -257,9 +265,11 @@ export function agenticRunStats(input: {
     repair: undefined,
     usage: undefined,
   }).parse(envelope);
-  const error =
-    env.result == null || bundle === null
-      ? `Pipeline result is null (execution_status: ${env.execution_status ?? "unknown"})`
+  const problem = resultProblem(env.result, env.execution_status);
+  const error = problem
+    ? `Pipeline job did not return a completed result (${problem})`
+    : bundle === null
+      ? "Pipeline result could not be converted"
       : undefined;
   const kept = error ? null : bundle;
   const turns = (env.repair?.repairs ?? 0) + 1;
@@ -503,14 +513,14 @@ export function mergeEnvelopes(envelopes: unknown[]): {
   );
   const usage = parsed.map((e) => agenticUsage(e.usage));
   const failed = parsed
-    .map((e) => e.execution_status ?? "unknown")
-    .filter((s) => s !== "completed");
+    .map((e) => resultProblem(e.result, e.execution_status))
+    .filter((problem) => problem !== undefined);
   const sum = (pick: (u: AgenticUsage) => number) =>
     usage.reduce((total, u) => total + pick(u), 0);
   return {
     // A run missing a field group is not complete: agenticRunStats marks it failed.
     result:
-      failed.length === 0 && parsed.every((e) => e.result != null)
+      failed.length === 0
         ? { data: {}, fields: [] }
         : null,
     execution_status: failed.length

@@ -1,9 +1,13 @@
+import { spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import type {
   CrvaDraftBundle,
   CrvaDraftValue,
 } from "@/backend/ingest/plugins/ccra/draft-schema";
-import type { RunStats } from "../scripts/crva-eval/run-adapter";
+import { runsTableMarkdown, type RunStats } from "../scripts/crva-eval/run-adapter";
 import { runPlan } from "../scripts/crva-agentic-extraction/run-agentic-refs";
 import {
   clusterValues,
@@ -335,6 +339,38 @@ describe("combineRuns", () => {
   const heat = c12("Olas de calor", "Energía", "Cortes");
   const drought = c12("Sequías", "Alimentos", "Precio");
 
+  it.each(["duplicate run", "different report"])(
+    "rejects a %s in the offline vote",
+    async (problem) => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), "crva-combine-"));
+      try {
+        const first = path.join(dir, "run-1.json");
+        const second = path.join(dir, "run-2.json");
+        const data = { bundle: bundle([heat]), stats: stats(100, 10) };
+        await writeFile(first, JSON.stringify(data));
+        await writeFile(
+          second,
+          JSON.stringify({ ...data, bundle: { ...data.bundle, file: "other.pdf" } }),
+        );
+        const result = spawnSync(
+          process.execPath,
+          [
+            "--import", "tsx", "scripts/crva-agentic-extraction/combine.ts",
+            "--mode", "vote", "--out", path.join(dir, "combined.json"),
+            first, problem === "duplicate run" ? first : second,
+          ],
+          { encoding: "utf8", timeout: 10_000 },
+        );
+        expect(result.status).toBe(1);
+        expect(result.stderr).toMatch(
+          problem === "duplicate run" ? /distinct run files/ : /same report/,
+        );
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("votes 2 of 3 and sums the runs' tokens", () => {
     const out = combineRuns({
       bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
@@ -380,6 +416,35 @@ describe("combineRuns", () => {
       mode: "union",
     });
     expect(out.bundle.values).toHaveLength(2);
+  });
+
+  it("measures validation drops before voting removes or merges values", () => {
+    const out = combineRuns({
+      bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
+      stats: [
+        {
+          ...stats(100, 10),
+          valuesKept: 2,
+          valuesDropped: 1,
+          droppedByReason: { quote_mismatch: 1 },
+        },
+        stats(200, 12),
+        {
+          ...stats(300, 11),
+          valuesKept: 0,
+          valuesDropped: 1,
+          droppedByReason: { invalid_value: 1 },
+        },
+      ],
+      mode: "vote",
+    });
+    expect(out.bundle.values).toEqual([heat]);
+    expect(out.stats).toMatchObject({
+      valuesKept: 1,
+      valuesDropped: 2,
+      droppedByReason: { quote_mismatch: 1, invalid_value: 1 },
+    });
+    expect(runsTableMarkdown([out.stats])).toContain("| Dropped share | 40.0% |");
   });
 
   it("counts only completed jobs in a vote, retaining failed-job costs", () => {

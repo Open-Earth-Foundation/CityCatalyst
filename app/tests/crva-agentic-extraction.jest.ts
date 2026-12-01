@@ -674,6 +674,20 @@ describe("review fixes", () => {
     expect(ok.ambiguousItems).toBe(0);
   });
 
+  it.each([
+    { execution_status: "repair_error", result: { data: {}, fields: [] } },
+    { execution_status: "completed", result: { fields: [] } },
+  ])("does not make an unusable saved envelope scoreable (%j)", (envelope) => {
+    const converted = convertEnvelope({
+      envelope,
+      ocr: OCR,
+      ocrOn: false,
+      minutes: 0,
+    });
+    expect(converted.stats.status).toBe("failed");
+    expect(converted.bundle).toBeNull();
+  });
+
   it("never tells David a failed submission is safe to repeat", () => {
     expect(failureNote(null)).toContain("uncertain");
     expect(failureNote(null)).not.toContain("not submitted");

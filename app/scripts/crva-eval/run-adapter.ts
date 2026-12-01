@@ -51,6 +51,8 @@ export interface RunStats {
   llmCalls: number;
   nonStopFinishes: number;
   valuesKept: number;
+  /** Validated values across completed jobs, before voting or union removes values. */
+  valuesKeptBeforeCombining?: number;
   valuesDropped: number;
   droppedByReason: Record<string, number>;
   fieldsWithValue: number;
@@ -182,11 +184,13 @@ export async function runOnce(input: RunOnceInput): Promise<{
   return { bundle: merged, warnings, stats };
 }
 
-function droppedShare(s: RunStats): string {
-  const total = s.valuesKept + s.valuesDropped;
-  return total === 0
-    ? "n/a"
-    : `${((s.valuesDropped / total) * 100).toFixed(1)}%`;
+export function validationDropShare(stats: RunStats): number | null {
+  const kept =
+    stats.valuesKeptBeforeCombining ??
+    (stats.extractionJobs ? undefined : stats.valuesKept);
+  if (kept === undefined) return null;
+  const total = kept + stats.valuesDropped;
+  return total === 0 ? null : stats.valuesDropped / total;
 }
 
 function droppedByReason(s: RunStats): string {
@@ -217,7 +221,13 @@ export function runsTableMarkdown(stats: RunStats[]): string {
     ],
     ["Values kept", (s) => s.valuesKept],
     ["Values dropped", (s) => s.valuesDropped],
-    ["Dropped share", droppedShare],
+    [
+      "Dropped share",
+      (s) => {
+        const share = validationDropShare(s);
+        return share === null ? "n/a" : `${(share * 100).toFixed(1)}%`;
+      },
+    ],
     ["Figures listed", (s) => s.figures],
     ["Warnings", (s) => s.warnings],
     ["LLM calls", (s) => s.llmCalls],

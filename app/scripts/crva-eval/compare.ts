@@ -12,7 +12,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import { coverage, precision, summarize } from "./report";
-import type { RunStats } from "./run-adapter";
+import { validationDropShare, type RunStats } from "./run-adapter";
 import {
   isUnjudgedRow,
   SCORE_INPUT_FILE,
@@ -110,10 +110,9 @@ export function compareRows(inputs: CompareInput[]): string {
       ...(incomplete ? [`${incomplete} incomplete`] : []),
     ];
     const v0 = used.map((u) => u.rows.filter((r) => r.isV0Field));
-    const dropped = used.map(({ stats: s }) => {
-      const total = s.valuesKept + s.valuesDropped;
-      return total === 0 ? 0 : s.valuesDropped / total;
-    });
+    const dropped = used
+      .map(({ stats: s }) => validationDropShare(s))
+      .filter((share) => share !== null);
     const turns = used
       .map((u) => u.stats.modelTurns)
       .filter((t): t is number => t !== undefined);
@@ -137,7 +136,7 @@ export function compareRows(inputs: CompareInput[]): string {
         (s) => s.valuesKept,
         (x) => x.toFixed(1),
       ),
-      used.length ? pct(mean(dropped)) : "—",
+      dropped.length ? pct(mean(dropped)) : "—",
       avg(
         (s) => s.minutes,
         (x) => x.toFixed(1),

@@ -14,6 +14,37 @@ const SOURCE = {
 const REASON = "The value names the same coast as the answer key.";
 const PROVIDER_ERROR = "Provider error with private prompt content";
 
+it("refuses to judge a failed legacy run that saved a partial bundle", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "crva-failed-score-"));
+  try {
+    const runPath = path.join(dir, "run-1.json");
+    await writeFile(
+      runPath,
+      JSON.stringify({
+        stats: { status: "failed", error: "extraction failed" },
+        bundle: { file: SOURCE.file, pageCount: 1, figures: [], values: [] },
+      }),
+    );
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import", "tsx", "scripts/crva-eval/score-run.ts",
+        "--gold", path.join(dir, "unused.xlsx"), "--run", runPath,
+        "--city", "fixture",
+      ],
+      {
+        encoding: "utf8",
+        timeout: 10_000,
+        env: { ...process.env, JUDGE_MODEL: "fixture-judge" },
+      },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("extraction failed); nothing scored");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 it.each([
   "complete",
   "incomplete",

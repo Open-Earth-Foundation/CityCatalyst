@@ -3,15 +3,21 @@
  * prompt that uses those rows as examples is compared with its baseline on the other rows.
  * The scored file is not judged again.
  *
- *   npx tsx scripts/crva-eval/exclude-rows.ts --scored <scored.json> --keys <keys.json> --out <dir>
+ *   npx tsx scripts/crva-eval/exclude-rows.ts --scored <scored.json> --out <dir> \
+ *     (--city <buenos-aires|seattle> | --keys <keys.json>)
  *
- * `keys.json` is an array of "<goldFieldId>/<itemKey>" strings. Output: `scored.json`,
+ * `--city` leaves out the example rows of the v1 prompt (exampleGoldRows). `keys.json` is an
+ * array of "<goldFieldId>/<itemKey>" strings that replaces them. Output: `scored.json`,
  * `excluded.json` and `report.md` (a per-field summary) in `--out`.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { CRVA_FIELD_IDS } from "@/backend/ingest/plugins/ccra/draft-schema";
+import {
+  exampleGoldRows,
+  type CrvaExampleCity,
+} from "../crva-agentic-extraction/inputs";
 import { coverage, precision, summarize } from "./report";
 import { goldFieldId, type ScoredRow } from "./types";
 
@@ -85,9 +91,13 @@ function summaryMarkdown(
   ].join("\n");
 }
 
-function argValue(flag: string): string {
+function optionalArg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
-  const value = i >= 0 ? process.argv[i + 1] : undefined;
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+function argValue(flag: string): string {
+  const value = optionalArg(flag);
   if (!value) throw new Error(`Missing ${flag}`);
   return value;
 }
@@ -96,9 +106,10 @@ async function main() {
   const rows = JSON.parse(
     await readFile(argValue("--scored"), "utf8"),
   ) as ScoredRow[];
-  const keys = JSON.parse(
-    await readFile(argValue("--keys"), "utf8"),
-  ) as string[];
+  const keysFile = optionalArg("--keys");
+  const keys = keysFile
+    ? (JSON.parse(await readFile(keysFile, "utf8")) as string[])
+    : exampleGoldRows(argValue("--city") as CrvaExampleCity);
   const out = argValue("--out");
   const { kept, excluded } = excludeRows(rows, keys);
   await mkdir(out, { recursive: true });

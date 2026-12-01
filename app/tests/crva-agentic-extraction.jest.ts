@@ -823,3 +823,147 @@ describe("v1 rules block", () => {
     expect(exampleGoldRows("buenos-aires", FAKE)).toEqual(["A2.4/Zed"]);
   });
 });
+
+describe("CRVA_V1_RULES (CC-1290)", () => {
+  // Gold rows per v0 field in each city, counted once from the baseline scored runs.
+  const GOLD_ROWS_PER_FIELD: Record<string, Record<string, number>> = {
+    "buenos-aires": {
+      "A1.1": 1,
+      "A1.2a": 53,
+      "A2.1a": 1,
+      "A2.4": 13,
+      "A2.1b": 6,
+      "A2.5a": 7,
+      "B1.2a": 6,
+      "C1.1a": 2,
+      "C1.2a": 11,
+      "D1.1a": 6,
+      "D1.2a": 4,
+      "E1.1a": 11,
+    },
+    seattle: {
+      "A1.1": 1,
+      "A1.2a": 216,
+      "A2.1a": 1,
+      "A2.1b": 7,
+      "A2.4": 12,
+      "A2.5a": 15,
+      "B1.2a": 10,
+      "C1.1a": 7,
+      "C1.2a": 13,
+      "D1.1a": 17,
+      "D1.2a": 17,
+      "E1.1a": 6,
+    },
+  };
+  const examples = CRVA_V1_RULES.flatMap((r) => r.examples);
+
+  it("has at least one rule and unique ids", () => {
+    expect(CRVA_V1_RULES.length).toBeGreaterThan(0);
+    const ids = CRVA_V1_RULES.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("gives every rule at least one and at most 2 examples", () => {
+    for (const rule of CRVA_V1_RULES) {
+      expect(rule.examples.length).toBeGreaterThanOrEqual(1);
+      expect(rule.examples.length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("names no city or place in a rule", () => {
+    const place =
+      /buenos aires|caba\b|seattle|puget|river plate|río de la plata|king county|belgrano|duwamish/i;
+    for (const rule of CRVA_V1_RULES) expect(rule.rule).not.toMatch(place);
+  });
+
+  it("gives each expected item exactly the keys of its field's schema", () => {
+    for (const e of examples) {
+      const schema = CRVA_ITEM_SCHEMAS[e.fieldId] as JsonObject;
+      for (const item of e.expected) {
+        if (schema.type === "string") {
+          expect(typeof item).toBe("string");
+        } else {
+          expect(Object.keys(item as object).sort()).toEqual(
+            [...schema.required].sort(),
+          );
+        }
+        const category = (item as JsonObject).category;
+        if (category !== undefined) {
+          expect(CRVA_CAPACITY_CATEGORIES as readonly string[]).toContain(
+            category,
+          );
+        }
+      }
+    }
+  });
+
+  it("takes every number of an expected item from its passage", () => {
+    for (const e of examples) {
+      const numbers = JSON.stringify(e.expected).match(/\d[\d.,]*\d|\d/g) ?? [];
+      for (const n of numbers) {
+        expect({ n, found: e.passage.includes(n) }).toEqual({
+          n,
+          found: true,
+        });
+      }
+    }
+  });
+
+  it("writes gold row keys with gold field ids", () => {
+    for (const e of examples) {
+      for (const key of e.goldRows) {
+        expect({ key, adapterId: key.startsWith("A2.4a/") }).toEqual({
+          key,
+          adapterId: false,
+        });
+        expect(key).toMatch(/^[A-E]\d\.\d[ab]?\/.+/);
+      }
+    }
+  });
+
+  it("keeps example rows within the limits per field and city", () => {
+    for (const city of ["buenos-aires", "seattle"] as const) {
+      const perField: Record<string, number> = {};
+      for (const key of exampleGoldRows(city)) {
+        const field = key.slice(0, key.indexOf("/"));
+        perField[field] = (perField[field] ?? 0) + 1;
+      }
+      for (const [field, used] of Object.entries(perField)) {
+        const total = GOLD_ROWS_PER_FIELD[city][field];
+        expect({ city, field, known: total !== undefined }).toEqual({
+          city,
+          field,
+          known: true,
+        });
+        // Under 10 rows: one. Otherwise 10% rounded up. Never the field's only row.
+        const cap = total < 10 ? 1 : Math.ceil(total / 10);
+        expect({ city, field, ok: used <= cap && used < total }).toEqual({
+          city,
+          field,
+          ok: true,
+        });
+      }
+    }
+  });
+
+  it("pins the example gold rows", () => {
+    expect(exampleGoldRows("buenos-aires")).toEqual([
+      "A1.2a/Ecosistema de Gobierno Abierto BA Data",
+      "A1.2a/Imágenes Landsat 8 (USGS)",
+      "A1.2a/Información geoespacial del IGN",
+      "A1.2a/Infraestructura de Datos Espaciales CABA",
+      "A2.5a/Población con IVSD alto y muy alto",
+      "B1.2a/Sequías",
+      "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
+      "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
+    ]);
+    expect(exampleGoldRows("seattle")).toEqual([
+      "A1.2a/Appendix A: Extreme precipitation, 2040-2069 and 2070-2099",
+      "A1.2a/Appendix A: Sea level rise",
+      "A2.5a/Older adults",
+      "B1.2a/Extreme heat",
+      "D1.1a/Drinking water supply margin",
+    ]);
+  });
+});

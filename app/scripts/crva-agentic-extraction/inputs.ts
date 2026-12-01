@@ -153,7 +153,269 @@ export interface CrvaPromptRule {
  * worked examples. Each example lists its gold rows, which `exclude-rows.ts` leaves out
  * when the run is scored, so the examples are never graded.
  */
-export const CRVA_V1_RULES: CrvaPromptRule[] = [];
+export const CRVA_V1_RULES: CrvaPromptRule[] = [
+  {
+    id: "R1",
+    kind: "dont",
+    rule: "Do not put text that belongs to a neighbouring item into a value. A value holds only what the report says about its own hazard, group, sector or source. When one sentence, table row or list names several sectors, groups or sources, return one item for each, and keep each item's text to that one.",
+    fixes: "P1 merged items",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "C1.2a",
+        page: 71,
+        passage:
+          "En lo que respecta a las inundaciones fluviales, los elementos expuestos son similares. Destacan los comercios y domicilios del barrio de las Flores, Belgrano, Caballito y Villa Crespo, que se han visto con frecuencia anegados debido al desborde de los arroyos (entubados) de Maldonado y Vega. Ejemplo de ello es la inundación ocurrida en el año 2012, en la cual se registraron 145 mm de lluvia y desbordaron el arroyo Vega afectando a los comercios, calles y viviendas en Belgrano (DesInventar, 2020).",
+        expected: [
+          {
+            hazard: "Inundaciones fluviales",
+            sector: "Industria y comercio",
+            description:
+              "Los comercios de los barrios de las Flores, Belgrano, Caballito y Villa Crespo se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a los comercios en Belgrano.",
+          },
+          {
+            hazard: "Inundaciones fluviales",
+            sector: "Hábitat urbano",
+            description:
+              "Los domicilios de esos barrios se han visto con frecuencia anegados por el desborde de los arroyos entubados de Maldonado y Vega. En 2012, con 145 mm de lluvia, el arroyo Vega desbordó y afectó a las calles y viviendas en Belgrano.",
+          },
+        ],
+        goldRows: [
+          "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
+          "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
+        ],
+      },
+      {
+        city: "buenos-aires",
+        fieldId: "A1.2a",
+        page: 180,
+        passage:
+          "- Ecosistema de Gobierno Abierto BA Data\nhttps://data.buenosaires.gob.ar/\n- Información geoespacial del Instituto Geográfico Nacional (IGN)\nhttp://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG\n- Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires\nhttps://idecaba.estadisticaciudad.gob.ar/",
+        expected: [
+          {
+            author: "Ecosistema de Gobierno Abierto BA Data",
+            title: "Ecosistema de Gobierno Abierto BA Data",
+            year: null,
+            used_for: null,
+          },
+          {
+            author: "Instituto Geográfico Nacional (IGN)",
+            title:
+              "Información geoespacial del Instituto Geográfico Nacional (IGN)",
+            year: null,
+            used_for: null,
+          },
+          {
+            author:
+              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
+            title:
+              "Infraestructura de Datos Espaciales Ciudad Autónoma de Buenos Aires",
+            year: null,
+            used_for: null,
+          },
+        ],
+        goldRows: [
+          "A1.2a/Ecosistema de Gobierno Abierto BA Data",
+          "A1.2a/Información geoespacial del IGN",
+          "A1.2a/Infraestructura de Datos Espaciales CABA",
+        ],
+      },
+    ],
+  },
+  {
+    id: "R2",
+    kind: "do",
+    rule: "Put everything the report says about an item into its description: the figures, rates, projections and dates in the same paragraph and in the sentences around it. Do not stop at the first sentence that names the item.",
+    fixes:
+      "P2 one passage where the report describes the item in several places",
+    examples: [
+      {
+        city: "seattle",
+        fieldId: "A2.5a",
+        page: 51,
+        passage:
+          "Extreme heat accounts for more deaths annually than any other single weather event-related hazard in the Pacific Northwest (Isaksen et al., 2016; US Department of Homeland Security, 2022). Summertime maximum temperatures in Seattle will continue to increase by 6.3°F by 2050 and 10.5°F by 2100 under RCP8.5 scenario (Raymond & Rogers, 2022) (see Extreme Heat section). King County already experiences an influx of emergency room visits and heat-related mortality during hot days and mortality is expected to increase for everyone in Seattle, (Isaksen et al., 2016). For every 1°F of warming, heat-related mortality in King County is expected to increase an average of 1.83 percent for all age groups. However, older adults will be disproportionately affected, as their heat-related mortality is expected to increase from 2.3 to 22.3 times the average (Isaksen et al., 2014).",
+        expected: [
+          {
+            name: "Older adults",
+            description:
+              "Heat-related mortality is expected to increase an average of 1.83 percent for every 1°F of warming across all age groups, but older adults will be disproportionately affected: their heat-related mortality is expected to increase from 2.3 to 22.3 times the average.",
+          },
+        ],
+        goldRows: ["A2.5a/Older adults"],
+      },
+    ],
+  },
+  {
+    id: "R3",
+    kind: "do",
+    rule: "Return an item for every hazard, group, sector, feature or factor the report names, even when the report gives it one sentence or one bullet. Read the whole report for each field and do not stop after the first few items.",
+    fixes: "P3 short items omitted",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "B1.2a",
+        page: 72,
+        passage:
+          "La aparición de periodos de sequía ha afectado también al área de estudio ocasionando pérdidas indirectas sobre el precio de los alimentos de la ciudad de Buenos Aires (Celis et al., 2008).\n\nEn la provincia de Buenos Aires, se han registrado sequías los años 1879, 1883, 1910, 1917, 1918, 1921, 1925, 1929, 1930, 1936, 1937, 1938, 1939, 1950, 1952, 1954, 1955, 1956, 1959, 1960, 1962, 1963, 1967, 1968, 1970, 1971, 1972, 1974, 1975, 1976, 1977, 1979, 1981, 1983, 1988, 1989, 1995, 1996, 1997, 1998, 1999, 2004, 2005, 2006, 2007 y 2008. Las más graves fueron las que se produjeron en 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica de la provincia y la producción agropecuaria, generando un impacto económico significativo (Scarpati y Capriolo, 2012).",
+        expected: [
+          {
+            name: "Sequías",
+            description:
+              "Los periodos de sequía han afectado al área de estudio y han causado pérdidas indirectas sobre el precio de los alimentos de la ciudad. En la provincia se han registrado sequías entre 1879 y 2008; las más graves fueron las de 1974, 1989, 1995, 1996, 1999 y 2008, que afectaron a la disponibilidad hídrica y a la producción agropecuaria, con un impacto económico significativo.",
+          },
+        ],
+        goldRows: ["B1.2a/Sequías"],
+      },
+      {
+        city: "seattle",
+        fieldId: "D1.1a",
+        page: 80,
+        passage:
+          "Seattle's overall drinking water supply is projected to exceed demand through at least 2060 (Seattle Public Utilities, 2019a).",
+        expected: [
+          {
+            category: "service",
+            factor: "Drinking water supply projected to exceed demand",
+            description:
+              "Seattle's overall drinking water supply is projected to exceed demand through at least 2060.",
+          },
+        ],
+        goldRows: ["D1.1a/Drinking water supply margin"],
+      },
+    ],
+  },
+  {
+    id: "R4",
+    kind: "do",
+    rule: "Keep the figures and qualifiers the text gives for an item: counts, shares, thresholds, dates and periods, scenarios and horizons, and for a data source whether it was included in the analysis. A value without them is incomplete.",
+    fixes: "P4 qualifier or figure dropped",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "A2.5a",
+        page: 47,
+        passage:
+          "Los resultados obtenidos se presentan a continuación (Tabla 8 y Figura 18)\n\n|  IVSD | Nº Radios censales | % | Habitantes | % | Hogares | %  |\n| --- | --- | --- | --- | --- | --- | --- |\n|  Muy Alta | 52 | 1% | 54.723 | 2% | 16.254 | 1%  |\n|  Alta | 195 | 5% | 218.990 | 8% | 66.247 | 6%  |",
+        expected: [
+          {
+            name: "Población con vulnerabilidad alta y muy alta (IVSD)",
+            description:
+              "Según el IVSD revisado (Tabla 8), la categoría Muy Alta reúne 52 radios censales (1%), 54.723 habitantes (2%) y 16.254 hogares (1%); la categoría Alta, 195 radios censales (5%), 218.990 habitantes (8%) y 66.247 hogares (6%).",
+          },
+        ],
+        goldRows: ["A2.5a/Población con IVSD alto y muy alto"],
+      },
+      {
+        city: "seattle",
+        fieldId: "B1.2a",
+        page: 94,
+        passage:
+          "During the heat dome event, Seattle experienced temperatures that were 30°F warmer than the historical average for the same time period. Seattle set temperature records of 108°F, and there were three consecutive days with temperatures that exceeded 100°F. Other neighboring cities saw temperatures exceed 110°F (National Weather Service, 2021).",
+        expected: [
+          {
+            name: "Extreme heat",
+            description:
+              "During the heat dome event Seattle set temperature records of 108°F, with three consecutive days above 100°F and temperatures 30°F warmer than the historical average for the same period.",
+          },
+        ],
+        goldRows: ["B1.2a/Extreme heat"],
+      },
+    ],
+  },
+  {
+    id: "R5",
+    kind: "dont",
+    rule: "Do not return a method indicator, a statistic from the socioeconomic profile or a note about missing data as a vulnerable group, a sector or a limit to adaptive capacity. Indicators used to build an index, appendix notes on data availability and general economic context are items of those fields only when the report presents them as such.",
+    fixes: "P5 misattribution to the wrong field",
+    examples: [
+      {
+        city: "buenos-aires",
+        fieldId: "A2.5a",
+        page: 47,
+        passage:
+          "|  Condiciones Habitacionales | Vivienda | Hacinamiento crítico | % Tres o más personas en habitación de la misma vivienda  |\n|   |  Servicios Básicos | Falta de acceso a la red pública de agua potable | % de viviendas sin acceso a red pública de agua.  |\n|   |   |  Falta de acceso a desagües cloacales | % de viviendas con descarga de aguas residuales sanitarias sin conexión a la red pública cloacal  |\n|  Condiciones Económicas | Trabajo | Desocupados | % de población mayor a 18 años desocupada  |\n|   |  Educación | Nivel educativo de los jefes del hogar | % de personas sin secundario completo  |\n\nTabla 7. Indicadores elegidos para construir el IVSD revisado (Elaboración propia)",
+        expected: [],
+        goldRows: [],
+      },
+      {
+        city: "seattle",
+        fieldId: "D1.2a",
+        page: 137,
+        passage:
+          "|  Indicator | Vulnerability Element | Relevance & Considerations  |\n| --- | --- | --- |\n|  People who are houseless | Sensitivity | No high-quality spatial data available  |\n|  Cultural and community centers | Adaptive Capacity | Limited data available  |\n|  Social cohesion | Adaptive Capacity | Limited data available  |",
+        expected: [],
+        goldRows: [],
+      },
+    ],
+  },
+  {
+    id: "R6",
+    kind: "do",
+    rule: "For A1.2a, also return each dataset or source named outside the reference list: appendix tables of indicators and their sources, source lines of figures and tables, and sources named in the methods. Return one item per source, with its year and what the report used it for.",
+    fixes: "P6 data sources outside the reference list",
+    examples: [
+      {
+        city: "seattle",
+        fieldId: "A1.2a",
+        page: 118,
+        passage:
+          "|  Exposure | Sea level rise | Yes – sea level rise is directly tied to climate change | Yes | Yes | Yes | • NOAA Digital Elevation Model (2020) • NOAA Tidal Datums Interactive Sea Level Rise Data Visualizations (2018) • Puget Sound Storm Surge Modeling (2019)  |\n|  Exposure | Extreme precipitation, 2040-2069 and 2070-2099 | Yes – extreme precipitation is directly tied to climate change | Yes | Yes | No – only described in Climate Impacts chapter | University of Washington Climate Impacts Group (2022)  |",
+        expected: [
+          {
+            author: "NOAA",
+            title: "NOAA Digital Elevation Model",
+            year: 2020,
+            used_for:
+              "Sea level rise exposure indicator, included in the analysis",
+          },
+          {
+            author: "NOAA",
+            title:
+              "NOAA Tidal Datums Interactive Sea Level Rise Data Visualizations",
+            year: 2018,
+            used_for:
+              "Sea level rise exposure indicator, included in the analysis",
+          },
+          {
+            author: "Puget Sound Storm Surge Modeling",
+            title: "Puget Sound Storm Surge Modeling",
+            year: 2019,
+            used_for:
+              "Sea level rise exposure indicator, included in the analysis",
+          },
+          {
+            author: "University of Washington Climate Impacts Group",
+            title: "Extreme precipitation, 2040-2069 and 2070-2099",
+            year: 2022,
+            used_for:
+              "Extreme precipitation exposure indicator, not included in the analysis and only described in the Climate Impacts chapter",
+          },
+        ],
+        goldRows: [
+          "A1.2a/Appendix A: Extreme precipitation, 2040-2069 and 2070-2099",
+          "A1.2a/Appendix A: Sea level rise",
+        ],
+      },
+      {
+        city: "buenos-aires",
+        fieldId: "A1.2a",
+        page: 100,
+        passage:
+          "Figura 61. Temperatura superficial (Elaboración propia, derivada de imagen Landsat 8, 3 febrero 2020).",
+        expected: [
+          {
+            author: "Landsat 8",
+            title: "Imagen Landsat 8 del 3 de febrero de 2020",
+            year: 2020,
+            used_for: "Mapa de temperatura superficial (Figura 61)",
+          },
+        ],
+        goldRows: ["A1.2a/Imágenes Landsat 8 (USGS)"],
+      },
+    ],
+  },
+];
 
 /** The gold rows used as examples in one city, sorted and without repeats. */
 export function exampleGoldRows(

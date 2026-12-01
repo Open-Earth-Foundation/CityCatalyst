@@ -567,12 +567,52 @@ function parseArgs(argv: string[]): Args {
 const git = (args: string[]) =>
   execFileSync("git", args, { encoding: "utf8" }).trim();
 
-async function pageCount(pdf: string): Promise<number> {
-  const doc = await PDFDocument.load(readFileSync(pdf), {
-    ignoreEncryption: true,
-    updateMetadata: false,
-  });
-  return doc.getPageCount();
+/**
+ * Page count for the estimate only, or null when pdf-lib cannot read the PDF
+ * (some encrypted ones). It never stops a run: the PDF is submitted as it is.
+ */
+export async function pageCount(pdf: string): Promise<number | null> {
+  try {
+    const doc = await PDFDocument.load(readFileSync(pdf), {
+      ignoreEncryption: true,
+      // pdf-lib's lenient default prints two warnings per unreadable object (an
+      // encrypted 15 MB PDF printed hundreds) and the count still failed:
+      // give up at the first one instead.
+      throwOnInvalidObject: true,
+      updateMetadata: false,
+    });
+    return doc.getPageCount();
+  } catch {
+    return null;
+  }
+}
+
+/** Pages used when no case has a known page count. */
+const DEFAULT_PAGES = 40;
+export const UNKNOWN_PAGES_NOTE =
+  "pages unknown (encrypted or unreadable PDF); estimated with the mean of the others";
+
+/** Unknown page counts replaced by the mean of the known ones (40 when none is known). */
+export function fillUnknownPages(pages: (number | null)[]): {
+  pages: number[];
+  unknown: number;
+} {
+  const known = pages.filter((p): p is number => p !== null);
+  const mean = known.length
+    ? known.reduce((sum, p) => sum + p, 0) / known.length
+    : DEFAULT_PAGES;
+  return {
+    pages: pages.map((p) => p ?? mean),
+    unknown: pages.length - known.length,
+  };
+}
+
+export function pagesLine(
+  caseId: string,
+  attempts: number,
+  pages: number | null,
+): string {
+  return `${caseId}: ${attempts} attempts, ${pages === null ? UNKNOWN_PAGES_NOTE : `${pages} pages`}`;
 }
 
 const usd = (v: number | null) => (v === null ? "n/a" : `$${v.toFixed(2)}`);
@@ -586,6 +626,7 @@ async function main(): Promise<number> {
   let cases: HarnessCase[];
   let pdfs: Record<string, string>;
   let ledger: LedgerEntry[] | null;
+  const pages: Record<string, number | null> = {};
   // pythonw on Windows: a detached python.exe gets its own visible console
   // window (windowsHide does not hide it); pythonw has none.
   const python = (mirco: string) =>
@@ -666,6 +707,7 @@ async function main(): Promise<number> {
         cases.map((c) => [`pdf:${c.id}`, sha256(pdfs[c.id])]),
       ),
     };
+    for (const c of cases) pages[c.id] = await pageCount(pdfs[c.id]);
     // Attempts already submitted must not be mixed with other inputs.
     const runFile = path.join(args.out, "run.json");
     if (ledger.some((e) => e.status !== "pending") && existsSync(runFile)) {
@@ -705,6 +747,7 @@ async function main(): Promise<number> {
           mircoCommit: git(["-C", args.mircoDir, "rev-parse", "HEAD"]),
           harnessCommit: git(["-C", APP_DIR, "rev-parse", "HEAD"]),
           pdfFiles: Object.fromEntries(cases.map((c) => [c.id, c.fileName])),
+          pages,
           sha256: hashes,
         },
         null,
@@ -717,13 +760,14 @@ async function main(): Promise<number> {
   }
 
   if (args.dryRun) {
-    const pages: number[] = [];
-    for (const c of cases) {
-      const n = await pageCount(pdfs[c.id]);
-      pages.push(n);
-      console.log(`${c.id}: ${args.attempts} attempts, ${n} pages`);
-    }
-    const e = estimate(pages, args.attempts);
+    for (const c of cases)
+      console.log(pagesLine(c.id, args.attempts, pages[c.id]));
+    const filled = fillUnknownPages(cases.map((c) => pages[c.id]));
+    if (filled.unknown)
+      console.log(
+        `${filled.unknown} of ${cases.length} cases estimated with the mean page count of the others`,
+      );
+    const e = estimate(filled.pages, args.attempts);
     console.log(
       `${cases.length * args.attempts} attempts; estimate ${e.inputTokens} input tokens (${CACHED_INPUT_SHARE * 100}% cached), ${e.outputTokens} output tokens, ${usd(e.costUsd)}; cap ${usd(args.capUsd)}`,
     );
@@ -1045,7 +1089,8 @@ if (
       process.exitCode = code;
     })
     .catch((err) => {
+      // Unexpected errors: one line, no stack trace, exit 2 like setup errors.
       console.error(message(err));
-      process.exitCode = 1;
+      process.exitCode = 2;
     });
 }

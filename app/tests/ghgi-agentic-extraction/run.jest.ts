@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { PDFDocument } from "pdf-lib";
 import { readRowsDir } from "@/backend/ingestion-benchmark/pipelines/rows-dir";
 import {
   HELD_OUT,
@@ -20,12 +21,15 @@ import {
 import {
   clientArgs,
   envelopeOutcome,
+  fillUnknownPages,
   estimate,
   ledgerStatusFor,
   lockAction,
   manifestEntries,
   nextAction,
   overCap,
+  pageCount,
+  pagesLine,
   recoverJobIds,
   resolvePdfs,
   schedule,
@@ -145,9 +149,7 @@ describe("resolvePdfs", () => {
     } catch (error) {
       message = (error as Error).message;
     }
-    expect(message).toContain(
-      "PDF not found for C-034: Worcester 2023.pdf",
-    );
+    expect(message).toContain("PDF not found for C-034: Worcester 2023.pdf");
     const montevideo = cases.find((c) => c.id === "C-035") as HarnessCase;
     expect(message).toContain(
       `PDF not found for C-035: ${montevideo.fileName}`,
@@ -619,5 +621,44 @@ describe("takeLock", () => {
     expect(takeLock(lock)).toBeNull();
     spy.mockRestore();
     expect(existsSync(lock)).toBe(true);
+  });
+});
+
+describe("unknown page counts", () => {
+  it("estimates an unknown case with the mean of the known ones", () => {
+    expect(fillUnknownPages([30, null, 50])).toEqual({
+      pages: [30, 40, 50],
+      unknown: 1,
+    });
+    expect(estimate(fillUnknownPages([30, null, 50]).pages, 3)).toEqual(
+      estimate([30, 40, 50], 3),
+    );
+  });
+
+  it("uses 40 pages when no page count is known", () => {
+    expect(fillUnknownPages([null, null])).toEqual({
+      pages: [40, 40],
+      unknown: 2,
+    });
+  });
+
+  it("marks the case in the dry-run output", () => {
+    expect(pagesLine("C-034", 3, null)).toBe(
+      "C-034: 3 attempts, pages unknown (encrypted or unreadable PDF); estimated with the mean of the others",
+    );
+    expect(pagesLine("C-027", 3, 20)).toBe("C-027: 3 attempts, 20 pages");
+  });
+
+  it("pageCount reads a PDF and returns null for one it cannot read", async () => {
+    const dir = tmp();
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.addPage();
+    const good = path.join(dir, "two-pages.pdf");
+    writeFileSync(good, await doc.save());
+    expect(await pageCount(good)).toBe(2);
+    const bad = path.join(dir, "unreadable.pdf");
+    writeFileSync(bad, "%PDF-1.7 not a real body %%EOF");
+    expect(await pageCount(bad)).toBeNull();
   });
 });

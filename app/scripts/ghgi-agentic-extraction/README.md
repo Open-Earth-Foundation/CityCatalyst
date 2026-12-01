@@ -46,14 +46,14 @@ Order of work:
 
 1. Selects the cases (a repeated id is refused: `duplicate case id: <id>`) and finds each PDF; one error lists every missing PDF (exit 2, no network call).
 2. Writes `inputs/schema.json` (the pipeline's `ghgi.schema.json`), `inputs/user-prompt-<id>.md` and `run.json` (settings, Mirco and harness commits, SHA-256 of each input and PDF).
-3. `--dry-run` stops here: it prints the page count of each PDF and an estimate (per attempt 889,389 + 30,460 × pages input tokens, 94% cached, and 16,457 output tokens, at the `prices.json` price of `gpt-6.1-sol`).
+3. `--dry-run` stops here: it prints the page count of each PDF and an estimate (per attempt 889,389 + 30,460 × pages input tokens, 94% cached, and 16,457 output tokens, at the `prices.json` price of `gpt-6.1-sol`). A PDF that pdf-lib cannot read (for example an encrypted one) has `pages: null` in `run.json` and is marked `pages unknown` in the dry run. Its estimate uses the mean page count of the other cases (40 when none is known). The PDF is still hashed and submitted as it is.
 4. Checks `GET /v1/config`: key set, model `gpt-6.1-sol`, reasoning `medium` (exit 2 otherwise).
 5. Runs the attempts. Each client runs detached (on Windows as `pythonw.exe`, so no console window opens) and writes its log to `logs/<id>-attempt-<n>.log` and its envelope beside it (`.result.json`). The runner copies the envelope to `results/<id>-attempt-<n>.json`, then deletes the job on the service (`DELETE /v1/extractions/<id>`).
 6. Writes `manifest.json` for every saved envelope, failed ones included (the scorer counts a failed attempt as 0).
 
 The runner prints only case ids, attempt numbers, job IDs, states, token counts, cost and times. From an envelope it reads only `execution_status`, `usage`, `cost_usd` and `version`. The pipeline's envelopes carry no `cost_usd` or `version`; since `/v1/config` was checked, their tokens are priced at `gpt-6.1-sol`.
 
-Exit codes: 0 all attempts saved; 2 setup error (bad arguments, missing PDF or file, failed config check, another live run using `--out`); 3 stopped by the cap or by an uncertain submission, or attempts left to resume or submit; 130 interrupted.
+Exit codes: 0 all attempts saved; 2 setup error (bad arguments, missing PDF or file, failed config check, another live run using `--out`) or any unexpected error, printed as one line; 3 stopped by the cap or by an uncertain submission, or attempts left to resume or submit; 130 interrupted.
 
 `app/reports/` is git-ignored. Never commit PDFs, envelopes, answer keys, `.env` or `config.local.json`.
 

@@ -2,12 +2,16 @@
 
 Date: 2026-12-01. Ticket: [CC-1370](https://linear.app/openearth/issue/CC-1370).
 
-We ran Mirco's agentic PDF extraction pipeline, unchanged, on 9 held-out GHGI PDFs (C-027 to C-036, without C-032), 3 attempts each, and scored the result with the repository's PDF benchmark through the real approve step of the import.
+We ran Mirco's agentic PDF extraction pipeline, unchanged, on 9 held-out GHGI PDFs (C-027 to C-036, without C-032), 3 attempts each. We scored the result with the repository's PDF benchmark. The rows went through approve, the import step that writes the reviewed rows into the inventory, exactly as in the app.
 
 ## Result in three lines
 
-- **Recall:** 53% over all 9 cases. Two of the nine cases score 0 for reasons that are not extraction quality: C-034 Worcester (the service refused the upload: the PDF is encrypted) and C-028 Long Beach (every attempt was held for review). On the 7 fully held-out cases recall is 64%. On the 6 fully held-out cases the pipeline could process it is 75%.
-- **Precision:** 85% over all 9 cases, 92% on the 7 (and the 6) fully held-out cases. What the pipeline stores is mostly right; the loss is rows that are missing.
+- **Recall:** 53% over all 9 cases. Two of the nine cases score 0 without any row being compared with the key:
+  - C-034 Worcester: the pipeline's service refused the upload with HTTP 422 because the PDF is encrypted. All 3 attempts were refused. No job was created and nothing was charged.
+  - C-028 Long Beach: all 3 attempts ended `needs_review`. Rows of GPC reference II.3 disagree on whether they count in the total (3 counted, 2 left out). Since CC-1311 the benchmark, like the app, does not decide for such rows, so nothing was imported or scored. For C-028 the scores cannot tell whether the pipeline's rows were right or wrong.
+
+  On the 7 fully held-out cases recall is 64%. On the 6 fully held-out cases the pipeline could process it is 75%. The like-for-like tuning figure is 86% (see [Comparison](#comparison)). Read it against 53% (all 9) and 64% (7 fully held-out), not against 75%: the 75% leaves out a failed case, and the tuning set had no failed case to leave out.
+- **Precision:** 85% over all 9 cases, 92% on the 7 (and the 6) fully held-out cases, 44% on C-031. On most cases what approve stored matches the key; the larger loss is key rows missing from what was stored.
 - **Totals:** no case had its inventory total within tolerance in all three attempts (0 of the 7 cases that have a total to check). Per attempt, 1 of the 21 scored attempts had its total within tolerance (C-033, attempt 3).
 
 How the 64% and the 75% are computed (case means from `summary.json`, each with failed attempts counted as 0):
@@ -16,52 +20,55 @@ How the 64% and the 75% are computed (case means from `summary.json`, each with 
 | --- | --- | --- | --- |
 | All 9 | C-027 to C-036 without C-032 | (91 + 0 + 72 + 88 + 28 + 73 + 0 + 70 + 57) / 9 | 53% |
 | 7 fully held-out | without C-028 and C-031 | (91 + 72 + 88 + 73 + 0 + 70 + 57) / 7 | 64% |
-| 6 fully held-out, processed | also without C-034 | (91 + 72 + 88 + 73 + 70 + 57) / 6 | 75% |
+| 6 fully held-out, processed | also without C-034 | (91 + 72 + 88 + 73 + 70 + 57) / 6 | 75% (not comparable with the tuning 86%: it leaves out a failed case) |
 | C-027 to C-031 (for the comparison below) | C-027, C-028, C-029, C-030, C-031 | (91 + 0 + 72 + 88 + 28) / 5 | 56% |
 
-The sums use unrounded case means, so a hand sum of the rounded figures can differ by one point.
+The means were computed from unrounded case values. Summing the rounded figures shown gives the same printed percentages.
 
 ### What the measures mean
 
-- **Recall:** the share of the answer key's value rows that the import stored under the matching GPC reference (and scope, when the key gives one) with a value within tolerance (`rowRecall` in `app/src/backend/ingestion-benchmark/score.ts`). The figure used here is the one `summary.md` labels "Mean recall, row cases (failed attempts as 0)": the mean over cases with value rows to score, with no eligibility filter. The scripts README calls it the figure comparable with the 19 Nov tuning-set result.
+Recall, precision and value accuracy are defined in `app/src/backend/ingestion-benchmark/score.ts` (`rowRecall`, `rowPrecision`, `valueAccuracy`).
+
+- **Recall:** the share of the answer key's value rows that the import stored under the matching GPC reference (and scope, when the key gives one) with a value within tolerance. The figure used here is the one `summary.md` labels "Mean recall, row cases (failed attempts as 0)": the mean over cases with value rows to score, with no eligibility filter. The scripts README calls it the figure comparable with the 19 Nov tuning-set result.
 - **A failed attempt counts 0.** An attempt that was refused, failed or held for review adds a recall of 0 to its case mean.
 - **Benchmark headline recall:** n/a. The benchmark's own headline averages only cases it marks eligible (`textTables: true`). No held-out case is marked so (C-033 is `false`, the others are still unknown), so there are 0 eligible cases.
-- **Precision:** the share of the stored values that match a key row (`rowPrecision`). It is a mean over scored attempts; attempts that failed have no precision.
-- **Value accuracy:** of the key rows for which a value was stored under the right reference, the share whose value is within tolerance (`valueAccuracy`).
+- **Precision:** the stored values are grouped by GPC reference and scope (values of one group added up). Precision is the share of those groups whose reference, scope and value (within tolerance) match a key row. It is a mean over scored attempts; attempts that failed have no precision.
+- **Value accuracy:** of the key rows for which a value was stored under the right reference, the share whose value is within tolerance.
 - **Total within tolerance:** the app's own inventory total (every stored value not left out of the total) is within the tolerance of the key's total. The tolerance rule comes from the CC-1123 benchmark contract. A case counts only when all its attempts are within tolerance.
 - **Parent-refs variant recall:** the same recall, but parent rows that approve dropped are added back (`docs/PdfBenchmark.md`, "Score variant"). Read it as an upper bound, not as a result.
 
 ## Comparison
 
-These figures come from different case sets, scorer versions or scorers. Only the rows marked "same rules" are scored like this run.
+The figures come from different case sets, scorer versions or scorers. None of the other rows is scored exactly like this run; the closest is the tuning set with scorer 3 and the post-CC-1311 approve.
 
 | Run | Cases | Mean recall | Precision | Totals within tolerance | Source and limits |
 | --- | --- | --- | --- | --- | --- |
 | This run, all | 9 held-out | 53% (variant 53%) | 85% | 0 of 7 cases | `summary.md` |
 | This run, fully held-out | 7 (without C-028, C-031) | 64% (variant 64%) | 92% | 0 of 6 cases | `summary.md` |
-| This run, fully held-out and processed | 6 (also without C-034) | 75% | 92% | 0 of 6 cases | computed from `summary.json` (table above) |
+| This run, fully held-out and processed | 6 (also without C-034) | 75% | 92% | 0 of 6 cases | computed from `summary.json`; leaves out a failed case, so not comparable with the tuning 86% |
 | This run, not fully held out | C-028, C-031 | 14% (variant 17%) | 44% | 0 of 1 case | `summary.md`; reported apart |
-| This run, C-027 to C-031 only | 5 held-out | 56% | 80% | 0 of 4 cases | computed from `summary.json`; for the two rows below |
-| Tuning set, same pipeline, after CC-1311 and scorer 3 (same rules) | C-015 to C-021, 3 attempts | 86% | 98% | 3 of 7 (C-015, C-018, C-020) | recall and precision: [`subsector-scoring-rescore-2026-11-23.md`](./subsector-scoring-rescore-2026-11-23.md); totals: [`cc-1311-rescore-2026-11-20.md`](./cc-1311-rescore-2026-11-20.md) (unchanged by scorer 3) |
-| Tuning set, same pipeline, 19 Nov study (before CC-1311) | C-015 to C-021, 3 attempts | 68% (variant 86%) | 97% | 2 of 7 (C-015, C-018) | [`external-pipelines-2026-11-19.md`](./external-pipelines-2026-11-19.md); older approve and scorer |
-| Built-in pipeline (now paused) | C-027 to C-031 | 51% | not stated | not stated | 12 Nov run, figure from Product's notes; the run report is in the repository history, not in this INDEX. Different case set from "all 9"; compare with the 56% row |
+| This run, C-027 to C-031 only | 5 held-out | 56% | 80% | 0 of 4 cases | computed from `summary.json`; for the built-in and Mirco rows below |
+| Tuning set, same scorer (3) and post-CC-1311 approve | C-015 to C-021, 3 attempts | 86% (provisional recall, equal to the row-case mean here: all 7 cases unclassified, no failed attempt) | 98% | 3 of 7 (C-015, C-018, C-020) | recall and precision: [`subsector-scoring-rescore-2026-11-23.md`](./subsector-scoring-rescore-2026-11-23.md); totals: [`cc-1311-rescore-2026-11-20.md`](./cc-1311-rescore-2026-11-20.md) (unchanged by scorer 3). Read against 53% and 64%, not 75%. |
+| Tuning set, 19 Nov study (before CC-1311) | C-015 to C-021, 3 attempts | 68% (variant 86%) | 97% | 2 of 7 (C-015, C-018) | [`external-pipelines-2026-11-19.md`](./external-pipelines-2026-11-19.md); older approve and scorer |
+| Built-in pipeline (now paused) | C-027 to C-031 | 51% | not stated | not stated | 12 Nov run, figure from Product's notes; the run report is in the repository history, not in this INDEX. Scored before CC-1311 and before scorer 3. Whether it counts failed attempts as 0 is not stated. C-028 is 0 in this run because of a review hold that did not exist on 12 Nov. So the 56% row is a rough reference, not a like-for-like comparison. |
 | Mirco's own measurement | C-027 to C-031 | 62% (86% on his tuning round) | not stated | not stated | Mirco's own scorer; not comparable row by row |
 
 Limits of the tuning comparison:
 
-- The tuning envelopes are Mirco's earlier "round 2" output, re-scored. The 19 Nov report notes that they used per-case guidance (`case_context`) whose content was not confirmed. This run sent one generic guidance sentence per case.
-- This run's approve also holds rows of one reference that disagree on the total for review (`needs_review`, C-028). The documents do not say whether that hold existed in the 20 Nov re-score; no `needs_review` attempt is reported there.
+- The tuning envelopes are Mirco's earlier "round 2" output, re-scored. The 19 Nov report notes that they were made with case-specific guidance (`case_context`) whose content was not confirmed. This run sent one generic guidance sentence per case.
+- The scorer 3 figures are a local re-score of stored values. The 23 Nov report lists as "Not done" the confirmation run through approve (`--pipeline precomputed --rows-dir`).
+- This run's approve holds rows of one reference that disagree on the total for review (`needs_review`, C-028). The documents do not say whether that hold existed in the 20 Nov re-score; no `needs_review` attempt is reported there.
 - The tuning set is the set the pipeline was developed on. A drop from tuning to held-out is expected in general; these numbers do not say how much of the drop comes from that.
 
 ## Per case
 
 Recall, precision and value accuracy are case means over 3 attempts. Cost and time are the mean per attempt (from the ledger).
 
-| Case | City | Pages | Attempts | Recall (failed as 0) | Precision | Value accuracy | Total within tolerance (all attempts) | Variant recall | Attempt recall range | Cost per attempt | Time per attempt |
+| Case | City (from `cases.json`) | Pages | Attempts | Recall (failed as 0) | Precision | Value accuracy | Total within tolerance (all attempts) | Variant recall | Attempt recall range | Cost per attempt | Time per attempt |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| C-027 | Chicago (2022 regional inventory, city column) | 20 | 3 scored | 91% | 91% | 91% | no | 91% | 91% to 91% | US$ 0.38 | 5.9 min |
+| C-027 | Chicago, USA, year 2019 (see note) | 20 | 3 scored | 91% | 91% | 91% | no | 91% | 91% to 91% | US$ 0.38 | 5.9 min |
 | C-028 | Long Beach | 41 | 3 `needs_review` | 0% | n/a | n/a | n/a | 0% | 0% to 0% | US$ 0.74 | 9.8 min |
-| C-029 | Chicago 2017 | 50 | 3 scored | 72% | 93% | 100% | no | 72% | 68% to 79% | US$ 0.66 | 8.8 min |
+| C-029 | Chicago, year 2017 | 50 | 3 scored | 72% | 93% | 100% | no | 72% | 68% to 79% | US$ 0.66 | 8.8 min |
 | C-030 | Porto Alegre | 110 | 3 scored | 88% | 92% | 92% | no | 88% | 85% to 89% | US$ 0.85 | 9.5 min |
 | C-031 | Dunedin | 52 | 3 scored | 28% | 44% | 46% | no | 33% | 17% to 50% | US$ 0.71 | 8.7 min |
 | C-033 | Aspen | 8 | 3 scored | 73% | 90% | 80% | no (1 of 3 attempts within) | 70% | 73% to 73% | US$ 0.37 | 5.7 min |
@@ -71,6 +78,7 @@ Recall, precision and value accuracy are case means over 3 attempts. Cost and ti
 
 Notes:
 
+- C-027: file `Chicago 2022 (City of Chicago column of the CMAP regional inventory).pdf`. The file name says 2022; `cases.json` year is 2019; the year sent to the pipeline is the `cases.json` year. To confirm with Product (see [Limits](#limits)).
 - C-028 and C-031 are "not fully held out" (`cases.json` notes) and are reported apart.
 - C-033 to C-036 are the four "round 4" cases added in this branch. Their keys were verified by Stefania.
 - C-033 Aspen: the values are printed only in chart images (`cases.json` notes). Its variant recall (70%) is below its standard recall (73%) because one attempt scores lower under the variant.
@@ -83,8 +91,8 @@ Six of the 27 attempts failed. Each counts 0.
 
 | Case | Attempts | Failure mode | What happened |
 | --- | --- | --- | --- |
-| C-034 Worcester | 1, 2, 3 | `setup_error` in the scorer; `rejected_422` in the ledger | The pipeline's service refused the upload with HTTP 422 ("Provide a readable, unencrypted PDF with at least one page."). The PDF is encrypted. No job was created and nothing was charged. The scorer finds no result file, calls it `setup_error` and marks the run "incomplete". In this report it is a pipeline failure: the pipeline cannot take the PDF as published, and a user uploading this PDF would hit the same wall. |
-| C-028 Long Beach | 1, 2, 3 | `needs_review` | The pipeline returned rows, but rows of one GPC reference disagree on whether they count in the total. The scorer's message names reference II.3, with 3 rows counted and 2 left out. Since CC-1311 the benchmark does not decide for such rows, just as the app holds them for the user in review. So this 0 means "the import would stop and ask the user", not "the agent extracted nothing". These attempts were paid (US$ 2.23 for the three). |
+| C-034 Worcester | 1, 2, 3 | `setup_error` in the scorer; `rejected_422` in the ledger | The pipeline's service refused the upload with HTTP 422 ("Provide a readable, unencrypted PDF with at least one page."). The PDF is encrypted. No job was created and nothing was charged. The scorer finds no result file, calls it `setup_error` and marks the run "incomplete". In this report it is a pipeline failure: the pipeline's service refuses this PDF as published. |
+| C-028 Long Beach | 1, 2, 3 | `needs_review` | The pipeline returned rows, but rows of GPC reference II.3 disagree on whether they count in the total (3 counted, 2 left out). Since CC-1311 the benchmark, like the app, does not decide for such rows, so nothing was imported or scored. The hold is triggered by the pipeline's own output; whether that output is right cannot be told from the counts. These attempts were paid (US$ 2.23 for the three). |
 
 ## Main loss categories
 
@@ -92,25 +100,41 @@ From counts only. No row was read.
 
 1. **Failed attempts: 2 cases, 6 attempts.** One refused upload (C-034) and one review hold (C-028), described above. Recall is 75% on the 6 processed fully held-out cases. Adding C-034 (0) gives 64%. Adding the two cases not fully held out (C-028 at 0, C-031 at 28%) gives 53%.
 2. **Totals: 0 cases within tolerance.** 1 of 21 scored attempts had its total within tolerance. Why the totals are off is not known from the scores; finding it would mean reading the held-out rows, which this run does not do.
-3. **Recall against precision.** Precision is 92% on the 6 processed fully held-out cases, recall 75%. In their 18 scored attempts, 56 key rows were not found and 18 stored values matched no key row. No distractor value (a number in the PDF that is not part of the inventory) was stored in any attempt. So the gap is mostly rows that do not arrive, not wrong rows that do.
-4. **Rows lost in approve, by issue code.** These are rows the pipeline returned that approve did not store (204 over the 24 processed attempts). A lost row is not always a key row: whether a lost row would have matched the key is not known from the scores.
+3. **Recall against precision.** Precision is 92% on the 6 processed fully held-out cases, recall 75%. In their 18 scored attempts, 56 key rows were missing from what was stored and 18 stored values matched no key row. No distractor value (a number in the PDF that is not part of the inventory) was stored in any scored attempt. So the gap is mostly key rows missing from what was stored, not wrong values among what was stored. A missing key row can be one the pipeline never returned or one it returned that approve then dropped (item 4).
+4. **Rows approve dropped, by issue code: 137 over the 21 scored attempts.** These are rows the pipeline returned that approve did not store. A dropped row is not always a key row: whether it would have matched the key is not known from the scores.
 
-| Issue code | Rows lost | Of which in the 6 processed fully held-out cases | What it means |
+| Issue code | Rows dropped (21 scored attempts) | Of which in the 6 processed fully held-out cases | What it means |
 | --- | --- | --- | --- |
-| `gpc-reference-unresolved` | 105 | 56 | The row came without a GPC reference, so the import cannot place it in a GPC category (app message: "The sector and subsector don't match any GPC category."). |
-| `no-value-or-notation-key` | 49 | 39 | The row has neither a value nor a notation key, so there is nothing to store. |
-| `gpc-parent-gap` | 46 | 0 | A subsector row with no scope came together with its child rows, and the children's sum differs from it by more than the larger of 1% and 1 t. Approve drops the subsector row in favour of the child rows. |
-| `gpc-parent-superseded` | 4 | 4 | A subsector row with no scope came together with its child rows, which add up to it. Approve drops the subsector row in favour of the child rows. |
+| `gpc-reference-unresolved` | 86 | 56 | The row came without a GPC reference, so the import cannot place it in a GPC category. Source: `app/src/backend/ECRFImportService.ts` (a row with no GPC reference whose labels do not resolve to one; pipeline rows carry no sector or subsector labels, `app/src/backend/ingestion-benchmark/pipelines/map-envelope.ts`) and the app message "The sector and subsector don't match any GPC category." (`import-row-issue-gpc-reference-unresolved`). |
+| `no-value-or-notation-key` | 40 | 39 | The row has neither a value nor a notation key, so there is nothing to store. Source: `docs/PdfBenchmark.md`, "How rows are mapped". |
+| `gpc-parent-gap` | 7 | 0 | A subsector row with no scope came together with its child rows, and the children's sum differs from it by more than the larger of 1% and 1 t. Approve drops the subsector row in favour of the child rows. Source: `docs/PdfBenchmark.md`, "How rows are mapped". |
+| `gpc-parent-superseded` | 4 | 4 | A subsector row with no scope came together with its child rows, which add up to it. Approve drops the subsector row in favour of the child rows. Source: same. |
+| Total | 137 | 99 | |
 
-Per case, summed over 3 attempts: C-027 9 (3 unresolved, 6 no value), C-028 67 (19, 9, 39 parent gap), C-029 25 (8, 16, 1 superseded), C-030 27 (24 unresolved, 3 superseded), C-031 38 (30, 1, 7 parent gap), C-033 4 (no value), C-035 25 (12, 13), C-036 9 (unresolved). C-028's attempts were not approved (`needs_review`), but the summary still reports these counts for them.
+Per case, summed over the scored attempts:
+
+| Case | `gpc-reference-unresolved` | `no-value-or-notation-key` | `gpc-parent-gap` | `gpc-parent-superseded` | Total |
+| --- | --- | --- | --- | --- | --- |
+| C-027 | 3 | 6 | 0 | 0 | 9 |
+| C-029 | 8 | 16 | 0 | 1 | 25 |
+| C-030 | 24 | 0 | 0 | 3 | 27 |
+| C-031 | 30 | 1 | 7 | 0 | 38 |
+| C-033 | 0 | 4 | 0 | 0 | 4 |
+| C-035 | 12 | 13 | 0 | 0 | 25 |
+| C-036 | 9 | 0 | 0 | 0 | 9 |
+| Total | 86 | 40 | 7 | 4 | 137 |
+
+C-028 is not in these tables. The summary also records issue codes for its 3 attempts, which were held before approve: 67 in all (19 `gpc-reference-unresolved`, 9 `no-value-or-notation-key`, 39 `gpc-parent-gap`). They are not rows approve dropped, and how they are counted is not documented.
+
+5. **Variant against standard score.** Here the parent-refs variant recall equals the standard recall: 53% against 53% (all 9 cases). On the tuning set before CC-1311 it was 86% against 68%.
 
 Pointers for setting the target (each tied to a number above; none is a recommendation):
 
-- On the 6 fully held-out cases the pipeline could process, recall is 75%. Two of them are close to or above 90% (C-027 91%, C-030 88%); four are between 57% and 73%. The gap to 80-90% sits in those four cases.
-- Precision is 92% on the same cases. A recall target is mostly a target on rows that are missing (56 missing against 18 unmatched over 18 attempts), not on wrong values.
-- Totals are much further from an 80-90% level than recall: 0 of 6 cases and 1 of 18 scored attempts within tolerance.
-- 2 of 9 cases score 0 for reasons outside extraction quality (an encrypted PDF, a review hold). A target counted over all cases with failed attempts as 0 includes such cases; one counted over processed cases does not. Over all 9 the figure is 53%; over the 6 it is 75%.
-- Repeat attempts agree closely: 4 of the 7 scored cases gave the same recall in all 3 attempts. The widest spread is C-031 (17% to 50%), a case not fully held out.
+- The like-for-like reference is the tuning set's 86% (scorer 3, post-CC-1311 approve). Against it, this run gives 53% on all 9 cases and 64% on the 7 fully held-out cases.
+- On the 6 fully held-out cases the pipeline could process, recall is 75% (not to be compared with 86%, since it leaves out a failed case). Two of them are close to or above 90% (C-027 91%, C-030 88%); four are between 57% and 73%. Within the processed cases, the gap to 80-90% sits in those four.
+- Precision is 92% on the same 6 cases (85% on all 9). A recall target is mostly a target on key rows missing from what was stored (56 missing against 18 unmatched stored values over 18 attempts).
+- Approve dropped 137 returned rows over the 21 scored attempts, 86 of them without a GPC reference. Whether those rows would match key rows is not known from the scores.
+- Totals are much further from an 80-90% level than recall: 0 of 6 cases and 1 of 18 scored attempts within tolerance on the processed fully held-out cases.
 
 ## Versions
 
@@ -120,7 +144,7 @@ Pointers for setting the target (each tied to a number above; none is a recommen
 | Base | `develop` at `68619c154`, which includes the CC-1311 approve changes (PR #3453: unsplit subsector values are kept, rows marked excluded do not count in the total, mixed rows are held for review) |
 | Pipeline | Mirco's `pdf-extraction` at `dc595f6b93e5f2900c8b92516bd7df17610801b8` (branch `mr/pdf-taxonomy-extraction`, PR #3463, not merged), used unchanged |
 | Harness | `app/scripts/ghgi-agentic-extraction/` at `c4bb2bd65` for the first 18 attempts and `be7454e91` for the resume. The change between them is only how a rejected upload is recorded; inputs and prompts did not change. |
-| Model and settings | `gpt-6.1-sol`, reasoning effort `medium`, Mistral OCR off, automatic repair on with at most 3 repair rounds, client timeout 7200 s, up to 3 attempts in parallel. Same as the 19 Nov tuning-set study. |
+| Model and settings | `gpt-6.1-sol`, reasoning effort `medium`, Mistral OCR off, automatic repair on with at most 3 repair rounds, client timeout 7200 s, up to 3 attempts in parallel (`run.json`). The project's working notes record the same settings for the round 2 tuning run; no document in this repository states them, so treat the match as reported, not verified here. |
 | Inputs per case | Mirco's `ghgi.md` prompt and `ghgi.schema.json`, plus city, year and one generic guidance sentence, byte-identical to what his own benchmark runner sends for these cases. No case-specific hint and no user answers. |
 | Schema sha256 | `d1fd422c050471dec18066ec886a5ec88745fdfbabae814c80673e7e9211b852` |
 | Scorer | `SCORER_VERSION` 3 (`app/src/backend/ingestion-benchmark/score.ts`), run on 2026-12-01 20:52 UTC with `--pipeline precomputed --no-mlflow` |
@@ -159,7 +183,7 @@ Timeline: the paid run started 2026-12-01 19:37 UTC. It stopped itself after 18 
 
 ## Held-out statement
 
-- No extracted row and no answer-key value of the held-out cases was inspected, by a person or by an agent. Numbers were read only through `app/scripts/ghgi-agentic-extraction/summary.ts`, which picks score fields by name and carries no row or key content.
+- No extracted row and no answer-key value of the held-out cases was inspected, by a person or by an agent. Score numbers were read only through `app/scripts/ghgi-agentic-extraction/summary.ts`, which picks score fields by name and carries no row or key content. The run's settings and hashes (`run.json`), ledger (`jobs.json`), manifest (`manifest.json`) and the benchmark's INDEX line were also read; they hold no extraction content.
 - One exception: the scorer's console message for C-028 names the GPC reference involved (II.3) and the row counts (3 counted, 2 left out). That line was seen.
 - No prompt, schema, rule or scorer was changed after the scores were seen.
 - During the work one redaction gap was found and fixed before scoring: the published `results.json` used to carry per-attempt total factors from which an expected total could be computed (`app/src/backend/ingestion-benchmark/redact.ts`, this branch).
@@ -196,6 +220,7 @@ The PDFs, the answer keys and the result files are not in the repository.
 - One model and one setting (`gpt-6.1-sol`, reasoning `medium`, no Mistral OCR).
 - A small set: 9 cases, of which 2 are not fully held out.
 - One case (C-034) could not be processed at all.
+- C-027: the file name says 2022, while `cases.json` (and so the year sent to the pipeline) says 2019. To confirm with Product.
 - The pipeline ran without user answers. The comparison with and without user answers is CC-1371.
 - The totals' tolerance rule comes from the CC-1123 benchmark contract.
 - The cost leaves out any session or container fee of the provider's agents API, which is unknown.

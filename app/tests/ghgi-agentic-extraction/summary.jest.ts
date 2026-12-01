@@ -276,6 +276,16 @@ describe("summarize", () => {
     );
   });
 
+  it("refuses a case that has no verdict", () => {
+    const { resultsPath, ledgerPath } = fixture();
+    const old = JSON.parse(readFileSync(resultsPath, "utf8"));
+    old.verdicts = old.verdicts.filter((v: { id: string }) => v.id !== "X-002");
+    writeFileSync(resultsPath, JSON.stringify(old));
+    expect(() => summarize(resultsPath, ledgerPath)).toThrow(
+      "results.json has no verdict for X-002",
+    );
+  });
+
   it("takes wall time and cost from the ledger and tokens from the results", () => {
     const { resultsPath, ledgerPath } = fixture();
     const summary = summarize(resultsPath, ledgerPath, ["X-002"]);

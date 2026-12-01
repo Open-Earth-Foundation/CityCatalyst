@@ -48,9 +48,14 @@ const FAILURE_MODES = [
   "setup_error",
 ];
 
+/** A message safe to print: it names at most a case id, never file content. */
 export class NoVerdictsError extends Error {
-  constructor() {
-    super("results.json has no verdicts");
+  constructor(caseId?: string) {
+    super(
+      caseId === undefined
+        ? "results.json has no verdicts"
+        : `results.json has no verdict for ${caseId}`,
+    );
   }
 }
 
@@ -187,17 +192,17 @@ const wallSeconds = (entry: LedgerEntry | undefined): number | null => {
  * scores cannot reproduce the total checks (the expected total is gone), so
  * these come from the verdict computed with the full scores.
  */
-function pickVerdict(raw: Record<string, unknown> | undefined): Verdict {
+function pickVerdict(raw: Record<string, unknown>): Verdict {
   return {
-    eligible: bool(raw?.eligible),
-    totalWithinToleranceAll: bool(raw?.totalWithinToleranceAll),
-    tenXAttempts: num(raw?.tenXAttempts) ?? 0,
-    recallFailedAsZero: num(raw?.recallFailedAsZero),
-    attemptRecalls: Array.isArray(raw?.attemptRecalls)
+    eligible: bool(raw.eligible),
+    totalWithinToleranceAll: bool(raw.totalWithinToleranceAll),
+    tenXAttempts: num(raw.tenXAttempts) ?? 0,
+    recallFailedAsZero: num(raw.recallFailedAsZero),
+    attemptRecalls: Array.isArray(raw.attemptRecalls)
       ? (raw.attemptRecalls as unknown[]).map(num)
       : [],
-    rowPrecision: num(raw?.rowPrecision),
-    valueAccuracy: num(raw?.valueAccuracy),
+    rowPrecision: num(raw.rowPrecision),
+    valueAccuracy: num(raw.valueAccuracy),
   };
 }
 
@@ -338,9 +343,13 @@ export function summarize(
   const ledger = (
     JSON.parse(readFileSync(ledgerPath, "utf8")) as { entries: LedgerEntry[] }
   ).entries;
-  const cases = run.results.map((result) =>
-    summarizeCase(result, pickVerdict(verdicts.get(result.id)), ledger),
-  );
+  // A case without a verdict would count as a case with no recall and no
+  // total and change n, the 10x count and "x of y" silently: refuse instead.
+  const cases = run.results.map((result) => {
+    const verdict = verdicts.get(result.id);
+    if (!verdict) throw new NoVerdictsError(result.id);
+    return summarizeCase(result, pickVerdict(verdict), ledger);
+  });
 
   const lostByIssueCode: Record<string, number> = {};
   for (const c of cases)

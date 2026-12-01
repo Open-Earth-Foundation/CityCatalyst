@@ -17,7 +17,7 @@
  *   npx tsx scripts/crva-agentic-extraction/run-agentic-refs.ts --city <slug> --pdf <report.pdf> \
  *     --ocr reports/crva-eval/<city>/ocr --pipeline-dir <path to pdf-extraction> \
  *     [--runs 1-5] [--combine vote|union] [--groups]
- *     [--reference-mode union|replace] [--no-c1-split] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
+ *     [--reference-mode union|replace] [--no-c1-split] [--no-v1-rules] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
  *
  * Recovery, no new jobs: --results-dir <run folder> converts the result-<job>.json
  * files there again, using its run-plan.json and references.json. If the reference
@@ -439,6 +439,7 @@ async function main() {
             ? groupUserPrompt(defaultPrompt, spec, options)
             : crvaUserPrompt(defaultPrompt, {
                 c1Split: !process.argv.includes("--no-c1-split"),
+                v1Rules: !process.argv.includes("--no-v1-rules"),
               }),
         );
         const logPath = path.join(outDir, `client-${group.id}.log`);

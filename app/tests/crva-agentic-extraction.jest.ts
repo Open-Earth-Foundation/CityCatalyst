@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   CRVA_CAPACITY_CATEGORIES,
   CRVA_FIELD_IDS,
@@ -35,6 +37,10 @@ import {
   CRVA_AGENTIC_SHAPES,
   crvaJsonSchema,
   crvaUserPrompt,
+  CRVA_V1_RULES,
+  exampleGoldRows,
+  v1RulesMarkdown,
+  type CrvaPromptRule,
 } from "../scripts/crva-agentic-extraction/inputs";
 
 // Schema JSON is read by path in assertions.
@@ -692,5 +698,128 @@ describe("review fixes", () => {
     expect(failureNote(null)).toContain("uncertain");
     expect(failureNote(null)).not.toContain("not submitted");
     expect(failureNote("job_1")).toContain("job_1");
+  });
+});
+
+describe("v1 rules block", () => {
+  const baseline = readFileSync(
+    path.join(
+      process.cwd(),
+      "tests",
+      "fixtures",
+      "crva-agentic-baseline-prompt.md",
+    ),
+    "utf8",
+  );
+  const FAKE: CrvaPromptRule[] = [
+    {
+      id: "R1",
+      kind: "do",
+      rule: "Return one item per named drought.",
+      fixes: "P3 short items omitted",
+      examples: [
+        {
+          city: "seattle",
+          fieldId: "B1.2a",
+          page: 12,
+          passage: "Droughts reduce the water supply.",
+          expected: [
+            { name: "Drought", description: "Droughts reduce supply." },
+          ],
+          goldRows: ["B1.2a/Drought", "B1.2a/Aaa"],
+        },
+        {
+          city: "buenos-aires",
+          fieldId: "A2.4a",
+          page: 3,
+          passage: "El puerto es clave.",
+          expected: [{ name: "Puerto", description: "Clave." }],
+          goldRows: ["A2.4/Zed"],
+        },
+      ],
+    },
+    {
+      id: "R2",
+      kind: "dont",
+      rule: "Do not return a heading as a value.",
+      fixes: "P7 heading as a value",
+      examples: [
+        {
+          city: "seattle",
+          fieldId: "A2.4a",
+          page: 5,
+          passage: "Public Health focus area.",
+          expected: [],
+          goldRows: ["B1.2a/Drought", "A2.4/Public Health"],
+        },
+      ],
+    },
+  ];
+
+  function withRules(rules: CrvaPromptRule[], fn: () => void) {
+    const saved = CRVA_V1_RULES.splice(0, CRVA_V1_RULES.length, ...rules);
+    try {
+      fn();
+    } finally {
+      CRVA_V1_RULES.splice(0, CRVA_V1_RULES.length, ...saved);
+    }
+  }
+
+  it("v1Rules false gives the baseline prompt byte for byte", () => {
+    withRules(FAKE, () => {
+      expect(crvaUserPrompt("<role>Default</role>", { v1Rules: false })).toBe(
+        baseline,
+      );
+    });
+  });
+
+  it("omits the block when there are no rules", () => {
+    withRules([], () => {
+      expect(crvaUserPrompt("<role>Default</role>")).toBe(baseline);
+    });
+  });
+
+  it("renders the block between granularity_rules and field_guide", () => {
+    withRules(FAKE, () => {
+      const prompt = crvaUserPrompt("<role>Default</role>");
+      const granularity = prompt.indexOf("</granularity_rules>");
+      const block = prompt.indexOf('<dos_and_donts version="v1">');
+      const guide = prompt.indexOf("<field_guide>");
+      expect(granularity).toBeGreaterThan(-1);
+      expect(block).toBeGreaterThan(granularity);
+      expect(guide).toBeGreaterThan(block);
+      expect(prompt).toContain("</dos_and_donts>");
+    });
+  });
+
+  it("renders passage and expected items, and never the city, gold rows or fixes", () => {
+    withRules(FAKE, () => {
+      const text = v1RulesMarkdown();
+      expect(text).toContain("Return one item per named drought.");
+      expect(text).toContain("Droughts reduce the water supply.");
+      expect(text).toContain("Page 12");
+      expect(text).toContain(
+        'Expected B1.2a: [{"name":"Drought","description":"Droughts reduce supply."}]',
+      );
+      expect(text).toContain("Expected A2.4a: []");
+      for (const hidden of [
+        "seattle",
+        "buenos-aires",
+        "B1.2a/Aaa",
+        "A2.4/Zed",
+        "P3 short items omitted",
+      ]) {
+        expect(text).not.toContain(hidden);
+      }
+    });
+  });
+
+  it("exampleGoldRows returns the sorted unique rows of one city", () => {
+    expect(exampleGoldRows("seattle", FAKE)).toEqual([
+      "A2.4/Public Health",
+      "B1.2a/Aaa",
+      "B1.2a/Drought",
+    ]);
+    expect(exampleGoldRows("buenos-aires", FAKE)).toEqual(["A2.4/Zed"]);
   });
 });

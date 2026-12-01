@@ -121,8 +121,78 @@ export const CRVA_GRANULARITY_RULES: string[] = [
   `- One item per reference, receptor, capacity factor or limit. Do not merge list entries.`,
 ];
 
+export type CrvaExampleCity = "buenos-aires" | "seattle";
+
+/** A worked example of a v1 rule: a report passage and the items the model should return for it. */
+export interface CrvaPromptExample {
+  city: CrvaExampleCity;
+  /** Adapter field id, such as "A2.4a". */
+  fieldId: CrvaFieldId;
+  /** Page of the passage in the original PDF. */
+  page: number;
+  /** Copied from the OCR text of that page. */
+  passage: string;
+  /** Items in the pipeline shape of `fieldId`; empty for a "do not return this" example. */
+  expected: unknown[];
+  /** Every gold row the passage supports, as "<gold field id>/<item key>" (`A2.4`, not `A2.4a`). */
+  goldRows: string[];
+}
+
+export interface CrvaPromptRule {
+  /** "R1", "R2", ... */
+  id: string;
+  kind: "do" | "dont";
+  rule: string;
+  /** The error pattern this rule fixes (id and name from the CC-1290 error list). Not shown to the model. */
+  fixes: string;
+  examples: CrvaPromptExample[];
+}
+
+/**
+ * Do's and don'ts of prompt v1 (CC-1290), one per error pattern of the baseline runs, with
+ * worked examples. Each example lists its gold rows, which `exclude-rows.ts` leaves out
+ * when the run is scored, so the examples are never graded.
+ */
+export const CRVA_V1_RULES: CrvaPromptRule[] = [];
+
+/** The gold rows used as examples in one city, sorted and without repeats. */
+export function exampleGoldRows(
+  city: CrvaExampleCity,
+  rules: readonly CrvaPromptRule[] = CRVA_V1_RULES,
+): string[] {
+  const rows = rules.flatMap((rule) =>
+    rule.examples.filter((e) => e.city === city).flatMap((e) => e.goldRows),
+  );
+  return [...new Set(rows)].sort();
+}
+
+/** The rules and their examples as the model sees them: no city, gold rows or error pattern. */
+export function v1RulesMarkdown(
+  rules: readonly CrvaPromptRule[] = CRVA_V1_RULES,
+): string {
+  return rules
+    .map((rule) =>
+      [
+        `${rule.kind === "do" ? "Do" : "Don't"}: ${rule.rule}`,
+        ...rule.examples.map((e) =>
+          [
+            `Page ${e.page}:`,
+            `<passage>${e.passage}</passage>`,
+            `Expected ${e.fieldId}: ${JSON.stringify(e.expected)}`,
+          ].join("\n"),
+        ),
+      ].join("\n\n"),
+    )
+    .join("\n\n");
+}
+
 /** Prompt variants. */
 export interface PromptOptions {
+  /**
+   * v1 do's, don'ts and examples (CC-1290), on unless false; false gives the prompt
+   * without them, the baseline of the v1 comparison.
+   */
+  v1Rules?: boolean;
   /**
    * C1 split (wave 2.7), on unless false: the grouping rule keeps only hazards
    * together, and sectors or groups named together become one item each. Default
@@ -258,12 +328,17 @@ export function crvaUserPrompt(
   defaultUserPrompt: string,
   options: PromptOptions = {},
 ): string {
+  const v1 =
+    options.v1Rules !== false && CRVA_V1_RULES.length > 0
+      ? [`<dos_and_donts version="v1">\n${v1RulesMarkdown()}\n</dos_and_donts>`]
+      : [];
   return (
     [
       defaultUserPrompt.trimEnd(),
       `<value_rules>\n${CRVA_VALUE_RULES.join("\n")}\n</value_rules>`,
       `<detail_rules>\n${CRVA_DETAIL_RULES.join("\n")}\n</detail_rules>`,
       `<granularity_rules>\n${granularityRules(options).join("\n")}\n</granularity_rules>`,
+      ...v1,
       `<field_guide>\n${fieldGuideMarkdown(undefined, options)}\n</field_guide>`,
     ].join("\n\n") + "\n"
   );

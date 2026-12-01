@@ -122,11 +122,41 @@ describe("judge log reuse", () => {
     expect(modelsFromLog([entry], input)).toEqual([]);
   });
 
-  it("reuses identical requests and invalidates changed, reordered, or newly evidenced values", async () => {
-    const values = [value("First reference"), value("Second reference")];
-    const { client } = stubClient([judgment({}), judgment({ valueIndex: 1 })]);
+  it("rejudges a cached Correct verdict on a NOT_FOUND row", async () => {
+    const values = [value("First reference")];
+    const { client } = stubClient([judgment({ itemKey: "INDEC (2010)" })]);
     const entry = {
       ...(await run(client, values)),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = { goldRows: GOLD_ROWS, bundle: { values, figures: FIGURES } };
+    expect(judgmentsFromLog([entry], input)).toEqual({});
+  });
+
+  it("reuses identical requests and invalidates changed, reordered, or newly evidenced values", async () => {
+    const values = [value("First reference"), value("Second reference")];
+    const goldRows = [
+      ...GOLD_ROWS,
+      gold({
+        rowNumber: 6,
+        fieldId: "A1.1",
+        itemKey: "Coast",
+        goldValue: "Coastline",
+      }),
+    ];
+    const { client } = stubClient([judgment({}), judgment({ valueIndex: 1 })]);
+    const entry = {
+      ...(await judgeField({
+        client,
+        model: MODEL,
+        fieldId: "A1.2a",
+        goldRows,
+        values,
+        figures: FIGURES,
+      })),
       fieldId: "A1.2a",
       model: MODEL,
       attempt: 1,
@@ -137,12 +167,13 @@ describe("judge log reuse", () => {
       fieldId: "A1.1",
       value: "Coastline",
     };
+    const otherClient = stubClient([judgment({ itemKey: "Coast" })]).client;
     const other = {
       ...(await judgeField({
-        client,
+        client: otherClient,
         model: MODEL,
         fieldId: "A1.1",
-        goldRows: GOLD_ROWS,
+        goldRows,
         values: [otherValue],
         figures: FIGURES,
       })),
@@ -152,7 +183,7 @@ describe("judge log reuse", () => {
       ok: true,
     };
     const input = {
-      goldRows: GOLD_ROWS,
+      goldRows,
       bundle: { values: [...values, otherValue], figures: FIGURES },
     };
     // Real logs are read back from JSON; their structure is the same as this copy.
@@ -205,7 +236,7 @@ describe("judge log reuse", () => {
     expect(
       judgmentsFromLog(lines, {
         ...input,
-        goldRows: GOLD_ROWS.map((r, i) =>
+        goldRows: goldRows.map((r, i) =>
           i === 0 ? { ...r, evidence: "Updated answer-key evidence" } : r,
         ),
       }),

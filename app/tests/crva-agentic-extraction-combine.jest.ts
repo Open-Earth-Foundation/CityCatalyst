@@ -117,6 +117,30 @@ describe("clusterValues", () => {
 });
 
 describe("voteValues", () => {
+  it("keeps each reference when all runs contain the same similar titles", () => {
+    const references = () => [
+      v(
+        "A1.2a",
+        { name: "City Climate Risk Assessment 2020", year: null },
+        "short quote",
+      ),
+      v(
+        "A1.2a",
+        { name: "City Climate Risk Assessment 2050", year: null },
+        "a longer quote from a different reference",
+      ),
+    ];
+    const [earlier, later] = references();
+    expect(voteValues([references(), references(), references()], 2)).toEqual([
+      later,
+      earlier,
+    ]);
+    expect(unionValues([references(), references().reverse()])).toEqual([
+      earlier,
+      later,
+    ]);
+  });
+
   it.each([
     ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
     ["C1.1a", { group: "children" }, { group: "elderly" }],

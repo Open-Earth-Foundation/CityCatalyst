@@ -90,6 +90,35 @@ const MATCHED_FORBIDDEN: Verdict[] = [
   "Misattribution",
 ];
 
+function verdictConflict(
+  itemKey: string | null,
+  verdict: string,
+  goldStatus: GoldStatus | undefined,
+): string | null {
+  if (itemKey !== null) {
+    if (MATCHED_FORBIDDEN.includes(verdict as Verdict)) {
+      return `matched value has verdict "${verdict}"`;
+    }
+    if (goldStatus === "NOT_FOUND" && verdict !== "Hallucination") {
+      return `value on NOT_FOUND row "${itemKey}" has verdict "${verdict}", expected Hallucination`;
+    }
+  } else if (verdict !== "Hallucination" && verdict !== "Misattribution") {
+    return `unmatched value has verdict "${verdict}"`;
+  }
+  return null;
+}
+
+/** Only compatible verdicts (and explicit gold gaps) can contribute to a score. */
+export function hasUsableJudgeVerdict(
+  { itemKey, verdict, goldGap }: Judgment,
+  goldStatus: GoldStatus | undefined,
+): boolean {
+  return (
+    goldGap ||
+    (verdict !== null && verdictConflict(itemKey, verdict, goldStatus) === null)
+  );
+}
+
 // Room for about 100 judgments plus the judge's hidden reasoning.
 const MAX_TOKENS = 32000;
 
@@ -331,19 +360,13 @@ function validate(
     misattributedTo = null;
   } else if (verdict === null) {
     if (problems.length === 0) problems.push("no verdict");
-  } else if (itemKey !== null) {
-    if (MATCHED_FORBIDDEN.includes(verdict as Verdict)) {
-      problems.push(`matched value has verdict "${verdict}"`);
-    } else if (
-      rowStatus.get(itemKey) === "NOT_FOUND" &&
-      verdict !== "Hallucination"
-    ) {
-      problems.push(
-        `value on NOT_FOUND row "${itemKey}" has verdict "${verdict}", expected Hallucination`,
-      );
-    }
-  } else if (verdict !== "Hallucination" && verdict !== "Misattribution") {
-    problems.push(`unmatched value has verdict "${verdict}"`);
+  } else {
+    const conflict = verdictConflict(
+      itemKey,
+      verdict,
+      itemKey === null ? undefined : rowStatus.get(itemKey),
+    );
+    if (conflict) problems.push(conflict);
   }
 
   if (!goldGap && verdict === "Misattribution") {

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect, it } from "@jest/globals";
@@ -14,10 +14,18 @@ const SOURCE = {
 const REASON = "The value names the same coast as the answer key.";
 const PROVIDER_ERROR = "Provider error with private prompt content";
 
-it.each(["complete", "incomplete", "omission", "provider error"] as const)(
+it.each([
+  "complete",
+  "incomplete",
+  "omission",
+  "provider error",
+  "interrupted log",
+  "invalid verdict",
+] as const)(
   "score-run reports the %s case without putting requests or provider errors in its cache",
   async (scenario) => {
     const candidates = scenario !== "omission";
+    const complete = scenario === "complete" || scenario === "interrupted log";
     const dir = await mkdtemp(path.join(os.tmpdir(), "crva-score-run-"));
     try {
       const answerKey = new Excel.Workbook();
@@ -85,10 +93,16 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
             message: {
               content: JSON.stringify({
                 judgments:
-                  scenario === "complete"
+                  complete || scenario === "invalid verdict"
                     ? [
                         ...judgeReply.judgments,
-                        { ...judgeReply.judgments[0], valueIndex: 1 },
+                        {
+                          ...judgeReply.judgments[0],
+                          valueIndex: 1,
+                          ...(scenario === "invalid verdict"
+                            ? { itemKey: null, modelStatus: "NOT_FOUND" }
+                            : {}),
+                        },
                       ]
                     : judgeReply.judgments,
               }),
@@ -139,32 +153,46 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
             },
           },
         );
+      const scoreDir = path.join(dir, "score-run-1");
+      const logPath = path.join(scoreDir, "judge.jsonl");
+      const prior = {
+        fieldId: "A1.1",
+        model: "fixture-judge",
+        attempt: 1,
+        ok: false,
+        error: "interrupted request",
+      };
+      if (scenario === "interrupted log") {
+        await mkdir(scoreDir);
+        await writeFile(
+          logPath,
+          `${JSON.stringify(prior)}\n{"fieldId":"A1.1",`,
+        );
+      }
       const result = score();
       if (result.error || !result.stdout.includes("Wrote ")) {
         throw new Error(
           `Score command did not write results. ${String(result.error ?? result.status)}\n${result.stderr}`,
         );
       }
-      const scoreDir = path.join(dir, "score-run-1");
       const rows = JSON.parse(
         await readFile(path.join(scoreDir, "scored.json"), "utf8"),
       );
-      expect(result.status).toBe(
-        scenario === "incomplete" || scenario === "provider error" ? 1 : 0,
-      );
+      expect(result.status).toBe(candidates && !complete ? 1 : 0);
       if (candidates) {
-        const logs = (
-          await readFile(path.join(scoreDir, "judge.jsonl"), "utf8")
-        )
+        const logs = (await readFile(logPath, "utf8"))
           .trim()
           .split("\n");
+        if (scenario === "interrupted log") {
+          expect(JSON.parse(logs.shift()!)).toEqual(prior);
+        }
         expect(
           logs.map((line) => {
             const { ok, error } = JSON.parse(line);
             return { ok, error };
           }),
         ).toEqual(
-          scenario === "complete"
+          complete
             ? [{ ok: true, error: undefined }]
             : Array(2).fill({
                 ok: false,
@@ -180,10 +208,10 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
           expect(JSON.parse(line)).not.toHaveProperty("response");
           expect(line).not.toContain(SOURCE.quote);
           // The judge's reason is kept so a rescore from the cache keeps it.
-          expect(line.includes(REASON)).toBe(scenario === "complete");
+          expect(line.includes(REASON)).toBe(complete);
           expect(line).not.toContain(PROVIDER_ERROR);
         }
-        if (scenario !== "complete")
+        if (!complete)
           expect(result.stderr).toContain("Fields not judged: A1.1");
         expect(result.stderr).not.toContain(PROVIDER_ERROR);
         if (scenario === "provider error") {
@@ -196,9 +224,11 @@ it.each(["complete", "incomplete", "omission", "provider error"] as const)(
           return;
         }
         expect(JSON.stringify(rows)).toContain(REASON);
-        if (scenario === "complete") {
+        if (complete) {
           // A second run reuses the cached verdicts and makes no judge call.
+          const before = await readFile(logPath, "utf8");
           expect(score().status).toBe(0);
+          expect(await readFile(logPath, "utf8")).toBe(before);
           const again = JSON.parse(
             await readFile(path.join(scoreDir, "scored.json"), "utf8"),
           );

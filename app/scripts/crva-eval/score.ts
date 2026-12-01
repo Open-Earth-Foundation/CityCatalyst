@@ -15,6 +15,7 @@ import {
   type Verdict,
 } from "./types";
 import type { RunStats } from "./run-adapter";
+import { hasUsableJudgeVerdict } from "./judge";
 
 export const SCORE_INPUT_FILE = "score-input.sha256";
 
@@ -186,15 +187,18 @@ export function scoreRun(input: {
     const seen = new Set<number>();
     for (const judgment of fieldJudgments) {
       const value = values[judgment.valueIndex];
+      const key = judgment.itemKey;
+      const goldStatus =
+        key === null ? undefined : fillable.get(key)?.at(-1)?.status;
       // Missing or invalid judgments leave the value visible as "not judged".
       if (
         !value ||
         judgment.reason === MISSING_JUDGE_VALUE ||
+        !hasUsableJudgeVerdict(judgment, goldStatus) ||
         seen.has(judgment.valueIndex)
       )
         continue;
       seen.add(judgment.valueIndex);
-      const key = judgment.itemKey;
       if (!judgment.goldGap && key !== null && fillable.has(key)) {
         byKey.set(key, [
           ...(byKey.get(key) ?? []),

@@ -18,6 +18,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import {
   CRVA_FIELD_IDS,
   type CrvaDraftBundle,
@@ -133,15 +134,19 @@ export interface Cluster {
   runs: number[];
 }
 
-/** Greedy clustering: each value joins the first matching cluster that has no value from its run. */
+function sameContent(a: CrvaDraftValue, b: CrvaDraftValue): boolean {
+  return a.fieldId === b.fieldId && isDeepStrictEqual(a.value, b.value);
+}
+
+/** Greedy clustering: prefer exact content before fuzzy matching across runs. */
 export function clusterValues(runs: CrvaDraftValue[][]): Cluster[] {
   const clusters: Cluster[] = [];
   runs.forEach((values, run) => {
     for (const value of values) {
-      const target = clusters.find(
-        (c) =>
-          !c.runs.includes(run) && c.values.some((x) => sameValue(x, value)),
-      );
+      const eligible = clusters.filter((c) => !c.runs.includes(run));
+      const target =
+        eligible.find((c) => c.values.some((x) => sameContent(x, value))) ??
+        eligible.find((c) => c.values.some((x) => sameValue(x, value)));
       if (target) {
         target.values.push(value);
         target.runs.push(run);
@@ -175,11 +180,14 @@ export function voteValues(
   for (const { run, value } of candidates) {
     const ownIndex = available[run].indexOf(value);
     if (ownIndex < 0) continue;
-    const votes = available.map((values, voterRun) =>
-      voterRun === run
-        ? ownIndex
-        : values.findIndex((other) => sameValue(value, other)),
-    );
+    const votes = available.map((values, voterRun) => {
+      if (voterRun === run) return ownIndex;
+      // A near match must not consume a vote when the run has the exact value.
+      const exact = values.findIndex((other) => sameContent(value, other));
+      return exact >= 0
+        ? exact
+        : values.findIndex((other) => sameValue(value, other));
+    });
     if (votes.filter((index) => index >= 0).length < min) continue;
     accepted.push(value);
 

@@ -14,6 +14,7 @@ import {
   mkdir,
   readFile,
   rename,
+  truncate,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -29,6 +30,7 @@ import {
 import { createLLMClient, loadLLMConfig } from "@/backend/llm";
 import { readGoldWorkbook } from "./gold";
 import {
+  hasUsableJudgeVerdict,
   JudgeCallError,
   judgeClientConfig,
   judgeField,
@@ -95,6 +97,21 @@ function judgeInputSha256(
   return createHash("sha256").update(JSON.stringify(request)).digest("hex");
 }
 
+function hasUnusableJudgments(
+  judgments: Judgment[],
+  goldRows: GoldRow[],
+): boolean {
+  const statuses = new Map(goldRows.map((row) => [row.itemKey, row.status]));
+  return judgments.some(
+    (judgment) =>
+      judgment.reason === MISSING_JUDGE_VALUE ||
+      !hasUsableJudgeVerdict(
+        judgment,
+        judgment.itemKey === null ? undefined : statuses.get(judgment.itemKey),
+      ),
+  );
+}
+
 /** Selects only requests whose original judgment inputs can be verified. */
 function matchingJudgeLines(
   lines: JudgeLogLine[],
@@ -102,7 +119,7 @@ function matchingJudgeLines(
 ): JudgeLogLine[] {
   const requests = new Map<
     string,
-    ReturnType<typeof prepareJudgeRequest>["request"] | null
+    ReturnType<typeof prepareJudgeRequest> | null
   >();
   return lines.filter((line) => {
     if (
@@ -127,13 +144,15 @@ function matchingJudgeLines(
               goldRows: inputs.goldRows,
               values,
               figures: inputs.bundle.figures,
-            }).request,
+            }),
       );
     }
-    const request = requests.get(line.fieldId);
+    const prepared = requests.get(line.fieldId);
     // Preserve the recorded model when resuming. --rejudge requests a new model run.
-    if (!request) return false;
-    const reconstructed = { ...request, model: line.model };
+    if (!prepared || hasUnusableJudgments(line.judgments, prepared.goldRows)) {
+      return false;
+    }
+    const reconstructed = { ...prepared.request, model: line.model };
     return line.inputSha256 === undefined
       ? isDeepStrictEqual(line.request, reconstructed)
       : line.inputSha256 === judgeInputSha256(reconstructed);
@@ -166,19 +185,27 @@ export function modelsFromLog(
   return [...new Set(last.values())];
 }
 
-/** A half-written last line (interrupted run) is skipped; an earlier bad line is an error. */
-export function parseLog(text: string): JudgeLogLine[] {
+function parseLogContents(text: string): {
+  lines: JudgeLogLine[];
+  truncatedTail: boolean;
+} {
   const raw = text.split("\n").filter((line) => line.trim());
   const lines: JudgeLogLine[] = [];
-  raw.forEach((line, i) => {
+  for (const [i, line] of raw.entries()) {
     try {
       lines.push(JSON.parse(line) as JudgeLogLine);
     } catch (err) {
       if (i < raw.length - 1) throw err;
       console.warn("judge.jsonl: skipping unparsable last line");
+      return { lines, truncatedTail: true };
     }
-  });
-  return lines;
+  }
+  return { lines, truncatedTail: false };
+}
+
+/** A half-written last line (interrupted run) is skipped; an earlier bad line is an error. */
+export function parseLog(text: string): JudgeLogLine[] {
+  return parseLogContents(text).lines;
 }
 
 /** The scanned copy of a PDF carries an `_escaneado` suffix; same document. */
@@ -262,13 +289,25 @@ function argValue(flag: string, fallback?: string): string {
   return value;
 }
 
-export async function readLog(file: string): Promise<JudgeLogLine[] | null> {
+export async function readLog(
+  file: string,
+  { prepareForAppend = false } = {},
+): Promise<JudgeLogLine[] | null> {
+  let text: string;
   try {
-    return parseLog(await readFile(file, "utf8"));
+    text = await readFile(file, "utf8");
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
+  const { lines, truncatedTail } = parseLogContents(text);
+  if (prepareForAppend && truncatedTail) {
+    const tailStart = text.trimEnd().lastIndexOf("\n") + 1;
+    await truncate(file, Buffer.byteLength(text.slice(0, tailStart)));
+  } else if (prepareForAppend && text && !text.endsWith("\n")) {
+    await appendFile(file, "\n");
+  }
+  return lines;
 }
 
 /** --out names a directory next to the run file, so it must be a plain name. */
@@ -362,7 +401,9 @@ async function main() {
     const backup = await backupJudgeLog(logPath);
     if (backup) console.log(`Previous judge log kept as ${backup}`);
   }
-  const cached = rejudge ? null : await readLog(logPath);
+  const cached = rejudge
+    ? null
+    : await readLog(logPath, { prepareForAppend: true });
   const judgeInputs = { bundle, goldRows: gold.rows };
   const judgments = judgmentsFromLog(cached ?? [], judgeInputs);
 
@@ -380,7 +421,7 @@ async function main() {
         values: bundle.values.filter((v) => v.fieldId === fieldId),
         figures: bundle.figures,
       };
-      const { request } = prepareJudgeRequest({
+      const { request, goldRows } = prepareJudgeRequest({
         ...input,
         fieldId: goldFieldId(fieldId),
       });
@@ -399,9 +440,7 @@ async function main() {
             client,
             adapterFieldId: fieldId,
           });
-          const incomplete = result.some(
-            (judgment) => judgment.reason === MISSING_JUDGE_VALUE,
-          );
+          const incomplete = hasUnusableJudgments(result, goldRows);
           line.ok = !incomplete;
           judgments[fieldId] = result;
           if (incomplete) {

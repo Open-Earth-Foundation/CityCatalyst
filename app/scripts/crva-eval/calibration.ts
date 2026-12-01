@@ -169,6 +169,7 @@ export function sampleCsv(allRows: ScoredRow[], sample: ScoredRow[]): string {
   return stringify(sampleRecords(allRows, sample), {
     header: true,
     columns: SAMPLE_HEADER,
+    escape_formulas: true,
   });
 }
 
@@ -177,6 +178,7 @@ export function reviewerCsv(allRows: ScoredRow[], sample: ScoredRow[]): string {
   return stringify(sampleRecords(allRows, sample), {
     header: true,
     columns: SAMPLE_HEADER.filter((c) => !HIDDEN_FROM_REVIEWER.includes(c)),
+    escape_formulas: true,
   });
 }
 

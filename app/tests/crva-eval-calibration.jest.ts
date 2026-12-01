@@ -144,6 +144,18 @@ describe("calibrationSample", () => {
 });
 
 describe("sample CSV", () => {
+  it.each([
+    ["the answer key", sampleCsv],
+    ["the reviewer copy", reviewerCsv],
+  ] as const)("escapes spreadsheet formulas in %s", (_name, exportCsv) => {
+    const rows = [row({ modelValue: "=1+1", goldEvidence: "\tquoted text" })];
+    const [record] = parse(exportCsv(rows, rows), { columns: true });
+    expect(record).toMatchObject({
+      "model value": "'=1+1",
+      "gold evidence": "'\tquoted text",
+    });
+  });
+
   it("round trips with ids and blank reviewer columns", () => {
     const rows = dataset();
     const s = calibrationSample(rows, 1, 30);

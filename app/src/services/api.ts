@@ -624,7 +624,7 @@ export const api = createApi({
         { datasourceId: string; inventoryId: string }
       >({
         query: ({ datasourceId, inventoryId }) =>
-          `datasource/${inventoryId}/datasource/${datasourceId}`,
+          `datasource/${inventoryId}/datasource/${datasourceId}/`,
         transformResponse: (response: DataSourceResponse) => response,
       }),
       getInventoryValue: builder.query<
@@ -2065,13 +2065,18 @@ export const api = createApi({
         providesTags: ["CityDashboard", "Modules", "HiapDashboard"],
       }),
       getCityCCRADashboard: builder.query<
-        CCRASummary,
+        CCRASummary | null,
         { cityId: string; inventoryId: string }
       >({
         query: ({ cityId, inventoryId }) =>
           `city/${cityId}/modules/ccra/dashboard/?inventoryId=${inventoryId}`,
-        transformResponse: (response: { data: CCRASummary }) => response.data,
-        providesTags: ["CityDashboard", "Modules", "CCRADashboard"],
+        transformResponse: (response: { data: CCRASummary | null }) => response.data,
+        providesTags: (_result, _error, { inventoryId }) => [
+          "CityDashboard",
+          "Modules",
+          "CCRADashboard",
+          ...(inventoryId === "latest" ? (["Inventories"] as const) : []),
+        ],
       }),
       getCityDashboard: builder.query<
         CityDashboardResponse,

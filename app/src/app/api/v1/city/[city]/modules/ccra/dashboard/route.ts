@@ -7,7 +7,7 @@
  *       - modules
  *     operationId: getCityModulesCcraDashboard
  *     summary: Get Climate Change Risk Assessment (CCRA) dashboard data for a city inventory
- *     description: Retrieves Climate Change Risk Assessment dashboard data for a specific inventory within a city. Validates that the inventory belongs to the specified city and that the user has access to it. Returns dashboard data along with metadata including city ID, inventory ID, year, and module ID.
+ *     description: Retrieves Climate Change Risk Assessment dashboard data for a city inventory. The latest option requires signed-in access to the city.
  *     parameters:
  *       - in: path
  *         name: city
@@ -19,11 +19,15 @@
  *         name: inventoryId
  *         required: true
  *         schema:
- *           type: string
- *           format: uuid
+ *           oneOf:
+ *             - type: string
+ *               format: uuid
+ *             - type: string
+ *               enum: [latest]
+ *         description: An inventory ID or latest for the city's newest inventory.
  *     responses:
  *       200:
- *         description: CCRA dashboard data returned.
+ *         description: CCRA dashboard data, or null when the latest option finds no inventory.
  *         content:
  *           application/json:
  *             schema:
@@ -31,6 +35,7 @@
  *               properties:
  *                 data:
  *                   type: object
+ *                   nullable: true
  *                   description: CCRA dashboard data
  *                 metadata:
  *                   type: object
@@ -41,14 +46,20 @@
  *                     inventoryId:
  *                       type: string
  *                       format: uuid
+ *                       nullable: true
  *                     year:
  *                       type: integer
+ *                       nullable: true
  *                     moduleId:
  *                       type: string
  *       400:
  *         description: Inventory does not belong to city.
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: City, inventory, or module access denied.
  *       404:
- *         description: Inventory not found.
+ *         description: City or inventory not found.
  */
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { ModuleDashboardService } from "@/backend/ModuleDashboardService";
@@ -58,6 +69,10 @@ import { z } from "zod";
 import { Modules } from "@/util/constants";
 import createHttpError from "http-errors";
 import { db } from "@/models";
+import {
+  dashboardInventoryOrder,
+  loadDashboardCityScope,
+} from "@/backend/DashboardCityService";
 
 const paramsSchema = z.object({
   city: z.string().uuid("City ID must be a valid UUID"),
@@ -72,26 +87,51 @@ export const GET = apiHandler(async (req: Request, context) => {
   const { session } = context;
 
   const searchParams = new URL(req.url).searchParams;
-  const { inventoryId } = querySchema.parse({
-    inventoryId: searchParams.get("inventoryId"),
-  });
+  const requestedInventoryId = searchParams.get("inventoryId");
+  const inventoryId =
+    requestedInventoryId === "latest"
+      ? requestedInventoryId
+      : querySchema.parse({ inventoryId: requestedInventoryId }).inventoryId;
 
-  // Check if user can access this inventory (handles public inventories automatically)
-  await PermissionService.canAccessInventory(session, inventoryId, {
-    includeResource: false,
-  });
+  const city =
+    inventoryId === "latest"
+      ? await loadDashboardCityScope(cityId, session)
+      : null;
 
-  const inventory = await db.models.Inventory.findByPk(inventoryId, {
-    include: [
-      {
-        model: db.models.City,
-        as: "city",
-        attributes: ["cityId", "projectId", "locode"],
-      },
-    ],
-  });
+  if (!city) {
+    // Keep explicit inventory access and its public-inventory behavior.
+    await PermissionService.canAccessInventory(session, inventoryId, {
+      includeResource: false,
+    });
+  }
+
+  const inventory = city
+    ? await db.models.Inventory.findOne({
+        where: { cityId },
+        order: dashboardInventoryOrder,
+      })
+    : await db.models.Inventory.findByPk(inventoryId, {
+        include: [
+          {
+            model: db.models.City,
+            as: "city",
+            attributes: ["cityId", "projectId", "locode"],
+          },
+        ],
+      });
 
   if (!inventory) {
+    if (city) {
+      return NextResponse.json({
+        data: null,
+        metadata: {
+          cityId,
+          inventoryId: null,
+          year: null,
+          moduleId: Modules.CCRA.id,
+        },
+      });
+    }
     throw new createHttpError.NotFound("Inventory not found");
   }
 
@@ -107,14 +147,14 @@ export const GET = apiHandler(async (req: Request, context) => {
     cityId,
     inventory,
     undefined,
-    inventory.city,
+    city ?? inventory.city,
   );
 
   return NextResponse.json({
     data: ccraData,
     metadata: {
       cityId,
-      inventoryId,
+      inventoryId: city ? inventory.inventoryId : inventoryId,
       year: inventory.year,
       moduleId: Modules.CCRA.id,
     },

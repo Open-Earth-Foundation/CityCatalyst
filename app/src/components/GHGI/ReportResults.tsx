@@ -1,7 +1,6 @@
 "use client";
 import { useTranslation } from "@/i18n/client";
 import type {
-  CityYearData,
   InventoryResponse,
   ResultsResponse,
   SectorEmission,
@@ -11,36 +10,72 @@ import { Button } from "@/components/ui/button";
 import { MdOpenInNew } from "react-icons/md";
 import { useRouter } from "next/navigation";
 import { TabHeader } from "@/components/GHGIHomePage/TabHeader";
-import EmissionsWidget from "@/components/GHGI/inventory-result/EmissionsWidget";
-import TopEmissionsWidget from "@/components/GHGI/inventory-result/TopEmissionsWidget";
 import { BlueSubtitle } from "@/components/package/Texts/BlueSubtitle";
-import { PopulationAttributes } from "@/models/Population";
+import type { PopulationAttributes } from "@/models/Population";
+import type { InventoryAttributes } from "@/models/Inventory";
 import type { TFunction } from "i18next";
-import { isEmptyObject, toKebabCase } from "@/util/helpers";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { toKebabCase } from "@/util/helpers";
+import { useEffect, useMemo, useState } from "react";
 import {
   api,
   useGetCityYearsQuery,
   useGetYearOverYearResultsQuery,
 } from "@/services/api";
-import ByScopeView from "@/components/GHGI/inventory-result/ByScopeView";
-import OtherScope3Section from "@/components/GHGI/inventory-result/OtherScope3Section";
 import { SectorHeader } from "@/components/GHGI/inventory-result/SectorHeader";
-import { ByActivityView } from "@/components/GHGI/inventory-result/ByActivityView";
 import { getSectorsForInventory, SECTORS } from "@/util/constants";
 import { isBreakdownEmpty } from "@/util/GHGI/reported-totals";
 import { EmptyStateCardContent } from "@/components/GHGI/inventory-result/EmptyStateCardContent";
 import { Trans } from "react-i18next/TransWithoutContext";
 import ButtonGroupToggle from "@/components/button-group-toggle";
 import { MdBarChart, MdTableChart } from "react-icons/md";
-import EmissionBySectorTableSection from "@/components/GHGI/inventory-result/EmissionBySectorTable";
-import EmissionBySectorChart from "@/components/GHGI/inventory-result/EmissionBySectorChart";
-import { EmissionsForecastSection } from "@/components/GHGI/inventory-result/EmissionsForecast/EmissionsForecastSection";
-import { TooltipProvider } from "@nivo/tooltip";
 import { UseErrorToast } from "@/hooks/Toasts";
 import Decimal from "decimal.js";
 import { logger } from "@/services/logger";
 import ProgressLoader from "../ProgressLoader";
+
+import dynamic from "next/dynamic";
+import DeferredReportSection from "./DeferredReportSection";
+
+const EmissionsWidget = dynamic(
+  () => import("./inventory-result/EmissionsWidget"),
+  { loading: () => <ProgressLoader /> },
+);
+const TopEmissionsWidget = dynamic(
+  () => import("./inventory-result/TopEmissionsWidget"),
+  { loading: () => <ProgressLoader /> },
+);
+const EmissionsForecastSection = dynamic(() =>
+  import("./inventory-result/EmissionsForecast/EmissionsForecastSection").then(
+    (module) => module.EmissionsForecastSection,
+  ),
+);
+const OtherScope3Section = dynamic(
+  () => import("./inventory-result/OtherScope3Section"),
+);
+const ByActivityView = dynamic(() =>
+  import("./inventory-result/ByActivityView").then(
+    (module) => module.ByActivityView,
+  ),
+);
+const ByScopeView = dynamic(() => import("./inventory-result/ByScopeView"), {
+  loading: () => <ProgressLoader />,
+});
+const EmissionBySectorTableSection = dynamic(
+  () => import("./inventory-result/EmissionBySectorTable"),
+  { loading: () => <ProgressLoader /> },
+);
+const EmissionBySectorChartSection = dynamic(
+  () => import("./inventory-result/EmissionBySectorChartSection"),
+  {
+    loading: () => (
+      <Box minH="600px">
+        <ProgressLoader />
+      </Box>
+    ),
+  },
+);
+
+type InventoryYear = Pick<InventoryAttributes, "year" | "inventoryId">;
 
 enum TableView {
   BY_ACTIVITY = "by-activity",
@@ -107,6 +142,7 @@ function SectorTabs({
   return (
     <Tabs.Root
       variant="line"
+      lazyMount
       defaultValue={SECTORS[0].name}
       onValueChange={(event) => setSelectedTab(event.value)}
     >
@@ -244,6 +280,7 @@ function EmissionsBreakdown({
   isPublic,
   numberFormat,
   prefetchedResults,
+  deferDetails,
 }: {
   t: TFunction;
   inventory: InventoryResponse;
@@ -251,6 +288,7 @@ function EmissionsBreakdown({
   isPublic: boolean;
   numberFormat?: string;
   prefetchedResults?: ResultsResponse;
+  deferDetails: boolean;
 }) {
   return (
     <>
@@ -279,11 +317,13 @@ function EmissionsBreakdown({
         isPublic={isPublic}
         numberFormat={numberFormat}
       />
-      <OtherScope3Section
-        t={t}
-        inventoryId={inventory.inventoryId}
-        numberFormat={numberFormat}
-      />
+      <DeferredReportSection enabled={deferDetails}>
+        <OtherScope3Section
+          t={t}
+          inventoryId={inventory.inventoryId}
+          numberFormat={numberFormat}
+        />
+      </DeferredReportSection>
     </>
   );
 }
@@ -294,12 +334,14 @@ export function EmissionPerSectors({
   lng,
   isPublic,
   numberFormat,
+  inventories,
 }: {
   t: TFunction;
   inventory: InventoryResponse;
   lng: string;
   isPublic: boolean;
   numberFormat?: string;
+  inventories?: InventoryYear[];
 }) {
   const [selectedView, setSelectedView] = useState("table");
 
@@ -310,35 +352,27 @@ export function EmissionPerSectors({
 
   const { data: cityYears, isLoading } = useGetCityYearsQuery(
     inventory.cityId ?? "",
-    { skip: !inventory.cityId },
+    { skip: !inventory.cityId || inventories !== undefined },
   );
 
   const loadingState = isLoading || isLoadingYearlgyGhg;
 
-  const targetYears = useMemo<
-    Record<string, { year: number; inventoryId: string; lastUpdate: Date }>
-  >(() => {
-    return (
-      cityYears?.years.reduce(
-        (acc: Record<string, CityYearData>, curr: CityYearData) => {
-          acc[curr.inventoryId] = curr;
-          return acc;
-        },
-        {} as Record<string, CityYearData>,
-      ) ?? {}
-    );
-  }, [cityYears]);
+  const authorizedYears = inventories ?? cityYears?.years;
+  const targetYears = useMemo(
+    () =>
+      new Map(
+        authorizedYears?.map(({ inventoryId, year }) => [inventoryId, year]),
+      ),
+    [authorizedYears],
+  );
 
   const transformedYearOverYearData = useMemo(() => {
-    if (yearlyGhgResult && targetYears && !isEmptyObject(targetYears)) {
+    if (yearlyGhgResult && targetYears.size > 0) {
       const yearlyMap: Record<string, SectorEmission[]> = {};
       const response = Object.keys(yearlyGhgResult)
         .map((inventoryId) => {
-          const year = targetYears[inventoryId]?.year;
-          if (!year) {
-            logger.error("Target year missing for inventory " + inventoryId);
-            return null;
-          }
+          const year = targetYears.get(inventoryId);
+          if (year === undefined) return null;
           const totalEmissions = yearlyGhgResult[inventoryId].totalEmissions;
           yearlyMap[year] = totalEmissions.totalEmissionsBySector;
 
@@ -411,15 +445,6 @@ export function EmissionPerSectors({
     },
   ];
 
-  // Placeholder only - `ref={containerRef}` below overwrites `.current` with
-  // the real DOM node on mount. `document` isn't defined during SSR, so this
-  // can't call `document.createElement` unconditionally (CC-835).
-  const containerRef = useRef<HTMLDivElement>(
-    typeof document === "undefined"
-      ? (null as unknown as HTMLDivElement)
-      : document.createElement("div"),
-  );
-
   return (
     <Box display="flex" flexDirection="column" gap={8} w="full">
       <Card.Root>
@@ -455,15 +480,11 @@ export function EmissionPerSectors({
                     numberFormat={numberFormat}
                   />
                 ) : (
-                  <TooltipProvider container={containerRef}>
-                    <Box minH="600px" ref={containerRef}>
-                      <EmissionBySectorChart
-                        data={transformedYearOverYearData}
-                        lng={lng}
-                        numberFormat={numberFormat}
-                      />
-                    </Box>
-                  </TooltipProvider>
+                  <EmissionBySectorChartSection
+                    data={transformedYearOverYearData}
+                    lng={lng}
+                    numberFormat={numberFormat}
+                  />
                 )}
               </Box>
             )
@@ -482,6 +503,7 @@ export default function ReportResults({
   prefetchedResults,
   showTabHeader = true,
   context = "inventory",
+  inventories,
 }: {
   lng: string;
   inventory?: InventoryResponse;
@@ -490,6 +512,7 @@ export default function ReportResults({
   prefetchedResults?: ResultsResponse;
   showTabHeader?: boolean;
   context?: "dashboard" | "inventory";
+  inventories?: InventoryYear[];
 }) {
   const { t } = useTranslation(lng, "dashboard");
   const router = useRouter();
@@ -513,6 +536,7 @@ export default function ReportResults({
           title={"tab-emission-inventory-results-title"}
           isPublic={isPublic}
           showActionButtons={false}
+          inventories={inventories}
         />
       )}
 
@@ -564,13 +588,16 @@ export default function ReportResults({
           numberFormat={userInfo?.numberFormat}
         />
       </HStack>
-      <EmissionsForecastSection
-        inventoryId={inventory.inventoryId}
-        t={t}
-        lng={lng}
-        numberFormat={userInfo?.numberFormat}
-      />
+      <DeferredReportSection enabled={context === "dashboard"}>
+        <EmissionsForecastSection
+          inventoryId={inventory.inventoryId}
+          t={t}
+          lng={lng}
+          numberFormat={userInfo?.numberFormat}
+        />
+      </DeferredReportSection>
       <EmissionPerSectors
+        inventories={inventories}
         t={t}
         inventory={inventory}
         lng={lng}
@@ -578,6 +605,7 @@ export default function ReportResults({
         numberFormat={userInfo?.numberFormat}
       />
       <EmissionsBreakdown
+        deferDetails={context === "dashboard"}
         prefetchedResults={prefetchedResults}
         t={t}
         inventory={inventory}

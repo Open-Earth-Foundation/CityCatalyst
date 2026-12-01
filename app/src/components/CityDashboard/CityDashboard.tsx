@@ -4,12 +4,11 @@ import { useTranslation } from "@/i18n/client";
 import { api } from "@/services/api";
 import { useInventoryOrganization } from "@/hooks/use-inventory-organization";
 import { Box, HStack, useDisclosure, Image } from "@chakra-ui/react";
-import { use, useEffect } from "react";
+import { use, useEffect, useState } from "react";
 import ProgressLoader from "../ProgressLoader";
 import { Hero } from "../HomePageJN/Hero";
 import { MdBarChart } from "react-icons/md";
 import { HeadlineMedium } from "@/components/package/Texts/Headline";
-import ModalPublish from "../GHGIHomePage/DownloadAndShareModals/ModalPublish";
 import { CityWithProjectDataResponse, InventoryResponse } from "@/util/types";
 import { Button } from "../ui/button";
 import dynamic from "next/dynamic";
@@ -22,6 +21,10 @@ const loadWidgets = () =>
 const ModuleDashboardWidgets = dynamic(loadWidgets, {
   loading: () => <ProgressLoader />,
 });
+
+const ModalPublish = dynamic(
+  () => import("../GHGIHomePage/DownloadAndShareModals/ModalPublish"),
+);
 
 export default function CitiesDashboardPage({
   params,
@@ -41,9 +44,15 @@ export default function CitiesDashboardPage({
 
   const {
     open: isPublishOpen,
-    onOpen: onPublishOpen,
+    onOpen: openPublish,
     onClose: onPublishClose,
   } = useDisclosure();
+
+  const [hasOpenedPublish, setHasOpenedPublish] = useState(false);
+  const onPublishOpen = () => {
+    setHasOpenedPublish(true);
+    openPublish();
+  };
 
   const {
     currentData: dashboardData,
@@ -54,17 +63,23 @@ export default function CitiesDashboardPage({
       cityId: cityIdFromParam!,
       lng,
       isPublic,
+      deferCcra: !isPublic,
     },
     {
       skip: !cityIdFromParam,
     },
   );
 
+  // Fetch the widget code while the overview loads, and let the header render independently.
   useEffect(() => {
-    // Overlap the chart download with the dashboard request. The rendered
-    // dynamic component handles import errors if the preload fails.
     void loadWidgets().catch(() => {});
   }, []);
+
+  const { currentData: privateCcra, isFetching: isPrivateCcraFetching } =
+    api.useGetCityCCRADashboardQuery(
+      { cityId: cityIdFromParam!, inventoryId: "latest" },
+      { skip: isPublic || !cityIdFromParam },
+    );
 
   // Extract data from consolidated response
   const city = dashboardData?.city;
@@ -75,10 +90,16 @@ export default function CitiesDashboardPage({
 
   const latestInventory = inventories?.[0] as InventoryResponse | undefined;
 
+  const ccraData = isPublic
+    ? (widgets?.ccra ?? null)
+    : privateCcra?.inventoryId === latestInventory?.inventoryId
+      ? (privateCcra ?? null)
+      : null;
+
   // Use inventory organization hook for theming - pass pre-fetched organization data if available
   const { isInventoryOrgDataLoading } = useInventoryOrganization(
-    latestInventory?.inventoryId ?? "",
-    organization ?? undefined, // Pass pre-fetched organization data to skip API call
+    organization ? (latestInventory?.inventoryId ?? "") : "",
+    organization ?? undefined,
   );
 
   if (isFetchBaseQueryError(dashboardError)) {
@@ -137,21 +158,23 @@ export default function CitiesDashboardPage({
             </HStack>
             <Box h="1px" mt="6" bg="border.neutral" />
             <ModuleDashboardWidgets
+              key={latestInventory?.inventoryId ?? cityIdFromParam}
               cityId={cityIdFromParam!}
               lng={lng}
               t={t}
               isPublic={isPublic}
-              ghgiData={widgets?.ghgi}
-              hiapData={widgets?.hiap}
-              ccraData={widgets?.ccra}
+              ghgiData={widgets?.ghgi ?? null}
+              hiapData={widgets?.hiap ?? null}
+              ccraData={ccraData}
+              ccraLoading={!isPublic && isPrivateCcraFetching && !ccraData}
               inventories={inventories}
               city={city as CityWithProjectDataResponse | undefined}
-              population={population}
+              population={population ?? null}
             />
           </Box>
         </>
       )}
-      {latestInventory && (
+      {hasOpenedPublish && latestInventory && (
         <ModalPublish
           // Todo: add close state action
           setModalOpen={() => {}}

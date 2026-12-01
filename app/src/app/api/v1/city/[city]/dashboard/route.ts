@@ -1,20 +1,20 @@
 import { apiHandler } from "@/util/api";
 import { NextResponse } from "next/server";
-import UserService from "@/backend/UserService";
 import { ModuleDashboardService } from "@/backend/ModuleDashboardService";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import PopulationService from "@/backend/PopulationService";
+import {
+  dashboardInventoryOrder,
+  loadDashboardCity,
+} from "@/backend/DashboardCityService";
 import { db } from "@/models";
-import createHttpError from "http-errors";
 import type {
   CityDashboardResponse,
   GHGInventorySummary,
   HIAPSummary,
   CCRASummary,
-  OrganizationWithThemeResponse,
 } from "@/util/types";
-import { Inventory } from "@/models/Inventory";
-import type { AppSession } from "@/lib/auth";
+import type { Inventory } from "@/models/Inventory";
 import { logger } from "@/services/logger";
 import { QueryTypes } from "sequelize";
 import { sqlOmitFromTotal } from "@/util/GHGI/reported-totals";
@@ -98,54 +98,19 @@ export const GET = apiHandler(async (req, { params, session }) => {
   const lng = searchParams.get("lng") || "en";
   const deferCcra = searchParams.get("deferCcra") === "true";
 
-  if (!session) {
-    throw new createHttpError.Unauthorized("Unauthorized");
-  }
-
-  // Verify user has access to this city
-  const city = await UserService.findUserCity(cityId, session, true);
-  if (!city) {
-    throw new createHttpError.NotFound("City not found");
-  }
-
-  // Fetch all data in parallel
-  const [inventories, populationData, cityWithRelations] = await Promise.all([
-    // Get all inventories for the city
+  const { city, organization } = await loadDashboardCity(cityId, session);
+  const [inventories, populationData] = await Promise.all([
     db.models.Inventory.findAll({
       where: { cityId },
-      order: [["year", "DESC"]],
+      order: dashboardInventoryOrder,
     }),
-    // Get most recent population
     PopulationService.getMostRecentPopulationDataForCity(cityId),
-    db.models.City.findByPk(cityId, {
-      include: [
-        {
-          model: db.models.Project,
-          as: "project",
-          attributes: ["projectId", "name", "organizationId"],
-          include: [
-            {
-              model: db.models.Organization,
-              as: "organization",
-              attributes: ["organizationId", "name", "logoUrl", "active"],
-              include: [
-                {
-                  model: db.models.Theme,
-                  as: "theme",
-                  attributes: ["themeKey"],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    }),
   ]);
 
   const latestInventory = inventories[0] as Inventory | undefined;
   const inventoryId = latestInventory?.inventoryId;
 
-  // Fetch widget data and organization in parallel (only if inventory exists)
+  // Fetch widget data in parallel when the city has an inventory.
   const widgetPromises = inventoryId
     ? [
         // GHGI dashboard data
@@ -175,11 +140,13 @@ export const GET = apiHandler(async (req, { params, session }) => {
               session,
               {
                 inventoryId,
+                cityId,
+                projectId: city.projectId ?? undefined,
                 organizationId: city.project?.organizationId ?? undefined,
               },
               {
                 includeResource: false,
-                allowPublicRead: latestInventory?.isPublic !== false,
+                allowPublicRead: latestInventory.isPublic === true,
               },
             )
               .then(() =>
@@ -194,29 +161,17 @@ export const GET = apiHandler(async (req, { params, session }) => {
                 logger.error({ error: err }, "Error fetching CCRA dashboard");
                 return null;
               }),
-        // Organization data
-        getOrganizationForInventory(inventoryId, session).catch((err) => {
-          logger.error({ error: err }, "Error fetching organization");
-          return null;
-        }),
       ]
-    : [
-        Promise.resolve(null),
-        Promise.resolve(null),
-        Promise.resolve(null),
-        Promise.resolve(null),
-      ];
+    : [Promise.resolve(null), Promise.resolve(null), Promise.resolve(null)];
 
-  const [
-    [ghgiData, hiapData, ccraData, organization],
-    totalEmissionsByInventory,
-  ] = await Promise.all([
-    Promise.all(widgetPromises),
-    getInventoryTotals(inventories),
-  ]);
+  const [[ghgiData, hiapData, ccraData], totalEmissionsByInventory] =
+    await Promise.all([
+      Promise.all(widgetPromises),
+      getInventoryTotals(inventories),
+    ]);
 
   const response: CityDashboardResponse = {
-    city: cityWithRelations as CityDashboardResponse["city"],
+    city,
     inventories: inventories.map((inv) => ({
       ...inv.toJSON(),
       totalEmissions:
@@ -236,7 +191,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
             population: populationData.population as number,
           }
         : null,
-    organization: organization as OrganizationWithThemeResponse | null,
+    organization: latestInventory ? organization : null,
     widgets: {
       ghgi: ghgiData as GHGInventorySummary | null,
       hiap: hiapData as HIAPSummary | null,
@@ -271,79 +226,4 @@ async function getInventoryTotals(inventories: Inventory[]) {
     }
   }
   return totalEmissionsByInventory;
-}
-
-/**
- * Helper function to get organization data for an inventory
- */
-async function getOrganizationForInventory(
-  inventoryId: string,
-  session: AppSession | null,
-): Promise<OrganizationWithThemeResponse | null> {
-  const inventory = await UserService.findUserInventory(
-    inventoryId,
-    session,
-    [
-      {
-        model: db.models.City,
-        as: "city",
-        include: [
-          {
-            model: db.models.Project,
-            as: "project",
-            include: [
-              {
-                model: db.models.Organization,
-                as: "organization",
-                attributes: [
-                  "logoUrl",
-                  "themeId",
-                  "organizationId",
-                  "name",
-                  "active",
-                  "contactEmail",
-                  "created",
-                  "last_updated",
-                ],
-                include: [
-                  {
-                    model: db.models.Theme,
-                    as: "theme",
-                    attributes: ["themeId", "themeKey"],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-    true,
-  );
-
-  if (!inventory) {
-    return null;
-  }
-
-  const organization = inventory.city?.project?.organization;
-  if (!organization) {
-    return null;
-  }
-
-  const theme = organization.theme;
-  const lastUpdated = organization.get("last_updated") as Date | undefined;
-
-  return {
-    organizationId: organization.organizationId,
-    name: organization.name ?? "",
-    logoUrl: organization.logoUrl ?? undefined,
-    active: organization.active,
-    contactEmail: organization.contactEmail ?? "",
-    created: organization.created?.toISOString() ?? "",
-    last_updated: lastUpdated?.toISOString() ?? "",
-    theme: {
-      themeId: theme?.themeId ?? "",
-      themeKey: theme?.themeKey ?? "",
-    },
-  };
 }

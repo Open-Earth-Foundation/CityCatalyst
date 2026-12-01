@@ -2,7 +2,15 @@ import { Box, Heading, Text } from "@chakra-ui/react";
 import { api } from "@/services/api";
 import { BlueSubtitle } from "@/components/package/Texts/BlueSubtitle";
 import type { TFunction } from "i18next";
-import { EmissionsForecastCard } from "@/components/GHGI/inventory-result/EmissionsForecast/EmissionsForecastCard";
+import dynamic from "next/dynamic";
+
+const EmissionsForecastCard = dynamic(
+  () =>
+    import("./EmissionsForecastCard").then(
+      (module) => module.EmissionsForecastCard,
+    ),
+  { loading: () => <Box minH="650px" /> },
+);
 
 export const EmissionsForecastSection = ({
   inventoryId,

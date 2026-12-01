@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/i18n/client";
 import { ACTION_TYPES, HIAction, HIAPSummary } from "@/util/types";
 import { ClimateActionCard } from "@/components/ClimateActionCard";
-import { ActionDrawer } from "@/components/ActionDrawer";
+import dynamic from "next/dynamic";
 import { HeadlineSmall } from "@/components/package/Texts/Headline";
 import { Button } from "../ui/button";
 import { MdOpenInNew } from "react-icons/md";
@@ -14,6 +14,10 @@ import { useGetCityHIAPDashboardQuery } from "@/services/api";
 import { getTopPickActions } from "@/util/helpers";
 import { useLatestInventory } from "@/hooks/use-latest-inventory";
 import type { InventoryAttributes } from "@/models/init-models";
+
+const ActionDrawer = dynamic(() =>
+  import("@/components/ActionDrawer").then((module) => module.ActionDrawer),
+);
 
 interface HIAPWidgetProps {
   cityId: string;
@@ -60,12 +64,13 @@ export const HIAPWidget: React.FC<HIAPWidgetProps> = ({
   } = useGetCityHIAPDashboardQuery(
     { cityId, inventoryId: finalInventoryId!, lng },
     {
-      skip: !finalInventoryId || !!preFetchedHiapData, // Skip if pre-fetched data is available
+      skip: !finalInventoryId || preFetchedHiapData !== undefined, // Skip if pre-fetched data is available
     },
   );
 
   // Use pre-fetched data if available, otherwise use fetched data
-  const hiapData = preFetchedHiapData || fetchedHiapData;
+  const hiapData =
+    preFetchedHiapData === undefined ? fetchedHiapData : preFetchedHiapData;
 
   const isLoading = isInventoryLoading || isHiapLoading;
 

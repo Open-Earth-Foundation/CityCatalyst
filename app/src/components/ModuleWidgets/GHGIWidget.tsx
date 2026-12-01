@@ -53,22 +53,26 @@ export const GHGIWidget: React.FC<GHGIWidgetProps> = ({
   } = useGetCityGHGIDashboardQuery(
     { cityId, inventoryId: finalInventoryId! },
     {
-      skip: !finalInventoryId || !!preFetchedGhgiData, // Skip if pre-fetched data is available
+      skip: !finalInventoryId || preFetchedGhgiData !== undefined, // Skip if pre-fetched data is available
     },
   );
 
   // Use pre-fetched data if available, otherwise use fetched data
-  const ghgiData = preFetchedGhgiData || fetchedGhgiData;
+  const ghgiData =
+    preFetchedGhgiData === undefined ? fetchedGhgiData : preFetchedGhgiData;
 
   // Use pre-fetched population if available, otherwise fetch
   const { data: fetchedPopulation } = useGetCityPopulationQuery(
     { cityId: cityId, year: ghgiData?.year as number },
     {
-      skip: !cityId || !ghgiData?.year || !!preFetchedPopulation, // Skip if pre-fetched population available
+      skip: !cityId || !ghgiData?.year || preFetchedPopulation !== undefined, // Skip if pre-fetched population available
     },
   );
 
-  const population = preFetchedPopulation || fetchedPopulation;
+  const population =
+    preFetchedPopulation === undefined
+      ? fetchedPopulation
+      : preFetchedPopulation;
   const isLoading = isInventoryLoading || isGhgiLoading;
 
   const hasContent =
@@ -105,7 +109,8 @@ export const GHGIWidget: React.FC<GHGIWidgetProps> = ({
       lng={lng}
       inventory={ghgiData?.inventory as InventoryResponse}
       isPublic={isPublic}
-      population={population}
+      population={population ?? undefined}
+      inventories={preFetchedInventories}
       context="dashboard"
     />
   );

@@ -17,11 +17,13 @@ class CCRAApiService {
    */
   public static async getRiskAssessmentFromAdaptaBrazil(
     actorId: string,
+    signal?: AbortSignal,
   ): Promise<RiskAssessmentAdaptaBrazil[]> {
     try {
       const response = await fetch(
         `${CCRA_API_URL}/api/v1/cities/${actorId}/climate-risk/adapta?scenario=current`,
         {
+          signal,
           headers: {
             "Content-Type": "application/json",
           },
@@ -47,11 +49,13 @@ class CCRAApiService {
    */
   public static async getIndicatorDetailsFromAdaptaBrazil(
     actorId: string,
+    signal?: AbortSignal,
   ): Promise<IndicatorAdaptaBrazil[]> {
     try {
       const response = await fetch(
         `${CCRA_API_URL}/api/v1/cities/${actorId}/climate-risk/adapta?scenario=current&level=chain`,
         {
+          signal,
           headers: {
             "Content-Type": "application/json",
           },
@@ -80,10 +84,11 @@ class CCRAApiService {
       logger.info(`Fetching CCRA top risks data for actor ${actorId}`);
 
       // Fetch risk assessment and indicators in parallel
+      const signal = AbortSignal.timeout(5_000);
       const [riskAssessment, indicators] = await Promise.all([
         // TODO use adapta brazil route instead
-        this.getRiskAssessmentFromAdaptaBrazil(actorId),
-        this.getIndicatorDetailsFromAdaptaBrazil(actorId),
+        this.getRiskAssessmentFromAdaptaBrazil(actorId, signal),
+        this.getIndicatorDetailsFromAdaptaBrazil(actorId, signal),
       ]);
 
       logger.info(`Successfully fetched CCRA data for actor ${actorId}`);

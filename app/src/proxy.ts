@@ -3,7 +3,7 @@ import { maybeRedirectLegacyInventoryUrl } from "@/util/legacy-inventory-middlew
 import acceptLanguage from "accept-language";
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
 import type { NextMiddlewareResult } from "next/dist/server/web/types";
-import { NextResponse, after } from "next/server";
+import { NextResponse, after, userAgent } from "next/server";
 import { trackServerPageView } from "@/lib/analytics-server";
 import {
   CONSENT_COOKIE_NAME,
@@ -216,13 +216,21 @@ async function next(req: NextRequestWithAuth): Promise<NextMiddlewareResult> {
     const dashboard = basePath.match(
       /^\/([a-z]{2})\/cities\/([\da-f-]+)\/dashboard\/?$/i,
     );
-    if (dashboard && req.headers.get("sec-fetch-dest") === "document") {
+    // WebKit fetches credentialed Link preloads again when RTK Query subscribes.
+    if (
+      dashboard &&
+      req.headers.get("sec-fetch-dest") === "document" &&
+      userAgent(req).engine.name !== "WebKit"
+    ) {
       const [, locale, cityId] = dashboard;
       response ??= NextResponse.next();
       if (response instanceof Response) {
         response.headers.append(
           "Link",
-          `</api/v1/city/${cityId}/dashboard/?lng=${locale}>; rel=preload; as=fetch; crossorigin=use-credentials`,
+          [
+            `</api/v1/city/${cityId}/dashboard/?lng=${locale}&deferCcra=true>; rel=preload; as=fetch; crossorigin=use-credentials`,
+            `</api/v1/city/${cityId}/modules/ccra/dashboard/?inventoryId=latest>; rel=preload; as=fetch; crossorigin=use-credentials`,
+          ].join(", "),
         );
       }
     }

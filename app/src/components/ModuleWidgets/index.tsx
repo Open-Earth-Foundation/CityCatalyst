@@ -27,6 +27,7 @@ interface ModuleDashboardWidgetsProps {
   ghgiData?: GHGInventorySummary | null;
   hiapData?: HIAPSummary | null;
   ccraData?: CCRASummary | null;
+  ccraLoading?: boolean;
   inventories?: InventoryAttributes[];
   city?: CityWithProjectDataResponse;
   population?: PopulationAttributes | null;
@@ -43,6 +44,7 @@ export const ModuleDashboardWidgets: React.FC<ModuleDashboardWidgetsProps> = ({
   ghgiData,
   hiapData,
   ccraData,
+  ccraLoading = false,
   inventories,
   city,
   population,
@@ -74,43 +76,53 @@ export const ModuleDashboardWidgets: React.FC<ModuleDashboardWidgetsProps> = ({
     Object.values(widgetVisibility).filter(Boolean).length;
   const allWidgetsReported =
     Object.keys(widgetVisibility).length >= WIDGET_COUNT;
-  const showEmptyState = allWidgetsReported && visibleWidgetCount === 0;
-
-  if (showEmptyState) {
-    return <EmptyDashboard t={t} />;
-  }
+  const showEmptyState =
+    !ccraLoading &&
+    !ccraData?.topRisks.length &&
+    allWidgetsReported &&
+    visibleWidgetCount === 0;
 
   return (
-    <VStack gap={8} align="stretch" mt={4} pb={10}>
-      <GHGIWidget
-        cityId={cityId}
-        lng={lng}
-        onVisibilityChange={handleGHGIVisibility}
-        isPublic={isPublic}
-        year={year}
-        ghgiData={ghgiData as GHGInventorySummary | undefined | null}
-        inventories={inventories}
-        population={population as PopulationAttributes | undefined | null}
-      />
-      <HIAPWidget
-        cityId={cityId}
-        lng={lng}
-        onVisibilityChange={handleHIAPVisibility}
-        isPublic={isPublic}
-        year={year}
-        hiapData={hiapData as HIAPSummary | undefined | null}
-        inventories={inventories}
-      />
-      <CCRAWidget
-        cityId={cityId}
-        lng={lng}
-        onVisibilityChange={handleCCRAVisibility}
-        isPublic={isPublic}
-        year={year}
-        ccraData={ccraData as CCRASummary | undefined | null}
-        inventories={inventories}
-        city={city}
-      />
-    </VStack>
+    <>
+      {showEmptyState && <EmptyDashboard t={t} />}
+      <VStack
+        gap={8}
+        align="stretch"
+        mt={4}
+        pb={10}
+        display={showEmptyState ? "none" : undefined}
+      >
+        <GHGIWidget
+          cityId={cityId}
+          lng={lng}
+          onVisibilityChange={handleGHGIVisibility}
+          isPublic={isPublic}
+          year={year}
+          ghgiData={ghgiData as GHGInventorySummary | undefined | null}
+          inventories={inventories}
+          population={population as PopulationAttributes | undefined | null}
+        />
+        <HIAPWidget
+          cityId={cityId}
+          lng={lng}
+          onVisibilityChange={handleHIAPVisibility}
+          isPublic={isPublic}
+          year={year}
+          hiapData={hiapData as HIAPSummary | undefined | null}
+          inventories={inventories}
+        />
+        <CCRAWidget
+          cityId={cityId}
+          lng={lng}
+          onVisibilityChange={handleCCRAVisibility}
+          isPublic={isPublic}
+          year={year}
+          ccraData={ccraData}
+          ccraLoading={ccraLoading}
+          inventories={inventories}
+          city={city}
+        />
+      </VStack>
+    </>
   );
 };

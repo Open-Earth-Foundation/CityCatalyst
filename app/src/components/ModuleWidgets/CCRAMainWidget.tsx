@@ -20,6 +20,7 @@ interface CCRAWidgetProps {
   isPublic?: boolean;
   year?: number;
   ccraData?: CCRASummary | null;
+  ccraLoading?: boolean;
   inventories?: InventoryAttributes[];
   city?: CityWithProjectDataResponse;
 }
@@ -35,6 +36,7 @@ export const CCRAWidget: React.FC<CCRAWidgetProps> = ({
   onVisibilityChange,
   year,
   ccraData: preFetchedCcraData,
+  ccraLoading = false,
   inventories: preFetchedInventories,
   city: preFetchedCity,
 }) => {
@@ -59,12 +61,13 @@ export const CCRAWidget: React.FC<CCRAWidgetProps> = ({
   } = useGetCityCCRADashboardQuery(
     { cityId, inventoryId: finalInventoryId! },
     {
-      skip: !finalInventoryId || !!preFetchedCcraData, // Skip if pre-fetched data is available
+      skip: !finalInventoryId || preFetchedCcraData !== undefined, // Skip if pre-fetched data is available
     },
   );
 
   // Use pre-fetched data if available, otherwise use fetched data
-  const ccraData = preFetchedCcraData || fetchedCcraData;
+  const ccraData =
+    preFetchedCcraData === undefined ? fetchedCcraData : preFetchedCcraData;
 
   // Use pre-fetched city if available, otherwise fetch (needed for locode)
   const { data: fetchedCity } = useGetCityQuery(cityId, {
@@ -73,7 +76,7 @@ export const CCRAWidget: React.FC<CCRAWidgetProps> = ({
 
   const city = preFetchedCity || fetchedCity;
 
-  const isLoading = isInventoryLoading || isCcraLoading;
+  const isLoading = ccraLoading || isInventoryLoading || isCcraLoading;
 
   const hasContent =
     ccraData && ccraData.topRisks && ccraData.topRisks.length > 0;

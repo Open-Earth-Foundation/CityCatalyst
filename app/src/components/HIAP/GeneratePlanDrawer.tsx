@@ -20,7 +20,6 @@ import { TitleLarge } from "@/components/package/Texts/Title";
 import { BodyLarge } from "@/components/package/Texts/Body";
 import { HeadlineMedium } from "@/components/package/Texts/Headline";
 import { useActionPlan } from "@/hooks/use-action-plan";
-import { PDFExportService } from "@/services/PDFExportService";
 import { toaster } from "@/components/ui/toaster";
 
 export const GeneratePlanDrawer = ({
@@ -99,6 +98,7 @@ export const GeneratePlanDrawer = ({
       const actionTitle = planToDisplay.metadata?.actionName || action.name;
 
       // Generate PDF using frontend jsPDF service
+      const { PDFExportService } = await import("@/services/PDFExportService");
       await PDFExportService.generateActionPlanPDF(
         planToDisplay,
         actionTitle,

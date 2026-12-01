@@ -1,5 +1,9 @@
 # CityCatalyst application performance on PR 3478
 
+The latest matched production retest compares the previous PR head (`333330841`) with the revision that loads climate risk independently. [December retest, measurements and verification](./application-performance-retest.md)
+
+## Earlier measurements at `333330841`
+
 Dashboard and chat were remeasured against the pre-performance PR commit (`578aacd13`). The previous revision (`9818c3db2`) measured 4.508 s to the ordinary dashboard header, 1.051 s for the concurrent dashboard sequence and 394 ms to first chat input. Those runs occurred at a different time on shared hardware. The comparison below uses two production servers against the same fixtures. After one warm-up, the coordinator alternated which build ran first in each of five rounds, using a fresh Chromium context per navigation. The concurrent API test used five batches of four clients per build. Timings are local medians. Sector and artwork figures are from the earlier matched runs, with five warmed endpoint requests and three cold browser visits per condition.
 
 | User action | Original | Revised | Change and check |

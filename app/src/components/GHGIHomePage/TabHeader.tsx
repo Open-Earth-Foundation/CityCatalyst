@@ -6,6 +6,7 @@ import {
   MdOutlineCalendarToday,
   MdOutlineEdit,
 } from "react-icons/md";
+import type { InventoryAttributes } from "@/models/Inventory";
 import type { InventoryResponse } from "@/util/types";
 import { InventoryTypeEnum } from "@/util/constants";
 import { Selector } from "@/components/selector";
@@ -22,14 +23,18 @@ export function TabHeader({
   isPublic = false,
   inventory,
   showActionButtons = true,
+  inventories,
 }: {
   t: TFunction<string, undefined>;
   title: string;
   isPublic?: boolean;
   inventory?: InventoryResponse;
   showActionButtons?: boolean;
+  inventories?: Pick<InventoryAttributes, "year" | "inventoryId">[];
 }) {
-  const { data: citiesAndYears } = useGetCitiesAndYearsQuery();
+  const { data: citiesAndYears } = useGetCitiesAndYearsQuery(undefined, {
+    skip: !isPublic || inventories !== undefined,
+  });
 
   const [setUserInfo] = api.useSetUserInfoMutation();
   const router = useRouter();
@@ -38,29 +43,37 @@ export function TabHeader({
   const lng = getParamValueRequired(params.lng);
 
   const targetYears = useMemo(() => {
+    if (inventories !== undefined) {
+      return inventories
+        .filter(({ year }) => year !== undefined)
+        .sort((a, b) => a.year! - b.year!);
+    }
     if (citiesAndYears && inventory) {
       return citiesAndYears.find(({ city }) => city.cityId === inventory.cityId)
         ?.years;
     }
-  }, [citiesAndYears, inventory]);
+  }, [citiesAndYears, inventories, inventory]);
 
   const onClick = (inventoryYear: string) => {
     const targetYear = targetYears?.find(
-      (year) => year.year.toString() === inventoryYear,
+      (year) => year.year?.toString() === inventoryYear,
     );
 
-    setUserInfo({
-      defaultInventoryId: targetYear?.inventoryId as string,
-      defaultCityId: inventory?.city.cityId as string,
-    });
+    if (!targetYear) return;
+
+    if (!isPublic || inventories === undefined)
+      setUserInfo({
+        defaultInventoryId: targetYear.inventoryId,
+        defaultCityId: inventory?.city.cityId as string,
+      });
 
     router.push(
       isPublic
-        ? `/public/${targetYear?.inventoryId}`
+        ? `/public/${targetYear.inventoryId}`
         : getGhgiInventoryPath(
             lng,
             inventory!.city.cityId,
-            targetYear!.inventoryId,
+            targetYear.inventoryId,
           ),
     );
   };
@@ -115,7 +128,9 @@ export function TabHeader({
           <Box>
             <Selector
               options={
-                targetYears?.map((year) => year.year.toString() as string) || []
+                targetYears?.flatMap(({ year }) =>
+                  year === undefined ? [] : [String(year)],
+                ) || []
               }
               value={inventory?.year?.toString() as string}
               onChange={(e) => onClick(e.target.value)}

@@ -1,0 +1,1669 @@
+build,action,run,measure,unit,value
+new,art/svg/art-desktop,1,art_ms,ms,650.0
+new,art/svg/art-desktop,1,heading_ms,ms,206.0
+new,art/svg/art-desktop,2,art_ms,ms,625.0
+new,art/svg/art-desktop,2,heading_ms,ms,185.0
+new,art/svg/art-desktop,3,art_ms,ms,644.0
+new,art/svg/art-desktop,3,heading_ms,ms,217.0
+new,art/svg/art-mobile,1,art_ms,ms,6841.0
+new,art/svg/art-mobile,1,heading_ms,ms,700.0
+new,art/svg/art-mobile,2,art_ms,ms,7157.0
+new,art/svg/art-mobile,2,heading_ms,ms,821.0
+new,art/svg/art-mobile,3,art_ms,ms,6817.0
+new,art/svg/art-mobile,3,heading_ms,ms,718.0
+new,art/webp/art-desktop,1,art_ms,ms,573.0
+new,art/webp/art-desktop,1,heading_ms,ms,252.0
+new,art/webp/art-desktop,2,art_ms,ms,270.0
+new,art/webp/art-desktop,2,heading_ms,ms,237.0
+new,art/webp/art-desktop,3,art_ms,ms,724.0
+new,art/webp/art-desktop,3,heading_ms,ms,547.0
+new,art/webp/art-mobile,1,art_ms,ms,2055.0
+new,art/webp/art-mobile,1,heading_ms,ms,704.0
+new,art/webp/art-mobile,2,art_ms,ms,1943.0
+new,art/webp/art-mobile,2,heading_ms,ms,736.0
+new,art/webp/art-mobile,3,art_ms,ms,2020.0
+new,art/webp/art-mobile,3,heading_ms,ms,774.0
+new,chat/open,1,clickToInput,ms,27.9
+new,chat/open,2,clickToInput,ms,34.1
+new,chat/open,3,clickToInput,ms,29.4
+new,dashboard/empty/fast,1,header,ms,2182.3
+new,dashboard/empty/fast,control-1,header,ms,4849.1
+new,dashboard/empty/fast,control-2,header,ms,1801.7
+new,dashboard/empty/fast,control-3,header,ms,1912.2
+new,dashboard/failure/failure,1,header,ms,2245.6
+new,dashboard/failure/failure,1,inventoryButton,ms,2799.5
+new,dashboard/failure/failure,control-1,header,ms,2291.0
+new,dashboard/failure/failure,control-1,inventoryButton,ms,2818.1
+new,dashboard/failure/failure,control-2,header,ms,1925.2
+new,dashboard/failure/failure,control-2,inventoryButton,ms,2473.1
+new,dashboard/failure/failure,control-3,header,ms,2128.3
+new,dashboard/failure/failure,control-3,inventoryButton,ms,2620.8
+new,dashboard/hard/fast,1,header,ms,2361.4
+new,dashboard/hard/fast,1,inventoryButton,ms,3320.6
+new,dashboard/hard/fast,1,widgetsReady,ms,3592.8
+new,dashboard/hard/fast,1,widgetsWithHistory,ms,3985.9
+new,dashboard/hard/fast,10,header,ms,4350.3
+new,dashboard/hard/fast,10,inventoryButton,ms,5363.1
+new,dashboard/hard/fast,10,widgetsReady,ms,5691.4
+new,dashboard/hard/fast,10,widgetsWithHistory,ms,6100.4
+new,dashboard/hard/fast,11,header,ms,2181.7
+new,dashboard/hard/fast,11,inventoryButton,ms,2935.8
+new,dashboard/hard/fast,11,widgetsReady,ms,3100.3
+new,dashboard/hard/fast,11,widgetsWithHistory,ms,4090.3
+new,dashboard/hard/fast,12,header,ms,2865.0
+new,dashboard/hard/fast,12,inventoryButton,ms,3463.2
+new,dashboard/hard/fast,12,widgetsReady,ms,3653.5
+new,dashboard/hard/fast,12,widgetsWithHistory,ms,4077.6
+new,dashboard/hard/fast,13,header,ms,2199.1
+new,dashboard/hard/fast,13,inventoryButton,ms,3077.3
+new,dashboard/hard/fast,13,widgetsReady,ms,3204.6
+new,dashboard/hard/fast,13,widgetsWithHistory,ms,3635.4
+new,dashboard/hard/fast,14,header,ms,1666.5
+new,dashboard/hard/fast,14,inventoryButton,ms,2340.1
+new,dashboard/hard/fast,14,widgetsReady,ms,2590.2
+new,dashboard/hard/fast,14,widgetsWithHistory,ms,3479.3
+new,dashboard/hard/fast,15,header,ms,1999.7
+new,dashboard/hard/fast,15,inventoryButton,ms,2497.2
+new,dashboard/hard/fast,15,widgetsReady,ms,2690.1
+new,dashboard/hard/fast,15,widgetsWithHistory,ms,3605.0
+new,dashboard/hard/fast,2,header,ms,2517.3
+new,dashboard/hard/fast,2,inventoryButton,ms,3187.4
+new,dashboard/hard/fast,2,widgetsReady,ms,3312.2
+new,dashboard/hard/fast,2,widgetsWithHistory,ms,4205.0
+new,dashboard/hard/fast,3,header,ms,2526.5
+new,dashboard/hard/fast,3,inventoryButton,ms,3092.6
+new,dashboard/hard/fast,3,widgetsReady,ms,3257.5
+new,dashboard/hard/fast,3,widgetsWithHistory,ms,3684.5
+new,dashboard/hard/fast,4,header,ms,2794.9
+new,dashboard/hard/fast,4,inventoryButton,ms,3658.8
+new,dashboard/hard/fast,4,widgetsReady,ms,3930.5
+new,dashboard/hard/fast,4,widgetsWithHistory,ms,4865.9
+new,dashboard/hard/fast,5,header,ms,2180.9
+new,dashboard/hard/fast,5,inventoryButton,ms,2873.7
+new,dashboard/hard/fast,5,widgetsReady,ms,3095.3
+new,dashboard/hard/fast,5,widgetsWithHistory,ms,4115.5
+new,dashboard/hard/fast,6,header,ms,2878.2
+new,dashboard/hard/fast,6,inventoryButton,ms,3693.2
+new,dashboard/hard/fast,6,widgetsReady,ms,3939.3
+new,dashboard/hard/fast,6,widgetsWithHistory,ms,4341.5
+new,dashboard/hard/fast,7,header,ms,2754.0
+new,dashboard/hard/fast,7,inventoryButton,ms,3248.6
+new,dashboard/hard/fast,7,widgetsReady,ms,3415.5
+new,dashboard/hard/fast,7,widgetsWithHistory,ms,4312.8
+new,dashboard/hard/fast,8,header,ms,3569.0
+new,dashboard/hard/fast,8,inventoryButton,ms,5810.3
+new,dashboard/hard/fast,8,widgetsReady,ms,6120.9
+new,dashboard/hard/fast,8,widgetsWithHistory,ms,6630.0
+new,dashboard/hard/fast,9,header,ms,2155.5
+new,dashboard/hard/fast,9,inventoryButton,ms,3733.6
+new,dashboard/hard/fast,9,widgetsReady,ms,4115.2
+new,dashboard/hard/fast,9,widgetsWithHistory,ms,4365.8
+new,dashboard/hard/fast,all-1,fullReport,ms,4296.0
+new,dashboard/hard/fast,all-1,header,ms,1866.7
+new,dashboard/hard/fast,all-1,inventoryButton,ms,2476.6
+new,dashboard/hard/fast,all-1,widgetsReady,ms,2675.9
+new,dashboard/hard/fast,all-1,widgetsWithHistory,ms,3092.0
+new,dashboard/hard/fast,all-2,fullReport,ms,4669.1
+new,dashboard/hard/fast,all-2,header,ms,1974.7
+new,dashboard/hard/fast,all-2,inventoryButton,ms,2612.9
+new,dashboard/hard/fast,all-2,widgetsReady,ms,2942.2
+new,dashboard/hard/fast,all-2,widgetsWithHistory,ms,3346.3
+new,dashboard/hard/fast,all-3,fullReport,ms,6764.4
+new,dashboard/hard/fast,all-3,header,ms,3490.7
+new,dashboard/hard/fast,all-3,inventoryButton,ms,4205.1
+new,dashboard/hard/fast,all-3,widgetsReady,ms,4470.3
+new,dashboard/hard/fast,all-3,widgetsWithHistory,ms,5381.3
+new,dashboard/hard/fast,engine-chromium,header,ms,1911.1
+new,dashboard/hard/fast,engine-chromium,inventoryButton,ms,2441.2
+new,dashboard/hard/fast,engine-chromium,widgetsReady,ms,2663.5
+new,dashboard/hard/fast,engine-chromium,widgetsWithHistory,ms,3105.5
+new,dashboard/hard/fast,engine-firefox,header,ms,2648.0
+new,dashboard/hard/fast,engine-firefox,inventoryButton,ms,3599.0
+new,dashboard/hard/fast,engine-firefox,widgetsReady,ms,3989.0
+new,dashboard/hard/fast,engine-firefox,widgetsWithHistory,ms,4139.0
+new,dashboard/hard/fast,engine-webkit-1,header,ms,2278.0
+new,dashboard/hard/fast,engine-webkit-1,inventoryButton,ms,2976.0
+new,dashboard/hard/fast,engine-webkit-1,widgetsReady,ms,3339.0
+new,dashboard/hard/fast,engine-webkit-1,widgetsWithHistory,ms,4320.0
+new,dashboard/hard/fast,engine-webkit-2,header,ms,2775.0
+new,dashboard/hard/fast,engine-webkit-2,inventoryButton,ms,3528.0
+new,dashboard/hard/fast,engine-webkit-2,widgetsReady,ms,3913.0
+new,dashboard/hard/fast,engine-webkit-2,widgetsWithHistory,ms,4234.0
+new,dashboard/hard/fast,engine-webkit-3,header,ms,2354.0
+new,dashboard/hard/fast,engine-webkit-3,inventoryButton,ms,2993.0
+new,dashboard/hard/fast,engine-webkit-3,widgetsReady,ms,3286.0
+new,dashboard/hard/fast,engine-webkit-3,widgetsWithHistory,ms,3713.0
+new,dashboard/hard/fast,firefox,header,ms,3008.0
+new,dashboard/hard/fast,firefox,inventoryButton,ms,3650.0
+new,dashboard/hard/fast,firefox,widgetsReady,ms,3933.0
+new,dashboard/hard/fast,firefox,widgetsWithHistory,ms,4280.0
+new,dashboard/hard/fast,interact,header,ms,1769.8
+new,dashboard/hard/fast,interact,inventoryButton,ms,2122.2
+new,dashboard/hard/fast,interact,widgetsReady,ms,2295.0
+new,dashboard/hard/fast,interact,widgetsWithHistory,ms,3200.3
+new,dashboard/hard/fast,release-1,header,ms,2074.3
+new,dashboard/hard/fast,release-1,inventoryButton,ms,3117.3
+new,dashboard/hard/fast,release-1,widgetsReady,ms,3486.1
+new,dashboard/hard/fast,release-1,widgetsWithHistory,ms,3862.0
+new,dashboard/hard/fast,release-10,header,ms,2083.4
+new,dashboard/hard/fast,release-10,inventoryButton,ms,2648.4
+new,dashboard/hard/fast,release-10,widgetsReady,ms,2835.2
+new,dashboard/hard/fast,release-10,widgetsWithHistory,ms,3939.3
+new,dashboard/hard/fast,release-11,header,ms,2763.0
+new,dashboard/hard/fast,release-11,inventoryButton,ms,3753.0
+new,dashboard/hard/fast,release-11,widgetsReady,ms,3998.5
+new,dashboard/hard/fast,release-11,widgetsWithHistory,ms,4931.3
+new,dashboard/hard/fast,release-12,header,ms,2315.6
+new,dashboard/hard/fast,release-12,inventoryButton,ms,3342.9
+new,dashboard/hard/fast,release-12,widgetsReady,ms,3625.4
+new,dashboard/hard/fast,release-12,widgetsWithHistory,ms,4532.4
+new,dashboard/hard/fast,release-13,header,ms,2261.6
+new,dashboard/hard/fast,release-13,inventoryButton,ms,2867.0
+new,dashboard/hard/fast,release-13,widgetsReady,ms,2975.7
+new,dashboard/hard/fast,release-13,widgetsWithHistory,ms,3882.6
+new,dashboard/hard/fast,release-14,header,ms,1538.3
+new,dashboard/hard/fast,release-14,inventoryButton,ms,2230.1
+new,dashboard/hard/fast,release-14,widgetsReady,ms,2434.4
+new,dashboard/hard/fast,release-14,widgetsWithHistory,ms,2792.3
+new,dashboard/hard/fast,release-15,header,ms,1919.6
+new,dashboard/hard/fast,release-15,inventoryButton,ms,2736.4
+new,dashboard/hard/fast,release-15,widgetsReady,ms,2926.5
+new,dashboard/hard/fast,release-15,widgetsWithHistory,ms,3887.7
+new,dashboard/hard/fast,release-2,header,ms,1894.7
+new,dashboard/hard/fast,release-2,inventoryButton,ms,2610.8
+new,dashboard/hard/fast,release-2,widgetsReady,ms,3054.2
+new,dashboard/hard/fast,release-2,widgetsWithHistory,ms,4130.2
+new,dashboard/hard/fast,release-3,header,ms,2012.7
+new,dashboard/hard/fast,release-3,inventoryButton,ms,2497.9
+new,dashboard/hard/fast,release-3,widgetsReady,ms,2603.6
+new,dashboard/hard/fast,release-3,widgetsWithHistory,ms,3479.7
+new,dashboard/hard/fast,release-4,header,ms,1864.8
+new,dashboard/hard/fast,release-4,inventoryButton,ms,2623.1
+new,dashboard/hard/fast,release-4,widgetsReady,ms,2862.6
+new,dashboard/hard/fast,release-4,widgetsWithHistory,ms,3227.3
+new,dashboard/hard/fast,release-5,header,ms,2305.9
+new,dashboard/hard/fast,release-5,inventoryButton,ms,3004.5
+new,dashboard/hard/fast,release-5,widgetsReady,ms,3156.5
+new,dashboard/hard/fast,release-5,widgetsWithHistory,ms,4078.8
+new,dashboard/hard/fast,release-6,header,ms,2079.2
+new,dashboard/hard/fast,release-6,inventoryButton,ms,3017.1
+new,dashboard/hard/fast,release-6,widgetsReady,ms,3378.7
+new,dashboard/hard/fast,release-6,widgetsWithHistory,ms,3916.1
+new,dashboard/hard/fast,release-7,header,ms,2294.3
+new,dashboard/hard/fast,release-7,inventoryButton,ms,3027.8
+new,dashboard/hard/fast,release-7,widgetsReady,ms,3191.5
+new,dashboard/hard/fast,release-7,widgetsWithHistory,ms,3627.1
+new,dashboard/hard/fast,release-8,header,ms,1745.1
+new,dashboard/hard/fast,release-8,inventoryButton,ms,2210.9
+new,dashboard/hard/fast,release-8,widgetsReady,ms,2359.4
+new,dashboard/hard/fast,release-8,widgetsWithHistory,ms,3209.7
+new,dashboard/hard/fast,release-9,header,ms,2305.7
+new,dashboard/hard/fast,release-9,inventoryButton,ms,2860.8
+new,dashboard/hard/fast,release-9,widgetsReady,ms,3181.8
+new,dashboard/hard/fast,release-9,widgetsWithHistory,ms,3569.4
+new,dashboard/hard/slow,1,header,ms,2349.1
+new,dashboard/hard/slow,1,inventoryButton,ms,3076.4
+new,dashboard/hard/slow,1,widgetsReady,ms,3348.3
+new,dashboard/hard/slow,1,widgetsWithHistory,ms,3615.4
+new,dashboard/hard/slow,2,header,ms,2366.5
+new,dashboard/hard/slow,2,inventoryButton,ms,2366.6
+new,dashboard/hard/slow,2,widgetsReady,ms,2728.5
+new,dashboard/hard/slow,2,widgetsWithHistory,ms,3002.4
+new,dashboard/hard/slow,3,header,ms,1963.0
+new,dashboard/hard/slow,3,inventoryButton,ms,2949.5
+new,dashboard/hard/slow,3,widgetsReady,ms,3204.2
+new,dashboard/hard/slow,3,widgetsWithHistory,ms,4135.3
+new,dashboard/hard/slow,4,header,ms,2252.9
+new,dashboard/hard/slow,4,inventoryButton,ms,2898.1
+new,dashboard/hard/slow,4,widgetsReady,ms,3085.6
+new,dashboard/hard/slow,4,widgetsWithHistory,ms,3508.8
+new,dashboard/hard/slow,5,header,ms,1752.6
+new,dashboard/hard/slow,5,inventoryButton,ms,2292.7
+new,dashboard/hard/slow,5,widgetsReady,ms,2457.5
+new,dashboard/hard/slow,5,widgetsWithHistory,ms,2936.7
+new,dashboard/hard/slow,all-1,fullReport,ms,4561.6
+new,dashboard/hard/slow,all-1,header,ms,2234.7
+new,dashboard/hard/slow,all-1,inventoryButton,ms,2782.9
+new,dashboard/hard/slow,all-1,widgetsReady,ms,2939.0
+new,dashboard/hard/slow,all-1,widgetsWithHistory,ms,3327.5
+new,dashboard/hard/slow,all-2,fullReport,ms,4489.2
+new,dashboard/hard/slow,all-2,header,ms,2110.7
+new,dashboard/hard/slow,all-2,inventoryButton,ms,2773.5
+new,dashboard/hard/slow,all-2,widgetsReady,ms,2946.7
+new,dashboard/hard/slow,all-2,widgetsWithHistory,ms,3388.7
+new,dashboard/hard/slow,all-3,fullReport,ms,4399.5
+new,dashboard/hard/slow,all-3,header,ms,1868.3
+new,dashboard/hard/slow,all-3,inventoryButton,ms,2513.4
+new,dashboard/hard/slow,all-3,widgetsReady,ms,2754.0
+new,dashboard/hard/slow,all-3,widgetsWithHistory,ms,3121.6
+new,dashboard/hung/hung,1,header,ms,2147.3
+new,dashboard/hung/hung,1,inventoryButton,ms,2586.4
+new,dashboard/hung/hung,control-1,header,ms,2293.3
+new,dashboard/hung/hung,control-1,inventoryButton,ms,2293.4
+new,dashboard/hung/hung,control-2,header,ms,1701.2
+new,dashboard/hung/hung,control-2,inventoryButton,ms,2305.9
+new,dashboard/hung/hung,control-3,header,ms,1888.4
+new,dashboard/hung/hung,control-3,inventoryButton,ms,1888.4
+new,dashboard/mobile/fast,1,header,ms,9431.1
+new,dashboard/mobile/fast,1,inventoryButton,ms,11996.5
+new,dashboard/mobile/fast,1,widgetsReady,ms,14532.4
+new,dashboard/mobile/fast,1,widgetsWithHistory,ms,14616.6
+new,dashboard/mobile/fast,2,header,ms,9143.6
+new,dashboard/mobile/fast,2,inventoryButton,ms,12521.4
+new,dashboard/mobile/fast,2,widgetsReady,ms,14679.4
+new,dashboard/mobile/fast,2,widgetsWithHistory,ms,14796.4
+new,dashboard/mobile/fast,3,header,ms,9785.3
+new,dashboard/mobile/fast,3,inventoryButton,ms,12697.6
+new,dashboard/mobile/fast,3,widgetsReady,ms,14684.3
+new,dashboard/mobile/fast,3,widgetsWithHistory,ms,14776.6
+new,dashboard/mobile/fast,cpu,header,ms,10451.3
+new,dashboard/mobile/fast,cpu,inventoryButton,ms,14063.6
+new,dashboard/mobile/fast,cpu,widgetsReady,ms,16202.8
+new,dashboard/mobile/fast,cpu,widgetsWithHistory,ms,16320.3
+new,dashboard/spa/slow,1,header,ms,964.4
+new,dashboard/spa/slow,1,inventoryButton,ms,1383.4
+new,dashboard/spa/slow,1,widgetsReady,ms,1883.7
+new,dashboard/spa/slow,1,widgetsWithHistory,ms,2052.5
+new,dashboard/spa/slow,2,header,ms,1000.2
+new,dashboard/spa/slow,2,inventoryButton,ms,1408.9
+new,dashboard/spa/slow,2,widgetsReady,ms,2408.1
+new,dashboard/spa/slow,2,widgetsWithHistory,ms,2437.2
+new,dashboard/spa/slow,3,header,ms,1069.5
+new,dashboard/spa/slow,3,inventoryButton,ms,1681.0
+new,dashboard/spa/slow,3,widgetsReady,ms,2043.6
+new,dashboard/spa/slow,3,widgetsWithHistory,ms,2541.4
+new,dashboard/warm/fast,1,header,ms,250.5
+new,dashboard/warm/fast,1,inventoryButton,ms,250.7
+new,dashboard/warm/fast,1,widgetsReady,ms,390.9
+new,dashboard/warm/fast,1,widgetsWithHistory,ms,426.9
+new,dashboard/warm/fast,2,header,ms,177.0
+new,dashboard/warm/fast,2,inventoryButton,ms,177.1
+new,dashboard/warm/fast,2,widgetsReady,ms,444.8
+new,dashboard/warm/fast,2,widgetsWithHistory,ms,508.0
+new,dashboard/warm/fast,3,header,ms,259.4
+new,dashboard/warm/fast,3,inventoryButton,ms,259.6
+new,dashboard/warm/fast,3,widgetsReady,ms,428.9
+new,dashboard/warm/fast,3,widgetsWithHistory,ms,492.4
+new,dashboard/warm/fast,4,header,ms,175.1
+new,dashboard/warm/fast,4,inventoryButton,ms,175.3
+new,dashboard/warm/fast,4,widgetsReady,ms,395.7
+new,dashboard/warm/fast,4,widgetsWithHistory,ms,519.9
+new,dashboard/warm/fast,5,header,ms,235.8
+new,dashboard/warm/fast,5,inventoryButton,ms,236.1
+new,dashboard/warm/fast,5,widgetsReady,ms,394.6
+new,dashboard/warm/fast,5,widgetsWithHistory,ms,416.2
+new,dashboard/warm/fast,6,header,ms,147.5
+new,dashboard/warm/fast,6,inventoryButton,ms,147.8
+new,dashboard/warm/fast,6,widgetsReady,ms,333.6
+new,dashboard/warm/fast,6,widgetsWithHistory,ms,380.3
+new,dashboard/warm/fast,7,header,ms,233.7
+new,dashboard/warm/fast,7,inventoryButton,ms,233.8
+new,dashboard/warm/fast,7,widgetsReady,ms,437.6
+new,dashboard/warm/fast,7,widgetsWithHistory,ms,484.3
+new,dashboard/warm/fast,settled-1,header,ms,111.1
+new,dashboard/warm/fast,settled-1,inventoryButton,ms,111.3
+new,dashboard/warm/fast,settled-1,widgetsReady,ms,263.4
+new,dashboard/warm/fast,settled-1,widgetsWithHistory,ms,304.4
+new,dashboard/warm/fast,settled-2,header,ms,55.6
+new,dashboard/warm/fast,settled-2,inventoryButton,ms,55.8
+new,dashboard/warm/fast,settled-2,widgetsReady,ms,229.1
+new,dashboard/warm/fast,settled-2,widgetsWithHistory,ms,279.4
+new,dashboard/warm/fast,settled-3,header,ms,55.1
+new,dashboard/warm/fast,settled-3,inventoryButton,ms,55.3
+new,dashboard/warm/fast,settled-3,widgetsReady,ms,273.0
+new,dashboard/warm/fast,settled-3,widgetsWithHistory,ms,371.0
+new,sector/heavy/frame,1,clickToTable,ms,1617.8
+new,sector/heavy/frame,1,firstRowMs,ms,1270.1
+new,sector/heavy/frame,10,clickToTable,ms,965.4
+new,sector/heavy/frame,10,firstRowMs,ms,443.4
+new,sector/heavy/frame,11,clickToTable,ms,624.5
+new,sector/heavy/frame,11,firstRowMs,ms,433.4
+new,sector/heavy/frame,12,clickToTable,ms,1617.7
+new,sector/heavy/frame,12,firstRowMs,ms,1299.4
+new,sector/heavy/frame,13,clickToTable,ms,550.0
+new,sector/heavy/frame,13,firstRowMs,ms,420.3
+new,sector/heavy/frame,14,clickToTable,ms,493.3
+new,sector/heavy/frame,14,firstRowMs,ms,416.1
+new,sector/heavy/frame,15,clickToTable,ms,557.8
+new,sector/heavy/frame,15,firstRowMs,ms,477.3
+new,sector/heavy/frame,2,clickToTable,ms,1219.6
+new,sector/heavy/frame,2,firstRowMs,ms,740.2
+new,sector/heavy/frame,3,clickToTable,ms,1556.6
+new,sector/heavy/frame,3,firstRowMs,ms,1378.4
+new,sector/heavy/frame,4,clickToTable,ms,1232.4
+new,sector/heavy/frame,4,firstRowMs,ms,745.2
+new,sector/heavy/frame,5,clickToTable,ms,1145.3
+new,sector/heavy/frame,5,firstRowMs,ms,1048.6
+new,sector/heavy/frame,6,clickToTable,ms,644.8
+new,sector/heavy/frame,6,firstRowMs,ms,446.1
+new,sector/heavy/frame,7,clickToTable,ms,1092.4
+new,sector/heavy/frame,7,firstRowMs,ms,1012.3
+new,sector/heavy/frame,8,clickToTable,ms,663.7
+new,sector/heavy/frame,8,firstRowMs,ms,424.7
+new,sector/heavy/frame,9,clickToTable,ms,2070.5
+new,sector/heavy/frame,9,firstRowMs,ms,1369.1
+new,sector/heavy/pair,1,clickToTable,ms,1095.9
+new,sector/heavy/pair,2,clickToTable,ms,1052.6
+new,sector/heavy/pair,3,clickToTable,ms,1085.6
+new,sector/heavy/pair,4,clickToTable,ms,1196.2
+new,sector/heavy/pair,5,clickToTable,ms,1621.3
+new,sector/small/frame,1,clickToTable,ms,549.6
+new,sector/small/frame,1,firstRowMs,ms,450.4
+new,sector/small/frame,10,clickToTable,ms,503.9
+new,sector/small/frame,10,firstRowMs,ms,377.3
+new,sector/small/frame,11,clickToTable,ms,1177.5
+new,sector/small/frame,11,firstRowMs,ms,699.0
+new,sector/small/frame,12,clickToTable,ms,1075.9
+new,sector/small/frame,12,firstRowMs,ms,977.3
+new,sector/small/frame,13,clickToTable,ms,583.2
+new,sector/small/frame,13,firstRowMs,ms,487.6
+new,sector/small/frame,14,clickToTable,ms,498.9
+new,sector/small/frame,14,firstRowMs,ms,421.1
+new,sector/small/frame,15,clickToTable,ms,1713.1
+new,sector/small/frame,15,firstRowMs,ms,1673.7
+new,sector/small/frame,2,clickToTable,ms,556.3
+new,sector/small/frame,2,firstRowMs,ms,477.5
+new,sector/small/frame,3,clickToTable,ms,638.8
+new,sector/small/frame,3,firstRowMs,ms,565.5
+new,sector/small/frame,4,clickToTable,ms,1146.2
+new,sector/small/frame,4,firstRowMs,ms,935.5
+new,sector/small/frame,5,clickToTable,ms,461.7
+new,sector/small/frame,5,firstRowMs,ms,401.1
+new,sector/small/frame,6,clickToTable,ms,1191.3
+new,sector/small/frame,6,firstRowMs,ms,777.3
+new,sector/small/frame,7,clickToTable,ms,1131.5
+new,sector/small/frame,7,firstRowMs,ms,957.8
+new,sector/small/frame,8,clickToTable,ms,1003.4
+new,sector/small/frame,8,firstRowMs,ms,439.1
+new,sector/small/frame,9,clickToTable,ms,513.2
+new,sector/small/frame,9,firstRowMs,ms,402.9
+new,sector/small/pair,1,clickToTable,ms,574.5
+new,sector/small/pair,2,clickToTable,ms,566.1
+new,sector/small/pair,3,clickToTable,ms,1112.4
+new,sector/small/pair,4,clickToTable,ms,521.3
+new,sector/small/pair,5,clickToTable,ms,997.6
+old,chat/open,1,clickToInput,ms,23.6
+old,chat/open,2,clickToInput,ms,26.7
+old,chat/open,3,clickToInput,ms,27.3
+old,dashboard/empty/fast,1,header,ms,1687.8
+old,dashboard/empty/fast,control-1,header,ms,1754.0
+old,dashboard/empty/fast,control-2,header,ms,2117.4
+old,dashboard/empty/fast,control-3,header,ms,2010.4
+old,dashboard/failure/failure,1,header,ms,2222.4
+old,dashboard/failure/failure,1,inventoryButton,ms,3315.9
+old,dashboard/failure/failure,control-1,header,ms,1934.3
+old,dashboard/failure/failure,control-1,inventoryButton,ms,2579.7
+old,dashboard/failure/failure,control-2,header,ms,2394.3
+old,dashboard/failure/failure,control-2,inventoryButton,ms,2999.5
+old,dashboard/failure/failure,control-3,header,ms,2620.5
+old,dashboard/failure/failure,control-3,inventoryButton,ms,3384.5
+old,dashboard/hard/fast,1,header,ms,2676.4
+old,dashboard/hard/fast,1,inventoryButton,ms,3316.6
+old,dashboard/hard/fast,1,widgetsReady,ms,3495.9
+old,dashboard/hard/fast,1,widgetsWithHistory,ms,3826.2
+old,dashboard/hard/fast,10,header,ms,2444.4
+old,dashboard/hard/fast,10,inventoryButton,ms,3113.5
+old,dashboard/hard/fast,10,widgetsReady,ms,3306.0
+old,dashboard/hard/fast,10,widgetsWithHistory,ms,3617.2
+old,dashboard/hard/fast,11,header,ms,3462.0
+old,dashboard/hard/fast,11,inventoryButton,ms,5189.8
+old,dashboard/hard/fast,11,widgetsReady,ms,5481.5
+old,dashboard/hard/fast,11,widgetsWithHistory,ms,6206.4
+old,dashboard/hard/fast,12,header,ms,2643.1
+old,dashboard/hard/fast,12,inventoryButton,ms,3507.3
+old,dashboard/hard/fast,12,widgetsReady,ms,3686.2
+old,dashboard/hard/fast,12,widgetsWithHistory,ms,3952.0
+old,dashboard/hard/fast,13,header,ms,1819.0
+old,dashboard/hard/fast,13,inventoryButton,ms,2595.9
+old,dashboard/hard/fast,13,widgetsReady,ms,2766.6
+old,dashboard/hard/fast,13,widgetsWithHistory,ms,3156.0
+old,dashboard/hard/fast,14,header,ms,2169.9
+old,dashboard/hard/fast,14,inventoryButton,ms,2891.5
+old,dashboard/hard/fast,14,widgetsReady,ms,3067.3
+old,dashboard/hard/fast,14,widgetsWithHistory,ms,3388.5
+old,dashboard/hard/fast,15,header,ms,2052.3
+old,dashboard/hard/fast,15,inventoryButton,ms,2667.5
+old,dashboard/hard/fast,15,widgetsReady,ms,2802.0
+old,dashboard/hard/fast,15,widgetsWithHistory,ms,3104.8
+old,dashboard/hard/fast,2,header,ms,2411.6
+old,dashboard/hard/fast,2,inventoryButton,ms,3287.9
+old,dashboard/hard/fast,2,widgetsReady,ms,3443.8
+old,dashboard/hard/fast,2,widgetsWithHistory,ms,3916.1
+old,dashboard/hard/fast,3,header,ms,2414.7
+old,dashboard/hard/fast,3,inventoryButton,ms,3443.7
+old,dashboard/hard/fast,3,widgetsReady,ms,3852.0
+old,dashboard/hard/fast,3,widgetsWithHistory,ms,4079.9
+old,dashboard/hard/fast,4,header,ms,2562.4
+old,dashboard/hard/fast,4,inventoryButton,ms,3820.9
+old,dashboard/hard/fast,4,widgetsReady,ms,4007.1
+old,dashboard/hard/fast,4,widgetsWithHistory,ms,4333.5
+old,dashboard/hard/fast,5,header,ms,2498.1
+old,dashboard/hard/fast,5,inventoryButton,ms,3241.3
+old,dashboard/hard/fast,5,widgetsReady,ms,3478.9
+old,dashboard/hard/fast,5,widgetsWithHistory,ms,3853.1
+old,dashboard/hard/fast,6,header,ms,2556.5
+old,dashboard/hard/fast,6,inventoryButton,ms,3611.2
+old,dashboard/hard/fast,6,widgetsReady,ms,4357.4
+old,dashboard/hard/fast,6,widgetsWithHistory,ms,4522.2
+old,dashboard/hard/fast,7,header,ms,2859.0
+old,dashboard/hard/fast,7,inventoryButton,ms,4183.2
+old,dashboard/hard/fast,7,widgetsReady,ms,4407.1
+old,dashboard/hard/fast,7,widgetsWithHistory,ms,4767.4
+old,dashboard/hard/fast,8,header,ms,2054.9
+old,dashboard/hard/fast,8,inventoryButton,ms,3966.0
+old,dashboard/hard/fast,8,widgetsReady,ms,4159.6
+old,dashboard/hard/fast,8,widgetsWithHistory,ms,5126.5
+old,dashboard/hard/fast,9,header,ms,3873.9
+old,dashboard/hard/fast,9,inventoryButton,ms,5656.0
+old,dashboard/hard/fast,9,widgetsReady,ms,5937.9
+old,dashboard/hard/fast,9,widgetsWithHistory,ms,6478.8
+old,dashboard/hard/fast,all-1,fullReport,ms,4966.7
+old,dashboard/hard/fast,all-1,header,ms,3128.3
+old,dashboard/hard/fast,all-1,inventoryButton,ms,3822.0
+old,dashboard/hard/fast,all-1,widgetsReady,ms,3991.6
+old,dashboard/hard/fast,all-1,widgetsWithHistory,ms,4381.0
+old,dashboard/hard/fast,all-2,fullReport,ms,4484.5
+old,dashboard/hard/fast,all-2,header,ms,2826.1
+old,dashboard/hard/fast,all-2,inventoryButton,ms,3495.5
+old,dashboard/hard/fast,all-2,widgetsReady,ms,3735.2
+old,dashboard/hard/fast,all-2,widgetsWithHistory,ms,4004.3
+old,dashboard/hard/fast,all-3,fullReport,ms,3828.8
+old,dashboard/hard/fast,all-3,header,ms,2140.5
+old,dashboard/hard/fast,all-3,inventoryButton,ms,2777.2
+old,dashboard/hard/fast,all-3,widgetsReady,ms,3283.4
+old,dashboard/hard/fast,all-3,widgetsWithHistory,ms,3338.2
+old,dashboard/hard/fast,engine-chromium,header,ms,1900.0
+old,dashboard/hard/fast,engine-chromium,inventoryButton,ms,2468.5
+old,dashboard/hard/fast,engine-chromium,widgetsReady,ms,2716.7
+old,dashboard/hard/fast,engine-chromium,widgetsWithHistory,ms,2954.9
+old,dashboard/hard/fast,engine-firefox,header,ms,2804.0
+old,dashboard/hard/fast,engine-firefox,inventoryButton,ms,3670.0
+old,dashboard/hard/fast,engine-firefox,widgetsReady,ms,4024.0
+old,dashboard/hard/fast,engine-firefox,widgetsWithHistory,ms,4244.0
+old,dashboard/hard/fast,engine-webkit-1,header,ms,2724.0
+old,dashboard/hard/fast,engine-webkit-1,inventoryButton,ms,3463.0
+old,dashboard/hard/fast,engine-webkit-1,widgetsReady,ms,3711.0
+old,dashboard/hard/fast,engine-webkit-1,widgetsWithHistory,ms,4246.0
+old,dashboard/hard/fast,engine-webkit-2,header,ms,2976.0
+old,dashboard/hard/fast,engine-webkit-2,inventoryButton,ms,3818.0
+old,dashboard/hard/fast,engine-webkit-2,widgetsReady,ms,4043.0
+old,dashboard/hard/fast,engine-webkit-2,widgetsWithHistory,ms,4481.0
+old,dashboard/hard/fast,engine-webkit-3,header,ms,3518.0
+old,dashboard/hard/fast,engine-webkit-3,inventoryButton,ms,4347.0
+old,dashboard/hard/fast,engine-webkit-3,widgetsReady,ms,4659.0
+old,dashboard/hard/fast,engine-webkit-3,widgetsWithHistory,ms,4915.0
+old,dashboard/hard/fast,firefox,header,ms,4401.0
+old,dashboard/hard/fast,firefox,inventoryButton,ms,5313.0
+old,dashboard/hard/fast,firefox,widgetsReady,ms,5717.0
+old,dashboard/hard/fast,firefox,widgetsWithHistory,ms,5976.0
+old,dashboard/hard/fast,interact,header,ms,2479.1
+old,dashboard/hard/fast,interact,inventoryButton,ms,3293.6
+old,dashboard/hard/fast,interact,widgetsReady,ms,3459.9
+old,dashboard/hard/fast,interact,widgetsWithHistory,ms,3715.2
+old,dashboard/hard/fast,release-1,header,ms,2625.5
+old,dashboard/hard/fast,release-1,inventoryButton,ms,3224.6
+old,dashboard/hard/fast,release-1,widgetsReady,ms,3407.6
+old,dashboard/hard/fast,release-1,widgetsWithHistory,ms,3648.7
+old,dashboard/hard/fast,release-10,header,ms,2616.9
+old,dashboard/hard/fast,release-10,inventoryButton,ms,3435.3
+old,dashboard/hard/fast,release-10,widgetsReady,ms,3644.4
+old,dashboard/hard/fast,release-10,widgetsWithHistory,ms,4004.4
+old,dashboard/hard/fast,release-11,header,ms,2070.8
+old,dashboard/hard/fast,release-11,inventoryButton,ms,2684.8
+old,dashboard/hard/fast,release-11,widgetsReady,ms,2844.8
+old,dashboard/hard/fast,release-11,widgetsWithHistory,ms,3291.6
+old,dashboard/hard/fast,release-12,header,ms,2403.6
+old,dashboard/hard/fast,release-12,inventoryButton,ms,3008.1
+old,dashboard/hard/fast,release-12,widgetsReady,ms,3152.8
+old,dashboard/hard/fast,release-12,widgetsWithHistory,ms,3471.2
+old,dashboard/hard/fast,release-13,header,ms,2031.1
+old,dashboard/hard/fast,release-13,inventoryButton,ms,2650.6
+old,dashboard/hard/fast,release-13,widgetsReady,ms,2816.4
+old,dashboard/hard/fast,release-13,widgetsWithHistory,ms,3106.6
+old,dashboard/hard/fast,release-14,header,ms,2369.8
+old,dashboard/hard/fast,release-14,inventoryButton,ms,2912.4
+old,dashboard/hard/fast,release-14,widgetsReady,ms,3086.7
+old,dashboard/hard/fast,release-14,widgetsWithHistory,ms,3437.1
+old,dashboard/hard/fast,release-15,header,ms,2077.5
+old,dashboard/hard/fast,release-15,inventoryButton,ms,2696.8
+old,dashboard/hard/fast,release-15,widgetsReady,ms,2852.7
+old,dashboard/hard/fast,release-15,widgetsWithHistory,ms,3144.8
+old,dashboard/hard/fast,release-2,header,ms,2193.3
+old,dashboard/hard/fast,release-2,inventoryButton,ms,2847.1
+old,dashboard/hard/fast,release-2,widgetsReady,ms,3027.1
+old,dashboard/hard/fast,release-2,widgetsWithHistory,ms,3333.8
+old,dashboard/hard/fast,release-3,header,ms,1807.0
+old,dashboard/hard/fast,release-3,inventoryButton,ms,2635.6
+old,dashboard/hard/fast,release-3,widgetsReady,ms,2820.8
+old,dashboard/hard/fast,release-3,widgetsWithHistory,ms,3202.8
+old,dashboard/hard/fast,release-4,header,ms,2309.6
+old,dashboard/hard/fast,release-4,inventoryButton,ms,2940.1
+old,dashboard/hard/fast,release-4,widgetsReady,ms,3105.6
+old,dashboard/hard/fast,release-4,widgetsWithHistory,ms,3441.1
+old,dashboard/hard/fast,release-5,header,ms,2054.0
+old,dashboard/hard/fast,release-5,inventoryButton,ms,2678.0
+old,dashboard/hard/fast,release-5,widgetsReady,ms,2835.7
+old,dashboard/hard/fast,release-5,widgetsWithHistory,ms,3075.1
+old,dashboard/hard/fast,release-6,header,ms,2150.5
+old,dashboard/hard/fast,release-6,inventoryButton,ms,2942.9
+old,dashboard/hard/fast,release-6,widgetsReady,ms,3146.4
+old,dashboard/hard/fast,release-6,widgetsWithHistory,ms,3433.4
+old,dashboard/hard/fast,release-7,header,ms,2284.6
+old,dashboard/hard/fast,release-7,inventoryButton,ms,3001.5
+old,dashboard/hard/fast,release-7,widgetsReady,ms,3150.3
+old,dashboard/hard/fast,release-7,widgetsWithHistory,ms,3572.7
+old,dashboard/hard/fast,release-8,header,ms,2145.9
+old,dashboard/hard/fast,release-8,inventoryButton,ms,2683.7
+old,dashboard/hard/fast,release-8,widgetsReady,ms,2835.9
+old,dashboard/hard/fast,release-8,widgetsWithHistory,ms,3095.8
+old,dashboard/hard/fast,release-9,header,ms,2320.7
+old,dashboard/hard/fast,release-9,inventoryButton,ms,3058.8
+old,dashboard/hard/fast,release-9,widgetsReady,ms,3245.2
+old,dashboard/hard/fast,release-9,widgetsWithHistory,ms,3619.8
+old,dashboard/hard/slow,1,header,ms,2233.2
+old,dashboard/hard/slow,1,inventoryButton,ms,2986.0
+old,dashboard/hard/slow,1,widgetsReady,ms,3168.3
+old,dashboard/hard/slow,1,widgetsWithHistory,ms,3495.0
+old,dashboard/hard/slow,2,header,ms,2272.8
+old,dashboard/hard/slow,2,inventoryButton,ms,2951.4
+old,dashboard/hard/slow,2,widgetsReady,ms,3212.8
+old,dashboard/hard/slow,2,widgetsWithHistory,ms,3584.8
+old,dashboard/hard/slow,3,header,ms,2344.1
+old,dashboard/hard/slow,3,inventoryButton,ms,2865.2
+old,dashboard/hard/slow,3,widgetsReady,ms,3061.9
+old,dashboard/hard/slow,3,widgetsWithHistory,ms,3440.0
+old,dashboard/hard/slow,4,header,ms,2311.0
+old,dashboard/hard/slow,4,inventoryButton,ms,2881.0
+old,dashboard/hard/slow,4,widgetsReady,ms,3083.5
+old,dashboard/hard/slow,4,widgetsWithHistory,ms,3292.4
+old,dashboard/hard/slow,5,header,ms,2295.9
+old,dashboard/hard/slow,5,inventoryButton,ms,2774.3
+old,dashboard/hard/slow,5,widgetsReady,ms,2925.7
+old,dashboard/hard/slow,5,widgetsWithHistory,ms,3195.8
+old,dashboard/hard/slow,all-1,fullReport,ms,3934.9
+old,dashboard/hard/slow,all-1,header,ms,2362.0
+old,dashboard/hard/slow,all-1,inventoryButton,ms,2950.6
+old,dashboard/hard/slow,all-1,widgetsReady,ms,3131.0
+old,dashboard/hard/slow,all-1,widgetsWithHistory,ms,3428.7
+old,dashboard/hard/slow,all-2,fullReport,ms,3904.6
+old,dashboard/hard/slow,all-2,header,ms,2314.3
+old,dashboard/hard/slow,all-2,inventoryButton,ms,2876.4
+old,dashboard/hard/slow,all-2,widgetsReady,ms,3093.9
+old,dashboard/hard/slow,all-2,widgetsWithHistory,ms,3411.4
+old,dashboard/hard/slow,all-3,fullReport,ms,3937.2
+old,dashboard/hard/slow,all-3,header,ms,2231.1
+old,dashboard/hard/slow,all-3,inventoryButton,ms,2770.1
+old,dashboard/hard/slow,all-3,widgetsReady,ms,3047.3
+old,dashboard/hard/slow,all-3,widgetsWithHistory,ms,3341.4
+old,dashboard/mobile/fast,1,header,ms,9053.5
+old,dashboard/mobile/fast,1,inventoryButton,ms,12396.9
+old,dashboard/mobile/fast,1,widgetsReady,ms,14635.6
+old,dashboard/mobile/fast,1,widgetsWithHistory,ms,14781.0
+old,dashboard/mobile/fast,2,header,ms,9743.5
+old,dashboard/mobile/fast,2,inventoryButton,ms,14187.2
+old,dashboard/mobile/fast,2,widgetsReady,ms,16625.6
+old,dashboard/mobile/fast,2,widgetsWithHistory,ms,16807.7
+old,dashboard/mobile/fast,3,header,ms,10708.9
+old,dashboard/mobile/fast,3,inventoryButton,ms,14599.6
+old,dashboard/mobile/fast,3,widgetsReady,ms,17060.9
+old,dashboard/mobile/fast,3,widgetsWithHistory,ms,17203.9
+old,dashboard/mobile/fast,cpu,header,ms,9982.0
+old,dashboard/mobile/fast,cpu,inventoryButton,ms,14771.0
+old,dashboard/mobile/fast,cpu,widgetsReady,ms,17201.5
+old,dashboard/mobile/fast,cpu,widgetsWithHistory,ms,17331.8
+old,dashboard/spa/slow,1,header,ms,2243.0
+old,dashboard/spa/slow,1,inventoryButton,ms,3105.8
+old,dashboard/spa/slow,1,widgetsReady,ms,3290.3
+old,dashboard/spa/slow,1,widgetsWithHistory,ms,3630.5
+old,dashboard/spa/slow,2,header,ms,2091.2
+old,dashboard/spa/slow,2,inventoryButton,ms,2749.8
+old,dashboard/spa/slow,2,widgetsReady,ms,2909.1
+old,dashboard/spa/slow,2,widgetsWithHistory,ms,3276.2
+old,dashboard/spa/slow,3,header,ms,1875.9
+old,dashboard/spa/slow,3,inventoryButton,ms,2772.2
+old,dashboard/spa/slow,3,widgetsReady,ms,2920.7
+old,dashboard/spa/slow,3,widgetsWithHistory,ms,3221.5
+old,dashboard/warm/fast,1,header,ms,123.4
+old,dashboard/warm/fast,1,inventoryButton,ms,123.7
+old,dashboard/warm/fast,1,widgetsReady,ms,319.8
+old,dashboard/warm/fast,1,widgetsWithHistory,ms,359.6
+old,dashboard/warm/fast,2,header,ms,74.3
+old,dashboard/warm/fast,2,inventoryButton,ms,74.4
+old,dashboard/warm/fast,2,widgetsReady,ms,574.7
+old,dashboard/warm/fast,2,widgetsWithHistory,ms,609.6
+old,dashboard/warm/fast,3,header,ms,127.1
+old,dashboard/warm/fast,3,inventoryButton,ms,127.5
+old,dashboard/warm/fast,3,widgetsReady,ms,281.5
+old,dashboard/warm/fast,3,widgetsWithHistory,ms,311.0
+old,dashboard/warm/fast,4,header,ms,81.7
+old,dashboard/warm/fast,4,inventoryButton,ms,82.0
+old,dashboard/warm/fast,4,widgetsReady,ms,286.5
+old,dashboard/warm/fast,4,widgetsWithHistory,ms,316.2
+old,dashboard/warm/fast,5,header,ms,89.3
+old,dashboard/warm/fast,5,inventoryButton,ms,89.5
+old,dashboard/warm/fast,5,widgetsReady,ms,417.0
+old,dashboard/warm/fast,5,widgetsWithHistory,ms,449.3
+old,dashboard/warm/fast,6,header,ms,115.8
+old,dashboard/warm/fast,6,inventoryButton,ms,116.0
+old,dashboard/warm/fast,6,widgetsReady,ms,251.0
+old,dashboard/warm/fast,6,widgetsWithHistory,ms,284.3
+old,dashboard/warm/fast,7,header,ms,91.1
+old,dashboard/warm/fast,7,inventoryButton,ms,91.4
+old,dashboard/warm/fast,7,widgetsReady,ms,347.7
+old,dashboard/warm/fast,7,widgetsWithHistory,ms,378.5
+old,dashboard/warm/fast,settled-1,header,ms,66.0
+old,dashboard/warm/fast,settled-1,inventoryButton,ms,66.2
+old,dashboard/warm/fast,settled-1,widgetsReady,ms,232.8
+old,dashboard/warm/fast,settled-1,widgetsWithHistory,ms,269.5
+old,dashboard/warm/fast,settled-2,header,ms,39.8
+old,dashboard/warm/fast,settled-2,inventoryButton,ms,39.9
+old,dashboard/warm/fast,settled-2,widgetsReady,ms,201.4
+old,dashboard/warm/fast,settled-2,widgetsWithHistory,ms,245.5
+old,dashboard/warm/fast,settled-3,header,ms,58.2
+old,dashboard/warm/fast,settled-3,inventoryButton,ms,58.5
+old,dashboard/warm/fast,settled-3,widgetsReady,ms,254.2
+old,dashboard/warm/fast,settled-3,widgetsWithHistory,ms,283.5
+old,sector/heavy/frame,1,clickToTable,ms,1483.5
+old,sector/heavy/frame,1,firstRowMs,ms,985.4
+old,sector/heavy/frame,10,clickToTable,ms,1099.4
+old,sector/heavy/frame,10,firstRowMs,ms,801.8
+old,sector/heavy/frame,11,clickToTable,ms,1179.6
+old,sector/heavy/frame,11,firstRowMs,ms,966.8
+old,sector/heavy/frame,12,clickToTable,ms,975.7
+old,sector/heavy/frame,12,firstRowMs,ms,790.6
+old,sector/heavy/frame,13,clickToTable,ms,988.9
+old,sector/heavy/frame,13,firstRowMs,ms,762.2
+old,sector/heavy/frame,14,clickToTable,ms,972.2
+old,sector/heavy/frame,14,firstRowMs,ms,701.7
+old,sector/heavy/frame,15,clickToTable,ms,1004.2
+old,sector/heavy/frame,15,firstRowMs,ms,862.6
+old,sector/heavy/frame,2,clickToTable,ms,1234.6
+old,sector/heavy/frame,2,firstRowMs,ms,953.2
+old,sector/heavy/frame,3,clickToTable,ms,977.3
+old,sector/heavy/frame,3,firstRowMs,ms,764.2
+old,sector/heavy/frame,4,clickToTable,ms,1168.8
+old,sector/heavy/frame,4,firstRowMs,ms,833.3
+old,sector/heavy/frame,5,clickToTable,ms,1248.8
+old,sector/heavy/frame,5,firstRowMs,ms,901.2
+old,sector/heavy/frame,6,clickToTable,ms,1110.5
+old,sector/heavy/frame,6,firstRowMs,ms,795.6
+old,sector/heavy/frame,7,clickToTable,ms,1024.1
+old,sector/heavy/frame,7,firstRowMs,ms,780.0
+old,sector/heavy/frame,8,clickToTable,ms,1028.6
+old,sector/heavy/frame,8,firstRowMs,ms,762.0
+old,sector/heavy/frame,9,clickToTable,ms,1091.7
+old,sector/heavy/frame,9,firstRowMs,ms,879.8
+old,sector/heavy/pair,1,clickToTable,ms,1172.4
+old,sector/heavy/pair,2,clickToTable,ms,990.1
+old,sector/heavy/pair,3,clickToTable,ms,1144.1
+old,sector/heavy/pair,4,clickToTable,ms,1036.2
+old,sector/heavy/pair,5,clickToTable,ms,1154.5
+old,sector/small/frame,1,clickToTable,ms,1176.6
+old,sector/small/frame,1,firstRowMs,ms,940.3
+old,sector/small/frame,10,clickToTable,ms,997.5
+old,sector/small/frame,10,firstRowMs,ms,824.5
+old,sector/small/frame,11,clickToTable,ms,1065.2
+old,sector/small/frame,11,firstRowMs,ms,916.4
+old,sector/small/frame,12,clickToTable,ms,1048.6
+old,sector/small/frame,12,firstRowMs,ms,953.4
+old,sector/small/frame,13,clickToTable,ms,979.2
+old,sector/small/frame,13,firstRowMs,ms,911.6
+old,sector/small/frame,14,clickToTable,ms,984.1
+old,sector/small/frame,14,firstRowMs,ms,691.8
+old,sector/small/frame,15,clickToTable,ms,1053.7
+old,sector/small/frame,15,firstRowMs,ms,882.3
+old,sector/small/frame,2,clickToTable,ms,2131.4
+old,sector/small/frame,2,firstRowMs,ms,1972.0
+old,sector/small/frame,3,clickToTable,ms,980.3
+old,sector/small/frame,3,firstRowMs,ms,820.0
+old,sector/small/frame,4,clickToTable,ms,1141.7
+old,sector/small/frame,4,firstRowMs,ms,880.1
+old,sector/small/frame,5,clickToTable,ms,1328.1
+old,sector/small/frame,5,firstRowMs,ms,1158.6
+old,sector/small/frame,6,clickToTable,ms,1243.3
+old,sector/small/frame,6,firstRowMs,ms,1185.6
+old,sector/small/frame,7,clickToTable,ms,976.3
+old,sector/small/frame,7,firstRowMs,ms,797.7
+old,sector/small/frame,8,clickToTable,ms,1212.5
+old,sector/small/frame,8,firstRowMs,ms,852.7
+old,sector/small/frame,9,clickToTable,ms,1011.1
+old,sector/small/frame,9,firstRowMs,ms,759.4
+old,sector/small/pair,1,clickToTable,ms,1984.4
+old,sector/small/pair,2,clickToTable,ms,1130.0
+old,sector/small/pair,3,clickToTable,ms,1076.9
+old,sector/small/pair,4,clickToTable,ms,1330.6
+old,sector/small/pair,5,clickToTable,ms,997.6
+new,API/1 clients,1,slowest in batch,ms,137.16
+new,API/1 clients,2,slowest in batch,ms,81.25
+new,API/1 clients,3,slowest in batch,ms,94.53
+new,API/1 clients,4,slowest in batch,ms,130.1
+new,API/1 clients,5,slowest in batch,ms,81.09
+new,API/1 clients,6,slowest in batch,ms,197.64
+new,API/1 clients,7,slowest in batch,ms,102.03
+new,API/1 clients,8,slowest in batch,ms,131.62
+new,API/1 clients,9,slowest in batch,ms,527.67
+new,API/1 clients,10,slowest in batch,ms,83.3
+new,API/1 clients,11,slowest in batch,ms,79.7
+new,API/1 clients,12,slowest in batch,ms,87.98
+new,API/1 clients,13,slowest in batch,ms,190.7
+new,API/1 clients,14,slowest in batch,ms,100.92
+new,API/1 clients,15,slowest in batch,ms,79.26
+new,API/4 clients,1,slowest in batch,ms,480.08
+new,API/4 clients,2,slowest in batch,ms,146.65
+new,API/4 clients,3,slowest in batch,ms,278.19
+new,API/4 clients,4,slowest in batch,ms,214.31
+new,API/4 clients,5,slowest in batch,ms,372.11
+new,API/4 clients,6,slowest in batch,ms,195.82
+new,API/4 clients,7,slowest in batch,ms,436.34
+new,API/4 clients,8,slowest in batch,ms,468.73
+new,API/4 clients,9,slowest in batch,ms,293.25
+new,API/4 clients,10,slowest in batch,ms,583.71
+new,API/4 clients,11,slowest in batch,ms,254.88
+new,API/4 clients,12,slowest in batch,ms,249.91
+new,API/4 clients,13,slowest in batch,ms,223.36
+new,API/4 clients,14,slowest in batch,ms,297.79
+new,API/4 clients,15,slowest in batch,ms,180.35
+new,API/8 clients,1,slowest in batch,ms,299.04
+new,API/8 clients,2,slowest in batch,ms,342.48
+new,API/8 clients,3,slowest in batch,ms,417.49
+new,API/8 clients,4,slowest in batch,ms,472.68
+new,API/8 clients,5,slowest in batch,ms,492.88
+new,API/8 clients,6,slowest in batch,ms,408.99
+new,API/8 clients,7,slowest in batch,ms,389.55
+new,API/8 clients,8,slowest in batch,ms,387.52
+new,API/8 clients,9,slowest in batch,ms,339.83
+new,API/8 clients,10,slowest in batch,ms,426.1
+new,API/8 clients,11,slowest in batch,ms,338.04
+new,API/8 clients,12,slowest in batch,ms,494.87
+new,API/8 clients,13,slowest in batch,ms,378.59
+new,API/8 clients,14,slowest in batch,ms,338.39
+new,API/8 clients,15,slowest in batch,ms,1235.77
+old,API/1 clients,1,slowest in batch,ms,116.41
+old,API/1 clients,2,slowest in batch,ms,114.43
+old,API/1 clients,3,slowest in batch,ms,83.23
+old,API/1 clients,4,slowest in batch,ms,181.03
+old,API/1 clients,5,slowest in batch,ms,105.58
+old,API/1 clients,6,slowest in batch,ms,102.22
+old,API/1 clients,7,slowest in batch,ms,128.55
+old,API/1 clients,8,slowest in batch,ms,139.72
+old,API/1 clients,9,slowest in batch,ms,128.57
+old,API/1 clients,10,slowest in batch,ms,100.6
+old,API/1 clients,11,slowest in batch,ms,117.1
+old,API/1 clients,12,slowest in batch,ms,115.5
+old,API/1 clients,13,slowest in batch,ms,87.06
+old,API/1 clients,14,slowest in batch,ms,132.34
+old,API/1 clients,15,slowest in batch,ms,116.2
+old,API/4 clients,1,slowest in batch,ms,208.4
+old,API/4 clients,2,slowest in batch,ms,179.63
+old,API/4 clients,3,slowest in batch,ms,221.51
+old,API/4 clients,4,slowest in batch,ms,202.4
+old,API/4 clients,5,slowest in batch,ms,312.2
+old,API/4 clients,6,slowest in batch,ms,454.01
+old,API/4 clients,7,slowest in batch,ms,934.43
+old,API/4 clients,8,slowest in batch,ms,348.39
+old,API/4 clients,9,slowest in batch,ms,225.48
+old,API/4 clients,10,slowest in batch,ms,559.56
+old,API/4 clients,11,slowest in batch,ms,328.62
+old,API/4 clients,12,slowest in batch,ms,212.88
+old,API/4 clients,13,slowest in batch,ms,180.17
+old,API/4 clients,14,slowest in batch,ms,189.41
+old,API/4 clients,15,slowest in batch,ms,195.75
+old,API/8 clients,1,slowest in batch,ms,350.56
+old,API/8 clients,2,slowest in batch,ms,326.96
+old,API/8 clients,3,slowest in batch,ms,526.24
+old,API/8 clients,4,slowest in batch,ms,424.94
+old,API/8 clients,5,slowest in batch,ms,778.09
+old,API/8 clients,6,slowest in batch,ms,419.48
+old,API/8 clients,7,slowest in batch,ms,555.18
+old,API/8 clients,8,slowest in batch,ms,477.84
+old,API/8 clients,9,slowest in batch,ms,550.04
+old,API/8 clients,10,slowest in batch,ms,465.53
+old,API/8 clients,11,slowest in batch,ms,387.53
+old,API/8 clients,12,slowest in batch,ms,427.08
+old,API/8 clients,13,slowest in batch,ms,467.1
+old,API/8 clients,14,slowest in batch,ms,374.44
+old,API/8 clients,15,slowest in batch,ms,593.33
+prior,sector API/small/summary,1,complete HTTP body,ms,185.227
+prior,sector API/small/summary,2,complete HTTP body,ms,104.698
+prior,sector API/small/summary,3,complete HTTP body,ms,74.247
+prior,sector API/small/summary,4,complete HTTP body,ms,81.608
+prior,sector API/small/summary,5,complete HTTP body,ms,109.369
+prior,sector API/small/default,1,complete HTTP body,ms,593.42
+prior,sector API/small/default,2,complete HTTP body,ms,223.06
+prior,sector API/small/default,3,complete HTTP body,ms,193.356
+prior,sector API/small/default,4,complete HTTP body,ms,228.493
+prior,sector API/small/default,5,complete HTTP body,ms,339.988
+prior,sector API/heavy/summary,1,complete HTTP body,ms,89.091
+prior,sector API/heavy/summary,2,complete HTTP body,ms,89.501
+prior,sector API/heavy/summary,3,complete HTTP body,ms,93.573
+prior,sector API/heavy/summary,4,complete HTTP body,ms,120.73
+prior,sector API/heavy/summary,5,complete HTTP body,ms,214.855
+prior,sector API/heavy/default,1,complete HTTP body,ms,1432.37
+prior,sector API/heavy/default,2,complete HTTP body,ms,1455.255
+prior,sector API/heavy/default,3,complete HTTP body,ms,1500.655
+prior,sector API/heavy/default,4,complete HTTP body,ms,1693.898
+prior,sector API/heavy/default,5,complete HTTP body,ms,1968.611
+revised,sector API/small/summary,1,complete HTTP body,ms,55.743
+revised,sector API/small/summary,2,complete HTTP body,ms,49.513
+revised,sector API/small/summary,3,complete HTTP body,ms,43.899
+revised,sector API/small/summary,4,complete HTTP body,ms,45.75
+revised,sector API/small/summary,5,complete HTTP body,ms,51.335
+revised,sector API/small/default,1,complete HTTP body,ms,223.127
+revised,sector API/small/default,2,complete HTTP body,ms,294.926
+revised,sector API/small/default,3,complete HTTP body,ms,242.743
+revised,sector API/small/default,4,complete HTTP body,ms,335.53
+revised,sector API/small/default,5,complete HTTP body,ms,199.126
+revised,sector API/heavy/summary,1,complete HTTP body,ms,265.33
+revised,sector API/heavy/summary,2,complete HTTP body,ms,145.879
+revised,sector API/heavy/summary,3,complete HTTP body,ms,388.081
+revised,sector API/heavy/summary,4,complete HTTP body,ms,100.274
+revised,sector API/heavy/summary,5,complete HTTP body,ms,83.087
+revised,sector API/heavy/default,1,complete HTTP body,ms,1566.069
+revised,sector API/heavy/default,2,complete HTTP body,ms,1714.325
+revised,sector API/heavy/default,3,complete HTTP body,ms,1364.913
+revised,sector API/heavy/default,4,complete HTTP body,ms,1650.99
+revised,sector API/heavy/default,5,complete HTTP body,ms,1650.302
+revised,API/1 clients/page data,1/0,response per user,ms,212.02
+prior,API/1 clients/page data,1/0,response per user,ms,82.64
+prior,API/1 clients/page data,2/0,response per user,ms,105.02
+revised,API/1 clients/page data,2/0,response per user,ms,110.46
+revised,API/1 clients/page data,3/0,response per user,ms,191.16
+prior,API/1 clients/page data,3/0,response per user,ms,113.71
+prior,API/1 clients/page data,4/0,response per user,ms,184.85
+revised,API/1 clients/page data,4/0,response per user,ms,90.04
+revised,API/1 clients/page data,5/0,response per user,ms,107.86
+prior,API/1 clients/page data,5/0,response per user,ms,114.59
+prior,API/1 clients/page data,6/0,response per user,ms,122.09
+revised,API/1 clients/page data,6/0,response per user,ms,192.25
+revised,API/1 clients/page data,7/0,response per user,ms,131.09
+prior,API/1 clients/page data,7/0,response per user,ms,165.0
+prior,API/1 clients/page data,8/0,response per user,ms,102.44
+revised,API/1 clients/page data,8/0,response per user,ms,215.93
+revised,API/1 clients/page data,9/0,response per user,ms,434.91
+prior,API/1 clients/page data,9/0,response per user,ms,87.53
+prior,API/1 clients/page data,10/0,response per user,ms,137.51
+revised,API/1 clients/page data,10/0,response per user,ms,184.07
+revised,API/1 clients/page data,11/0,response per user,ms,108.02
+prior,API/1 clients/page data,11/0,response per user,ms,91.56
+prior,API/1 clients/page data,12/0,response per user,ms,136.35
+revised,API/1 clients/page data,12/0,response per user,ms,181.24
+revised,API/1 clients/page data,13/0,response per user,ms,141.21
+prior,API/1 clients/page data,13/0,response per user,ms,90.86
+prior,API/1 clients/page data,14/0,response per user,ms,90.88
+revised,API/1 clients/page data,14/0,response per user,ms,83.65
+revised,API/1 clients/page data,15/0,response per user,ms,108.44
+prior,API/1 clients/page data,15/0,response per user,ms,102.54
+revised,API/4 clients/page data,1/0,response per user,ms,287.53
+revised,API/4 clients/page data,1/1,response per user,ms,282.3
+revised,API/4 clients/page data,1/2,response per user,ms,287.35
+revised,API/4 clients/page data,1/3,response per user,ms,278.94
+prior,API/4 clients/page data,1/0,response per user,ms,198.09
+prior,API/4 clients/page data,1/1,response per user,ms,201.49
+prior,API/4 clients/page data,1/2,response per user,ms,212.74
+prior,API/4 clients/page data,1/3,response per user,ms,209.54
+prior,API/4 clients/page data,2/0,response per user,ms,184.62
+prior,API/4 clients/page data,2/1,response per user,ms,188.6
+prior,API/4 clients/page data,2/2,response per user,ms,182.52
+prior,API/4 clients/page data,2/3,response per user,ms,192.02
+revised,API/4 clients/page data,2/0,response per user,ms,254.61
+revised,API/4 clients/page data,2/1,response per user,ms,252.76
+revised,API/4 clients/page data,2/2,response per user,ms,263.54
+revised,API/4 clients/page data,2/3,response per user,ms,260.37
+revised,API/4 clients/page data,3/0,response per user,ms,307.0
+revised,API/4 clients/page data,3/1,response per user,ms,300.29
+revised,API/4 clients/page data,3/2,response per user,ms,304.06
+revised,API/4 clients/page data,3/3,response per user,ms,304.08
+prior,API/4 clients/page data,3/0,response per user,ms,179.54
+prior,API/4 clients/page data,3/1,response per user,ms,182.78
+prior,API/4 clients/page data,3/2,response per user,ms,185.71
+prior,API/4 clients/page data,3/3,response per user,ms,188.73
+prior,API/4 clients/page data,4/0,response per user,ms,211.96
+prior,API/4 clients/page data,4/1,response per user,ms,225.05
+prior,API/4 clients/page data,4/2,response per user,ms,221.6
+prior,API/4 clients/page data,4/3,response per user,ms,232.97
+revised,API/4 clients/page data,4/0,response per user,ms,357.33
+revised,API/4 clients/page data,4/1,response per user,ms,362.66
+revised,API/4 clients/page data,4/2,response per user,ms,359.96
+revised,API/4 clients/page data,4/3,response per user,ms,361.02
+revised,API/4 clients/page data,5/0,response per user,ms,420.93
+revised,API/4 clients/page data,5/1,response per user,ms,416.97
+revised,API/4 clients/page data,5/2,response per user,ms,412.64
+revised,API/4 clients/page data,5/3,response per user,ms,413.62
+prior,API/4 clients/page data,5/0,response per user,ms,263.27
+prior,API/4 clients/page data,5/1,response per user,ms,257.92
+prior,API/4 clients/page data,5/2,response per user,ms,265.14
+prior,API/4 clients/page data,5/3,response per user,ms,270.79
+prior,API/4 clients/page data,6/0,response per user,ms,183.04
+prior,API/4 clients/page data,6/1,response per user,ms,179.29
+prior,API/4 clients/page data,6/2,response per user,ms,180.15
+prior,API/4 clients/page data,6/3,response per user,ms,189.21
+revised,API/4 clients/page data,6/0,response per user,ms,387.71
+revised,API/4 clients/page data,6/1,response per user,ms,387.28
+revised,API/4 clients/page data,6/2,response per user,ms,382.23
+revised,API/4 clients/page data,6/3,response per user,ms,386.77
+revised,API/4 clients/page data,7/0,response per user,ms,462.37
+revised,API/4 clients/page data,7/1,response per user,ms,487.49
+revised,API/4 clients/page data,7/2,response per user,ms,526.64
+revised,API/4 clients/page data,7/3,response per user,ms,533.65
+prior,API/4 clients/page data,7/0,response per user,ms,228.19
+prior,API/4 clients/page data,7/1,response per user,ms,219.37
+prior,API/4 clients/page data,7/2,response per user,ms,236.99
+prior,API/4 clients/page data,7/3,response per user,ms,230.76
+prior,API/4 clients/page data,8/0,response per user,ms,562.07
+prior,API/4 clients/page data,8/1,response per user,ms,498.48
+prior,API/4 clients/page data,8/2,response per user,ms,483.51
+prior,API/4 clients/page data,8/3,response per user,ms,549.27
+revised,API/4 clients/page data,8/0,response per user,ms,256.4
+revised,API/4 clients/page data,8/1,response per user,ms,270.55
+revised,API/4 clients/page data,8/2,response per user,ms,265.96
+revised,API/4 clients/page data,8/3,response per user,ms,270.94
+revised,API/4 clients/page data,9/0,response per user,ms,314.11
+revised,API/4 clients/page data,9/1,response per user,ms,333.66
+revised,API/4 clients/page data,9/2,response per user,ms,331.2
+revised,API/4 clients/page data,9/3,response per user,ms,315.18
+prior,API/4 clients/page data,9/0,response per user,ms,183.62
+prior,API/4 clients/page data,9/1,response per user,ms,185.89
+prior,API/4 clients/page data,9/2,response per user,ms,196.84
+prior,API/4 clients/page data,9/3,response per user,ms,191.4
+prior,API/4 clients/page data,10/0,response per user,ms,180.55
+prior,API/4 clients/page data,10/1,response per user,ms,184.21
+prior,API/4 clients/page data,10/2,response per user,ms,185.43
+prior,API/4 clients/page data,10/3,response per user,ms,189.35
+revised,API/4 clients/page data,10/0,response per user,ms,262.9
+revised,API/4 clients/page data,10/1,response per user,ms,259.4
+revised,API/4 clients/page data,10/2,response per user,ms,250.82
+revised,API/4 clients/page data,10/3,response per user,ms,262.43
+revised,API/4 clients/page data,11/0,response per user,ms,399.95
+revised,API/4 clients/page data,11/1,response per user,ms,397.53
+revised,API/4 clients/page data,11/2,response per user,ms,384.84
+revised,API/4 clients/page data,11/3,response per user,ms,385.21
+prior,API/4 clients/page data,11/0,response per user,ms,238.32
+prior,API/4 clients/page data,11/1,response per user,ms,242.2
+prior,API/4 clients/page data,11/2,response per user,ms,260.62
+prior,API/4 clients/page data,11/3,response per user,ms,271.53
+prior,API/4 clients/page data,12/0,response per user,ms,194.11
+prior,API/4 clients/page data,12/1,response per user,ms,201.72
+prior,API/4 clients/page data,12/2,response per user,ms,199.35
+prior,API/4 clients/page data,12/3,response per user,ms,204.03
+revised,API/4 clients/page data,12/0,response per user,ms,269.19
+revised,API/4 clients/page data,12/1,response per user,ms,248.88
+revised,API/4 clients/page data,12/2,response per user,ms,268.59
+revised,API/4 clients/page data,12/3,response per user,ms,267.93
+revised,API/4 clients/page data,13/0,response per user,ms,858.11
+revised,API/4 clients/page data,13/1,response per user,ms,848.98
+revised,API/4 clients/page data,13/2,response per user,ms,886.32
+revised,API/4 clients/page data,13/3,response per user,ms,899.28
+prior,API/4 clients/page data,13/0,response per user,ms,871.48
+prior,API/4 clients/page data,13/1,response per user,ms,872.26
+prior,API/4 clients/page data,13/2,response per user,ms,876.06
+prior,API/4 clients/page data,13/3,response per user,ms,874.34
+prior,API/4 clients/page data,14/0,response per user,ms,220.78
+prior,API/4 clients/page data,14/1,response per user,ms,235.35
+prior,API/4 clients/page data,14/2,response per user,ms,229.65
+prior,API/4 clients/page data,14/3,response per user,ms,236.81
+revised,API/4 clients/page data,14/0,response per user,ms,237.3
+revised,API/4 clients/page data,14/1,response per user,ms,238.16
+revised,API/4 clients/page data,14/2,response per user,ms,241.12
+revised,API/4 clients/page data,14/3,response per user,ms,239.99
+revised,API/4 clients/page data,15/0,response per user,ms,391.39
+revised,API/4 clients/page data,15/1,response per user,ms,385.9
+revised,API/4 clients/page data,15/2,response per user,ms,378.2
+revised,API/4 clients/page data,15/3,response per user,ms,386.61
+prior,API/4 clients/page data,15/0,response per user,ms,294.79
+prior,API/4 clients/page data,15/1,response per user,ms,317.78
+prior,API/4 clients/page data,15/2,response per user,ms,315.81
+prior,API/4 clients/page data,15/3,response per user,ms,297.3
+revised,API/8 clients/page data,1/0,response per user,ms,602.6
+revised,API/8 clients/page data,1/1,response per user,ms,649.67
+revised,API/8 clients/page data,1/2,response per user,ms,644.62
+revised,API/8 clients/page data,1/3,response per user,ms,646.0
+revised,API/8 clients/page data,1/4,response per user,ms,647.8
+revised,API/8 clients/page data,1/5,response per user,ms,614.36
+revised,API/8 clients/page data,1/6,response per user,ms,648.68
+revised,API/8 clients/page data,1/7,response per user,ms,644.92
+prior,API/8 clients/page data,1/0,response per user,ms,545.97
+prior,API/8 clients/page data,1/1,response per user,ms,552.27
+prior,API/8 clients/page data,1/2,response per user,ms,544.57
+prior,API/8 clients/page data,1/3,response per user,ms,587.06
+prior,API/8 clients/page data,1/4,response per user,ms,564.28
+prior,API/8 clients/page data,1/5,response per user,ms,550.84
+prior,API/8 clients/page data,1/6,response per user,ms,588.66
+prior,API/8 clients/page data,1/7,response per user,ms,556.8
+prior,API/8 clients/page data,2/0,response per user,ms,431.95
+prior,API/8 clients/page data,2/1,response per user,ms,417.46
+prior,API/8 clients/page data,2/2,response per user,ms,432.13
+prior,API/8 clients/page data,2/3,response per user,ms,411.87
+prior,API/8 clients/page data,2/4,response per user,ms,423.8
+prior,API/8 clients/page data,2/5,response per user,ms,415.14
+prior,API/8 clients/page data,2/6,response per user,ms,425.44
+prior,API/8 clients/page data,2/7,response per user,ms,439.36
+revised,API/8 clients/page data,2/0,response per user,ms,530.44
+revised,API/8 clients/page data,2/1,response per user,ms,515.56
+revised,API/8 clients/page data,2/2,response per user,ms,524.44
+revised,API/8 clients/page data,2/3,response per user,ms,525.67
+revised,API/8 clients/page data,2/4,response per user,ms,521.08
+revised,API/8 clients/page data,2/5,response per user,ms,527.9
+revised,API/8 clients/page data,2/6,response per user,ms,517.16
+revised,API/8 clients/page data,2/7,response per user,ms,525.2
+revised,API/8 clients/page data,3/0,response per user,ms,656.04
+revised,API/8 clients/page data,3/1,response per user,ms,693.86
+revised,API/8 clients/page data,3/2,response per user,ms,747.05
+revised,API/8 clients/page data,3/3,response per user,ms,746.6
+revised,API/8 clients/page data,3/4,response per user,ms,722.56
+revised,API/8 clients/page data,3/5,response per user,ms,724.53
+revised,API/8 clients/page data,3/6,response per user,ms,719.35
+revised,API/8 clients/page data,3/7,response per user,ms,720.25
+prior,API/8 clients/page data,3/0,response per user,ms,1280.06
+prior,API/8 clients/page data,3/1,response per user,ms,1301.5
+prior,API/8 clients/page data,3/2,response per user,ms,1270.25
+prior,API/8 clients/page data,3/3,response per user,ms,1288.46
+prior,API/8 clients/page data,3/4,response per user,ms,1297.67
+prior,API/8 clients/page data,3/5,response per user,ms,1298.63
+prior,API/8 clients/page data,3/6,response per user,ms,1298.78
+prior,API/8 clients/page data,3/7,response per user,ms,1301.21
+prior,API/8 clients/page data,4/0,response per user,ms,596.36
+prior,API/8 clients/page data,4/1,response per user,ms,618.54
+prior,API/8 clients/page data,4/2,response per user,ms,614.84
+prior,API/8 clients/page data,4/3,response per user,ms,607.76
+prior,API/8 clients/page data,4/4,response per user,ms,608.88
+prior,API/8 clients/page data,4/5,response per user,ms,620.02
+prior,API/8 clients/page data,4/6,response per user,ms,606.59
+prior,API/8 clients/page data,4/7,response per user,ms,610.61
+revised,API/8 clients/page data,4/0,response per user,ms,540.98
+revised,API/8 clients/page data,4/1,response per user,ms,555.18
+revised,API/8 clients/page data,4/2,response per user,ms,556.47
+revised,API/8 clients/page data,4/3,response per user,ms,548.88
+revised,API/8 clients/page data,4/4,response per user,ms,556.71
+revised,API/8 clients/page data,4/5,response per user,ms,557.8
+revised,API/8 clients/page data,4/6,response per user,ms,555.24
+revised,API/8 clients/page data,4/7,response per user,ms,555.46
+revised,API/8 clients/page data,5/0,response per user,ms,595.31
+revised,API/8 clients/page data,5/1,response per user,ms,598.8
+revised,API/8 clients/page data,5/2,response per user,ms,597.76
+revised,API/8 clients/page data,5/3,response per user,ms,604.65
+revised,API/8 clients/page data,5/4,response per user,ms,600.53
+revised,API/8 clients/page data,5/5,response per user,ms,607.19
+revised,API/8 clients/page data,5/6,response per user,ms,614.58
+revised,API/8 clients/page data,5/7,response per user,ms,605.57
+prior,API/8 clients/page data,5/0,response per user,ms,426.29
+prior,API/8 clients/page data,5/1,response per user,ms,457.32
+prior,API/8 clients/page data,5/2,response per user,ms,432.7
+prior,API/8 clients/page data,5/3,response per user,ms,456.24
+prior,API/8 clients/page data,5/4,response per user,ms,451.5
+prior,API/8 clients/page data,5/5,response per user,ms,426.99
+prior,API/8 clients/page data,5/6,response per user,ms,449.45
+prior,API/8 clients/page data,5/7,response per user,ms,448.93
+prior,API/8 clients/page data,6/0,response per user,ms,656.3
+prior,API/8 clients/page data,6/1,response per user,ms,669.27
+prior,API/8 clients/page data,6/2,response per user,ms,638.08
+prior,API/8 clients/page data,6/3,response per user,ms,667.71
+prior,API/8 clients/page data,6/4,response per user,ms,654.97
+prior,API/8 clients/page data,6/5,response per user,ms,662.08
+prior,API/8 clients/page data,6/6,response per user,ms,659.87
+prior,API/8 clients/page data,6/7,response per user,ms,655.05
+revised,API/8 clients/page data,6/0,response per user,ms,870.37
+revised,API/8 clients/page data,6/1,response per user,ms,897.26
+revised,API/8 clients/page data,6/2,response per user,ms,900.51
+revised,API/8 clients/page data,6/3,response per user,ms,901.28
+revised,API/8 clients/page data,6/4,response per user,ms,900.06
+revised,API/8 clients/page data,6/5,response per user,ms,869.56
+revised,API/8 clients/page data,6/6,response per user,ms,900.79
+revised,API/8 clients/page data,6/7,response per user,ms,900.68
+revised,API/8 clients/page data,7/0,response per user,ms,546.33
+revised,API/8 clients/page data,7/1,response per user,ms,558.75
+revised,API/8 clients/page data,7/2,response per user,ms,574.12
+revised,API/8 clients/page data,7/3,response per user,ms,577.45
+revised,API/8 clients/page data,7/4,response per user,ms,551.65
+revised,API/8 clients/page data,7/5,response per user,ms,573.83
+revised,API/8 clients/page data,7/6,response per user,ms,576.02
+revised,API/8 clients/page data,7/7,response per user,ms,574.8
+prior,API/8 clients/page data,7/0,response per user,ms,417.84
+prior,API/8 clients/page data,7/1,response per user,ms,413.66
+prior,API/8 clients/page data,7/2,response per user,ms,421.89
+prior,API/8 clients/page data,7/3,response per user,ms,432.07
+prior,API/8 clients/page data,7/4,response per user,ms,427.34
+prior,API/8 clients/page data,7/5,response per user,ms,403.45
+prior,API/8 clients/page data,7/6,response per user,ms,418.88
+prior,API/8 clients/page data,7/7,response per user,ms,426.21
+prior,API/8 clients/page data,8/0,response per user,ms,1398.13
+prior,API/8 clients/page data,8/1,response per user,ms,1302.75
+prior,API/8 clients/page data,8/2,response per user,ms,1300.07
+prior,API/8 clients/page data,8/3,response per user,ms,1263.42
+prior,API/8 clients/page data,8/4,response per user,ms,1380.93
+prior,API/8 clients/page data,8/5,response per user,ms,1357.02
+prior,API/8 clients/page data,8/6,response per user,ms,1329.75
+prior,API/8 clients/page data,8/7,response per user,ms,1366.68
+revised,API/8 clients/page data,8/0,response per user,ms,1169.67
+revised,API/8 clients/page data,8/1,response per user,ms,1152.97
+revised,API/8 clients/page data,8/2,response per user,ms,1161.02
+revised,API/8 clients/page data,8/3,response per user,ms,1156.83
+revised,API/8 clients/page data,8/4,response per user,ms,1157.85
+revised,API/8 clients/page data,8/5,response per user,ms,1165.65
+revised,API/8 clients/page data,8/6,response per user,ms,1166.6
+revised,API/8 clients/page data,8/7,response per user,ms,1155.58
+revised,API/8 clients/page data,9/0,response per user,ms,595.92
+revised,API/8 clients/page data,9/1,response per user,ms,599.85
+revised,API/8 clients/page data,9/2,response per user,ms,601.64
+revised,API/8 clients/page data,9/3,response per user,ms,595.14
+revised,API/8 clients/page data,9/4,response per user,ms,602.06
+revised,API/8 clients/page data,9/5,response per user,ms,604.89
+revised,API/8 clients/page data,9/6,response per user,ms,603.29
+revised,API/8 clients/page data,9/7,response per user,ms,601.02
+prior,API/8 clients/page data,9/0,response per user,ms,442.17
+prior,API/8 clients/page data,9/1,response per user,ms,437.68
+prior,API/8 clients/page data,9/2,response per user,ms,491.31
+prior,API/8 clients/page data,9/3,response per user,ms,490.48
+prior,API/8 clients/page data,9/4,response per user,ms,489.22
+prior,API/8 clients/page data,9/5,response per user,ms,490.58
+prior,API/8 clients/page data,9/6,response per user,ms,446.27
+prior,API/8 clients/page data,9/7,response per user,ms,464.24
+prior,API/8 clients/page data,10/0,response per user,ms,604.07
+prior,API/8 clients/page data,10/1,response per user,ms,636.3
+prior,API/8 clients/page data,10/2,response per user,ms,632.05
+prior,API/8 clients/page data,10/3,response per user,ms,624.52
+prior,API/8 clients/page data,10/4,response per user,ms,615.25
+prior,API/8 clients/page data,10/5,response per user,ms,641.19
+prior,API/8 clients/page data,10/6,response per user,ms,641.49
+prior,API/8 clients/page data,10/7,response per user,ms,627.81
+revised,API/8 clients/page data,10/0,response per user,ms,667.06
+revised,API/8 clients/page data,10/1,response per user,ms,666.23
+revised,API/8 clients/page data,10/2,response per user,ms,689.0
+revised,API/8 clients/page data,10/3,response per user,ms,691.0
+revised,API/8 clients/page data,10/4,response per user,ms,695.64
+revised,API/8 clients/page data,10/5,response per user,ms,735.96
+revised,API/8 clients/page data,10/6,response per user,ms,800.24
+revised,API/8 clients/page data,10/7,response per user,ms,799.36
+revised,API/8 clients/page data,11/0,response per user,ms,690.05
+revised,API/8 clients/page data,11/1,response per user,ms,674.36
+revised,API/8 clients/page data,11/2,response per user,ms,682.0
+revised,API/8 clients/page data,11/3,response per user,ms,675.34
+revised,API/8 clients/page data,11/4,response per user,ms,671.72
+revised,API/8 clients/page data,11/5,response per user,ms,684.57
+revised,API/8 clients/page data,11/6,response per user,ms,681.84
+revised,API/8 clients/page data,11/7,response per user,ms,684.89
+prior,API/8 clients/page data,11/0,response per user,ms,416.47
+prior,API/8 clients/page data,11/1,response per user,ms,410.08
+prior,API/8 clients/page data,11/2,response per user,ms,419.72
+prior,API/8 clients/page data,11/3,response per user,ms,400.44
+prior,API/8 clients/page data,11/4,response per user,ms,417.41
+prior,API/8 clients/page data,11/5,response per user,ms,414.17
+prior,API/8 clients/page data,11/6,response per user,ms,421.56
+prior,API/8 clients/page data,11/7,response per user,ms,422.24
+prior,API/8 clients/page data,12/0,response per user,ms,745.47
+prior,API/8 clients/page data,12/1,response per user,ms,758.99
+prior,API/8 clients/page data,12/2,response per user,ms,751.2
+prior,API/8 clients/page data,12/3,response per user,ms,759.67
+prior,API/8 clients/page data,12/4,response per user,ms,756.72
+prior,API/8 clients/page data,12/5,response per user,ms,762.37
+prior,API/8 clients/page data,12/6,response per user,ms,754.97
+prior,API/8 clients/page data,12/7,response per user,ms,753.78
+revised,API/8 clients/page data,12/0,response per user,ms,646.92
+revised,API/8 clients/page data,12/1,response per user,ms,641.83
+revised,API/8 clients/page data,12/2,response per user,ms,650.56
+revised,API/8 clients/page data,12/3,response per user,ms,658.7
+revised,API/8 clients/page data,12/4,response per user,ms,655.28
+revised,API/8 clients/page data,12/5,response per user,ms,652.18
+revised,API/8 clients/page data,12/6,response per user,ms,640.17
+revised,API/8 clients/page data,12/7,response per user,ms,657.09
+revised,API/8 clients/page data,13/0,response per user,ms,719.27
+revised,API/8 clients/page data,13/1,response per user,ms,709.83
+revised,API/8 clients/page data,13/2,response per user,ms,708.68
+revised,API/8 clients/page data,13/3,response per user,ms,725.94
+revised,API/8 clients/page data,13/4,response per user,ms,715.38
+revised,API/8 clients/page data,13/5,response per user,ms,720.65
+revised,API/8 clients/page data,13/6,response per user,ms,718.42
+revised,API/8 clients/page data,13/7,response per user,ms,722.6
+prior,API/8 clients/page data,13/0,response per user,ms,459.53
+prior,API/8 clients/page data,13/1,response per user,ms,496.33
+prior,API/8 clients/page data,13/2,response per user,ms,511.9
+prior,API/8 clients/page data,13/3,response per user,ms,504.34
+prior,API/8 clients/page data,13/4,response per user,ms,534.21
+prior,API/8 clients/page data,13/5,response per user,ms,528.49
+prior,API/8 clients/page data,13/6,response per user,ms,519.69
+prior,API/8 clients/page data,13/7,response per user,ms,521.54
+prior,API/8 clients/page data,14/0,response per user,ms,461.71
+prior,API/8 clients/page data,14/1,response per user,ms,460.47
+prior,API/8 clients/page data,14/2,response per user,ms,460.66
+prior,API/8 clients/page data,14/3,response per user,ms,470.83
+prior,API/8 clients/page data,14/4,response per user,ms,482.83
+prior,API/8 clients/page data,14/5,response per user,ms,458.68
+prior,API/8 clients/page data,14/6,response per user,ms,479.84
+prior,API/8 clients/page data,14/7,response per user,ms,476.57
+revised,API/8 clients/page data,14/0,response per user,ms,871.79
+revised,API/8 clients/page data,14/1,response per user,ms,788.35
+revised,API/8 clients/page data,14/2,response per user,ms,787.3
+revised,API/8 clients/page data,14/3,response per user,ms,845.08
+revised,API/8 clients/page data,14/4,response per user,ms,847.53
+revised,API/8 clients/page data,14/5,response per user,ms,862.85
+revised,API/8 clients/page data,14/6,response per user,ms,789.62
+revised,API/8 clients/page data,14/7,response per user,ms,846.9
+revised,API/8 clients/page data,15/0,response per user,ms,565.57
+revised,API/8 clients/page data,15/1,response per user,ms,552.36
+revised,API/8 clients/page data,15/2,response per user,ms,562.0
+revised,API/8 clients/page data,15/3,response per user,ms,566.54
+revised,API/8 clients/page data,15/4,response per user,ms,558.47
+revised,API/8 clients/page data,15/5,response per user,ms,568.5
+revised,API/8 clients/page data,15/6,response per user,ms,559.38
+revised,API/8 clients/page data,15/7,response per user,ms,566.77
+prior,API/8 clients/page data,15/0,response per user,ms,362.14
+prior,API/8 clients/page data,15/1,response per user,ms,363.58
+prior,API/8 clients/page data,15/2,response per user,ms,357.78
+prior,API/8 clients/page data,15/3,response per user,ms,366.16
+prior,API/8 clients/page data,15/4,response per user,ms,368.89
+prior,API/8 clients/page data,15/5,response per user,ms,343.09
+prior,API/8 clients/page data,15/6,response per user,ms,366.99
+prior,API/8 clients/page data,15/7,response per user,ms,370.56
+new,API/1 clients/complete endpoint,1/0,response per user,ms,137.16
+old,API/1 clients/complete endpoint,1/0,response per user,ms,116.41
+old,API/1 clients/complete endpoint,2/0,response per user,ms,114.43
+new,API/1 clients/complete endpoint,2/0,response per user,ms,81.25
+new,API/1 clients/complete endpoint,3/0,response per user,ms,94.53
+old,API/1 clients/complete endpoint,3/0,response per user,ms,83.23
+old,API/1 clients/complete endpoint,4/0,response per user,ms,181.03
+new,API/1 clients/complete endpoint,4/0,response per user,ms,130.1
+new,API/1 clients/complete endpoint,5/0,response per user,ms,81.09
+old,API/1 clients/complete endpoint,5/0,response per user,ms,105.58
+old,API/1 clients/complete endpoint,6/0,response per user,ms,102.22
+new,API/1 clients/complete endpoint,6/0,response per user,ms,197.64
+new,API/1 clients/complete endpoint,7/0,response per user,ms,102.03
+old,API/1 clients/complete endpoint,7/0,response per user,ms,128.55
+old,API/1 clients/complete endpoint,8/0,response per user,ms,139.72
+new,API/1 clients/complete endpoint,8/0,response per user,ms,131.62
+new,API/1 clients/complete endpoint,9/0,response per user,ms,527.67
+old,API/1 clients/complete endpoint,9/0,response per user,ms,128.57
+old,API/1 clients/complete endpoint,10/0,response per user,ms,100.6
+new,API/1 clients/complete endpoint,10/0,response per user,ms,83.3
+new,API/1 clients/complete endpoint,11/0,response per user,ms,79.7
+old,API/1 clients/complete endpoint,11/0,response per user,ms,117.1
+old,API/1 clients/complete endpoint,12/0,response per user,ms,115.5
+new,API/1 clients/complete endpoint,12/0,response per user,ms,87.98
+new,API/1 clients/complete endpoint,13/0,response per user,ms,190.7
+old,API/1 clients/complete endpoint,13/0,response per user,ms,87.06
+old,API/1 clients/complete endpoint,14/0,response per user,ms,132.34
+new,API/1 clients/complete endpoint,14/0,response per user,ms,100.92
+new,API/1 clients/complete endpoint,15/0,response per user,ms,79.26
+old,API/1 clients/complete endpoint,15/0,response per user,ms,116.2
+new,API/4 clients/complete endpoint,1/0,response per user,ms,480.08
+new,API/4 clients/complete endpoint,1/1,response per user,ms,468.67
+new,API/4 clients/complete endpoint,1/2,response per user,ms,472.34
+new,API/4 clients/complete endpoint,1/3,response per user,ms,475.35
+old,API/4 clients/complete endpoint,1/0,response per user,ms,208.4
+old,API/4 clients/complete endpoint,1/1,response per user,ms,203.86
+old,API/4 clients/complete endpoint,1/2,response per user,ms,198.2
+old,API/4 clients/complete endpoint,1/3,response per user,ms,207.6
+old,API/4 clients/complete endpoint,2/0,response per user,ms,170.29
+old,API/4 clients/complete endpoint,2/1,response per user,ms,172.8
+old,API/4 clients/complete endpoint,2/2,response per user,ms,177.63
+old,API/4 clients/complete endpoint,2/3,response per user,ms,179.63
+new,API/4 clients/complete endpoint,2/0,response per user,ms,143.86
+new,API/4 clients/complete endpoint,2/1,response per user,ms,140.74
+new,API/4 clients/complete endpoint,2/2,response per user,ms,139.24
+new,API/4 clients/complete endpoint,2/3,response per user,ms,146.65
+new,API/4 clients/complete endpoint,3/0,response per user,ms,271.21
+new,API/4 clients/complete endpoint,3/1,response per user,ms,278.05
+new,API/4 clients/complete endpoint,3/2,response per user,ms,269.71
+new,API/4 clients/complete endpoint,3/3,response per user,ms,278.19
+old,API/4 clients/complete endpoint,3/0,response per user,ms,217.73
+old,API/4 clients/complete endpoint,3/1,response per user,ms,221.51
+old,API/4 clients/complete endpoint,3/2,response per user,ms,219.65
+old,API/4 clients/complete endpoint,3/3,response per user,ms,215.07
+old,API/4 clients/complete endpoint,4/0,response per user,ms,199.37
+old,API/4 clients/complete endpoint,4/1,response per user,ms,184.45
+old,API/4 clients/complete endpoint,4/2,response per user,ms,193.38
+old,API/4 clients/complete endpoint,4/3,response per user,ms,202.4
+new,API/4 clients/complete endpoint,4/0,response per user,ms,170.07
+new,API/4 clients/complete endpoint,4/1,response per user,ms,189.0
+new,API/4 clients/complete endpoint,4/2,response per user,ms,214.31
+new,API/4 clients/complete endpoint,4/3,response per user,ms,195.8
+new,API/4 clients/complete endpoint,5/0,response per user,ms,308.86
+new,API/4 clients/complete endpoint,5/1,response per user,ms,303.27
+new,API/4 clients/complete endpoint,5/2,response per user,ms,372.11
+new,API/4 clients/complete endpoint,5/3,response per user,ms,309.47
+old,API/4 clients/complete endpoint,5/0,response per user,ms,289.83
+old,API/4 clients/complete endpoint,5/1,response per user,ms,300.06
+old,API/4 clients/complete endpoint,5/2,response per user,ms,295.16
+old,API/4 clients/complete endpoint,5/3,response per user,ms,312.2
+old,API/4 clients/complete endpoint,6/0,response per user,ms,243.49
+old,API/4 clients/complete endpoint,6/1,response per user,ms,451.37
+old,API/4 clients/complete endpoint,6/2,response per user,ms,183.93
+old,API/4 clients/complete endpoint,6/3,response per user,ms,454.01
+new,API/4 clients/complete endpoint,6/0,response per user,ms,179.77
+new,API/4 clients/complete endpoint,6/1,response per user,ms,195.82
+new,API/4 clients/complete endpoint,6/2,response per user,ms,183.51
+new,API/4 clients/complete endpoint,6/3,response per user,ms,185.46
+new,API/4 clients/complete endpoint,7/0,response per user,ms,425.36
+new,API/4 clients/complete endpoint,7/1,response per user,ms,434.4
+new,API/4 clients/complete endpoint,7/2,response per user,ms,433.79
+new,API/4 clients/complete endpoint,7/3,response per user,ms,436.34
+old,API/4 clients/complete endpoint,7/0,response per user,ms,934.07
+old,API/4 clients/complete endpoint,7/1,response per user,ms,847.24
+old,API/4 clients/complete endpoint,7/2,response per user,ms,934.43
+old,API/4 clients/complete endpoint,7/3,response per user,ms,905.83
+old,API/4 clients/complete endpoint,8/0,response per user,ms,302.13
+old,API/4 clients/complete endpoint,8/1,response per user,ms,271.22
+old,API/4 clients/complete endpoint,8/2,response per user,ms,307.29
+old,API/4 clients/complete endpoint,8/3,response per user,ms,348.39
+new,API/4 clients/complete endpoint,8/0,response per user,ms,468.73
+new,API/4 clients/complete endpoint,8/1,response per user,ms,448.48
+new,API/4 clients/complete endpoint,8/2,response per user,ms,454.78
+new,API/4 clients/complete endpoint,8/3,response per user,ms,458.31
+new,API/4 clients/complete endpoint,9/0,response per user,ms,293.25
+new,API/4 clients/complete endpoint,9/1,response per user,ms,291.27
+new,API/4 clients/complete endpoint,9/2,response per user,ms,285.2
+new,API/4 clients/complete endpoint,9/3,response per user,ms,289.38
+old,API/4 clients/complete endpoint,9/0,response per user,ms,206.7
+old,API/4 clients/complete endpoint,9/1,response per user,ms,225.48
+old,API/4 clients/complete endpoint,9/2,response per user,ms,220.96
+old,API/4 clients/complete endpoint,9/3,response per user,ms,213.87
+old,API/4 clients/complete endpoint,10/0,response per user,ms,551.73
+old,API/4 clients/complete endpoint,10/1,response per user,ms,559.56
+old,API/4 clients/complete endpoint,10/2,response per user,ms,553.1
+old,API/4 clients/complete endpoint,10/3,response per user,ms,554.15
+new,API/4 clients/complete endpoint,10/0,response per user,ms,353.94
+new,API/4 clients/complete endpoint,10/1,response per user,ms,449.31
+new,API/4 clients/complete endpoint,10/2,response per user,ms,583.71
+new,API/4 clients/complete endpoint,10/3,response per user,ms,475.51
+new,API/4 clients/complete endpoint,11/0,response per user,ms,251.33
+new,API/4 clients/complete endpoint,11/1,response per user,ms,235.13
+new,API/4 clients/complete endpoint,11/2,response per user,ms,253.41
+new,API/4 clients/complete endpoint,11/3,response per user,ms,254.88
+old,API/4 clients/complete endpoint,11/0,response per user,ms,285.74
+old,API/4 clients/complete endpoint,11/1,response per user,ms,291.75
+old,API/4 clients/complete endpoint,11/2,response per user,ms,311.3
+old,API/4 clients/complete endpoint,11/3,response per user,ms,328.62
+old,API/4 clients/complete endpoint,12/0,response per user,ms,201.76
+old,API/4 clients/complete endpoint,12/1,response per user,ms,204.04
+old,API/4 clients/complete endpoint,12/2,response per user,ms,212.88
+old,API/4 clients/complete endpoint,12/3,response per user,ms,204.41
+new,API/4 clients/complete endpoint,12/0,response per user,ms,214.84
+new,API/4 clients/complete endpoint,12/1,response per user,ms,243.68
+new,API/4 clients/complete endpoint,12/2,response per user,ms,245.7
+new,API/4 clients/complete endpoint,12/3,response per user,ms,249.91
+new,API/4 clients/complete endpoint,13/0,response per user,ms,221.97
+new,API/4 clients/complete endpoint,13/1,response per user,ms,208.16
+new,API/4 clients/complete endpoint,13/2,response per user,ms,220.67
+new,API/4 clients/complete endpoint,13/3,response per user,ms,223.36
+old,API/4 clients/complete endpoint,13/0,response per user,ms,169.12
+old,API/4 clients/complete endpoint,13/1,response per user,ms,176.04
+old,API/4 clients/complete endpoint,13/2,response per user,ms,172.92
+old,API/4 clients/complete endpoint,13/3,response per user,ms,180.17
+old,API/4 clients/complete endpoint,14/0,response per user,ms,184.4
+old,API/4 clients/complete endpoint,14/1,response per user,ms,181.49
+old,API/4 clients/complete endpoint,14/2,response per user,ms,184.82
+old,API/4 clients/complete endpoint,14/3,response per user,ms,189.41
+new,API/4 clients/complete endpoint,14/0,response per user,ms,160.45
+new,API/4 clients/complete endpoint,14/1,response per user,ms,297.79
+new,API/4 clients/complete endpoint,14/2,response per user,ms,167.67
+new,API/4 clients/complete endpoint,14/3,response per user,ms,211.64
+new,API/4 clients/complete endpoint,15/0,response per user,ms,167.73
+new,API/4 clients/complete endpoint,15/1,response per user,ms,169.91
+new,API/4 clients/complete endpoint,15/2,response per user,ms,177.42
+new,API/4 clients/complete endpoint,15/3,response per user,ms,180.35
+old,API/4 clients/complete endpoint,15/0,response per user,ms,158.77
+old,API/4 clients/complete endpoint,15/1,response per user,ms,161.35
+old,API/4 clients/complete endpoint,15/2,response per user,ms,195.75
+old,API/4 clients/complete endpoint,15/3,response per user,ms,172.93
+new,API/8 clients/complete endpoint,1/0,response per user,ms,278.4
+new,API/8 clients/complete endpoint,1/1,response per user,ms,291.58
+new,API/8 clients/complete endpoint,1/2,response per user,ms,294.67
+new,API/8 clients/complete endpoint,1/3,response per user,ms,290.0
+new,API/8 clients/complete endpoint,1/4,response per user,ms,276.14
+new,API/8 clients/complete endpoint,1/5,response per user,ms,292.51
+new,API/8 clients/complete endpoint,1/6,response per user,ms,299.04
+new,API/8 clients/complete endpoint,1/7,response per user,ms,296.56
+old,API/8 clients/complete endpoint,1/0,response per user,ms,350.56
+old,API/8 clients/complete endpoint,1/1,response per user,ms,342.19
+old,API/8 clients/complete endpoint,1/2,response per user,ms,345.35
+old,API/8 clients/complete endpoint,1/3,response per user,ms,337.76
+old,API/8 clients/complete endpoint,1/4,response per user,ms,348.78
+old,API/8 clients/complete endpoint,1/5,response per user,ms,333.61
+old,API/8 clients/complete endpoint,1/6,response per user,ms,331.24
+old,API/8 clients/complete endpoint,1/7,response per user,ms,346.73
+old,API/8 clients/complete endpoint,2/0,response per user,ms,318.05
+old,API/8 clients/complete endpoint,2/1,response per user,ms,313.38
+old,API/8 clients/complete endpoint,2/2,response per user,ms,325.31
+old,API/8 clients/complete endpoint,2/3,response per user,ms,326.96
+old,API/8 clients/complete endpoint,2/4,response per user,ms,319.37
+old,API/8 clients/complete endpoint,2/5,response per user,ms,320.45
+old,API/8 clients/complete endpoint,2/6,response per user,ms,321.52
+old,API/8 clients/complete endpoint,2/7,response per user,ms,323.24
+new,API/8 clients/complete endpoint,2/0,response per user,ms,319.14
+new,API/8 clients/complete endpoint,2/1,response per user,ms,328.18
+new,API/8 clients/complete endpoint,2/2,response per user,ms,330.33
+new,API/8 clients/complete endpoint,2/3,response per user,ms,335.94
+new,API/8 clients/complete endpoint,2/4,response per user,ms,337.78
+new,API/8 clients/complete endpoint,2/5,response per user,ms,335.08
+new,API/8 clients/complete endpoint,2/6,response per user,ms,342.48
+new,API/8 clients/complete endpoint,2/7,response per user,ms,331.8
+new,API/8 clients/complete endpoint,3/0,response per user,ms,384.93
+new,API/8 clients/complete endpoint,3/1,response per user,ms,391.61
+new,API/8 clients/complete endpoint,3/2,response per user,ms,400.78
+new,API/8 clients/complete endpoint,3/3,response per user,ms,404.23
+new,API/8 clients/complete endpoint,3/4,response per user,ms,401.37
+new,API/8 clients/complete endpoint,3/5,response per user,ms,400.94
+new,API/8 clients/complete endpoint,3/6,response per user,ms,417.49
+new,API/8 clients/complete endpoint,3/7,response per user,ms,414.42
+old,API/8 clients/complete endpoint,3/0,response per user,ms,502.17
+old,API/8 clients/complete endpoint,3/1,response per user,ms,501.45
+old,API/8 clients/complete endpoint,3/2,response per user,ms,482.43
+old,API/8 clients/complete endpoint,3/3,response per user,ms,519.06
+old,API/8 clients/complete endpoint,3/4,response per user,ms,513.58
+old,API/8 clients/complete endpoint,3/5,response per user,ms,526.24
+old,API/8 clients/complete endpoint,3/6,response per user,ms,510.13
+old,API/8 clients/complete endpoint,3/7,response per user,ms,520.71
+old,API/8 clients/complete endpoint,4/0,response per user,ms,404.03
+old,API/8 clients/complete endpoint,4/1,response per user,ms,418.92
+old,API/8 clients/complete endpoint,4/2,response per user,ms,411.38
+old,API/8 clients/complete endpoint,4/3,response per user,ms,408.71
+old,API/8 clients/complete endpoint,4/4,response per user,ms,424.84
+old,API/8 clients/complete endpoint,4/5,response per user,ms,405.49
+old,API/8 clients/complete endpoint,4/6,response per user,ms,423.07
+old,API/8 clients/complete endpoint,4/7,response per user,ms,424.94
+new,API/8 clients/complete endpoint,4/0,response per user,ms,448.43
+new,API/8 clients/complete endpoint,4/1,response per user,ms,459.38
+new,API/8 clients/complete endpoint,4/2,response per user,ms,453.81
+new,API/8 clients/complete endpoint,4/3,response per user,ms,451.14
+new,API/8 clients/complete endpoint,4/4,response per user,ms,472.68
+new,API/8 clients/complete endpoint,4/5,response per user,ms,454.88
+new,API/8 clients/complete endpoint,4/6,response per user,ms,463.9
+new,API/8 clients/complete endpoint,4/7,response per user,ms,471.65
+new,API/8 clients/complete endpoint,5/0,response per user,ms,458.22
+new,API/8 clients/complete endpoint,5/1,response per user,ms,420.67
+new,API/8 clients/complete endpoint,5/2,response per user,ms,399.23
+new,API/8 clients/complete endpoint,5/3,response per user,ms,491.03
+new,API/8 clients/complete endpoint,5/4,response per user,ms,419.42
+new,API/8 clients/complete endpoint,5/5,response per user,ms,420.36
+new,API/8 clients/complete endpoint,5/6,response per user,ms,492.88
+new,API/8 clients/complete endpoint,5/7,response per user,ms,490.3
+old,API/8 clients/complete endpoint,5/0,response per user,ms,778.09
+old,API/8 clients/complete endpoint,5/1,response per user,ms,767.01
+old,API/8 clients/complete endpoint,5/2,response per user,ms,751.68
+old,API/8 clients/complete endpoint,5/3,response per user,ms,756.97
+old,API/8 clients/complete endpoint,5/4,response per user,ms,747.49
+old,API/8 clients/complete endpoint,5/5,response per user,ms,767.75
+old,API/8 clients/complete endpoint,5/6,response per user,ms,757.13
+old,API/8 clients/complete endpoint,5/7,response per user,ms,769.5
+old,API/8 clients/complete endpoint,6/0,response per user,ms,398.02
+old,API/8 clients/complete endpoint,6/1,response per user,ms,415.55
+old,API/8 clients/complete endpoint,6/2,response per user,ms,419.48
+old,API/8 clients/complete endpoint,6/3,response per user,ms,419.05
+old,API/8 clients/complete endpoint,6/4,response per user,ms,409.18
+old,API/8 clients/complete endpoint,6/5,response per user,ms,407.03
+old,API/8 clients/complete endpoint,6/6,response per user,ms,418.97
+old,API/8 clients/complete endpoint,6/7,response per user,ms,417.41
+new,API/8 clients/complete endpoint,6/0,response per user,ms,380.42
+new,API/8 clients/complete endpoint,6/1,response per user,ms,405.28
+new,API/8 clients/complete endpoint,6/2,response per user,ms,399.32
+new,API/8 clients/complete endpoint,6/3,response per user,ms,378.47
+new,API/8 clients/complete endpoint,6/4,response per user,ms,401.52
+new,API/8 clients/complete endpoint,6/5,response per user,ms,398.13
+new,API/8 clients/complete endpoint,6/6,response per user,ms,408.99
+new,API/8 clients/complete endpoint,6/7,response per user,ms,396.69
+new,API/8 clients/complete endpoint,7/0,response per user,ms,374.87
+new,API/8 clients/complete endpoint,7/1,response per user,ms,363.53
+new,API/8 clients/complete endpoint,7/2,response per user,ms,389.55
+new,API/8 clients/complete endpoint,7/3,response per user,ms,375.89
+new,API/8 clients/complete endpoint,7/4,response per user,ms,378.02
+new,API/8 clients/complete endpoint,7/5,response per user,ms,379.75
+new,API/8 clients/complete endpoint,7/6,response per user,ms,384.77
+new,API/8 clients/complete endpoint,7/7,response per user,ms,382.35
+old,API/8 clients/complete endpoint,7/0,response per user,ms,553.61
+old,API/8 clients/complete endpoint,7/1,response per user,ms,535.98
+old,API/8 clients/complete endpoint,7/2,response per user,ms,523.67
+old,API/8 clients/complete endpoint,7/3,response per user,ms,552.49
+old,API/8 clients/complete endpoint,7/4,response per user,ms,543.65
+old,API/8 clients/complete endpoint,7/5,response per user,ms,555.18
+old,API/8 clients/complete endpoint,7/6,response per user,ms,548.3
+old,API/8 clients/complete endpoint,7/7,response per user,ms,524.82
+old,API/8 clients/complete endpoint,8/0,response per user,ms,455.58
+old,API/8 clients/complete endpoint,8/1,response per user,ms,473.15
+old,API/8 clients/complete endpoint,8/2,response per user,ms,465.2
+old,API/8 clients/complete endpoint,8/3,response per user,ms,475.4
+old,API/8 clients/complete endpoint,8/4,response per user,ms,477.84
+old,API/8 clients/complete endpoint,8/5,response per user,ms,459.74
+old,API/8 clients/complete endpoint,8/6,response per user,ms,472.54
+old,API/8 clients/complete endpoint,8/7,response per user,ms,477.81
+new,API/8 clients/complete endpoint,8/0,response per user,ms,355.95
+new,API/8 clients/complete endpoint,8/1,response per user,ms,382.62
+new,API/8 clients/complete endpoint,8/2,response per user,ms,387.02
+new,API/8 clients/complete endpoint,8/3,response per user,ms,387.52
+new,API/8 clients/complete endpoint,8/4,response per user,ms,385.74
+new,API/8 clients/complete endpoint,8/5,response per user,ms,386.95
+new,API/8 clients/complete endpoint,8/6,response per user,ms,376.5
+new,API/8 clients/complete endpoint,8/7,response per user,ms,384.33
+new,API/8 clients/complete endpoint,9/0,response per user,ms,309.47
+new,API/8 clients/complete endpoint,9/1,response per user,ms,338.5
+new,API/8 clients/complete endpoint,9/2,response per user,ms,339.83
+new,API/8 clients/complete endpoint,9/3,response per user,ms,321.22
+new,API/8 clients/complete endpoint,9/4,response per user,ms,319.16
+new,API/8 clients/complete endpoint,9/5,response per user,ms,333.21
+new,API/8 clients/complete endpoint,9/6,response per user,ms,328.74
+new,API/8 clients/complete endpoint,9/7,response per user,ms,335.19
+old,API/8 clients/complete endpoint,9/0,response per user,ms,489.82
+old,API/8 clients/complete endpoint,9/1,response per user,ms,522.71
+old,API/8 clients/complete endpoint,9/2,response per user,ms,550.04
+old,API/8 clients/complete endpoint,9/3,response per user,ms,543.54
+old,API/8 clients/complete endpoint,9/4,response per user,ms,493.16
+old,API/8 clients/complete endpoint,9/5,response per user,ms,549.84
+old,API/8 clients/complete endpoint,9/6,response per user,ms,548.62
+old,API/8 clients/complete endpoint,9/7,response per user,ms,548.13
+old,API/8 clients/complete endpoint,10/0,response per user,ms,438.22
+old,API/8 clients/complete endpoint,10/1,response per user,ms,424.97
+old,API/8 clients/complete endpoint,10/2,response per user,ms,447.09
+old,API/8 clients/complete endpoint,10/3,response per user,ms,465.53
+old,API/8 clients/complete endpoint,10/4,response per user,ms,450.47
+old,API/8 clients/complete endpoint,10/5,response per user,ms,437.02
+old,API/8 clients/complete endpoint,10/6,response per user,ms,462.69
+old,API/8 clients/complete endpoint,10/7,response per user,ms,457.22
+new,API/8 clients/complete endpoint,10/0,response per user,ms,423.86
+new,API/8 clients/complete endpoint,10/1,response per user,ms,426.1
+new,API/8 clients/complete endpoint,10/2,response per user,ms,408.31
+new,API/8 clients/complete endpoint,10/3,response per user,ms,424.8
+new,API/8 clients/complete endpoint,10/4,response per user,ms,423.2
+new,API/8 clients/complete endpoint,10/5,response per user,ms,393.24
+new,API/8 clients/complete endpoint,10/6,response per user,ms,404.15
+new,API/8 clients/complete endpoint,10/7,response per user,ms,415.97
+new,API/8 clients/complete endpoint,11/0,response per user,ms,338.04
+new,API/8 clients/complete endpoint,11/1,response per user,ms,324.62
+new,API/8 clients/complete endpoint,11/2,response per user,ms,313.17
+new,API/8 clients/complete endpoint,11/3,response per user,ms,328.86
+new,API/8 clients/complete endpoint,11/4,response per user,ms,321.71
+new,API/8 clients/complete endpoint,11/5,response per user,ms,330.25
+new,API/8 clients/complete endpoint,11/6,response per user,ms,332.05
+new,API/8 clients/complete endpoint,11/7,response per user,ms,334.93
+old,API/8 clients/complete endpoint,11/0,response per user,ms,381.92
+old,API/8 clients/complete endpoint,11/1,response per user,ms,378.02
+old,API/8 clients/complete endpoint,11/2,response per user,ms,375.96
+old,API/8 clients/complete endpoint,11/3,response per user,ms,379.98
+old,API/8 clients/complete endpoint,11/4,response per user,ms,387.53
+old,API/8 clients/complete endpoint,11/5,response per user,ms,373.53
+old,API/8 clients/complete endpoint,11/6,response per user,ms,383.92
+old,API/8 clients/complete endpoint,11/7,response per user,ms,385.46
+old,API/8 clients/complete endpoint,12/0,response per user,ms,412.54
+old,API/8 clients/complete endpoint,12/1,response per user,ms,409.86
+old,API/8 clients/complete endpoint,12/2,response per user,ms,418.81
+old,API/8 clients/complete endpoint,12/3,response per user,ms,423.87
+old,API/8 clients/complete endpoint,12/4,response per user,ms,426.03
+old,API/8 clients/complete endpoint,12/5,response per user,ms,421.03
+old,API/8 clients/complete endpoint,12/6,response per user,ms,420.07
+old,API/8 clients/complete endpoint,12/7,response per user,ms,427.08
+new,API/8 clients/complete endpoint,12/0,response per user,ms,469.54
+new,API/8 clients/complete endpoint,12/1,response per user,ms,483.3
+new,API/8 clients/complete endpoint,12/2,response per user,ms,474.65
+new,API/8 clients/complete endpoint,12/3,response per user,ms,494.05
+new,API/8 clients/complete endpoint,12/4,response per user,ms,493.19
+new,API/8 clients/complete endpoint,12/5,response per user,ms,494.87
+new,API/8 clients/complete endpoint,12/6,response per user,ms,487.75
+new,API/8 clients/complete endpoint,12/7,response per user,ms,490.5
+new,API/8 clients/complete endpoint,13/0,response per user,ms,361.39
+new,API/8 clients/complete endpoint,13/1,response per user,ms,353.67
+new,API/8 clients/complete endpoint,13/2,response per user,ms,375.46
+new,API/8 clients/complete endpoint,13/3,response per user,ms,369.85
+new,API/8 clients/complete endpoint,13/4,response per user,ms,367.85
+new,API/8 clients/complete endpoint,13/5,response per user,ms,378.59
+new,API/8 clients/complete endpoint,13/6,response per user,ms,372.25
+new,API/8 clients/complete endpoint,13/7,response per user,ms,365.46
+old,API/8 clients/complete endpoint,13/0,response per user,ms,449.17
+old,API/8 clients/complete endpoint,13/1,response per user,ms,461.4
+old,API/8 clients/complete endpoint,13/2,response per user,ms,449.63
+old,API/8 clients/complete endpoint,13/3,response per user,ms,455.28
+old,API/8 clients/complete endpoint,13/4,response per user,ms,455.67
+old,API/8 clients/complete endpoint,13/5,response per user,ms,467.1
+old,API/8 clients/complete endpoint,13/6,response per user,ms,457.27
+old,API/8 clients/complete endpoint,13/7,response per user,ms,458.62
+old,API/8 clients/complete endpoint,14/0,response per user,ms,356.53
+old,API/8 clients/complete endpoint,14/1,response per user,ms,353.04
+old,API/8 clients/complete endpoint,14/2,response per user,ms,369.5
+old,API/8 clients/complete endpoint,14/3,response per user,ms,365.83
+old,API/8 clients/complete endpoint,14/4,response per user,ms,374.44
+old,API/8 clients/complete endpoint,14/5,response per user,ms,366.89
+old,API/8 clients/complete endpoint,14/6,response per user,ms,362.61
+old,API/8 clients/complete endpoint,14/7,response per user,ms,369.92
+new,API/8 clients/complete endpoint,14/0,response per user,ms,338.08
+new,API/8 clients/complete endpoint,14/1,response per user,ms,312.15
+new,API/8 clients/complete endpoint,14/2,response per user,ms,332.44
+new,API/8 clients/complete endpoint,14/3,response per user,ms,335.67
+new,API/8 clients/complete endpoint,14/4,response per user,ms,328.06
+new,API/8 clients/complete endpoint,14/5,response per user,ms,337.99
+new,API/8 clients/complete endpoint,14/6,response per user,ms,338.39
+new,API/8 clients/complete endpoint,14/7,response per user,ms,336.53
+new,API/8 clients/complete endpoint,15/0,response per user,ms,1212.38
+new,API/8 clients/complete endpoint,15/1,response per user,ms,1217.2
+new,API/8 clients/complete endpoint,15/2,response per user,ms,1235.77
+new,API/8 clients/complete endpoint,15/3,response per user,ms,1207.28
+new,API/8 clients/complete endpoint,15/4,response per user,ms,1225.72
+new,API/8 clients/complete endpoint,15/5,response per user,ms,1229.19
+new,API/8 clients/complete endpoint,15/6,response per user,ms,1231.08
+new,API/8 clients/complete endpoint,15/7,response per user,ms,1223.64
+old,API/8 clients/complete endpoint,15/0,response per user,ms,564.93
+old,API/8 clients/complete endpoint,15/1,response per user,ms,583.32
+old,API/8 clients/complete endpoint,15/2,response per user,ms,561.29
+old,API/8 clients/complete endpoint,15/3,response per user,ms,593.33
+old,API/8 clients/complete endpoint,15/4,response per user,ms,581.48
+old,API/8 clients/complete endpoint,15/5,response per user,ms,574.76
+old,API/8 clients/complete endpoint,15/6,response per user,ms,584.59
+old,API/8 clients/complete endpoint,15/7,response per user,ms,586.52
+prior,onboarding/art-mobile,1,heading visible,ms,780
+prior,onboarding/art-mobile,1,art visible,ms,2192
+prior,onboarding/art-desktop,1,heading visible,ms,162
+prior,onboarding/art-desktop,1,art visible,ms,405
+prior,onboarding/art-mobile,2,heading visible,ms,701
+prior,onboarding/art-mobile,2,art visible,ms,1925
+prior,onboarding/art-desktop,2,heading visible,ms,278
+prior,onboarding/art-desktop,2,art visible,ms,375
+prior,onboarding/art-mobile,3,heading visible,ms,741
+prior,onboarding/art-mobile,3,art visible,ms,1935
+prior,onboarding/art-desktop,3,heading visible,ms,243
+prior,onboarding/art-desktop,3,art visible,ms,340
+post,onboarding/art-mobile,1,heading visible,ms,740
+post,onboarding/art-mobile,1,art visible,ms,2110
+post,onboarding/art-desktop,1,heading visible,ms,218
+post,onboarding/art-desktop,1,art visible,ms,308
+post,onboarding/art-mobile,2,heading visible,ms,748
+post,onboarding/art-mobile,2,art visible,ms,2341
+post,onboarding/art-desktop,2,heading visible,ms,232
+post,onboarding/art-desktop,2,art visible,ms,316
+post,onboarding/art-mobile,3,heading visible,ms,706
+post,onboarding/art-mobile,3,art visible,ms,2001
+post,onboarding/art-desktop,3,heading visible,ms,222
+post,onboarding/art-desktop,3,art visible,ms,431

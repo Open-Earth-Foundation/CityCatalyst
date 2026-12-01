@@ -18,7 +18,9 @@ import { formatEmissions } from "@/util/helpers";
 import { Box, Icon, Tabs, Text, VStack } from "@chakra-ui/react";
 import MissingInventory from "@/components/missing-inventory";
 import InventoryCalculationTab from "./InventoryCalculationTab";
-import InventoryReportTab from "@/components/GHGI/inventory-result";
+import InventoryReportTab, {
+  warmInventoryReportViews,
+} from "@/components/GHGI/inventory-result";
 import NotAvailable from "@/components/NotAvailable";
 import { Hero } from "./Hero";
 import { AddCollaboratorButton } from "./AddCollaboratorButton";
@@ -34,6 +36,9 @@ import { UserRole } from "@/util/types";
 import { logger } from "@/services/logger";
 import { useInventoryOrganization } from "@/hooks/use-inventory-organization";
 import InventoryVersions from "@/components/GHGI/inventory-versions/InventoryVersions";
+import { SECTORS } from "@/util/constants";
+
+const INVENTORY_RESULTS_TAB = "tab-emission-inventory-results-title";
 
 function isFetchBaseQueryError(error: unknown): error is FetchBaseQueryError {
   return typeof error === "object" && error != null && "status" in error;
@@ -48,7 +53,7 @@ export default function HomePage({
   isPublic: boolean;
   inventoryId?: string;
 }) {
-  const { t } = useTranslation(lng, "dashboard");
+  const { t, i18n } = useTranslation(lng, "dashboard");
   const cookieLanguage = Cookies.get("i18next");
   const router = useRouter();
   // Check if user is authenticated otherwise route to login page
@@ -220,6 +225,43 @@ export default function HomePage({
   const [selectedTab, setSelectedTab] = useState<string>(
     "tab-emission-inventory-calculation-title",
   );
+  const prefetchResults = api.usePrefetch("getResults");
+  const prefetchSector = api.usePrefetch("getSectorBreakdown");
+  const reportInventoryId =
+    !isPublic &&
+    !isInventoryOrgDataLoading &&
+    inventory?.inventoryId === inventoryIdFromParam
+      ? inventoryIdFromParam
+      : undefined;
+
+  useEffect(() => {
+    if (!reportInventoryId) return;
+
+    const warmReport = () => {
+      warmInventoryReportViews();
+      void i18n.loadNamespaces("data").catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const callback = window.requestIdleCallback(warmReport);
+      return () => window.cancelIdleCallback(callback);
+    }
+
+    const timer = window.setTimeout(warmReport, 300);
+    return () => window.clearTimeout(timer);
+  }, [i18n, reportInventoryId]);
+
+  const changeTab = (value: string) => {
+    if (value === INVENTORY_RESULTS_TAB && reportInventoryId) {
+      prefetchResults(reportInventoryId);
+      prefetchSector({
+        inventoryId: reportInventoryId,
+        sector: SECTORS[0].name,
+        view: "summary",
+      });
+      warmInventoryReportViews();
+    }
+    setSelectedTab(value);
+  };
 
   if (isUserInfoLoading) {
     return <ProgressLoader />;
@@ -346,12 +388,12 @@ export default function HomePage({
                     variant="line"
                     lazyMount
                     value={selectedTab}
-                    onValueChange={(details) => setSelectedTab(details.value)}
+                    onValueChange={(details) => changeTab(details.value)}
                   >
                     <Tabs.List flexWrap="wrap">
                       {[
                         "tab-emission-inventory-calculation-title",
-                        "tab-emission-inventory-results-title",
+                        INVENTORY_RESULTS_TAB,
                         "tab-emission-versions-title",
                       ].map((tab, index) => (
                         <Tabs.Trigger key={index} value={tab}>
@@ -384,7 +426,7 @@ export default function HomePage({
                         />
                       </Suspense>
                     </Tabs.Content>
-                    <Tabs.Content value="tab-emission-inventory-results-title">
+                    <Tabs.Content value={INVENTORY_RESULTS_TAB}>
                       <Suspense fallback={<ProgressLoader />}>
                         <InventoryReportTab
                           isPublic={isPublic}

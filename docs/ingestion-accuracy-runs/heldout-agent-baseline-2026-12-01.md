@@ -100,7 +100,7 @@ Six of the 27 attempts failed. Each counts 0.
 From counts only. No row was read.
 
 1. **Failed attempts: 2 cases, 6 attempts.** One refused upload (C-034) and one review hold (C-028), described above. Recall is 75% on the 6 processed fully held-out cases. Adding C-034 (0) gives 64%. Adding the two cases not fully held out (C-028 at 0, C-031 at 28%) gives 53%.
-2. **Totals: 0 cases within tolerance.** 1 of 21 scored attempts had its total within tolerance. No scored attempt had a total 10 times off (10x attempts: 0). So the totals outside tolerance are not explained by a unit-scale error such as tonnes against kilotonnes; what does explain them is not known from the scores. Finding it would mean reading the held-out rows, which this run does not do.
+2. **Totals: 0 cases within tolerance.** 1 of 21 scored attempts had its total within tolerance. No scored attempt had a total 10 times off (10x attempts: 0). So the totals outside tolerance are not explained by an error of 10 times or more on the whole total, such as tonnes read as kilotonnes; what does explain them is not known from the scores. Finding it would mean reading the held-out rows, which this run does not do.
 3. **Recall against precision.** Precision is 92% on the 6 processed fully held-out cases, recall 75%. In their 18 scored attempts, 56 key rows were missing from what was stored and 18 stored values matched no key row. No distractor value (a number in the PDF that is not part of the inventory) was stored in any scored attempt. So the gap is mostly key rows missing from what was stored, not wrong values among what was stored. A missing key row can be one the pipeline never returned or one it returned that approve then dropped (item 4).
 4. **Rows approve dropped, by issue code: 137 over the 21 scored attempts.** These are rows the pipeline returned that approve did not store. A dropped row is not always a key row: whether it would have matched the key is not known from the scores.
 
@@ -135,7 +135,7 @@ Pointers for setting the target (each tied to a number above; none is a recommen
 - On the 6 fully held-out cases the pipeline could process, recall is 75% (not to be compared with 86%, since it leaves out a failed case). Two of them are close to or above 90% (C-027 91%, C-030 88%); four are between 57% and 73%. Within the processed cases, the gap to 80-90% sits in those four.
 - Precision is 92% on the same 6 cases. Over all 9 it is 85%, the mean over the 7 cases that have scored attempts. A recall target is mostly a target on key rows missing from what was stored (56 missing against 18 unmatched stored values over 18 attempts).
 - Approve dropped 137 returned rows over the 21 scored attempts, 86 of them without a GPC reference. Whether those rows would match key rows is not known from the scores.
-- Totals are much further from an 80-90% level than recall: 0 of 6 cases and 1 of 18 scored attempts within tolerance on the processed fully held-out cases. None was 10 times off (10x attempts: 0), so a unit-scale error does not explain them; the cause is not known from the scores.
+- Totals are much further from an 80-90% level than recall: 0 of 6 cases and 1 of 18 scored attempts within tolerance on the processed fully held-out cases. None was 10 times off (10x attempts: 0), so an error of 10 times or more on the whole total does not explain them; the cause is not known from the scores.
 
 ## Versions
 

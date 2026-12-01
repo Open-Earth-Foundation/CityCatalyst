@@ -6,7 +6,7 @@ Every attempt is a paid OpenAI job. The runner never submits a job twice: see [L
 
 ## Files
 
-- `inputs.ts`: the per-case user prompt: the pipeline's `benchmarks/prompts/ghgi.md` plus a `case_context` line with city, year and a neutral guidance text (no answer-key information), the same as Mirco's catalogue.
+- `inputs.ts`: the per-case user prompt: the pipeline's `benchmarks/prompts/ghgi.md` plus a `case_context` line with city, year and a neutral guidance text (no answer-key information). For the cases in Mirco's catalogue the prompt is byte-identical to his (parity test in `tests/ghgi-agentic-extraction/inputs.jest.ts`, run with `MIRCO_DIR` set); C-033 to C-036 are not in his catalogue and use the same construction.
 - `run.ts`: the runner: case selection, inputs, ledger, client runs and the rows folder.
 - `summary.ts`: per-case and overall scores of a scored held-out run, with no key or row content (see below).
 

@@ -52,15 +52,15 @@ For a vote or union, the validation drop rate uses the candidates from the compl
 
 `app/reports/crva-eval/<city>/<timestamp>/` (under `app/` whatever the working directory):
 
-| File                        | Content                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `run-<n>.json`, `runs.md`   | Adapter output and run statistics, including the part page ranges and dropped values per reason               |
-| `score-run-<n>/scored.csv`  | Columns to paste into the Sheet                                                                               |
-| `score-run-<n>/scored.json` | The same rows with the judge's reasons, partial reason, error cause and the gold side                         |
-| `score-run-<n>/score-input.sha256` | Identifies the run bundle and extraction job counts used to produce the score |
-| `score-run-<n>/judge.jsonl` | One line per judge attempt with input SHA-256, model, field, and judgments or error. Older logs may contain raw requests and responses. |
-| `score-run-<n>/review.csv`  | Uncertain rows plus a seeded sample of confident verdicts, gold and model side by side, for a person to check |
-| `score-run-<n>/report.md`   | Share correct, coverage, precision, verdict counts, status matrix, examples, traps, thresholds, run details   |
+| File                               | Content                                                                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `run-<n>.json`, `runs.md`          | Adapter output and run statistics, including the part page ranges and dropped values per reason                                         |
+| `score-run-<n>/scored.csv`         | Columns to paste into the Sheet                                                                                                         |
+| `score-run-<n>/scored.json`        | The same rows with the judge's reasons, partial reason, error cause and the gold side                                                   |
+| `score-run-<n>/score-input.sha256` | Identifies the run bundle and extraction job counts used to produce the score                                                           |
+| `score-run-<n>/judge.jsonl`        | One line per judge attempt with input SHA-256, model, field, and judgments or error. Older logs may contain raw requests and responses. |
+| `score-run-<n>/review.csv`         | Uncertain rows plus a seeded sample of confident verdicts, gold and model side by side, for a person to check                           |
+| `score-run-<n>/report.md`          | Share correct, coverage, precision, verdict counts, status matrix, examples, traps, thresholds, run details                             |
 
 Verdict, partial reason and error cause definitions are provisional (from the xlsx, the ticket and the first Buenos Aires run) until the answer key doc is available; they live in `judge.ts`. Besides its own field, the judge sees the other fields' gold rows (at most 40 per field, values cut to 120 characters), so it can name the row a misattributed value belongs in. A `judge.jsonl` written before partial reasons and causes existed scores with both empty, so rerun with `--rejudge` to fill them. The 80% threshold is evaluated on the v0 fields; `report.md` shows the overall share beside it.
 
@@ -80,6 +80,16 @@ A Partial carries one partial reason: `trimmed_wording` (same item and meaning i
 
 1. `npx tsx scripts/crva-eval/score-run.ts --gold <xlsx> --run <run-1.json> --city <slug> --out score-run-1-b` (`--out` is a plain directory name next to the run file; default `score-run-<n>`; paths are rejected).
 2. `npx tsx scripts/crva-eval/judge-stability.ts --a <run dir>/score-run-1 --b <run dir>/score-run-1-b` writes `judge-stability.md` into the run directory: both sides' headline numbers (share correct, coverage and precision, each under the accepted rule first and in full detail beside it), gold rows keyed by sheet row with the same verdict and model status, model values keyed by field, value and evidence with the same verdict (values present on one side only are listed), a per-field table for v0 fields, up to 50 changed rows, and the judge models read from each `judge.jsonl`.
+
+## Leaving rows out of a scored run
+
+A prompt that uses gold rows as worked examples cannot be scored on those rows. `exclude-rows.ts` removes named gold rows, their duplicate rows and the extra values the judge says belong in them (`belongs in <field>/<item key>`) from a `scored.json`, without judging again. Run the baseline and the new run through it with the same keys, then compare. From `app/`:
+
+```
+npx tsx scripts/crva-eval/exclude-rows.ts --scored <score-run-n/scored.json> --keys <keys.json> --out <directory>
+```
+
+`keys.json` is an array of `"<gold field id>/<item key>"` strings, with the item key exactly as in the gold (`-` for a single-value field). The adapter id `A2.4a` is the gold id `A2.4`. A key that is not a gold row in the file stops the run with `Unknown gold row`. The output directory gets `scored.json` (the rows kept), `excluded.json` and `report.md` (a summary of the v0 fields: share correct, coverage, precision and a per-field table; it is not the full report of `score-run.ts`).
 
 ## Judge calibration
 

@@ -17,11 +17,13 @@ import { createHash } from "node:crypto";
 import {
   closeSync,
   existsSync,
+  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -443,11 +445,20 @@ export function recoverJobIds(
   return recovered;
 }
 
-/** What a start does with `jobs.lock`: a live runner keeps it; a dead one's is taken over. */
+/** An unreadable lock younger than this may be one being written: refuse it. */
+const LOCK_GRACE_MS = 10_000;
+
+/**
+ * What a start does with `jobs.lock`: a live runner keeps it; a dead one's is
+ * taken over. `pid` is null when the lock cannot be parsed: a young one may be
+ * in the middle of being written, an old one was left by a crash.
+ */
 export function lockAction(
-  held: { pid: number; alive: boolean } | null,
+  held: { pid: number | null; alive: boolean; ageMs: number } | null,
 ): "acquire" | "take over" | "refuse" {
   if (!held) return "acquire";
+  if (held.pid === null)
+    return held.ageMs < LOCK_GRACE_MS ? "refuse" : "take over";
   return held.alive ? "refuse" : "take over";
 }
 
@@ -478,7 +489,13 @@ function runClient(input: {
   let found = false;
   const watchLog = () => {
     if (found) return;
-    const jobId = parseJobId(readFileSync(input.logPath, "utf8"));
+    let text: string;
+    try {
+      text = readFileSync(input.logPath, "utf8");
+    } catch {
+      return; // a read error skips this tick; the next one, or the exit, reads again
+    }
+    const jobId = parseJobId(text);
     if (jobId) {
       found = true;
       input.onJobId(jobId);
@@ -749,35 +766,9 @@ async function main(): Promise<number> {
 
   // Two runners on one ledger could submit the same pending attempt twice.
   const lock = path.join(args.out, "jobs.lock");
-  let held: { pid: number; startedAt?: string } | null = null;
-  if (existsSync(lock)) {
-    try {
-      held = JSON.parse(readFileSync(lock, "utf8"));
-    } catch {
-      held = { pid: NaN }; // unreadable: written by a run that died mid-write
-    }
-  }
-  const action = lockAction(
-    held && { pid: held.pid, alive: isAlive(held.pid) },
-  );
-  if (action === "refuse") {
-    console.error(
-      `${lock}: another run (PID ${held?.pid}, started ${held?.startedAt}) is using this --out.`,
-    );
-    return 2;
-  }
-  if (action === "take over")
-    console.error(
-      `Taking over ${lock}: its run (PID ${held?.pid}) is not running.`,
-    );
-  try {
-    writeFileSync(
-      lock,
-      JSON.stringify({ pid: process.pid, startedAt: now() }),
-      action === "acquire" ? { flag: "wx" } : {},
-    );
-  } catch {
-    console.error(`${lock}: another run took the lock just now.`);
+  const refused = takeLock(lock);
+  if (refused) {
+    console.error(refused);
     return 2;
   }
   // Ctrl+C: the detached clients keep polling their jobs; the ledger is saved
@@ -794,6 +785,86 @@ async function main(): Promise<number> {
   } finally {
     rmSync(lock, { force: true });
   }
+}
+
+/** Lock text, or null when absent. */
+function readLock(lock: string): { text: string; ageMs: number } | null {
+  try {
+    return {
+      text: readFileSync(lock, "utf8"),
+      ageMs: Date.now() - statSync(lock).mtimeMs,
+    };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+/**
+ * Takes `jobs.lock`; returns why not, or null when taken. Creation is
+ * create-only-if-absent with the content already in place (a hard link of a
+ * written temp file), so no reader sees an empty lock. A stale lock is first
+ * renamed away: of several starts only one rename gets that lock, and a start
+ * that renamed a lock other than the one it judged stale puts it back.
+ */
+export function takeLock(lock: string): string | null {
+  const snapshot = readLock(lock);
+  let held: { pid: number | null; startedAt?: string } | null = null;
+  if (snapshot) {
+    try {
+      const parsed = JSON.parse(snapshot.text) as {
+        pid?: unknown;
+        startedAt?: string;
+      };
+      held = {
+        pid: typeof parsed.pid === "number" ? parsed.pid : null,
+        startedAt: parsed.startedAt,
+      };
+    } catch {
+      held = { pid: null };
+    }
+  }
+  const action = lockAction(
+    held &&
+      snapshot && {
+        pid: held.pid,
+        alive: held.pid !== null && isAlive(held.pid),
+        ageMs: snapshot.ageMs,
+      },
+  );
+  const busy = `${lock}: held by PID ${held?.pid ?? "unknown"} (started ${held?.startedAt ?? "unknown"}). If no runner with that PID is active, delete jobs.lock and start again.`;
+  if (action === "refuse") return busy;
+  if (action === "take over" && snapshot) {
+    const stale = `${lock}.stale-${process.pid}-${Date.now()}`;
+    try {
+      renameSync(lock, stale);
+    } catch {
+      return busy; // another start took it over first
+    }
+    if (readFileSync(stale, "utf8") !== snapshot.text) {
+      // Renamed a newer lock than the stale one: put it back.
+      try {
+        linkSync(stale, lock);
+        rmSync(stale);
+      } catch {
+        // left as the .stale file for the operator
+      }
+      return busy;
+    }
+    console.error(
+      `Took over ${lock}: its run (PID ${held?.pid ?? "unknown"}) is not running; kept as ${path.basename(stale)}.`,
+    );
+  }
+  const tmp = `${lock}.tmp-${process.pid}`;
+  writeFileSync(tmp, JSON.stringify({ pid: process.pid, startedAt: now() }));
+  try {
+    linkSync(tmp, lock);
+  } catch {
+    return `${lock}: another run took the lock just now.`;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+  return null;
 }
 
 async function runLedger(input: {

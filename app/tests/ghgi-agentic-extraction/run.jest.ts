@@ -1,6 +1,14 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readRowsDir } from "@/backend/ingestion-benchmark/pipelines/rows-dir";
@@ -24,6 +32,7 @@ import {
   selectCases,
   settleAttempt,
   startLedger,
+  takeLock,
   writeManifest,
   type LedgerEntry,
 } from "../../scripts/ghgi-agentic-extraction/run";
@@ -527,10 +536,26 @@ describe("schedule", () => {
 });
 
 describe("lockAction", () => {
-  it("acquires a free lock, takes over a dead run's lock, refuses a live one", () => {
+  it("acquires a free lock", () => {
     expect(lockAction(null)).toBe("acquire");
-    expect(lockAction({ pid: 4242, alive: false })).toBe("take over");
-    expect(lockAction({ pid: 4242, alive: true })).toBe("refuse");
+  });
+
+  it("refuses a live runner's lock and takes over a dead one's", () => {
+    expect(lockAction({ pid: 4242, alive: true, ageMs: 60_000 })).toBe(
+      "refuse",
+    );
+    expect(lockAction({ pid: 4242, alive: false, ageMs: 60_000 })).toBe(
+      "take over",
+    );
+  });
+
+  it("refuses an unparseable lock while it may still be being written", () => {
+    expect(lockAction({ pid: null, alive: false, ageMs: 2_000 })).toBe(
+      "refuse",
+    );
+    expect(lockAction({ pid: null, alive: false, ageMs: 60_000 })).toBe(
+      "take over",
+    );
   });
 });
 
@@ -551,5 +576,48 @@ describe("recoverJobIds", () => {
     expect(ledger[0]).toMatchObject({ status: "running", jobId: "job-77" });
     expect(nextAction(ledger[0])).toBe("resume");
     expect(nextAction(ledger[1])).toBe("stop");
+  });
+});
+
+describe("takeLock", () => {
+  const DEAD_PID = 4_194_303; // above any PID in use
+
+  it("creates the lock with this process's PID", () => {
+    const lock = path.join(tmp(), "jobs.lock");
+    expect(takeLock(lock)).toBeNull();
+    expect(JSON.parse(readFileSync(lock, "utf8")).pid).toBe(process.pid);
+  });
+
+  it("refuses a live runner's lock and says how to clear a stale one", () => {
+    const lock = path.join(tmp(), "jobs.lock");
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, startedAt: "t0" }));
+    const refused = takeLock(lock);
+    expect(refused).toContain(`PID ${process.pid} (started t0)`);
+    expect(refused).toContain("delete jobs.lock and start again");
+  });
+
+  it("takes over a dead runner's lock by renaming it away", () => {
+    const dir = tmp();
+    const lock = path.join(dir, "jobs.lock");
+    writeFileSync(lock, JSON.stringify({ pid: DEAD_PID, startedAt: "t0" }));
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(takeLock(lock)).toBeNull();
+    spy.mockRestore();
+    expect(JSON.parse(readFileSync(lock, "utf8")).pid).toBe(process.pid);
+    expect(readdirSync(dir).filter((f) => f.includes(".stale-"))).toHaveLength(
+      1,
+    );
+  });
+
+  it("refuses a young empty lock and takes over an old one", () => {
+    const lock = path.join(tmp(), "jobs.lock");
+    writeFileSync(lock, "");
+    expect(takeLock(lock)).toContain("held by PID unknown");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(lock, old, old);
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(takeLock(lock)).toBeNull();
+    spy.mockRestore();
+    expect(existsSync(lock)).toBe(true);
   });
 });

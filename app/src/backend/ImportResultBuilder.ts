@@ -2,6 +2,7 @@ import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
 import FileParserService from "@/backend/FileParserService";
+import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import type { ImportedInventoryFile } from "@/models/ImportedInventoryFile";
@@ -20,6 +21,8 @@ export interface ImportValidationResults {
   adapterType?: string;
   detectedColumns?: Record<string, number>;
   headerKey?: string;
+  isNICCDIES?: boolean;
+  isCIRIS?: boolean;
 }
 
 export interface BuiltImportResult {
@@ -80,10 +83,13 @@ export async function applyReviewedRows(
       typeof decision.scope === "string"
         ? decision.scope
         : review.scope;
-    const mapping = await ECRFImportService.lookupGPCReference(chosenRef);
+    const mapping =
+      await ECRFImportService.lookupGPCReferenceOrSibling(chosenRef);
     if (!mapping) continue;
     const catalogueScope = await db.models.Scope.findByPk(mapping.scopeId);
-    const expected = scopeFromLabel(catalogueScope?.scopeName) ?? null;
+    const expected = mapping.usedSibling
+      ? (taxonomyScope(chosenRef) ?? null)
+      : (scopeFromLabel(catalogueScope?.scopeName) ?? null);
     // A held excluded row has no scope conflict to correct, so a reclassify
     // takes the target reference's own scope.
     const normalizedScope =
@@ -377,8 +383,18 @@ export async function buildImportResult(
     ...(validationResults.detectedColumns || {}),
   };
 
+  const niccdiesRefOverrides: Record<string, string> = {};
+  if (columnMappings) {
+    for (const [key, value] of Object.entries(columnMappings)) {
+      if (typeof value === "string" && value.trim()) {
+        niccdiesRefOverrides[key] = value.trim();
+      }
+    }
+  }
+
   // Apply mapping overrides: columnName -> key; resolve column name to index
   if (
+    !validationResults.isNICCDIES &&
     columnMappings &&
     Object.keys(columnMappings).length > 0 &&
     parsedData.primarySheet
@@ -393,10 +409,9 @@ export async function buildImportResult(
     }
   }
 
-  const importResult = await ECRFImportService.processECRFFile(
-    parsedData,
-    detectedColumns,
-  );
+  const importResult = validationResults.isNICCDIES
+    ? await NiccdiesImportService.process(parsedData, niccdiesRefOverrides)
+    : await ECRFImportService.processECRFFile(parsedData, detectedColumns);
   const source = createHash("sha256")
     .update(fileBuffer)
     .update(JSON.stringify(detectedColumns))

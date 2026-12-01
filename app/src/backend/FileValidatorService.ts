@@ -4,6 +4,7 @@ import {
   cirisMissingEcrf3,
   isCirisSheetList,
 } from "@/backend/ciris-workbook";
+import { isNiccdiesSheetList } from "@/backend/ingest/niccdies-workbook";
 import FileParserService, {
   type ParsedFileData,
 } from "@/backend/FileParserService";
@@ -46,6 +47,8 @@ export interface ValidationResult {
   cirisWithoutEcrf?: boolean;
   /** True when file is BIOMATEC format (Spanish multi-sector Excel). */
   isBIOMATEC?: boolean;
+  /** True when file is a NICCDIES GHG Local workbook. Path A, not AI. */
+  isNICCDIES?: boolean;
   /** Which format adapter family was detected for this file, if any. */
   adapterType?: AdapterType;
   /** True when the file contains data for multiple cities/organizations. */
@@ -189,6 +192,7 @@ export default class FileValidatorService {
     let isCIRIS = false;
     let cirisWithoutEcrf = false;
     let isBIOMATEC = false;
+    let isNICCDIES = false;
     let adapterType: AdapterType | undefined;
     let isMultiCity: boolean | undefined;
     let headerKey: string | undefined;
@@ -207,23 +211,28 @@ export default class FileValidatorService {
       if (parsedData.fileType === "xlsx") {
         const sourceNames =
           parsedData.sourceSheetNames ?? parsedData.sheets.map((s) => s.name);
-        cirisWithoutEcrf = cirisMissingEcrf3(sourceNames);
+        isNICCDIES =
+          parsedData.isNICCDIES === true ||
+          this.isNICCDIESFormat(parsedData) ||
+          isNiccdiesSheetList(sourceNames);
+        cirisWithoutEcrf = !isNICCDIES && cirisMissingEcrf3(sourceNames);
         isCIRIS =
-          parsedData.isCIRIS === true ||
-          this.isCIRISFormat(parsedData) ||
-          isCirisSheetList(sourceNames);
+          !isNICCDIES &&
+          (parsedData.isCIRIS === true ||
+            this.isCIRISFormat(parsedData) ||
+            isCirisSheetList(sourceNames));
         if (cirisWithoutEcrf) {
           isCIRIS = false;
           errors.push(
             "This CIRIS workbook does not contain an eCRF_3 sheet. Only CIRIS files with eCRF_3 are supported for deterministic import.",
           );
-        } else if (!isCIRIS) {
+        } else if (!isCIRIS && !isNICCDIES) {
           isBIOMATEC = this.isBIOMATECFormat(parsedData);
         }
       }
 
       // Format adapter detection (runs for non-CIRIS, non-BIOMATEC files only)
-      if (!isCIRIS && !cirisWithoutEcrf && !isBIOMATEC) {
+      if (!isCIRIS && !cirisWithoutEcrf && !isBIOMATEC && !isNICCDIES) {
         const adapterDetection = FormatAdapterService.detect(parsedData);
         if (adapterDetection.adapterType) {
           adapterType = adapterDetection.adapterType;
@@ -235,7 +244,7 @@ export default class FileValidatorService {
       }
 
       // Validate structure based on file type (skip eCRF checks when CIRIS has no eCRF_3)
-      if (parsedData.fileType === "xlsx" && !cirisWithoutEcrf) {
+      if (parsedData.fileType === "xlsx" && !cirisWithoutEcrf && !isNICCDIES) {
         const structureValidation = this.validateECRFStructure(parsedData);
         errors.push(...structureValidation.errors);
         warnings.push(...structureValidation.warnings);
@@ -253,7 +262,7 @@ export default class FileValidatorService {
       }
 
       // Detect and map required columns
-      if (parsedData.primarySheet && !cirisWithoutEcrf) {
+      if (parsedData.primarySheet && !cirisWithoutEcrf && !isNICCDIES) {
         const columnMapping = this.detectRequiredColumns(
           parsedData.primarySheet.headers,
         );
@@ -276,6 +285,7 @@ export default class FileValidatorService {
       isCIRIS: isCIRIS || undefined,
       cirisWithoutEcrf: cirisWithoutEcrf || undefined,
       isBIOMATEC: isBIOMATEC || undefined,
+      isNICCDIES: isNICCDIES || undefined,
       adapterType,
       isMultiCity: isMultiCity || undefined,
       headerKey,
@@ -305,6 +315,17 @@ export default class FileValidatorService {
    * Detect CIRIS (CDP) format: XLSX/XLSM with eCRF_3 plus CIRIS helper sheets.
    * After selective parse only eCRF_3 + Report may remain — still treat as CIRIS.
    */
+  public static isNICCDIESFormat(parsedData: ParsedFileData): boolean {
+    if (parsedData.isNICCDIES) return true;
+    if (parsedData.fileType !== "xlsx") return false;
+    const names =
+      parsedData.sourceSheetNames ??
+      parsedData.sheets?.map((s) => s.name) ??
+      [];
+    if (names.length === 0) return false;
+    return isNiccdiesSheetList(names);
+  }
+
   public static isCIRISFormat(parsedData: ParsedFileData): boolean {
     if (parsedData.isCIRIS) return true;
     if (parsedData.fileType !== "xlsx") return false;
@@ -688,8 +709,9 @@ export default class FileValidatorService {
       {
         key: "emissionFactorSource",
         terms: [
+          "emission factor - source",
           "emission factor source",
-          "emission_factor_source",
+          "ef - source",
           "ef source",
           "ef_source",
         ],
@@ -697,10 +719,20 @@ export default class FileValidatorService {
       {
         key: "emissionFactorDescription",
         terms: [
+          "emission factor - description",
           "emission factor description",
-          "emission_factor_description",
+          "ef - description",
           "ef description",
           "ef_description",
+        ],
+      },
+      {
+        key: "emissionFactorYear",
+        terms: [
+          "emission factor - year",
+          "emission factor year",
+          "ef - year",
+          "ef year",
         ],
       },
       // Emission factor value columns (CO2, CH4, N2O, Unit, Total CO2e)
@@ -709,6 +741,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - unit",
           "emission factor unit",
+          "ef - unit",
           "ef unit",
           "ef_unit",
         ],
@@ -718,6 +751,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - co2",
           "emission factor co2",
+          "ef - co2",
           "ef co2",
           "ef_co2",
         ],
@@ -727,6 +761,8 @@ export default class FileValidatorService {
         terms: [
           "emission factor - ch4",
           "emission factor ch4",
+          "ef - ch4",
+          "ef- ch4",
           "ef ch4",
           "ef_ch4",
         ],
@@ -736,6 +772,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - n2o",
           "emission factor n2o",
+          "ef - n2o",
           "ef n2o",
           "ef_n2o",
         ],
@@ -745,6 +782,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - total co2e",
           "emission factor total co2e",
+          "ef - total co2e",
           "ef total co2e",
           "ef_total co2e",
         ],

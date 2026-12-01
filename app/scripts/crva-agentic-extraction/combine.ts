@@ -10,8 +10,9 @@
  * factor; title; or the text itself), word tokens without accents, stopwords
  * and plural "s". Two values match when key overlap (Jaccard) is at least 0.6, or
  * at least 0.4 with whole-value overlap at least 0.5. A1.2a also needs the same
- * year. For C1, the hazards must overlap by at least 0.6 and the affected
- * labels must match after normalization and the explicit label aliases below.
+ * year. For C1, hazard and group or sector must each match on their own: the
+ * hazard at 0.6; the group or sector at 0.6 or when one side's words are all in
+ * the other ("Salud" and "Salud pública").
  * A cluster keeps the value with the longest quote.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -59,17 +60,13 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
+function isSubset(a: Set<string>, b: Set<string>): boolean {
+  for (const t of a) if (!b.has(t)) return false;
+  return true;
+}
+
 type Parts = Record<string, unknown>;
 const str = (x: unknown) => (typeof x === "string" ? x : "");
-
-function affectedLabel(text: string, part: "group" | "sector"): string {
-  const key = [...tokens(text)].sort().join(" ");
-  // The existing benchmark treats these pairs as equivalent. Other added
-  // words can change the population or sector, such as transport vs. public transport.
-  if (part === "group" && key === "nina nino") return "nino";
-  if (part === "sector" && key === "publica salud") return "salud";
-  return key;
-}
 
 /** The normalised identifying text of a value. */
 export function valueKey(value: CrvaDraftValue): string {
@@ -107,16 +104,15 @@ export function sameValue(a: CrvaDraftValue, b: CrvaDraftValue): boolean {
     const left = a.value as Parts;
     const right = b.value as Parts;
     const affected = a.fieldId === "C1.1a" ? "group" : "sector";
-    const leftHazard = tokens(str(left.hazard));
-    const rightHazard = tokens(str(right.hazard));
-    const label = affectedLabel(str(left[affected]), affected);
-    return (
-      leftHazard.size > 0 &&
-      rightHazard.size > 0 &&
-      jaccard(leftHazard, rightHazard) >= KEY_MATCH &&
-      label !== "" &&
-      label === affectedLabel(str(right[affected]), affected)
-    );
+    return ["hazard", affected].every((part) => {
+      const x = tokens(str(left[part]));
+      const y = tokens(str(right[part]));
+      if (x.size === 0 || y.size === 0) return false;
+      if (jaccard(x, y) >= KEY_MATCH) return true;
+      // A qualifier on a hazard can name another hazard; on a group or sector
+      // ("Salud" vs "Salud pública") it is the same item.
+      return part === affected && (isSubset(x, y) || isSubset(y, x));
+    });
   }
   if (a.fieldId === "A1.2a") {
     const year = (x: CrvaDraftValue) =>

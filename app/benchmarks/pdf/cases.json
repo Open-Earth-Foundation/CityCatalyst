@@ -270,5 +270,49 @@
     "textTables": null,
     "fileName": "Dunedin 2022.pdf",
     "notes": "not fully held out"
+  },
+  {
+    "id": "C-033",
+    "city": "Aspen",
+    "country": "USA",
+    "year": 2023,
+    "block": "held-out",
+    "totalOnly": false,
+    "textTables": false,
+    "fileName": "Aspen, USA 2023.pdf",
+    "notes": "round 4; values printed only in chart images"
+  },
+  {
+    "id": "C-034",
+    "city": "Worcester",
+    "country": "USA",
+    "year": 2023,
+    "block": "held-out",
+    "totalOnly": false,
+    "textTables": null,
+    "fileName": "Worcester, USA 2023.pdf",
+    "notes": "round 4"
+  },
+  {
+    "id": "C-035",
+    "city": "Montevideo",
+    "country": "Uruguay",
+    "year": 2021,
+    "block": "held-out",
+    "totalOnly": false,
+    "textTables": null,
+    "fileName": "Montevideo, Uruguay 2021.pdf",
+    "notes": "round 4"
+  },
+  {
+    "id": "C-036",
+    "city": "Columbus",
+    "country": "USA",
+    "year": 2023,
+    "block": "held-out",
+    "totalOnly": false,
+    "textTables": null,
+    "fileName": "Columbus, USA 2023.pdf",
+    "notes": "round 4; key has the total and sector rows only"
   }
 ]

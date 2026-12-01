@@ -14,9 +14,11 @@ import {
   envelopeOutcome,
   estimate,
   ledgerStatusFor,
+  lockAction,
   manifestEntries,
   nextAction,
   overCap,
+  recoverJobIds,
   resolvePdfs,
   schedule,
   selectCases,
@@ -94,6 +96,12 @@ describe("selectCases", () => {
   it("returns the nine held-out ids", () => {
     expect(selectCases(null, true)).toEqual(HELD_OUT);
     expect(selectCases(["C-034"], true)).toEqual(["C-034"]);
+  });
+
+  it("refuses a repeated case id before anything is planned", () => {
+    expect(() => selectCases(["C-027", "C-028", "C-027"], true)).toThrow(
+      "duplicate case id: C-027",
+    );
   });
 
   it("refuses a case outside the held-out set", () => {
@@ -452,6 +460,39 @@ describe("schedule", () => {
     expect(result.notRun.map((e) => e.attempt)).toEqual([1, 3]);
   });
 
+  it("an uncertain submit during the run stops new submits; in-flight ones finish", async () => {
+    const ledger = startLedger(null, ["C-027"], 4);
+    const submitted: number[] = [];
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 2,
+      submit: async (e) => {
+        submitted.push(e.attempt);
+        if (e.attempt === 1) {
+          // Client ended without a job ID (upload timeout, service down).
+          await new Promise((r) => setTimeout(r, 1));
+          Object.assign(e, { status: "submission_uncertain", jobId: null });
+          throw new Error("client exited with 1");
+        }
+        await new Promise((r) => setTimeout(r, 30));
+        Object.assign(e, { status: "completed", jobId: "j2", costUsd: 1 });
+      },
+      resume: async () => {
+        throw new Error("not expected");
+      },
+      log: () => {},
+    });
+    expect(submitted).toEqual([1, 2]);
+    expect(ledger[1].status).toBe("completed");
+    expect(result.stopReason).toBe("uncertain");
+    expect(result.notRun.map((e) => e.attempt)).toEqual([1, 3, 4]);
+    expect(ledger.slice(2).map((e) => e.status)).toEqual([
+      "pending",
+      "pending",
+    ]);
+  });
+
   it("never reruns a failed attempt", async () => {
     const ledger = [entry({ status: "failed", jobId: "a", costUsd: 1 })];
     const runner = fakeRunner(1);
@@ -482,5 +523,33 @@ describe("schedule", () => {
     });
     expect(submitted).toEqual([1, 2]);
     expect(ledger[0].status).toBe("running");
+  });
+});
+
+describe("lockAction", () => {
+  it("acquires a free lock, takes over a dead run's lock, refuses a live one", () => {
+    expect(lockAction(null)).toBe("acquire");
+    expect(lockAction({ pid: 4242, alive: false })).toBe("take over");
+    expect(lockAction({ pid: 4242, alive: true })).toBe("refuse");
+  });
+});
+
+describe("recoverJobIds", () => {
+  it("resumes an uncertain attempt whose detached client logged its job ID later", () => {
+    const ledger = [
+      entry({ attempt: 1, status: "submission_uncertain", submittedAt: "x" }),
+      entry({ attempt: 2, status: "submission_uncertain", submittedAt: "x" }),
+      entry({ attempt: 3, status: "completed", jobId: "a" }),
+    ];
+    const logs: Record<number, string | null> = {
+      1: "INFO Accepted job job-77; save this ID to resume polling",
+      2: "INFO uploading",
+      3: null,
+    };
+    const recovered = recoverJobIds(ledger, (e) => logs[e.attempt]);
+    expect(recovered.map((e) => e.attempt)).toEqual([1]);
+    expect(ledger[0]).toMatchObject({ status: "running", jobId: "job-77" });
+    expect(nextAction(ledger[0])).toBe("resume");
+    expect(nextAction(ledger[1])).toBe("stop");
   });
 });

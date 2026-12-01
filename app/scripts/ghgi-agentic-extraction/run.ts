@@ -15,9 +15,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  createWriteStream,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -85,6 +86,9 @@ export function selectCases(
 ): string[] {
   if (!finalTest) throw new Error("the held-out set needs --final-test");
   if (ids === null) return [...HELD_OUT];
+  // A repeated id would plan the same attempt twice: two paid jobs, one result file.
+  const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (repeated) throw new Error(`duplicate case id: ${repeated}`);
   const outside = ids.filter((id) => !HELD_OUT.includes(id));
   if (outside.length)
     throw new Error(
@@ -192,6 +196,8 @@ export function writeManifest(
 
 const resultFile = (e: Pick<LedgerEntry, "caseId" | "attempt">) =>
   `results/${e.caseId}-attempt-${e.attempt}.json`;
+const logFile = (e: Pick<LedgerEntry, "caseId" | "attempt">) =>
+  `logs/${e.caseId}-attempt-${e.attempt}.log`;
 
 /** Every saved envelope, failed ones too: the scorer counts a failed attempt as 0. */
 export function manifestEntries(
@@ -354,9 +360,10 @@ const message = (err: unknown) =>
 
 /**
  * Runs up to `parallel` attempts at once: known jobs are resumed first, then
- * pending ones submitted. An uncertain submission stops every new submit; so
- * does passing the cap, checked before each submit. In-flight attempts finish.
- * An attempt that throws keeps the state its runner saved.
+ * pending ones submitted. An uncertain submission, found at start or left by a
+ * submit during the run, stops every new submit; so does passing the cap,
+ * checked before each submit. In-flight attempts finish. An attempt that
+ * throws keeps the state its runner saved.
  */
 export async function schedule(input: {
   ledger: LedgerEntry[];
@@ -393,6 +400,10 @@ export async function schedule(input: {
           `${e.caseId} attempt ${e.attempt}: ${message(err)} (left ${e.status})`,
         );
       }
+      if (nextAction(e) === "stop") {
+        stopReason = "uncertain";
+        notRun.push(e);
+      }
     }
   };
   await Promise.all(Array.from({ length: parallel }, worker));
@@ -404,13 +415,58 @@ export function parseJobId(log: string): string | null {
   return log.match(/Accepted job (\S+?);/)?.[1] ?? null;
 }
 
+const UNCERTAIN_NOTE =
+  "no job ID is known, so the submission is uncertain and is never resubmitted. Find the job in the service log (and check it with GET /v1/extractions/<id>), then set jobId in jobs.json to resume it, or set the entry back to pending only if it was never accepted (README, Recovery).";
+
 function failureNote(jobId: string | null): string {
   return jobId
     ? `Job ${jobId} was accepted: do not resubmit; start again with the same --out to resume it by job ID.`
-    : "No job ID in the client log, so the submission is uncertain: check the service log before starting again (README, Recovery).";
+    : `The client log has no job ID: ${UNCERTAIN_NOTE}`;
 }
 
-/** Spawns the Python client; reports the job ID as soon as its log shows it. */
+/**
+ * Uncertain entries whose client log now shows a job ID become `running`: a
+ * client left running by an interrupted start can be accepted after it ended.
+ */
+export function recoverJobIds(
+  ledger: LedgerEntry[],
+  readLog: (e: LedgerEntry) => string | null,
+): LedgerEntry[] {
+  const recovered: LedgerEntry[] = [];
+  for (const e of ledger) {
+    if (e.status !== "submission_uncertain" || e.jobId) continue;
+    const jobId = parseJobId(readLog(e) ?? "");
+    if (!jobId) continue;
+    Object.assign(e, { status: "running", jobId });
+    recovered.push(e);
+  }
+  return recovered;
+}
+
+/** What a start does with `jobs.lock`: a live runner keeps it; a dead one's is taken over. */
+export function lockAction(
+  held: { pid: number; alive: boolean } | null,
+): "acquire" | "take over" | "refuse" {
+  if (!held) return "acquire";
+  return held.alive ? "refuse" : "take over";
+}
+
+function isAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * Spawns the Python client detached, with its output in the log file, so an
+ * operator interrupt (Ctrl+C) of the runner does not reach it: the client keeps
+ * polling its job instead of cancelling it. Reports the job ID as soon as the
+ * log shows it.
+ */
 function runClient(input: {
   python: string;
   args: string[];
@@ -418,28 +474,35 @@ function runClient(input: {
   logPath: string;
   onJobId: (jobId: string) => void;
 }): Promise<number | null> {
-  const log = createWriteStream(input.logPath);
-  let seen = "";
+  const fd = openSync(input.logPath, "w");
   let found = false;
+  const watchLog = () => {
+    if (found) return;
+    const jobId = parseJobId(readFileSync(input.logPath, "utf8"));
+    if (jobId) {
+      found = true;
+      input.onJobId(jobId);
+    }
+  };
   return new Promise((resolve, reject) => {
     const child = spawn(input.python, input.args, {
       cwd: input.cwd,
-      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+      windowsHide: true,
+      stdio: ["ignore", fd, fd],
     });
-    child.stdout.on("data", (chunk: Buffer) => log.write(chunk));
-    child.stderr.on("data", (chunk: Buffer) => {
-      log.write(chunk);
-      if (found) return;
-      seen += chunk.toString("utf8");
-      const jobId = parseJobId(seen);
-      if (jobId) {
-        found = true;
-        input.onJobId(jobId);
-      }
-    });
+    closeSync(fd);
+    const timer = setInterval(watchLog, 1000);
     // Only emitted here when the process could not be started.
-    child.on("error", (err) => log.end(() => reject(err)));
-    child.on("close", (code) => log.end(() => resolve(code)));
+    child.on("error", (err) => {
+      clearInterval(timer);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearInterval(timer);
+      watchLog();
+      resolve(code);
+    });
   });
 }
 
@@ -506,9 +569,11 @@ async function main(): Promise<number> {
   let cases: HarnessCase[];
   let pdfs: Record<string, string>;
   let ledger: LedgerEntry[] | null;
+  // pythonw on Windows: a detached python.exe gets its own visible console
+  // window (windowsHide does not hide it); pythonw has none.
   const python = (mirco: string) =>
     process.platform === "win32"
-      ? path.join(mirco, ".venv", "Scripts", "python.exe")
+      ? path.join(mirco, ".venv", "Scripts", "pythonw.exe")
       : path.join(mirco, ".venv", "bin", "python");
   try {
     args = parseArgs(process.argv.slice(2));
@@ -544,6 +609,12 @@ async function main(): Promise<number> {
       ids,
       args.attempts,
     );
+    const outDir = args.out;
+    for (const e of recoverJobIds(ledger, (entry) => {
+      const log = path.join(outDir, logFile(entry));
+      return existsSync(log) ? readFileSync(log, "utf8") : null;
+    }))
+      console.log(`${tag(e)}: job ${e.jobId} found in its client log`);
 
     // Inputs and run.json.
     const inputsDir = path.join(args.out, "inputs");
@@ -678,14 +749,46 @@ async function main(): Promise<number> {
 
   // Two runners on one ledger could submit the same pending attempt twice.
   const lock = path.join(args.out, "jobs.lock");
-  try {
-    writeFileSync(lock, String(process.pid), { flag: "wx" });
-  } catch {
+  let held: { pid: number; startedAt?: string } | null = null;
+  if (existsSync(lock)) {
+    try {
+      held = JSON.parse(readFileSync(lock, "utf8"));
+    } catch {
+      held = { pid: NaN }; // unreadable: written by a run that died mid-write
+    }
+  }
+  const action = lockAction(
+    held && { pid: held.pid, alive: isAlive(held.pid) },
+  );
+  if (action === "refuse") {
     console.error(
-      `${lock} exists: another run is using this --out. If none is running (a crashed run), delete it and start again.`,
+      `${lock}: another run (PID ${held?.pid}, started ${held?.startedAt}) is using this --out.`,
     );
     return 2;
   }
+  if (action === "take over")
+    console.error(
+      `Taking over ${lock}: its run (PID ${held?.pid}) is not running.`,
+    );
+  try {
+    writeFileSync(
+      lock,
+      JSON.stringify({ pid: process.pid, startedAt: now() }),
+      action === "acquire" ? { flag: "wx" } : {},
+    );
+  } catch {
+    console.error(`${lock}: another run took the lock just now.`);
+    return 2;
+  }
+  // Ctrl+C: the detached clients keep polling their jobs; the ledger is saved
+  // after every change, so the next start resumes them by job ID.
+  process.once("SIGINT", () => {
+    console.error(
+      "Interrupted. Jobs already submitted keep running on the service; start again with the same --out to resume them by job ID.",
+    );
+    rmSync(lock, { force: true });
+    process.exit(130);
+  });
   try {
     return await runLedger({ args, cases, pdfs, ledger, api, python });
   } finally {
@@ -745,12 +848,13 @@ async function runLedger(input: {
 
   const submit = async (e: LedgerEntry) => {
     const c = byId[e.caseId];
-    const outFile = path.join(out, resultFile(e));
-    const logPath = path.join(
+    // The client writes beside its log; only the runner writes results/, so a
+    // client left running by an interrupted start can never overwrite a result.
+    const outFile = path.join(
       out,
-      "logs",
-      `${e.caseId}-attempt-${e.attempt}.log`,
+      logFile(e).replace(/\.log$/, ".result.json"),
     );
+    const logPath = path.join(out, logFile(e));
     rmSync(outFile, { force: true });
     // Recorded before the client starts: from here on the job may exist.
     Object.assign(e, {
@@ -790,8 +894,11 @@ async function runLedger(input: {
       throw err;
     }
     const jobId = e.jobId ?? parseJobId(readFileSync(logPath, "utf8"));
-    if (existsSync(outFile))
-      return finish(e, jobId, readFileSync(outFile, "utf8"));
+    if (existsSync(outFile)) {
+      const text = readFileSync(outFile, "utf8");
+      writeFileSync(path.join(out, resultFile(e)), text);
+      return finish(e, jobId, text);
+    }
     Object.assign(e, settleAttempt(e, { jobId, envelope: null }));
     save();
     throw new Error(
@@ -839,22 +946,23 @@ async function runLedger(input: {
     `completed ${count("completed")}, failed ${count("failed")}, unsaved ${entries.length - count("completed") - count("failed")}; spent ${usd(spent)} of the ${usd(capUsd)} cap`,
   );
   const names = (list: LedgerEntry[]) => list.map(tag).join(", ");
-  if (stopReason) {
+  const left = (action: ReturnType<typeof nextAction>) =>
+    entries.filter((e) => nextAction(e) === action);
+  if (stopReason === "cap")
     console.error(
-      stopReason === "cap"
-        ? `Stopped: cost passed the ${usd(capUsd)} cap. Not run: ${names(notRun)}`
-        : `Stopped: a submission is uncertain (no job ID). Not run: ${names(notRun)}. See README, Recovery.`,
+      `Stopped: cost passed the ${usd(capUsd)} cap. Not run: ${names(notRun.filter((e) => e.status === "pending"))}.`,
     );
-    return 3;
-  }
-  const unsaved = entries.filter((e) => nextAction(e) !== "skip");
-  if (unsaved.length) {
+  if (left("stop").length)
     console.error(
-      `Not saved: ${names(unsaved)}. Start again with the same --out to resume them by job ID.`,
+      `Stopped on an uncertain submission (${names(left("stop"))}): ${UNCERTAIN_NOTE} The next start submits nothing until this is resolved.`,
     );
-    return 3;
-  }
-  return 0;
+  if (left("resume").length)
+    console.error(
+      `Running on the service: ${names(left("resume"))}. Start again with the same --out to resume them by job ID.`,
+    );
+  if (left("submit").length)
+    console.error(`Not submitted: ${names(left("submit"))}.`);
+  return stopReason || entries.some((e) => nextAction(e) !== "skip") ? 3 : 0;
 }
 
 if (

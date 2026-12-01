@@ -1051,7 +1051,8 @@ export type ImportRowIssue =
   | "subsector-not-split-by-scope"
   | "gpc-subsector-total-at-risk"
   | "gpc-subsector-scope-combined"
-  | "merge-total-inclusion-mixed";
+  | "merge-total-inclusion-mixed"
+  | "gpc-subsector-pending-review";
 
 export interface ImportRowOutcome {
   /** Row number in the uploaded file, or the extracted row number for PDF/AI imports. */

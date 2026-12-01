@@ -126,7 +126,6 @@ function combinedScopeText(row: ImportRow): string | null {
 function unsplitIssue(row: ImportRow): ImportRowIssue | null {
   if (!isUnsplitSubsectorRow(row)) return null;
   const decision = row.review?.decision;
-  if (decision === "unsure") return "gpc-subsector-total-at-risk";
   // Box 4.1 items live in sectors I and III; sector II warns only via the ask.
   if (decision !== "keep" && /^(I|III)\./.test(row.gpcRefNo))
     return "gpc-subsector-total-at-risk";
@@ -349,14 +348,18 @@ export async function previewImportRows(
     // A wrong III.x.3 drops an amount from the total, so reviewers must see it.
     const issue = isImportedWasteRef(row.gpcRefNo)
       ? "omitted-from-total"
-      : isOmittedGPCReference(row.gpcRefNo) || row.omitFromTotal
+      : isUnsplitSubsectorRow(row) && row.review?.decision === "unsure"
+        ? "gpc-subsector-pending-review"
+        : isOmittedGPCReference(row.gpcRefNo) || row.omitFromTotal
         ? "reported-apart-from-total"
         : outsideReferences.has(row.gpcRefNo)
           ? "outside-inventory-type"
           : unsplitIssue(row);
     if (issue) {
       const leftOutOfTotal =
-        issue === "omitted-from-total" || issue === "reported-apart-from-total";
+        issue === "omitted-from-total" ||
+        issue === "reported-apart-from-total" ||
+        issue === "gpc-subsector-pending-review";
       const tonnes = leftOutOfTotal
         ? (resolveImportedTotalCO2e(row) ?? null)
         : null;

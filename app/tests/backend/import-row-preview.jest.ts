@@ -1105,7 +1105,8 @@ describe("unsplit subsector total at risk", () => {
   it.each([
     ["keep", false, "subsector-not-split-by-scope", "imported"],
     ["omit", true, "reported-apart-from-total", "not-counted"],
-    ["unsure", false, "gpc-subsector-total-at-risk", "imported"],
+    // Not sure leaves the amount out of the total until it is resolved (Stefania, GPC accuracy).
+    ["unsure", true, "gpc-subsector-pending-review", "not-counted"],
   ])("applies %s", async (decision, omitted, issue, status) => {
     const r = result([unsplit("I.3", { scope: "Scope 1, 2 & 3" })]);
     await applyReviewedRows(r, decide(decision), "file");

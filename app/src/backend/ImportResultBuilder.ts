@@ -152,10 +152,13 @@ export async function applyReviewedRows(
     review.decision = decision.reviewDecision as
       "keep" | "reclassify" | "correct-scope" | "omit" | "unsure";
     // "Leave out" stores the value apart from the totals (GPC Box 4.1).
-    if (
-      askedTotal ||
-      (mixedTotal && ["keep", "omit"].includes(review.decision ?? ""))
-    )
+    // "Not sure" does too until it is resolved: a total must not overstate
+    // (GPC accuracy principle, p. 30; Stefania 2026-11-30).
+    if (askedTotal)
+      row.omitFromTotal = ["omit", "unsure"].includes(
+        String(decision.reviewDecision),
+      );
+    else if (mixedTotal && ["keep", "omit"].includes(review.decision ?? ""))
       row.omitFromTotal = decision.reviewDecision === "omit";
   }
   // A reclassify can move a child into or out of a subsector (CC-1311), or

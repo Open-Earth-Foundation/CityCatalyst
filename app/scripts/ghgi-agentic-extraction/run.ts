@@ -80,6 +80,8 @@ export type LedgerEntry = {
   submittedAt: string | null;
   finishedAt: string | null;
   costUsd: number | null;
+  /** Set when the service rejected the submit (`rejected_<status>`): failed, no job, no envelope. */
+  reason?: string;
 };
 
 export function selectCases(
@@ -201,13 +203,21 @@ const resultFile = (e: Pick<LedgerEntry, "caseId" | "attempt">) =>
 const logFile = (e: Pick<LedgerEntry, "caseId" | "attempt">) =>
   `logs/${e.caseId}-attempt-${e.attempt}.log`;
 
-/** Every saved envelope, failed ones too: the scorer counts a failed attempt as 0. */
+const isRejected = (e: LedgerEntry) => e.reason?.startsWith("rejected_");
+
+/**
+ * Every saved envelope, failed ones too: the scorer counts a failed attempt as
+ * 0. A rejected submit has no envelope and no entry.
+ */
 export function manifestEntries(
   ledger: LedgerEntry[],
   pdfs: Record<string, string>,
 ) {
   return ledger
-    .filter((e) => e.status === "completed" || e.status === "failed")
+    .filter(
+      (e) =>
+        (e.status === "completed" || e.status === "failed") && !isRejected(e),
+    )
     .map((e) => ({
       caseId: e.caseId,
       attempt: e.attempt,
@@ -426,23 +436,81 @@ function failureNote(jobId: string | null): string {
     : `The client log has no job ID: ${UNCERTAIN_NOTE}`;
 }
 
+/** The client's httpx log line for one request. */
+const HTTP_LINE =
+  /^INFO HTTP Request: (\S+) (\S+) "HTTP\/[\d.]+ (\d{3})(?: [^"]*)?"$/;
+
 /**
- * Uncertain entries whose client log now shows a job ID become `running`: a
- * client left running by an interrupted start can be accepted after it ended.
+ * What the client log says about the submit. A job ID means accepted, whatever
+ * else the log shows. Without one, a single 4xx answer to the POST to
+ * `/v1/extractions` is a definite rejection: the service created no job.
+ * Anything else (5xx, no POST line, several, unreadable) is uncertain.
  */
-export function recoverJobIds(
+export function submitOutcome(
+  log: string,
+):
+  | { kind: "accepted"; jobId: string }
+  | { kind: "rejected"; status: number }
+  | { kind: "uncertain" } {
+  const jobId = parseJobId(log);
+  if (jobId) return { kind: "accepted", jobId };
+  const posts = log
+    .split(/\r?\n/)
+    .map((line) => line.trim().match(HTTP_LINE))
+    .filter((m): m is RegExpMatchArray => m !== null && m[1] === "POST")
+    .filter((m) => {
+      try {
+        return new URL(m[2]).pathname === "/v1/extractions";
+      } catch {
+        return false;
+      }
+    });
+  if (posts.length !== 1) return { kind: "uncertain" };
+  const status = Number(posts[0][3]);
+  return status >= 400 && status <= 499
+    ? { kind: "rejected", status }
+    : { kind: "uncertain" };
+}
+
+/** A rejected submit: failed for good, nothing paid, no envelope. */
+export function rejectAttempt(
+  entry: LedgerEntry,
+  status: number,
+  now = new Date().toISOString(),
+): LedgerEntry {
+  return {
+    ...entry,
+    status: "failed",
+    jobId: null,
+    costUsd: 0,
+    finishedAt: now,
+    reason: `rejected_${status}`,
+  };
+}
+
+/**
+ * Uncertain entries without a job ID, read again from their client log: a job
+ * ID makes them `running` (a client left running by an interrupted start can
+ * be accepted after it ended); a definite rejection makes them `failed`.
+ */
+export function recoverUncertain(
   ledger: LedgerEntry[],
   readLog: (e: LedgerEntry) => string | null,
-): LedgerEntry[] {
-  const recovered: LedgerEntry[] = [];
+): { resumed: LedgerEntry[]; rejected: LedgerEntry[] } {
+  const resumed: LedgerEntry[] = [];
+  const rejected: LedgerEntry[] = [];
   for (const e of ledger) {
     if (e.status !== "submission_uncertain" || e.jobId) continue;
-    const jobId = parseJobId(readLog(e) ?? "");
-    if (!jobId) continue;
-    Object.assign(e, { status: "running", jobId });
-    recovered.push(e);
+    const outcome = submitOutcome(readLog(e) ?? "");
+    if (outcome.kind === "accepted") {
+      Object.assign(e, { status: "running", jobId: outcome.jobId });
+      resumed.push(e);
+    } else if (outcome.kind === "rejected") {
+      Object.assign(e, rejectAttempt(e, outcome.status));
+      rejected.push(e);
+    }
   }
-  return recovered;
+  return { resumed, rejected };
 }
 
 /** An unreadable lock younger than this may be one being written: refuse it. */
@@ -668,11 +736,16 @@ async function main(): Promise<number> {
       args.attempts,
     );
     const outDir = args.out;
-    for (const e of recoverJobIds(ledger, (entry) => {
+    const recovered = recoverUncertain(ledger, (entry) => {
       const log = path.join(outDir, logFile(entry));
       return existsSync(log) ? readFileSync(log, "utf8") : null;
-    }))
+    });
+    for (const e of recovered.resumed)
       console.log(`${tag(e)}: job ${e.jobId} found in its client log`);
+    for (const e of recovered.rejected)
+      console.log(
+        `${tag(e)}: rejected by the service (${e.reason?.slice("rejected_".length)}) per its client log; recorded as failed`,
+      );
 
     // Inputs and run.json.
     const inputsDir = path.join(args.out, "inputs");
@@ -710,12 +783,14 @@ async function main(): Promise<number> {
     for (const c of cases) pages[c.id] = await pageCount(pdfs[c.id]);
     // Attempts already submitted must not be mixed with other inputs.
     const runFile = path.join(args.out, "run.json");
+    const harnessCommit = git(["-C", APP_DIR, "rev-parse", "HEAD"]);
+    let previousRun: Record<string, unknown> | null = null;
     if (ledger.some((e) => e.status !== "pending") && existsSync(runFile)) {
-      const previous = (
-        JSON.parse(readFileSync(runFile, "utf8")) as {
-          sha256?: Record<string, string>;
-        }
-      ).sha256;
+      previousRun = JSON.parse(readFileSync(runFile, "utf8")) as Record<
+        string,
+        unknown
+      >;
+      const previous = previousRun.sha256 as Record<string, string> | undefined;
       const changed = Object.keys(hashes).filter(
         (k) => previous?.[k] !== hashes[k],
       );
@@ -726,10 +801,20 @@ async function main(): Promise<number> {
     }
     for (const [file, text] of Object.entries(inputs))
       writeFileSync(path.join(args.out, file), text);
+    // A resume keeps the first start's record and adds its own commit.
+    const resumedRun = previousRun && {
+      ...previousRun,
+      harnessCommits: [
+        ...((previousRun.harnessCommits as string[] | undefined) ?? [
+          previousRun.harnessCommit as string,
+        ]),
+        harnessCommit,
+      ],
+    };
     writeFileSync(
       runFile,
       `${JSON.stringify(
-        {
+        resumedRun ?? {
           study: STUDY,
           cases: ids,
           attempts: args.attempts,
@@ -745,7 +830,7 @@ async function main(): Promise<number> {
             parallel: PARALLEL,
           },
           mircoCommit: git(["-C", args.mircoDir, "rev-parse", "HEAD"]),
-          harnessCommit: git(["-C", APP_DIR, "rev-parse", "HEAD"]),
+          harnessCommit,
           pdfFiles: Object.fromEntries(cases.map((c) => [c.id, c.fileName])),
           pages,
           sha256: hashes,
@@ -1008,7 +1093,17 @@ async function runLedger(input: {
       }
       throw err;
     }
-    const jobId = e.jobId ?? parseJobId(readFileSync(logPath, "utf8"));
+    const outcome = submitOutcome(readFileSync(logPath, "utf8"));
+    const jobId =
+      e.jobId ?? (outcome.kind === "accepted" ? outcome.jobId : null);
+    if (jobId === null && outcome.kind === "rejected") {
+      Object.assign(e, rejectAttempt(e, outcome.status));
+      save();
+      console.log(
+        `${tag(e)}: rejected by the service (${outcome.status}); recorded as failed, no job was created`,
+      );
+      return;
+    }
     if (existsSync(outFile)) {
       const text = readFileSync(outFile, "utf8");
       writeFileSync(path.join(out, resultFile(e)), text);
@@ -1057,10 +1152,15 @@ async function runLedger(input: {
   const spent = entries.reduce((sum, e) => sum + (e.costUsd ?? 0), 0);
   const count = (s: LedgerStatus) =>
     entries.filter((e) => e.status === s).length;
+  const rejected = entries.filter(isRejected);
   console.log(
-    `completed ${count("completed")}, failed ${count("failed")}, unsaved ${entries.length - count("completed") - count("failed")}; spent ${usd(spent)} of the ${usd(capUsd)} cap`,
+    `completed ${count("completed")}, failed ${count("failed") - rejected.length}, rejected ${rejected.length}, unsaved ${entries.length - count("completed") - count("failed")}; spent ${usd(spent)} of the ${usd(capUsd)} cap`,
   );
   const names = (list: LedgerEntry[]) => list.map(tag).join(", ");
+  if (rejected.length)
+    console.log(
+      `Rejected by the service: ${rejected.map((e) => `${tag(e)} (${e.reason?.slice("rejected_".length)})`).join(", ")}.`,
+    );
   const left = (action: ReturnType<typeof nextAction>) =>
     entries.filter((e) => nextAction(e) === action);
   if (stopReason === "cap")

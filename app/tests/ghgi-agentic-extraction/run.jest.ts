@@ -30,12 +30,14 @@ import {
   overCap,
   pageCount,
   pagesLine,
-  recoverJobIds,
+  recoverUncertain,
+  rejectAttempt,
   resolvePdfs,
   schedule,
   selectCases,
   settleAttempt,
   startLedger,
+  submitOutcome,
   takeLock,
   writeManifest,
   type LedgerEntry,
@@ -561,7 +563,7 @@ describe("lockAction", () => {
   });
 });
 
-describe("recoverJobIds", () => {
+describe("recoverUncertain", () => {
   it("resumes an uncertain attempt whose detached client logged its job ID later", () => {
     const ledger = [
       entry({ attempt: 1, status: "submission_uncertain", submittedAt: "x" }),
@@ -573,11 +575,146 @@ describe("recoverJobIds", () => {
       2: "INFO uploading",
       3: null,
     };
-    const recovered = recoverJobIds(ledger, (e) => logs[e.attempt]);
-    expect(recovered.map((e) => e.attempt)).toEqual([1]);
+    const recovered = recoverUncertain(ledger, (e) => logs[e.attempt]);
+    expect(recovered.resumed.map((e) => e.attempt)).toEqual([1]);
+    expect(recovered.rejected).toEqual([]);
     expect(ledger[0]).toMatchObject({ status: "running", jobId: "job-77" });
     expect(nextAction(ledger[0])).toBe("resume");
     expect(nextAction(ledger[1])).toBe("stop");
+  });
+});
+
+const POST_422 =
+  'INFO HTTP Request: POST http://127.0.0.1:8080/v1/extractions "HTTP/1.1 422 Unprocessable Entity"';
+
+describe("submitOutcome", () => {
+  it("reads a 4xx answer to the submit POST as a definite rejection", () => {
+    const log = `${POST_422}
+Traceback (most recent call last):
+httpx.HTTPStatusError: Client error '422 Unprocessable Entity' for url 'http://127.0.0.1:8080/v1/extractions'
+`;
+    expect(submitOutcome(log)).toEqual({ kind: "rejected", status: 422 });
+  });
+
+  it("acceptance wins over any 4xx line", () => {
+    const accepted =
+      "INFO Accepted job sess_x; save this ID to resume polling.";
+    expect(
+      submitOutcome(
+        `INFO HTTP Request: POST http://127.0.0.1:8080/v1/extractions "HTTP/1.1 202 Accepted"
+${accepted}
+INFO HTTP Request: GET http://127.0.0.1:8080/v1/extractions/sess_x "HTTP/1.1 404 Not Found"`,
+      ),
+    ).toEqual({ kind: "accepted", jobId: "sess_x" });
+    expect(
+      submitOutcome(`${POST_422}
+${accepted}`),
+    ).toEqual({
+      kind: "accepted",
+      jobId: "sess_x",
+    });
+  });
+
+  it("anything else is uncertain", () => {
+    expect(
+      submitOutcome(
+        'INFO HTTP Request: POST http://127.0.0.1:8080/v1/extractions "HTTP/1.1 500 Internal Server Error"',
+      ),
+    ).toEqual({ kind: "uncertain" });
+    expect(
+      submitOutcome(
+        'INFO HTTP Request: GET http://127.0.0.1:8080/v1/extractions/sess_x "HTTP/1.1 404 Not Found"',
+      ),
+    ).toEqual({ kind: "uncertain" });
+    expect(
+      submitOutcome(
+        'INFO HTTP Request: POST http://127.0.0.1:8080/v1/extractions/sess_x/cancel "HTTP/1.1 404 Not Found"',
+      ),
+    ).toEqual({ kind: "uncertain" });
+    expect(submitOutcome("")).toEqual({ kind: "uncertain" });
+    expect(submitOutcome("httpx.ConnectError: [WinError 10061]")).toEqual({
+      kind: "uncertain",
+    });
+    expect(
+      submitOutcome(`${POST_422}
+${POST_422}`),
+    ).toEqual({
+      kind: "uncertain",
+    });
+  });
+});
+
+describe("rejected submits", () => {
+  it("are failed with no job, cost 0, a reason, and never retried", () => {
+    const rejected = rejectAttempt(
+      entry({ status: "submission_uncertain", submittedAt: "x" }),
+      422,
+      "2026-12-02T00:00:00.000Z",
+    );
+    expect(rejected).toMatchObject({
+      status: "failed",
+      jobId: null,
+      costUsd: 0,
+      finishedAt: "2026-12-02T00:00:00.000Z",
+      reason: "rejected_422",
+    });
+    expect(nextAction(rejected)).toBe("skip");
+  });
+
+  it("a start turns an uncertain entry whose log shows a 422 into failed", () => {
+    const ledger = [
+      entry({ attempt: 1, status: "submission_uncertain", submittedAt: "x" }),
+      entry({ attempt: 2 }),
+    ];
+    const recovered = recoverUncertain(ledger, (e) =>
+      e.attempt === 1 ? POST_422 : null,
+    );
+    expect(recovered.rejected.map((e) => e.attempt)).toEqual([1]);
+    expect(ledger[0]).toMatchObject({
+      status: "failed",
+      reason: "rejected_422",
+      costUsd: 0,
+    });
+    expect(nextAction(ledger[0])).toBe("skip");
+    expect(nextAction(ledger[1])).toBe("submit");
+  });
+
+  it("the run goes on after a rejection (an uncertain submit would stop it)", async () => {
+    const ledger = startLedger(null, ["C-034"], 3);
+    const submitted: number[] = [];
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 1,
+      submit: async (e) => {
+        submitted.push(e.attempt);
+        Object.assign(e, rejectAttempt(e, 422));
+      },
+      resume: async () => {
+        throw new Error("not expected");
+      },
+    });
+    expect(submitted).toEqual([1, 2, 3]);
+    expect(result).toEqual({ stopReason: null, notRun: [] });
+  });
+
+  it("have no manifest entry, and the manifest is still written", () => {
+    const dir = tmp();
+    mkdirSync(path.join(dir, "results"));
+    const file = "results/C-027-attempt-1.json";
+    writeFileSync(path.join(dir, file), JSON.stringify(SYNTHETIC_ENVELOPE));
+    const pdf = path.join(dir, "invented.pdf");
+    writeFileSync(pdf, "%PDF-invented");
+    const ledger = [
+      entry({ status: "completed", jobId: "a", costUsd: 1 }),
+      rejectAttempt(entry({ caseId: "C-034" }), 422),
+    ];
+    const entries = manifestEntries(ledger, { "C-027": pdf, "C-034": pdf });
+    expect(entries.map((e) => e.caseId)).toEqual(["C-027"]);
+    writeManifest(dir, "w0-final", entries);
+    expect(
+      JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")).entries,
+    ).toHaveLength(1);
   });
 });
 

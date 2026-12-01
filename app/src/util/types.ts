@@ -472,6 +472,8 @@ export interface ActivityDataByScope {
   /** FILE_IMPORT_SOURCE_TYPE for sources created from an imported file's data source column */
   datasource_source_type: string | null;
   activities?: ActivityValue[];
+  /** GPC refs of subsector values not split by scope; shown as IE in scope columns (CC-1311). */
+  unsplitReferences?: string[];
 }
 
 /** A stored value left out of BASIC/BASIC+ totals: percentage is always null */
@@ -1016,6 +1018,8 @@ export interface ImportSummary {
   formatDetected: string;
   rowsFound: number;
   fieldsMapped: number;
+  /** Tonnes CO2e the file reports (NICCDIES Summary-Overall total). */
+  totalCO2e?: number | null;
   /**
    * Rows in the file that will not be imported because CO2, CH4, N2O, and
    * total CO2e are empty and there is no notation key.
@@ -1046,7 +1050,14 @@ export type ImportRowIssue =
   | "value-unconfirmed"
   | "unit-unconfirmed"
   | "year-unconfirmed"
-  | "skipped-in-review";
+  | "skipped-in-review"
+  | "gpc-parent-superseded"
+  | "gpc-parent-gap"
+  | "subsector-not-split-by-scope"
+  | "gpc-subsector-total-at-risk"
+  | "gpc-subsector-scope-combined"
+  | "merge-total-inclusion-mixed"
+  | "gpc-subsector-pending-review";
 
 export interface ImportRowOutcome {
   /** Row number in the uploaded file, or the extracted row number for PDF/AI imports. */
@@ -1056,10 +1067,20 @@ export interface ImportRowOutcome {
   sourceLabel: string | null;
   /** Notation key as written in the file, for unknown-notation-key rows. */
   notationKey: string | null;
-  status: "skipped" | "not-counted" | "pending";
+  status: "skipped" | "not-counted" | "pending" | "imported";
   issue: ImportRowIssue;
   /** Tonnes CO2e left out of the total, for omitted-from-total and reported-apart rows. */
   tonnes?: number | null;
+  /** Subsector total replaced by its child rows (CC-1311). */
+  parentSuperseded?: ParentSupersededDetail;
+}
+
+/** A subsector-level value dropped because its child rows came in the same import. */
+export interface ParentSupersededDetail {
+  parentValue: number | null;
+  childrenSum: number | null;
+  childrenCount: number;
+  gap: number | null;
 }
 
 /** Where a row's scope comes from. */
@@ -1133,7 +1154,12 @@ export interface ImportRowReview {
   quoteFound: boolean | null;
   page: number | null;
   source: string | null;
-  decision: "keep" | "reclassify" | "correct-scope" | "skip" | null;
+  decision:
+    "keep" | "reclassify" | "correct-scope" | "skip" | "omit" | "unsure" | null;
+  /** Row text naming several scopes, for gpc-subsector-scope-combined; null when only pipeline flags raised it. */
+  scopeText?: string | null;
+  /** External pipeline `total_inclusion` of an asked row, for gpc-subsector-scope-combined. */
+  totalInclusion?: string | null;
   finalScope?: string | null;
   decisionToken?: string;
   finalCatalogueScope?: number | null;
@@ -1149,6 +1175,19 @@ export interface ReviewData {
 export interface ImportStatusResponse {
   id: string;
   importStatus: string;
+  /** NICCDIES Path A uses a source→GPC mapping table instead of column mapping. */
+  isNICCDIES?: boolean;
+  niccdiesMappings?: Array<{
+    rowKey: string;
+    mappingId: string | null;
+    sourceLabel: string;
+    value: number;
+    gpcRef: string | null;
+    gpcScope: number | null;
+    year?: number | null;
+    flow: "emission" | "removal";
+  }>;
+  niccdiesGpcChoices?: Array<{ gpcRef: string; gpcScope: number }>;
   currentStep: 1 | 2 | 3 | 4;
   fileInfo: {
     fileName: string;
@@ -1182,7 +1221,8 @@ export interface ImportStatusResponse {
 }
 
 export type VersionChange = VersionAttributes & {
-  author: { name: string; userId: string };
+  /** Null once the author's account has been deleted. */
+  author: { name: string; userId: string } | null;
   previousVersion: VersionAttributes | null;
 };
 
@@ -1464,7 +1504,12 @@ export type ConceptNoteGapSeverity = "critical" | "noncritical";
 export type ConceptNoteGapState =
   "open" | "processing" | "resolved" | "dismissed" | "caveat";
 export type ConceptNoteGapResolutionAction =
-  "answer" | "correction" | "not_a_gap" | "defer_as_caveat" | "evidence_update";
+  | "answer"
+  | "correction"
+  | "not_a_gap"
+  | "defer_as_caveat"
+  | "evidence_update"
+  | "partial_answer";
 
 export interface ConceptNoteGapSuggestion {
   value: string;
@@ -1491,6 +1536,8 @@ export interface ConceptNoteGap {
   source_refs: string[];
   version: number;
   resolution: ConceptNoteGapResolution | null;
+  /** Answers saved from the gap form for this open version, not in the draft yet. */
+  answered_so_far?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -1578,6 +1625,15 @@ export interface ConceptNoteDraftState {
   error_code: string | null;
   overview_pending?: boolean;
   chapters: ConceptNoteDraftChapter[];
+}
+
+/** Read-only view of a note for a collaborator with access to its city. */
+export interface ConceptNotePreview {
+  run_id: string;
+  name: string;
+  city_id: string;
+  draft: ConceptNoteDraftState;
+  proposals: EditProposal[];
 }
 
 export interface ConfirmConceptNoteChapterRequest {

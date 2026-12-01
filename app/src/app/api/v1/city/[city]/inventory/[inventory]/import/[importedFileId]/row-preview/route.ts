@@ -155,7 +155,7 @@
  *                             nullable: true
  *                           status:
  *                             type: string
- *                             enum: [skipped, not-counted]
+ *                             enum: [skipped, not-counted, pending, imported]
  *                           issue:
  *                             type: string
  *                             enum:
@@ -175,6 +175,24 @@
  *                               - unit-unconfirmed
  *                               - year-unconfirmed
  *                               - skipped-in-review
+ *                               - gpc-parent-superseded
+ *                               - gpc-parent-gap
+ *                               - subsector-not-split-by-scope
+ *                               - gpc-subsector-total-at-risk
+ *                               - gpc-subsector-scope-combined
+ *                               - gpc-subsector-pending-review
+ *                               - merge-total-inclusion-mixed
+ *                           tonnes:
+ *                             type: number
+ *                             nullable: true
+ *                           parentSuperseded:
+ *                             type: object
+ *                             description: Subsector total replaced by its child rows; set for gpc-parent-superseded and gpc-parent-gap.
+ *                             properties:
+ *                               parentValue: { type: number, nullable: true }
+ *                               childrenSum: { type: number, nullable: true }
+ *                               childrenCount: { type: integer }
+ *                               gap: { type: number, nullable: true }
  *       400:
  *         description: File is not waiting for approval.
  *       401:
@@ -183,6 +201,7 @@
  *         description: Import file not found or access denied.
  */
 
+import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
 import { buildImportResult } from "@/backend/ImportResultBuilder";
 import { previewImportRows } from "@/backend/ImportRowPreviewService";
@@ -210,7 +229,7 @@ export const POST = apiHandler(async (req, { session, params }) => {
       id: importedFileId,
       inventoryId,
       cityId,
-      userId: session.user.id,
+      userId: uploadedByOrOrphaned(session.user.id),
     },
   });
   if (!importedFile) {

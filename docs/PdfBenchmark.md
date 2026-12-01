@@ -89,6 +89,12 @@ With `--all`, a missing PDF or key does not stop the run: the case is left out a
    npx tsx scripts/pdf-benchmark/export-answer-keys.ts /path/to/GHGI_PDF_answer_keys.xlsx /path/to/answer-keys.json
    ```
 
+   For keys kept in a second workbook, export it to its own JSON and merge it into the local file (an id in both files is an error; `<out.json>` may be `<base.json>`):
+
+   ```bash
+   npx tsx scripts/pdf-benchmark/merge-answer-keys.ts /path/to/answer-keys.json /path/to/extra-keys.json /path/to/answer-keys.json
+   ```
+
 3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`. Held-out cases are kept out of rule writing; do not tune the import on them.
 4. Put the PDF in a folder listed in `pdfDir`.
 5. Run `--cases <id> --dry-run`, then one real run: `--cases <id>`.

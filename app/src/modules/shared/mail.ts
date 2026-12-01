@@ -39,9 +39,6 @@ export const sendEmail = async (data: EmailPayload) => {
       `Connecting to SMTP server at ${smtpOptions.host}:${smtpOptions.port}`,
     );
     logger.debug(`SMTP user: ${smtpOptions.auth.user}`);
-    logger.debug(
-      `SMTP password length: ${smtpOptions.auth.pass?.length} characters`,
-    );
 
     const transporter = createTransport({
       ...smtpOptions,

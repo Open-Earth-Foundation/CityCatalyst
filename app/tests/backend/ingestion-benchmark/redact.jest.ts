@@ -186,6 +186,41 @@ describe("publishableSummary", () => {
     expect(out.results[0].runs[0].stored).toEqual(stored);
   });
 
+  it("drops the per-attempt total factors from verdicts and gates, and leaves the input untouched", () => {
+    const verdict = {
+      id: "T-001",
+      tenXAttempts: 1,
+      totalWithinToleranceAll: false,
+      attemptTotalFactors: [10, 1.02, null],
+    };
+    const reason =
+      "regression: every total is out of tolerance and further off than the worst baseline attempt (best now 12.34x vs 1.50x)";
+    const input = {
+      ...summaryOf([caseResult()]),
+      verdicts: [verdict],
+      gates: [
+        {
+          id: "T-001",
+          verdict: "regression",
+          reasons: [reason, "regression: other"],
+          baseline: verdict,
+        },
+      ],
+    };
+    const before = JSON.stringify(input);
+    const out = JSON.stringify(publishableSummary(input));
+    expect(out).not.toContain("attemptTotalFactors");
+    expect(out).not.toContain("12.34x");
+    expect(out).not.toContain("1.50x");
+    expect(out).toContain("(factors withheld)");
+    expect(out).toContain("regression: other");
+    expect(out).toContain('"tenXAttempts":1');
+    expect(out).toContain('"totalWithinToleranceAll":false');
+    // The gates still see the factors: the input is not mutated.
+    expect(JSON.stringify(input)).toBe(before);
+    expect(input.verdicts[0].attemptTotalFactors).toEqual([10, 1.02, null]);
+  });
+
   it("leaves no envelope benchmark or repair content in a pipeline run entry", () => {
     const BENCH = "SECRET-benchmark-value-4242";
     const REPAIR = "SECRET-repair-value-5151";

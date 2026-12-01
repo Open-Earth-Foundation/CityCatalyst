@@ -138,7 +138,7 @@ An attempt passes when it is `scored`, its total is within tolerance and it is n
 
 `results.json` is the result of every attempt and the source for comparison and rescore. `cases/<id>/attempt-<n>/extracted-values.json` holds the values the import stored. OCR text is written to `cases/<id>/attempt-<n>/ocr.md` for local reading only; it is git-ignored.
 
-`results.json` holds no answer-key content. In each score the key rows that were not found become `missingRowCount`, the stored distractors `distractorsStoredCount` and the stored groups that match no key row `unexpectedStoredCount`; the expected total and the difference to it (`expectedTotal`, `totalDiffPct`) are not written. Recall, precision, accuracies, counts, the stored total and `totalWithinTolerance` stay. Comparison and rescore recompute every score from the stored values and the local keys, so they never need those fields. To clean a run folder written before this rule: `npx tsx scripts/pdf-benchmark/redact-results.ts <run>/results.json <run>/report.md` (rewrites in place; no DB, LLM or OCR call).
+`results.json` holds no answer-key content. In each score the key rows that were not found become `missingRowCount`, the stored distractors `distractorsStoredCount` and the stored groups that match no key row `unexpectedStoredCount`; the expected total and the difference to it (`expectedTotal`, `totalDiffPct`) are not written, nor the per-attempt total factors of a verdict (`attemptTotalFactors`: factor times the stored total gives the expected total) or the factors in the gate's total-error reason. Recall, precision, accuracies, counts, the stored total and `totalWithinTolerance` stay. Comparison and rescore recompute every score from the stored values and the local keys, so they never need those fields. To clean a run folder written before this rule: `npx tsx scripts/pdf-benchmark/redact-results.ts <run>/results.json <run>/report.md` (rewrites in place; no DB, LLM or OCR call).
 
 ## External pipelines
 
@@ -205,7 +205,7 @@ Optional and best effort. When `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`
 
 - One parent run per benchmark run: tags for commit, branch, models, prompt hash, test-set version and selection (a precomputed run adds `pipeline`, `pipeline_study`, `pipeline_stage` and, when the envelope has them, `pipeline_mode` and `pipeline_version`, and has no `extraction_model`, `ocr_model` or `reasoning_effort` tag); metrics per block; `report.md` and `results.json` as artifacts.
 - One child run per case: case metrics, per-attempt metrics (step = attempt number), verdict, and `extracted-values.json` per attempt.
-- PDFs, OCR text and answer keys are never uploaded. Metrics and `results.json` pass through the same redaction as the run folder, so no expected value (key row, expected total, difference to it, distractor) reaches MLflow.
+- PDFs, OCR text and answer keys are never uploaded. Metrics and `results.json` pass through the same redaction as the run folder, so no expected value (key row, expected total, difference to it, per-attempt total factor, distractor) reaches MLflow.
 
 The run's `INDEX.md` line links the MLflow run when it was logged.
 

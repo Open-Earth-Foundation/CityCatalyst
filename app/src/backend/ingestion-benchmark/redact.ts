@@ -9,6 +9,12 @@
  * distractor text and numbers (`distractorsStored`), and the stored groups
  * that matched no key row (`unexpectedStored`, whose complement marks the
  * stored values that equal a key value). Each list is kept as a count.
+ *
+ * A verdict (and the baseline verdict a gate carries) loses
+ * `attemptTotalFactors`: each factor is the stored total over the expected
+ * total or its inverse, so the factor times the stored total, which stays in
+ * the score, gives the expected total back. The gate reason that prints those
+ * factors loses them too. `tenXAttempts` and the within-tolerance flags stay.
  */
 import type { FileScore } from "@/backend/ingestion-benchmark/score";
 
@@ -26,6 +32,12 @@ export type PublishedScore = Omit<FileScore, KeyContent> & {
   distractorsStoredCount?: number;
   unexpectedStoredCount?: number;
 };
+
+/** Verdict fields that give the expected total back with the stored total. */
+const VERDICT_KEY_CONTENT = ["attemptTotalFactors"] as const;
+
+/** The factors of the gate's total-error reason, as gate.ts writes them. */
+const TOTAL_FACTORS_TEXT = /\(best now [\d.]+x vs [\d.]+x\)/g;
 
 /** Case and run fields of the earlier harness (PR #3317) that held key values. */
 const LEGACY_CASE_FIELDS = ["reference"];
@@ -97,6 +109,25 @@ export function redactScore(score: FileScore | PublishedScore): PublishedScore {
   } as PublishedScore;
 }
 
+const publishedVerdict = (verdict: Json): Json =>
+  without(verdict, VERDICT_KEY_CONTENT);
+
+const publishedGate = (gate: Json): Json => ({
+  ...gate,
+  ...(Array.isArray(gate.reasons)
+    ? {
+        reasons: gate.reasons.map((reason) =>
+          typeof reason === "string"
+            ? reason.replace(TOTAL_FACTORS_TEXT, "(factors withheld)")
+            : reason,
+        ),
+      }
+    : {}),
+  ...(gate.baseline && typeof gate.baseline === "object"
+    ? { baseline: publishedVerdict(gate.baseline as Json) }
+    : {}),
+});
+
 /**
  * Copy of a run summary (or a whole results.json, or an older one) with every
  * score redacted. Fields it does not know are kept; the input is not changed.
@@ -106,6 +137,12 @@ export function publishableSummary<T extends object>(summary: T): T {
   if (!Array.isArray(source.results)) return summary;
   return {
     ...source,
+    ...(Array.isArray(source.verdicts)
+      ? { verdicts: (source.verdicts as Json[]).map(publishedVerdict) }
+      : {}),
+    ...(Array.isArray(source.gates)
+      ? { gates: (source.gates as Json[]).map(publishedGate) }
+      : {}),
     results: (source.results as Json[]).map((result) => ({
       ...without(result, LEGACY_CASE_FIELDS),
       ...(Array.isArray(result.runs)

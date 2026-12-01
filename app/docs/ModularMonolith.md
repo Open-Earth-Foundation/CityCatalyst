@@ -28,7 +28,7 @@ Where they overlap, those documents win.
 
 ## 1. Packages
 
-Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<package>`.
+Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<package>`, or `@/modules/<package>/server` for server-only code (section 2, rule 1).
 
 | Package     | Owns                                                                                                                                                                                                                                                                                          | Future                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -46,7 +46,11 @@ Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<pa
 
 ## 2. Rules
 
-1. **One front door.** Each package exposes `src/modules/<package>/index.ts`. Everything else in the package is internal. Inside a package, use relative imports.
+1. **One front door, with a server-only side.** Each package exposes `src/modules/<package>/index.ts`. A package that has server-only code (database, mailer, secrets, `getServerSession`) also exposes `src/modules/<package>/server.ts`, whose first line is `import "server-only"`. Everything else in the package is internal. Inside a package, use relative imports.
+   - `@/modules/<package>`: code that is safe in the browser, and types. Client Components import only this.
+   - `@/modules/<package>/server`: server-only code, for route handlers, Server Components and other packages' server code. A Client Component that imports it fails the build.
+
+   One `index.ts` that mixed both would pull server code into every client bundle that imports the package. `src/i18n/` already splits into `client.ts` and `server.ts` for this reason. Both entry points follow the same dependency rules (rule 4).
 2. **Contract-shaped interfaces.** Functions exported from `index.ts` take and return the shapes in `platform-contracts` v1: the OpenAPI v1 schemas for synchronous calls and the `events/v1` envelope and payloads for asynchronous ones. A function that has no contract counterpart yet is still exported with an explicit type, and a contract addition is proposed in `platform-contracts`.
 3. **No foreign models.** A package never imports another package's Sequelize models. It calls the owner's front door or reacts to the owner's events.
 4. **Allowed dependencies.** Arrows point from the importer to the package it may import. Anything not drawn is forbidden.
@@ -291,8 +295,8 @@ Notes:
 
 `app/eslint.config.mjs` adds a `no-restricted-imports` rule, at `warn` severity, built from the dependency table in section 2:
 
-- **Everywhere in `src/`:** no deep imports into a package (`@/modules/<package>/…`). Only `@/modules/<package>` is allowed.
-- **Inside `src/modules/<package>/`:** imports of packages that the table does not allow are reported.
+- **Everywhere in `src/`:** no deep imports into a package (`@/modules/<package>/…`). Only `@/modules/<package>` and `@/modules/<package>/server` are allowed.
+- **Inside `src/modules/<package>/`:** imports of packages that the table does not allow are reported, through either entry point.
 
 Code outside `src/modules/` is not checked against the dependency table, because it hasn't been moved yet. Each CC-1184 ticket moves one package into `src/modules/` and brings its warnings to zero. The last ticket switches the rule to `error`.
 

@@ -6,7 +6,7 @@ import reactCompiler from "eslint-plugin-react-compiler";
 
 // Package boundaries for the modular monolith (app/docs/ModularMonolith.md, §2).
 // Each package may import only the packages listed here, and only through
-// "@/modules/<package>". Severity is "warn" until CC-1184 has moved code into
+// "@/modules/<package>" or, for server-only code, "@/modules/<package>/server". Severity is "warn" until CC-1184 has moved code into
 // src/modules/; its last ticket switches it to "error".
 const MODULE_DEPS = {
   shared: [],
@@ -61,9 +61,9 @@ const MODULE_DEPS = {
 };
 const MODULE_BOUNDARY_SEVERITY = "warn";
 const noDeepModuleImport = {
-  regex: "^@/modules/[^/]+/.+",
+  regex: "^@/modules/[^/]+/(?!server$).+",
   message:
-    'Import a package only through its front door, "@/modules/<package>". Inside a package, use relative imports.',
+    'Import a package only through its front door, "@/modules/<package>" or "@/modules/<package>/server". Inside a package, use relative imports.',
 };
 const moduleBoundaries = [
   {
@@ -82,7 +82,7 @@ const moduleBoundaries = [
     const patterns = [noDeepModuleImport];
     if (forbidden.length > 0) {
       patterns.push({
-        regex: `^@/modules/(${forbidden.join("|")})$`,
+        regex: `^@/modules/(${forbidden.join("|")})(/server)?$`,
         message: `The "${pkg}" package may not import this package. Allowed: ${allowed.join(", ") || "none"}.`,
       });
     }

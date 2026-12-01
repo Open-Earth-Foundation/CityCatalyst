@@ -80,3 +80,15 @@ When a start stops on a `submission_uncertain` entry without a job ID, look for 
 ## Cost cap
 
 Before each new submit the runner adds up the cost of the saved attempts in the ledger. Above `--cap-usd` (default US$ 25) it submits nothing more, lets the attempts in flight finish, names the attempts not run and exits 3. Attempts in flight do not count until they finish, so the total can pass the cap by up to 3 attempts. An attempt with no usage in its envelope counts as 0.
+
+## Summary
+
+`summary.ts` is the only way to read numbers from a held-out run's `results.json`. It reads that file and the ledger (`jobs.json`) and prints per-case and overall scores (recall, precision, value accuracy, totals within tolerance, the variant recall, failed attempts, rows lost in approve by issue code, tokens, cost and wall time). Cost and wall time come from the ledger; token counts come from the pipeline usage in `results.json`.
+
+Every field of the output is picked by name from an allow-list, never copied from a source object, so no row label, value, GPC reference or answer-key content can reach it. Issue codes are the only free-text keys, and only when they match `[a-z0-9-]+`. Do not open `results.json` or `report.md` of a held-out run to get the numbers.
+
+```bash
+npx tsx scripts/ghgi-agentic-extraction/summary.ts --results <run folder>/results.json --ledger <out folder>/jobs.json [--json]
+```
+
+A missing file or bad arguments print one line and exit 2.

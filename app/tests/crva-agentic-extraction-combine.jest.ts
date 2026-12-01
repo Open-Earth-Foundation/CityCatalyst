@@ -64,7 +64,7 @@ describe("sameValue", () => {
       sameValue(
         c12(
           "Olas de calor",
-          "Energía eléctrica y telecomunicaciones",
+          "Energías eléctricas",
           "Cortes de energía en 2013",
         ),
         c12(
@@ -120,6 +120,18 @@ describe("voteValues", () => {
   it.each([
     ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
     ["C1.1a", { group: "children" }, { group: "elderly" }],
+    ["C1.1a", { group: "adults" }, { group: "older adults" }],
+    ["C1.2a", { sector: "transport" }, { sector: "public transport" }],
+    [
+      "C1.2a",
+      { sector: "Energía eléctrica" },
+      { sector: "Energía eléctrica y telecomunicaciones" },
+    ],
+    [
+      "C1.2a",
+      { sector: "road transport" },
+      { sector: "public road transport" },
+    ],
   ])("does not count shared hazard words as agreement in %s", (field, a, b) => {
     const hazard = "extreme heat events";
     const description = "Impacts documented in the climate report";
@@ -141,12 +153,16 @@ describe("voteValues", () => {
     ).toEqual([]);
   });
 
-  // One or two tokens per part: Jaccard 0.6 alone would need identical token sets.
   it.each([
     ["C1.2a", { sector: "Salud" }, { sector: "Salud pública" }],
     ["C1.1a", { group: "Niños" }, { group: "Niños y niñas" }],
+    [
+      "C1.2a",
+      { sector: "Servicios de salud" },
+      { sector: "servicio de SALÚD" },
+    ],
   ])(
-    "counts an added qualifier on the affected part as agreement in %s",
+    "counts known equivalent labels and ordinary spelling variants as agreement in %s",
     (field, a, b) => {
       const hazard = "Olas de calor";
       const description = "Impactos documentados";

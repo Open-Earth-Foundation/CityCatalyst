@@ -53,7 +53,7 @@ Order of work:
 
 The runner prints only case ids, attempt numbers, job IDs, states, token counts, cost and times. From an envelope it reads only `execution_status`, `usage`, `cost_usd` and `version`. The pipeline's envelopes carry no `cost_usd` or `version`; since `/v1/config` was checked, their tokens are priced at `gpt-6.1-sol`.
 
-Exit codes: 0 every attempt saved or rejected by the service; 2 setup error (bad arguments, missing PDF or file, failed config check, another live run using `--out`) or any unexpected error, printed as one line; 3 stopped by the cap or by an uncertain submission, or attempts left to resume or submit; 130 interrupted.
+Exit codes: 0 every attempt saved or rejected by the service; 2 setup error (bad arguments, missing PDF or file, failed config check, another live run using `--out`), a submit refused by the service (credentials, rate limit), or any unexpected error, printed as one line; 3 stopped by the cap or by an uncertain submission, or attempts left to resume or submit; 130 interrupted.
 
 `app/reports/` is git-ignored. Never commit PDFs, envelopes, answer keys, `.env` or `config.local.json`.
 
@@ -71,7 +71,16 @@ Exit codes: 0 every attempt saved or rejected by the service; 2 setup error (bad
 
 Never resubmit a job whose submission is uncertain: it may already be running and paid. To recover, start the same command again with the same `--out`: it skips saved attempts and resumes known jobs by ID. A folder only resumes the cases and attempts it was started with, and refuses inputs (prompt, schema, PDF) that changed after an attempt was submitted. `jobs.lock` keeps a second runner off the same folder: it holds the runner's PID and start time. A start refuses a lock whose PID is running, and takes over (and says so) a lock whose PID is not.
 
-A 4xx answer to the submit (`POST /v1/extractions`), read from the client log when the log has no `Accepted job` line, is a definite rejection: the service created no job and nothing was paid (for example 422 for a PDF it cannot read, such as an encrypted one). The attempt becomes `failed` with `reason: "rejected_<status>"`, is never retried, and the run goes on. The closing summary lists rejected attempts separately. A start also applies this rule to a `submission_uncertain` entry whose log shows such a rejection. Anything else without a job ID (a 5xx, a connection error, a timeout, no or several POST lines) stays uncertain.
+The client log of a submit without a job ID is read strictly (acceptance always wins; only one `POST .../v1/extractions` line counts):
+
+| Answer to the submit POST | Outcome | Ledger | Run |
+| --- | --- | --- | --- |
+| `Accepted job <id>;` in the log | accepted | `running`, then saved | goes on |
+| 400, 413, 415 or 422 (the payload is not acceptable; 422 is what the service answers for an encrypted or unreadable PDF) | rejected: no job, nothing paid | `failed`, `reason: "rejected_<status>"`, `costUsd` 0, no envelope | goes on; never retried |
+| any other 4xx (401/403: check `EXTRACTION_API_KEY`; 429: rate limit, start again later; 404, 405, 408, 409, ...) | refused: no job, but every later attempt would fail the same way | back to `pending` | stops new submits, in-flight attempts finish, exit 2; the next start submits it again |
+| 5xx, connection error, timeout, no or several POST lines, anything else | uncertain | `submission_uncertain` | stops new submits, exit 3 (Recovery below) |
+
+A start applies the same reading to each `submission_uncertain` entry without a job ID. A rejected attempt is scored as a failed attempt (0) and has no manifest entry; the closing summary lists rejected attempts separately.
 
 An attempt that settles as `submission_uncertain` without a job ID during a run (the client ended before the service accepted the upload, for example on an upload timeout or with the service down) stops every new submit at once. Attempts in flight finish and are saved, and the run exits 3 naming the uncertain attempt.
 

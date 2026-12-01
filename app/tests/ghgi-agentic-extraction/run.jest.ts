@@ -32,6 +32,8 @@ import {
   pagesLine,
   recoverUncertain,
   rejectAttempt,
+  requeueAttempt,
+  SubmitRefused,
   resolvePdfs,
   schedule,
   selectCases,
@@ -641,6 +643,69 @@ ${POST_422}`),
     ).toEqual({
       kind: "uncertain",
     });
+  });
+});
+
+const post = (status: number, text = "X") =>
+  `INFO HTTP Request: POST http://127.0.0.1:8080/v1/extractions "HTTP/1.1 ${status} ${text}"`;
+
+describe("submitOutcome by status", () => {
+  it("payload statuses are rejections", () => {
+    for (const status of [400, 413, 415, 422])
+      expect(submitOutcome(post(status))).toEqual({ kind: "rejected", status });
+  });
+
+  it("other 4xx are refusals that stop the run", () => {
+    for (const status of [401, 403, 429, 404])
+      expect(submitOutcome(post(status))).toEqual({ kind: "refused", status });
+  });
+
+  it("5xx stays uncertain", () => {
+    for (const status of [500, 503])
+      expect(submitOutcome(post(status))).toEqual({ kind: "uncertain" });
+  });
+});
+
+describe("refused submits", () => {
+  it("go back to pending, stop new submits, and let in-flight attempts finish", async () => {
+    const ledger = startLedger(null, ["C-035"], 4);
+    const submitted: number[] = [];
+    const result = await schedule({
+      ledger,
+      capUsd: 25,
+      parallel: 2,
+      submit: async (e) => {
+        submitted.push(e.attempt);
+        if (e.attempt === 1) {
+          await new Promise((r) => setTimeout(r, 1));
+          Object.assign(e, requeueAttempt(e));
+          throw new SubmitRefused(401);
+        }
+        await new Promise((r) => setTimeout(r, 30));
+        Object.assign(e, { status: "completed", jobId: "j2", costUsd: 1 });
+      },
+      resume: async () => {
+        throw new Error("not expected");
+      },
+      log: () => {},
+    });
+    expect(submitted).toEqual([1, 2]);
+    expect(ledger[1].status).toBe("completed");
+    expect(result.stopReason).toBe("refused");
+    expect(result.refusedStatus).toBe(401);
+    expect(result.notRun.map((e) => e.attempt)).toEqual([1, 3, 4]);
+    // A later start submits the refused attempt again.
+    expect(ledger[0]).toMatchObject({ status: "pending", jobId: null });
+    expect(nextAction(ledger[0])).toBe("submit");
+  });
+
+  it("a start puts an uncertain entry whose log shows a 401 back to pending", () => {
+    const ledger = [
+      entry({ status: "submission_uncertain", submittedAt: "x" }),
+    ];
+    const recovered = recoverUncertain(ledger, () => post(401, "Unauthorized"));
+    expect(recovered.requeued).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ status: "pending", submittedAt: null });
   });
 });
 

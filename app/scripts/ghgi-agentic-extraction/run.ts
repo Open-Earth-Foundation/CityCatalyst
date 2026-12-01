@@ -374,8 +374,9 @@ const message = (err: unknown) =>
  * Runs up to `parallel` attempts at once: known jobs are resumed first, then
  * pending ones submitted. An uncertain submission, found at start or left by a
  * submit during the run, stops every new submit; so does passing the cap,
- * checked before each submit. In-flight attempts finish. An attempt that
- * throws keeps the state its runner saved.
+ * checked before each submit, and so does a submit refused by the service
+ * (`SubmitRefused`: credentials or rate limit). In-flight attempts finish. An
+ * attempt that throws keeps the state its runner saved.
  */
 export async function schedule(input: {
   ledger: LedgerEntry[];
@@ -384,15 +385,20 @@ export async function schedule(input: {
   submit: (e: LedgerEntry) => Promise<void>;
   resume: (e: LedgerEntry) => Promise<void>;
   log?: (line: string) => void;
-}): Promise<{ stopReason: "cap" | "uncertain" | null; notRun: LedgerEntry[] }> {
+}): Promise<{
+  stopReason: "cap" | "uncertain" | "refused" | null;
+  notRun: LedgerEntry[];
+  refusedStatus?: number;
+}> {
   const { ledger, capUsd, parallel, submit, resume } = input;
   const log = input.log ?? console.error;
   const withAction = (action: ReturnType<typeof nextAction>) =>
     ledger.filter((e) => nextAction(e) === action);
   const notRun = withAction("stop");
-  let stopReason: "cap" | "uncertain" | null = notRun.length
+  let stopReason: "cap" | "uncertain" | "refused" | null = notRun.length
     ? "uncertain"
     : null;
+  let refusedStatus: number | undefined;
   const queue = [...withAction("resume"), ...withAction("submit")];
 
   const worker = async () => {
@@ -411,6 +417,11 @@ export async function schedule(input: {
         log(
           `${e.caseId} attempt ${e.attempt}: ${message(err)} (left ${e.status})`,
         );
+        if (err instanceof SubmitRefused) {
+          stopReason = "refused";
+          refusedStatus = err.status;
+          notRun.push(e);
+        }
       }
       if (nextAction(e) === "stop") {
         stopReason = "uncertain";
@@ -420,7 +431,9 @@ export async function schedule(input: {
   };
   await Promise.all(Array.from({ length: parallel }, worker));
   notRun.sort((a, b) => ledger.indexOf(a) - ledger.indexOf(b));
-  return { stopReason, notRun };
+  return refusedStatus === undefined
+    ? { stopReason, notRun }
+    : { stopReason, notRun, refusedStatus };
 }
 
 export function parseJobId(log: string): string | null {
@@ -436,6 +449,34 @@ function failureNote(jobId: string | null): string {
     : `The client log has no job ID: ${UNCERTAIN_NOTE}`;
 }
 
+/**
+ * Answers to the submit that say this request's payload is not acceptable, so
+ * the service created no job and this attempt can never succeed: a definite
+ * rejection, recorded as failed. Other 4xx answers are about the service or
+ * the credentials, not this PDF (see `submitOutcome`).
+ */
+const REJECTED_STATUSES = new Set([
+  400, // malformed form fields
+  413, // upload too large
+  415, // not a PDF upload
+  422, // unreadable or encrypted PDF, invalid schema or prompt (api.py)
+]);
+
+/** The submit was refused for a reason every later attempt would share. */
+export class SubmitRefused extends Error {
+  constructor(readonly status: number) {
+    super(
+      `the service refused the submit with HTTP ${status}: ${refusalHint(status)}`,
+    );
+  }
+}
+
+export function refusalHint(status: number): string {
+  if (status === 401 || status === 403) return "check EXTRACTION_API_KEY";
+  if (status === 429) return "rate limit, start again later";
+  return `HTTP ${status}, check the service`;
+}
+
 /** The client's httpx log line for one request. */
 const HTTP_LINE =
   /^INFO HTTP Request: (\S+) (\S+) "HTTP\/[\d.]+ (\d{3})(?: [^"]*)?"$/;
@@ -443,14 +484,17 @@ const HTTP_LINE =
 /**
  * What the client log says about the submit. A job ID means accepted, whatever
  * else the log shows. Without one, a single 4xx answer to the POST to
- * `/v1/extractions` is a definite rejection: the service created no job.
- * Anything else (5xx, no POST line, several, unreadable) is uncertain.
+ * `/v1/extractions` means the service created no job: `rejected` for a
+ * payload status (REJECTED_STATUSES), `refused` for any other 4xx (credentials,
+ * rate limit, wrong service). Anything else (5xx, no POST line, several,
+ * unreadable) is uncertain.
  */
 export function submitOutcome(
   log: string,
 ):
   | { kind: "accepted"; jobId: string }
   | { kind: "rejected"; status: number }
+  | { kind: "refused"; status: number }
   | { kind: "uncertain" } {
   const jobId = parseJobId(log);
   if (jobId) return { kind: "accepted", jobId };
@@ -467,9 +511,9 @@ export function submitOutcome(
     });
   if (posts.length !== 1) return { kind: "uncertain" };
   const status = Number(posts[0][3]);
-  return status >= 400 && status <= 499
-    ? { kind: "rejected", status }
-    : { kind: "uncertain" };
+  if (REJECTED_STATUSES.has(status)) return { kind: "rejected", status };
+  if (status >= 400 && status <= 499) return { kind: "refused", status };
+  return { kind: "uncertain" };
 }
 
 /** A rejected submit: failed for good, nothing paid, no envelope. */
@@ -488,17 +532,35 @@ export function rejectAttempt(
   };
 }
 
+/** A refused submit: nothing that could be accepted was sent; back to pending. */
+export function requeueAttempt(entry: LedgerEntry): LedgerEntry {
+  return {
+    ...entry,
+    status: "pending",
+    jobId: null,
+    submittedAt: null,
+    finishedAt: null,
+    costUsd: null,
+  };
+}
+
 /**
  * Uncertain entries without a job ID, read again from their client log: a job
  * ID makes them `running` (a client left running by an interrupted start can
- * be accepted after it ended); a definite rejection makes them `failed`.
+ * be accepted after it ended); a definite rejection makes them `failed`; a
+ * refused submit makes them `pending` again.
  */
 export function recoverUncertain(
   ledger: LedgerEntry[],
   readLog: (e: LedgerEntry) => string | null,
-): { resumed: LedgerEntry[]; rejected: LedgerEntry[] } {
+): {
+  resumed: LedgerEntry[];
+  rejected: LedgerEntry[];
+  requeued: LedgerEntry[];
+} {
   const resumed: LedgerEntry[] = [];
   const rejected: LedgerEntry[] = [];
+  const requeued: LedgerEntry[] = [];
   for (const e of ledger) {
     if (e.status !== "submission_uncertain" || e.jobId) continue;
     const outcome = submitOutcome(readLog(e) ?? "");
@@ -508,9 +570,12 @@ export function recoverUncertain(
     } else if (outcome.kind === "rejected") {
       Object.assign(e, rejectAttempt(e, outcome.status));
       rejected.push(e);
+    } else if (outcome.kind === "refused") {
+      Object.assign(e, requeueAttempt(e));
+      requeued.push(e);
     }
   }
-  return { resumed, rejected };
+  return { resumed, rejected, requeued };
 }
 
 /** An unreadable lock younger than this may be one being written: refuse it. */
@@ -745,6 +810,10 @@ async function main(): Promise<number> {
     for (const e of recovered.rejected)
       console.log(
         `${tag(e)}: rejected by the service (${e.reason?.slice("rejected_".length)}) per its client log; recorded as failed`,
+      );
+    for (const e of recovered.requeued)
+      console.log(
+        `${tag(e)}: the service refused its submit (no job) per its client log; pending again`,
       );
 
     // Inputs and run.json.
@@ -1104,6 +1173,11 @@ async function runLedger(input: {
       );
       return;
     }
+    if (jobId === null && outcome.kind === "refused") {
+      Object.assign(e, requeueAttempt(e));
+      save();
+      throw new SubmitRefused(outcome.status);
+    }
     if (existsSync(outFile)) {
       const text = readFileSync(outFile, "utf8");
       writeFileSync(path.join(out, resultFile(e)), text);
@@ -1140,7 +1214,7 @@ async function runLedger(input: {
     await finish(e, jobId, text);
   };
 
-  const { stopReason, notRun } = await schedule({
+  const { stopReason, notRun, refusedStatus } = await schedule({
     ledger: entries,
     capUsd,
     parallel: PARALLEL,
@@ -1177,6 +1251,13 @@ async function runLedger(input: {
     );
   if (left("submit").length)
     console.error(`Not submitted: ${names(left("submit"))}.`);
+  if (refusedStatus !== undefined) {
+    console.error(
+      `Stopped: the service refused a submit with HTTP ${refusedStatus} (${refusalHint(refusedStatus)}); no job was created. Fix it, then start again: the pending attempts are submitted then.`,
+    );
+    // An uncertain submit still needs the manual recovery of exit 3.
+    if (!left("stop").length) return 2;
+  }
   return stopReason || entries.some((e) => nextAction(e) !== "skip") ? 3 : 0;
 }
 

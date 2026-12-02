@@ -14,6 +14,18 @@
  *     responses:
  *       200:
  *         description: Account successfully deleted.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Indicates whether the account deletion was successful
+ *             examples:
+ *               example:
+ *                 value:
+ *                   success: true
  *       401:
  *         description: User must be authenticated to delete account.
  *       502:

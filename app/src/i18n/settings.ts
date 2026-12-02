@@ -1,15 +1,4 @@
-export const fallbackLng = "en";
-export const languages = [fallbackLng, "de", "es", "fr", "pt"];
-export const defaultNS = "translation";
-
-export function getOptions(lng: string = fallbackLng, ns: string = defaultNS) {
-  return {
-    // debug: true,
-    supportedLngs: languages,
-    fallbackLng,
-    lng,
-    fallbackNS: defaultNS,
-    defaultNS,
-    ns,
-  };
-}
+// Transitional re-export (CC-1312). The code lives in src/modules/shared/i18n.
+// Import from "@/modules/shared" or "@/modules/shared/server" instead.
+// eslint-disable-next-line no-restricted-imports
+export * from "@/modules/shared/i18n/settings";

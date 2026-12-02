@@ -245,7 +245,7 @@ Add `@swagger` comments above imports for OpenAPI generation:
 
 ## RTK Query (`src/services/api.ts`)
 
-Main client-side data layer. Uses `fetchBaseQuery` with `baseUrl: "/api/v1/"` and `credentials: "include"`.
+Main client-side data layer. The base API (`fetchBaseQuery` with `baseUrl: "/api/v1/"` and `credentials: "include"`, plus `tagTypes`) is in `src/modules/shared/base-api.ts`; `api.ts` adds the endpoints with `baseApi.injectEndpoints`.
 
 ### Existing Tag Types
 

@@ -3,6 +3,7 @@
 // Ownership and rules: app/docs/ModularMonolith.md.
 
 export { logger } from "./logger";
+export { baseApi } from "./base-api";
 export * from "./feature-flags";
 export {
   env,

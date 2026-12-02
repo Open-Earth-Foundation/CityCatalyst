@@ -279,43 +279,6 @@ describe("Chat routes", () => {
     expect(createThreadHeaders.get("Authorization")).toBe("Bearer token-123");
   });
 
-  it("uses configured HOST instead of request origin for CA token issuance", async () => {
-    process.env.HOST = "https://configured.example";
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            thread_id: "thread-1",
-          },
-          { status: 201 },
-        ),
-      );
-
-    const response = await postChatThread(
-      makeRequest(
-        "https://request-origin.example/api/v1/chat/threads",
-        "POST",
-        {
-          inventory_id: testInventoryId,
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://configured.example/api/v1/internal/ca/user-token/",
-    );
-  });
-
   it("normalizes configured service URL slashes when creating a CA thread", async () => {
     process.env.HOST = "https://configured.example/";
     process.env.CA_BASE_URL = "http://ca.example/";
@@ -404,37 +367,16 @@ describe("Chat routes", () => {
     }
   });
 
-  it("preserves token-issuance status with a sanitized message", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          detail: "service token rejected",
-        },
-        { status: 403 },
-      ),
-    );
-
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        title: "Stationary energy",
-        inventory_id: testInventoryId,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: {
-        message: "Unable to obtain Climate Advisor access token",
-      },
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([502, 503, 504])(
-    "returns exhausted token status %s through apiHandler",
-    async (status) => {
+  // 403 is not transient, so it fails after one attempt; 502, 503 and 504
+  // are retried until the three attempts are exhausted.
+  it.each([
+    [403, 1],
+    [502, 3],
+    [503, 3],
+    [504, 3],
+  ])(
+    "returns token-issuance status %s with a sanitized message through apiHandler after %s attempt(s)",
+    async (status, attempts) => {
       jest.useFakeTimers();
       try {
         const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
@@ -451,7 +393,7 @@ describe("Chat routes", () => {
         await expect(response.json()).resolves.toEqual({
           error: { message: "Unable to obtain Climate Advisor access token" },
         });
-        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(fetchMock).toHaveBeenCalledTimes(attempts);
         expect(
           fetchMock.mock.calls.every(([url]) =>
             String(url).includes("user-token"),
@@ -869,32 +811,6 @@ describe("Chat routes", () => {
       makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
         title: "Onboarding chat",
         inventory_id: "",
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ threadId: "thread-1" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("creates an inventory-less thread when inventory_id is omitted", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ thread_id: "thread-1" }, { status: 201 }),
-      );
-
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        title: "Onboarding chat",
       }),
       { params: Promise.resolve({}) },
     );

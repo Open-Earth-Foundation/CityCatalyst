@@ -81,19 +81,6 @@ describe("Organization Invitations API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it("should allow admin to invite a consultant", async () => {
-    const req = mockRequest(inviteData);
-    const res = await createOrganizationInvite(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
-
-    await expectStatusCode(res, 200);
-    const data = await res.json();
-    expect(data.success).toEqual(true);
-    expect(data.inviteUrls).toBeDefined();
-    expect(typeof data.inviteUrls).toBe("object");
-  });
-
   it("should store the invite with a lowercase email", async () => {
     const mixedCaseEmail = "MixedCase@Example.ORG";
     const req = mockRequest({

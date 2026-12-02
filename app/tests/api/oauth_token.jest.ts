@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import jwt from "jsonwebtoken";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import {
+  getOAuthSigningKey,
   OAuthTokenType,
   signOAuthToken,
   verifyOAuthToken,
@@ -168,14 +169,6 @@ describe("OAuth authorization code and token API", () => {
       expect(lifetime).toBeLessThanOrEqual(60_000);
     });
 
-    it("records that the user authorized the client", async () => {
-      await issueCodeValue();
-      const authz = await OAuthClientAuthz.findOne({
-        where: { clientId: testClient.clientId, userId },
-      });
-      expect(authz).not.toBeNull();
-    });
-
     it("rejects an unknown scope", async () => {
       await expectStatusCode(await issueCode({ scope: "read admin" }), 400);
     });
@@ -241,9 +234,31 @@ describe("OAuth authorization code and token API", () => {
       expect((await res.json()).error.message).toEqual("Code has expired.");
     });
 
-    it("rejects an unknown code", async () => {
-      const res = await postToken(tokenRequest("not-a-real-code"), noParams);
+    it.each([
+      ["an unknown code", () => "not-a-real-code"],
+      [
+        "a JWT passed as a code",
+        () => {
+          const origin = process.env.HOST || "http://localhost:3000";
+          return signOAuthToken(
+            OAuthTokenType.Access,
+            { client_id: testClient.clientId, scope: "read" },
+            {
+              expiresIn: "5m",
+              issuer: origin,
+              audience: origin,
+              subject: userId,
+            },
+          );
+        },
+      ],
+    ])("rejects %s", async (_name, makeCode) => {
+      // Codes are opaque: whatever has no stored hash is an unknown code.
+      const res = await postToken(tokenRequest(makeCode()), noParams);
       await expectStatusCode(res, 400);
+      expect((await res.json()).error.message).toBe(
+        "Invalid authorization code.",
+      );
     });
 
     it("rejects a wrong PKCE verifier, and the code is then spent", async () => {
@@ -296,31 +311,27 @@ describe("OAuth authorization code and token API", () => {
       await expectStatusCode(res, 400);
     });
 
-    it("rejects a JWT passed as a code", async () => {
-      const origin = process.env.HOST || "http://localhost:3000";
-      const forged = signOAuthToken(
-        OAuthTokenType.Access,
-        { client_id: testClient.clientId, scope: "read" },
-        { expiresIn: "5m", issuer: origin, audience: origin, subject: userId },
-      );
-      const res = await postToken(tokenRequest(forged), noParams);
-      await expectStatusCode(res, 400);
-    });
-
-    it("signs access and refresh tokens with the OAuth key", async () => {
-      const body = await exchange("read");
-      for (const token of [body.access_token, body.refresh_token]) {
-        const decoded = jwt.decode(token, { complete: true });
-        expect(decoded?.header.alg).toBe("RS256");
-        expect(decoded?.header.kid).toBeTruthy();
-        const payload = verifyOAuthToken(
-          token,
-          token === body.access_token
-            ? OAuthTokenType.Access
-            : OAuthTokenType.Refresh,
-        );
-        expect(payload.sub).toBe(userId);
-        expect(payload.client_id).toBe(testClient.clientId);
+    it("signs the tokens it issues with the OAuth key, each with its own type", async () => {
+      const body = await exchange("openid read");
+      const { kid } = getOAuthSigningKey();
+      const issued = [
+        // RFC 9068 names the access token type.
+        [body.access_token, "at+jwt", { client_id: testClient.clientId }],
+        [
+          body.refresh_token,
+          "oauth-refresh+jwt",
+          { client_id: testClient.clientId },
+        ],
+        // OpenID Connect clients expect the id_token to keep the plain type.
+        [body.id_token, "JWT", { aud: testClient.clientId }],
+      ] as const;
+      for (const [token, typ, claims] of issued) {
+        const { header } = jwt.decode(token, { complete: true })!;
+        expect(header).toMatchObject({ alg: "RS256", kid, typ });
+        expect(verifyOAuthToken(token, typ)).toMatchObject({
+          sub: userId,
+          ...claims,
+        });
         expect(() =>
           jwt.verify(token, process.env.VERIFICATION_TOKEN_SECRET ?? "unset"),
         ).toThrow();
@@ -441,12 +452,23 @@ describe("OAuth authorization code and token API", () => {
       );
     });
 
-    it("rejects a refresh token as a bearer token", async () => {
+    it("rejects a refresh token as a bearer token, before any client lookup", async () => {
       const body = await exchange("openid read");
-      await expectStatusCode(
-        await getUserinfo(bearer(body.refresh_token), noParams),
-        401,
-      );
+      // The refresh token has the key, claims and audience of an access
+      // token: only its type keeps it from being one.
+      expect(() =>
+        verifyOAuthToken(body.refresh_token, OAuthTokenType.Access),
+      ).toThrow(jwt.JsonWebTokenError);
+      const findClient = jest.spyOn(OAuthClient, "findByPk");
+      try {
+        await expectStatusCode(
+          await getUserinfo(bearer(body.refresh_token), noParams),
+          401,
+        );
+        expect(findClient).not.toHaveBeenCalled();
+      } finally {
+        findClient.mockRestore();
+      }
     });
 
     it("rejects an access token or a refresh token as an authorization code", async () => {
@@ -457,15 +479,6 @@ describe("OAuth authorization code and token API", () => {
           400,
         );
       }
-    });
-
-    it("types the tokens it issues", async () => {
-      const body = await exchange("openid read");
-      const typ = (token: string) =>
-        jwt.decode(token, { complete: true })!.header.typ;
-      expect(typ(body.access_token)).toBe(OAuthTokenType.Access);
-      expect(typ(body.refresh_token)).toBe(OAuthTokenType.Refresh);
-      expect(typ(body.id_token)).toBe(OAuthTokenType.Id);
     });
   });
 

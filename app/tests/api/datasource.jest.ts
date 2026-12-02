@@ -216,8 +216,6 @@ describe("DataSource API", () => {
     expect(data.length).toBe(2);
   });
 
-  it.todo("should apply data sources");
-
   it("should delete an inventory value", async () => {
     const datasource = await db.models.DataSource.findOne({
       // @ts-expect-error -- `url` is typed as `string | undefined`, not `string | null`, even though the DB column allows NULL

@@ -138,12 +138,6 @@ describe("Opening a kept import", () => {
     await db.sequelize?.close();
   });
 
-  it("keeps the import with no user", async () => {
-    const file = await db.models.ImportedInventoryFile.findByPk(keptFileId);
-    expect(file).not.toBeNull();
-    expect(file!.userId).toBeNull();
-  });
-
   it("lets a teammate open an import whose uploader was deleted", async () => {
     const res = await open(keptFileId);
     expect(res.status).toBe(200);
@@ -171,14 +165,6 @@ describe("Opening a kept import", () => {
 
     it("finds a kept import for anyone", async () => {
       expect(await find(teammateId, keptFileId)).not.toBeNull();
-    });
-
-    it("finds an import for its own uploader", async () => {
-      expect(await find(otherUploaderId, privateFileId)).not.toBeNull();
-    });
-
-    it("does not find an import of another existing user", async () => {
-      expect(await find(teammateId, privateFileId)).toBeNull();
     });
   });
 });

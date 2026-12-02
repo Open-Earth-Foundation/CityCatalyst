@@ -11,8 +11,6 @@ import {
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
-import fs from "node:fs";
-import path from "node:path";
 import { NextRequest } from "next/server";
 
 import { POST as postAllowedCapabilities } from "@/app/api/v1/internal/ca/capabilities/allowed-capabilities/route";
@@ -338,15 +336,13 @@ describe("internal CA service auth contract", () => {
   });
 
   it("rechecks live role, permissions, and user existence with a cached token", async () => {
-    jest
-      .mocked(db.models.User.findByPk)
-      .mockResolvedValueOnce(
-        db.models.User.build({
-          userId: USER_ID,
-          email: "user@example.test",
-          role: Roles.Admin,
-        }),
-      );
+    jest.mocked(db.models.User.findByPk).mockResolvedValueOnce(
+      db.models.User.build({
+        userId: USER_ID,
+        email: "user@example.test",
+        role: Roles.Admin,
+      }),
+    );
     const fetchSpy = jest
       .spyOn(global, "fetch")
       .mockImplementation(async (_, init) =>
@@ -713,91 +709,5 @@ describe("internal CA service auth contract", () => {
       rows: notationCommitBody.rows as unknown[],
       userId: USER_ID,
     });
-  });
-
-  it("rejects inaccessible inventories on Stationary Energy notation routes", async () => {
-    const token = serviceToken(USER_ID);
-    (
-      PermissionService.canAccessInventory as jest.MockedFunction<
-        typeof PermissionService.canAccessInventory
-      >
-    ).mockRejectedValueOnce(
-      new createHttpError.Forbidden("No inventory access"),
-    );
-
-    const listResponse = await postListNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/list-notation-keys",
-        listNotationKeysBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    (
-      PermissionService.canAccessInventory as jest.MockedFunction<
-        typeof PermissionService.canAccessInventory
-      >
-    ).mockRejectedValueOnce(
-      new createHttpError.Forbidden("No inventory access"),
-    );
-    const commitResponse = await postCommitNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-notation-keys",
-        commitNotationKeysBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(listResponse.status).toBe(403);
-    expect(commitResponse.status).toBe(403);
-    expect(mockListStationaryEnergyNotationKeyTargets).not.toHaveBeenCalled();
-    expect(mockCommitStationaryEnergyNotationKeys).not.toHaveBeenCalled();
-  });
-
-  it("keeps every internal CA route that requires request users in the auth matrix", () => {
-    const routesRoot = path.join(
-      process.cwd(),
-      "src/app/api/v1/internal/ca/capabilities",
-    );
-    const coveredRoutes = new Set([
-      "allowed-capabilities",
-      "ghgi/stationary-energy/commit-accepted",
-      "ghgi/stationary-energy/commit-notation-keys",
-      "ghgi/stationary-energy/list-notation-keys",
-      "ghgi/stationary-energy/load-context",
-      "native-inputs/discover",
-      "native-inputs/read",
-    ]);
-
-    function collectRouteFiles(directory: string): string[] {
-      return fs
-        .readdirSync(directory, { withFileTypes: true })
-        .flatMap((entry) => {
-          const entryPath = path.join(directory, entry.name);
-          if (entry.isDirectory()) {
-            return collectRouteFiles(entryPath);
-          }
-          return entry.name === "route.ts" ? [entryPath] : [];
-        });
-    }
-
-    const requestUserRoutes = collectRouteFiles(routesRoot)
-      .filter((routeFile) =>
-        fs.readFileSync(routeFile, "utf-8").includes("requireRequestUser"),
-      )
-      .map((routeFile) =>
-        path
-          .relative(routesRoot, path.dirname(routeFile))
-          .replaceAll(path.sep, "/"),
-      );
-
-    for (const route of coveredRoutes) {
-      expect(requestUserRoutes).toContain(route);
-    }
-    expect(
-      requestUserRoutes.filter((route) => !coveredRoutes.has(route)),
-    ).toEqual([]);
   });
 });

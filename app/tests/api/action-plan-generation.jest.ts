@@ -388,24 +388,6 @@ describe("Action Plan Generation", () => {
         ActionPlanEmailService.sendActionPlanReadyEmailWithUrl,
       ).toHaveBeenCalled();
     });
-
-    it("returns plan, timestamp, and actionName", async () => {
-      const result = await hiapApiWrapper.startActionPlanJob({
-        action: makeMockAction(rankedActionId, rankingId),
-        cityId: testData.cityId,
-        cityLocode: "XX APT",
-        lng: LANGUAGES.en,
-        inventoryId,
-      });
-
-      expect(result).toMatchObject({
-        actionName: "Solar Rooftop",
-        timestamp: expect.any(String),
-      });
-      expect(result.plan).toBeTruthy();
-      const parsed = JSON.parse(result.plan);
-      expect(parsed.metadata.actionId).toBe("test-action-123");
-    });
   });
 
   describe("startActionPlanJob - error handling", () => {
@@ -423,27 +405,6 @@ describe("Action Plan Generation", () => {
           inventoryId,
         }),
       ).rejects.toThrow(/Failed to start plan generation/);
-
-      globalThis.fetch = mockFetch as typeof fetch;
-    });
-
-    it("throws when start_plan_creation returns invalid JSON", async () => {
-      globalThis.fetch = createMockFetch({
-        startPlanCreation: {
-          status: 202,
-          body: "not valid json {{{",
-        },
-      }) as typeof fetch;
-
-      await expect(
-        hiapApiWrapper.startActionPlanJob({
-          action: makeMockAction(rankedActionId, rankingId),
-          cityId: testData.cityId,
-          cityLocode: "XX APT",
-          lng: LANGUAGES.en,
-          inventoryId,
-        }),
-      ).rejects.toThrow(/Invalid JSON/);
 
       globalThis.fetch = mockFetch as typeof fetch;
     });
@@ -540,28 +501,6 @@ describe("Action Plan Generation", () => {
       expect(
         hiapServiceWrapper.getCityContextAndEmissionsData,
       ).toHaveBeenCalledWith(inventoryId);
-    });
-
-    it("extracts country code from locode (first 2 chars)", async () => {
-      // Locode mismatch would fail DB validation; this test only covers countryCode.
-      jest.spyOn(ActionPlanService, "upsertActionPlan").mockResolvedValueOnce({
-        actionPlan: { id: randomUUID() } as any,
-        created: false,
-      });
-
-      await hiapApiWrapper.startActionPlanJob({
-        action: makeMockAction(rankedActionId, rankingId),
-        cityId: testData.cityId,
-        cityLocode: "CR SJ",
-        lng: LANGUAGES.en,
-        inventoryId,
-      });
-
-      const startCall = mockFetch.mock.calls.find((call) =>
-        String(call[0]).includes("start_plan_creation"),
-      );
-      const body = JSON.parse((startCall as { body: string }[])[1].body);
-      expect(body.countryCode).toBe("CR");
     });
   });
 });

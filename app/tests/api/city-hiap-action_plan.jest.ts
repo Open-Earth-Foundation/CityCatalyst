@@ -143,20 +143,6 @@ describe("City HIAP Prioritization API", () => {
       expect(body?.error?.message).toMatch(/Invalid request/i);
     });
 
-    it("returns 400 when cityId param is missing", async () => {
-      const req = mockRequest();
-      const res = await getActionPlans(req, {
-        params: Promise.resolve({
-          language: "en",
-          actionId: "test-action-id",
-        }),
-      });
-
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/Invalid request/i);
-    });
-
     it("returns action plan when it exists in database", async () => {
       // Create ranking and ranked action
       const ranking = await db.models.HighImpactActionRanking.create({

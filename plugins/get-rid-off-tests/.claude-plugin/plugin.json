@@ -1,0 +1,6 @@
+{
+  "name": "get-rid-off-tests",
+  "version": "0.1.0",
+  "author": { "name": "CityCatalyst" },
+  "description": "Review test cases sequentially with subagents and document which checks are safe to remove."
+}

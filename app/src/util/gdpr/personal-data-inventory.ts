@@ -24,7 +24,8 @@ export interface PersonalDataDataset {
 export const PERSONAL_DATA_INVENTORY: PersonalDataDataset[] = [
   {
     table: "User",
-    purpose: "Account profile for a signed-in person.",
+    purpose:
+      "Account profile for a signed-in person. Credentials, 2FA, and OAuth grants live in OpenEarth Identity (CC-1283 / CC-1284); this row is the CityCatalyst shell profile keyed by the same userId (`sub`).",
     legalBasis: "Contract (Art. 6(1)(b)) and access obligation (Art. 15).",
     idFields: ["userId"],
     fields: [

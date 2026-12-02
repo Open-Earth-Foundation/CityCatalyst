@@ -2,14 +2,14 @@
 
 **Status:** draft, for discussion with Mirco.
 **Owner:** David · **Last updated:** 2026-12-02
-**Companion docs:** `PdfExtractionArchitecture.md` (CC-1364, PR #3474) · [`PdfBenchmark.md`](./PdfBenchmark.md)
+**Companion docs:** [`PdfExtractionArchitecture.md`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/david/cc-1364-document-the-pdf-extraction-architecture/docs/PdfExtractionArchitecture.md) (CC-1364, PR #3474, not yet in `develop`) · [`PdfBenchmark.md`](./PdfBenchmark.md)
 
 > **When to use this file:**
 >
 > - Read before changing the agentic extractor, the GHGI or CRVA benchmark flows, or the CRVA reference pass.
 > - Read during the CC-1364 architecture review: it describes what the code does today, with diagrams, and the open issues.
 
-This is a snapshot of the code as of the commits below. It is not a design: decisions belong in `PdfExtractionArchitecture.md`.
+This is a snapshot of the code as of the commits below. It is not a design: decisions belong in [`PdfExtractionArchitecture.md`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/david/cc-1364-document-the-pdf-extraction-architecture/docs/PdfExtractionArchitecture.md).
 
 | Piece            | Where                                                                                                                                          | Branch / PR                            | Commit      |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------- |
@@ -21,22 +21,45 @@ Both flows are benchmark scripts. Neither runs in production. Both use the extra
 
 ## Overview
 
+Read it top to bottom. The extractor turns one PDF into an envelope; each flow then uses that envelope its own way. GHGI imports it into an inventory; CRVA checks quotes and votes across 3 jobs.
+
 ```mermaid
-flowchart LR
-  PDF[City PDF] --> EX
-  subgraph EX[Shared extractor - pdf-extraction]
+flowchart TB
+  PDF["City PDF"] --> AG
+  PDF -- "OCR text, CRVA only" --> C0
+
+  subgraph EX["Shared extractor (pdf-extraction)"]
     direction TB
-    S[Agents API session<br/>gpt-6.1-sol] --> V[Local validation] --> R{Issues and<br/>repairs under 3?}
-    R -- yes --> S
-    R -- no --> E[Envelope<br/>data + fields evidence]
+    AG["1. Agent reads the PDF<br/>Agents API, gpt-6.1-sol"]
+    VAL["2. Code checks the result<br/>schema, page numbers, evidence"]
+    OK{"Problems found?"}
+    ENV["3. Envelope<br/>data + page and quote per value"]
+    AG --> VAL --> OK
+    OK -- "yes: repair, at most 3 times" --> AG
+    OK -- "no, or repair limit reached" --> ENV
   end
-  E --> G[GHGI: map-envelope.ts<br/>to ExtractedRow]
-  G --> A[Approve route<br/>ECRFImportService]
-  A --> GS[Benchmark score<br/>recall / precision]
-  E --> C[CRVA: convert.ts<br/>quote check, dedupe]
-  RP[CRVA reference pass<br/>gpt-5.6-luna on OCR text] --> C
-  C --> V3[combine.ts<br/>vote 2 of 3 jobs]
-  V3 --> CS[Judge score<br/>share correct]
+
+  C0["CRVA reference pass<br/>gpt-5.6-luna, outside the extractor"]
+
+  ENV --> G1
+  ENV --> C1
+  C0 -- "reference list items" --> C1
+
+  subgraph GHGI["GHGI flow: emissions inventory"]
+    direction TB
+    G1["map-envelope.ts<br/>rows to ExtractedRow<br/>page and quote dropped"]
+    G2["Approve route<br/>ECRFImportService"]
+    G3["Benchmark score<br/>recall and precision"]
+    G1 --> G2 --> G3
+  end
+
+  subgraph CRVA["CRVA flow: climate risk, 3 jobs per PDF"]
+    direction TB
+    C1["convert.ts<br/>quote check, dedupe"]
+    C2["combine.ts<br/>keep values in 2 of 3 jobs"]
+    C3["Judge score<br/>share correct"]
+    C1 --> C2 --> C3
+  end
 ```
 
 ## 1. Shared extractor (`pdf-extraction/`, dc595f6b9)

@@ -206,8 +206,38 @@ def report(state):
         "counts": {verdict: sum(item["verdict"] == verdict for item in findings) for verdict in VERDICTS},
         "gaps": state["gaps"],
         "conflicts": conflicts,
+        "merge_groups": merge_groups(results, conflicts),
         "findings": findings,
     }
+
+
+def merge_groups(results, conflicts):
+    """Group candidates that name each other as guards.
+
+    Such cases duplicate one behavior. Each group is consolidated into a
+    single test that keeps every distinct assertion; deleting all of them
+    would leave the behavior untested.
+    """
+    links = {}
+    for conflict in conflicts:
+        candidate, guard = conflict["candidate"], conflict["unconfirmed_guard"]
+        if results.get(guard, {}).get("verdict") != "remove-candidate":
+            continue
+        links.setdefault(candidate, set()).add(guard)
+        links.setdefault(guard, set()).add(candidate)
+    groups, seen = [], set()
+    for start in sorted(links):
+        if start in seen:
+            continue
+        group, stack = set(), [start]
+        while stack:
+            node = stack.pop()
+            if node not in group:
+                group.add(node)
+                stack.extend(links[node] - group)
+        seen |= group
+        groups.append(sorted(group))
+    return groups
 
 
 def main():

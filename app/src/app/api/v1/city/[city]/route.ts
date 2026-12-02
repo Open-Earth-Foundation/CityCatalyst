@@ -1,4 +1,7 @@
 import UserService from "@/backend/UserService";
+import { PermissionService } from "@/backend/permissions/PermissionService";
+import createHttpError from "http-errors";
+import { City } from "@/models/City";
 import { apiHandler } from "@/util/api";
 import { createCityRequest } from "@/util/validation";
 import { NextResponse } from "next/server";
@@ -86,7 +89,7 @@ export const GET = apiHandler(async (_req, { params, session }) => {
  *       - city
  *     operationId: deleteCity
  *     summary: Delete a city by ID for the current user.
- *     description: Deletes a city and all associated data. If the deleted city was the user's default city, the system automatically selects another city from the user's accessible cities as the new default. Requires authentication and access to the city. Returns the deleted city data with a deleted flag.
+ *     description: Deletes a city and all associated data. If the deleted city was the user's default city, the system automatically selects another city from the user's accessible cities as the new default. Requires authentication as an admin of the city's organization (or a system admin); city collaborators and project admins cannot delete cities. Returns the deleted city data with a deleted flag.
  *     parameters:
  *       - in: path
  *         name: city
@@ -111,9 +114,22 @@ export const GET = apiHandler(async (_req, { params, session }) => {
  *                 value:
  *                   data: { cityId: "..." }
  *                   deleted: true
+ *       403:
+ *         description: Forbidden - only organization admins can delete cities
+ *       404:
+ *         description: City not found
  */
 export const DELETE = apiHandler(async (_req, { params, session }) => {
-  const city = await UserService.findUserCity(params.city, session);
+  // Deleting a city is limited to org admins (and system admins), like
+  // deleting an inventory. City membership alone is not enough.
+  const { resource } = await PermissionService.canDeleteCity(
+    session,
+    params.city,
+  );
+  if (!resource) {
+    throw new createHttpError.NotFound("City not found");
+  }
+  const city = resource as City;
   const userId = session!.user.id;
   const currentDefaultInventory = await User.findOne({
     attributes: [],

@@ -300,17 +300,18 @@ describe("Import Routes API", () => {
       const req = mockRequest();
       req.formData = jest.fn(() => Promise.resolve(formData));
 
-      try {
-        await uploadImportFile(req, {
-          params: Promise.resolve({
-            city: "invalid-uuid",
-            inventory: inventory.inventoryId,
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
+      const res = await uploadImportFile(req, {
+        params: Promise.resolve({
+          city: "invalid-uuid",
+          inventory: inventory.inventoryId,
+        }),
+      });
+
+      await expectStatusCode(res, 400);
+      const body = await res.json();
+      expect(body.error.issues).toEqual([
+        expect.objectContaining({ validation: "uuid" }),
+      ]);
     });
 
     it("should reject request with invalid inventory ID", async () => {
@@ -328,17 +329,18 @@ describe("Import Routes API", () => {
       const req = mockRequest();
       req.formData = jest.fn(() => Promise.resolve(formData));
 
-      try {
-        await uploadImportFile(req, {
-          params: Promise.resolve({
-            city: city.cityId,
-            inventory: "invalid-uuid",
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
+      const res = await uploadImportFile(req, {
+        params: Promise.resolve({
+          city: city.cityId,
+          inventory: "invalid-uuid",
+        }),
+      });
+
+      await expectStatusCode(res, 400);
+      const body = await res.json();
+      expect(body.error.issues).toEqual([
+        expect.objectContaining({ validation: "uuid" }),
+      ]);
     });
   });
 
@@ -739,17 +741,21 @@ describe("Import Routes API", () => {
         importedFileId: "invalid-uuid",
       });
 
-      try {
-        await approveImport(req, {
-          params: Promise.resolve({
-            city: city.cityId,
-            inventory: inventory.inventoryId,
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
+      const res = await approveImport(req, {
+        params: Promise.resolve({
+          city: city.cityId,
+          inventory: inventory.inventoryId,
+        }),
+      });
+
+      await expectStatusCode(res, 400);
+      const body = await res.json();
+      expect(body.error.issues).toEqual([
+        expect.objectContaining({
+          validation: "uuid",
+          path: ["importedFileId"],
+        }),
+      ]);
     });
 
     it("should reject approval for non-existent file", async () => {

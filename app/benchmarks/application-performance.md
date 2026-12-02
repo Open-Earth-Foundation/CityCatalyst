@@ -1,6 +1,6 @@
 # CityCatalyst application performance on PR 3478
 
-The latest matched production retest compares the previous PR head (`333330841`) with the revision that loads climate risk independently. [December retest, measurements and verification](./application-performance-retest.md)
+The latest production retest found a tradeoff against the previous PR head (`333330841`). Inventory and action controls appeared sooner on mobile, while desktop history and complete dashboard data under concurrent load took longer. [December retest, measurements and verification](./application-performance-retest.md)
 
 ## Earlier measurements at `333330841`
 

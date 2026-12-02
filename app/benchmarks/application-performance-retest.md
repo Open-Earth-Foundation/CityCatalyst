@@ -2,6 +2,16 @@
 
 This comparison starts at the previous PR head, `333330841`. Both sides use a production Next.js build and identical disposable fixtures on the same host. Values are local medians. The [earlier measurements](./application-performance.md) cover the change from the original application at `578aacd13`.
 
+## Assessment
+
+**The revision trades waiting time between user actions. The measurements do not establish an overall performance improvement.** Compare from navigation through the user's intended action, and include the cost when several users perform it at once.
+
+- **Dashboard.** Users could reach inventory and actions sooner on the throttled phone and during slow in-app navigation. On cold desktop visits, readiness through the history control took 450 ms longer. Fetching the complete page data took 103 ms longer per user at four concurrent users and 135 ms longer at eight.
+- **Sector results.** For the small inventory the first row appeared 394 ms sooner after clicking Results, but 127 ms later when timed from navigation. For the heavy inventory the navigation-to-row median moved by just 34 ms, with substantial variation after clicking.
+- **Chat and onboarding.** Both PR heads downloaded the same chat code before opening and the same mobile WebP artwork. Three visits per build give limited evidence about small timing differences. The original SVG comparison measures an earlier change.
+
+Keep the performance work in draft while the history and concurrent page-data regressions remain.
+
 ## Final build, including the WebKit correction
 
 | Action | Measured milestone | Previous PR head → final build | Runs per build |

@@ -123,17 +123,19 @@ flowchart TB
 ## 3. CRVA flow (CC-1307)
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 480}}}%%
 flowchart TB
-  A["inputs.ts<br/>12 fields, each a list"] --> B["Shared extractor<br/>3 jobs in parallel"]
-  B --> C["convert.ts<br/>keep values whose quote is on the page"]
-  R["Reference pass<br/>data sources, field A1.2a"] --> C
-  C --> D["combine.ts<br/>keep values found in 2 of 3 jobs"]
-  D --> E["score-run.ts<br/>LLM judge against gold"]
+  A["<b>1. inputs.ts: builds the request</b><br/>The 12 v0 fields, each one a list<br/>A1.2a is data sources: author, title, year, used_for"]
+  B["<b>2. Shared extractor: reads the PDF</b><br/>Same extractor as GHGI<br/>3 independent jobs per PDF, in parallel"]
+  R["<b>Reference pass: extra step for A1.2a</b><br/>The agent stops early on long reference lists<br/>Code finds the list in OCR text and counts it<br/>gpt-5.6-luna maps the entries, outside the extractor"]
+  C["<b>3. convert.ts: checks the quotes</b><br/>The quote must be on the cited page of a separate OCR cache<br/>Otherwise the value is dropped<br/>A1.2a: pass items + job items the pass does not cover"]
+  D["<b>4. combine.ts: votes</b><br/>Keeps values found in at least 2 of the 3 jobs<br/>Fuzzy matching: near-identical texts count as the same"]
+  E["<b>5. score-run.ts: scores the run</b><br/>An LLM judge compares the values with the gold answers<br/>Share correct: how much of the result is right"]
+  A --> B --> C
+  R --> C
+  C --> D --> E
 ```
 
-- **Schema.** The 12 v0 fields. A1.2a also keeps the title: `{author, title, year, used_for}`.
-- **Quote check.** The quote must be on the cited page of a separate OCR cache. Otherwise the value is dropped.
-- **Vote.** Each PDF is read by 3 jobs (default in `run-agentic-refs.ts`); `combine.ts` keeps values that fuzzy-match in at least 2.
 - **Why 3 jobs.** Output varies between runs. In an offline test on 2026-11-20, voting raised share correct over the single-run mean (Buenos Aires 65.9% to 72.1%, Seattle 63.5% to 66.6%) and lowered misattributed values. This was one vote result per city, with an earlier prompt, at about 3 times the input tokens.
 - **Result.** 65.9% share correct in Buenos Aires, 56.7% in Seattle (one run per city, 2026-11-30). Not rescored after later vote changes.
 

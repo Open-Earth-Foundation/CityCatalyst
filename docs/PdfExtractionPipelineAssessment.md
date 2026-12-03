@@ -183,6 +183,7 @@ flowchart TB
 1. Should the reference pass become a module of the shared service (own schema and prompt, code-side count in validation), or stay CRVA harness code until the product schemas are agreed?
 2. Where should completeness and quote checks run: in the service as repair triggers, or in `app` after the result?
 3. Is a document ID in evidence part of CC-1364, or does it wait for CC-1128?
+4. Should the extractor keep the taxonomy PDF input? Both flows and the benchmark runner send a JSON Schema. In taxonomy mode the agent defines the field list itself, so it can differ between runs, code only checks results against that list, and there is no caller schema to validate. If it is still useful, it could become a separate step that drafts a schema for a person to review.
 
 ## Code read
 

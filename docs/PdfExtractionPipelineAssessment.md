@@ -133,7 +133,8 @@ flowchart TB
 
 - **Schema.** The 12 v0 fields. A1.2a also keeps the title: `{author, title, year, used_for}`.
 - **Quote check.** The quote must be on the cited page of a separate OCR cache. Otherwise the value is dropped.
-- **Vote.** Fuzzy matching across the 3 jobs.
+- **Vote.** Each PDF is read by 3 jobs (default in `run-agentic-refs.ts`); `combine.ts` keeps values that fuzzy-match in at least 2.
+- **Why 3 jobs.** Output varies between runs. In an offline test on 2026-11-20, voting raised share correct over the single-run mean (Buenos Aires 65.9% to 72.1%, Seattle 63.5% to 66.6%) and lowered misattributed values. This was one vote result per city, with an earlier prompt, at about 3 times the input tokens.
 - **Result.** 65.9% share correct in Buenos Aires, 56.7% in Seattle (one run per city, 2026-11-30). Not rescored after later vote changes.
 
 ### The reference pass
@@ -183,6 +184,7 @@ flowchart TB
 2. Where should completeness and quote checks run: in the service as repair triggers, or in `app` after the result?
 3. Is a document ID in evidence part of CC-1364, or does it wait for CC-1128?
 4. Should the extractor keep the taxonomy PDF input? Both flows and the benchmark runner send a JSON Schema. In taxonomy mode the agent defines the field list itself, so it can differ between runs, code only checks results against that list, and there is no caller schema to validate. If it is still useful, it could become a separate step that drafts a schema for a person to review.
+5. Does running 3 jobs and voting really make sense? The measured gain is modest for about 3 times the input tokens, and it was not re-measured against a single job with the current prompt.
 
 ## Code read
 

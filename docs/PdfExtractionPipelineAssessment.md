@@ -108,18 +108,17 @@ Code: `provider.py` (API calls), `jobs.py` (loop), `models.py`, `schema.py`, `gh
 Question it answers: can agent rows go through the real inventory import?
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 480}}}%%
 flowchart TB
-  A["run.ts<br/>held-out PDFs, 3 attempts each"] --> B["Shared extractor"]
-  B --> C["map-envelope.ts<br/>envelope rows to ExtractedRow"]
-  C --> D["Real approve route<br/>ECRFImportService, import"]
-  D --> E["summary.ts<br/>recall and precision"]
+  A["<b>1. run.ts: starts the test</b><br/>Uses held-out PDFs, not used to tune the prompt<br/>Runs each PDF 3 times, since answers can differ<br/>A ledger and a cost cap stop duplicate or runaway paid jobs"]
+  B["<b>2. Shared extractor: reads the PDF</b><br/>Gets the GHGI prompt, city and year, with OCR off<br/>Returns an envelope: data + page and quote per value<br/>The only step where the agent works"]
+  C["<b>3. map-envelope.ts: translates the format</b><br/>Envelope rows to ExtractedRow, field by field, no guessing<br/>information rows are dropped<br/>excluded rows are stored out of the total<br/>Page and quote are lost: rows-dir.ts never reads fields"]
+  D["<b>4. Approve route + ECRFImportService: real import</b><br/>Same path as production, not a simulation<br/>Looks up GPC reference and scope, applies parent/child rules<br/>Holds some rows for review"]
+  E["<b>5. summary.ts: scores the run</b><br/>Recall: how much of the expected data was found<br/>Precision: how much of the delivered data is right"]
+  A --> B --> C --> D --> E
 ```
 
-- **Run.** The extractor's own GHGI prompt plus city and year. OCR off. A ledger and a cost cap stop duplicate or runaway paid jobs.
-- **Mapping.** Field by field, no inference. `information` rows are dropped. `excluded` rows are stored out of the total.
-- **Evidence is lost.** `rows-dir.ts` never reads `fields`, so `ExtractedRow.page` and `.source` stay empty.
-- **Import.** Same path as production: GPC reference and scope lookup, parent/child rules, held rows for review.
-- **Result.** 53% recall (64% on the 7 fully held-out cases), 85% precision.
+**Result:** 53% recall (64% on the 7 fully held-out cases) and 85% precision. What it delivers is mostly right, but it misses a lot. This is a benchmark, not production.
 
 ## 3. CRVA flow (CC-1307)
 

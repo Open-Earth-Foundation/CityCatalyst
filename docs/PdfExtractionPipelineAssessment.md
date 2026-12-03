@@ -192,7 +192,7 @@ flowchart TB
 | **Completeness** | Nobody checks that a list is complete (GHGI: totals only).         | Code counts the expected items; a short list triggers a repair.                                   |
 | **Provenance**   | No document ID. GHGI drops page and quote.                         | Add a document ID; keep evidence in GHGI ([CC-1128](https://linear.app/openearth/issue/CC-1128)). |
 | **Quote check**  | CRVA only, after the run; failures are dropped.                    | Check in the service, so it can trigger a repair.                                                 |
-| **Cost**         | CRVA: 3 jobs, 34–44M input tokens (96% cached), 20–28 min per PDF. | See if specialized modules remove the need to vote.                                               |
+| **Cost**         | CRVA: 3 jobs, 34–44M input tokens (96% cached), 20–28 min per PDF. | Test whether 1 job plus a dedicated pass per data type (like the reference pass) scores as well as 3 jobs with voting.                                               |
 | **Model mix**    | `gpt-6.1-sol` vs `gpt-5.6-luna` (reference pass, v0).              | State the model per module.                                                                       |
 | **Version**      | All runs use `dc595f6b9` (18 Nov).                                 | Confirm nothing newer exists outside git.                                                         |
 

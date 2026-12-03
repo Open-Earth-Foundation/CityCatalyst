@@ -143,18 +143,34 @@ flowchart TB
 
 **Problem.** The agent stops early on long lists: 28 to 43 of 216 references in Seattle, 2 of 27 in one report. Data sources (A1.2a) are 43% of gold rows in Buenos Aires and 64% in Seattle.
 
-**How it works** (`references.ts`, outside the extractor)
+**How it works** (`references.ts`, outside the extractor). It reads the OCR text of the report, once per run. Only one step calls a model.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 480}}}%%
 flowchart TB
-  A["OCR text"] --> B["Code finds the reference list<br/>and counts the entries"]
-  B --> C["gpt-5.6-luna maps 30 at a time<br/>to author, title, year"]
-  C --> D["Code requires one answer per entry<br/>1 retry, then regex fallback"]
+  A["<b>1. Find the list (code, regex)</b><br/>Start: a markdown heading that is only References, Referencias, Referências,<br/>Bibliography, Bibliografía, Works cited or Literature cited, numbered or not<br/>End: the next heading, or an Annex or Appendix title<br/>With several such sections, the one with the most entries wins"]
+  Q{"Any entries?"}
+  N["<b>No pass for this report</b><br/>Only the jobs' own A1.2a items are used<br/>Captions and Source: lines are not read either"]
+  B["<b>2. Split into entries (code)</b><br/>A blank line, an image or a numbered line starts a block<br/>URL, DOI or lowercase lines, and page breaks, can join a block to the one before<br/>Two APA references in one paragraph are split<br/>The number of entries is the expected count"]
+  C["<b>3. Map the entries (gpt-5.6-luna)</b><br/>30 per call<br/>Returns author, title and year for each entry"]
+  D{"One answer per entry?"}
+  F["<b>Fallback (code, regex)</b><br/>After 1 retry, author, title and year<br/>are parsed from the entry text"]
+  G["<b>4. Add other sources (code, regex)</b><br/>Source: lines, and parentheses in table, figure and map captions<br/>Skipped when the listed references already cover them"]
+  H["<b>5. Reference items for A1.2a</b><br/>Each with page and quote, and used_for empty<br/>Added to every job, with the job's own items they do not cover<br/>(same year, and similar title or author)"]
+  A --> Q
+  Q -- "no" --> N
+  Q -- "yes" --> B --> C --> D
+  D -- "yes" --> G
+  D -- "no, twice" --> F --> G
+  G --> H
 ```
 
-- Own prompt and schema. Each item keeps its page and quote.
-- It also reads sources from captions and `Source:` lines.
-- Output = pass items + the job's A1.2a items it does not cover.
+**Limits visible in the code**
+
+- A list under any other heading, or under none, is not found, and the pass is skipped.
+- The count comes from the same heuristics that split the list. Nothing checks it against the PDF.
+- The quote check compares reference items with the same OCR text they were read from.
+- Reference items are the same in all 3 jobs, so the vote does not filter them.
 
 **Effect** (share correct)
 

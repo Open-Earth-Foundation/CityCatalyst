@@ -28,6 +28,7 @@ const OtherScope3Section: React.FC<OtherScope3SectionProps> = ({
   const { data } = api.useGetSectorBreakdownQuery({
     inventoryId,
     sector: OTHER_SCOPE_3_SECTOR,
+    includeActivities: false,
   });
   const rows = data?.omittedFromTotal ?? [];
   if (rows.length === 0) {

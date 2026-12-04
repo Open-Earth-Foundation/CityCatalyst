@@ -45,7 +45,7 @@ flowchart TD
 | Implementation stage | What should work |
 | --- | --- |
 | First backend release · GHGI adapter | Use the backend API to submit an authorized GHGI document reference. Retrieve the run and its checked result. For a sample observation, verify that its stable ID, source version, page and evidence identify the reported value. Start with one background job at a time and one extraction pass per job. |
-| Quality evaluation alongside development | Evaluate the same runner on the [GHGI evaluation corpus](#ghgi-evaluation-corpus) using the [three run configurations](#three-run-configurations). David's exact table prompt is the first comparison. Benchmark output goes to an isolated test inventory. |
+| Verify that each observation can be traced · first backend release | Use a saved response and a known PDF passage as a test fixture. Include a reported emissions value with an unclear scope. Follow it from the raw reply through parsing, evidence verification and unit conversion to the API result. Check that the result keeps the verified value and citation, marks the scope as unresolved and explains why. |
 
 Start with [the extraction pipeline](#3-extraction-evidence-verification-and-conversion), [existing GHGI improvements](#where-existing-ghgi-improvements-belong) and [the artifacts retained at each step](#find-the-first-stage-where-a-row-was-lost).
 
@@ -161,9 +161,9 @@ CityCatalyst/
     │           │   └── output.schema.json
     │           └── crva-risk/               # Later adapter for risk assessment fields
     ├── scripts/pdf-benchmark/
-    │   └── profiles/
-    │       ├── david-table.json
-    │       ├── equivalent-json.json
+    │   └── profiles/                # Examples for later benchmark comparisons
+    │       ├── david-table.json         # Optional table benchmark
+    │       ├── equivalent-json.json     # Optional format comparison
     │       └── production.json          # References the same adapter used by the app
     └── tests/pdf-extraction/            # Service tests and adapter fixtures
 ```
@@ -231,7 +231,7 @@ Keep the adapter manifest (its configuration file), prompt, taxonomy reference, 
 | Add nested data | Schemas can describe lists, objects and relationships. Keep stable observation IDs and evidence links for each claim. If the new shape no longer decodes into the common observation contract, register a small versioned decoder at that boundary. |
 | Introduce new behavior | Implement new conversions, evidence types and domain checks inside the CC PDF Extractor Service. Register reusable rules by version. Implement destination writes in the consumer module. |
 
-Check a bundle before registering it. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For a population adapter, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. For the GHGI benchmark, express the same example as David’s table and as JSON. Both must produce identical rows and totals for the benchmark. Reject an incompatible bundle before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
+Check a bundle before registering it. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For a population adapter, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. If a benchmark compares table and JSON formats, test both parsers with the same example first. Equivalent inputs must produce identical benchmark rows and totals. Reject an incompatible bundle before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
 
 ### Submit a production job
 
@@ -408,7 +408,7 @@ flowchart TD
 
 In the Seattle CRVA assessment, the model returned 28–43 of 216 reported references. The result shows that entries were missing. It does not tell us why the model stopped. For long lists, record where each batch ended so the next batch can continue there. Keep the same parent job ID even if another model session is required.
 
-Test one pass, a targeted reread and voting across independent runs with comparable budgets. In the original GHGI study, repair improved row F1 (a score combining precision and recall) in two of 57 scored runs and reduced it in eleven, even though agreement with totals improved. [CRVA assessment](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/58e926aaad1bb8bf23e49106625d8eb358133e38/docs/PdfExtractionPipelineAssessment.md#the-reference-pass) · [GHGI before-and-after results](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/benchmarks/ORIGINAL_PDF_RESULTS.md#what-repair-did)
+If saved results suggest repeated omissions, a later experiment can compare one pass, a targeted reread and voting across independent runs with comparable budgets. In the original GHGI study, repair improved row F1 (a score combining precision and recall) in two of 57 scored runs and reduced it in eleven, even though agreement with totals improved. [CRVA assessment](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/58e926aaad1bb8bf23e49106625d8eb358133e38/docs/PdfExtractionPipelineAssessment.md#the-reference-pass) · [GHGI before-and-after results](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/benchmarks/ORIGINAL_PDF_RESULTS.md#what-repair-did)
 
 ### A real table the verifier must handle
 
@@ -570,7 +570,7 @@ An **artifact** is the saved output of a step: for example, the model’s origin
 
 Save each stage’s output before the next stage uses it. Link it to the job, attempt, stage version and inputs. If a stage fails, record its inputs, the error and any partial output. On retry or repair, save a new attempt and keep the original. A small artifact can be a database record. A large one can be a reference to a file in object storage.
 
-For offline testing, one folder per run is enough. Include an index of the files and save each output as JSON or text. In the app, store the same types of records through CC. The plain-table and equivalent-JSON benchmark profiles save their raw replies, parsed rows, test import decisions and scores. Mark evidence verification and unit conversion as inapplicable for those profiles because the model returned standard units and the task did not ask for citations. The production profile also saves evidence checks and conversions. When testing a new parser or rule on an old response, link the new run to the original and record both versions.
+For offline testing, one folder per run is enough. Include an index of the files and save each output as JSON or text. In the app, store the same types of records through CC. If a benchmark uses the plain-table or equivalent-JSON format, save its raw replies, parsed rows, test import decisions and scores. Mark evidence verification and unit conversion as inapplicable for those profiles because the model returned standard units and the task did not ask for citations. The production profile also saves evidence checks and conversions. When testing a new parser or rule on an old response, link the new run to the original and record both versions.
 
 | Artifact | What a reviewer or benchmark can establish |
 | --- | --- |
@@ -615,21 +615,27 @@ Record what happened to every input. As a check, collect the input IDs from all 
 
 ## 7. Quality evaluation and release criteria
 
-### Three run configurations
+For the first backend release, a developer must be able to follow one observation from the raw model reply through parsing, evidence verification and conversion to the API result. Each stage records its input and output IDs, its decision and the reason for any unresolved field or skipped conversion. When the GHGI module or benchmark maps the result to inventory rows, it records its own decision against the same observation IDs. See [the stage artifacts and an example mapping decision](#find-the-first-stage-where-a-row-was-lost).
 
-A **run profile** is a small versioned configuration file. It selects the prompt, any taxonomy supplied to the model, the response format, its parser and the checks to run. Start with three checked-in profiles for the GHGI benchmark. The shared runner resolves the profile, supplies its declared inputs, saves the raw reply and invokes the named parser. Downstream code receives typed records.
+Once the backend works, inspect the saved outputs and choose the next question to test. If a correct value disappears during mapping, replay the saved result through the mapper. If the raw reply missed a value, a new extraction comparison may help. Choose any new paid runs at that point.
+
+<a id="three-run-configurations"></a>
+
+### Possible evaluation profiles
+
+A **run profile** is a small versioned configuration file. It selects the prompt, any taxonomy supplied to the model, the response format, its parser and the checks to run. The table gives examples the team may use or replace. The first release must deliver checked observations with source evidence, as illustrated by C. Each benchmark comparison is optional. The shared runner resolves the profile, supplies its declared inputs, saves the raw reply and invokes the named parser. Downstream code receives typed records.
 
 | GHGI profile | What the model receives and returns | How CC processes the reply |
 | --- | --- | --- |
-| A · Plain table | David's exact PDF, task, city/year and output instructions. One response containing the seven-column table and three summary lines. | David's fixed parser produces benchmark rows and totals. Score through the existing isolated import. |
+| A · Plain table | Give the runner the same PDF and instructions David gave Claude Chat. For the named city and year, return one row per reported emissions source or subsector in a seven-column table, followed by the reported total, total type and reporting year. | David's fixed parser produces benchmark rows and totals. Score through the existing isolated import. |
 | B · Equivalent JSON | Use the same PDF, task and context. Ask for JSON with the same seven fields, meanings, allowed blanks, units and three summary values. | Validate the JSON and convert it into the same benchmark rows and totals as A. Use the same import and scorer. |
 | C · Source observations | A short extraction request, pinned domain definitions and the production JSON Schema. Return printed values, units, relevant context and citations. | The CC PDF Extractor Service verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
 
-Use the identical PDF file, model, reasoning effort, tools, case context, number of attempts and budget for each profile in the first comparison. Set automatic repair to zero. A and B receive only the domain guidance in David’s task. Record any differences between the API settings and the consumer chats. Comparing A and B tests the output format. Comparing B and C measures the combined effect of the production requirements. Use the saved outputs to find where any rows were lost.
+Choose profiles according to the question. A and B can test whether asking for the same fields in a table or in JSON changes the delivered rows. A and C can compare the simple chat task with the full production workflow. B and C can explore the combined effect of asking for source evidence and applying the production checks. For a comparison of output contracts, use the same PDF, model, reasoning effort, tools, case context, number of attempts and budget. Disable automatic repair and record any differences from the consumer chat setup.
 
 The registry maps each versioned output contract to a parser and the record type it produces. A and B produce GHGI benchmark rows. C produces source observations. CC chooses the destination from the calling context. The benchmark uses an isolated inventory even when it exercises the real approval code. The production PDF route accepts only an approved evidence-bearing profile and always runs its required checks before module review.
 
-For the offline comparison, an experiment file can select the two benchmark profiles and reference the production profile. For example:
+If the team selects those profiles for an offline comparison, the experiment file could look like this.
 
 ```json
 {
@@ -662,13 +668,13 @@ Before submission, record exactly which resources and settings each profile will
 
 Start with a short extraction request and let the agent choose how to read the PDF. A population figure in a paragraph can be supported by the quoted sentence and page. A value whose meaning comes from a table header also needs the relevant header. A figure can need a region and legend. Collect the context that supports the individual claim. A full table map, page-by-page model narrative or layout-specific prompt is optional. Introduce one only if replay identifies a repeated source-reading failure and the benchmark shows that the addition recovers verified observations at an acceptable cost.
 
-The prototype already gives the hosted agent the original file, pdfplumber, pypdf, Pillow, Poppler and Tesseract in a network-disabled environment. Mistral text is an optional additional input. A second general-purpose code interpreter would duplicate much of that capability. The useful experiment is whether the model actually saw the relevant cells and headers. For the same table, compare its current tool route with explicit page-image input. Give either route the same page range and downstream verifier. [Prototype environment](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L211)
+The prototype already gives the hosted agent the original file, pdfplumber, pypdf, Pillow, Poppler and Tesseract in a network-disabled environment. Mistral text is an optional additional input. A second general-purpose code interpreter would duplicate much of that capability. If saved outputs suggest the model missed cells or headers, one possible experiment is to compare its current tool route with explicit page-image input. Give either route the same page range and downstream verifier. [Prototype environment](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L211)
 
 OpenAI’s Responses API can supply both text and page images from a PDF to a vision-capable model. If testing it, send selected pages or cropped regions and record their page numbers in the original file. The prototype uses the Agents sessions endpoint, so check the chosen endpoint and model together. Hosted File Search can suggest passages for a Clima question. Search results can miss an image table or a continuation page. For a full-document task, record which pages were covered. Compare tools by the additional verified values found, incorrect results, elapsed time and cost. [OpenAI PDF inputs](https://developers.openai.com/api/docs/guides/file-inputs) · [OpenAI File Search](https://developers.openai.com/api/docs/guides/tools-file-search)
 
 ### GHGI evaluation corpus
 
-Evaluate the GHGI adapter on the full available set of distinct GHGI PDF cases with gold answer keys. Keep a versioned case list that records the PDF and key versions, supported metrics, key verification level and whether the case was used to develop any reader, prompt or rule. Reconcile the shared case manifest with the later study manifests by case ID and source version. For each planned case, record its outcome or the reason it could not be scored. Keep refused and failed attempts visible under the benchmark’s failure policy.
+When measuring overall GHGI quality, evaluate the GHGI adapter on the full available set of distinct GHGI PDF cases with gold answer keys. Keep a versioned case list that records the PDF and key versions, supported metrics, key verification level and whether the case was used to develop any reader, prompt or rule. Reconcile the shared case manifest with the later study manifests by case ID and source version. For each planned case, record its outcome or the reason it could not be scored. Keep refused and failed attempts visible under the benchmark’s failure policy.
 
 | Use | Which cases and what to report |
 | --- | --- |
@@ -680,12 +686,12 @@ The `develop` manifest reviewed for this design lists 27 GHGI cases, including f
 
 ### How to decide whether the new path is better
 
-Use the [three run configurations](#three-run-configurations) with the same benchmark import and scorer. Freeze the profiles before running the blind comparison.
+For a comparison that measures stored inventory rows, use the same isolated benchmark import, approval rules and scorer for each selected approach. Freeze the configurations before scoring the held-out documents.
 
 1. **Keep the comparison consistent.** Fix the documents, reporting years, answer-key versions, import rules, tolerances and scorer before comparing runs. Use development cases to investigate errors and adjust adapters. Once the design is fixed, evaluate it on held-out documents whose answers were not used for tuning. Under the benchmark rules, a refusal, timeout or import held for review counts as zero delivered recall. Report precision for scored outputs and state the denominator. Report fully verified keys separately from keys checked only on a sample. Also show results for accepted inputs so readers can see the effect of upload failures.
 2. **Locate losses before buying more runs.** On development cases compare raw source recall, evidence-verified recall, correctly normalized recall and actual stored-row recall. Use compatible matching rules and report how many items could be matched at each boundary. Source-row metrics may count cells while import groups can sum several cells. Link members and evaluate group values at the import boundary. Count wrong source values, wrong mappings, suppressed parents, conflicts, missing provenance and false positives. Record cases where the stage of loss cannot be assigned. At the checked-result boundary, report precision and recall where the key supports matching. Keep verified-source and stored-inventory denominators explicit.
-3. **Compare like with like.** Start with profile A using David's parser. Run B and C on the same API setup and retain the raw and final results for each. Match model and reasoning effort to the chat setup as closely as possible and document any difference. If a gap persists, change one factor per follow-up experiment. Report per-document recall and precision, verified citations where collected, cost and elapsed time. Repeat finalist variants before choosing a default. [David's prompts and scoring method](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
-4. **Measure GHGI quality at two milestones.** The first is **at least 80% end-to-end recall on held-out rows**. Recall is the share of expected rows that reach the inventory with the correct classification and value. Precision is the share of scored stored groups that match the key. For the same eligible cases, require precision to stay at least as high as CC’s baseline. CC measured 92% precision on the six PDFs it processed. To claim better performance than a consumer chat, measure both metrics again on the same blind set. The comparison to beat was 85% chat recall on seven documents. Claude’s precision was 97% on the six processed documents. Report F1, per-document outcomes and variation across documents and repeats. Passing 80% recall alone would fall short of the published Claude recall.
+3. **Compare like with like.** Save the raw and final results for each selected approach. If the question concerns the gap to Claude Chat, one option is to repeat its table task on the new runner with David’s parser. Match the model and reasoning effort as closely as possible and document any difference. If a gap persists, change one factor per follow-up experiment. Report per-document recall and precision, verified citations where collected, cost and elapsed time. Repeat finalist variants before choosing a default. [David's prompts and scoring method](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
+4. **Measure the GHGI quality goal after the backend works.** The target is **at least 80% end-to-end recall on held-out rows**, measured after the benchmark applies the GHGI module’s mapping and approval rules. Recall is the share of expected rows that reach the inventory with the correct classification and value. Precision is the share of scored stored groups that match the key. For the same eligible cases, require precision to stay at least as high as CC’s baseline. CC measured 92% precision on the six PDFs it processed. To claim better performance than a consumer chat, measure both metrics again on the same blind set. The comparison to beat was 85% chat recall on seven documents. Claude’s precision was 97% on the six processed documents. Report F1, per-document outcomes and variation across documents and repeats. Passing 80% recall alone would fall short of the published Claude recall.
 5. **Check evidence quality and CRVA results separately.** Reopen approved quantitative values and check that their links still lead to the correct version of the source. Audit a blind sample of verified values, headers and conversions. Report how many values were verified, how many passed incorrectly and how many needed review. When evaluating a CRVA adapter, report the share judged correct and the omissions for each field. Show results with and without the bibliography field (A1.2a) and test a fresh report. Agree on quality targets for each adapter before evaluating release candidates.
 
 These are build and evaluation decisions. The target TypeScript pipeline has no measured recall or precision result yet. The benchmark figures above belong to the existing implementations.
@@ -695,7 +701,7 @@ These are build and evaluation decisions. The target TypeScript pipeline has no 
 | Owner and milestone | What to verify |
 | --- | --- |
 | CC PDF Extractor Service · first backend release | Through the API alone, submit an authorized document reference, retrieve the checked result and follow a verified observation to its PDF page and passage. Check that unresolved observations retain their evidence and reason. Test denied access, duplicate and interrupted submissions, partial results, misleading quote matches, and locale and unit conversion. |
-| CC PDF Extractor Service team and benchmark owners · alongside backend development | Run the three profiles on the agreed corpus. Score supported observations at the CC PDF Extractor Service output and stored inventory rows after module mapping. Trace discrepancies through the saved stages. |
+| CC PDF Extractor Service team and benchmark owners · after the first working backend | Inspect saved stage outputs and agree on the question to answer. Replay saved results when possible. For a comparison that needs new extraction runs, choose the relevant profiles and cases. Report supported observations at the service output and stored inventory rows after mapping wherever the answer keys support both measures. |
 | GHGI module backend · when enabling PDF routing | Exercise legacy PDF and structured imports with the feature flag on and off. Verify that only newly submitted eligible PDF jobs change route and that in-flight jobs finish on their recorded route. |
 | GHGI module backend and frontend · when enabling review | Follow an approved inventory row back through its observation ID to the correct source passage. Check that the module records the reason for a held or excluded observation. |
 | Climate Advisor and consuming module · before enabling corrections | Climate Advisor checks run-scoped access. The module checks the target revision at approval and handles a concurrent edit. |

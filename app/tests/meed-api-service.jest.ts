@@ -7,6 +7,8 @@ import {
   jest,
 } from "@jest/globals";
 
+import { cases } from "./helpers/cases";
+
 process.env.HIAP_MEED_API_URL = "https://meed.example";
 
 const inventoryModel = { findOne: jest.fn() };
@@ -14,7 +16,11 @@ const inventoryValueModel = { findAll: jest.fn() };
 const rankingModel = { findOne: jest.fn(), create: jest.fn() };
 const rankedModel = { bulkCreate: jest.fn(), findAll: jest.fn() };
 const removedModel = { bulkCreate: jest.fn(), findAll: jest.fn() };
-const snapshotModel = { destroy: jest.fn(), create: jest.fn(), findOne: jest.fn() };
+const snapshotModel = {
+  destroy: jest.fn(),
+  create: jest.fn(),
+  findOne: jest.fn(),
+};
 const reportModel = { findOne: jest.fn(), create: jest.fn() };
 const mockTransaction = {};
 const sequelize = {
@@ -118,7 +124,7 @@ function response(actionId: string) {
   };
 }
 
-beforeEach(() => {
+function stubModels() {
   inventoryModel.findOne.mockResolvedValue({
     inventoryId: "inventory-1",
     cityId: "city-1",
@@ -152,138 +158,166 @@ beforeEach(() => {
     created: true,
   } as never);
   global.fetch = jest.fn();
-});
+}
+
+beforeEach(stubModels);
 
 afterEach(() => {
   jest.clearAllMocks();
 });
 
+// afterEach work, then beforeEach work, as between separate tests.
+const reset = () => {
+  jest.clearAllMocks();
+  stubModels();
+};
+
 describe("MeedApiService versioned persistence", () => {
-  it("persists a completed parent and links child rows without deleting prior results", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
+  it("stores every ranking run as a new version and reads the latest", () =>
+    cases(
+      {
+        "persists a completed parent and links child rows without deleting prior results":
+          async () => {
+            (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
 
-    const result = await MeedApiService.runRanking(
-      "inventory-1",
-      request,
-      "user-1",
-    );
+            const result = await MeedApiService.runRanking(
+              "inventory-1",
+              request,
+              "user-1",
+            );
 
-    expect(rankedModel.bulkCreate).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          inventoryId: "inventory-1",
-          rankingId: expect.any(String),
-        }),
-      ],
-      { transaction: mockTransaction },
-    );
-    expect(snapshotModel.destroy).toHaveBeenCalledWith({
-      where: { inventoryId: "inventory-1" },
-      transaction: mockTransaction,
-    });
-    expect(snapshotModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        inventoryId: "inventory-1",
-        request: expect.objectContaining({
-          meta: expect.objectContaining({ requestId: expect.any(String) }),
-          requestData: expect.objectContaining({
-            requestedLanguages: ["en"],
-            cityDataList: [
+            expect(rankedModel.bulkCreate).toHaveBeenCalledWith(
+              [
+                expect.objectContaining({
+                  inventoryId: "inventory-1",
+                  rankingId: expect.any(String),
+                }),
+              ],
+              { transaction: mockTransaction },
+            );
+            expect(snapshotModel.destroy).toHaveBeenCalledWith({
+              where: { inventoryId: "inventory-1" },
+              transaction: mockTransaction,
+            });
+            expect(snapshotModel.create).toHaveBeenCalledWith(
               expect.objectContaining({
-                locode: "BR-SAO",
-                countryCode: "BR",
-                populationSize: 100,
+                inventoryId: "inventory-1",
+                request: expect.objectContaining({
+                  meta: expect.objectContaining({
+                    requestId: expect.any(String),
+                  }),
+                  requestData: expect.objectContaining({
+                    requestedLanguages: ["en"],
+                    cityDataList: [
+                      expect.objectContaining({
+                        locode: "BR-SAO",
+                        countryCode: "BR",
+                        populationSize: 100,
+                      }),
+                    ],
+                  }),
+                }),
               }),
-            ],
-          }),
-        }),
-      }),
-      { transaction: mockTransaction },
-    );
-    expect(rankingModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        inventoryId: "inventory-1",
-        userId: "user-1",
-        status: "completed",
-        actionCount: 1,
-      }),
-      { transaction: mockTransaction },
-    );
-    expect(rankingModel.findOne).not.toHaveBeenCalled();
-    expect(rankedModel).not.toHaveProperty("destroy");
-    expect(registerMEEDRanking).toHaveBeenCalledWith(expect.any(String));
-    expect(result).toEqual({
-      rankedActions: expect.any(Array),
-      removedActions: [],
-    });
-  });
+              { transaction: mockTransaction },
+            );
+            expect(rankingModel.create).toHaveBeenCalledWith(
+              expect.objectContaining({
+                inventoryId: "inventory-1",
+                userId: "user-1",
+                status: "completed",
+                actionCount: 1,
+              }),
+              { transaction: mockTransaction },
+            );
+            expect(rankingModel.findOne).not.toHaveBeenCalled();
+            expect(rankedModel).not.toHaveProperty("destroy");
+            expect(registerMEEDRanking).toHaveBeenCalledWith(
+              expect.any(String),
+            );
+            expect(result).toEqual({
+              rankedActions: expect.any(Array),
+              removedActions: [],
+            });
+          },
+        "creates a new version for every successful invocation, even with identical output":
+          async () => {
+            (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
 
-  it("creates a new version for every successful invocation, even with identical output", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
+            await MeedApiService.runRanking("inventory-1", request, "user-1");
+            await MeedApiService.runRanking("inventory-1", request, "user-1");
 
-    await MeedApiService.runRanking("inventory-1", request, "user-1");
-    await MeedApiService.runRanking("inventory-1", request, "user-1");
+            expect(rankingModel.create).toHaveBeenCalledTimes(2);
+            expect(rankingModel.create.mock.calls[0][0]).toEqual(
+              expect.objectContaining({
+                inventoryId: "inventory-1",
+                userId: "user-1",
+                status: "completed",
+              }),
+            );
+            expect(rankingModel.create.mock.calls[1][0]).toEqual(
+              expect.objectContaining({
+                inventoryId: "inventory-1",
+                userId: "user-1",
+                status: "completed",
+              }),
+            );
+            expect(rankingModel.create.mock.calls[0][0].id).not.toBe(
+              rankingModel.create.mock.calls[1][0].id,
+            );
+            expect(rankingModel.findOne).not.toHaveBeenCalled();
+          },
+        "does not mutate the caller's ranking request": async () => {
+          const originalRequest = structuredClone(request);
+          (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
 
-    expect(rankingModel.create).toHaveBeenCalledTimes(2);
-    expect(rankingModel.create.mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        inventoryId: "inventory-1",
-        userId: "user-1",
-        status: "completed",
-      }),
-    );
-    expect(rankingModel.create.mock.calls[1][0]).toEqual(
-      expect.objectContaining({
-        inventoryId: "inventory-1",
-        userId: "user-1",
-        status: "completed",
-      }),
-    );
-    expect(rankingModel.create.mock.calls[0][0].id).not.toBe(
-      rankingModel.create.mock.calls[1][0].id,
-    );
-    expect(rankingModel.findOne).not.toHaveBeenCalled();
-  });
+          await MeedApiService.runRanking("inventory-1", request, "user-1");
 
-  it("does not mutate the caller's ranking request", async () => {
-    const originalRequest = structuredClone(request);
-    (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
+          expect(request).toEqual(originalRequest);
+          expect(request.cityDataList[0]).not.toHaveProperty("locode");
+        },
+        "reads the latest completed version for the inventory and falls back to legacy rows":
+          async () => {
+            rankingModel.findOne.mockResolvedValueOnce({
+              id: "ranking-latest",
+            });
+            rankedModel.findAll.mockResolvedValueOnce([
+              { id: "ranked-latest" },
+            ]);
+            removedModel.findAll.mockResolvedValueOnce([
+              { id: "removed-latest" },
+            ]);
 
-    await MeedApiService.runRanking("inventory-1", request, "user-1");
+            await expect(
+              MeedApiService.getRanking("inventory-1", "user-1"),
+            ).resolves.toEqual({
+              rankedActions: [{ id: "ranked-latest" }],
+              removedActions: [{ id: "removed-latest" }],
+            });
+            expect(rankingModel.findOne).toHaveBeenCalledWith({
+              where: {
+                inventoryId: "inventory-1",
+                status: "completed",
+              },
+              order: [["created", "DESC"]],
+            });
 
-    expect(request).toEqual(originalRequest);
-    expect(request.cityDataList[0]).not.toHaveProperty("locode");
-  });
-
-  it("reads the latest completed version for the inventory and falls back to legacy rows", async () => {
-    rankingModel.findOne.mockResolvedValueOnce({ id: "ranking-latest" });
-    rankedModel.findAll.mockResolvedValueOnce([{ id: "ranked-latest" }]);
-    removedModel.findAll.mockResolvedValueOnce([{ id: "removed-latest" }]);
-
-    await expect(
-      MeedApiService.getRanking("inventory-1", "user-1"),
-    ).resolves.toEqual({
-      rankedActions: [{ id: "ranked-latest" }],
-      removedActions: [{ id: "removed-latest" }],
-    });
-    expect(rankingModel.findOne).toHaveBeenCalledWith({
-      where: {
-        inventoryId: "inventory-1",
-        status: "completed",
+            rankingModel.findOne.mockResolvedValueOnce(null);
+            rankedModel.findAll.mockResolvedValueOnce([
+              { id: "legacy-ranked" },
+            ]);
+            removedModel.findAll.mockResolvedValueOnce([
+              { id: "legacy-removed" },
+            ]);
+            await expect(
+              MeedApiService.getRanking("inventory-1", "user-1"),
+            ).resolves.toEqual({
+              rankedActions: [{ id: "legacy-ranked" }],
+              removedActions: [{ id: "legacy-removed" }],
+            });
+          },
       },
-      order: [["created", "DESC"]],
-    });
-
-    rankingModel.findOne.mockResolvedValueOnce(null);
-    rankedModel.findAll.mockResolvedValueOnce([{ id: "legacy-ranked" }]);
-    removedModel.findAll.mockResolvedValueOnce([{ id: "legacy-removed" }]);
-    await expect(
-      MeedApiService.getRanking("inventory-1", "user-1"),
-    ).resolves.toEqual({
-      rankedActions: [{ id: "legacy-ranked" }],
-      removedActions: [{ id: "legacy-removed" }],
-    });
-  });
+      { reset },
+    ));
 });
 
 describe("MeedApiService output plan versioning", () => {
@@ -301,69 +335,95 @@ describe("MeedApiService output plan versioning", () => {
     };
   }
 
-  it("creates a new report row for every successful generation and registers it", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
+  it("stores, registers and reads output plan versions", () =>
+    cases(
+      {
+        "creates a new report row for every successful generation and registers it":
+          async () => {
+            (global.fetch as jest.Mock).mockResolvedValue(
+              planResponse("action-1"),
+            );
 
-    const first = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "action-1",
-      false,
-    );
-    const second = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "action-1",
-      false,
-    );
+            const first = await MeedApiService.generatePlan(
+              "inventory-1",
+              ["en"],
+              "action-1",
+              false,
+            );
+            const second = await MeedApiService.generatePlan(
+              "inventory-1",
+              ["en"],
+              "action-1",
+              false,
+            );
 
-    expect(reportModel.create).toHaveBeenCalledTimes(2);
-    expect(reportModel.create).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ catalogEligible: true }),
-    );
-    expect(first.id).not.toBe(second.id);
-    expect(reportModel.findOne).not.toHaveBeenCalled();
-    expect(registerMEEDOutputPlan).toHaveBeenCalledTimes(2);
-    expect(registerMEEDOutputPlan).toHaveBeenNthCalledWith(1, first.id);
-    expect(registerMEEDOutputPlan).toHaveBeenNthCalledWith(2, second.id);
-  });
+            expect(reportModel.create).toHaveBeenCalledTimes(2);
+            expect(reportModel.create).toHaveBeenNthCalledWith(
+              1,
+              expect.objectContaining({ catalogEligible: true }),
+            );
+            expect(first.id).not.toBe(second.id);
+            expect(reportModel.findOne).not.toHaveBeenCalled();
+            expect(registerMEEDOutputPlan).toHaveBeenCalledTimes(2);
+            expect(registerMEEDOutputPlan).toHaveBeenNthCalledWith(1, first.id);
+            expect(registerMEEDOutputPlan).toHaveBeenNthCalledWith(
+              2,
+              second.id,
+            );
+          },
+        "does not store or register debug generations": async () => {
+          (global.fetch as jest.Mock).mockResolvedValue(
+            planResponse("action-1"),
+          );
 
-  it("does not store or register debug generations", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
+          await MeedApiService.generatePlan(
+            "inventory-1",
+            ["en"],
+            "action-1",
+            true,
+          );
 
-    await MeedApiService.generatePlan("inventory-1", ["en"], "action-1", true);
+          expect(reportModel.create).not.toHaveBeenCalled();
+          expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
+        },
+        "does not fail the request when catalog registration fails":
+          async () => {
+            (global.fetch as jest.Mock).mockResolvedValue(
+              planResponse("action-1"),
+            );
+            registerMEEDOutputPlan.mockRejectedValueOnce(
+              new Error("catalog down"),
+            );
 
-    expect(reportModel.create).not.toHaveBeenCalled();
-    expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
-  });
+            await expect(
+              MeedApiService.generatePlan(
+                "inventory-1",
+                ["en"],
+                "action-1",
+                false,
+              ),
+            ).resolves.toEqual(
+              expect.objectContaining({
+                inventoryId: "inventory-1",
+                actionId: "action-1",
+              }),
+            );
+          },
+        "reads the newest plan by created and id": async () => {
+          reportModel.findOne.mockResolvedValueOnce({ id: "report-newest" });
 
-  it("does not fail the request when catalog registration fails", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
-    registerMEEDOutputPlan.mockRejectedValueOnce(new Error("catalog down"));
-
-    await expect(
-      MeedApiService.generatePlan("inventory-1", ["en"], "action-1", false),
-    ).resolves.toEqual(
-      expect.objectContaining({
-        inventoryId: "inventory-1",
-        actionId: "action-1",
-      }),
-    );
-  });
-
-  it("reads the newest plan by created and id", async () => {
-    reportModel.findOne.mockResolvedValueOnce({ id: "report-newest" });
-
-    await expect(
-      MeedApiService.getPlan("inventory-1", "action-1"),
-    ).resolves.toEqual({ id: "report-newest" });
-    expect(reportModel.findOne).toHaveBeenCalledWith({
-      where: { inventoryId: "inventory-1", actionId: "action-1" },
-      order: [
-        ["created", "DESC"],
-        ["id", "DESC"],
-      ],
-    });
-  });
+          await expect(
+            MeedApiService.getPlan("inventory-1", "action-1"),
+          ).resolves.toEqual({ id: "report-newest" });
+          expect(reportModel.findOne).toHaveBeenCalledWith({
+            where: { inventoryId: "inventory-1", actionId: "action-1" },
+            order: [
+              ["created", "DESC"],
+              ["id", "DESC"],
+            ],
+          });
+        },
+      },
+      { reset },
+    ));
 });

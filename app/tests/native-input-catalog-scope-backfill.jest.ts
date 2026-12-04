@@ -13,6 +13,7 @@ import {
 } from "@/util/enums";
 import { baseInventory } from "./api/results.data";
 import { setupTests } from "./helpers";
+import { cases } from "./helpers/cases";
 import {
   cleanupTestData,
   createTestData,
@@ -122,63 +123,80 @@ describe("native input catalog scope backfill", () => {
     await db.models.User.destroy({ where: { userId: creatorId } });
   });
 
-  it("changes nothing in a dry run", async () => {
-    const before = await Promise.all(Object.keys(keys).map(load));
-    const result = await runCatalogScopeBackfill({
-      batchSize: 50,
-      dryRun: true,
-    });
-    expect(result.projectFilled).toBeGreaterThanOrEqual(4);
-    expect(await Promise.all(Object.keys(keys).map(load))).toEqual(before);
-  });
+  it(
+    "backfills missing projectId in dry-run, apply, rerun and paged modes",
+    () =>
+      cases({
+        "changes nothing in a dry run": async () => {
+          const before = await Promise.all(Object.keys(keys).map(load));
+          const result = await runCatalogScopeBackfill({
+            batchSize: 50,
+            dryRun: true,
+          });
+          expect(result.projectFilled).toBeGreaterThanOrEqual(4);
+          expect(await Promise.all(Object.keys(keys).map(load))).toEqual(
+            before,
+          );
+        },
+        "fills only the missing projectId and preserves userId": async () => {
+          const before = Object.fromEntries(
+            await Promise.all(
+              Object.keys(keys).map(
+                async (key) => [key, await load(key)] as const,
+              ),
+            ),
+          );
+          await runCatalogScopeBackfill({ batchSize: 50, dryRun: false });
 
-  it("fills only the missing projectId and preserves userId", async () => {
-    const before = Object.fromEntries(
-      await Promise.all(
-        Object.keys(keys).map(async (key) => [key, await load(key)] as const),
-      ),
-    );
-    await runCatalogScopeBackfill({ batchSize: 50, dryRun: false });
-
-    for (const key of ["hiap-legacy", "hiap-inventory-only", "meed-legacy"]) {
-      const row = await load(key);
-      expect(row.projectId).toBe(tenant.projectId);
-      expect(row.userId).toBe(creatorId);
-      // nothing but projectId (and the update timestamps) changed
-      const strip = (value: object) => {
-        const {
-          projectId: _projectId,
-          lastUpdated: _lastUpdated,
-          last_updated: _last_updated,
-          ...rest
-        } = value as Record<string, unknown>;
-        return rest;
-      };
-      expect(strip(row)).toEqual(strip(before[key]));
-    }
-    // other modules: same rule
-    expect(await load("ghgi-upload")).toMatchObject({
-      userId: creatorId,
-      projectId: tenant.projectId,
-    });
-    // already complete rows are untouched
-    expect(await load("clean")).toEqual(before["clean"]);
-    // no city to derive a project from: left alone, never guessed
-    expect(await load("unresolved")).toEqual(before["unresolved"]);
-  });
-
-  it("is idempotent", async () => {
-    const before = await Promise.all(Object.keys(keys).map(load));
-    await runCatalogScopeBackfill({ batchSize: 50, dryRun: false });
-    expect(await Promise.all(Object.keys(keys).map(load))).toEqual(before);
-  });
-
-  it("pages with a cursor and rejects a bad limit", async () => {
-    const first = await backfillCatalogScopePage({ limit: 1, dryRun: true });
-    expect(first.scanned).toBeLessThanOrEqual(1);
-    if (first.hasMore) expect(first.nextCursor).not.toBeNull();
-    await expect(
-      backfillCatalogScopePage({ limit: 0, dryRun: true }),
-    ).rejects.toThrow();
-  });
+          for (const key of [
+            "hiap-legacy",
+            "hiap-inventory-only",
+            "meed-legacy",
+          ]) {
+            const row = await load(key);
+            expect(row.projectId).toBe(tenant.projectId);
+            expect(row.userId).toBe(creatorId);
+            // nothing but projectId (and the update timestamps) changed
+            const strip = (value: object) => {
+              const {
+                projectId: _projectId,
+                lastUpdated: _lastUpdated,
+                last_updated: _last_updated,
+                ...rest
+              } = value as Record<string, unknown>;
+              return rest;
+            };
+            expect(strip(row)).toEqual(strip(before[key]));
+          }
+          // other modules: same rule
+          expect(await load("ghgi-upload")).toMatchObject({
+            userId: creatorId,
+            projectId: tenant.projectId,
+          });
+          // already complete rows are untouched
+          expect(await load("clean")).toEqual(before["clean"]);
+          // no city to derive a project from: left alone, never guessed
+          expect(await load("unresolved")).toEqual(before["unresolved"]);
+        },
+        "is idempotent": async () => {
+          const before = await Promise.all(Object.keys(keys).map(load));
+          await runCatalogScopeBackfill({ batchSize: 50, dryRun: false });
+          expect(await Promise.all(Object.keys(keys).map(load))).toEqual(
+            before,
+          );
+        },
+        "pages with a cursor and rejects a bad limit": async () => {
+          const first = await backfillCatalogScopePage({
+            limit: 1,
+            dryRun: true,
+          });
+          expect(first.scanned).toBeLessThanOrEqual(1);
+          if (first.hasMore) expect(first.nextCursor).not.toBeNull();
+          await expect(
+            backfillCatalogScopePage({ limit: 0, dryRun: true }),
+          ).rejects.toThrow();
+        },
+      }),
+    60_000,
+  );
 });

@@ -1033,6 +1033,14 @@ describe("v1 answer style and capacity scope (CC-1290)", () => {
     expect(rule?.rule).not.toMatch(/one item per row/);
   });
 
+  // R3 asks for sources outside the reference list, so the A1.2a guide must not exclude them.
+  it("lets A1.2a take the sources named outside the reference list", () => {
+    const excluded = "without a reference entry";
+    expect(base).toContain(excluded);
+    expect(v1).not.toContain(excluded);
+    expect(v1).toMatch(/appendix table, a source line .* or the methods/);
+  });
+
   it("has no expected example value that cites a table, figure or page", () => {
     for (const rule of CRVA_V1_RULES) {
       for (const e of rule.examples) {

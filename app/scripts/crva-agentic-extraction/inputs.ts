@@ -641,11 +641,18 @@ export const CRVA_FIELD_GUIDE: Record<CrvaFieldId, CrvaFieldGuide> = {
 };
 
 /**
- * v1 field guide: location fields no longer ask for map numbers, and the capacity fields
- * take statements the report does not call capacity (R2).
+ * v1 field guide: location fields no longer ask for map numbers, the capacity fields
+ * take statements the report does not call capacity (R2), and A1.2a takes the sources
+ * named outside the reference list (R3).
  */
 export const CRVA_FIELD_GUIDE_V1: Record<CrvaFieldId, CrvaFieldGuide> = {
   ...CRVA_FIELD_GUIDE,
+  "A1.2a": {
+    definition:
+      "Each source the report uses: an entry of its reference list, bibliography or data sources, or a source named in an appendix table, a source line of a figure or table, or the methods. Give author or institution, full title and year (null when the report gives no date).",
+    notThis:
+      "The report itself, or an organisation or document the report mentions but does not use as a source of information.",
+  },
   "A1.1": {
     ...CRVA_FIELD_GUIDE["A1.1"],
     definition: "The area the assessment covers, as the report defines it.",

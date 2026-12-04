@@ -458,7 +458,7 @@ describe("crvaUserPrompt", () => {
   });
 
   it("adds the detail and granularity rules", () => {
-    const prompt = crvaUserPrompt("<role>Default</role>");
+    const prompt = crvaUserPrompt("<role>Default</role>", { v1Rules: false });
     expect(CRVA_DETAIL_RULES.length).toBeGreaterThan(0);
     expect(granularityRules().length).toBeGreaterThan(0);
     for (const rule of [...CRVA_DETAIL_RULES, ...granularityRules()]) {
@@ -469,7 +469,7 @@ describe("crvaUserPrompt", () => {
   });
 
   it("guides every field without including example answers", () => {
-    const prompt = crvaUserPrompt("<role>Default</role>");
+    const prompt = crvaUserPrompt("<role>Default</role>", { v1Rules: false });
     expect(prompt).toContain("<field_guide>");
     expect(prompt.includes("Example item (from another report)")).toBe(false);
     for (const id of CRVA_FIELD_IDS as CrvaFieldId[]) {
@@ -775,7 +775,9 @@ describe("v1 rules block", () => {
 
   it("omits the block when there are no rules", () => {
     withRules([], () => {
-      expect(crvaUserPrompt("<role>Default</role>")).toBe(baseline);
+      expect(crvaUserPrompt("<role>Default</role>")).not.toContain(
+        "<dos_and_donts",
+      );
     });
   });
 
@@ -984,6 +986,53 @@ describe("CRVA_V1_RULES (CC-1290)", () => {
     ]);
     for (const rule of CRVA_V1_RULES) {
       expect(rule.fixes.startsWith(`P${rule.id.slice(1)} `)).toBe(true);
+    }
+  });
+});
+
+// Magdalena's answer keys of 2026-12-03 read without the PDF open, and she accepted a more
+// general capacity rule (2026-12-04).
+describe("v1 answer style and capacity scope (CC-1290)", () => {
+  const v1 = crvaUserPrompt("x");
+  const base = crvaUserPrompt("x", { v1Rules: false });
+
+  it("asks for values readable without the PDF, with no table, figure or page numbers", () => {
+    expect(v1).toMatch(/without the PDF open/);
+    expect(v1).toMatch(/Do not cite table, figure or page numbers/);
+    for (const old of [
+      "cite its number and title",
+      "figure or table reference",
+      "number and title of the boundary or location map",
+      "number and title of the location map",
+    ]) {
+      expect(base).toContain(old);
+      expect(v1).not.toContain(old);
+    }
+    expect(v1).toMatch(/one cell/);
+  });
+
+  it("takes capacity statements the report does not call capacity", () => {
+    const rule = CRVA_V1_RULES.find((r) => r.id === "R2");
+    expect(rule?.rule).toMatch(/does not call it/);
+    for (const old of [
+      "as the report's adaptive capacity analysis presents it",
+      "as the report's adaptive capacity analysis presents them",
+      "does not present as adaptive capacity",
+      "does not present as a limit to adaptive capacity",
+    ]) {
+      expect(base).toContain(old);
+      expect(v1).not.toContain(old);
+    }
+    expect(v1).toMatch(/whether or not the report calls/);
+  });
+
+  it("has no expected example value that cites a table, figure or page", () => {
+    for (const rule of CRVA_V1_RULES) {
+      for (const e of rule.examples) {
+        expect(JSON.stringify(e.expected)).not.toMatch(
+          /\b(tabla|figura|table|figure|fig\.|page|página)\s*\d/i,
+        );
+      }
     }
   });
 });

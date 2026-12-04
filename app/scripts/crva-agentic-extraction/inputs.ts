@@ -185,7 +185,7 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
           {
             name: "Población con vulnerabilidad alta y muy alta (IVSD)",
             description:
-              "Según el IVSD revisado (Tabla 8), la categoría Muy Alta reúne 52 radios censales (1%), 54.723 habitantes (2%) y 16.254 hogares (1%); la categoría Alta, 195 radios censales (5%), 218.990 habitantes (8%) y 66.247 hogares (6%).",
+              "Según el IVSD revisado, la categoría Muy Alta reúne 52 radios censales (1%), 54.723 habitantes (2%) y 16.254 hogares (1%); la categoría Alta, 195 radios censales (5%), 218.990 habitantes (8%) y 66.247 hogares (6%).",
           },
         ],
         goldRows: ["A2.5a/Población con IVSD alto y muy alto"],
@@ -195,7 +195,7 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
   {
     id: "R2",
     kind: "do",
-    rule: "When the report has no adaptive capacity section, read every sector chapter. Take each statement of something that helps the city cope (D1.1a) or that reduces its ability to cope (D1.2a).",
+    rule: "Take every statement of something that helps the city cope (D1.1a) or that reduces its ability to cope (D1.2a), even when the report does not call it capacity or a limit. Read every sector chapter, not only an adaptive capacity section.",
     fixes:
       "P2 Capacity factors and limits missed when the report has no capacity chapter",
     examples: [
@@ -502,11 +502,32 @@ export function v1RulesMarkdown(
     .join("\n\n");
 }
 
+/**
+ * v1 answer style (gold owner, 2026-12-03): a value reads without the PDF open, so these
+ * detail rules replace the ones that ask for table and figure references.
+ */
+const V1_DETAIL_REPLACEMENTS: Record<string, string> = {
+  "- A value keeps every number": `- A value keeps every number, date, period, threshold, percentage and cause that its quote supports.`,
+  "- Where the report points to a figure or table": `- Write each value so a person understands it without the PDF open. Do not cite table, figure or page numbers in a value. Say what a table or figure shows only when the quoted text supports it.`,
+};
+
+/** The detail rules for the given options. */
+export function detailRules(options: PromptOptions = {}): string[] {
+  if (options.v1Rules === false) return CRVA_DETAIL_RULES;
+  return CRVA_DETAIL_RULES.map((rule) => {
+    const start = Object.keys(V1_DETAIL_REPLACEMENTS).find((key) =>
+      rule.startsWith(key),
+    );
+    return start ? V1_DETAIL_REPLACEMENTS[start] : rule;
+  });
+}
+
 /** Prompt variants. */
 export interface PromptOptions {
   /**
-   * v1 do's, don'ts and examples (CC-1290), on unless false; false gives the prompt
-   * without them, the baseline of the v1 comparison.
+   * Prompt v1 (CC-1290), on unless false: the do's, don'ts and examples, the answer
+   * style without table and figure references, and the wider capacity fields. False
+   * gives the prompt without them, the baseline of the v1 comparison.
    */
   v1Rules?: boolean;
   /**
@@ -619,14 +640,44 @@ export const CRVA_FIELD_GUIDE: Record<CrvaFieldId, CrvaFieldGuide> = {
   },
 };
 
+/**
+ * v1 field guide: location fields no longer ask for map numbers, and the capacity fields
+ * take statements the report does not call capacity (R2).
+ */
+export const CRVA_FIELD_GUIDE_V1: Record<CrvaFieldId, CrvaFieldGuide> = {
+  ...CRVA_FIELD_GUIDE,
+  "A1.1": {
+    ...CRVA_FIELD_GUIDE["A1.1"],
+    definition: "The area the assessment covers, as the report defines it.",
+  },
+  "A2.1a": {
+    ...CRVA_FIELD_GUIDE["A2.1a"],
+    definition:
+      "The city's location and context: status (capital), region, boundaries and administrative divisions.",
+  },
+  "D1.1a": {
+    definition:
+      "Existing adaptive capacity: institutions, plans, systems, works, resources or conditions that help the city respond to hazards, whether or not the report calls them capacity.",
+    notThis:
+      "A weakness or gap (D1.2a), or a future measure the report only recommends.",
+  },
+  "D1.2a": {
+    definition:
+      "Limits to adaptive capacity: what reduces the city's or a group's ability to cope or adapt (social gaps, strained infrastructure, missing data or resources), whether or not the report calls it a limit.",
+    notThis:
+      "Causes of the hazard (rain, wind, sea level, temperature) or the hazard's impacts.",
+  },
+};
+
 /** The field guide for the given fields (all 12 by default). */
 export function fieldGuideMarkdown(
   ids: readonly CrvaFieldId[] = CRVA_FIELD_IDS as CrvaFieldId[],
   options: PromptOptions = {},
+  guides: Record<CrvaFieldId, CrvaFieldGuide> = CRVA_FIELD_GUIDE,
 ): string {
   return ids
     .map((id) => {
-      const guide = CRVA_FIELD_GUIDE[id];
+      const guide = guides[id];
       return [
         `### ${id} (${CRVA_FIELD_LABELS[id]})`,
         `Belongs: ${guide.definition}${options.c1Split !== false && C1_SINGLE[id] ? ` ${C1_SINGLE[id]}` : ""}`,
@@ -652,10 +703,10 @@ export function crvaUserPrompt(
     [
       defaultUserPrompt.trimEnd(),
       `<value_rules>\n${CRVA_VALUE_RULES.join("\n")}\n</value_rules>`,
-      `<detail_rules>\n${CRVA_DETAIL_RULES.join("\n")}\n</detail_rules>`,
+      `<detail_rules>\n${detailRules(options).join("\n")}\n</detail_rules>`,
       `<granularity_rules>\n${granularityRules(options).join("\n")}\n</granularity_rules>`,
       ...v1,
-      `<field_guide>\n${fieldGuideMarkdown(undefined, options)}\n</field_guide>`,
+      `<field_guide>\n${fieldGuideMarkdown(undefined, options, options.v1Rules === false ? CRVA_FIELD_GUIDE : CRVA_FIELD_GUIDE_V1)}\n</field_guide>`,
     ].join("\n\n") + "\n"
   );
 }

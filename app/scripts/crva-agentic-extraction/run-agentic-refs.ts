@@ -11,6 +11,9 @@
  * A1.2a items no reference item covers (--reference-mode union, wave 2.6), or the
  * reference pass only (replace, wave 2.5). The C1 split rules (inputs.ts
  * PromptOptions.c1Split) are on by default; --no-c1-split gives the wave 2.6 prompt.
+ * Prompt v1 (CC-1290, PromptOptions.v1Rules) is on by default: its do's, don'ts and
+ * examples, the answer style without table and figure numbers, and the wider capacity
+ * fields. --no-v1-rules gives the prompt without any of it; --groups prompts never have it.
  * --groups (wave 2): five jobs, one per field group (groups.ts), in parallel; the
  * A1 job keeps A1.2a for non-reference sources, and E1 adds risk table rows.
  *

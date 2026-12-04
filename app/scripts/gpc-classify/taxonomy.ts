@@ -43,9 +43,10 @@ export function loadEnvelopeRefs(): Set<string> {
 
 /**
  * The envelope form of an accepted reference: a subsector partial `I.1.x` is
- * written `I.1` (approve keeps it unsplit, CC-1311; scorer 3 matches it to a
- * key `I.1.x`). A form the envelope does not allow, such as a sector-only
- * `II.x`, has none: null.
+ * written `I.1`. Approve stores it as the child with the row's scope when one
+ * is stated (`I.1.1`), else unsplit (CC-1311, which scorer 3 matches to a key
+ * `I.1.x`). A form the envelope does not allow, such as a sector-only `II.x`,
+ * has none: null.
  */
 export function envelopeRef(ref: string, allowed: Set<string>): string | null {
   const form = ref.endsWith(".x") ? ref.slice(0, -2) : ref;

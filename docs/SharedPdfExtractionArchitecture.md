@@ -4,29 +4,31 @@
 
 The CC PDF Extractor Service accepts an authorized reference to a PDF already stored by CityCatalyst, the data categories a caller needs, and the context for the request. It selects a versioned adapter and returns a `runId`. When the run finishes, the caller can retrieve the printed observations, their source evidence, verification outcomes, supported conversions and unresolved issues. The first release delivers this contract with the greenhouse gas inventory (GHGI) adapter.
 
-Build the service in TypeScript inside CityCatalyst (CC). Core owns uploads, duplicate-file handling, source storage and access. Inside the extractor, the **GHGI adapter** defines which inventory observations to extract and which domain checks to apply. The service saves each checked observation with a stable `observationId`. The **GHGI module** consumes those observations, maps them to proposed inventory rows and decides which approved rows to store and count. The backend acceptance test submits an authorized GHGI document reference, retrieves its result, traces a verified value to the correct page and passage, and inspects an unresolved value and the reason it was flagged.
+Build the **CC PDF Extractor Service** in TypeScript inside CityCatalyst (CC). **CC Core** owns uploads, source storage, duplicate handling and access. A **consumer module**, such as the **GHGI module** or the **CRVA module**, requests data and owns its destination records. An **adapter** belongs to the CC PDF Extractor Service. For example, the **GHGI adapter** defines inventory fields, instructions and checks. The service returns checked observations with stable IDs. The GHGI module decides which observations to map, approve, store and count.
 
 ### Backend inputs and outputs
 
+The first backend release is complete when an authorized caller can submit a PDF reference, retrieve the checked result, trace a verified observation to its source and inspect an unresolved observation and its reason. Completion also records a pending notification with `runId` and `resultRef`. A consumer module can read the result independently of its review interface.
+
 | When | What crosses the service boundary | Example payload |
 | --- | --- | --- |
-| A module submits a request | It sends the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI request](#extraction-request-payload) |
+| A consumer module submits a request | It sends the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI module request](#extraction-request-payload) |
 | The service accepts the request | It returns `202 Accepted` with the source reference and a list of queued jobs. Each job has a `runId`, its categories and the selected adapter version. | [Accepted response](#accepted-response-payload) |
 | A caller checks the run | It supplies the `runId`. When the job completes, the status response includes a `resultRef` for the saved result and a summary of any review needs. | [Completed run](#completed-run-payload) |
 | A caller retrieves the result | The checked result links each observation to its printed value, stable `observationId`, page and supporting quote or region. It includes verification outcomes, any supported conversions, coverage and unresolved issues. The source version and adapter version identify how the result was produced. | [Checked result with evidence](#checked-result-payload) |
 
-**Design status.** This document proposes the backend and its integration with existing CC routes. The deployment and routing decisions date from 3 December 2026. The examples use proposed API names, schema versions, field IDs and values. The descriptions of existing behavior use the architecture PR, the extractor prototype and a CityCatalyst `develop` snapshot. The review also covered the CNB source tools, ingestion documentation, plugin registry, CRVA plugin and Clima catalog tools on `develop`. [Architecture PR #3474](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3474/changes) · [extractor prototype PR #3463](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3463) · [CityCatalyst `develop` snapshot](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/68619c154a79b0d99487c3b765aad2b6f384deed)
+**Design status.** This document proposes the backend and its integration with existing CC routes. The deployment and routing decisions date from 3 December 2026. The examples use proposed API names, schema versions, field IDs and values. The descriptions of existing behavior use the architecture PR, the extractor prototype and a CityCatalyst `develop` snapshot. The review also covered the Concept Note Builder (CNB) module’s source tools, ingestion documentation, plugin registry, CRVA plugin and Clima catalog tools on `develop`. [Architecture PR #3474](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3474/changes) · [extractor prototype PR #3463](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3463) · [CityCatalyst `develop` snapshot](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/68619c154a79b0d99487c3b765aad2b6f384deed)
 
 ## From document reference to checked result
 
-For the pilot, the GHGI PDF entry point uses a feature flag to select the extraction route. A failed request has an explicit status and issue. Repeating the same submission safely returns the existing run. See [submission and retry behavior](#submit-a-production-job).
+For the pilot, the GHGI module’s PDF entry point uses a feature flag to select the extraction route. A failed request has an explicit status and issue. Repeating the same submission safely returns the existing run. See [submission and retry behavior](#submit-a-production-job).
 
-For example, a city uploads its climate plan through the GHGI module. The module requests emissions from `doc-123` with the GHGI adapter. Later, the climate risk and vulnerability assessment (CRVA) module requests flood risks from `doc-123` with a different adapter. Clima can ask to reread page 89 using the same ID. Each extraction gets its own `runId`. Its result records the shared document ID, source version and adapter version, so a reviewer can trace each value to the file and the run that produced it. A simple page lookup can read existing evidence directly.
+For example, a city uploads its climate plan through the GHGI module. The module requests emissions from `doc-123` with the GHGI adapter. Later, the climate risk and vulnerability assessment (CRVA) module requests flood risks from `doc-123` with a CRVA adapter. Clima can ask to reread page 89 using the same ID. Each extraction gets its own `runId`. Its result records the shared document ID, source version and adapter version, so a reviewer can trace each value to the file and the run that produced it. A simple page lookup can read existing evidence directly.
 
 ```mermaid
 flowchart TD
-    U["Module · Upload or select a PDF"] --> I["CC Core · Store or resolve the original and check access"]
-    I -->|"documentId and source version"| M["Module · Add categories, destination and context"]
+    U["Consumer module · Upload or select a PDF"] --> I["CC Core · Store or resolve the original and check access"]
+    I -->|"documentId and source version"| M["Consumer module · Add categories, destination and context"]
     M -->|"Submit extraction request"| R
     subgraph X["CC PDF Extractor Service"]
         R["Check access through Core and select adapter"] --> J["Queue run and return runId"]
@@ -34,8 +36,8 @@ flowchart TD
         E --> V["Verify evidence, then normalize accepted values"]
         V --> O["Save result with documentId, version and runId"]
     end
-    O --> D["Module · Review and approve"]
-    O --> C["Clima · Read evidence with permission"]
+    O -.->|"Later product integration"| D["Consumer module · Review and approve"]
+    O -.->|"Later source access"| C["Clima · Read evidence with permission"]
 ```
 
 ### Build order
@@ -49,57 +51,60 @@ Start with [the extraction pipeline](#3-extraction-evidence-verification-and-con
 
 ## 1. Ownership and routing
 
-The GHGI module already separates file upload from PDF extraction. Uploading a PDF saves the source and leaves the import pending extraction. The proposed routing decision happens when the user starts extraction at the module’s PDF-only `/extract` endpoint. Other modules can submit their own requests to the same extractor using a Core document reference. [GHGI upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/route.ts#L570-L605) · [Current PDF endpoint](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82-L110)
+The GHGI module already separates file upload from PDF extraction. Uploading a PDF saves the source and leaves the import pending extraction. The proposed routing decision happens when the user starts extraction at the module’s PDF-only `/extract` endpoint. Other modules can submit their own requests to the CC PDF Extractor Service using a Core document reference. [GHGI upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/route.ts#L570-L605) · [Current PDF endpoint](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82-L110)
 
 ```mermaid
 flowchart TD
     A["GHGI module · Existing import flow"] -->|"Structured eCRF"| B["GHGI module · Existing structured parser"]
     A -->|"PDF"| C["CC Core · Store original PDF"]
-    C --> D{"GHGI module /extract · Use the new extractor for this PDF?"}
+    C --> D{"GHGI module /extract · Route to CC PDF Extractor Service?"}
     D -->|"Flag off or PDF ineligible"| E["Existing PDF OCR and inventory extraction"]
     D -->|"Flag on and PDF eligible"| F["GHGI module · Resolve documentId and submit request"]
     F --> G["CC PDF Extractor Service"]
     E --> H["GHGI module · Review proposed inventory rows"]
-    G --> H
+    G -.->|"Later GHGI module integration"| H
 ```
 
 | Component | Responsibility |
 | --- | --- |
 | **CC Core** (shared backend) | Owns file upload, original storage, document identity, access and duplicate-file handling. It provides the authorized document reference used by modules and Clima. |
 | **CC PDF Extractor Service** (`app/src/backend/pdf-extraction/`, proposed) | Records runs and their results, runs the selected adapter, calls the model provider, checks the evidence and converts supported values. The provider uses temporary working copies during a job. |
-| **CC module** (for example, GHGI or CRVA) | Converts observations into the module’s record format, applies its business rules, presents the draft for review and saves approved changes where a record store exists. |
-| **Climate Advisor** | Hosts the Clima conversation and manages the CNB chapter-drafting workflow. |
+| **Consumer module** (for example, the GHGI module or the CRVA module) | Converts observations into the module’s record format, applies its business rules, presents the draft for review and saves approved changes where a record store exists. |
+| **Climate Advisor** | Hosts the Clima conversation and manages chapter drafting for the CNB module. |
 
 ### Fit with the current implementation
 
-| Area | Verified in the repository | Proposed integration |
+| Area | Verified in the repository | Owner and integration stage |
 | --- | --- | --- |
-| Shared source documents | Core’s document pool can reuse an active document by content hash and city, project and organization scope. It supports an S3 key and stored file content. CC has an access-checked route to reuse a pooled document by ID. [Document pool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/ingest/IngestDocumentPoolService.ts#L109-L149) · [Reuse by ID](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/modules/%5Bmodule%5D/ingest/from-document/%5BdocumentId%5D/route.ts#L71-L97) | Pass Core’s document reference to the extractor. Each module keeps its own import, assessment or run ID for its workflow. |
-| GHGI structured imports | The registered GHGI runner handles eCRF and near-eCRF. It rejects PDF as an unknown format. [GHGI runner contract](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/docs/IngestSpineModuleInteraction.md#L73) | Keep the structured parser, routes and approval flow as they are. The GHGI module selects an extraction route only for PDFs. |
-| GHGI PDF imports | The upload saves the PDF in S3 and its S3 key on an `ImportedInventoryFile` database record. The PDF-only `/extract` route queues the existing optical character recognition (OCR) job. The PDF review and approval flow already writes inventory rows. [PDF extraction entry point](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82) · [Inventory approval flow](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/approve/route.ts#L354) | Select the pipeline in `/extract`. For agentic extraction, resolve or link the existing import to a Core `documentId` using the file already in S3. Keep the import ID for the GHGI screen and review flow. Reuse the PDF review and approval code where its rules fit. Add a separate operation for correcting individual rows. |
-| PDF background processing | Kubernetes calls an authenticated route in `cc-web`. That route claims leased jobs, runs OCR and GHGI extraction, and processes CNB delivery. `PdfOcrJob` has OCR output, attempt, lease and delivery fields. [Production timer definition](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7) · [OCR job processor](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/PdfOcrService.ts#L785) · [OCR job model](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PdfOcrJob.ts#L29) | Use the same timer-to-app pattern. Give the agentic pipeline a small, authenticated scheduled route and its own durable job record in CC's database. Reuse applicable lease and retry patterns. This keeps agentic provider state and review handoff separate from legacy OCR and CNB delivery. |
-| CRVA | `CcraIngestPlugin` has a draft shape and evidence checks. The registry does not register it, and its `commit` path throws because there is no CRVA system of record. [Plugin registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/registry.ts#L7) · [CRVA draft-only plugin](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/plugins/CcraIngestPlugin.ts#L150) | Prove multi-category extraction and review against the prototype in draft mode. Enable approved CRVA writes only after a CRVA owner defines the record store, permissions and write contract. |
-| Clima | Climate Advisor uses CC Core’s catalog to find and read data according to its permissions. CNB already has a tool for asking questions about sources in a particular CNB run. [Clima catalog tools](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/native_input_catalog_tools.py#L265) · [CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py#L37) | Reuse authorization and catalog discovery. Let Clima read selected pages and look up evidence for a value. Give it a separate permission to request a correction draft. |
-| CNB | CC stores and prepares source files. Climate Advisor owns run inputs and chapter evidence. [CNB integration](#5-how-other-components-use-the-extractor) | Preserve CNB's evidence and chapter workflow. Add shared typed extraction only for a concrete field set. |
-| FastCap | The current PDF flow and destination contract are still unconfirmed. | Defer routing changes until the owning implementation, accepted fields and review rules are verified. |
+| Shared source documents | Core’s document pool can reuse an active document by content hash and city, project and organization scope. It supports an S3 key and stored file content. CC has an access-checked route to reuse a pooled document by ID. [Document pool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/ingest/IngestDocumentPoolService.ts#L109-L149) · [Reuse by ID](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/modules/%5Bmodule%5D/ingest/from-document/%5BdocumentId%5D/route.ts#L71-L97) | Pass Core’s document reference to the CC PDF Extractor Service. Each consumer module keeps its own import, assessment or run ID for its workflow. |
+| GHGI structured imports | The GHGI module’s existing structured ingest runner handles eCRF and near-eCRF. It rejects PDF as an unknown format. [GHGI runner contract](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/docs/IngestSpineModuleInteraction.md#L73) | Keep the structured parser, routes and approval flow as they are. The GHGI module selects an extraction route only for PDFs. |
+| GHGI PDF imports | The upload saves the PDF in S3 and its S3 key on an `ImportedInventoryFile` database record. The PDF-only `/extract` route queues the existing optical character recognition (OCR) job. The PDF review and approval flow already writes inventory rows. [PDF extraction entry point](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82) · [Inventory approval flow](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/approve/route.ts#L354) | **GHGI module backend, at routing rollout** — select the pipeline in `/extract` and resolve the existing import to a Core `documentId`. **Later GHGI module integration** — consume the checked result in the review flow and support corrections to individual rows. |
+| PDF background processing | Kubernetes calls an authenticated route in `cc-web`. That route claims leased jobs, runs OCR and legacy inventory extraction, and delivers source artifacts for the CNB module. `PdfOcrJob` has OCR output, attempt, lease and delivery fields. [Production timer definition](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7) · [OCR job processor](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/PdfOcrService.ts#L785) · [OCR job model](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PdfOcrJob.ts#L29) | Use the same timer-to-app pattern. Give the agentic pipeline a small, authenticated scheduled route and its own durable job record in CC's database. Reuse applicable lease and retry patterns. This keeps agentic provider state and review handoff separate from legacy OCR and delivery to the CNB module. |
+| CRVA module | `CcraIngestPlugin` has a draft shape and evidence checks. The registry does not register it, and its `commit` path throws because there is no CRVA system of record. [Plugin registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/registry.ts#L7) · [CRVA draft-only plugin](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/plugins/CcraIngestPlugin.ts#L150) | **Later CRVA module integration** — agree on fields for a CRVA adapter and test its results against the prototype. The CRVA module team defines review, permissions and storage for approved records. |
+| Clima | Climate Advisor uses CC Core’s catalog to find and read data according to its permissions. The CNB module already has a tool for asking questions about sources in a particular CNB run. [Clima catalog tools](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/native_input_catalog_tools.py#L265) · [CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py#L37) | **Later Climate Advisor integration** — reuse authorization and catalog discovery. Let Clima read selected pages and look up evidence for a value. Give it a separate permission to request a correction draft. |
+| CNB module | CC stores and prepares source files. Climate Advisor owns run inputs and chapter evidence. [CNB integration](#5-how-other-components-use-the-cc-pdf-extractor-service) | **Later CNB module integration** — preserve its evidence and chapter workflow. Add shared typed extraction only for a concrete field set. |
+| FastCap module | The current PDF flow and destination contract are still unconfirmed. | Defer routing changes until the owning implementation, accepted fields and review rules are verified. |
 
-The agentic flag is off by default. Evaluate it when an eligible PDF extraction is first queued, starting with the GHGI PDF-only endpoint. Persist the chosen route on the import so it determines processing, status, and review for that import. Turning the flag off directs new PDFs to the existing PDF route. In-flight imports finish on their recorded route. An agentic failure is visible in the module and offers a retry on the same route. Structured files continue to use their existing parser and approval flow.
+The agentic flag is off by default. Evaluate it when an eligible PDF extraction is first queued, starting with the GHGI module’s PDF-only endpoint. Persist the chosen route on the import so it determines processing, status, and review for that import. Turning the flag off directs new PDFs to the existing PDF route. In-flight imports finish on their recorded route. An agentic failure is visible in the module and offers a retry on the same route. Structured files continue to use their existing parser and approval flow.
 
 ### First app deployment
 
 ```mermaid
 flowchart LR
-    A["CC app · GHGI PDF endpoint"] -->|"Queue and return 202"| Q[("CC DB · Agentic PDF jobs")]
-    T["Kubernetes · Timer"] --> S["CC app · Claim one extraction job"]
+    A["Authorized caller · Backend request"] --> B["CC PDF Extractor Service · Queue run and return 202"]
+    B --> Q[("CC database · Extraction jobs")]
+    T["Kubernetes · Timer"] --> S["CC PDF Extractor Service · Claim one job in the app process"]
     Q --> S
     S --> H["CC PDF Extractor Service · Advance one job"]
-    H -->|"Save checked observations"| O[("CC DB · Extraction result")]
-    O --> M["CC module · Create review draft"]
+    H -->|"Save in one transaction"| O[("CC database · Checked result and pending completion notification")]
+    O --> M["CC PDF Extractor Service · Checked result available by API"]
 ```
+
+This is the pilot handoff. A connected consumer module can receive the completion notification and read the saved result. The consumer module owns subsequent mapping, review and approval.
 
 Store jobs in PostgreSQL. Across all running copies of the app, allow one active extraction job in the pilot. A job waiting for the model provider still counts as active. When an app process claims the job, the database grants it a **lease**, a time-limited right to work on that job. The process renews the lease while it works. If it stops, the next process resumes the provider run using its saved ID.
 
-If the provider request timed out before CC saved the run ID, use the recorded submission key to check whether the provider started it. If the provider cannot tell, flag the job for investigation. Give agentic jobs their own authenticated scheduled route and time limit. Each call performs a limited amount of work and returns. The existing OCR timer prevents overlapping calls and limits each request to 585 seconds. Increase the interval between provider status checks while a job is pending. A provider completion notification can trigger the same handler earlier. [Production OCR timer](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7)
+If the provider request timed out before the CC PDF Extractor Service saved the run ID, use the recorded submission key to check whether the provider started it. If the provider cannot tell, flag the job for investigation. Give agentic jobs their own authenticated scheduled route and time limit. Each call performs a limited amount of work and returns. The existing OCR timer prevents overlapping calls and limits each request to 585 seconds. Increase the interval between provider status checks while a job is pending. A provider completion notification can trigger the same handler earlier. [Production OCR timer](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7)
 
 ### Later extractor improvements
 
@@ -111,9 +116,19 @@ If the provider request timed out before CC saved the run ID, use the recorded s
 
 ## 2. Adapters and execution
 
+### What can be swapped
+
+| Change | Who makes it and what it affects |
+| --- | --- |
+| Choose legacy or new PDF extraction | At routing rollout, the **GHGI module** evaluates its feature flag for a new eligible PDF import. It records the chosen route. In-flight imports finish on their recorded route. |
+| Change an extraction task or test a variation | Inside the **CC PDF Extractor Service**, select a versioned adapter or run profile. Change its prompt, taxonomy or response schema, or select a supported model and settings in the provider configuration. Pin the versions for each run. Production profiles must provide evidence and pass the required checks. |
+| Use a new provider or PDF-reading method | Implement and test the provider or reader behind the **CC PDF Extractor Service** interface. Adapt its output to the checked-result contract and evaluate it on the same cases. |
+
+For the same extraction task and public contract version, the **GHGI module** sends the same request and reads the same checked-result format when the service changes its internal approach. An incompatible change to the public fields or their meaning requires a new contract version. Raw model responses can differ between benchmark profiles.
+
 ### Proposed repository layout
 
-The existing GHGI PDF pipeline uses three TypeScript files directly under `app/src/backend/`. The proposed `pdf-extraction/` folder sits beside them and contains the CC PDF Extractor Service. The pilot adds the GHGI adapter first. The population and CRVA folders show where later adapters would live. [Existing OCR coordinator](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/PdfOcrService.ts#L662-L726) · [Mistral OCR](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/MistralOcrService.ts#L243) · [GHGI row extraction](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/InventoryExtractionService.ts#L683)
+The existing GHGI PDF pipeline uses three TypeScript files directly under `app/src/backend/`. The proposed `pdf-extraction/` folder sits beside them and contains the CC PDF Extractor Service. The pilot adds the GHGI adapter first. The example folders show where a population adapter and a CRVA adapter could live in the same service. [Existing OCR coordinator](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/PdfOcrService.ts#L662-L726) · [Mistral OCR](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/MistralOcrService.ts#L243) · [GHGI row extraction](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/InventoryExtractionService.ts#L683)
 
 ```text
 CityCatalyst/
@@ -157,29 +172,29 @@ Edit an adapter's `prompt.md` to change its instructions and `output.schema.json
 
 ```mermaid
 flowchart LR
-    A["CC module · Choose target fields and case context"] --> B["CC app · Send authorized job request"]
+    A["Consumer module · Choose target fields and case context"] --> B["Consumer module · Submit authorized extraction request"]
     B --> C["CC PDF Extractor Service · Load the selected adapter version"]
     C --> D["Model provider · Read source and return candidates"]
     D --> E["CC PDF Extractor Service · Verify source and normalize"]
-    E --> F["CC module · Check module rules and prepare a draft"]
+    E -.->|"Later consumer integration"| F["Consumer module · Map observations and prepare a draft"]
 ```
 
-An adapter describes **what to extract**. The same PDF can contain both population figures and climate risks. Two modules can use the same adapter when they need the same fields and evidence. In the CRVA prototype, users can select several categories for one file. CC can run the corresponding adapters and reuse the prepared pages. Confirm FastCap’s upload flow and required fields before connecting it.
+An adapter describes **what to extract**. The same PDF can contain both population figures and climate risks. Two modules can use the same adapter when they need the same fields and evidence. In the CRVA module prototype, users can select several categories for one file. The CC PDF Extractor Service can run the corresponding adapters and reuse the prepared pages. Confirm the FastCap module’s upload flow and required fields before connecting it.
 
-Store each adapter and its version in the CC PDF Extractor Service. The module describes the data it needs and supplies relevant details, such as city and year. The registry selects a specific adapter version and records it with the job. Module owners maintain field definitions and examples. They also define how a checked observation becomes an approved module record.
+Store each adapter and its version in the CC PDF Extractor Service. The consumer module describes the data it needs and supplies relevant details, such as city and year. The registry selects a specific adapter version and records it with the job. Consumer module owners maintain field definitions and examples. They also define how a checked observation becomes an approved module record.
 
-Keep the job handler, adapters, model calls and evidence checks in the extraction package. Use CC’s existing APIs for storage and permissions. The GHGI module creates inventory rows and owns review and approval. CRVA and CNB can then use the same extractor with their own review processes.
+Keep the job handler, adapters, model calls and evidence checks in the CC PDF Extractor Service. Use CC Core’s existing APIs for storage and permissions. The GHGI module creates inventory rows and owns review and approval. The CRVA module and the CNB module can use the same service with their own review processes.
 
 | Resource | Purpose |
 | --- | --- |
-| Taxonomy | The agreed field names, IDs, categories and definitions. For example, GHGI uses the Global Protocol for Community-Scale Greenhouse Gas Inventories (GPC). Give the model the relevant entries and record which version it received. |
-| Output contract | Describes the reply and how CC reads it. Production contracts are versioned JSON Schemas stored as data. Use the same schema to describe and validate the response. Use TypeScript and Zod for the stable CC job and result envelopes. The benchmark also accepts David's original text table through its existing parser. |
+| Taxonomy | The agreed field names, IDs, categories and definitions. For example, the GHGI adapter references the Global Protocol for Community-Scale Greenhouse Gas Inventories (GPC). Give the model the relevant entries and record which version it received. |
+| Output contract | Describes the reply and how the CC PDF Extractor Service reads it. Production contracts are versioned JSON Schemas stored as data. Use the same schema to describe and validate the response. Use TypeScript and Zod for the stable CC job and result envelopes. The benchmark also accepts David's original text table through its existing parser. |
 | Prompt | Instructions for the model. They describe what to look for, how to distinguish reporting periods or boundaries, and how to cite the source of a proposed value or classification. |
 | Rules | Deterministic source, consistency, parsing and unit rules. Code runs them in the CC PDF Extractor Service. Module-specific import policy and database validation run in the calling module. |
 
 ### Production adapter contract
 
-Each production adapter defines the request it handles, the context it accepts, its main prompt and the schema for its response. It can also specify additional instructions in a fixed order, a taxonomy, domain checks and unit conversions. CC checks response format and evidence for every production adapter. A population adapter can read a sentence without needing a taxonomy or a conversion rule.
+Each production adapter defines the request it handles, the context it accepts, its main prompt and the schema for its response. It can also specify additional instructions in a fixed order, a taxonomy, domain checks and unit conversions. The CC PDF Extractor Service checks response format and evidence for every production adapter. A population adapter can read a sentence without needing a taxonomy or a conversion rule.
 
 Example production bundle. The routing metadata selects this adapter for a GHGI inventory request. Resource names are illustrative.
 
@@ -201,9 +216,9 @@ Start the model request with the shared instructions. Add the adapter’s main p
 
 **Typed schemas.** Keep one versioned JSON Schema for each response format. Use it to describe the expected output and to validate the JSON received from the provider. For adapters used by TypeScript conversion or module code, generate the TypeScript type from that schema during the build. Treat the raw response as `unknown` until it passes validation.
 
-Give the common job, evidence and result records their own shared types. An adapter using the common observation format can reuse both the type and its validator. When registering an adapter, check which schema features the provider supports. CC always validates the returned data against the full schema.
+Give the common job, evidence and result records their own shared types. An adapter using the common observation format can reuse both the type and its validator. When registering an adapter, check which schema features the provider supports. The service validates the returned data against the full schema.
 
-**Use a short prompt with a small output schema in production.** The prompt states the task. The schema describes what CC needs back. For example, a population adapter can ask for the reported population of a place and year. Its response contains observations with the printed value, relevant place and year, and evidence such as a physical page and a quote or region. A single sentence can supply them all. Allow an empty observations list when nothing is found, and allow unknown contextual fields or classifications. The schema checks format. CC checks source support separately.
+**Use a short prompt with a small output schema in production.** The prompt states the task. The schema describes what CC needs back. For example, a population adapter can ask for the reported population of a place and year. Its response contains observations with the printed value, relevant place and year, and evidence such as a physical page and a quote or region. A single sentence can supply them all. Allow an empty observations list when nothing is found, and allow unknown contextual fields or classifications. The schema checks format. The service checks source support separately.
 
 ### How to add an adapter
 
@@ -212,15 +227,15 @@ Keep the adapter manifest (its configuration file), prompt, taxonomy reference, 
 | Change requested by a module owner | Work required |
 | --- | --- |
 | Try new wording, more examples or a longer prompt | Add a prompt resource and a profile version that selects it. Declare any extra context inputs. Keep other resources pinned. |
-| Add a field or an adapter that uses existing observation types | Update the schema and any taxonomy, select existing parsers and rules, and add a test example. For population, reuse the common format for place, year, count and page citation. A module can inspect results before it implements approval and storage. |
+| Add a field or an adapter that uses existing observation types | Update the schema and any taxonomy, select existing parsers and rules, and add a test example. For a population adapter, reuse the common format for place, year, count and page citation. A module can inspect results before it implements approval and storage. |
 | Add nested data | Schemas can describe lists, objects and relationships. Keep stable observation IDs and evidence links for each claim. If the new shape no longer decodes into the common observation contract, register a small versioned decoder at that boundary. |
-| Introduce new behavior | A new conversion algorithm, evidence type, domain check or destination write requires tested TypeScript in the owning package or module. Register it once under a versioned name so later profiles can reuse it. |
+| Introduce new behavior | Implement new conversions, evidence types and domain checks inside the CC PDF Extractor Service. Register reusable rules by version. Implement destination writes in the consumer module. |
 
-Check a bundle before registering it. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For population, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. For GHGI, express the same example as David’s table and as JSON. Both must produce identical rows and totals for the benchmark. Reject an incompatible bundle before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
+Check a bundle before registering it. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For a population adapter, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. For the GHGI benchmark, express the same example as David’s table and as JSON. Both must produce identical rows and totals for the benchmark. Reject an incompatible bundle before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
 
 ### Submit a production job
 
-Once Core has resolved the source, the module submits the document ID and version, its destination, the requested categories and job context to the CC PDF Extractor Service. In the example, `ingestItemId` identifies the GHGI import item for review. CC checks that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
+Once Core has resolved the source, the module submits the document ID and version, its destination, the requested categories and job context to the CC PDF Extractor Service. In the example, `ingestItemId` identifies the GHGI import item for review. The CC PDF Extractor Service uses CC Core to check that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
 
 #### Extraction request payload
 
@@ -238,13 +253,13 @@ Once Core has resolved the source, the module submits the document ID and versio
 }
 ```
 
-CC looks up the enabled adapters for the requesting module and category. If an endpoint serves one purpose, it can supply a default category. Use document type to narrow the choice only if the adapter declares such a rule. Select the configured default version and check its required context. If a category is unsupported, two adapters match, or required context is missing, tell the caller which category needs attention and which choices are available. Resolve this before starting paid work. A filename alone cannot identify the requested task.
+The CC PDF Extractor Service looks up the enabled adapters for the requesting module and category. If an endpoint serves one purpose, it can supply a default category. Use document type to narrow the choice only if the adapter declares such a rule. Select the configured default version and check its required context. If a category is unsupported, two adapters match, or required context is missing, tell the caller which category needs attention and which choices are available. Resolve this before starting paid work. A filename alone cannot identify the requested task.
 
-For a request with several categories, validate all categories first. Group categories that use the same adapter and can share a search scope. Queue one job per group and return all job IDs together. The jobs share the original file and each has its own status, result and issues. Repeating the same submission returns the same jobs. For a correction, CC can reuse the earlier adapter version after checking the requested scope and permissions.
+For a request with several categories, validate all categories first. Group categories that use the same adapter and can share a search scope. Queue one job per group and return all job IDs together. The jobs share the original file and each has its own status, result and issues. Repeating the same submission returns the same jobs. For a correction, the service can reuse the earlier adapter version after checking the requested scope and permissions.
 
 #### Accepted response payload
 
-The module endpoint responds with `202 Accepted`.
+The submission endpoint responds with `202 Accepted`.
 
 ```json
 {
@@ -270,12 +285,12 @@ The endpoint returns immediately. The `runId` identifies the CC extraction job f
 
 The upload category suggests adapters. CC resolves the user's requested output and permissions before starting work. A climate risk and vulnerability assessment (CRVA) can contain a population table, an inventory and a bibliography. Each adapter can use the same source version. Start with one pass per coherent field set. Split a pass only when its expected output, coverage checks, or best source pages differ enough to justify a separate run.
 
-| Adapter | Model task and raw output | Adapter checks in CC |
+| Adapter | Model task and raw output | Checks run by the CC PDF Extractor Service |
 | --- | --- | --- |
-| GHGI inventory | Find reported emissions wherever the report states them, including prose, lists, tables, figures and footnotes. Return the printed label, value or notation, unit, evidence and the context needed to interpret it. Allow an unresolved classification. | Check year, emissions basis, scope and unit where applicable. Reconcile comparable totals. A proposed GPC code must resolve to the pinned taxonomy. |
-| CRVA assessment fields | Extract what the report says about each requested risk, hazard, group or sector. Preserve statements and their qualifiers. | Check allowed field IDs, evidence for each relationship and coverage by requested field and section. An unsupported link between a hazard and a group remains unresolved. |
-| CRVA data sources / bibliography | Discover reference lists, continuations, captions and source credits. Return one source record per located entry with printed text, author/title/year where supported, and locations. | Check page or region coverage and independently identifiable entry blocks. An entry contains a `used_for` relationship only when the body or caption supports that relationship. |
-| Population | Extract the printed population, geography, year, unit and estimate or census label. | Check the target geography, census versus projection and date. Reuse verified observations in CRVA or CNB when those definitions match. |
+| GHGI adapter · inventory | Find reported emissions wherever the report states them, including prose, lists, tables, figures and footnotes. Return the printed label, value or notation, unit, evidence and the context needed to interpret it. Allow an unresolved classification. | Check year, emissions basis, scope and unit where applicable. Reconcile comparable totals. A proposed GPC code must resolve to the pinned taxonomy. |
+| CRVA adapter · assessment fields | Extract what the report says about each requested risk, hazard, group or sector. Preserve statements and their qualifiers. | Check allowed field IDs, evidence for each relationship and coverage by requested field and section. An unsupported link between a hazard and a group remains unresolved. |
+| CRVA bibliography adapter | Discover reference lists, continuations, captions and source credits. Return one source record per located entry with printed text, author/title/year where supported, and locations. | Check page or region coverage and independently identifiable entry blocks. An entry contains a `used_for` relationship only when the body or caption supports that relationship. |
+| Population adapter | Extract the printed population, geography, year, unit and estimate or census label. | Check the target geography, census versus projection and date. Reuse verified observations in the CRVA module or the CNB module when those definitions match. |
 
 **References and provenance answer different questions.** A bibliography identifies a publication the report lists. Per-value provenance identifies where this PDF supports a particular claim. Run the bibliography adapter independently when the user needs a list or the list is long. Join to assessment observations only when there is a supported in-text citation or caption. Preserve unmatched references, source credits outside the bibliography, conflicting matches and missing links. A bibliography entry alone cannot support an emissions value. A dedicated adapter can use the same model and handler as the GHGI adapter.
 
@@ -309,11 +324,11 @@ If a response is unusable, retain the raw output and record the failed stage. A 
 4. **Parse and convert in the CC PDF Extractor Service.** Once the amount, unit and any required scale or basis are verified, code parses the printed number using the source's number format and known scale, then converts supported units using decimal arithmetic. Keep the printed value, printed unit, parsed amount and unit, normalized amount and unit, and the conversion rule. Unclear locale, units, scale, or gas basis produce an issue. The GHGI module can receive `100.000,00 kg CO₂e` as printed and `100 t CO₂e` as normalized. The app can format the normalized value for the user's locale.
 5. **Check completeness and consistency.** Apply the adapter’s checks to the candidate set. The GHGI adapter compares only values with matching period, units, scope and reporting boundary. Record missing expected observations, unmatched totals and unknown coverage. Destination validation takes place when the module consumes the result.
 
-The CC extraction package checks the source evidence for every adapter. The current CRVA pipeline already checks quotations against page text. Reuse its limited text cleanup and add checks for the printed number and its context. The pilot records an unresolved citation as an issue. A later targeted reread can propose a repair. Send unclear passages or missing details to review. Prototype #3463 already checks response structure, page numbers and GHGI consistency. This design adds an independent source check and records how code converts a printed value into a standard unit. [Original PR provenance and check](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/9be591fb566f16e878668521fce93ea75d49d539/docs/PdfExtractionArchitecture.md#L214) · [CRVA quote verifier](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/plugins/ccra/verify-quotes.ts#L33) · [Prototype result validation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L399)
+The CC PDF Extractor Service checks the source evidence for every adapter. The current CRVA pipeline already checks quotations against page text. Reuse its limited text cleanup and add checks for the printed number and its context. The pilot records an unresolved citation as an issue. A later targeted reread can propose a repair. Send unclear passages or missing details to review. Prototype #3463 already checks response structure, page numbers and GHGI consistency. This design adds an independent source check and records how code converts a printed value into a standard unit. [Original PR provenance and check](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/9be591fb566f16e878668521fce93ea75d49d539/docs/PdfExtractionArchitecture.md#L214) · [CRVA quote verifier](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/plugins/ccra/verify-quotes.ts#L33) · [Prototype result validation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L399)
 
 ### When only part of an observation is clear
 
-In this illustrative example, the PDF gives a buildings emissions amount and unit but leaves the scope unclear. The extractor verifies the amount against the cell and the unit against its header. It can convert kilograms to tonnes. It leaves the scope open and returns the supporting page with the observation. This example expands the evidence inline. The [checked result payload](#checked-result-payload) shows how stored observations reference evidence by ID.
+In this illustrative example, the PDF gives a buildings emissions amount and unit but leaves the scope unclear. The CC PDF Extractor Service verifies the amount against the cell and the unit against its header. It can convert kilograms to tonnes. It leaves the scope open and returns the supporting page with the observation. This example expands the evidence inline. The [checked result payload](#checked-result-payload) shows how stored observations reference evidence by ID.
 
 ```json
 {
@@ -351,24 +366,24 @@ The evidence outcome distinguishes `verified`, `needs_review`, and `failed`. Use
 
 ### Where existing GHGI improvements belong
 
-The GHGI adapter can ask the model to propose a GPC reference, scope, row type and whether the **report** includes the row in its total. Keep the printed fields, the basis for each proposal and any unresolved claims. The GHGI module can use a supported proposal directly when its inventory rules allow it. It owns the final mapping and arithmetic for **the city inventory**. For example, the adapter can identify a subtotal and its component rows. The module decides which approved rows contribute to each scope total and prevents counting the subtotal twice. The extractor may sum comparable observations to flag a discrepancy with the PDF’s own total. That check belongs to source verification.
+The GHGI adapter can ask the model to propose a GPC reference, scope, row type and whether the **report** includes the row in its total. Keep the printed fields, the basis for each proposal and any unresolved claims. The GHGI module can use a supported proposal directly when its inventory rules allow it. It owns the final mapping and arithmetic for **the city inventory**. For example, the adapter can identify a subtotal and its component rows. The module decides which approved rows contribute to each scope total and prevents counting the subtotal twice. The CC PDF Extractor Service may sum comparable observations to flag a discrepancy with the PDF’s own total. That check belongs to source verification.
 
 | Existing behavior | Placement in the TypeScript design |
 | --- | --- |
 | Auckland inventory extraction separates scope cells, distinguishes detail rows from totals, and handles years and units. [CC-1008](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3289) | The **GHGI adapter prompt and schema** request each printed cell, its role, year, unit and context. Use shared parsing and conversion after verification. Preserve reported totals as observations. Test page selection separately on held-out PDFs before adopting it. A subset of pages can add up to a total and still omit real rows. |
 | Masterton reports activities without an explicit scope. Existing code derives a GPC reference and scope from an activity class, while preserving a printed reference. [CC-1162](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3408) | The **GHGI adapter** captures the source wording and proposed activity class. Reuse the existing GHGI rule and taxonomy for a derived classification. Record its rule version and evidence separately from the printed fields. The GHGI module decides whether to use that classification in an inventory row. |
-| GHGI distinguishes gross, net and removals totals. A match to gross can hide missing forestry removals. [CC-1161](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3403) | **GHGI adapter checks** flag incompatible totals or a reported removals subtotal without supporting line items. Keep unresolved observations visible. The GHGI module decides how the reported values count in the approved inventory. |
+| The existing GHGI import code distinguishes gross, net and removals totals. A match to gross can hide missing forestry removals. [CC-1161](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3403) | **GHGI adapter checks** flag incompatible totals or a reported removals subtotal without supporting line items. Keep unresolved observations visible. The GHGI module decides how the reported values count in the approved inventory. |
 | A cut-off model response previously looked like a valid shorter list. The legacy reader detects truncation and bounds retries. [CC-1191](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3364) | The **shared provider and runner** inspect the provider’s completion signal, validate the returned artifact, record incomplete attempts and apply a bounded technical retry. Verify the corresponding signals on the selected agent API. |
 | Inventory import handles unsplit subsectors, parent and child rows, and exclusions from totals. The preview explains whether scope was printed or derived. [CC-1311](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3453) · [CC-1262](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3423) | The **GHGI adapter** identifies reported parent totals and child rows when the PDF supports that relationship. The **GHGI module** applies its import rules to decide which rows to store and which to include in the inventory total. The module records the contributing observation IDs for each mapping decision. |
-| The GHGI benchmark scores precomputed outputs through the real approval and storage path. [CC-1295](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3452) | **Evaluation** reuses the existing harness for the final inventory score and separately measures observations at the extractor boundary. |
+| The GHGI benchmark scores precomputed outputs through the real approval and storage path. [CC-1295](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3452) | **Evaluation** reuses the existing harness for the final inventory score and separately measures observations at the CC PDF Extractor Service output. |
 
-When the GHGI adapter cannot resolve a classification, the extractor keeps the observed amount and evidence and marks the code unresolved. This allows the evaluator to distinguish a reading failure from a classification or import failure.
+When the GHGI adapter cannot resolve a classification, the CC PDF Extractor Service keeps the observed amount and evidence and marks the code unresolved. This allows the evaluator to distinguish a reading failure from a classification or import failure.
 
 Auckland and Masterton illustrate known failures in scope cells, classification and gross versus net totals. Keep these as focused regression checks alongside cases for other known failures. Use the [broader GHGI gold-set evaluation](#ghgi-evaluation-corpus) to decide whether a change improves extraction quality.
 
 ### Later quality experiment for targeted rereading
 
-For narrative observations, an exact quote check establishes that the passage exists on the cited page. Record separately whether the passage supports a proposed interpretation, such as a connection between a hazard and a vulnerable group. Route unresolved interpretations to module review. For text and notation values, record conversion as unnecessary and preserve the original wording.
+For narrative observations, an exact quote check establishes that the passage exists on the cited page. Record separately whether the passage supports a proposed interpretation, such as a connection between a hazard and a vulnerable group. Route unresolved interpretations to the consumer module for review. For text and notation values, record conversion as unnecessary and preserve the original wording.
 
 The initial pass can inspect several pages and read long reports in batches. In the pilot, record an open issue when code detects a specific missing row, skipped appendix or incompatible total. Where completeness cannot be checked independently, record the uncertainty. The diagram and rules below describe a later experiment that uses these issues to request a bounded second pass.
 
@@ -379,8 +394,8 @@ flowchart TD
     C --> D{"CC PDF Extractor Service · Which checks remain open?"}
     D -->|"Experimental repair enabled and budget available"| E["Model provider · Re-read cited region or search missing section"]
     E -->|"Propose additions or corrections"| C
-    D -->|"All applicable checks resolved"| F["CC app · Save checked result for module review"]
-    D -->|"Cannot verify, no progress or limit reached"| G["CC app · Save partial result with named issues"]
+    D -->|"All applicable checks resolved"| F["CC PDF Extractor Service · Save checked result"]
+    D -->|"Cannot verify, no progress or limit reached"| G["CC PDF Extractor Service · Save partial result with named issues"]
 ```
 
 | Signal | Action and stop rule |
@@ -397,13 +412,13 @@ Test one pass, a targeted reread and voting across independent runs with compara
 
 ### A real table the verifier must handle
 
-In Auckland's 2021 inventory, physical page 46 is printed page 38. Table A-1 is an image in an otherwise searchable PDF. The residential buildings row has GPC reference I.1, separate scope columns and a total column. Scope 1 reads **196,407**, Scope 2 **450,523**, Scope 3 **33,017** and the row total **679,947**. Keep the image region, row label, scope column, unit header and the table caption with the year. A centered quote containing only 196,407 would lose the scope. The module can map the first cell to I.1.1 using the printed row and column and a versioned mapping rule. The total belongs in a reconciliation check and must not be added again. A footnote points to Table 3-2 for the meaning of cell colours, so preserve that link when inclusion depends on colour. The Round 1 key distinguishes stored values, notation, excluded values and distractors. Keep the answer key on the evaluation side. [Auckland PDF, Table A-1](https://drive.google.com/file/d/1FBeqZI42Pfy23zqW44QFezhz6OKO3Fzk/view) · [Product answer key, C-008](https://docs.google.com/spreadsheets/d/1U_kmcA94N4fVNDHIVfSy6pHUarFor7GUblTgNHIjS6A/edit)
+In Auckland's 2021 inventory, physical page 46 is printed page 38. Table A-1 is an image in an otherwise searchable PDF. The residential buildings row has GPC reference I.1, separate scope columns and a total column. Scope 1 reads **196,407**, Scope 2 **450,523**, Scope 3 **33,017** and the row total **679,947**. Keep the image region, row label, scope column, unit header and the table caption with the year. A centered quote containing only 196,407 would lose the scope. The GHGI module can map the first cell to I.1.1 using the printed row and column and a versioned mapping rule. The total belongs in a reconciliation check and must not be added again. A footnote points to Table 3-2 for the meaning of cell colours, so preserve that link when inclusion depends on colour. The Round 1 key distinguishes stored values, notation, excluded values and distractors. Keep the answer key on the evaluation side. [Auckland PDF, Table A-1](https://drive.google.com/file/d/1FBeqZI42Pfy23zqW44QFezhz6OKO3Fzk/view) · [Product answer key, C-008](https://docs.google.com/spreadsheets/d/1U_kmcA94N4fVNDHIVfSy6pHUarFor7GUblTgNHIjS6A/edit)
 
 ## 4. What we store and how the result reaches the module
 
 An **envelope** is the versioned JSON response that CC returns to a caller. In the prototype’s schema mode, `result.data` contains the values, `result.fields` contains evidence and field outcomes, and `validation` contains the checks run by the host.
 
-In the proposed service, the model first returns observations and citations for the requested fields. CC assigns each observation a stable ID, checks its evidence and converts supported values. CC saves that **checked extraction result**, including unresolved issues. The module then uses it to build a **review draft**. If several adapters read the same PDF, CC can return an index of their results and any relationships supported by evidence. Each result keeps its own field IDs, versions and issues.
+In the proposed service, the model first returns observations and citations for the requested fields. The CC PDF Extractor Service assigns each observation a stable ID, checks its evidence and converts supported values. The service saves that **checked extraction result**, including unresolved issues. A connected consumer module can use it to build a **review draft**. If several adapters read the same PDF, the service can return an index of their results and any relationships supported by evidence. Each result keeps its own field IDs, versions and issues.
 
 ### Checked result payload
 
@@ -442,19 +457,19 @@ When combining results, use the source version, located region, field meaning an
 
 ```mermaid
 flowchart TD
-    A["CC app · Source ID and version"] --> B["CC storage · Original PDF"]
+    A["CC Core · Source ID and version"] --> B["CC storage · Original PDF"]
     A --> C["CC storage · Optional page artifacts"]
     A --> D["CC storage · Job and immutable result"]
-    D -->|"Send saved result to module"| E["CC app · Versioned review draft"]
-    E --> F["CC module · Approved records and evidence history"]
+    D -.->|"Later integration: retrieve checked result"| E["Consumer module · Versioned review draft"]
+    E --> F["Consumer module · Approved records and evidence history"]
 ```
 
 | Data | Owner and storage | Read path |
 | --- | --- | --- |
-| Original PDF file and document ID | Core owns the original and its access scope. The extractor pins the shared document reference and source version. | A module, Clima or a worker asks CC for the document. CC checks permissions and returns the requested version. The catalog helps callers find it. |
+| Original PDF file and document ID | Core owns the original and its access scope. The CC PDF Extractor Service pins the shared document reference and source version. | A module, Clima or a worker asks CC for the document. CC checks permissions and returns the requested version. The catalog helps callers find it. |
 | Derived page artifacts | CC stores reusable native page text, layout, OCR output, or selected rendered regions in S3. Index by source version, pages covered, artifact format and producer version. | Verifier and Clima ask CC for the needed pages or regions. Reuse artifacts produced by existing flows when their source identity and format match. |
 | Extraction jobs and results | CC PostgreSQL holds agentic jobs, attempts, statuses and bounded, versioned JSON results. Keep the checked result immutable for that run. | CC links the run ID to the source version and requesting destination. Authorized module code and Clima tools read through CC. |
-| Review drafts | CC ingestion storage keeps a versioned module draft with mapped values, evidence, issues and the extraction ID. | Module UI uses the review API. Clima can read a specific authorized draft when needed. |
+| Review drafts | CC ingestion storage keeps a versioned module draft with mapped values, evidence, issues and the extraction ID. | The consumer module’s UI uses its review API. Clima can read a specific authorized draft when needed. |
 | Approved results and history | The owning module persists approved data. CC's commit flow retains the supporting evidence, source identity, and history needed to audit a value after extractor results expire. | Clima uses authorized module lookup tools and follows evidence references through the CC source tools. |
 
 The **OpenAI-hosted agent can read a PDF without producing a reusable OCR file for CityCatalyst**. Treat provider files and transcripts as temporary working material. When the verifier needs page text, the CC document preparation path can use existing native text or existing OCR, extract text from the original PDF, or run OCR on the needed pages. The pilot verifier obtains or prepares the cited page independently of the model response. If it cannot establish support, return `needs_review` with the reason. CC can persist prepared pages for reuse. A separate full-document OCR pass is optional. Keep the coverage explicit so a page artifact that covers only page 17 never answers a whole-document search. Reuse CC's existing structured PDF format where it fits. [Structured page artifact format](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/StructuredDocumentArtifact.ts#L133) · [Document pool and catalog model](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/docs/IngestSpineModuleInteraction.md#L5)
@@ -494,21 +509,23 @@ This example shows a finished job. `completed` describes execution. Individual o
 }
 ```
 
-## 5. How other components use the extractor
+<a id="5-how-other-components-use-the-extractor"></a>
+
+## 5. How other components use the CC PDF Extractor Service
 
 | Owner | Integration task and timing |
 | --- | --- |
-| CC Core and ingestion | Supply an authorized source reference and access to the original. GHGI’s import ID may need a link to its Core document ID for the pilot. Core owns upload and duplicate handling. |
+| CC Core and ingestion | Supply an authorized source reference and access to the original. The GHGI module’s import ID may need a link to its Core document ID for the pilot. Core owns upload and duplicate handling. |
 | GHGI module backend and frontend | When enabling product review, map checked observations to proposed inventory rows and retain observation IDs on approval. The frontend can follow those links to the original passage. Retry delivery by run and destination so it cannot create a second draft. |
-| Domain and extractor owners | Add a versioned adapter when a consumer defines the required fields, evidence and test documents. CRVA risks, CNB data needs, bibliography and population are examples. The registry supports multiple adapters from day one. |
+| Domain owners and CC PDF Extractor Service team | Add a versioned adapter when a consumer defines the required fields, evidence and test documents. A CRVA adapter could extract risk statements. A population adapter could serve both the CRVA module and the CNB module. The registry supports multiple adapters from day one. |
 | Climate Advisor and Clima | When connecting chat, authorize source reading separately from requesting a scoped extraction. For “what does page 89 say?”, use CC’s page tools. If the page has no prepared text, read or render the authorized original and report coverage. For “find the missing values on page 89”, request a linked extraction with the document version, page and requested fields. |
-| CNB and Climate Advisor | Keep the existing source-reading, chapter evidence and narrative drafting workflow. Request shared extraction for defined fields and retain citations with the accepted chapter inputs. [CNB upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/api/v1/concept-notes/%5BrunId%5D/uploads/route.ts) · [Existing CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py) |
+| CNB module and Climate Advisor | Keep the existing source-reading, chapter evidence and narrative drafting workflow. Request shared extraction for defined fields and retain citations with the accepted chapter inputs. [CNB upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/api/v1/concept-notes/%5BrunId%5D/uploads/route.ts) · [Existing CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py) |
 
-For a correction, the **extractor request** carries the authorized source, pinned adapter, fields, page scope and case context. An example scope is `{"mode":"fields_in_pages","fields":["stationary_energy.buildings.emissions"],"physicalPages":[17,18]}`. Save the checked candidates as a linked run and preserve the previous result. A correction to an approved value also needs a **module review record** with the affected row IDs, proposed edits and target revision. The module checks the reviewed revision and applies selected changes atomically. If a concurrent edit changed the target, refresh the comparison before approval. These review rules are owned by the consuming module. [Existing CC review checks](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/IngestRunner.ts#L957)
+For a correction, the **extractor request** carries the authorized source, pinned adapter, fields, page scope and case context. An example scope is `{"mode":"fields_in_pages","fields":["stationary_energy.buildings.emissions"],"physicalPages":[17,18]}`. Save the checked candidates as a linked run and preserve the previous result. A correction to an approved value also needs a **module review record** with the affected row IDs, proposed edits and target revision. The consumer module checks the reviewed revision and applies selected changes atomically. If a concurrent edit changed the target, refresh the comparison before approval. These review rules are owned by the consuming module. [Existing CC review checks](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/IngestRunner.ts#L957)
 
 ## 6. Logging, trace IDs and stage contracts
 
-When CC accepts a request, assign a **trace ID**. Clima, the CC app, the extractor and any worker use that same ID in their logs so support can follow one request. Each stage logs when it starts and how it ends. Record the owner, attempt, elapsed time, outcome, input and output IDs, schema or rule version, and any error code. Record provider usage and estimated cost separately from the provider’s bill. Save approval decisions in the module’s audit history.
+When the CC PDF Extractor Service accepts a request, assign a **trace ID**. The service, its caller and any worker use that same ID in their logs so support can follow one request. Each stage logs when it starts and how it ends. Record the owner, attempt, elapsed time, outcome, input and output IDs, schema or rule version, and any error code. Record provider usage and estimated cost separately from the provider’s bill. Save approval decisions in the module’s audit history.
 
 | Stage and owner | What the stage receives | What it returns or saves | What to log |
 | --- | --- | --- | --- |
@@ -518,9 +535,9 @@ When CC accepts a request, assign a **trace ID**. Clima, the CC app, the extract
 | Extract candidate · CC PDF Extractor Service | Pinned adapter, job context, authorized PDF or page references | Candidate result reference with coverage, or provider/contract error | Model, provider run ID, token usage, pages inspected, elapsed time, attempt, result schema version |
 | Verify evidence · CC PDF Extractor Service | Candidate references and independently obtained page artifacts | Verification outcomes, issues, or, in a later repair run, a revised candidate reference | Counts by evidence kind and issue code, rule version, repair round and stop reason |
 | Normalize and check consistency · CC PDF Extractor Service | Verified printed values, units, locale and adapter rules | Normalized values or conversion and consistency issues | Conversion rule IDs, counts, ambiguous locale or units, consistency outcome |
-| Map observations and prepare review · CC app and module | Saved extraction result, destination record and its revision | Versioned review draft or mapping issues | Result and draft IDs, number of additions or changes, open issues and destination revision |
+| Map observations and prepare review · Consumer module backend | Saved extraction result, destination record and its revision | Versioned review draft or mapping issues | Result and draft IDs, number of additions or changes, open issues and destination revision |
 | Ask or request a repair · Climate Advisor and CC app | Authorized source or module lookup, field scope or page scope | Citation references or new extraction ID | Interaction type, resolved IDs, scope, coverage, source artifact reuse, job link or reason for no result |
-| Approve and commit · CC module | Draft version, target revision, selected changes and reviewer identity | New record revision, audit entry or conflict | Approved change IDs or counts, old and new revisions, decision, conflict code, audit reference |
+| Approve and commit · Consumer module | Draft version, target revision, selected changes and reviewer identity | New record revision, audit entry or conflict | Approved change IDs or counts, old and new revisions, decision, conflict code, audit reference |
 
 General logs contain IDs, statuses and counts. Store PDF text, quotations, questions, prompts and raw responses in access-controlled storage with a retention period. Keep credentials and signed storage URLs out of logs. Show the user an issue code and a message explaining what happened and what they can do. Support can use the trace ID to investigate without asking for the PDF again.
 
@@ -600,13 +617,13 @@ Record what happened to every input. As a check, collect the input IDs from all 
 
 ### Three run configurations
 
-A **run profile** is a small versioned configuration file. It selects the prompt, any taxonomy supplied to the model, the response format, its parser and the checks to run. Start with three checked-in profiles for GHGI. The shared runner resolves the profile, supplies its declared inputs, saves the raw reply and invokes the named parser. Downstream code receives typed records.
+A **run profile** is a small versioned configuration file. It selects the prompt, any taxonomy supplied to the model, the response format, its parser and the checks to run. Start with three checked-in profiles for the GHGI benchmark. The shared runner resolves the profile, supplies its declared inputs, saves the raw reply and invokes the named parser. Downstream code receives typed records.
 
 | GHGI profile | What the model receives and returns | How CC processes the reply |
 | --- | --- | --- |
 | A · Plain table | David's exact PDF, task, city/year and output instructions. One response containing the seven-column table and three summary lines. | David's fixed parser produces benchmark rows and totals. Score through the existing isolated import. |
 | B · Equivalent JSON | Use the same PDF, task and context. Ask for JSON with the same seven fields, meanings, allowed blanks, units and three summary values. | Validate the JSON and convert it into the same benchmark rows and totals as A. Use the same import and scorer. |
-| C · Source observations | A short extraction request, pinned domain definitions and the production JSON Schema. Return printed values, units, relevant context and citations. | The extractor verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
+| C · Source observations | A short extraction request, pinned domain definitions and the production JSON Schema. Return printed values, units, relevant context and citations. | The CC PDF Extractor Service verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
 
 Use the identical PDF file, model, reasoning effort, tools, case context, number of attempts and budget for each profile in the first comparison. Set automatic repair to zero. A and B receive only the domain guidance in David’s task. Record any differences between the API settings and the consumer chats. Comparing A and B tests the output format. Comparing B and C measures the combined effect of the production requirements. Use the saved outputs to find where any rows were lost.
 
@@ -656,7 +673,7 @@ Evaluate the GHGI adapter on the full available set of distinct GHGI PDF cases w
 | Use | Which cases and what to report |
 | --- | --- |
 | Development and regression | Use available development cases across the corpus to investigate losses and compare changes. Auckland and Masterton are examples of specific regressions. Add a focused check whenever another report exposes a failure. Cases used to choose a prompt, rule or page-selection method remain development cases. |
-| Release and baseline comparison | Freeze prompts, rules and settings before running all eligible held-out cases. Compare the extractor, the legacy reader and available chat baselines on the same documents, answer-key versions and scorer. Report how many cases each comparison covers. If previously held-out cases informed a change, disclose that exposure and use fresh unseen cases for an independent claim. |
+| Release and baseline comparison | Freeze prompts, rules and settings before running all eligible held-out cases. Compare the CC PDF Extractor Service, the legacy inventory reader and available chat baselines on the same documents, answer-key versions and scorer. Report how many cases each comparison covers. If previously held-out cases informed a change, disclose that exposure and use fresh unseen cases for an independent claim. |
 | Metrics supported by the key | For row-keyed cases, report recall and precision at the checked-result and stored-inventory stages wherever the key supports matching. For total-only cases, report total accuracy within the agreed tolerance. Report fully hand-verified keys separately from sample-verified keys, with per-document results, denominators and failure counts. |
 
 The `develop` manifest reviewed for this design lists 27 GHGI cases, including five marked total-only. A later historical study evaluated nine cases and identified seven as fully held out for that comparison. The lists overlap. These counts describe those snapshots. Use the current versioned corpus for each new evaluation. [Benchmark case manifest](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/benchmarks/pdf/cases.json) · [Held-out study and case definitions](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/453582110686507cc235784d1e0f8efd251fa023/docs/ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md)
@@ -669,7 +686,7 @@ Use the [three run configurations](#three-run-configurations) with the same benc
 2. **Locate losses before buying more runs.** On development cases compare raw source recall, evidence-verified recall, correctly normalized recall and actual stored-row recall. Use compatible matching rules and report how many items could be matched at each boundary. Source-row metrics may count cells while import groups can sum several cells. Link members and evaluate group values at the import boundary. Count wrong source values, wrong mappings, suppressed parents, conflicts, missing provenance and false positives. Record cases where the stage of loss cannot be assigned. At the checked-result boundary, report precision and recall where the key supports matching. Keep verified-source and stored-inventory denominators explicit.
 3. **Compare like with like.** Start with profile A using David's parser. Run B and C on the same API setup and retain the raw and final results for each. Match model and reasoning effort to the chat setup as closely as possible and document any difference. If a gap persists, change one factor per follow-up experiment. Report per-document recall and precision, verified citations where collected, cost and elapsed time. Repeat finalist variants before choosing a default. [David's prompts and scoring method](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
 4. **Measure GHGI quality at two milestones.** The first is **at least 80% end-to-end recall on held-out rows**. Recall is the share of expected rows that reach the inventory with the correct classification and value. Precision is the share of scored stored groups that match the key. For the same eligible cases, require precision to stay at least as high as CC’s baseline. CC measured 92% precision on the six PDFs it processed. To claim better performance than a consumer chat, measure both metrics again on the same blind set. The comparison to beat was 85% chat recall on seven documents. Claude’s precision was 97% on the six processed documents. Report F1, per-document outcomes and variation across documents and repeats. Passing 80% recall alone would fall short of the published Claude recall.
-5. **Check evidence quality and CRVA results separately.** Reopen approved quantitative values and check that their links still lead to the correct version of the source. Audit a blind sample of verified values, headers and conversions. Report how many values were verified, how many passed incorrectly and how many needed review. For CRVA, report the share judged correct and the omissions for each field. Show results with and without the bibliography field (A1.2a) and test a fresh report. Agree on quality targets for each adapter before evaluating release candidates.
+5. **Check evidence quality and CRVA results separately.** Reopen approved quantitative values and check that their links still lead to the correct version of the source. Audit a blind sample of verified values, headers and conversions. Report how many values were verified, how many passed incorrectly and how many needed review. When evaluating a CRVA adapter, report the share judged correct and the omissions for each field. Show results with and without the bibliography field (A1.2a) and test a fresh report. Agree on quality targets for each adapter before evaluating release candidates.
 
 These are build and evaluation decisions. The target TypeScript pipeline has no measured recall or precision result yet. The benchmark figures above belong to the existing implementations.
 
@@ -678,7 +695,7 @@ These are build and evaluation decisions. The target TypeScript pipeline has no 
 | Owner and milestone | What to verify |
 | --- | --- |
 | CC PDF Extractor Service · first backend release | Through the API alone, submit an authorized document reference, retrieve the checked result and follow a verified observation to its PDF page and passage. Check that unresolved observations retain their evidence and reason. Test denied access, duplicate and interrupted submissions, partial results, misleading quote matches, and locale and unit conversion. |
-| GHGI adapter and benchmark · alongside backend development | Run the three profiles on the agreed corpus. Score supported observations at the extractor boundary and stored inventory rows after module mapping. Trace discrepancies through the saved stages. |
+| CC PDF Extractor Service team and benchmark owners · alongside backend development | Run the three profiles on the agreed corpus. Score supported observations at the CC PDF Extractor Service output and stored inventory rows after module mapping. Trace discrepancies through the saved stages. |
 | GHGI module backend · when enabling PDF routing | Exercise legacy PDF and structured imports with the feature flag on and off. Verify that only newly submitted eligible PDF jobs change route and that in-flight jobs finish on their recorded route. |
 | GHGI module backend and frontend · when enabling review | Follow an approved inventory row back through its observation ID to the correct source passage. Check that the module records the reason for a held or excluded observation. |
 | Climate Advisor and consuming module · before enabling corrections | Climate Advisor checks run-scoped access. The module checks the target revision at approval and handles a concurrent edit. |
@@ -688,7 +705,7 @@ These are build and evaluation decisions. The target TypeScript pipeline has no 
 
 ### What the December benchmark changes
 
-The first pilot must tell us **where each missing row went**. At present a correct source observation can disappear between the model response and GHGI approval. A better prompt can increase the number of candidates and still deliver fewer correct inventory rows. The design therefore requires a source observation with evidence, a separate mapping decision and a recorded outcome for every candidate. The proposed quality gates apply to what reaches the module. [Code assessment, PR #3500](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/58e926aaad1bb8bf23e49106625d8eb358133e38/docs/PdfExtractionPipelineAssessment.md) · [GHGI comparison](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0) · [Benchmark discussion](https://openearthfoundation.slack.com/archives/D0BDQF106TF/p1796328820625259)
+The first pilot must tell us **where each missing row went**. At present a correct source observation can disappear between the model response and approval in the GHGI module. A better prompt can increase the number of candidates and still deliver fewer correct inventory rows. The design therefore requires a source observation with evidence, a separate mapping decision and a recorded outcome for every candidate. The proposed quality gates apply to what reaches the module. [Code assessment, PR #3500](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/58e926aaad1bb8bf23e49106625d8eb358133e38/docs/PdfExtractionPipelineAssessment.md) · [GHGI comparison](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0) · [Benchmark discussion](https://openearthfoundation.slack.com/archives/D0BDQF106TF/p1796328820625259)
 
 | Mean GHGI row recall, through the same import and approval scorer | CC agent | Claude plain / with skill | ChatGPT plain / with skill |
 | --- | ---: | ---: | ---: |
@@ -698,7 +715,7 @@ The first pilot must tell us **where each missing row went**. At present a corre
 
 On the six processed PDFs, row **precision** was 92% for CC, 97% for both Claude variants, and 95% / 93% for ChatGPT. Missing key rows per run were 19 for CC, 9 for both Claude variants, and 10 / 14 for ChatGPT. CC also dropped 19 candidate rows lacking a GPC reference and 13 lacking both a value and a notation key. These groups need tracing. A dropped candidate could be a duplicate, an irrelevant row or a real omission. Adding the counts would misstate how many rows can be recovered. [CC-1341 comparison and metric definitions](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
 
-Worcester opens without a password, but the prototype rejects files marked as encrypted. In a controlled rerun, an authorized decrypted copy scored 71% recall for Worcester and raised the seven-case average to 75%. Record whether Core accepted the upload and whether the extractor could read the authorized source. Keep those outcomes separate when scoring the run.
+Worcester opens without a password, but the prototype rejects files marked as encrypted. In a controlled rerun, an authorized decrypted copy scored 71% recall for Worcester and raised the seven-case average to 75%. Record whether Core accepted the upload and whether the CC PDF Extractor Service could read the authorized source. Keep those outcomes separate when scoring the run.
 
 Long Beach was outside the seven fully held-out cases. The import stopped because rows disagreed about which values belonged in the total. Replaying the import without the conflicting rows produced only 41% recall. Keep those rows available for review and keep the module’s approval checks. [Prototype input handling](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/api.py) · [Held-out report](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/453582110686507cc235784d1e0f8efd251fa023/docs/ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md) · [Controlled reruns](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
 

@@ -14,6 +14,7 @@ import {
   GlobalWarmingPotentialTypeEnum,
   InventoryTypeEnum,
 } from "@/util/enums";
+import { cases } from "../helpers/cases";
 
 const PREFIX = "XX_CC1274_";
 
@@ -121,56 +122,58 @@ describe("Deleting a user keeps their data", () => {
     await db.sequelize?.close();
   });
 
-  it("deletes the user", async () => {
-    expect(await db.models.User.findByPk(deletedUserId)).toBeNull();
-    expect(await db.models.User.findByPk(keptUserId)).not.toBeNull();
-  });
-
-  it("keeps their Version rows, with no author", async () => {
-    const version = await db.models.Version.findByPk(versionIds.deleted);
-    expect(version).not.toBeNull();
-    expect(version!.authorId).toBeNull();
-  });
-
-  it("keeps their ImportedInventoryFile rows, with no user", async () => {
-    const file = await db.models.ImportedInventoryFile.findByPk(
-      importedFileIds.deleted,
-    );
-    expect(file).not.toBeNull();
-    expect(file!.userId).toBeNull();
-    expect(file!.fileName).toBe(`${PREFIX}deleted.csv`);
-  });
-
-  it("keeps their UserFile rows, with no user", async () => {
-    const file = await db.models.UserFile.findByPk(userFileIds.deleted);
-    expect(file).not.toBeNull();
-    expect(file!.userId).toBeNull();
-  });
-
-  it("keeps their ProjectInvite rows, with no user", async () => {
-    const invite = await db.models.ProjectInvite.findByPk(
-      projectInviteIds.deleted,
-    );
-    expect(invite).not.toBeNull();
-    expect(invite!.userId).toBeNull();
-    // The invite stays addressed to the same email.
-    expect(invite!.email).toBe(`${PREFIX}deleted@example.com`);
-  });
-
-  it("leaves the data of other users untouched", async () => {
-    const version = await db.models.Version.findByPk(versionIds.kept);
-    const imported = await db.models.ImportedInventoryFile.findByPk(
-      importedFileIds.kept,
-    );
-    const userFile = await db.models.UserFile.findByPk(userFileIds.kept);
-    const invite = await db.models.ProjectInvite.findByPk(
-      projectInviteIds.kept,
-    );
-    expect(version!.authorId).toBe(keptUserId);
-    expect(imported!.userId).toBe(keptUserId);
-    expect(userFile!.userId).toBe(keptUserId);
-    expect(invite!.userId).toBe(keptUserId);
-  });
+  it(
+    "deletes the user and keeps every row, theirs with a null user reference",
+    () =>
+      cases({
+        "deletes the user": async () => {
+          expect(await db.models.User.findByPk(deletedUserId)).toBeNull();
+          expect(await db.models.User.findByPk(keptUserId)).not.toBeNull();
+        },
+        "keeps their Version rows, with no author": async () => {
+          const version = await db.models.Version.findByPk(versionIds.deleted);
+          expect(version).not.toBeNull();
+          expect(version!.authorId).toBeNull();
+        },
+        "keeps their ImportedInventoryFile rows, with no user": async () => {
+          const file = await db.models.ImportedInventoryFile.findByPk(
+            importedFileIds.deleted,
+          );
+          expect(file).not.toBeNull();
+          expect(file!.userId).toBeNull();
+          expect(file!.fileName).toBe(`${PREFIX}deleted.csv`);
+        },
+        "keeps their UserFile rows, with no user": async () => {
+          const file = await db.models.UserFile.findByPk(userFileIds.deleted);
+          expect(file).not.toBeNull();
+          expect(file!.userId).toBeNull();
+        },
+        "keeps their ProjectInvite rows, with no user": async () => {
+          const invite = await db.models.ProjectInvite.findByPk(
+            projectInviteIds.deleted,
+          );
+          expect(invite).not.toBeNull();
+          expect(invite!.userId).toBeNull();
+          // The invite stays addressed to the same email.
+          expect(invite!.email).toBe(`${PREFIX}deleted@example.com`);
+        },
+        "leaves the data of other users untouched": async () => {
+          const version = await db.models.Version.findByPk(versionIds.kept);
+          const imported = await db.models.ImportedInventoryFile.findByPk(
+            importedFileIds.kept,
+          );
+          const userFile = await db.models.UserFile.findByPk(userFileIds.kept);
+          const invite = await db.models.ProjectInvite.findByPk(
+            projectInviteIds.kept,
+          );
+          expect(version!.authorId).toBe(keptUserId);
+          expect(imported!.userId).toBe(keptUserId);
+          expect(userFile!.userId).toBe(keptUserId);
+          expect(invite!.userId).toBe(keptUserId);
+        },
+      }),
+    90000,
+  );
 
   it("returns version history with a null author for the deleted user", async () => {
     const history = await VersionHistoryService.getVersionHistory(inventoryId);

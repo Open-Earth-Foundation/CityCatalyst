@@ -7,6 +7,7 @@ import { TestIngestPlugin } from "@/backend/ingest/plugins/TestIngestPlugin";
 import { IngestItemError } from "@/backend/ingest/types";
 import type { IngestColumnMappingInput } from "@/backend/ingest/types";
 import type { IngestPluginContext } from "@/backend/ingest/plugin";
+import { cases } from "../helpers/cases";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const INVENTORY_ID = "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa";
@@ -98,96 +99,116 @@ describe("ingest column mapping (CC-992)", () => {
     ]);
   });
 
-  it("stops an unknown tabular file in review with a column map", async () => {
-    const { plugin, item } = await mappingItem();
+  it(
+    "stops in review with a column map only when the plugin asks for one",
+    () =>
+      cases({
+        "stops an unknown tabular file in review with a column map":
+          async () => {
+            const { plugin, item } = await mappingItem();
 
-    expect(item.status).toBe("awaiting_review");
-    expect(item.stage).toBe("map");
-    expect(plugin.commitCount).toBe(0);
-    expect(item.reviewDraft?.columnMapping?.status).toBe("pending");
-    expect(item.reviewDraft?.columnMapping?.proposal.columns).toEqual([
-      {
-        sourceColumn: "fuel",
-        taxonomyField: "activity",
-        sampleValues: ["diesel"],
-        suggestedBy: "model",
-      },
-      {
-        sourceColumn: "qty",
-        taxonomyField: null,
-        sampleValues: ["10"],
-        suggestedBy: null,
-      },
-    ]);
-  });
+            expect(item.status).toBe("awaiting_review");
+            expect(item.stage).toBe("map");
+            expect(plugin.commitCount).toBe(0);
+            expect(item.reviewDraft?.columnMapping?.status).toBe("pending");
+            expect(item.reviewDraft?.columnMapping?.proposal.columns).toEqual([
+              {
+                sourceColumn: "fuel",
+                taxonomyField: "activity",
+                sampleValues: ["diesel"],
+                suggestedBy: "model",
+              },
+              {
+                sourceColumn: "qty",
+                taxonomyField: null,
+                sampleValues: ["10"],
+                suggestedBy: null,
+              },
+            ]);
+          },
 
-  it("commits only after the user confirms a complete map", async () => {
-    const { plugin, runner, item } = await mappingItem();
+        "skips mapping when the plugin does not ask": async () => {
+          const store = new MemoryIngestStore();
+          const plugin = new TestIngestPlugin();
+          const runner = new IngestRunner(
+            store,
+            new MemoryIngestDocumentPool(),
+          );
+          const job = await runner.enqueue({
+            moduleId: "test",
+            scope: { cityId: CITY_ID },
+            files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
+          });
+          await runner.run(job.id, plugin);
+          const [item] = await store.listItems(job.id);
 
-    const completed = await runner.confirmColumnMapping(item.id, plugin, {
-      userId: USER_A,
-      reviewDraftVersion: item.reviewDraftVersion ?? 1,
-      mappings: [
-        { sourceColumn: "fuel", taxonomyField: "activity" },
-        { sourceColumn: "qty", taxonomyField: "amount" },
-      ],
-    });
-
-    expect(plugin.commitCount).toBe(1);
-    expect(completed.status).toBe("completed");
-    expect(completed.reviewDraft?.columnMapping?.status).toBe("confirmed");
-    expect(completed.result).toMatchObject({
-      committed: true,
-      columnMapping: {
-        mappings: [
-          { sourceColumn: "fuel", taxonomyField: "activity" },
-          { sourceColumn: "qty", taxonomyField: "amount" },
-        ],
-      },
-    });
-  });
-
-  it("does not invent a write when the map is incomplete", async () => {
-    const { plugin, runner, item, store } = await mappingItem();
-
-    await expect(
-      runner.confirmColumnMapping(item.id, plugin, {
-        userId: USER_A,
-        reviewDraftVersion: item.reviewDraftVersion ?? 1,
-        mappings: [{ sourceColumn: "fuel", taxonomyField: "activity" }],
+          expect(item?.status).toBe("completed");
+          expect(item?.reviewDraft?.columnMapping).toBeUndefined();
+        },
       }),
-    ).rejects.toMatchObject({ code: "mapping_incomplete" });
+    30000,
+  );
 
-    const still = await store.getItem(item.id);
-    expect(still?.status).toBe("awaiting_review");
-    expect(plugin.commitCount).toBe(0);
-  });
+  it(
+    "commits only after a complete column map is confirmed",
+    () =>
+      cases({
+        "commits only after the user confirms a complete map": async () => {
+          const { plugin, runner, item } = await mappingItem();
 
-  it("rejects approve until the column map is confirmed", async () => {
-    const { plugin, runner, item } = await mappingItem();
+          const completed = await runner.confirmColumnMapping(item.id, plugin, {
+            userId: USER_A,
+            reviewDraftVersion: item.reviewDraftVersion ?? 1,
+            mappings: [
+              { sourceColumn: "fuel", taxonomyField: "activity" },
+              { sourceColumn: "qty", taxonomyField: "amount" },
+            ],
+          });
 
-    await expect(
-      runner.confirmReview(item.id, plugin, {
-        userId: USER_A,
-        reviewDraftVersion: item.reviewDraftVersion ?? 1,
+          expect(plugin.commitCount).toBe(1);
+          expect(completed.status).toBe("completed");
+          expect(completed.reviewDraft?.columnMapping?.status).toBe(
+            "confirmed",
+          );
+          expect(completed.result).toMatchObject({
+            committed: true,
+            columnMapping: {
+              mappings: [
+                { sourceColumn: "fuel", taxonomyField: "activity" },
+                { sourceColumn: "qty", taxonomyField: "amount" },
+              ],
+            },
+          });
+        },
+
+        "does not invent a write when the map is incomplete": async () => {
+          const { plugin, runner, item, store } = await mappingItem();
+
+          await expect(
+            runner.confirmColumnMapping(item.id, plugin, {
+              userId: USER_A,
+              reviewDraftVersion: item.reviewDraftVersion ?? 1,
+              mappings: [{ sourceColumn: "fuel", taxonomyField: "activity" }],
+            }),
+          ).rejects.toMatchObject({ code: "mapping_incomplete" });
+
+          const still = await store.getItem(item.id);
+          expect(still?.status).toBe("awaiting_review");
+          expect(plugin.commitCount).toBe(0);
+        },
+
+        "rejects approve until the column map is confirmed": async () => {
+          const { plugin, runner, item } = await mappingItem();
+
+          await expect(
+            runner.confirmReview(item.id, plugin, {
+              userId: USER_A,
+              reviewDraftVersion: item.reviewDraftVersion ?? 1,
+            }),
+          ).rejects.toBeInstanceOf(IngestItemError);
+          expect(plugin.commitCount).toBe(0);
+        },
       }),
-    ).rejects.toBeInstanceOf(IngestItemError);
-    expect(plugin.commitCount).toBe(0);
-  });
-
-  it("skips mapping when the plugin does not ask", async () => {
-    const store = new MemoryIngestStore();
-    const plugin = new TestIngestPlugin();
-    const runner = new IngestRunner(store, new MemoryIngestDocumentPool());
-    const job = await runner.enqueue({
-      moduleId: "test",
-      scope: { cityId: CITY_ID },
-      files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
-    });
-    await runner.run(job.id, plugin);
-    const [item] = await store.listItems(job.id);
-
-    expect(item?.status).toBe("completed");
-    expect(item?.reviewDraft?.columnMapping).toBeUndefined();
-  });
+    45000,
+  );
 });

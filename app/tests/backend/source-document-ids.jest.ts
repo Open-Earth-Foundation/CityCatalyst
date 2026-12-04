@@ -5,22 +5,25 @@ import {
   isAmbiguousImportedValue,
   withIncomingSourceDocument,
 } from "@/backend/ingest/source-document-ids";
+import { cases } from "../helpers/cases";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 describe("source document contributors", () => {
-  it("treats a single tagged row as exclusive", () => {
-    expect(contributorDocumentIds({ sourceDocumentId: A })).toEqual([A]);
-    expect(isAmbiguousImportedValue({ sourceDocumentId: A })).toBe(false);
-  });
-
-  it("appends a second file onto an accumulated GPC total", () => {
-    const mixed = withIncomingSourceDocument({ sourceDocumentId: A }, B);
-    expect(mixed.sourceDocumentIds).toEqual([A, B]);
-    expect(mixed.sourceDocumentId).toBe(A);
-    expect(isAmbiguousImportedValue(mixed)).toBe(true);
-  });
+  it("tracks the files that contribute to an imported value", () =>
+    cases({
+      "treats a single tagged row as exclusive": () => {
+        expect(contributorDocumentIds({ sourceDocumentId: A })).toEqual([A]);
+        expect(isAmbiguousImportedValue({ sourceDocumentId: A })).toBe(false);
+      },
+      "appends a second file onto an accumulated GPC total": () => {
+        const mixed = withIncomingSourceDocument({ sourceDocumentId: A }, B);
+        expect(mixed.sourceDocumentIds).toEqual([A, B]);
+        expect(mixed.sourceDocumentId).toBe(A);
+        expect(isAmbiguousImportedValue(mixed)).toBe(true);
+      },
+    }));
 
   it("maps mixed provenance to a 409 ingest error code", () => {
     const error = new IngestItemError(

@@ -3,6 +3,7 @@ import InventoryProgressService from "@/backend/InventoryProgressService";
 import type { Inventory } from "@/models/Inventory";
 import type { Sector } from "@/models/Sector";
 import { InventoryTypeEnum } from "@/util/enums";
+import { cases } from "../helpers/cases";
 
 type SubCategorySpec = [referenceNumber: string, scope: string];
 
@@ -148,87 +149,101 @@ describe("InventoryProgressService.getInventoryProgress", () => {
     jest.restoreAllMocks();
   });
 
-  it("ignores Scope 3 rows that GPC BASIC does not require", async () => {
-    const { progress, bySector } = await progressFor(
-      InventoryTypeEnum.GPC_BASIC,
-      ALL_GPC_ROWS.map((reference) => value(reference)),
-    );
+  it("counts the rows the inventory type requires, each once", () =>
+    cases(
+      {
+        "ignores Scope 3 rows that GPC BASIC does not require": async () => {
+          const { progress, bySector } = await progressFor(
+            InventoryTypeEnum.GPC_BASIC,
+            ALL_GPC_ROWS.map((reference) => value(reference)),
+          );
 
-    expect(Object.keys(bySector)).toEqual(["I", "II", "III"]);
-    expect(bySector.I.total).toBe(4);
-    expect(filled(bySector.I)).toBe(4);
-    expect(bySector.II.total).toBe(2);
-    expect(filled(bySector.II)).toBe(2);
-    expect(bySector.III.total).toBe(2);
-    expect(filled(bySector.III)).toBe(2);
-    expect(bySector.I.subSectors[0]).toMatchObject({
-      completed: true,
-      completedCount: 2,
-      totalCount: 2,
-    });
-    expect(progress.totalProgress.total).toBe(8);
-    expect(filled(progress.totalProgress)).toBe(8);
-  });
+          expect(Object.keys(bySector)).toEqual(["I", "II", "III"]);
+          expect(bySector.I.total).toBe(4);
+          expect(filled(bySector.I)).toBe(4);
+          expect(bySector.II.total).toBe(2);
+          expect(filled(bySector.II)).toBe(2);
+          expect(bySector.III.total).toBe(2);
+          expect(filled(bySector.III)).toBe(2);
+          expect(bySector.I.subSectors[0]).toMatchObject({
+            completed: true,
+            completedCount: 2,
+            totalCount: 2,
+          });
+          expect(progress.totalProgress.total).toBe(8);
+          expect(filled(progress.totalProgress)).toBe(8);
+        },
+        "counts Scope 3 rows and sectors IV-V for GPC BASIC+": async () => {
+          const { progress, bySector } = await progressFor(
+            InventoryTypeEnum.GPC_BASIC_PLUS,
+            [...ALL_GPC_ROWS, "IV.1"].map((reference) => value(reference)),
+          );
 
-  it("counts Scope 3 rows and sectors IV-V for GPC BASIC+", async () => {
-    const { progress, bySector } = await progressFor(
-      InventoryTypeEnum.GPC_BASIC_PLUS,
-      [...ALL_GPC_ROWS, "IV.1"].map((reference) => value(reference)),
-    );
+          expect(bySector.I.total).toBe(6);
+          expect(filled(bySector.I)).toBe(6);
+          expect(bySector.II.total).toBe(3);
+          expect(filled(bySector.II)).toBe(3);
+          expect(bySector.IV.total).toBe(2);
+          expect(filled(bySector.IV)).toBe(1);
+          expect(bySector.V.total).toBe(1);
+          expect(filled(bySector.V)).toBe(0);
+          expect(progress.totalProgress.total).toBe(14);
+          expect(filled(progress.totalProgress)).toBe(12);
+        },
+        "reports partial inventories accurately": async () => {
+          const { bySector } = await progressFor(InventoryTypeEnum.GPC_BASIC, [
+            value("I.1.1"),
+            value("I.1.3"),
+            value("III.1.2", { unavailableReason: "NO" }),
+          ]);
 
-    expect(bySector.I.total).toBe(6);
-    expect(filled(bySector.I)).toBe(6);
-    expect(bySector.II.total).toBe(3);
-    expect(filled(bySector.II)).toBe(3);
-    expect(bySector.IV.total).toBe(2);
-    expect(filled(bySector.IV)).toBe(1);
-    expect(bySector.V.total).toBe(1);
-    expect(filled(bySector.V)).toBe(0);
-    expect(progress.totalProgress.total).toBe(14);
-    expect(filled(progress.totalProgress)).toBe(12);
-  });
+          expect(bySector.I).toMatchObject({ total: 4, uploaded: 1 });
+          expect(filled(bySector.I)).toBe(1);
+          expect(bySector.I.subSectors[0]).toMatchObject({
+            completed: false,
+            completedCount: 1,
+            totalCount: 2,
+          });
+          expect(filled(bySector.II)).toBe(0);
+          expect(bySector.III).toMatchObject({ total: 2, reasonNO: 1 });
+        },
+        "counts a GPC row once even when it is stored more than once":
+          async () => {
+            const { bySector } = await progressFor(
+              InventoryTypeEnum.GPC_BASIC,
+              [
+                value("I.1.1", { unavailableReason: "NE" }),
+                value("I.1.1", { dataSource: {} }),
+                value("I.1.1"),
+              ],
+            );
 
-  it("reports partial inventories accurately", async () => {
-    const { bySector } = await progressFor(InventoryTypeEnum.GPC_BASIC, [
-      value("I.1.1"),
-      value("I.1.3"),
-      value("III.1.2", { unavailableReason: "NO" }),
-    ]);
+            expect(bySector.I).toMatchObject({
+              total: 4,
+              thirdParty: 1,
+              uploaded: 0,
+              reasonNE: 0,
+            });
+          },
+        "matches rows by GPC reference when the subcategory id is missing":
+          async () => {
+            const { bySector } = await progressFor(
+              InventoryTypeEnum.GPC_BASIC,
+              [
+                value("I.1.1", { withoutSubCategoryId: true }),
+                value("I.1.3", { withoutSubCategoryId: true }),
+              ],
+            );
 
-    expect(bySector.I).toMatchObject({ total: 4, uploaded: 1 });
-    expect(filled(bySector.I)).toBe(1);
-    expect(bySector.I.subSectors[0]).toMatchObject({
-      completed: false,
-      completedCount: 1,
-      totalCount: 2,
-    });
-    expect(filled(bySector.II)).toBe(0);
-    expect(bySector.III).toMatchObject({ total: 2, reasonNO: 1 });
-  });
-
-  it("counts a GPC row once even when it is stored more than once", async () => {
-    const { bySector } = await progressFor(InventoryTypeEnum.GPC_BASIC, [
-      value("I.1.1", { unavailableReason: "NE" }),
-      value("I.1.1", { dataSource: {} }),
-      value("I.1.1"),
-    ]);
-
-    expect(bySector.I).toMatchObject({
-      total: 4,
-      thirdParty: 1,
-      uploaded: 0,
-      reasonNE: 0,
-    });
-  });
-
-  it("matches rows by GPC reference when the subcategory id is missing", async () => {
-    const { bySector } = await progressFor(InventoryTypeEnum.GPC_BASIC, [
-      value("I.1.1", { withoutSubCategoryId: true }),
-      value("I.1.3", { withoutSubCategoryId: true }),
-    ]);
-
-    expect(filled(bySector.I)).toBe(1);
-  });
+            expect(filled(bySector.I)).toBe(1);
+          },
+      },
+      {
+        reset: () => {
+          jest.restoreAllMocks();
+        },
+      },
+    ));
 });
 
 describe("InventoryProgressService.findReferencesOutsideInventoryType", () => {
@@ -249,31 +264,39 @@ describe("InventoryProgressService.findReferencesOutsideInventoryType", () => {
     );
   }
 
-  it("lists Scope 3 and IPPU/AFOLU rows once for GPC BASIC", async () => {
-    await expect(
-      outsideFor(InventoryTypeEnum.GPC_BASIC, [
-        ...ALL_GPC_ROWS,
-        "I.1.3",
-        " II.1.3 ",
-        "IV.1",
-        "V.1",
-      ]),
-    ).resolves.toEqual(["I.1.3", "I.2.3", "II.1.3", "IV.1", "V.1"]);
-  });
-
-  it("accepts every known row for GPC BASIC+", async () => {
-    await expect(
-      outsideFor(InventoryTypeEnum.GPC_BASIC_PLUS, [
-        ...ALL_GPC_ROWS,
-        "IV.1",
-        "V.1",
-      ]),
-    ).resolves.toEqual([]);
-  });
-
-  it("ignores references that are not in the GPC taxonomy", async () => {
-    await expect(
-      outsideFor(InventoryTypeEnum.GPC_BASIC, ["I.9.9", "VI.1", ""]),
-    ).resolves.toEqual([]);
-  });
+  it("lists the references the inventory type does not cover", () =>
+    cases(
+      {
+        "lists Scope 3 and IPPU/AFOLU rows once for GPC BASIC": async () => {
+          await expect(
+            outsideFor(InventoryTypeEnum.GPC_BASIC, [
+              ...ALL_GPC_ROWS,
+              "I.1.3",
+              " II.1.3 ",
+              "IV.1",
+              "V.1",
+            ]),
+          ).resolves.toEqual(["I.1.3", "I.2.3", "II.1.3", "IV.1", "V.1"]);
+        },
+        "accepts every known row for GPC BASIC+": async () => {
+          await expect(
+            outsideFor(InventoryTypeEnum.GPC_BASIC_PLUS, [
+              ...ALL_GPC_ROWS,
+              "IV.1",
+              "V.1",
+            ]),
+          ).resolves.toEqual([]);
+        },
+        "ignores references that are not in the GPC taxonomy": async () => {
+          await expect(
+            outsideFor(InventoryTypeEnum.GPC_BASIC, ["I.9.9", "VI.1", ""]),
+          ).resolves.toEqual([]);
+        },
+      },
+      {
+        reset: () => {
+          jest.restoreAllMocks();
+        },
+      },
+    ));
 });

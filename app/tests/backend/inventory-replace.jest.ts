@@ -24,6 +24,7 @@ import {
   GlobalWarmingPotentialTypeEnum,
   InventoryTypeEnum,
 } from "@/util/enums";
+import { cases } from "../helpers/cases";
 
 const PREFIX = "XX_CC1112_";
 const EMISSIONS_REF = "XX.CC1112.1";
@@ -196,119 +197,141 @@ describe("InventoryReplaceService", () => {
     let originalActivityIds: string[];
     let replaced: ReplaceInventoryValuesResult;
 
-    it("replaces all existing values, including notation keys and earlier imports", async () => {
-      const before = await inventoryState(inventory.inventoryId);
-      originalValueIds = before.values.map((value) => value.id);
-      originalActivityIds = before.activities.map((activity) => activity.id);
-      expect(originalValueIds).toHaveLength(2);
-      expect(originalActivityIds).toHaveLength(1);
+    it(
+      "replaces the data, guards the restore point and restores it (in sequence)",
+      () =>
+        cases({
+          "replaces all existing values, including notation keys and earlier imports":
+            async () => {
+              const before = await inventoryState(inventory.inventoryId);
+              originalValueIds = before.values.map((value) => value.id);
+              originalActivityIds = before.activities.map(
+                (activity) => activity.id,
+              );
+              expect(originalValueIds).toHaveLength(2);
+              expect(originalActivityIds).toHaveLength(1);
 
-      const result = await db.sequelize!.transaction(async (transaction) => {
-        const replaceResult =
-          await InventoryReplaceService.replaceInventoryValues(
-            inventory.inventoryId,
-            userId,
-            transaction,
-          );
-        const summary = await InventoryImportService.importECRFData(
-          inventory.inventoryId,
-          fileWithEmissions(300),
-          {
-            defaultActivityDataSource: "CC-1112 fixture",
-            authorId: userId,
-            versionLabel: IMPORT_REPLACE_LABEL,
-            transaction,
-          },
-        );
-        return { replaceResult, summary };
-      });
-      replaced = result.replaceResult;
+              const result = await db.sequelize!.transaction(
+                async (transaction) => {
+                  const replaceResult =
+                    await InventoryReplaceService.replaceInventoryValues(
+                      inventory.inventoryId,
+                      userId,
+                      transaction,
+                    );
+                  const summary = await InventoryImportService.importECRFData(
+                    inventory.inventoryId,
+                    fileWithEmissions(300),
+                    {
+                      defaultActivityDataSource: "CC-1112 fixture",
+                      authorId: userId,
+                      versionLabel: IMPORT_REPLACE_LABEL,
+                      transaction,
+                    },
+                  );
+                  return { replaceResult, summary };
+                },
+              );
+              replaced = result.replaceResult;
 
-      expect(result.summary.importedRows).toBe(1);
-      expect(replaced.removedInventoryValues).toBe(2);
-      expect(replaced.removedActivityValues).toBe(1);
-      expect(replaced.restoreVersionId).not.toBeNull();
+              expect(result.summary.importedRows).toBe(1);
+              expect(replaced.removedInventoryValues).toBe(2);
+              expect(replaced.removedActivityValues).toBe(1);
+              expect(replaced.restoreVersionId).not.toBeNull();
 
-      const after = await inventoryState(inventory.inventoryId);
-      expect(after.values).toHaveLength(1);
-      expect(after.values[0].gpcReferenceNumber).toBe(EMISSIONS_REF);
-      expect(originalValueIds).not.toContain(after.values[0].id);
-      expect(BigInt(after.values[0].co2eq as unknown as string)).toBe(300000n);
+              const after = await inventoryState(inventory.inventoryId);
+              expect(after.values).toHaveLength(1);
+              expect(after.values[0].gpcReferenceNumber).toBe(EMISSIONS_REF);
+              expect(originalValueIds).not.toContain(after.values[0].id);
+              expect(BigInt(after.values[0].co2eq as unknown as string)).toBe(
+                300000n,
+              );
 
-      // the snapshot of the old data is the labelled restore point
-      const restorePoint = await db.models.Version.findByPk(
-        replaced.restoreVersionId!,
-      );
-      expect(restorePoint?.label).toBe(IMPORT_REPLACE_BEFORE_LABEL);
-      expect(
-        await db.models.Version.count({
-          where: {
-            inventoryId: inventory.inventoryId,
-            label: IMPORT_REPLACE_LABEL,
-            isDeleted: false,
-          },
+              // the snapshot of the old data is the labelled restore point
+              const restorePoint = await db.models.Version.findByPk(
+                replaced.restoreVersionId!,
+              );
+              expect(restorePoint?.label).toBe(IMPORT_REPLACE_BEFORE_LABEL);
+              expect(
+                await db.models.Version.count({
+                  where: {
+                    inventoryId: inventory.inventoryId,
+                    label: IMPORT_REPLACE_LABEL,
+                    isDeleted: false,
+                  },
+                }),
+              ).toBeGreaterThan(0);
+
+              // Snapshot and deletion share one restore point: deletions are written
+              // with created = snapshotTime + 1ms. Assert that against the DB so a
+              // Sequelize change that ignored the explicit created would fail here.
+              const snapshotVersions = await db.models.Version.findAll({
+                where: {
+                  inventoryId: inventory.inventoryId,
+                  label: IMPORT_REPLACE_BEFORE_LABEL,
+                },
+              });
+              const deletionVersions = await db.models.Version.findAll({
+                where: {
+                  inventoryId: inventory.inventoryId,
+                  label: IMPORT_REPLACE_LABEL,
+                  isDeleted: true,
+                },
+              });
+              expect(snapshotVersions.length).toBeGreaterThan(0);
+              expect(deletionVersions.length).toBe(snapshotVersions.length);
+              const snapshotCreated = new Date(
+                snapshotVersions[0].created!,
+              ).getTime();
+              for (const version of snapshotVersions) {
+                expect(new Date(version.created!).getTime()).toBe(
+                  snapshotCreated,
+                );
+              }
+              for (const version of deletionVersions) {
+                expect(new Date(version.created!).getTime()).toBe(
+                  snapshotCreated + 1,
+                );
+              }
+            },
+          "rejects restoring the version through another inventory":
+            async () => {
+              await expect(
+                VersionHistoryService.restoreVersion(
+                  replaced.restoreVersionId!,
+                  randomUUID(),
+                ),
+              ).rejects.toThrow("version-not-found");
+            },
+          "brings back the replaced data and removes the imported data on restore":
+            async () => {
+              await VersionHistoryService.restoreVersion(
+                replaced.restoreVersionId!,
+                inventory.inventoryId,
+              );
+
+              const restored = await inventoryState(inventory.inventoryId);
+              expect(restored.values.map((value) => value.id).sort()).toEqual(
+                [...originalValueIds].sort(),
+              );
+              expect(
+                restored.activities.map((activity) => activity.id),
+              ).toEqual(originalActivityIds);
+
+              const emissions = restored.values.find(
+                (value) => value.gpcReferenceNumber === EMISSIONS_REF,
+              );
+              expect(BigInt(emissions!.co2eq as unknown as string)).toBe(
+                100000n,
+              );
+              const notation = restored.values.find(
+                (value) => value.gpcReferenceNumber === NOTATION_REF,
+              );
+              expect(notation?.unavailableReason).toBe("no-occurrance");
+            },
         }),
-      ).toBeGreaterThan(0);
-
-      // Snapshot and deletion share one restore point: deletions are written
-      // with created = snapshotTime + 1ms. Assert that against the DB so a
-      // Sequelize change that ignored the explicit created would fail here.
-      const snapshotVersions = await db.models.Version.findAll({
-        where: {
-          inventoryId: inventory.inventoryId,
-          label: IMPORT_REPLACE_BEFORE_LABEL,
-        },
-      });
-      const deletionVersions = await db.models.Version.findAll({
-        where: {
-          inventoryId: inventory.inventoryId,
-          label: IMPORT_REPLACE_LABEL,
-          isDeleted: true,
-        },
-      });
-      expect(snapshotVersions.length).toBeGreaterThan(0);
-      expect(deletionVersions.length).toBe(snapshotVersions.length);
-      const snapshotCreated = new Date(snapshotVersions[0].created!).getTime();
-      for (const version of snapshotVersions) {
-        expect(new Date(version.created!).getTime()).toBe(snapshotCreated);
-      }
-      for (const version of deletionVersions) {
-        expect(new Date(version.created!).getTime()).toBe(snapshotCreated + 1);
-      }
-    });
-
-    it("rejects restoring the version through another inventory", async () => {
-      await expect(
-        VersionHistoryService.restoreVersion(
-          replaced.restoreVersionId!,
-          randomUUID(),
-        ),
-      ).rejects.toThrow("version-not-found");
-    });
-
-    it("brings back the replaced data and removes the imported data on restore", async () => {
-      await VersionHistoryService.restoreVersion(
-        replaced.restoreVersionId!,
-        inventory.inventoryId,
-      );
-
-      const restored = await inventoryState(inventory.inventoryId);
-      expect(restored.values.map((value) => value.id).sort()).toEqual(
-        [...originalValueIds].sort(),
-      );
-      expect(restored.activities.map((activity) => activity.id)).toEqual(
-        originalActivityIds,
-      );
-
-      const emissions = restored.values.find(
-        (value) => value.gpcReferenceNumber === EMISSIONS_REF,
-      );
-      expect(BigInt(emissions!.co2eq as unknown as string)).toBe(100000n);
-      const notation = restored.values.find(
-        (value) => value.gpcReferenceNumber === NOTATION_REF,
-      );
-      expect(notation?.unavailableReason).toBe("no-occurrance");
-    });
+      45000,
+    );
   });
 
   it("returns no restore point when the inventory is empty", async () => {

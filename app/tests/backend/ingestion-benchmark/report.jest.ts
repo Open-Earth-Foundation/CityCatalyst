@@ -1181,3 +1181,18 @@ describe("parent-reference score variant", () => {
     expect(render(summary([result("A", 0.8)]))).not.toContain("Score variant");
   });
 });
+
+describe("prices.json", () => {
+  it("has the gpt-6.1-sol price for precomputed pipelines", () => {
+    const file = JSON.parse(
+      readFileSync(join(process.cwd(), "benchmarks/pdf/prices.json"), "utf8"),
+    );
+    expect(file.models["gpt-6.1-sol"]).toEqual({
+      inputPerMTok: 2.0,
+      cachedInputPerMTok: 0.1,
+      outputPerMTok: 10.0,
+      source: "OpenAI standard API pricing, given by David Brigido",
+      date: "2026-12-01",
+    });
+  });
+});

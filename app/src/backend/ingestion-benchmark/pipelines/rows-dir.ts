@@ -180,7 +180,7 @@ function pickKnown(
 }
 
 /** Numeric usage counts, plus numeric children of nested objects as parent.child. */
-function flattenUsage(usage: unknown): Record<string, number> {
+export function flattenUsage(usage: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!isObj(usage)) return out;
   for (const [k, v] of Object.entries(usage)) {

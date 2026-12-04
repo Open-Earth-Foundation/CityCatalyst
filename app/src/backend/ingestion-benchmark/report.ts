@@ -16,7 +16,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CaseGate } from "@/backend/ingestion-benchmark/gate";
-import { publishableSummary } from "@/backend/ingestion-benchmark/redact";
+import {
+  publishableGates,
+  publishableSummary,
+} from "@/backend/ingestion-benchmark/redact";
 import type {
   BlockSummary,
   CaseVerdict,
@@ -1150,7 +1153,8 @@ export function writeRunArtifact(args: {
   );
   writeFileSync(
     join(dir, "report.md"),
-    renderReport(summary, verdicts, blocks, gates),
+    // The written report (committed, uploaded to MLflow) carries gates without the total factors.
+    renderReport(summary, verdicts, blocks, publishableGates(gates)),
   );
   for (const result of summary.results) {
     for (const run of result.runs) {

@@ -4,5 +4,13 @@
     "llmOutputPerMTok": 1.2,
     "ocrPerPage": 0.002
   },
-  "models": {}
+  "models": {
+    "gpt-6.1-sol": {
+      "inputPerMTok": 2.0,
+      "cachedInputPerMTok": 0.1,
+      "outputPerMTok": 10.0,
+      "source": "OpenAI standard API pricing, given by David Brigido",
+      "date": "2026-12-01"
+    }
+  }
 }

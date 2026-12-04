@@ -112,10 +112,10 @@ describe("cases.json", () => {
   const path = join(process.cwd(), "benchmarks/pdf/cases.json");
   const blocks: Block[] = ["validated", "held-out", "dev"];
 
-  it("has 27 unique ids and every block value is valid", () => {
+  it("has 31 unique ids and every block value is valid", () => {
     const m = loadManifest(path);
-    expect(m).toHaveLength(27);
-    expect(new Set(m.map((c) => c.id)).size).toBe(27);
+    expect(m).toHaveLength(31);
+    expect(new Set(m.map((c) => c.id)).size).toBe(31);
     // Masterton (C-026) has no answer key and is not part of the test set.
     expect(m.map((c) => c.id)).not.toContain("C-026");
     for (const c of m) expect(blocks).toContain(c.block);
@@ -125,6 +125,29 @@ describe("cases.json", () => {
       "C-023",
       "C-024",
       "C-025",
+    ]);
+  });
+
+  it("lists the round 4 held-out cases C-033 to C-036", () => {
+    const heldOut = loadManifest(path).filter((c) => c.block === "held-out");
+    expect(heldOut.map((c) => c.id)).toEqual([
+      "C-027",
+      "C-028",
+      "C-029",
+      "C-030",
+      "C-031",
+      "C-033",
+      "C-034",
+      "C-035",
+      "C-036",
+    ]);
+    expect(
+      heldOut.slice(5).map((c) => [c.city, c.country, c.year, c.fileName]),
+    ).toEqual([
+      ["Aspen", "USA", 2023, "Aspen 2023.pdf"],
+      ["Worcester", "USA", 2023, "Worcester 2023.pdf"],
+      ["Montevideo", "Uruguay", 2021, "Montevideo 2021.pdf"],
+      ["Columbus", "USA", 2023, "Columbus 2023.pdf"],
     ]);
   });
 });

@@ -89,6 +89,12 @@ With `--all`, a missing PDF or key does not stop the run: the case is left out a
    npx tsx scripts/pdf-benchmark/export-answer-keys.ts /path/to/GHGI_PDF_answer_keys.xlsx /path/to/answer-keys.json
    ```
 
+   For keys kept in a second workbook, export it to its own JSON and merge it into the local file (an id in both files is an error; `<out.json>` may be `<base.json>`):
+
+   ```bash
+   npx tsx scripts/pdf-benchmark/merge-answer-keys.ts /path/to/answer-keys.json /path/to/extra-keys.json /path/to/answer-keys.json
+   ```
+
 3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`. Held-out cases are kept out of rule writing; do not tune the import on them.
 4. Put the PDF in a folder listed in `pdfDir`.
 5. Run `--cases <id> --dry-run`, then one real run: `--cases <id>`.
@@ -132,7 +138,7 @@ An attempt passes when it is `scored`, its total is within tolerance and it is n
 
 `results.json` is the result of every attempt and the source for comparison and rescore. `cases/<id>/attempt-<n>/extracted-values.json` holds the values the import stored. OCR text is written to `cases/<id>/attempt-<n>/ocr.md` for local reading only; it is git-ignored.
 
-`results.json` holds no answer-key content. In each score the key rows that were not found become `missingRowCount`, the stored distractors `distractorsStoredCount` and the stored groups that match no key row `unexpectedStoredCount`; the expected total and the difference to it (`expectedTotal`, `totalDiffPct`) are not written. Recall, precision, accuracies, counts, the stored total and `totalWithinTolerance` stay. Comparison and rescore recompute every score from the stored values and the local keys, so they never need those fields. To clean a run folder written before this rule: `npx tsx scripts/pdf-benchmark/redact-results.ts <run>/results.json <run>/report.md` (rewrites in place; no DB, LLM or OCR call).
+`results.json` holds no answer-key content. In each score the key rows that were not found become `missingRowCount`, the stored distractors `distractorsStoredCount` and the stored groups that match no key row `unexpectedStoredCount`; the expected total and the difference to it (`expectedTotal`, `totalDiffPct`) are not written, nor the per-attempt total factors of a verdict (`attemptTotalFactors`: factor times the stored total gives the expected total) or the factors in the gate's total-error reason; that reason reads `(factors withheld)` in `results.json` and in the written `report.md` (the console during the run keeps the factors). One limit remains: `benchmarks/pdf/baseline.json` stores each baseline verdict with its per-attempt total factors because the gate needs them, so once a baseline is recorded and committed, those factors together with the stored totals of the baseline's run folder give that case's expected total back; it is empty today. Recall, precision, accuracies, counts, the stored total and `totalWithinTolerance` stay. Comparison and rescore recompute every score from the stored values and the local keys, so they never need those fields. To clean a run folder written before this rule: `npx tsx scripts/pdf-benchmark/redact-results.ts <run>/results.json <run>/report.md` (rewrites in place; no DB, LLM or OCR call).
 
 ## External pipelines
 
@@ -187,6 +193,8 @@ The standard score is the headline. A pipeline can report an unsplit subsector (
 
 The vendor generators (Mistral annotations, Reducto Deep Extract, LlamaExtract Agentic Plus) and the runs of the 19 Nov 2026 study were removed from the branch before merge. They are kept in commit `54b066c8a`; the study report is `docs/ingestion-accuracy-runs/external-pipelines-2026-11-19.md`. A rows folder can come from any pipeline that writes the layout above, for example Mirco's agent pipeline.
 
+`app/scripts/ghgi-agentic-extraction/` makes such a rows folder from Mirco's agent pipeline on the held-out cases (CC-1370): a runner with a job ledger (no job is submitted twice), a cost cap, and `summary.ts`, which reads the scores of a held-out run without opening its rows. See its [README](../app/scripts/ghgi-agentic-extraction/README.md). Held-out run folders are not committed; the first run is reported in [`heldout-agent-baseline-2026-12-01.md`](./ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md).
+
 ### Limits
 
 - The result depends on the pipeline's instructions and on a model that can change; the envelope `version` records what ran.
@@ -199,7 +207,7 @@ Optional and best effort. When `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`
 
 - One parent run per benchmark run: tags for commit, branch, models, prompt hash, test-set version and selection (a precomputed run adds `pipeline`, `pipeline_study`, `pipeline_stage` and, when the envelope has them, `pipeline_mode` and `pipeline_version`, and has no `extraction_model`, `ocr_model` or `reasoning_effort` tag); metrics per block; `report.md` and `results.json` as artifacts.
 - One child run per case: case metrics, per-attempt metrics (step = attempt number), verdict, and `extracted-values.json` per attempt.
-- PDFs, OCR text and answer keys are never uploaded. Metrics and `results.json` pass through the same redaction as the run folder, so no expected value (key row, expected total, difference to it, distractor) reaches MLflow.
+- PDFs, OCR text and answer keys are never uploaded. Metrics and `results.json` pass through the same redaction as the run folder, so no expected value (key row, expected total, difference to it, per-attempt total factor, distractor) reaches MLflow: the factors are withheld from `results.json`, from the written `report.md` and from MLflow.
 
 The run's `INDEX.md` line links the MLflow run when it was logged.
 

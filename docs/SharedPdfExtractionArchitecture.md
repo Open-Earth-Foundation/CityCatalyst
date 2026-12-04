@@ -4,33 +4,33 @@
 
 Build the PDF extraction service in TypeScript inside CityCatalyst. It runs in the background so users can leave the upload screen while it works. For the pilot, the existing app process runs one extraction job at a time. Later, separate CityCatalyst worker processes can run the same code if the workload grows.
 
-A feature flag lets each module enable the new service for eligible PDFs. Structured files continue through their current parser. Other PDFs continue through the existing PDF pipeline. The new service covers extraction, evidence checks, human review and corrections requested through Clima.
+A feature flag lets each module enable the new service for eligible PDFs. Structured files continue through their current parser. Other PDFs continue through the existing PDF pipeline. The extractor runs adapters, checks evidence and returns results. Each module owns human review and approval. Clima can request a new extraction to correct a value.
 
 The examples below propose API names, schema versions, field IDs and values. The descriptions of existing behavior use the architecture PR, the extractor prototype and a CityCatalyst `develop` snapshot. The review also covered the CNB source tools, ingestion documentation, plugin registry, CRVA plugin and Clima catalog tools on `develop`. [Architecture PR #3474](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3474/changes) · [extractor prototype PR #3463](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3463) · [CityCatalyst `develop` snapshot](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/68619c154a79b0d99487c3b765aad2b6f384deed)
 
 ## Production service contract
 
-A city user uploads an inventory report in the greenhouse gas inventory (GHGI) module and asks for the city’s 2024 emissions. The module sends the PDF file and the request details to CityCatalyst (CC). CC selects the **GHGI adapter**, which defines the instructions, expected fields and checks for this task. It starts a background job and immediately returns a **job ID**. The module can use that ID to check progress and retrieve the result.
+**One PDF, one shared document ID within its access scope.** CityCatalyst (CC) Core owns the original PDF and its `documentId`. Modules use their existing upload flow or select a document they can already access. To start extraction, a module sends the shared `documentId`, the source version and what it wants to extract. Core resolves the reference to the original file and checks access. Uploads, S3 storage and duplicate-file handling stay with Core.
 
-Other modules, including climate risk and vulnerability assessments (CRVA) and the Concept Note Builder (CNB), can request different information from the same PDF. CC records what each job found and checked. The module decides which proposed values a reviewer may approve. Clima can read results the user has permission to see.
+For example, a city uploads its climate plan through the greenhouse gas inventory (GHGI) module. GHGI requests emissions from `doc-123` with the GHGI adapter. Later, the climate risk and vulnerability assessment (CRVA) module requests flood risks from `doc-123` with a different adapter. Clima can ask to reread page 89 using the same ID. Each extraction gets its own `runId`. Its result records the shared document ID, source version and adapter version, so a reviewer can trace each value to the file and the run that produced it. A simple page lookup can read existing evidence directly.
 
 | Action | Who starts it and what they send | What happens next |
 | --- | --- | --- |
-| Start an extraction | The module sends a PDF file, or its stored ID and version, together with the requested data category and context (for example, the inventory year). | CC checks access and queues the work. It returns a job ID and the selected adapter version for each job. |
-| Check progress or open the result | The module or Clima sends the job ID. | CC checks access to the source and destination, then returns the status. When the result is ready, the caller can open it, inspect unresolved issues and trace each value to its source, checks and conversions. |
+| Start an extraction | The module sends the shared `documentId`, source version, requested data category and context such as the inventory year. | CC checks access to the document and destination. It queues the work and returns a `runId` and adapter version for each extraction. |
+| Check progress or open the result | The module or Clima sends the `runId`. | CC checks access to the source and destination, then returns the status. When the result is ready, the caller can open it, inspect unresolved issues and trace each value to its source, checks and conversions. |
 | Prepare a draft for review | CC automatically delivers the saved result to the requesting module. | GHGI, for example, presents proposed inventory rows with links to the PDF. A reviewer selects which rows to approve. CC tracks delivery so an interruption can be retried. |
-| Reread part of the document | The module or Clima specifies the file version, fields or pages, and any earlier result or draft. | CC starts a linked extraction for those fields or pages. The module reviews any proposed change to approved data. |
-| Retry a failed job | The module supplies the failed job ID. | CC records a new attempt linked to that job, using the same source and extraction settings. |
+| Reread part of the document | The module or Clima specifies the shared `documentId`, source version, fields or pages, and any earlier result or draft. | CC starts a linked extraction for those fields or pages. The module reviews any proposed change to approved data. |
+| Retry a failed job | The module supplies the failed `runId`. | CC records a new attempt linked to that job, using the same source and extraction settings. |
 
-The user uploads the file once. CC stores the original PDF in its shared document store. If another module needs that file, it sends the document ID and version. An authorized external service such as Climate Advisor can use the same CC API. For each job, CC sends the model provider only the document and context authorized for that request.
+The target is one stored original per distinct PDF within its access scope. Core decides when an upload reuses an existing document. Current module upload paths differ, so this design does not assume that every upload already produces a single S3 object. The extractor reads the source through Core. Any provider working copy is temporary. An authorized external caller such as Climate Advisor uses the same CC document reference and access checks.
 
 ```mermaid
 flowchart LR
-    U["Module · PDF and requested categories"] --> I["CC · Save or find the PDF"]
-    I --> R["CC · Match metadata to registered adapters"]
+    U["Module · Upload or select an existing PDF"] --> I["CC Core · Return authorized document reference"]
+    I -->|"documentId, version and requested categories"| R["CC PDF service · Select adapter"]
     R --> J["CC PDF service · Run the selected adapter version"]
     J --> V["CC PDF service · Verify and convert"]
-    V --> O["CC · Store checked result and trace"]
+    V --> O["CC · Save result with documentId and runId"]
     O --> M["Module · Review and approve"]
     O --> C["Clima · Read evidence with permission"]
 ```
@@ -53,7 +53,7 @@ flowchart TD
     A["Module UI · Upload or reuse a document"] --> B{"CC app · Authorize and select route"}
     B -->|"Structured file"| C["CC app · Existing structured parser"]
     B -->|"PDF with agentic flag off"| D["CC app · Existing PDF path"]
-    B -->|"Eligible PDF with agentic flag on"| E["CC app · Register source and queue job"]
+    B -->|"Eligible PDF with agentic flag on"| E["CC app · Resolve shared document ID and queue job"]
     E --> F["CC app · Run the PDF extraction job"]
     F --> G["CC module · Map candidates and stage review"]
     G --> H["CC module · Commit approved values"]
@@ -61,8 +61,8 @@ flowchart TD
 
 | Component | Responsibility |
 | --- | --- |
-| **CC app** (shared backend) | Checks access, identifies and stores documents, saves jobs and drafts, and provides the APIs that Clima calls. |
-| **CC PDF extraction service** (`app/src/backend/pdf-extraction/`, proposed) | Runs the selected adapter, calls the model provider, checks the evidence and converts supported values. The provider uses temporary working copies during a job. |
+| **CC Core** (shared backend) | Owns file upload, original storage, document identity, access and duplicate-file handling. It provides the authorized document reference used by modules and Clima. |
+| **CC PDF extraction service** (`app/src/backend/pdf-extraction/`, proposed) | Records runs and their results, runs the selected adapter, calls the model provider, checks the evidence and converts supported values. The provider uses temporary working copies during a job. |
 | **CC module** (for example, GHGI or CRVA) | Converts observations into the module’s record format, applies its business rules, presents the draft for review and saves approved changes where a record store exists. |
 | **Climate Advisor** | Hosts the Clima conversation and manages the CNB chapter-drafting workflow. |
 
@@ -74,8 +74,9 @@ A **review draft** contains proposed changes and the evidence a person needs to 
 
 | Area | Verified in the repository | Proposed integration |
 | --- | --- | --- |
+| Shared source documents | Core’s document pool can reuse an active document by content hash and city, project and organization scope. It supports an S3 key and stored file content. CC has an access-checked route to reuse a pooled document by ID. [Document pool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/ingest/IngestDocumentPoolService.ts#L109-L149) · [Reuse by ID](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/app/api/v1/modules/%5Bmodule%5D/ingest/from-document/%5BdocumentId%5D/route.ts#L71-L97) | Pass Core’s document reference to the extractor. Each module keeps its own import, assessment or run ID for its workflow. |
 | GHGI structured imports | The registered GHGI runner handles eCRF and near-eCRF. It rejects PDF as an unknown format. [GHGI runner contract](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/docs/IngestSpineModuleInteraction.md#L73) | Keep the structured parser, routes and approval flow as they are. Give the new PDF service its own entry point for review and approval. |
-| GHGI PDF imports | The upload stores an `ImportedInventoryFile` in S3. The PDF-only `/extract` route queues the existing optical character recognition (OCR) job. The PDF review and approval flow already writes inventory rows. [PDF extraction entry point](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82) · [Inventory approval flow](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/approve/route.ts#L354) | Select the pipeline in `/extract`. Register the PDF already in S3 and keep the upload screen linked to the same import. Reuse the PDF review and approval code where its rules fit. Add a separate operation for correcting individual rows. |
+| GHGI PDF imports | The upload saves the PDF in S3 and its S3 key on an `ImportedInventoryFile` database record. The PDF-only `/extract` route queues the existing optical character recognition (OCR) job. The PDF review and approval flow already writes inventory rows. [PDF extraction entry point](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/%5BimportedFileId%5D/extract/route.ts#L82) · [Inventory approval flow](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/app/api/v1/city/%5Bcity%5D/inventory/%5Binventory%5D/import/approve/route.ts#L354) | Select the pipeline in `/extract`. For agentic extraction, resolve or link the existing import to a Core `documentId` using the file already in S3. Keep the import ID for the GHGI screen and review flow. Reuse the PDF review and approval code where its rules fit. Add a separate operation for correcting individual rows. |
 | PDF background processing | Kubernetes calls an authenticated route in `cc-web`. That route claims leased jobs, runs OCR and GHGI extraction, and processes CNB delivery. `PdfOcrJob` has OCR output, attempt, lease and delivery fields. [Production timer definition](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7) · [OCR job processor](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/PdfOcrService.ts#L785) · [OCR job model](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PdfOcrJob.ts#L29) | Use the same timer-to-app pattern. Give the agentic pipeline a small, authenticated scheduled route and its own durable job record in CC's database. Reuse applicable lease and retry patterns. This keeps agentic provider state and review handoff separate from legacy OCR and CNB delivery. |
 | CRVA | `CcraIngestPlugin` has a draft shape and evidence checks. The registry does not register it, and its `commit` path throws because there is no CRVA system of record. [Plugin registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/registry.ts#L7) · [CRVA draft-only plugin](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/plugins/CcraIngestPlugin.ts#L150) | Prove multi-category extraction and review against the prototype in draft mode. Enable approved CRVA writes only after a CRVA owner defines the record store, permissions and write contract. |
 | Clima | Climate Advisor uses CC Core’s catalog to find and read data according to its permissions. CNB already has a tool for asking questions about sources in a particular CNB run. [Clima catalog tools](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/native_input_catalog_tools.py#L265) · [CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py#L37) | Reuse authorization and catalog discovery. Let Clima read selected pages and look up evidence for a value. Give it a separate permission to request a correction draft. |
@@ -220,7 +221,7 @@ Check a bundle before registering it. Verify that each referenced resource exist
 
 ### Submit a production job
 
-After upload, the module sends the document ID and version, the data categories it needs and any job context. CC checks that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
+Once Core has resolved the source, the module sends the document ID and version, the data categories it needs and any job context. CC checks that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
 
 ```json
 {
@@ -228,7 +229,7 @@ After upload, the module sends the document ID and version, the data categories 
   "requestingModule": "ghgi",
   "ingestItemId": "item_41",
   "idempotencyKey": "item_41:initial:1",
-  "source": { "documentId": "doc_A", "version": 1 },
+  "source": { "documentId": "doc-123", "version": 1 },
   "requestedCategories": ["inventory_emissions"],
   "documentType": "inventory_report",
   "scope": { "mode": "full_document" },
@@ -244,9 +245,9 @@ Example accepted response from the module endpoint (`202 Accepted`):
 
 ```json
 {
-  "source": { "documentId": "doc_A", "version": 1 },
+  "source": { "documentId": "doc-123", "version": 1 },
   "jobs": [{
-    "jobId": "ext_A_01",
+    "runId": "ext_A_01",
     "categories": ["inventory_emissions"],
     "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
     "status": "queued"
@@ -254,9 +255,9 @@ Example accepted response from the module endpoint (`202 Accepted`):
 }
 ```
 
-The endpoint returns immediately. Each job exposes status and, once checked, a result reference under the same ID (shown as `extractionId` in the result envelope). The [result and handoff contract](#4-what-we-store-and-how-the-result-reaches-the-module) describes storage, draft creation and Clima access. A user can retry a visible failure. Provider status checks run with backoff only while a job is pending.
+The endpoint returns immediately. The `runId` identifies the CC extraction job from submission through result delivery. Each job exposes its status and, once checked, a result reference. The [result and handoff contract](#4-what-we-store-and-how-the-result-reaches-the-module) describes storage, draft creation and Clima access. A user can retry a visible failure. Provider status checks run with backoff only while a job is pending.
 
-**Document identity.** The example’s `version` identifies the exact file CC used. Back it with the existing document ID and a hash of the file contents. Check that identity when reading the PDF and when delivering the result.
+**Document identity.** `documentId` is shared across authorized modules. Core supplies the source version and content hash used to identify the original. Pin that identity to each run and check it when reading the PDF and delivering the result. The submission key handles a repeated extraction request. Core handles a repeated file upload.
 
 **Safe retries.** Save the job and its destination before returning `202 Accepted`. The `idempotencyKey` identifies one submission within the caller’s scope. If a request times out and the caller sends it again with the same key and inputs, return the original job. Reject a reused key if the inputs differ. Before contacting the model provider, record the planned submission. Store the provider’s run ID when it responds.
 
@@ -324,7 +325,7 @@ Example of one observation with its evidence expanded for a reviewer. The stored
   "parsed": { "value": "100000.00", "unit": "kg_CO2e", "numberFormat": "de-DE" },
   "normalized": { "value": "100", "unit": "t_CO2e", "rule": "kg_to_t@1" },
   "evidence": [{
-    "documentId": "doc_A",
+    "documentId": "doc-123",
     "version": 1,
     "page": 17,
     "printedPageLabel": "15",
@@ -384,7 +385,7 @@ The example below shows one cell from Auckland’s inventory. The row and column
 ```json
 {
   "contractVersion": "1",
-  "extractionId": "ext_auckland",
+  "runId": "ext_auckland",
   "source": { "documentId": "doc_auckland", "version": 1 },
   "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
   "observations": [{
@@ -423,7 +424,7 @@ flowchart TD
 
 | Data | Owner and storage | Read path |
 | --- | --- | --- |
-| Original PDF file and document ID | CC stores the file in S3. The document pool records its ID, version and who may access it. | A module, Clima or a worker asks CC for the document. CC checks permissions and returns the requested version. The catalog helps callers find it. |
+| Original PDF file and document ID | Core owns the original and its access scope. The target is one S3 original per distinct PDF in that scope. The extractor pins the shared document reference and source version. | A module, Clima or a worker asks CC for the document. CC checks permissions and returns the requested version. The catalog helps callers find it. |
 | Derived page artifacts | CC stores reusable native page text, layout, OCR output, or selected rendered regions in S3. Index by source version, pages covered, artifact format and producer version. | Verifier and Clima ask CC for the needed pages or regions. Reuse artifacts produced by existing flows when their source identity and format match. |
 | Extraction jobs and results | CC PostgreSQL holds agentic jobs, attempts, statuses and bounded, versioned JSON results. Keep the checked result immutable for that run. | CC links the extraction ID to the ingest item. Authorized module code and Clima tools read through CC. |
 | Review drafts | CC ingestion storage keeps a versioned module draft with mapped values, evidence, issues and the extraction ID. | Module UI uses the review API. Clima can read a specific authorized draft when needed. |
@@ -436,7 +437,7 @@ Example page artifact manifest. The S3 object contains the page text and layout.
 ```json
 {
   "artifactId": "art_A_v1_native_01",
-  "documentId": "doc_A",
+  "documentId": "doc-123",
   "documentVersion": 1,
   "kind": "page_text_and_layout",
   "producer": "native_pdf_text@1",
@@ -455,7 +456,9 @@ This example shows a finished job. `completed` describes execution. Individual o
 
 ```json
 {
-  "extractionId": "ext_A_01",
+  "runId": "ext_A_01",
+  "source": { "documentId": "doc-123", "version": 1 },
+  "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
   "status": "completed",
   "resultRef": "extraction-result:ext_A_01",
   "reviewRequired": true,
@@ -502,7 +505,7 @@ Example input to a proposed Clima source tool. If page 89 was provided as a prin
 
 ```json
 {
-  "source": { "documentId": "doc_A", "version": 1 },
+  "source": { "documentId": "doc-123", "version": 1 },
   "scope": { "mode": "pages", "physicalPages": [89] },
   "query": "Reported emissions from municipal buildings"
 }
@@ -536,7 +539,7 @@ Example targeted request excerpt. CC resolves the source and extraction scope. T
 ```json
 {
   "operation": "replace",
-  "source": { "documentId": "doc_A", "version": 1 },
+  "source": { "documentId": "doc-123", "version": 1 },
   "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
   "scope": {
     "mode": "fields_in_pages",
@@ -605,8 +608,8 @@ When CC accepts a request, assign a **trace ID**. Clima, the CC app, the extract
 
 | Stage and owner | What the stage receives | What it returns or saves | What to log |
 | --- | --- | --- | --- |
-| Upload and choose route · CC app | PDF file or document ID, caller permissions, module and destination | Document version, import item ID and selected route | Route, source ID and version, file size, file reuse or reason for rejection |
-| Select adapter and queue job · CC PDF service | Authorized document reference, requested fields or pages, job context, adapter selection and submission key | Job ID and status, or reason for rejection | Job and attempt IDs, component versions, scope, budget and whether CC reused a job |
+| Resolve source and choose route · CC Core and requesting module | Existing module import or shared document reference, caller permissions and destination | Authorized `documentId`, source version and selected route | Source ID, version, route and access outcome |
+| Select adapter and queue job · CC PDF service | Authorized document reference, requested fields or pages, job context, adapter selection and submission key | `runId` and status, or reason for rejection | Job and attempt IDs, component versions, scope, budget and whether CC reused a job |
 | Prepare page · CC app or its document worker | Source version, page set, preparation format | Artifact ID and coverage, or page-read issue | Pages requested and prepared, native or OCR method, cache hit, latency, unreadable page count |
 | Extract candidate · CC PDF package | Pinned adapter, job context, authorized PDF or page references | Candidate result reference with coverage, or provider/contract error | Model, provider run ID, token usage, pages inspected, elapsed time, attempt, result schema version |
 | Verify and repair · CC PDF package | Candidate references and independently obtained page artifacts | Verification outcomes, issues, or revised candidate reference | Counts by evidence kind and issue code, rule version, repair round and stop reason |
@@ -623,11 +626,11 @@ General logs contain IDs, statuses and counts. Store PDF text, quotations, quest
   "traceId": "trace_A_41",
   "service": "citycatalyst",
   "component": "pdf-extraction",
-  "extractionId": "ext_A_01",
+  "runId": "ext_A_01",
   "attempt": 1,
   "inputRef": "candidate:ext_A_01:1",
   "outputRef": "verification:ext_A_01:1",
-  "documentId": "doc_A",
+  "documentId": "doc-123",
   "documentVersion": 1,
   "adapter": "ghgi.report_rows@1.0.0",
   "ruleVersion": "2",
@@ -766,7 +769,7 @@ The first pilot must tell us **where each missing row went**. At present a corre
 
 On the six processed PDFs, row **precision** was 92% for CC, 97% for both Claude variants, and 95% / 93% for ChatGPT. Missing key rows per run were 19 for CC, 9 for both Claude variants, and 10 / 14 for ChatGPT. CC also dropped 19 candidate rows lacking a GPC reference and 13 lacking both a value and a notation key. These groups need tracing. A dropped candidate could be a duplicate, an irrelevant row or a real omission. Adding the counts would misstate how many rows can be recovered. [CC-1341 comparison and metric definitions](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
 
-Worcester opens without a password, but the prototype rejects files marked as encrypted. In a controlled rerun, an authorized decrypted copy scored 71% recall for Worcester and raised the seven-case average to 75%. Record upload failures and keep the original file exactly as submitted. During upload, distinguish permission restrictions from a password required to open the file. Follow the product access rules before creating a readable copy, and record which original it came from.
+Worcester opens without a password, but the prototype rejects files marked as encrypted. In a controlled rerun, an authorized decrypted copy scored 71% recall for Worcester and raised the seven-case average to 75%. Record whether Core accepted the upload and whether the extractor could read the authorized source. Keep those outcomes separate when scoring the run.
 
 Long Beach was outside the seven fully held-out cases. The import stopped because rows disagreed about which values belonged in the total. Replaying the import without the conflicting rows produced only 41% recall. Keep those rows available for review and keep the module’s approval checks. [Prototype input handling](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/api.py) · [Held-out report](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/453582110686507cc235784d1e0f8efd251fa023/docs/ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md) · [Controlled reruns](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0)
 

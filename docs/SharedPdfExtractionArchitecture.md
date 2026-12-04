@@ -43,7 +43,7 @@ flowchart TD
 | Implementation stage | What should work |
 | --- | --- |
 | First backend release · GHGI adapter | Use the backend API to submit an authorized GHGI document reference. Retrieve the run and its checked result. For a sample observation, verify that its stable ID, source version, page and evidence identify the reported value. Start with one background job at a time and one extraction pass per job. |
-| Quality evaluation alongside development | Exercise the same extraction runner with [three run configurations](#three-run-configurations). David's exact table prompt is the first comparison. Benchmark output goes to an isolated test inventory. |
+| Quality evaluation alongside development | Evaluate the same runner on the [GHGI evaluation corpus](#ghgi-evaluation-corpus) using the [three run configurations](#three-run-configurations). David's exact table prompt is the first comparison. Benchmark output goes to an isolated test inventory. |
 
 Start with [the extraction pipeline](#3-extraction-evidence-verification-and-conversion), [existing GHGI improvements](#where-existing-ghgi-improvements-belong) and [the artifacts retained at each step](#find-the-first-stage-where-a-row-was-lost).
 
@@ -350,7 +350,7 @@ The evidence outcome distinguishes `verified`, `needs_review`, and `failed`. Use
 
 When a source classification is missing, keep the observed amount and its evidence even if the GHGI rules cannot resolve the code. This allows the evaluator to distinguish a reading failure from a classification or import failure.
 
-Use the Auckland and Masterton examples as regression cases when adapting these behaviors. Compare the proposed runner against the existing GHGI reader on the same held-out inputs. A change that improves agreement with one grand total still needs a row-level recall, precision and evidence check.
+Auckland and Masterton illustrate known failures in scope cells, classification and gross versus net totals. Keep these as focused regression checks alongside cases for other known failures. Use the [broader GHGI gold-set evaluation](#ghgi-evaluation-corpus) to decide whether a change improves extraction quality.
 
 ### Later quality experiment for targeted rereading
 
@@ -634,6 +634,18 @@ Start with a short extraction request and let the agent choose how to read the P
 The prototype already gives the hosted agent the original file, pdfplumber, pypdf, Pillow, Poppler and Tesseract in a network-disabled environment. Mistral text is an optional additional input. A second general-purpose code interpreter would duplicate much of that capability. The useful experiment is whether the model actually saw the relevant cells and headers. For the same table, compare its current tool route with explicit page-image input. Give either route the same page range and downstream verifier. [Prototype environment](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L211)
 
 OpenAI’s Responses API can supply both text and page images from a PDF to a vision-capable model. If testing it, send selected pages or cropped regions and record their page numbers in the original file. The prototype uses the Agents sessions endpoint, so check the chosen endpoint and model together. Hosted File Search can suggest passages for a Clima question. Search results can miss an image table or a continuation page. For a full-document task, record which pages were covered. Compare tools by the additional verified values found, incorrect results, elapsed time and cost. [OpenAI PDF inputs](https://developers.openai.com/api/docs/guides/file-inputs) · [OpenAI File Search](https://developers.openai.com/api/docs/guides/tools-file-search)
+
+### GHGI evaluation corpus
+
+Evaluate the GHGI adapter on the full available set of distinct GHGI PDF cases with gold answer keys. Keep a versioned case list that records the PDF and key versions, supported metrics, key verification level and whether the case was used to develop any reader, prompt or rule. Reconcile the shared case manifest with the later study manifests by case ID and source version. For each planned case, record its outcome or the reason it could not be scored. Keep refused and failed attempts visible under the benchmark’s failure policy.
+
+| Use | Which cases and what to report |
+| --- | --- |
+| Development and regression | Use available development cases across the corpus to investigate losses and compare changes. Auckland and Masterton are examples of specific regressions. Add a focused check whenever another report exposes a failure. Cases used to choose a prompt, rule or page-selection method remain development cases. |
+| Release and baseline comparison | Freeze prompts, rules and settings before running all eligible held-out cases. Compare the extractor, the legacy reader and available chat baselines on the same documents, answer-key versions and scorer. Report how many cases each comparison covers. If previously held-out cases informed a change, disclose that exposure and use fresh unseen cases for an independent claim. |
+| Metrics supported by the key | For row-keyed cases, report recall and precision at the checked-result and stored-inventory stages wherever the key supports matching. For total-only cases, report total accuracy within the agreed tolerance. Report fully hand-verified keys separately from sample-verified keys, with per-document results, denominators and failure counts. |
+
+The `develop` manifest reviewed for this design lists 27 GHGI cases, including five marked total-only. A later historical study evaluated nine cases and identified seven as fully held out for that comparison. The lists overlap. These counts describe those snapshots. Use the current versioned corpus for each new evaluation. [Benchmark case manifest](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/benchmarks/pdf/cases.json) · [Held-out study and case definitions](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/453582110686507cc235784d1e0f8efd251fa023/docs/ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md)
 
 ### How to decide whether the new path is better
 

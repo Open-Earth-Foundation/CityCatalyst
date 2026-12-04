@@ -8,6 +8,7 @@ import {
   jest,
 } from "@jest/globals";
 import type { PdfOcrJob } from "@/models/PdfOcrJob";
+import { cases } from "./helpers/cases";
 
 const issueToken = jest.fn<() => Promise<{ access_token: string }>>();
 const getSourceFormat = jest.fn<() => "pdf" | "markdown">();
@@ -60,7 +61,7 @@ beforeAll(async () => {
 });
 
 describe("PDF OCR delivery", () => {
-  beforeEach(() => {
+  const setUpMocks = () => {
     getSourceFormat.mockReturnValue("pdf");
     isLegacyMarkdownOnlyPdfJobMock.mockImplementation(
       (candidate) =>
@@ -77,16 +78,25 @@ describe("PDF OCR delivery", () => {
         candidate.structuredSchemaVersion == null,
     );
     issueToken.mockResolvedValue({ access_token: "token" });
-  });
+  };
 
-  afterEach(() => {
+  const tearDownMocks = () => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
     delete process.env.CA_BASE_URL;
     delete process.env.CC_SERVICE_API_KEY;
-  });
+  };
 
-  it.each([
+  const resetMocks = () => {
+    tearDownMocks();
+    setUpMocks();
+  };
+
+  beforeEach(setUpMocks);
+
+  afterEach(tearDownMocks);
+
+  const serializeRows = [
     ["pdf", "plan.pdf", 1, job, source],
     [
       "markdown",
@@ -95,143 +105,181 @@ describe("PDF OCR delivery", () => {
       { ...job, model: "direct_markdown", pageCount: null } as PdfOcrJob,
       { ...source, filename: "plan.md", sourceFormat: "markdown" as const },
     ],
-  ] as const)(
-    "serializes %s delivery metadata",
-    (sourceFormat, filename, pageCount, testJob, testSource) => {
-      getSourceFormat.mockReturnValue(sourceFormat);
-      const body = JSON.parse(
-        serializeMarkdownDeliveryPayload(testJob, testSource),
-      );
-      expect(body).toEqual({
-        markdown_s3_key: "result.md",
-        filename,
-        source_label: "Plan",
-        source_format: sourceFormat,
-        page_count: pageCount,
-        sha256: "a".repeat(64),
-        ...(sourceFormat === "pdf"
-          ? {
-              annotation_mode: "visual_context",
-              structured_s3_key: "document.structured.json",
-              structured_sha256: "b".repeat(64),
-              structured_size_bytes: 120,
-              structured_schema_version: "citycatalyst.structured-document.1",
-            }
-          : {}),
-      });
-    },
-  );
-
-  it("replays only a complete pre-feature CNB PDF as Markdown-only", () => {
-    const legacyJob = {
-      ...job,
-      sourceType: "concept_note_upload",
-      status: "succeeded",
-      model: "mistral-ocr-latest",
-      annotationMode: "none",
-      structuredS3Key: null,
-      structuredSha256: null,
-      structuredSizeBytes: null,
-      structuredSchemaVersion: null,
-    } as PdfOcrJob;
-    const legacyPayload = JSON.parse(
-      serializeMarkdownDeliveryPayload(legacyJob, source),
-    );
-
-    expect(legacyPayload).toEqual({
-      markdown_s3_key: "result.md",
-      filename: "plan.pdf",
-      source_label: "Plan",
-      source_format: "pdf",
-      page_count: 1,
-      sha256: "a".repeat(64),
-    });
-  });
-
-  it.each([
+  ] as const;
+  const incompleteLegacyPatches = [
     { status: "failed" },
     { sourceType: "inventory_import" },
     { annotationMode: "visual_context" },
     { structuredSha256: "partial" },
     { resultSha256: "invalid" },
     { pageCount: 0 },
-  ])(
-    "does not classify incomplete legacy state as recoverable: %o",
-    (patch) => {
-      const candidate = {
-        ...job,
-        sourceType: "concept_note_upload",
-        model: "mistral-ocr-latest",
-        annotationMode: "none",
-        structuredS3Key: null,
-        structuredSha256: null,
-        structuredSizeBytes: null,
-        structuredSchemaVersion: null,
-        ...patch,
-      } as PdfOcrJob;
+  ];
 
-      expect(isLegacyMarkdownOnlyPdfJobMock(candidate)).toBe(false);
-      expect(() =>
-        serializeMarkdownDeliveryPayload(candidate, source),
-      ).toThrow();
-    },
-  );
+  it("serializes delivery metadata for current and legacy jobs", () =>
+    cases(
+      [
+        ...serializeRows.map(
+          ([sourceFormat, filename, pageCount, testJob, testSource]) =>
+            [
+              `serializes ${sourceFormat} delivery metadata`,
+              () => {
+                getSourceFormat.mockReturnValue(sourceFormat);
+                const body = JSON.parse(
+                  serializeMarkdownDeliveryPayload(testJob, testSource),
+                );
+                expect(body).toEqual({
+                  markdown_s3_key: "result.md",
+                  filename,
+                  source_label: "Plan",
+                  source_format: sourceFormat,
+                  page_count: pageCount,
+                  sha256: "a".repeat(64),
+                  ...(sourceFormat === "pdf"
+                    ? {
+                        annotation_mode: "visual_context",
+                        structured_s3_key: "document.structured.json",
+                        structured_sha256: "b".repeat(64),
+                        structured_size_bytes: 120,
+                        structured_schema_version:
+                          "citycatalyst.structured-document.1",
+                      }
+                    : {}),
+                });
+              },
+            ] as const,
+        ),
+        [
+          "replays only a complete pre-feature CNB PDF as Markdown-only",
+          () => {
+            const legacyJob = {
+              ...job,
+              sourceType: "concept_note_upload",
+              status: "succeeded",
+              model: "mistral-ocr-latest",
+              annotationMode: "none",
+              structuredS3Key: null,
+              structuredSha256: null,
+              structuredSizeBytes: null,
+              structuredSchemaVersion: null,
+            } as PdfOcrJob;
+            const legacyPayload = JSON.parse(
+              serializeMarkdownDeliveryPayload(legacyJob, source),
+            );
 
-  it("accepts idempotent 202 responses without changing OCR state", async () => {
-    process.env.CA_BASE_URL = "http://climate-advisor";
-    issueToken.mockResolvedValue({ access_token: "token" });
-    const fetchMock = jest
-      .spyOn(global, "fetch")
-      .mockResolvedValue(new Response("", { status: 202 }));
-    await expect(deliverPdfOcrJob(job, source)).resolves.toBeUndefined();
-    expect(fetchMock.mock.calls[0][0]).toContain(
-      `/concept-notes/${source.runId}/uploads/${source.uploadId}/markdown`,
-    );
-    expect(job.status).toBe("succeeded");
-  });
+            expect(legacyPayload).toEqual({
+              markdown_s3_key: "result.md",
+              filename: "plan.pdf",
+              source_label: "Plan",
+              source_format: "pdf",
+              page_count: 1,
+              sha256: "a".repeat(64),
+            });
+          },
+        ] as const,
+        ...incompleteLegacyPatches.map(
+          (patch) =>
+            [
+              `does not classify incomplete legacy state as recoverable: ${JSON.stringify(patch)}`,
+              () => {
+                const candidate = {
+                  ...job,
+                  sourceType: "concept_note_upload",
+                  model: "mistral-ocr-latest",
+                  annotationMode: "none",
+                  structuredS3Key: null,
+                  structuredSha256: null,
+                  structuredSizeBytes: null,
+                  structuredSchemaVersion: null,
+                  ...patch,
+                } as PdfOcrJob;
 
-  it.each([
+                expect(isLegacyMarkdownOnlyPdfJobMock(candidate)).toBe(false);
+                expect(() =>
+                  serializeMarkdownDeliveryPayload(candidate, source),
+                ).toThrow();
+              },
+            ] as const,
+        ),
+      ],
+      { reset: resetMocks },
+    ));
+
+  const caStatusRows = [
     [409, false, "markdown_identity_conflict"],
     [422, false, "ca_delivery_rejected"],
     [429, true, "ca_delivery_transient_error"],
     [503, true, "ca_delivery_transient_error"],
-  ])(
-    "classifies CA status %s independently",
-    async (status, retryable, code) => {
-      process.env.CA_BASE_URL = "http://climate-advisor";
-      issueToken.mockResolvedValue({ access_token: "token" });
-      jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue(new Response("", { status }));
-      await expect(deliverPdfOcrJob(job, source)).rejects.toMatchObject({
-        retryable,
-        code,
-      });
-    },
-  );
+  ] as const;
 
-  it("delivers a terminal OCR failure without requiring Markdown", async () => {
-    process.env.CA_BASE_URL = "http://climate-advisor";
-    issueToken.mockResolvedValue({ access_token: "token" });
-    const fetchMock = jest
-      .spyOn(global, "fetch")
-      .mockResolvedValue(new Response("", { status: 200 }));
-    await deliverPdfOcrJob(
-      {
-        ...job,
-        status: "failed",
-        errorCode: "mistral_unavailable",
-        resultS3Key: null,
-      } as PdfOcrJob,
-      source,
-    );
-    expect(fetchMock.mock.calls[0][0]).toContain(
-      `/concept-notes/${source.runId}/uploads/${source.uploadId}/failed`,
-    );
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
-      error_code: "mistral_unavailable",
-    });
-  });
+  it("delivers OCR results and classifies CA responses", () =>
+    cases(
+      [
+        [
+          "accepts idempotent 202 responses without changing OCR state",
+          async () => {
+            process.env.CA_BASE_URL = "http://climate-advisor";
+            issueToken.mockResolvedValue({ access_token: "token" });
+            const fetchMock = jest
+              .spyOn(global, "fetch")
+              .mockResolvedValue(new Response("", { status: 202 }));
+            await expect(
+              deliverPdfOcrJob(job, source),
+            ).resolves.toBeUndefined();
+            expect(fetchMock.mock.calls[0][0]).toContain(
+              `/concept-notes/${source.runId}/uploads/${source.uploadId}/markdown`,
+            );
+            expect(job.status).toBe("succeeded");
+          },
+        ] as const,
+        ...caStatusRows.map(
+          ([status, retryable, code]) =>
+            [
+              `classifies CA status ${status} independently`,
+              async () => {
+                process.env.CA_BASE_URL = "http://climate-advisor";
+                issueToken.mockResolvedValue({ access_token: "token" });
+                jest
+                  .spyOn(global, "fetch")
+                  .mockResolvedValue(new Response("", { status }));
+                await expect(
+                  deliverPdfOcrJob(job, source),
+                ).rejects.toMatchObject({
+                  retryable,
+                  code,
+                });
+              },
+            ] as const,
+        ),
+        [
+          "delivers a terminal OCR failure without requiring Markdown",
+          async () => {
+            process.env.CA_BASE_URL = "http://climate-advisor";
+            issueToken.mockResolvedValue({ access_token: "token" });
+            const fetchMock = jest
+              .spyOn(global, "fetch")
+              .mockResolvedValue(new Response("", { status: 200 }));
+            await deliverPdfOcrJob(
+              {
+                ...job,
+                status: "failed",
+                errorCode: "mistral_unavailable",
+                resultS3Key: null,
+              } as PdfOcrJob,
+              source,
+            );
+            expect(fetchMock.mock.calls[0][0]).toContain(
+              `/concept-notes/${source.runId}/uploads/${source.uploadId}/failed`,
+            );
+            expect(
+              JSON.parse(String(fetchMock.mock.calls[0][1]?.body)),
+            ).toEqual({
+              error_code: "mistral_unavailable",
+            });
+          },
+        ] as const,
+      ],
+      { reset: resetMocks },
+    ));
 
   it("resolves source format through reverse service authentication", async () => {
     process.env.CA_BASE_URL = "http://climate-advisor";

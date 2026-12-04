@@ -21,6 +21,7 @@ import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
 import { expectStatusCode, mockRequest, setupTests } from "../helpers";
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
+import { cases } from "../helpers/cases";
 
 const testClients: OAuthClientAttributes[] = [
   {
@@ -171,36 +172,46 @@ describe("OAuth Client API", () => {
   describe("POST /api/v1/client", () => {
     let createdClientId: string;
 
-    it("should create a new OAuth2.0 client object", async () => {
-      const req = mockRequest(clientCreationArgs);
-      const res = await addClient(req, { params: Promise.resolve({}) });
-      await expectStatusCode(res, 201);
-      expect(res.headers.get("location")).toBeDefined();
-      const { data } = await res.json();
-      expect(data.clientId).toBeDefined();
-      createdClientId = data.clientId;
-      expect(data.redirectUri).toEqual(clientCreationArgs.redirectUri);
-      expect(typeof data.name).toEqual("object");
-      expect(data.name).not.toBeNull();
-      expect(data.name.en).toEqual(clientCreationArgs.name.en);
-      expect(data.name.fr).toEqual(clientCreationArgs.name.fr);
-      expect(typeof data.description).toEqual("object");
-      expect(data.description).not.toBeNull();
-      expect(data.description.en).toEqual(clientCreationArgs.description.en);
-      expect(data.description.es).toEqual(clientCreationArgs.description.es);
-    });
-
-    it("should be in the list of all clients", async () => {
-      const req = mockRequest();
-      const res = await listClients(req, { params: Promise.resolve({}) });
-      await expectStatusCode(res, 200);
-      const { data } = await res.json();
-      expect(Array.isArray(data)).toBe(true);
-      const found = data.find(
-        (cl: { clientId: string }) => cl.clientId === createdClientId,
-      );
-      expect(found).toBeDefined();
-    });
+    it(
+      "should create a client that then shows in the list of all clients",
+      () =>
+        cases({
+          "should create a new OAuth2.0 client object": async () => {
+            const req = mockRequest(clientCreationArgs);
+            const res = await addClient(req, { params: Promise.resolve({}) });
+            await expectStatusCode(res, 201);
+            expect(res.headers.get("location")).toBeDefined();
+            const { data } = await res.json();
+            expect(data.clientId).toBeDefined();
+            createdClientId = data.clientId;
+            expect(data.redirectUri).toEqual(clientCreationArgs.redirectUri);
+            expect(typeof data.name).toEqual("object");
+            expect(data.name).not.toBeNull();
+            expect(data.name.en).toEqual(clientCreationArgs.name.en);
+            expect(data.name.fr).toEqual(clientCreationArgs.name.fr);
+            expect(typeof data.description).toEqual("object");
+            expect(data.description).not.toBeNull();
+            expect(data.description.en).toEqual(
+              clientCreationArgs.description.en,
+            );
+            expect(data.description.es).toEqual(
+              clientCreationArgs.description.es,
+            );
+          },
+          "should be in the list of all clients": async () => {
+            const req = mockRequest();
+            const res = await listClients(req, { params: Promise.resolve({}) });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
+            expect(Array.isArray(data)).toBe(true);
+            const found = data.find(
+              (cl: { clientId: string }) => cl.clientId === createdClientId,
+            );
+            expect(found).toBeDefined();
+          },
+        }),
+      30_000,
+    );
 
     afterAll(async () => {
       if (createdClientId) {
@@ -218,41 +229,51 @@ describe("OAuth Client API", () => {
   });
 
   describe("GET /api/v1/client/[client]", () => {
-    it("should get the client object", async () => {
-      const req = mockRequest();
-      const client = testClients[0];
-      const res = await getClient(req, {
-        params: Promise.resolve({ client: client.clientId }),
-      });
-      await expectStatusCode(res, 200);
-      const { data } = await res.json();
-      expect(data.clientId).toEqual(client.clientId);
-      expect(data.redirectUri).toEqual(client.redirectURI);
-      const i18nEn = testClientI18Ns.find(
-        (cl) => cl.clientId == client.clientId && cl.language == "en",
-      );
-      if (!i18nEn) {
-        throw new Error(`No English i18n descriptors for ${client.clientId}`);
-      }
-      expect(data.name.en).toEqual(i18nEn.name);
-      expect(data.description.en).toEqual(i18nEn.description);
-      const i18nFr = testClientI18Ns.find(
-        (cl) => cl.clientId == client.clientId && cl.language == "fr",
-      );
-      if (!i18nFr) {
-        throw new Error(`No French i18n descriptors for ${client.clientId}`);
-      }
-      expect(data.name.fr).toEqual(i18nFr.name);
-      expect(data.description.fr).toEqual(i18nFr.description);
-    });
-
-    it("should fail for a non-existent object", async () => {
-      const req = mockRequest();
-      const res = await getClient(req, {
-        params: Promise.resolve({ client: testClientDNE }),
-      });
-      await expectStatusCode(res, 404);
-    });
+    it(
+      "should get an existing client and fail for an unknown one",
+      () =>
+        cases({
+          "should get the client object": async () => {
+            const req = mockRequest();
+            const client = testClients[0];
+            const res = await getClient(req, {
+              params: Promise.resolve({ client: client.clientId }),
+            });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
+            expect(data.clientId).toEqual(client.clientId);
+            expect(data.redirectUri).toEqual(client.redirectURI);
+            const i18nEn = testClientI18Ns.find(
+              (cl) => cl.clientId == client.clientId && cl.language == "en",
+            );
+            if (!i18nEn) {
+              throw new Error(
+                `No English i18n descriptors for ${client.clientId}`,
+              );
+            }
+            expect(data.name.en).toEqual(i18nEn.name);
+            expect(data.description.en).toEqual(i18nEn.description);
+            const i18nFr = testClientI18Ns.find(
+              (cl) => cl.clientId == client.clientId && cl.language == "fr",
+            );
+            if (!i18nFr) {
+              throw new Error(
+                `No French i18n descriptors for ${client.clientId}`,
+              );
+            }
+            expect(data.name.fr).toEqual(i18nFr.name);
+            expect(data.description.fr).toEqual(i18nFr.description);
+          },
+          "should fail for a non-existent object": async () => {
+            const req = mockRequest();
+            const res = await getClient(req, {
+              params: Promise.resolve({ client: testClientDNE }),
+            });
+            await expectStatusCode(res, 404);
+          },
+        }),
+      30_000,
+    );
   });
 
   describe("DELETE /api/v1/client/[client]", () => {
@@ -295,32 +316,37 @@ describe("OAuth Client API", () => {
       await OAuthClient.destroy({ where: { clientId: toDelete.clientId } });
     });
 
-    it("should delete the client object", async () => {
-      const req = mockRequest();
-      const res = await removeClient(req, {
-        params: Promise.resolve({ client: toDelete.clientId }),
-      });
-      await expectStatusCode(res, 204);
-    });
-
-    it("should not be in the list of all clients", async () => {
-      const req = mockRequest();
-      const res = await listClients(req, { params: Promise.resolve({}) });
-      await expectStatusCode(res, 200);
-      const { data } = await res.json();
-      expect(Array.isArray(data)).toBe(true);
-      const found = data.find(
-        (cl: { clientId: string }) => cl.clientId === toDelete.clientId,
-      );
-      expect(found).toBeUndefined();
-    });
-
-    it("should fail for a non-existent object", async () => {
-      const req = mockRequest();
-      const res = await removeClient(req, {
-        params: Promise.resolve({ client: testClientDNE }),
-      });
-      await expectStatusCode(res, 404);
-    });
+    it(
+      "should delete an existing client and fail for an unknown one",
+      () =>
+        cases({
+          "should delete the client object": async () => {
+            const req = mockRequest();
+            const res = await removeClient(req, {
+              params: Promise.resolve({ client: toDelete.clientId }),
+            });
+            await expectStatusCode(res, 204);
+          },
+          "should not be in the list of all clients": async () => {
+            const req = mockRequest();
+            const res = await listClients(req, { params: Promise.resolve({}) });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
+            expect(Array.isArray(data)).toBe(true);
+            const found = data.find(
+              (cl: { clientId: string }) => cl.clientId === toDelete.clientId,
+            );
+            expect(found).toBeUndefined();
+          },
+          "should fail for a non-existent object": async () => {
+            const req = mockRequest();
+            const res = await removeClient(req, {
+              params: Promise.resolve({ client: testClientDNE }),
+            });
+            await expectStatusCode(res, 404);
+          },
+        }),
+      45_000,
+    );
   });
 });

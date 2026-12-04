@@ -1,5 +1,6 @@
 import { db } from "@/models";
 import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
+import { cases } from "./helpers/cases";
 import bcrypt from "bcrypt";
 import { generate, generateSecret } from "otplib";
 import { setupTests } from "./helpers";
@@ -77,48 +78,67 @@ describe("authorize() 2FA branch", () => {
       );
     });
 
-    it("returns null when no securityToken is provided", async () => {
-      const result = await authorize({
-        email: userEmail,
-        password,
-        securityToken: "",
-      });
+    it(
+      "logs the user in only with a valid securityToken and the right password",
+      () =>
+        cases([
+          [
+            "returns null when no securityToken is provided",
+            async () => {
+              const result = await authorize({
+                email: userEmail,
+                password,
+                securityToken: "",
+              });
 
-      expect(result).toBeNull();
-    });
+              expect(result).toBeNull();
+            },
+          ],
+          [
+            "returns null when the securityToken is invalid",
+            async () => {
+              const result = await authorize({
+                email: userEmail,
+                password,
+                securityToken: "000000",
+              });
 
-    it("returns null when the securityToken is invalid", async () => {
-      const result = await authorize({
-        email: userEmail,
-        password,
-        securityToken: "000000",
-      });
+              expect(result).toBeNull();
+            },
+          ],
+          [
+            "logs the user in when the securityToken is valid",
+            async () => {
+              const token = await generate({ secret });
 
-      expect(result).toBeNull();
-    });
+              const result = await authorize({
+                email: userEmail,
+                password,
+                securityToken: token,
+              });
 
-    it("logs the user in when the securityToken is valid", async () => {
-      const token = await generate({ secret });
+              expect(result).toMatchObject({
+                id: testData.userId,
+                email: userEmail,
+              });
+            },
+          ],
+          [
+            "returns null for an invalid password even with a valid securityToken",
+            async () => {
+              const token = await generate({ secret });
 
-      const result = await authorize({
-        email: userEmail,
-        password,
-        securityToken: token,
-      });
+              const result = await authorize({
+                email: userEmail,
+                password: "wrong-password",
+                securityToken: token,
+              });
 
-      expect(result).toMatchObject({ id: testData.userId, email: userEmail });
-    });
-
-    it("returns null for an invalid password even with a valid securityToken", async () => {
-      const token = await generate({ secret });
-
-      const result = await authorize({
-        email: userEmail,
-        password: "wrong-password",
-        securityToken: token,
-      });
-
-      expect(result).toBeNull();
-    });
+              expect(result).toBeNull();
+            },
+          ],
+        ]),
+      60000,
+    );
   });
 });

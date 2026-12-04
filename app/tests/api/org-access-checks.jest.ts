@@ -9,6 +9,7 @@ import {
   testUserID,
 } from "../helpers";
 import { randomUUID } from "node:crypto";
+import { cases } from "../helpers/cases";
 
 jest.unstable_mockModule("@/lib/email", () => ({
   sendEmail: jest.fn(async () => undefined),
@@ -98,83 +99,109 @@ describe("Organization scoped access checks (CC-994)", () => {
     params: Promise.resolve(p),
   });
 
-  it("denies listing project users to a user outside the organization", async () => {
-    asRegularUser();
-    const res = await getProjectUsers(
-      mockRequest(),
-      params({ project: projectBId }),
-    );
-    await expectStatusCode(res, 403);
-  });
-
-  it("denies removing project users for a user outside the organization", async () => {
-    asRegularUser();
-    const req = mockRequest(undefined, { email: "someone@example.com" });
-    const res = await deleteProjectUser(req, params({ project: projectBId }));
-    await expectStatusCode(res, 403);
-  });
-
-  it("denies removing organization admins for a user outside the organization", async () => {
-    asRegularUser();
-    const res = await deleteOrganizationUser(
-      mockRequest(undefined, { email: "someone@example.com" }),
-      params({ organization: orgBId }),
-    );
-    await expectStatusCode(res, 403);
-  });
-
-  it("rejects invites into another organization's cities", async () => {
-    asRegularUser();
-    await db.models.OrganizationAdmin.create({
-      organizationAdminId: randomUUID(),
-      organizationId: orgAId,
-      userId: testUserID,
-    });
-    const res = await createUserInvites(
-      mockRequest({
-        projectId: projectBId,
-        cityIds: [cityBId],
-        invites: [{ email: "cc994-invitee@example.com", role: "collaborator" }],
+  it(
+    "denies managing users to a user outside the organization",
+    () =>
+      cases({
+        "denies listing project users to a user outside the organization":
+          async () => {
+            asRegularUser();
+            const res = await getProjectUsers(
+              mockRequest(),
+              params({ project: projectBId }),
+            );
+            await expectStatusCode(res, 403);
+          },
+        "denies removing project users for a user outside the organization":
+          async () => {
+            asRegularUser();
+            const req = mockRequest(undefined, {
+              email: "someone@example.com",
+            });
+            const res = await deleteProjectUser(
+              req,
+              params({ project: projectBId }),
+            );
+            await expectStatusCode(res, 403);
+          },
+        "denies removing organization admins for a user outside the organization":
+          async () => {
+            asRegularUser();
+            const res = await deleteOrganizationUser(
+              mockRequest(undefined, { email: "someone@example.com" }),
+              params({ organization: orgBId }),
+            );
+            await expectStatusCode(res, 403);
+          },
       }),
-      params({}),
-    );
-    await expectStatusCode(res, 404);
-  });
+    45_000,
+  );
 
-  it("rejects invites whose project does not own the cities", async () => {
-    asRegularUser();
-    const res = await createUserInvites(
-      mockRequest({
-        projectId: projectBId,
-        cityIds: [cityAId],
-        invites: [{ email: "cc994-invitee@example.com", role: "collaborator" }],
+  it(
+    "accepts invites only into cities of organizations the user administers",
+    () =>
+      cases({
+        "rejects invites into another organization's cities": async () => {
+          asRegularUser();
+          await db.models.OrganizationAdmin.create({
+            organizationAdminId: randomUUID(),
+            organizationId: orgAId,
+            userId: testUserID,
+          });
+          const res = await createUserInvites(
+            mockRequest({
+              projectId: projectBId,
+              cityIds: [cityBId],
+              invites: [
+                { email: "cc994-invitee@example.com", role: "collaborator" },
+              ],
+            }),
+            params({}),
+          );
+          await expectStatusCode(res, 404);
+        },
+        "rejects invites whose project does not own the cities": async () => {
+          asRegularUser();
+          const res = await createUserInvites(
+            mockRequest({
+              projectId: projectBId,
+              cityIds: [cityAId],
+              invites: [
+                { email: "cc994-invitee@example.com", role: "collaborator" },
+              ],
+            }),
+            params({}),
+          );
+          await expectStatusCode(res, 400);
+        },
+        "allows an admin of several organizations to invite into any of them":
+          async () => {
+            asRegularUser();
+            await db.models.OrganizationAdmin.findOrCreate({
+              where: { organizationId: orgBId, userId: testUserID },
+              defaults: { organizationAdminId: randomUUID() },
+            });
+            for (const [projectId, cityId] of [
+              [projectAId, cityAId],
+              [projectBId, cityBId],
+            ]) {
+              const res = await createUserInvites(
+                mockRequest({
+                  projectId,
+                  cityIds: [cityId],
+                  invites: [
+                    {
+                      email: "cc994-invitee@example.com",
+                      role: "collaborator",
+                    },
+                  ],
+                }),
+                params({}),
+              );
+              await expectStatusCode(res, 200);
+            }
+          },
       }),
-      params({}),
-    );
-    await expectStatusCode(res, 400);
-  });
-
-  it("allows an admin of several organizations to invite into any of them", async () => {
-    asRegularUser();
-    await db.models.OrganizationAdmin.findOrCreate({
-      where: { organizationId: orgBId, userId: testUserID },
-      defaults: { organizationAdminId: randomUUID() },
-    });
-    for (const [projectId, cityId] of [
-      [projectAId, cityAId],
-      [projectBId, cityBId],
-    ]) {
-      const res = await createUserInvites(
-        mockRequest({
-          projectId,
-          cityIds: [cityId],
-          invites: [
-            { email: "cc994-invitee@example.com", role: "collaborator" },
-          ],
-        }),
-        params({}),
-      );
-      await expectStatusCode(res, 200);
-    }
-  });
+    45_000,
+  );
 });

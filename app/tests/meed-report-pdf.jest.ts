@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { buildReportPdf } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf";
+import { cases } from "./helpers/cases";
 
 // Serve the real logo from disk so the branded path is exercised, not skipped.
 beforeAll(() => {
@@ -113,64 +114,80 @@ const render = async (documents = [document]) => {
 // End-to-end over the real chapter shapes the prompts emit. The layout itself
 // cannot be asserted, but the things that were actually broken can be.
 describe("report pdf", () => {
-  it("renders multi-page content without throwing", async () => {
-    const { pdf } = await render();
-    expect(pdf.getNumberOfPages()).toBeGreaterThan(1);
-  });
+  // Rendering takes seconds; the cases that check the default document share
+  // one render of it instead of rendering the same input again.
+  let defaultRender: ReturnType<typeof render> | undefined;
+  const renderDefault = () => (defaultRender ??= render());
 
-  it("turns table cell links into real PDF annotations", async () => {
-    const { bytes } = await render();
-    const uris = bytes.toString("latin1").match(/\/URI/g) ?? [];
-    // "Programme page" wraps, so each link contributes more than one rect.
-    expect(uris.length).toBeGreaterThanOrEqual(3);
-    expect(bytes.toString("latin1")).toContain("https://energia.gob.cl/a");
-  });
-
-  it("stays small enough to email, despite embedding the logo", async () => {
-    const { bytes } = await render();
-    // Uncompressed, the raw logo bitmap alone is ~850 KB.
-    expect(bytes.length).toBeLessThan(200_000);
-  });
-
-  it("gives each action its own page", async () => {
-    const one = await render();
-    const two = await render([
-      document,
-      { ...document, actionId: "icare_0027" },
-    ]);
-    expect(two.pdf.getNumberOfPages()).toBeGreaterThan(
-      one.pdf.getNumberOfPages(),
-    );
-  });
-
-  it("prints the classification status when chapter limitations omit it", async () => {
-    const { bytes } = await render([
-      {
-        ...document,
-        classificationStatus:
-          "AI-unreviewed. An AI model classified this authority scope and no person has accepted it.",
-        sections: document.sections.map((section) => ({
-          ...section,
-          limitations: [],
-        })),
-      },
-    ]);
-    const inflated = [...bytes.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)]
-      .map((match) => {
-        try {
-          return inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
-        } catch {
-          return match[1];
-        }
-      })
-      .join("\n");
-    expect(inflated).toContain("AI-unreviewed");
-  });
-
-  it("survives a document with no sections", async () => {
-    const { pdf } = await render([
-      { actionId: "x", actionName: "Empty action", sections: [] },
-    ]);
-    expect(pdf.getNumberOfPages()).toBe(1);
-  });
+  it(
+    "renders the report PDF",
+    () =>
+      cases({
+        "renders multi-page content without throwing": async () => {
+          const { pdf } = await renderDefault();
+          expect(pdf.getNumberOfPages()).toBeGreaterThan(1);
+        },
+        "turns table cell links into real PDF annotations": async () => {
+          const { bytes } = await renderDefault();
+          const uris = bytes.toString("latin1").match(/\/URI/g) ?? [];
+          // "Programme page" wraps, so each link contributes more than one rect.
+          expect(uris.length).toBeGreaterThanOrEqual(3);
+          expect(bytes.toString("latin1")).toContain(
+            "https://energia.gob.cl/a",
+          );
+        },
+        "stays small enough to email, despite embedding the logo": async () => {
+          const { bytes } = await renderDefault();
+          // Uncompressed, the raw logo bitmap alone is ~850 KB.
+          expect(bytes.length).toBeLessThan(200_000);
+        },
+        "gives each action its own page": async () => {
+          const one = await renderDefault();
+          const two = await render([
+            document,
+            { ...document, actionId: "icare_0027" },
+          ]);
+          expect(two.pdf.getNumberOfPages()).toBeGreaterThan(
+            one.pdf.getNumberOfPages(),
+          );
+        },
+        "prints the classification status when chapter limitations omit it":
+          async () => {
+            const { bytes } = await render([
+              {
+                ...document,
+                classificationStatus:
+                  "AI-unreviewed. An AI model classified this authority scope and no person has accepted it.",
+                sections: document.sections.map((section) => ({
+                  ...section,
+                  limitations: [],
+                })),
+              },
+            ]);
+            const inflated = [
+              ...bytes
+                .toString("latin1")
+                .matchAll(/stream\r?\n([\s\S]*?)\nendstream/g),
+            ]
+              .map((match) => {
+                try {
+                  return inflateSync(Buffer.from(match[1], "latin1")).toString(
+                    "latin1",
+                  );
+                } catch {
+                  return match[1];
+                }
+              })
+              .join("\n");
+            expect(inflated).toContain("AI-unreviewed");
+          },
+        "survives a document with no sections": async () => {
+          const { pdf } = await render([
+            { actionId: "x", actionName: "Empty action", sections: [] },
+          ]);
+          expect(pdf.getNumberOfPages()).toBe(1);
+        },
+      }),
+    120_000,
+  );
 });

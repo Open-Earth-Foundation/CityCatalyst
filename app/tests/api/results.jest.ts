@@ -8,7 +8,11 @@ import {
   setupTests,
   testUserID,
 } from "../helpers";
-import { createTestData, cleanupTestData, TestData } from "../helpers/testDataCreationHelper";
+import {
+  createTestData,
+  cleanupTestData,
+  TestData,
+} from "../helpers/testDataCreationHelper";
 
 import { Inventory } from "@/models/Inventory";
 import {
@@ -41,11 +45,11 @@ describe("Results API", () => {
     // Create proper test data hierarchy
     testData = await createTestData({
       cityName: locode,
-      countryLocode: "XX"
+      countryLocode: "XX",
     });
 
     // Get the created city
-    city = await db.models.City.findByPk(testData.cityId) as City;
+    city = (await db.models.City.findByPk(testData.cityId)) as City;
     if (!city) {
       throw new Error(`Failed to find city with ID ${testData.cityId}`);
     }

@@ -9,6 +9,7 @@ import {
   selectCases,
   type CaseManifestEntry,
 } from "@/backend/ingestion-benchmark/selection";
+import { cases } from "../../helpers/cases";
 
 const entry = (
   id: string,
@@ -28,84 +29,98 @@ const entry = (
 const manifest = [entry("C-004"), entry("C-010"), entry("C-020")];
 
 describe("selectCases", () => {
-  it("throws when --cases and --set are both given", () => {
-    expect(() =>
-      selectCases(manifest, { cases: "C-004", set: "validated" }),
-    ).toThrow(SelectionError);
-  });
+  it("rejects bad --cases/--set combinations and unknown ids", () =>
+    cases({
+      "throws when --cases and --set are both given": () => {
+        expect(() =>
+          selectCases(manifest, { cases: "C-004", set: "validated" }),
+        ).toThrow(SelectionError);
+      },
 
-  it("throws when neither --cases nor --set is given", () => {
-    expect(() => selectCases(manifest, {})).toThrow(SelectionError);
-  });
+      "throws when neither --cases nor --set is given": () => {
+        expect(() => selectCases(manifest, {})).toThrow(SelectionError);
+      },
 
-  it("throws on unknown id and lists valid ids", () => {
-    try {
-      selectCases(manifest, { cases: "C-004,C-999" });
-      throw new Error("should have thrown");
-    } catch (e) {
-      expect(e).toBeInstanceOf(SelectionError);
-      expect((e as SelectionError).ids).toEqual(["C-999"]);
-      expect((e as Error).message).toContain("C-999");
-      expect((e as Error).message).toContain("C-004, C-010, C-020");
-    }
-  });
+      "throws on unknown id and lists valid ids": () => {
+        try {
+          selectCases(manifest, { cases: "C-004,C-999" });
+          throw new Error("should have thrown");
+        } catch (e) {
+          expect(e).toBeInstanceOf(SelectionError);
+          expect((e as SelectionError).ids).toEqual(["C-999"]);
+          expect((e as Error).message).toContain("C-999");
+          expect((e as Error).message).toContain("C-004, C-010, C-020");
+        }
+      },
+    }));
 
-  it("trims and upper-cases ids", () => {
-    const out = selectCases(manifest, { cases: "c-004, C-010" });
-    expect(out.map((c) => c.id)).toEqual(["C-004", "C-010"]);
-  });
+  it("normalises ids and enforces the 10-file cap", () =>
+    cases({
+      "trims and upper-cases ids": () => {
+        const out = selectCases(manifest, { cases: "c-004, C-010" });
+        expect(out.map((c) => c.id)).toEqual(["C-004", "C-010"]);
+      },
 
-  it("ignores repeated ids, in any case, before the 10-file cap", () => {
-    const big = Array.from({ length: 10 }, (_, i) =>
-      entry(`C-${String(100 + i)}`),
-    );
-    const ids = big.map((c) => c.id);
-    const repeated = [...ids, ids[0].toLowerCase(), ` ${ids[1]} `].join(",");
-    expect(selectCases(big, { cases: repeated }).map((c) => c.id)).toEqual(ids);
-  });
+      "ignores repeated ids, in any case, before the 10-file cap": () => {
+        const big = Array.from({ length: 10 }, (_, i) =>
+          entry(`C-${String(100 + i)}`),
+        );
+        const ids = big.map((c) => c.id);
+        const repeated = [...ids, ids[0].toLowerCase(), ` ${ids[1]} `].join(
+          ",",
+        );
+        expect(selectCases(big, { cases: repeated }).map((c) => c.id)).toEqual(
+          ids,
+        );
+      },
 
-  it("throws SelectionError with all ids for 11 files, passes for 10", () => {
-    const big = Array.from({ length: 11 }, (_, i) =>
-      entry(`C-${String(100 + i)}`),
-    );
-    const ids = big.map((c) => c.id);
-    expect(MAX_FILES_PER_RUN).toBe(10);
-    try {
-      selectCases(big, { cases: ids.join(",") });
-      throw new Error("should have thrown");
-    } catch (e) {
-      expect(e).toBeInstanceOf(SelectionError);
-      expect((e as SelectionError).ids).toEqual(ids);
-    }
-    expect(
-      selectCases(big, { cases: ids.slice(0, 10).join(",") }),
-    ).toHaveLength(10);
-  });
+      "throws SelectionError with all ids for 11 files, passes for 10": () => {
+        const big = Array.from({ length: 11 }, (_, i) =>
+          entry(`C-${String(100 + i)}`),
+        );
+        const ids = big.map((c) => c.id);
+        expect(MAX_FILES_PER_RUN).toBe(10);
+        try {
+          selectCases(big, { cases: ids.join(",") });
+          throw new Error("should have thrown");
+        } catch (e) {
+          expect(e).toBeInstanceOf(SelectionError);
+          expect((e as SelectionError).ids).toEqual(ids);
+        }
+        expect(
+          selectCases(big, { cases: ids.slice(0, 10).join(",") }),
+        ).toHaveLength(10);
+      },
+    }));
 
-  it("selects a whole block with --set", () => {
-    const m = [entry("C-1"), entry("C-2", { block: "held-out" })];
-    expect(selectCases(m, { set: "held-out" }).map((c) => c.id)).toEqual([
-      "C-2",
-    ]);
-  });
+  it("selects a block with --set and filters with --eligible", () =>
+    cases({
+      "selects a whole block with --set": () => {
+        const m = [entry("C-1"), entry("C-2", { block: "held-out" })];
+        expect(selectCases(m, { set: "held-out" }).map((c) => c.id)).toEqual([
+          "C-2",
+        ]);
+      },
 
-  it("--eligible keeps textTables true and not totalOnly", () => {
-    const m = [
-      entry("C-1", { textTables: true }),
-      entry("C-2", { textTables: true, totalOnly: true }),
-      entry("C-3", { textTables: false }),
-      entry("C-4", { textTables: null }),
-    ];
-    expect(
-      selectCases(m, { set: "validated", eligible: true }).map((c) => c.id),
-    ).toEqual(["C-1"]);
-  });
+      "--eligible keeps textTables true and not totalOnly": () => {
+        const m = [
+          entry("C-1", { textTables: true }),
+          entry("C-2", { textTables: true, totalOnly: true }),
+          entry("C-3", { textTables: false }),
+          entry("C-4", { textTables: null }),
+        ];
+        expect(
+          selectCases(m, { set: "validated", eligible: true }).map((c) => c.id),
+        ).toEqual(["C-1"]);
+      },
 
-  it("throws when --eligible leaves no case (every textTables is null)", () => {
-    expect(() =>
-      selectCases(manifest, { set: "validated", eligible: true }),
-    ).toThrow(SelectionError);
-  });
+      "throws when --eligible leaves no case (every textTables is null)":
+        () => {
+          expect(() =>
+            selectCases(manifest, { set: "validated", eligible: true }),
+          ).toThrow(SelectionError);
+        },
+    }));
 });
 
 describe("cases.json", () => {
@@ -134,22 +149,25 @@ describe("selectCases --all", () => {
     entry(`C-${String(i + 1).padStart(3, "0")}`),
   );
 
-  it("selects every case past the per-run limit", () => {
-    expect(selectCases(many, { all: true })).toHaveLength(27);
-  });
+  it("selects every case, alone, and splits into groups of 10", () =>
+    cases({
+      "selects every case past the per-run limit": () => {
+        expect(selectCases(many, { all: true })).toHaveLength(27);
+      },
 
-  it("cannot be combined with --cases or --set", () => {
-    expect(() => selectCases(many, { all: true, set: "validated" })).toThrow(
-      SelectionError,
-    );
-    expect(() => selectCases(many, { all: true, cases: "C-001" })).toThrow(
-      SelectionError,
-    );
-  });
+      "cannot be combined with --cases or --set": () => {
+        expect(() =>
+          selectCases(many, { all: true, set: "validated" }),
+        ).toThrow(SelectionError);
+        expect(() => selectCases(many, { all: true, cases: "C-001" })).toThrow(
+          SelectionError,
+        );
+      },
 
-  it("splits a selection into groups of at most 10, in order", () => {
-    const groups = groupsOf(many);
-    expect(groups.map((g) => g.length)).toEqual([10, 10, 7]);
-    expect(groups.flat()).toEqual(many);
-  });
+      "splits a selection into groups of at most 10, in order": () => {
+        const groups = groupsOf(many);
+        expect(groups.map((g) => g.length)).toEqual([10, 10, 7]);
+        expect(groups.flat()).toEqual(many);
+      },
+    }));
 });

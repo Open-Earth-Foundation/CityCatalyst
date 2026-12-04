@@ -28,6 +28,7 @@ import {
   setupTests,
   teardownTests,
 } from "../helpers";
+import { cases } from "../helpers/cases";
 
 const testClient = {
   clientId: "test-token-client",
@@ -46,6 +47,9 @@ const codeChallenge = createHash("sha256")
   .digest("base64url");
 
 const noParams = { params: Promise.resolve({}) };
+
+// Time allowed per case of a merged test: each case talks to the database.
+const CASE_TIMEOUT = 15_000;
 
 /** Asks /auth/code for a code, as the signed-in test user. */
 async function issueCode(
@@ -169,227 +173,271 @@ describe("OAuth authorization code and token API", () => {
       expect(lifetime).toBeLessThanOrEqual(60_000);
     });
 
-    it("rejects an unknown scope", async () => {
-      await expectStatusCode(await issueCode({ scope: "read admin" }), 400);
-    });
-
-    it("rejects a malformed code challenge", async () => {
-      await expectStatusCode(await issueCode({ codeChallenge: "short" }), 400);
-    });
-
-    it("rejects a wrong CSRF token", async () => {
-      await expectStatusCode(await issueCode({ csrfToken: "nope" }), 400);
-    });
-
-    it("rejects a redirect URI that is not the registered one", async () => {
-      const res = await issueCode({ redirectUri: "https://evil.example/cb" });
-      await expectStatusCode(res, 400);
-    });
-
-    it("rejects an unknown client", async () => {
-      await expectStatusCode(await issueCode({ clientId: "no-such" }), 400);
-    });
+    it(
+      "rejects a request with an invalid field",
+      () =>
+        cases({
+          "rejects an unknown scope": async () => {
+            await expectStatusCode(
+              await issueCode({ scope: "read admin" }),
+              400,
+            );
+          },
+          "rejects a malformed code challenge": async () => {
+            await expectStatusCode(
+              await issueCode({ codeChallenge: "short" }),
+              400,
+            );
+          },
+          "rejects a wrong CSRF token": async () => {
+            await expectStatusCode(await issueCode({ csrfToken: "nope" }), 400);
+          },
+          "rejects a redirect URI that is not the registered one": async () => {
+            const res = await issueCode({
+              redirectUri: "https://evil.example/cb",
+            });
+            await expectStatusCode(res, 400);
+          },
+          "rejects an unknown client": async () => {
+            await expectStatusCode(
+              await issueCode({ clientId: "no-such" }),
+              400,
+            );
+          },
+        }),
+      5 * CASE_TIMEOUT,
+    );
   });
 
   describe("POST /api/v1/token (authorization_code)", () => {
-    it("exchanges a code once and rejects a replay", async () => {
-      const code = await issueCodeValue();
-
-      const first = await postToken(tokenRequest(code), noParams);
-      await expectStatusCode(first, 200);
-      const body = await first.json();
-      expect(body.access_token).toBeDefined();
-      expect(body.refresh_token).toBeDefined();
-      expect(body.scope).toBe("read");
-
-      const hash = createHash("sha256").update(code).digest("hex");
-      expect(
-        (await AuthorizationCode.findByPk(hash))!.consumedAt,
-      ).not.toBeNull();
-
-      const replay = await postToken(tokenRequest(code), noParams);
-      await expectStatusCode(replay, 400);
-      expect((await replay.json()).error.message).toEqual("Single-use code.");
-    });
-
-    it("lets only one of two concurrent requests redeem a code", async () => {
-      const code = await issueCodeValue();
-      const results = await Promise.all([
-        postToken(tokenRequest(code), noParams),
-        postToken(tokenRequest(code), noParams),
-      ]);
-      const statuses = results.map((r) => r.status).sort();
-      expect(statuses).toEqual([200, 400]);
-    });
-
-    it("rejects an expired code", async () => {
-      const code = await issueCodeValue();
-      const hash = createHash("sha256").update(code).digest("hex");
-      await AuthorizationCode.update(
-        { expires: new Date(Date.now() - 1000) },
-        { where: { codeHash: hash } },
-      );
+    // Codes are opaque: whatever has no stored hash is an unknown code.
+    async function expectUnknownCode(code: string) {
       const res = await postToken(tokenRequest(code), noParams);
-      await expectStatusCode(res, 400);
-      expect((await res.json()).error.message).toEqual("Code has expired.");
-    });
-
-    it.each([
-      ["an unknown code", () => "not-a-real-code"],
-      [
-        "a JWT passed as a code",
-        () => {
-          const origin = process.env.HOST || "http://localhost:3000";
-          return signOAuthToken(
-            OAuthTokenType.Access,
-            { client_id: testClient.clientId, scope: "read" },
-            {
-              expiresIn: "5m",
-              issuer: origin,
-              audience: origin,
-              subject: userId,
-            },
-          );
-        },
-      ],
-    ])("rejects %s", async (_name, makeCode) => {
-      // Codes are opaque: whatever has no stored hash is an unknown code.
-      const res = await postToken(tokenRequest(makeCode()), noParams);
       await expectStatusCode(res, 400);
       expect((await res.json()).error.message).toBe(
         "Invalid authorization code.",
       );
-    });
+    }
 
-    it("rejects a wrong PKCE verifier, and the code is then spent", async () => {
-      const code = await issueCodeValue();
-      const wrong = await postToken(
-        tokenRequest(code, {
-          code_verifier: randomBytes(32).toString("base64url"),
+    it(
+      "redeems a code only once",
+      () =>
+        cases({
+          "exchanges a code once and rejects a replay": async () => {
+            const code = await issueCodeValue();
+
+            const first = await postToken(tokenRequest(code), noParams);
+            await expectStatusCode(first, 200);
+            const body = await first.json();
+            expect(body.access_token).toBeDefined();
+            expect(body.refresh_token).toBeDefined();
+            expect(body.scope).toBe("read");
+
+            const hash = createHash("sha256").update(code).digest("hex");
+            expect(
+              (await AuthorizationCode.findByPk(hash))!.consumedAt,
+            ).not.toBeNull();
+
+            const replay = await postToken(tokenRequest(code), noParams);
+            await expectStatusCode(replay, 400);
+            expect((await replay.json()).error.message).toEqual(
+              "Single-use code.",
+            );
+          },
+          "lets only one of two concurrent requests redeem a code":
+            async () => {
+              const code = await issueCodeValue();
+              const results = await Promise.all([
+                postToken(tokenRequest(code), noParams),
+                postToken(tokenRequest(code), noParams),
+              ]);
+              const statuses = results.map((r) => r.status).sort();
+              expect(statuses).toEqual([200, 400]);
+            },
         }),
-        noParams,
-      );
-      await expectStatusCode(wrong, 400);
-      // Even the right verifier no longer works: one attempt per code.
-      const retry = await postToken(tokenRequest(code), noParams);
-      await expectStatusCode(retry, 400);
-    });
+      2 * CASE_TIMEOUT,
+    );
 
-    it("rejects a code presented by another client", async () => {
-      const other = {
-        clientId: "test-token-other",
-        redirectURI: "https://token-test-other.example/redirect",
-      };
-      await OAuthClient.destroy({ where: { clientId: other.clientId } });
-      await OAuthClient.create(other);
-      try {
-        const code = await issueCodeValue();
-        // The other client's own redirect URI passes the route's checks, so
-        // the code's binding to the first client is what rejects it.
-        const res = await postToken(
-          tokenRequest(code, {
-            client_id: other.clientId,
-            redirect_uri: other.redirectURI,
-          }),
-          noParams,
-        );
-        await expectStatusCode(res, 400);
-        expect((await res.json()).error.message).toBe(
-          "client_id mismatch with code.",
-        );
-      } finally {
-        await OAuthClient.destroy({ where: { clientId: other.clientId } });
-      }
-    });
+    it(
+      "rejects a code that is expired, unknown or presented with the wrong details",
+      () =>
+        cases({
+          "rejects an expired code": async () => {
+            const code = await issueCodeValue();
+            const hash = createHash("sha256").update(code).digest("hex");
+            await AuthorizationCode.update(
+              { expires: new Date(Date.now() - 1000) },
+              { where: { codeHash: hash } },
+            );
+            const res = await postToken(tokenRequest(code), noParams);
+            await expectStatusCode(res, 400);
+            expect((await res.json()).error.message).toEqual(
+              "Code has expired.",
+            );
+          },
+          "rejects an unknown code": () => expectUnknownCode("not-a-real-code"),
+          "rejects a JWT passed as a code": () => {
+            const origin = process.env.HOST || "http://localhost:3000";
+            return expectUnknownCode(
+              signOAuthToken(
+                OAuthTokenType.Access,
+                { client_id: testClient.clientId, scope: "read" },
+                {
+                  expiresIn: "5m",
+                  issuer: origin,
+                  audience: origin,
+                  subject: userId,
+                },
+              ),
+            );
+          },
+          "rejects a wrong PKCE verifier, and the code is then spent":
+            async () => {
+              const code = await issueCodeValue();
+              const wrong = await postToken(
+                tokenRequest(code, {
+                  code_verifier: randomBytes(32).toString("base64url"),
+                }),
+                noParams,
+              );
+              await expectStatusCode(wrong, 400);
+              // Even the right verifier no longer works: one attempt per code.
+              const retry = await postToken(tokenRequest(code), noParams);
+              await expectStatusCode(retry, 400);
+            },
+          "rejects a code presented by another client": async () => {
+            const other = {
+              clientId: "test-token-other",
+              redirectURI: "https://token-test-other.example/redirect",
+            };
+            await OAuthClient.destroy({ where: { clientId: other.clientId } });
+            await OAuthClient.create(other);
+            try {
+              const code = await issueCodeValue();
+              // The other client's own redirect URI passes the route's checks, so
+              // the code's binding to the first client is what rejects it.
+              const res = await postToken(
+                tokenRequest(code, {
+                  client_id: other.clientId,
+                  redirect_uri: other.redirectURI,
+                }),
+                noParams,
+              );
+              await expectStatusCode(res, 400);
+              expect((await res.json()).error.message).toBe(
+                "client_id mismatch with code.",
+              );
+            } finally {
+              await OAuthClient.destroy({
+                where: { clientId: other.clientId },
+              });
+            }
+          },
+          "rejects a redirect URI that differs from the registered one":
+            async () => {
+              const code = await issueCodeValue();
+              const res = await postToken(
+                tokenRequest(code, { redirect_uri: "https://evil.example/cb" }),
+                noParams,
+              );
+              await expectStatusCode(res, 400);
+            },
+        }),
+      6 * CASE_TIMEOUT,
+    );
 
-    it("rejects a redirect URI that differs from the registered one", async () => {
-      const code = await issueCodeValue();
-      const res = await postToken(
-        tokenRequest(code, { redirect_uri: "https://evil.example/cb" }),
-        noParams,
-      );
-      await expectStatusCode(res, 400);
-    });
+    it(
+      "issues signed tokens, with an id_token only for the openid scope",
+      () =>
+        cases({
+          "signs the tokens it issues with the OAuth key, each with its own type":
+            async () => {
+              const body = await exchange("openid read");
+              const { kid } = getOAuthSigningKey();
+              const issued = [
+                // RFC 9068 names the access token type.
+                [
+                  body.access_token,
+                  "at+jwt",
+                  { client_id: testClient.clientId },
+                ],
+                [
+                  body.refresh_token,
+                  "oauth-refresh+jwt",
+                  { client_id: testClient.clientId },
+                ],
+                // OpenID Connect clients expect the id_token to keep the plain type.
+                [body.id_token, "JWT", { aud: testClient.clientId }],
+              ] as const;
+              for (const [token, typ, claims] of issued) {
+                const { header } = jwt.decode(token, { complete: true })!;
+                expect(header).toMatchObject({ alg: "RS256", kid, typ });
+                expect(verifyOAuthToken(token, typ)).toMatchObject({
+                  sub: userId,
+                  ...claims,
+                });
+                expect(() =>
+                  jwt.verify(
+                    token,
+                    process.env.VERIFICATION_TOKEN_SECRET ?? "unset",
+                  ),
+                ).toThrow();
+              }
+            },
+          "returns no id_token without the openid scope": async () => {
+            const body = await exchange("read write");
+            expect(body.id_token).toBeUndefined();
+          },
+          "returns an id_token for the openid scope, with the nonce":
+            async () => {
+              const body = await exchange("openid read", "nonce-abc");
+              expect(body.id_token).toBeDefined();
 
-    it("signs the tokens it issues with the OAuth key, each with its own type", async () => {
-      const body = await exchange("openid read");
-      const { kid } = getOAuthSigningKey();
-      const issued = [
-        // RFC 9068 names the access token type.
-        [body.access_token, "at+jwt", { client_id: testClient.clientId }],
-        [
-          body.refresh_token,
-          "oauth-refresh+jwt",
-          { client_id: testClient.clientId },
-        ],
-        // OpenID Connect clients expect the id_token to keep the plain type.
-        [body.id_token, "JWT", { aud: testClient.clientId }],
-      ] as const;
-      for (const [token, typ, claims] of issued) {
-        const { header } = jwt.decode(token, { complete: true })!;
-        expect(header).toMatchObject({ alg: "RS256", kid, typ });
-        expect(verifyOAuthToken(token, typ)).toMatchObject({
-          sub: userId,
-          ...claims,
-        });
-        expect(() =>
-          jwt.verify(token, process.env.VERIFICATION_TOKEN_SECRET ?? "unset"),
-        ).toThrow();
-      }
-    });
+              const header = jwt.decode(body.id_token, {
+                complete: true,
+              })!.header;
+              expect(header.alg).toBe("RS256");
 
-    it("returns no id_token without the openid scope", async () => {
-      const body = await exchange("read write");
-      expect(body.id_token).toBeUndefined();
-    });
-
-    it("returns an id_token for the openid scope, with the nonce", async () => {
-      const body = await exchange("openid read", "nonce-abc");
-      expect(body.id_token).toBeDefined();
-
-      const header = jwt.decode(body.id_token, { complete: true })!.header;
-      expect(header.alg).toBe("RS256");
-
-      const claims = verifyOAuthToken(body.id_token, OAuthTokenType.Id);
-      const origin = process.env.HOST || "http://localhost:3000";
-      expect(claims.iss).toBe(origin);
-      expect(claims.aud).toBe(testClient.clientId);
-      expect(claims.sub).toBe(userId);
-      expect(claims.nonce).toBe("nonce-abc");
-      expect(claims.email).toBe(userEmail);
-      expect(claims.name).toBe("OAuth Token Tester");
-      expect(claims.org_ids).toEqual([]);
-      expect(claims.amr).toEqual(["pwd"]);
-      expect(claims.email_verified).toBeUndefined();
-      // 15 minutes
-      expect(claims.exp! - claims.iat!).toBe(15 * 60);
-    });
-
-    it("omits the nonce claim when none was sent", async () => {
-      const body = await exchange("openid");
-      expect(
-        verifyOAuthToken(body.id_token, OAuthTokenType.Id).nonce,
-      ).toBeUndefined();
-    });
-
-    it("reports a second factor in amr", async () => {
-      await db.models.User.update(
-        { twoFactorEnabled: true, twoFactorSecret: "secret" },
-        { where: { userId } },
-      );
-      try {
-        const body = await exchange("openid");
-        expect(verifyOAuthToken(body.id_token, OAuthTokenType.Id).amr).toEqual([
-          "pwd",
-          "otp",
-        ]);
-      } finally {
-        await db.models.User.update(
-          { twoFactorEnabled: false, twoFactorSecret: null },
-          { where: { userId } },
-        );
-      }
-    });
+              const claims = verifyOAuthToken(body.id_token, OAuthTokenType.Id);
+              const origin = process.env.HOST || "http://localhost:3000";
+              expect(claims.iss).toBe(origin);
+              expect(claims.aud).toBe(testClient.clientId);
+              expect(claims.sub).toBe(userId);
+              expect(claims.nonce).toBe("nonce-abc");
+              expect(claims.email).toBe(userEmail);
+              expect(claims.name).toBe("OAuth Token Tester");
+              expect(claims.org_ids).toEqual([]);
+              expect(claims.amr).toEqual(["pwd"]);
+              expect(claims.email_verified).toBeUndefined();
+              // 15 minutes
+              expect(claims.exp! - claims.iat!).toBe(15 * 60);
+            },
+          "omits the nonce claim when none was sent": async () => {
+            const body = await exchange("openid");
+            expect(
+              verifyOAuthToken(body.id_token, OAuthTokenType.Id).nonce,
+            ).toBeUndefined();
+          },
+          "reports a second factor in amr": async () => {
+            await db.models.User.update(
+              { twoFactorEnabled: true, twoFactorSecret: "secret" },
+              { where: { userId } },
+            );
+            try {
+              const body = await exchange("openid");
+              expect(
+                verifyOAuthToken(body.id_token, OAuthTokenType.Id).amr,
+              ).toEqual(["pwd", "otp"]);
+            } finally {
+              await db.models.User.update(
+                { twoFactorEnabled: false, twoFactorSecret: null },
+                { where: { userId } },
+              );
+            }
+          },
+        }),
+      5 * CASE_TIMEOUT,
+    );
 
     it("returns 500, not a code error, when the signing key is missing", async () => {
       const code = await issueCodeValue();
@@ -431,55 +479,63 @@ describe("OAuth authorization code and token API", () => {
   });
 
   describe("token types", () => {
-    it("rejects an access token or an id_token as a refresh token", async () => {
-      const body = await exchange("openid read");
-      for (const token of [body.access_token, body.id_token]) {
-        const res = await postToken(refreshRequest(token), noParams);
-        await expectStatusCode(res, 400);
-      }
-    });
-
-    it("rejects an unused authorization code as a refresh token", async () => {
-      const code = await issueCodeValue();
-      await expectStatusCode(
-        await postToken(refreshRequest(code), noParams),
-        400,
-      );
-      // The attempt did not spend the code.
-      await expectStatusCode(
-        await postToken(tokenRequest(code), noParams),
-        200,
-      );
-    });
-
-    it("rejects a refresh token as a bearer token, before any client lookup", async () => {
-      const body = await exchange("openid read");
-      // The refresh token has the key, claims and audience of an access
-      // token: only its type keeps it from being one.
-      expect(() =>
-        verifyOAuthToken(body.refresh_token, OAuthTokenType.Access),
-      ).toThrow(jwt.JsonWebTokenError);
-      const findClient = jest.spyOn(OAuthClient, "findByPk");
-      try {
-        await expectStatusCode(
-          await getUserinfo(bearer(body.refresh_token), noParams),
-          401,
-        );
-        expect(findClient).not.toHaveBeenCalled();
-      } finally {
-        findClient.mockRestore();
-      }
-    });
-
-    it("rejects an access token or a refresh token as an authorization code", async () => {
-      const body = await exchange("read");
-      for (const token of [body.access_token, body.refresh_token]) {
-        await expectStatusCode(
-          await postToken(tokenRequest(token), noParams),
-          400,
-        );
-      }
-    });
+    it(
+      "rejects a token or code used in place of another type",
+      () =>
+        cases({
+          "rejects an access token or an id_token as a refresh token":
+            async () => {
+              const body = await exchange("openid read");
+              for (const token of [body.access_token, body.id_token]) {
+                const res = await postToken(refreshRequest(token), noParams);
+                await expectStatusCode(res, 400);
+              }
+            },
+          "rejects an unused authorization code as a refresh token":
+            async () => {
+              const code = await issueCodeValue();
+              await expectStatusCode(
+                await postToken(refreshRequest(code), noParams),
+                400,
+              );
+              // The attempt did not spend the code.
+              await expectStatusCode(
+                await postToken(tokenRequest(code), noParams),
+                200,
+              );
+            },
+          "rejects a refresh token as a bearer token, before any client lookup":
+            async () => {
+              const body = await exchange("openid read");
+              // The refresh token has the key, claims and audience of an access
+              // token: only its type keeps it from being one.
+              expect(() =>
+                verifyOAuthToken(body.refresh_token, OAuthTokenType.Access),
+              ).toThrow(jwt.JsonWebTokenError);
+              const findClient = jest.spyOn(OAuthClient, "findByPk");
+              try {
+                await expectStatusCode(
+                  await getUserinfo(bearer(body.refresh_token), noParams),
+                  401,
+                );
+                expect(findClient).not.toHaveBeenCalled();
+              } finally {
+                findClient.mockRestore();
+              }
+            },
+          "rejects an access token or a refresh token as an authorization code":
+            async () => {
+              const body = await exchange("read");
+              for (const token of [body.access_token, body.refresh_token]) {
+                await expectStatusCode(
+                  await postToken(tokenRequest(token), noParams),
+                  400,
+                );
+              }
+            },
+        }),
+      4 * CASE_TIMEOUT,
+    );
   });
 
   describe("POST /api/v1/token (refresh_token)", () => {
@@ -495,46 +551,65 @@ describe("OAuth authorization code and token API", () => {
   });
 
   describe("/api/v1/oauth/userinfo", () => {
-    it("returns the claims for an access token with the openid scope", async () => {
-      const body = await exchange("openid read");
-      const res = await getUserinfo(bearer(body.access_token), noParams);
-      await expectStatusCode(res, 200);
-      expect(res.headers.get("Cache-Control")).toBe("no-store");
-      expect(await res.json()).toEqual({
-        sub: userId,
-        email: userEmail,
-        name: "OAuth Token Tester",
-        org_ids: [],
-      });
-    });
+    it(
+      "accepts an access token that has the openid scope",
+      () =>
+        cases({
+          "returns the claims for an access token with the openid scope":
+            async () => {
+              const body = await exchange("openid read");
+              const res = await getUserinfo(
+                bearer(body.access_token),
+                noParams,
+              );
+              await expectStatusCode(res, 200);
+              expect(res.headers.get("Cache-Control")).toBe("no-store");
+              expect(await res.json()).toEqual({
+                sub: userId,
+                email: userEmail,
+                name: "OAuth Token Tester",
+                org_ids: [],
+              });
+            },
+          "accepts POST with only the openid scope": async () => {
+            const body = await exchange("openid");
+            const res = await postUserinfo(bearer(body.access_token), noParams);
+            await expectStatusCode(res, 200);
+            expect((await res.json()).sub).toBe(userId);
+          },
+        }),
+      2 * CASE_TIMEOUT,
+    );
 
-    it("accepts POST with only the openid scope", async () => {
-      const body = await exchange("openid");
-      const res = await postUserinfo(bearer(body.access_token), noParams);
-      await expectStatusCode(res, 200);
-      expect((await res.json()).sub).toBe(userId);
-    });
-
-    it("rejects a token without the openid scope", async () => {
-      const body = await exchange("read write");
-      await expectStatusCode(
-        await getUserinfo(bearer(body.access_token), noParams),
-        401,
-      );
-    });
-
-    it("rejects a request without a bearer token, even with a browser session", async () => {
-      // The mocked session stands for a signed-in browser.
-      await expectStatusCode(await getUserinfo(mockRequest(), noParams), 401);
-    });
-
-    it("rejects an id_token used as a bearer token", async () => {
-      const body = await exchange("openid read write");
-      // aud is the client id, not this server.
-      await expectStatusCode(
-        await getUserinfo(bearer(body.id_token), noParams),
-        401,
-      );
-    });
+    it(
+      "rejects a request without a usable access token",
+      () =>
+        cases({
+          "rejects a token without the openid scope": async () => {
+            const body = await exchange("read write");
+            await expectStatusCode(
+              await getUserinfo(bearer(body.access_token), noParams),
+              401,
+            );
+          },
+          "rejects a request without a bearer token, even with a browser session":
+            async () => {
+              // The mocked session stands for a signed-in browser.
+              await expectStatusCode(
+                await getUserinfo(mockRequest(), noParams),
+                401,
+              );
+            },
+          "rejects an id_token used as a bearer token": async () => {
+            const body = await exchange("openid read write");
+            // aud is the client id, not this server.
+            await expectStatusCode(
+              await getUserinfo(bearer(body.id_token), noParams),
+              401,
+            );
+          },
+        }),
+      3 * CASE_TIMEOUT,
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { createRequire } from "node:module";
+import { cases } from "./helpers/cases";
 
 const require = createRequire(import.meta.url);
 const migration = require("../migrations/20260922120000-add-structured-pdf-ocr-artifact.cjs");
@@ -78,7 +79,7 @@ describe("structured PDF OCR migration", () => {
     );
   });
 
-  it.each([
+  const readableJobs = [
     ["inventory_import", "queued", null, "worker"],
     ["inventory_import", "running", null, "worker"],
     ["inventory_import", "failed", null, null],
@@ -86,48 +87,58 @@ describe("structured PDF OCR migration", () => {
     ["concept_note_upload", "failed", null, null],
     ["concept_note_upload", "succeeded", null, null],
     ["concept_note_upload", "succeeded", "direct_markdown", null],
-  ] as const)(
-    "leaves %s %s jobs readable at annotation mode none",
-    (sourceType, status, model, leaseOwner) => {
-      expect(
-        migration.transitionExistingJob({
-          sourceType,
-          status,
-          model,
-          leaseOwner,
-        }),
-      ).toEqual({
-        annotationMode: "none",
-        status,
-        leaseOwner,
-      });
-    },
-  );
+  ] as const;
 
-  it("requeues in-flight CNB PDF jobs onto visual context", () => {
-    expect(
-      migration.transitionExistingJob({
-        sourceType: "concept_note_upload",
-        status: "queued",
-        model: null,
-        leaseOwner: null,
-      }),
-    ).toEqual({
-      annotationMode: "visual_context",
-      status: "queued",
-      leaseOwner: null,
-    });
-    expect(
-      migration.transitionExistingJob({
-        sourceType: "concept_note_upload",
-        status: "running",
-        model: null,
-        leaseOwner: "worker",
-      }),
-    ).toEqual({
-      annotationMode: "visual_context",
-      status: "queued",
-      leaseOwner: null,
-    });
-  });
+  it("transitions existing jobs to their annotation mode", () =>
+    cases([
+      ...readableJobs.map(
+        ([sourceType, status, model, leaseOwner]) =>
+          [
+            `leaves ${sourceType} ${status} jobs (model ${model}) readable at annotation mode none`,
+            () => {
+              expect(
+                migration.transitionExistingJob({
+                  sourceType,
+                  status,
+                  model,
+                  leaseOwner,
+                }),
+              ).toEqual({
+                annotationMode: "none",
+                status,
+                leaseOwner,
+              });
+            },
+          ] as const,
+      ),
+      [
+        "requeues in-flight CNB PDF jobs onto visual context",
+        () => {
+          expect(
+            migration.transitionExistingJob({
+              sourceType: "concept_note_upload",
+              status: "queued",
+              model: null,
+              leaseOwner: null,
+            }),
+          ).toEqual({
+            annotationMode: "visual_context",
+            status: "queued",
+            leaseOwner: null,
+          });
+          expect(
+            migration.transitionExistingJob({
+              sourceType: "concept_note_upload",
+              status: "running",
+              model: null,
+              leaseOwner: "worker",
+            }),
+          ).toEqual({
+            annotationMode: "visual_context",
+            status: "queued",
+            leaseOwner: null,
+          });
+        },
+      ] as const,
+    ]));
 });

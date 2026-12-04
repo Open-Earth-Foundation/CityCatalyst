@@ -10,6 +10,7 @@ import {
   testUserID,
 } from "../helpers";
 import { randomUUID } from "node:crypto";
+import { cases } from "../helpers/cases";
 
 const sendEmailMock = jest.fn(async () => {
   throw new Error("Invalid login: 535 Authentication failed");
@@ -50,45 +51,52 @@ describe("User Invites API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it("should reject an invite request with no cities selected", async () => {
-    const req = mockRequest({
-      projectId: randomUUID(),
-      cityIds: [],
-      invites: [
-        { email: "no-cities-selected@example.com", role: "collaborator" },
-      ],
-    });
-    const res = await createUserInvites(req, {
-      params: Promise.resolve({}),
-    });
+  it(
+    "should validate the request and keep the invite when the email fails",
+    () =>
+      cases({
+        "should reject an invite request with no cities selected": async () => {
+          const req = mockRequest({
+            projectId: randomUUID(),
+            cityIds: [],
+            invites: [
+              { email: "no-cities-selected@example.com", role: "collaborator" },
+            ],
+          });
+          const res = await createUserInvites(req, {
+            params: Promise.resolve({}),
+          });
 
-    await expectStatusCode(res, 400);
-  });
+          await expectStatusCode(res, 400);
+        },
+        "should still create the invite and return its URL when the email fails to send":
+          async () => {
+            jest
+              .spyOn(Auth, "getServerSession")
+              .mockResolvedValueOnce(systemAdminSession);
 
-  it("should still create the invite and return its URL when the email fails to send", async () => {
-    jest
-      .spyOn(Auth, "getServerSession")
-      .mockResolvedValueOnce(systemAdminSession);
+            const req = mockRequest({
+              projectId: city.projectId,
+              cityIds: [city.cityId],
+              invites: [{ email: inviteEmail, role: "collaborator" }],
+            });
+            const res = await createUserInvites(req, {
+              params: Promise.resolve({}),
+            });
 
-    const req = mockRequest({
-      projectId: city.projectId,
-      cityIds: [city.cityId],
-      invites: [{ email: inviteEmail, role: "collaborator" }],
-    });
-    const res = await createUserInvites(req, {
-      params: Promise.resolve({}),
-    });
+            await expectStatusCode(res, 200);
+            const body = await res.json();
+            expect(body.success).toBe(true);
+            expect(body.inviteUrls[inviteEmail]).toContain("/user/invites?");
+            expect(body.emailFailures).toEqual([inviteEmail]);
+            expect(sendEmailMock).toHaveBeenCalled();
 
-    await expectStatusCode(res, 200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.inviteUrls[inviteEmail]).toContain("/user/invites?");
-    expect(body.emailFailures).toEqual([inviteEmail]);
-    expect(sendEmailMock).toHaveBeenCalled();
-
-    const invite = await db.models.CityInvite.findOne({
-      where: { email: inviteEmail, cityId: city.cityId },
-    });
-    expect(invite).not.toBeNull();
-  });
+            const invite = await db.models.CityInvite.findOne({
+              where: { email: inviteEmail, cityId: city.cityId },
+            });
+            expect(invite).not.toBeNull();
+          },
+      }),
+    30_000,
+  );
 });

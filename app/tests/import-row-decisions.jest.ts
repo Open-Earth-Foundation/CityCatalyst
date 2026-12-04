@@ -9,6 +9,7 @@ import {
   NO_ROW_DECISIONS,
   withRowDecision,
 } from "@/components/steps/GHGI/import/import-row-decisions";
+import { cases } from "./helpers/cases";
 
 const keep: ImportRowDecision = {
   reviewDecision: "keep",
@@ -20,22 +21,23 @@ const keep: ImportRowDecision = {
 };
 
 describe("row decisions", () => {
-  it("starts a second file with no decisions", () => {
-    const state = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
-    expect(decisionsForFile(state, "file-a")).toEqual({ "0": keep });
-    expect(decisionsForFile(state, "file-b")).toEqual({});
-  });
-
-  it("drops the first file's decisions when the second file gets one", () => {
-    const first = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
-    const second = withRowDecision(first, "file-b", 1, keep);
-    expect(decisionsForFile(second, "file-b")).toEqual({ "1": keep });
-  });
-
-  it("clears one decision", () => {
-    const state = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
-    expect(
-      decisionsForFile(withRowDecision(state, "file-a", 0, null), "file-a"),
-    ).toEqual({});
-  });
+  it("keeps decisions per file and clears them", () =>
+    cases({
+      "starts a second file with no decisions": () => {
+        const state = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
+        expect(decisionsForFile(state, "file-a")).toEqual({ "0": keep });
+        expect(decisionsForFile(state, "file-b")).toEqual({});
+      },
+      "drops the first file's decisions when the second file gets one": () => {
+        const first = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
+        const second = withRowDecision(first, "file-b", 1, keep);
+        expect(decisionsForFile(second, "file-b")).toEqual({ "1": keep });
+      },
+      "clears one decision": () => {
+        const state = withRowDecision(NO_ROW_DECISIONS, "file-a", 0, keep);
+        expect(
+          decisionsForFile(withRowDecision(state, "file-a", 0, null), "file-a"),
+        ).toEqual({});
+      },
+    }));
 });

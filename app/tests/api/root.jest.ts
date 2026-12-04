@@ -24,4 +24,3 @@ describe("Root API", () => {
     });
   });
 });
-

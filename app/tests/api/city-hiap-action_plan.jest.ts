@@ -18,6 +18,7 @@ import {
   cleanupTestData,
   TestData,
 } from "../helpers/testDataCreationHelper";
+import { cases } from "../helpers/cases";
 import { AppSession, Auth } from "@/lib/auth";
 import {
   Roles,
@@ -75,7 +76,7 @@ describe("City HIAP Prioritization API", () => {
     };
   });
 
-  beforeEach(() => {
+  const installMocks = () => {
     // Mock authentication
     jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockSession);
 
@@ -96,7 +97,9 @@ describe("City HIAP Prioritization API", () => {
         timestamp: new Date().toISOString(),
         actionName: "Mock Action",
       });
-  });
+  };
+
+  beforeEach(installMocks);
 
   afterAll(async () => {
     if (inventoryId) {
@@ -132,183 +135,231 @@ describe("City HIAP Prioritization API", () => {
   });
 
   describe("GET /api/v0/city/[city]/hiap/action-plan", () => {
-    it("returns 400 when required query params are missing", async () => {
-      const req = mockRequest(undefined, {});
-      const res = await getActionPlans(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
+    it(
+      "validates the query and returns the stored action plan",
+      () =>
+        cases(
+          {
+            "returns 400 when required query params are missing": async () => {
+              const req = mockRequest(undefined, {});
+              const res = await getActionPlans(req, {
+                params: Promise.resolve({ city: testData.cityId }),
+              });
 
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/Invalid request/i);
-    });
+              await expectStatusCode(res, 400);
+              const body = await res.json();
+              expect(body?.error?.message).toMatch(/Invalid request/i);
+            },
 
-    it("returns action plan when it exists in database", async () => {
-      // Create ranking and ranked action
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
+            "returns action plan when it exists in database": async () => {
+              // Create ranking and ranked action
+              const ranking = await db.models.HighImpactActionRanking.create({
+                id: randomUUID(),
+                inventoryId,
+                locode: "XX-APT",
+                type: ACTION_TYPES.Mitigation,
+                langs: ["en"],
+                jobId: randomUUID(),
+                status: HighImpactActionRankingStatus.SUCCESS,
+              });
 
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "test-action-123",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Test Action",
-        isSelected: true,
-      });
+              const rankedAction =
+                await db.models.HighImpactActionRanked.create({
+                  id: randomUUID(),
+                  hiaRankingId: ranking.id,
+                  actionId: "test-action-123",
+                  rank: 1,
+                  explanation: { explanations: { en: "Test" } },
+                  lang: "en",
+                  type: "mitigation",
+                  name: "Test Action",
+                  isSelected: true,
+                });
 
-      // Create action plan in database
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
-      });
+              // Create action plan in database
+              const actionPlan = await db.models.ActionPlan.create({
+                id: randomUUID(),
+                actionId: rankedAction.actionId,
+                highImpactActionRankedId: rankedAction.id,
+                cityLocode: "XX-APT",
+                actionName: "Test Action",
+                language: "en",
+                subactions: [{ name: "Test subaction" }],
+                createdBy: testData.userId,
+              });
 
-      // Build URL with query params
-      const url = `http://localhost:3000/api/v0/city/${testData.cityId}/hiap/action-plan?language=en&actionId=${rankedAction.actionId}`;
-      const req = mockRequest(url);
+              // Build URL with query params
+              const url = `http://localhost:3000/api/v0/city/${testData.cityId}/hiap/action-plan?language=en&actionId=${rankedAction.actionId}`;
+              const req = mockRequest(url);
 
-      const res = await getActionPlans(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-        searchParams: {
-          language: "en",
-          actionId: rankedAction.actionId,
-        },
-      });
+              const res = await getActionPlans(req, {
+                params: Promise.resolve({ city: testData.cityId }),
+                searchParams: {
+                  language: "en",
+                  actionId: rankedAction.actionId,
+                },
+              });
 
-      await expectStatusCode(res, 200);
-      const body = await res.json();
-      expect(body.data).toBeTruthy();
-      // fetchOrTranslateActionPlan returns an array
-      expect(Array.isArray(body.data)).toBe(true);
-      if (body.data.length > 0) {
-        expect(body.data[0].actionId).toBe(rankedAction.actionId);
-      }
+              await expectStatusCode(res, 200);
+              const body = await res.json();
+              expect(body.data).toBeTruthy();
+              // fetchOrTranslateActionPlan returns an array
+              expect(Array.isArray(body.data)).toBe(true);
+              if (body.data.length > 0) {
+                expect(body.data[0].actionId).toBe(rankedAction.actionId);
+              }
 
-      // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+              // Cleanup
+              await db.models.ActionPlan.destroy({
+                where: { id: actionPlan.id },
+              });
+              await db.models.HighImpactActionRanked.destroy({
+                where: { id: rankedAction.id },
+              });
+              await db.models.HighImpactActionRanking.destroy({
+                where: { id: ranking.id },
+              });
+            },
+          },
+          { reset: installMocks },
+        ),
+      60000,
+    );
   });
 
   describe("POST /api/v0/city/[city]/hiap/action-plan", () => {
-    it("requires authentication for direct action-plan saves", async () => {
-      jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce(null);
+    it(
+      "rejects unauthenticated, mismatched and invalid saves",
+      () =>
+        cases(
+          {
+            "requires authentication for direct action-plan saves":
+              async () => {
+                jest
+                  .spyOn(Auth, "getServerSession")
+                  .mockResolvedValueOnce(null);
 
-      const req = mockRequest({
-        actionId: "test-action",
-        inventoryId,
-        hiActionRankingId: randomUUID(),
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        planData: {},
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
+                const req = mockRequest({
+                  actionId: "test-action",
+                  inventoryId,
+                  hiActionRankingId: randomUUID(),
+                  cityLocode: "XX-APT",
+                  actionName: "Test Action",
+                  language: "en",
+                  planData: {},
+                });
+                const res = await createActionPlan(req, {
+                  params: Promise.resolve({ city: testData.cityId }),
+                });
 
-      await expectStatusCode(res, 401);
-    });
+                await expectStatusCode(res, 401);
+              },
 
-    it("rejects an inventory that belongs to another city", async () => {
-      const req = mockRequest({
-        actionId: "test-action",
-        inventoryId,
-        hiActionRankingId: randomUUID(),
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        planData: {},
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: randomUUID() }),
-      });
+            "rejects an inventory that belongs to another city": async () => {
+              const req = mockRequest({
+                actionId: "test-action",
+                inventoryId,
+                hiActionRankingId: randomUUID(),
+                cityLocode: "XX-APT",
+                actionName: "Test Action",
+                language: "en",
+                planData: {},
+              });
+              const res = await createActionPlan(req, {
+                params: Promise.resolve({ city: randomUUID() }),
+              });
 
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/inventory.*city/i);
-    });
+              await expectStatusCode(res, 400);
+              const body = await res.json();
+              expect(body?.error?.message).toMatch(/inventory.*city/i);
+            },
 
-    it("rejects an action that does not match the ranked action", async () => {
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "stored-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Stored Action",
-        isSelected: true,
-      });
+            "rejects an action that does not match the ranked action":
+              async () => {
+                const ranking = await db.models.HighImpactActionRanking.create({
+                  id: randomUUID(),
+                  inventoryId,
+                  locode: "XX-APT",
+                  type: ACTION_TYPES.Mitigation,
+                  langs: ["en"],
+                  status: HighImpactActionRankingStatus.SUCCESS,
+                });
+                const rankedAction =
+                  await db.models.HighImpactActionRanked.create({
+                    id: randomUUID(),
+                    hiaRankingId: ranking.id,
+                    actionId: "stored-action",
+                    rank: 1,
+                    explanation: { explanations: { en: "Test" } },
+                    lang: "en",
+                    type: "mitigation",
+                    name: "Stored Action",
+                    isSelected: true,
+                  });
 
-      const req = mockRequest({
-        actionId: "different-action",
-        inventoryId,
-        hiActionRankingId: rankedAction.id,
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        planData: {},
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
+                const req = mockRequest({
+                  actionId: "different-action",
+                  inventoryId,
+                  hiActionRankingId: rankedAction.id,
+                  cityLocode: "XX-APT",
+                  actionName: "Test Action",
+                  language: "en",
+                  planData: {},
+                });
+                const res = await createActionPlan(req, {
+                  params: Promise.resolve({ city: testData.cityId }),
+                });
 
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/does not match/i);
+                await expectStatusCode(res, 400);
+                const body = await res.json();
+                expect(body?.error?.message).toMatch(/does not match/i);
 
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+                await db.models.HighImpactActionRanked.destroy({
+                  where: { id: rankedAction.id },
+                });
+                await db.models.HighImpactActionRanking.destroy({
+                  where: { id: ranking.id },
+                });
+              },
 
-    it("returns 400 when required fields are missing", async () => {
-      const req = mockRequest({
-        actionId: "test-action",
-        // missing other required fields
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
+            "returns 400 when required fields are missing": async () => {
+              const req = mockRequest({
+                actionId: "test-action",
+                // missing other required fields
+              });
+              const res = await createActionPlan(req, {
+                params: Promise.resolve({ city: testData.cityId }),
+              });
 
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error).toBeTruthy();
-    });
+              await expectStatusCode(res, 400);
+              const body = await res.json();
+              expect(body?.error).toBeTruthy();
+            },
+
+            "validates UUID format for inventoryId and hiActionRankingId":
+              async () => {
+                const req = mockRequest({
+                  actionId: "test-action",
+                  inventoryId: "not-a-uuid",
+                  hiActionRankingId: "also-not-a-uuid",
+                  cityLocode: "XX-APT",
+                  actionName: "Test Action",
+                  language: "en",
+                  planData: {},
+                });
+                const res = await createActionPlan(req, {
+                  params: Promise.resolve({ city: testData.cityId }),
+                });
+
+                await expectStatusCode(res, 400);
+                const body = await res.json();
+                expect(body?.error).toBeTruthy();
+              },
+          },
+          { reset: installMocks },
+        ),
+      90000,
+    );
 
     it("creates action plan when valid data provided", async () => {
       // Create ranking and ranked action first
@@ -378,355 +429,418 @@ describe("City HIAP Prioritization API", () => {
         where: { id: ranking.id },
       });
     });
-
-    it("validates UUID format for inventoryId and hiActionRankingId", async () => {
-      const req = mockRequest({
-        actionId: "test-action",
-        inventoryId: "not-a-uuid",
-        hiActionRankingId: "also-not-a-uuid",
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        planData: {},
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
-
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error).toBeTruthy();
-    });
   });
 
   describe("GET /api/v0/city/[city]/hiap/action-plan/[id]", () => {
-    it("returns 404 when action plan does not exist", async () => {
-      const nonExistentId = randomUUID();
-      const req = mockRequest();
-      const res = await getActionPlanById(req, {
-        params: Promise.resolve({ city: testData.cityId, id: nonExistentId }),
-      });
+    it(
+      "returns the action plan, or 404 when it does not exist",
+      () =>
+        cases(
+          {
+            "returns 404 when action plan does not exist": async () => {
+              const nonExistentId = randomUUID();
+              const req = mockRequest();
+              const res = await getActionPlanById(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: nonExistentId,
+                }),
+              });
 
-      await expectStatusCode(res, 404);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/not found/i);
-    });
+              await expectStatusCode(res, 404);
+              const body = await res.json();
+              expect(body?.error?.message).toMatch(/not found/i);
+            },
 
-    it("returns action plan when it exists", async () => {
-      // Create ranking, ranked action, and action plan
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
+            "returns action plan when it exists": async () => {
+              // Create ranking, ranked action, and action plan
+              const ranking = await db.models.HighImpactActionRanking.create({
+                id: randomUUID(),
+                inventoryId,
+                locode: "XX-APT",
+                type: ACTION_TYPES.Mitigation,
+                langs: ["en"],
+                jobId: randomUUID(),
+                status: HighImpactActionRankingStatus.SUCCESS,
+              });
 
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "get-by-id-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Get By ID Action",
-        isSelected: true,
-      });
+              const rankedAction =
+                await db.models.HighImpactActionRanked.create({
+                  id: randomUUID(),
+                  hiaRankingId: ranking.id,
+                  actionId: "get-by-id-action",
+                  rank: 1,
+                  explanation: { explanations: { en: "Test" } },
+                  lang: "en",
+                  type: "mitigation",
+                  name: "Get By ID Action",
+                  isSelected: true,
+                });
 
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        actionName: "Get By ID Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
-      });
+              const actionPlan = await db.models.ActionPlan.create({
+                id: randomUUID(),
+                actionId: rankedAction.actionId,
+                highImpactActionRankedId: rankedAction.id,
+                cityLocode: "XX-APT",
+                actionName: "Get By ID Action",
+                language: "en",
+                subactions: [{ name: "Test subaction" }],
+                createdBy: testData.userId,
+              });
 
-      const req = mockRequest();
-      const res = await getActionPlanById(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
-      });
+              const req = mockRequest();
+              const res = await getActionPlanById(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: actionPlan.id,
+                }),
+              });
 
-      await expectStatusCode(res, 200);
-      const body = await res.json();
-      expect(body.data).toBeTruthy();
-      expect(body.data.id).toBe(actionPlan.id);
+              await expectStatusCode(res, 200);
+              const body = await res.json();
+              expect(body.data).toBeTruthy();
+              expect(body.data.id).toBe(actionPlan.id);
 
-      // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+              // Cleanup
+              await db.models.ActionPlan.destroy({
+                where: { id: actionPlan.id },
+              });
+              await db.models.HighImpactActionRanked.destroy({
+                where: { id: rankedAction.id },
+              });
+              await db.models.HighImpactActionRanking.destroy({
+                where: { id: ranking.id },
+              });
+            },
+          },
+          { reset: installMocks },
+        ),
+      60000,
+    );
   });
 
   describe("PATCH /api/v0/city/[city]/hiap/action-plan/[id]", () => {
-    it("requires authentication", async () => {
-      jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce(null);
+    it(
+      "updates an action plan only for a signed-in user and the plan's own city",
+      () =>
+        cases(
+          {
+            "requires authentication": async () => {
+              jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce(null);
 
-      const req = mockRequest({ planData: {} });
-      const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
-      });
+              const req = mockRequest({ planData: {} });
+              const res = await updateActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: randomUUID(),
+                }),
+              });
 
-      await expectStatusCode(res, 401);
-    });
+              await expectStatusCode(res, 401);
+            },
 
-    it("updates action plan successfully", async () => {
-      // Create ranking, ranked action, and action plan
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
+            "updates action plan successfully": async () => {
+              // Create ranking, ranked action, and action plan
+              const ranking = await db.models.HighImpactActionRanking.create({
+                id: randomUUID(),
+                inventoryId,
+                locode: "XX-APT",
+                type: ACTION_TYPES.Mitigation,
+                langs: ["en"],
+                jobId: randomUUID(),
+                status: HighImpactActionRankingStatus.SUCCESS,
+              });
 
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "patch-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Patch Action",
-        isSelected: true,
-      });
+              const rankedAction =
+                await db.models.HighImpactActionRanked.create({
+                  id: randomUUID(),
+                  hiaRankingId: ranking.id,
+                  actionId: "patch-action",
+                  rank: 1,
+                  explanation: { explanations: { en: "Test" } },
+                  lang: "en",
+                  type: "mitigation",
+                  name: "Patch Action",
+                  isSelected: true,
+                });
 
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        cityId: testData.cityId,
-        inventoryId,
-        actionName: "Patch Action",
-        language: "en",
-        subactions: [{ name: "Original subaction" }],
-        createdBy: testData.userId,
-      });
+              const actionPlan = await db.models.ActionPlan.create({
+                id: randomUUID(),
+                actionId: rankedAction.actionId,
+                highImpactActionRankedId: rankedAction.id,
+                cityLocode: "XX-APT",
+                cityId: testData.cityId,
+                inventoryId,
+                actionName: "Patch Action",
+                language: "en",
+                subactions: [{ name: "Original subaction" }],
+                createdBy: testData.userId,
+              });
 
-      const updateData = {
-        planData: { metadata: { title: "Updated Plan" } },
-        actionName: "Updated Action Name",
-      };
+              const updateData = {
+                planData: { metadata: { title: "Updated Plan" } },
+                actionName: "Updated Action Name",
+              };
 
-      const req = mockRequest(updateData);
-      const wrongCityRes = await updateActionPlan(req, {
-        params: Promise.resolve({ city: randomUUID(), id: actionPlan.id }),
-      });
-      await expectStatusCode(wrongCityRes, 400);
+              const req = mockRequest(updateData);
+              const wrongCityRes = await updateActionPlan(req, {
+                params: Promise.resolve({
+                  city: randomUUID(),
+                  id: actionPlan.id,
+                }),
+              });
+              await expectStatusCode(wrongCityRes, 400);
 
-      const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
-      });
+              const res = await updateActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: actionPlan.id,
+                }),
+              });
 
-      await expectStatusCode(res, 200);
-      const body = await res.json();
-      expect(body.data).toBeTruthy();
-      expect(body.data.actionName).toBe("Updated Action Name");
+              await expectStatusCode(res, 200);
+              const body = await res.json();
+              expect(body.data).toBeTruthy();
+              expect(body.data.actionName).toBe("Updated Action Name");
 
-      // Verify in database
-      const updated = await db.models.ActionPlan.findByPk(actionPlan.id);
-      expect(updated?.actionName).toBe("Updated Action Name");
+              // Verify in database
+              const updated = await db.models.ActionPlan.findByPk(
+                actionPlan.id,
+              );
+              expect(updated?.actionName).toBe("Updated Action Name");
 
-      // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+              // Cleanup
+              await db.models.ActionPlan.destroy({
+                where: { id: actionPlan.id },
+              });
+              await db.models.HighImpactActionRanked.destroy({
+                where: { id: rankedAction.id },
+              });
+              await db.models.HighImpactActionRanking.destroy({
+                where: { id: ranking.id },
+              });
+            },
 
-    it("returns 404 when action plan does not exist", async () => {
-      const req = mockRequest({ planData: {} });
-      const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
-      });
+            "returns 404 when action plan does not exist": async () => {
+              const req = mockRequest({ planData: {} });
+              const res = await updateActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: randomUUID(),
+                }),
+              });
 
-      // Service returns 200 with null data when not found
-      await expectStatusCodes(res, [200, 404]);
-    });
+              // Service returns 200 with null data when not found
+              await expectStatusCodes(res, [200, 404]);
+            },
+          },
+          { reset: installMocks },
+        ),
+      60000,
+    );
   });
 
   describe("DELETE /api/v0/city/[city]/hiap/action-plan/[id]", () => {
-    it("requires authentication", async () => {
-      jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce(null);
+    it(
+      "deletes an action plan only for a signed-in user and the plan's own city",
+      () =>
+        cases(
+          {
+            "requires authentication": async () => {
+              jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce(null);
 
-      const req = mockRequest();
-      const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
-      });
+              const req = mockRequest();
+              const res = await deleteActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: randomUUID(),
+                }),
+              });
 
-      await expectStatusCode(res, 401);
-    });
+              await expectStatusCode(res, 401);
+            },
 
-    it("deletes action plan successfully", async () => {
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
+            "deletes action plan successfully": async () => {
+              const ranking = await db.models.HighImpactActionRanking.create({
+                id: randomUUID(),
+                inventoryId,
+                locode: "XX-APT",
+                type: ACTION_TYPES.Mitigation,
+                langs: ["en"],
+                jobId: randomUUID(),
+                status: HighImpactActionRankingStatus.SUCCESS,
+              });
 
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "delete-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Delete Action",
-        isSelected: true,
-      });
+              const rankedAction =
+                await db.models.HighImpactActionRanked.create({
+                  id: randomUUID(),
+                  hiaRankingId: ranking.id,
+                  actionId: "delete-action",
+                  rank: 1,
+                  explanation: { explanations: { en: "Test" } },
+                  lang: "en",
+                  type: "mitigation",
+                  name: "Delete Action",
+                  isSelected: true,
+                });
 
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        cityId: testData.cityId,
-        inventoryId,
-        actionName: "Delete Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
-      });
+              const actionPlan = await db.models.ActionPlan.create({
+                id: randomUUID(),
+                actionId: rankedAction.actionId,
+                highImpactActionRankedId: rankedAction.id,
+                cityLocode: "XX-APT",
+                cityId: testData.cityId,
+                inventoryId,
+                actionName: "Delete Action",
+                language: "en",
+                subactions: [{ name: "Test subaction" }],
+                createdBy: testData.userId,
+              });
 
-      const req = mockRequest();
-      const wrongCityRes = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: randomUUID(), id: actionPlan.id }),
-      });
-      await expectStatusCode(wrongCityRes, 400);
+              const req = mockRequest();
+              const wrongCityRes = await deleteActionPlan(req, {
+                params: Promise.resolve({
+                  city: randomUUID(),
+                  id: actionPlan.id,
+                }),
+              });
+              await expectStatusCode(wrongCityRes, 400);
 
-      const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
-      });
+              const res = await deleteActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: actionPlan.id,
+                }),
+              });
 
-      await expectStatusCode(res, 200);
-      const body = await res.json();
-      expect(body.success).toBe(true);
+              await expectStatusCode(res, 200);
+              const body = await res.json();
+              expect(body.success).toBe(true);
 
-      const deleted = await db.models.ActionPlan.findByPk(actionPlan.id);
-      expect(deleted).toBeNull();
+              const deleted = await db.models.ActionPlan.findByPk(
+                actionPlan.id,
+              );
+              expect(deleted).toBeNull();
 
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+              await db.models.HighImpactActionRanked.destroy({
+                where: { id: rankedAction.id },
+              });
+              await db.models.HighImpactActionRanking.destroy({
+                where: { id: ranking.id },
+              });
+            },
 
-    it("returns 404 when action plan does not exist", async () => {
-      const req = mockRequest();
-      const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
-      });
+            "returns 404 when action plan does not exist": async () => {
+              const req = mockRequest();
+              const res = await deleteActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                  id: randomUUID(),
+                }),
+              });
 
-      // Service may return 200 or 404 depending on implementation
-      await expectStatusCodes(res, [200, 404]);
-    });
+              // Service may return 200 or 404 depending on implementation
+              await expectStatusCodes(res, [200, 404]);
+            },
+          },
+          { reset: installMocks },
+        ),
+      60000,
+    );
   });
 
   describe("POST /api/v0/city/[city]/hiap/action-plan/generate/[rankingId]", () => {
-    it("generates action plan for a specific action", async () => {
-      // Create ranking and ranked action
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
+    it(
+      "starts generation for a ranked action and rejects incomplete requests",
+      () =>
+        cases(
+          {
+            "generates action plan for a specific action": async () => {
+              // Create ranking and ranked action
+              const ranking = await db.models.HighImpactActionRanking.create({
+                id: randomUUID(),
+                inventoryId,
+                locode: "XX-APT",
+                type: ACTION_TYPES.Mitigation,
+                langs: ["en"],
+                jobId: randomUUID(),
+                status: HighImpactActionRankingStatus.SUCCESS,
+              });
 
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "generate-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Generate Action",
-        isSelected: true,
-      });
+              const rankedAction =
+                await db.models.HighImpactActionRanked.create({
+                  id: randomUUID(),
+                  hiaRankingId: ranking.id,
+                  actionId: "generate-action",
+                  rank: 1,
+                  explanation: { explanations: { en: "Test" } },
+                  lang: "en",
+                  type: "mitigation",
+                  name: "Generate Action",
+                  isSelected: true,
+                });
 
-      const requestBody = {
-        action: {
-          id: rankedAction.id,
-          actionId: rankedAction.actionId,
-          name: "Generate Action",
-          hiaRankingId: ranking.id,
-        },
-        inventoryId,
-        cityLocode: "XX-APT",
-        lng: "en",
-      };
+              const requestBody = {
+                action: {
+                  id: rankedAction.id,
+                  actionId: rankedAction.actionId,
+                  name: "Generate Action",
+                  hiaRankingId: ranking.id,
+                },
+                inventoryId,
+                cityLocode: "XX-APT",
+                lng: "en",
+              };
 
-      const req = mockRequest(requestBody);
-      const res = await generateActionPlan(req, {
-        params: Promise.resolve({
-          city: testData.cityId,
-        }),
-      });
+              const req = mockRequest(requestBody);
+              const res = await generateActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                }),
+              });
 
-      // Generation is accepted immediately; HIAP work continues in the background.
-      await expectStatusCode(res, 202);
-      const body = await res.json();
-      expect(body.data).toEqual({
-        accepted: true,
-        message:
-          "Action plan generation started; you will receive an email when it is ready.",
-      });
+              // Generation is accepted immediately; HIAP work continues in the background.
+              await expectStatusCode(res, 202);
+              const body = await res.json();
+              expect(body.data).toEqual({
+                accepted: true,
+                message:
+                  "Action plan generation started; you will receive an email when it is ready.",
+              });
 
-      expect(
-        HiapApiService.hiapApiWrapper.startActionPlanJob,
-      ).toHaveBeenCalled();
+              expect(
+                HiapApiService.hiapApiWrapper.startActionPlanJob,
+              ).toHaveBeenCalled();
 
-      // Cleanup action plans created by the service
-      await db.models.ActionPlan.destroy({
-        where: { actionId: rankedAction.actionId },
-      });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+              // Cleanup action plans created by the service
+              await db.models.ActionPlan.destroy({
+                where: { actionId: rankedAction.actionId },
+              });
+              await db.models.HighImpactActionRanked.destroy({
+                where: { id: rankedAction.id },
+              });
+              await db.models.HighImpactActionRanking.destroy({
+                where: { id: ranking.id },
+              });
+            },
 
-    it("returns 400 when required fields are missing", async () => {
-      const req = mockRequest({
-        action: {},
-        // missing inventoryId and cityLocode
-      });
-      const res = await generateActionPlan(req, {
-        params: Promise.resolve({
-          city: testData.cityId,
-        }),
-      });
+            "returns 400 when required fields are missing": async () => {
+              const req = mockRequest({
+                action: {},
+                // missing inventoryId and cityLocode
+              });
+              const res = await generateActionPlan(req, {
+                params: Promise.resolve({
+                  city: testData.cityId,
+                }),
+              });
 
-      await expectStatusCode(res, 400);
-    });
+              await expectStatusCode(res, 400);
+            },
+          },
+          { reset: installMocks },
+        ),
+      60000,
+    );
   });
 });

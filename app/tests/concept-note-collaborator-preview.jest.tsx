@@ -14,6 +14,7 @@ import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { createRoot, type Root } from "react-dom/client";
 import type { EditChange, EditProposal } from "@/util/concept-note-edit-types";
 import type { ConceptNotePreview } from "@/util/types";
+import { cases } from "./helpers/cases";
 
 const usePreview = jest.fn<() => unknown>();
 
@@ -148,55 +149,71 @@ beforeAll(async () => {
 });
 
 describe("ConceptNoteCollaboratorPreview", () => {
-  beforeEach(() => {
+  function mount() {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-  });
-  afterEach(() => {
+  }
+  function unmount() {
     act(() => root.unmount());
     container.remove();
-  });
+  }
+  beforeEach(mount);
+  afterEach(unmount);
 
-  it("shows saved answers and which proposed changes were applied, read-only", () => {
-    usePreview.mockReturnValue({ data: preview, isLoading: false });
-    render();
+  it("shows the read-only preview or the way back", () =>
+    cases(
+      {
+        "shows saved answers and which proposed changes were applied, read-only":
+          () => {
+            usePreview.mockReturnValue({ data: preview, isLoading: false });
+            render();
 
-    expect(container.textContent).toContain("preview-read-only");
-    expect(
-      container.querySelector(
-        "[data-testid='concept-note-preview-saved-answers']",
-      )?.textContent,
-    ).toContain("USD 2 million");
-    const states = [
-      ...container.querySelectorAll(
-        "[data-testid='concept-note-preview-change-state']",
-      ),
-    ].map((badge) => badge.textContent);
-    expect(states).toEqual([
-      "preview-change-applied",
-      "preview-change-not-applied",
-      "preview-change-pending",
-    ]);
-    expect(container.textContent).toContain("A trust leads.");
-    // No save, accept or reject control; marker info tooltips are the only buttons.
-    expect(
-      container.querySelectorAll(
-        "button:not([data-testid='concept-note-missing-information']), textarea, input",
-      ),
-    ).toHaveLength(0);
-  });
+            expect(container.textContent).toContain("preview-read-only");
+            expect(
+              container.querySelector(
+                "[data-testid='concept-note-preview-saved-answers']",
+              )?.textContent,
+            ).toContain("USD 2 million");
+            const states = [
+              ...container.querySelectorAll(
+                "[data-testid='concept-note-preview-change-state']",
+              ),
+            ].map((badge) => badge.textContent);
+            expect(states).toEqual([
+              "preview-change-applied",
+              "preview-change-not-applied",
+              "preview-change-pending",
+            ]);
+            expect(container.textContent).toContain("A trust leads.");
+            // No save, accept or reject control; marker info tooltips are the only buttons.
+            expect(
+              container.querySelectorAll(
+                "button:not([data-testid='concept-note-missing-information']), textarea, input",
+              ),
+            ).toHaveLength(0);
+          },
+        "offers only the way back when the note is not visible to this user":
+          () => {
+            usePreview.mockReturnValue({
+              data: undefined,
+              error: { status: 404 },
+              isLoading: false,
+              refetch: jest.fn(),
+            });
+            render();
 
-  it("offers only the way back when the note is not visible to this user", () => {
-    usePreview.mockReturnValue({
-      data: undefined,
-      error: { status: 404 },
-      isLoading: false,
-      refetch: jest.fn(),
-    });
-    render();
-
-    expect(container.textContent).toContain("workspace-load-error-title");
-    expect(container.textContent).toContain("all-concept-notes");
-  });
+            expect(container.textContent).toContain(
+              "workspace-load-error-title",
+            );
+            expect(container.textContent).toContain("all-concept-notes");
+          },
+      },
+      {
+        reset: () => {
+          unmount();
+          mount();
+        },
+      },
+    ));
 });

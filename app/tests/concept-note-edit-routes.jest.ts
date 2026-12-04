@@ -3,6 +3,7 @@ import createHttpError from "http-errors";
 import { NextRequest } from "next/server";
 import type { AppSession } from "@/lib/auth";
 import { Roles } from "@/util/types";
+import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const cityId = "22222222-2222-4222-8222-222222222222";
@@ -239,7 +240,7 @@ function request(
   );
 }
 
-beforeEach(() => {
+function resetMocks() {
   jest.clearAllMocks();
   getSession.mockResolvedValue(session);
   canAccessCity.mockResolvedValue();
@@ -247,216 +248,286 @@ beforeEach(() => {
   upstream.mockImplementation(async () =>
     Response.json({ run_id: runId, city_id: cityId }),
   );
+}
+const reset = { reset: resetMocks };
+const routeNamed = (name: string) =>
+  routes.find((route) => route.name === name)!;
+
+beforeEach(resetMocks);
+
+describe("route boundary", () => {
+  test("every route returns 401 before any upstream call for an unauthenticated request", () =>
+    cases(
+      routes.map((route) => [
+        `${route.name} route boundary returns 401 before any upstream call for an unauthenticated request`,
+        async () => {
+          getSession.mockResolvedValue(null);
+          expect((await request(route)).status).toBe(401);
+          expect(upstream).not.toHaveBeenCalled();
+          expect(issueToken).not.toHaveBeenCalled();
+        },
+      ]),
+      reset,
+    ));
+  test("every route returns 400 for an invalid run UUID before any upstream call", () =>
+    cases(
+      routes.map((route) => [
+        `${route.name} route boundary returns 400 for an invalid run UUID before any upstream call`,
+        async () => {
+          expect(
+            (await request(route, { params: { runId: "not-a-uuid" } })).status,
+          ).toBe(400);
+          expect(upstream).not.toHaveBeenCalled();
+        },
+      ]),
+      reset,
+    ));
+  test("every route returns 403 without forwarding the requested operation when city access is denied", () =>
+    cases(
+      routes.map((route) => [
+        `${route.name} route boundary returns 403 without forwarding the requested operation when city access is denied`,
+        async () => {
+          canAccessCity.mockRejectedValueOnce(
+            new createHttpError.Forbidden("City access denied"),
+          );
+          expect((await request(route)).status).toBe(403);
+          expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
+            includeResource: false,
+          });
+          // Run-scoped edit/confirm routes may look up the owning city first.
+          expect(
+            upstream.mock.calls.every(
+              ([args]) =>
+                args.path === `/v1/concept-notes/${runId}` && !args.method,
+            ),
+          ).toBe(true);
+          if (route.name === "start-chat")
+            expect(upstream).not.toHaveBeenCalled();
+        },
+      ]),
+      reset,
+    ));
+  test("every route forwards validated input using the authenticated user and request ID", () =>
+    cases(
+      routes.map((route) => [
+        `${route.name} route boundary forwards validated input using the authenticated user and request ID`,
+        async () => {
+          const response = await request(route, {
+            query: `city_id=${cityId}&user_id=attacker`,
+          });
+          expect(response.status).toBe(200);
+          expect(upstream).toHaveBeenLastCalledWith({
+            path: `/v1/concept-notes/${runId}${route.suffix}`,
+            method: route.method,
+            body: route.body,
+            searchParams: { user_id: session.user.id },
+            headers: {
+              Authorization: "Bearer test-user-token",
+              "X-Request-ID": "review-test",
+            },
+          });
+          expect(issueToken).toHaveBeenLastCalledWith({
+            userId: session.user.id,
+          });
+          expect(canAccessCity.mock.invocationCallOrder[0]).toBeLessThan(
+            upstream.mock.invocationCallOrder.at(-1)!,
+          );
+        },
+      ]),
+      reset,
+    ));
 });
 
-describe.each(routes)("$name route boundary", (route) => {
-  test("returns 401 before any upstream call for an unauthenticated request", async () => {
-    getSession.mockResolvedValue(null);
-    expect((await request(route)).status).toBe(401);
-    expect(upstream).not.toHaveBeenCalled();
-    expect(issueToken).not.toHaveBeenCalled();
-  });
-  test("returns 400 for an invalid run UUID before any upstream call", async () => {
-    expect(
-      (await request(route, { params: { runId: "not-a-uuid" } })).status,
-    ).toBe(400);
-    expect(upstream).not.toHaveBeenCalled();
-  });
-  test("returns 403 without forwarding the requested operation when city access is denied", async () => {
-    canAccessCity.mockRejectedValueOnce(
-      new createHttpError.Forbidden("City access denied"),
-    );
-    expect((await request(route)).status).toBe(403);
-    expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
-      includeResource: false,
-    });
-    // Run-scoped edit/confirm routes may look up the owning city first.
-    expect(
-      upstream.mock.calls.every(
-        ([args]) => args.path === `/v1/concept-notes/${runId}` && !args.method,
-      ),
-    ).toBe(true);
-    if (route.name === "start-chat") expect(upstream).not.toHaveBeenCalled();
-  });
-  test("forwards validated input using the authenticated user and request ID", async () => {
-    const response = await request(route, {
-      query: `city_id=${cityId}&user_id=attacker`,
-    });
-    expect(response.status).toBe(200);
-    expect(upstream).toHaveBeenLastCalledWith({
-      path: `/v1/concept-notes/${runId}${route.suffix}`,
-      method: route.method,
-      body: route.body,
-      searchParams: { user_id: session.user.id },
-      headers: {
-        Authorization: "Bearer test-user-token",
-        "X-Request-ID": "review-test",
-      },
-    });
-    expect(issueToken).toHaveBeenLastCalledWith({ userId: session.user.id });
-    expect(canAccessCity.mock.invocationCallOrder[0]).toBeLessThan(
-      upstream.mock.invocationCallOrder.at(-1)!,
-    );
-  });
-});
-
-test.each(
-  routes.filter((route) =>
-    ["read", "apply", "reject", "refine", "confirm", "gap-answers"].includes(
-      route.name,
-    ),
-  ),
-)("$name rejects an invalid target UUID", async (route) => {
-  expect(
-    (
-      await request(route, {
-        params: { proposalId: "bad", chapterId: "bad", gapId: "bad" },
-      })
-    ).status,
-  ).toBe(400);
-  expect(upstream).not.toHaveBeenCalled();
-});
-
-test.each([
-  ["apply", {}],
-  ["apply", { ...applyBody, idempotency_key: "bad" }],
-
-  ["apply", { ...applyBody, expected_revisions: { [targetId]: 0 } }],
-  ["apply", { ...applyBody, selected_change_ids: [] }],
-  ["apply", { ...applyBody, selected_change_ids: [key, key] }],
-  ["apply", { ...applyBody, selected_change_ids: ["bad"] }],
-  ["apply", { ...applyBody, user_id: "attacker" }],
-  ["propose", { ...proposalBody, instruction: " " }],
-  ["refine", { ...proposalBody, instruction: " " }],
-  ["refine", { ...proposalBody, scope: { kind: "all" } }],
-  ["refine", { ...proposalBody, refines_proposal_id: "bad" }],
-  ["refine", { ...proposalBody, user_id: "attacker" }],
-  ["confirm", { ...confirmBody, expected_revision: 0 }],
-  ["confirm", { ...confirmBody, expected_revision: 1.5 }],
-  ["confirm", { ...confirmBody, idempotency_key: "bad" }],
-  ["gap-answers", { answers: "x" }],
-  ["gap-answers", { ...gapAnswersBody, gap_version: 0 }],
-  ["gap-answers", { ...gapAnswersBody, user_id: "attacker" }],
-] as const)("%s rejects invalid body %j", async (name, body) => {
-  expect(
-    (
-      await request(
-        routes.find((route) => route.name === name)!,
-        { body },
+test("target-scoped routes reject an invalid target UUID", () =>
+  cases(
+    routes
+      .filter((route) =>
+        [
+          "read",
+          "apply",
+          "reject",
+          "refine",
+          "confirm",
+          "gap-answers",
+        ].includes(route.name),
       )
-    ).status,
-  ).toBe(400);
-  expect(upstream).not.toHaveBeenCalled();
-});
+      .map((route) => [
+        `${route.name} rejects an invalid target UUID`,
+        async () => {
+          expect(
+            (
+              await request(route, {
+                params: { proposalId: "bad", chapterId: "bad", gapId: "bad" },
+              })
+            ).status,
+          ).toBe(400);
+          expect(upstream).not.toHaveBeenCalled();
+        },
+      ]),
+    reset,
+  ));
 
-test.each(routes.filter((route) => route.body))(
-  "$name rejects malformed JSON",
-  async (route) => {
-    expect((await request(route, { rawBody: "{" })).status).toBe(400);
-    expect(upstream).not.toHaveBeenCalled();
-  },
-);
+test("body routes reject invalid bodies", () =>
+  cases(
+    (
+      [
+        ["apply", {}],
+        ["apply", { ...applyBody, idempotency_key: "bad" }],
 
-test.each(["apply", "refine", "confirm"])(
-  "%s authorizes the run's actual city despite a forged city query",
-  async (name) => {
-    canAccessCity.mockRejectedValueOnce(
-      new createHttpError.Forbidden("City access denied"),
-    );
-    expect(
-      (
-        await request(
-          routes.find((route) => route.name === name)!,
-          { query: `city_id=${otherCity}` },
-        )
-      ).status,
-    ).toBe(403);
-    expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
-      includeResource: false,
-    });
-  },
-);
+        ["apply", { ...applyBody, expected_revisions: { [targetId]: 0 } }],
+        ["apply", { ...applyBody, selected_change_ids: [] }],
+        ["apply", { ...applyBody, selected_change_ids: [key, key] }],
+        ["apply", { ...applyBody, selected_change_ids: ["bad"] }],
+        ["apply", { ...applyBody, user_id: "attacker" }],
+        ["propose", { ...proposalBody, instruction: " " }],
+        ["refine", { ...proposalBody, instruction: " " }],
+        ["refine", { ...proposalBody, scope: { kind: "all" } }],
+        ["refine", { ...proposalBody, refines_proposal_id: "bad" }],
+        ["refine", { ...proposalBody, user_id: "attacker" }],
+        ["confirm", { ...confirmBody, expected_revision: 0 }],
+        ["confirm", { ...confirmBody, expected_revision: 1.5 }],
+        ["confirm", { ...confirmBody, idempotency_key: "bad" }],
+        ["gap-answers", { answers: "x" }],
+        ["gap-answers", { ...gapAnswersBody, gap_version: 0 }],
+        ["gap-answers", { ...gapAnswersBody, user_id: "attacker" }],
+      ] as const
+    ).map(([name, body]) => [
+      `${name} rejects invalid body ${JSON.stringify(body)}`,
+      async () => {
+        expect((await request(routeNamed(name), { body })).status).toBe(400);
+        expect(upstream).not.toHaveBeenCalled();
+      },
+    ]),
+    reset,
+  ));
 
-test.each(["apply", "refine", "confirm"])(
-  "%s stops if the authenticated run lookup returns 404",
-  async (name) => {
-    upstream.mockResolvedValueOnce(
-      Response.json({ detail: "Run not found" }, { status: 404 }),
-    );
-    expect(
-      (await request(routes.find((route) => route.name === name)!)).status,
-    ).toBe(404);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(canAccessCity).not.toHaveBeenCalled();
-  },
-);
+test("body routes reject malformed JSON", () =>
+  cases(
+    routes
+      .filter((route) => route.body)
+      .map((route) => [
+        `${route.name} rejects malformed JSON`,
+        async () => {
+          expect((await request(route, { rawBody: "{" })).status).toBe(400);
+          expect(upstream).not.toHaveBeenCalled();
+        },
+      ]),
+    reset,
+  ));
 
-test.each(["apply", "refine", "confirm", "start-chat"])(
-  "%s preserves upstream error status, code and detail for the client",
-  async (name) => {
-    const payload = { code: "stale_base", detail: "The draft has changed" };
-    upstream.mockImplementation(async ({ path }) =>
-      path === `/v1/concept-notes/${runId}`
-        ? Response.json({ city_id: cityId })
-        : Response.json(payload, { status: 409 }),
-    );
-    const response = await request(
-      routes.find((route) => route.name === name)!,
-    );
-    const body = await response.json();
-    expect(response.status).toBe(409);
-    expect(body).toEqual(payload);
-    expect(editErrorCode({ status: response.status, data: body })).toBe(
-      "stale_base",
-    );
-  },
-);
+test("run-scoped routes authorize the run's actual city despite a forged city query", () =>
+  cases(
+    ["apply", "refine", "confirm"].map((name) => [
+      `${name} authorizes the run's actual city despite a forged city query`,
+      async () => {
+        canAccessCity.mockRejectedValueOnce(
+          new createHttpError.Forbidden("City access denied"),
+        );
+        expect(
+          (await request(routeNamed(name), { query: `city_id=${otherCity}` }))
+            .status,
+        ).toBe(403);
+        expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
+          includeResource: false,
+        });
+      },
+    ]),
+    reset,
+  ));
 
-test.each(["", "city_id=bad"])(
-  "starting a chat rejects missing/invalid city query %s",
-  async (query) => {
-    expect((await request(routes.at(-1)!, { query })).status).toBe(400);
-    expect(upstream).not.toHaveBeenCalled();
-  },
-);
+test("run-scoped routes stop if the authenticated run lookup returns 404", () =>
+  cases(
+    ["apply", "refine", "confirm"].map((name) => [
+      `${name} stops if the authenticated run lookup returns 404`,
+      async () => {
+        upstream.mockResolvedValueOnce(
+          Response.json({ detail: "Run not found" }, { status: 404 }),
+        );
+        expect((await request(routeNamed(name))).status).toBe(404);
+        expect(upstream).toHaveBeenCalledTimes(1);
+        expect(canAccessCity).not.toHaveBeenCalled();
+      },
+    ]),
+    reset,
+  ));
 
-test("starting a chat rejects a successful response for a different city", async () => {
-  upstream.mockResolvedValueOnce(Response.json({ city_id: otherCity }));
-  const response = await request(routes.at(-1)!);
-  // The API wrapper masks non-public upstream failures as 500.
-  expect(response.status).toBe(500);
-  expect(await response.json()).not.toHaveProperty("city_id");
-});
+test("routes preserve upstream error status, code and detail for the client", () =>
+  cases(
+    ["apply", "refine", "confirm", "start-chat"].map((name) => [
+      `${name} preserves upstream error status, code and detail for the client`,
+      async () => {
+        const payload = { code: "stale_base", detail: "The draft has changed" };
+        upstream.mockImplementation(async ({ path }) =>
+          path === `/v1/concept-notes/${runId}`
+            ? Response.json({ city_id: cityId })
+            : Response.json(payload, { status: 409 }),
+        );
+        const response = await request(routeNamed(name));
+        const body = await response.json();
+        expect(response.status).toBe(409);
+        expect(body).toEqual(payload);
+        expect(editErrorCode({ status: response.status, data: body })).toBe(
+          "stale_base",
+        );
+      },
+    ]),
+    reset,
+  ));
+
+test("starting a chat rejects a missing or invalid city", () =>
+  cases(
+    {
+      ...Object.fromEntries(
+        ["", "city_id=bad"].map((query) => [
+          `starting a chat rejects missing/invalid city query ${query}`,
+          async () => {
+            expect((await request(routes.at(-1)!, { query })).status).toBe(400);
+            expect(upstream).not.toHaveBeenCalled();
+          },
+        ]),
+      ),
+      "starting a chat rejects a successful response for a different city":
+        async () => {
+          upstream.mockResolvedValueOnce(Response.json({ city_id: otherCity }));
+          const response = await request(routes.at(-1)!);
+          // The API wrapper masks non-public upstream failures as 500.
+          expect(response.status).toBe(500);
+          expect(await response.json()).not.toHaveProperty("city_id");
+        },
+    },
+    reset,
+  ));
 
 test("structural acceptance permits the empty content revision vector", async () => {
   expect(
     (
-      await request(
-        routes.find((route) => route.name === "apply")!,
-        { body: { idempotency_key: key, expected_revisions: {} } },
-      )
+      await request(routeNamed("apply"), {
+        body: { idempotency_key: key, expected_revisions: {} },
+      })
     ).status,
   ).toBe(200);
 });
-test.each([
-  { ...structureBody, chapters: [] },
-  { ...structureBody, expected_fingerprint: "invalid" },
-  {
-    ...structureBody,
-    chapters: [structureBody.chapters[0], structureBody.chapters[0]],
-  },
-  {
-    ...structureBody,
-    chapters: [{ ...structureBody.chapters[0], title: " " }],
-  },
-])("structure rejects invalid snapshots", async (body) => {
-  expect(
-    (
-      await request(
-        routes.find((route) => route.name === "structure-save")!,
-        { body },
-      )
-    ).status,
-  ).toBe(400);
-  expect(upstream).not.toHaveBeenCalled();
-});
+test("structure rejects invalid snapshots", () =>
+  cases(
+    [
+      { ...structureBody, chapters: [] },
+      { ...structureBody, expected_fingerprint: "invalid" },
+      {
+        ...structureBody,
+        chapters: [structureBody.chapters[0], structureBody.chapters[0]],
+      },
+      {
+        ...structureBody,
+        chapters: [{ ...structureBody.chapters[0], title: " " }],
+      },
+    ].map((body, index) => [
+      `structure rejects invalid snapshots (row ${index})`,
+      async () => {
+        expect(
+          (await request(routeNamed("structure-save"), { body })).status,
+        ).toBe(400);
+        expect(upstream).not.toHaveBeenCalled();
+      },
+    ]),
+    reset,
+  ));

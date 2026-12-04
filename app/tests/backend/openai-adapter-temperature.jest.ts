@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import type { LLMModelConfig } from "@/backend/llm/types";
+import { cases } from "../helpers/cases";
 
 const create = jest.fn<(body: Record<string, unknown>) => Promise<unknown>>();
 const clientOptions: Record<string, unknown>[] = [];
@@ -47,41 +48,64 @@ const call = async (model: LLMModelConfig) => {
 beforeEach(() => create.mockReset());
 
 describe("request body", () => {
-  it("sends temperature 0 when the role defines it", async () => {
-    const body = await call({ name: "gpt-4o-mini", temperature: 0 });
-    expect(body).toHaveProperty("temperature", 0);
-  });
-
-  it.each(["gpt-5.6-luna", "gpt-6-luna", "gpt-4o-mini"])(
-    "sends no temperature when the role has none (%s)",
-    async (name) => {
-      const body = await call({ name });
-      expect(body).not.toHaveProperty("temperature");
-    },
-  );
-
-  it("sends the role's temperature for any model name", async () => {
-    const body = await call({ name: "gpt-6-luna", temperature: 1 });
-    expect(body).toHaveProperty("temperature", 1);
-  });
-
-  it("sends reasoning_effort when the role defines it", async () => {
-    const body = await call({
-      name: "gpt-5.6-luna",
-      reasoningEffort: "low",
-    });
-    expect(body).toHaveProperty("reasoning_effort", "low");
-  });
-
-  it("sends no reasoning_effort when the role has none", async () => {
-    const body = await call({ name: "gpt-5.6-luna" });
-    expect(body).not.toHaveProperty("reasoning_effort");
-  });
-
-  it("uses the role's model name", async () => {
-    const body = await call({ name: "gpt-5.6-luna" });
-    expect(body).toHaveProperty("model", "gpt-5.6-luna");
-  });
+  it("sends the model name, temperature and reasoning effort the role defines", () =>
+    cases(
+      [
+        [
+          "sends temperature 0 when the role defines it",
+          async () => {
+            const body = await call({ name: "gpt-4o-mini", temperature: 0 });
+            expect(body).toHaveProperty("temperature", 0);
+          },
+        ],
+        ...(["gpt-5.6-luna", "gpt-6-luna", "gpt-4o-mini"] as const).map(
+          (name) =>
+            [
+              `sends no temperature when the role has none (${name})`,
+              async () => {
+                const body = await call({ name });
+                expect(body).not.toHaveProperty("temperature");
+              },
+            ] as const,
+        ),
+        [
+          "sends the role's temperature for any model name",
+          async () => {
+            const body = await call({ name: "gpt-6-luna", temperature: 1 });
+            expect(body).toHaveProperty("temperature", 1);
+          },
+        ],
+        [
+          "sends reasoning_effort when the role defines it",
+          async () => {
+            const body = await call({
+              name: "gpt-5.6-luna",
+              reasoningEffort: "low",
+            });
+            expect(body).toHaveProperty("reasoning_effort", "low");
+          },
+        ],
+        [
+          "sends no reasoning_effort when the role has none",
+          async () => {
+            const body = await call({ name: "gpt-5.6-luna" });
+            expect(body).not.toHaveProperty("reasoning_effort");
+          },
+        ],
+        [
+          "uses the role's model name",
+          async () => {
+            const body = await call({ name: "gpt-5.6-luna" });
+            expect(body).toHaveProperty("model", "gpt-5.6-luna");
+          },
+        ],
+      ],
+      {
+        reset: () => {
+          create.mockReset();
+        },
+      },
+    ));
 });
 
 describe("result", () => {

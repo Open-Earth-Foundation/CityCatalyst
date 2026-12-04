@@ -6,6 +6,7 @@
  * The LLM is mocked: these tests check our code around the model, not the model.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { cases } from "../helpers/cases";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
@@ -50,9 +51,11 @@ const row = (
 
 const document = "Table 11 Agriculture emissions 488422 73102 49543 14665";
 
-beforeEach(() => {
+const resetLlm = () => {
   complete.mockReset();
-});
+};
+
+beforeEach(resetLlm);
 
 describe("GPC references in the extraction prompt", () => {
   it("lists every valid reference with its sub-sector and the AFOLU activities", async () => {
@@ -80,60 +83,79 @@ describe("GPC references in the extraction prompt", () => {
 });
 
 describe("rows without a usable GPC reference", () => {
-  it("resolves agriculture rows from sector and sub-sector when the model leaves the reference empty", async () => {
-    complete.mockResolvedValue({
-      content: JSON.stringify({
-        rows: [
-          row(LIVESTOCK, "Enteric Fermentation", 488422),
-          row(LIVESTOCK, "Managed Manure", 10042),
-          row(AGGREGATE, "Fertilisers on Land", 14665),
-        ],
-      }),
-    });
+  it(
+    "resolves a missing or unknown reference from the sub-sector, or leaves it empty",
+    () =>
+      cases(
+        {
+          "resolves agriculture rows from sector and sub-sector when the model leaves the reference empty":
+            async () => {
+              complete.mockResolvedValue({
+                content: JSON.stringify({
+                  rows: [
+                    row(LIVESTOCK, "Enteric Fermentation", 488422),
+                    row(LIVESTOCK, "Managed Manure", 10042),
+                    row(AGGREGATE, "Fertilisers on Land", 14665),
+                  ],
+                }),
+              });
 
-    const { rows } = await extractInventoryFromDocument(document, {
-      targetYear: 2022,
-    });
+              const { rows } = await extractInventoryFromDocument(document, {
+                targetYear: 2022,
+              });
 
-    expect(rows.map((r) => r.gpcRefNo)).toEqual(["V.1", "V.1", "V.3"]);
-  });
+              expect(rows.map((r) => r.gpcRefNo)).toEqual([
+                "V.1",
+                "V.1",
+                "V.3",
+              ]);
+            },
 
-  it("drops a reference that is not in the taxonomy and resolves it from the sub-sector", async () => {
-    complete.mockResolvedValue({
-      content: JSON.stringify({
-        rows: [
-          row(LIVESTOCK, "Enteric Fermentation", 488422, { gpcRefNo: "V.9" }),
-        ],
-      }),
-    });
+          "drops a reference that is not in the taxonomy and resolves it from the sub-sector":
+            async () => {
+              complete.mockResolvedValue({
+                content: JSON.stringify({
+                  rows: [
+                    row(LIVESTOCK, "Enteric Fermentation", 488422, {
+                      gpcRefNo: "V.9",
+                    }),
+                  ],
+                }),
+              });
 
-    const { rows } = await extractInventoryFromDocument(document, {
-      targetYear: 2022,
-    });
+              const { rows } = await extractInventoryFromDocument(document, {
+                targetYear: 2022,
+              });
 
-    expect(rows[0].gpcRefNo).toBe("V.1");
-  });
+              expect(rows[0].gpcRefNo).toBe("V.1");
+            },
 
-  it("keeps a row without a reference when its sub-sector matches nothing (the import will report it)", async () => {
-    complete.mockResolvedValue({
-      content: JSON.stringify({
-        rows: [
-          row(
-            "Agriculture Forestry And Fishing Activities",
-            "Enteric Fermentation",
-            488422,
-          ),
-        ],
-      }),
-    });
+          "keeps a row without a reference when its sub-sector matches nothing (the import will report it)":
+            async () => {
+              complete.mockResolvedValue({
+                content: JSON.stringify({
+                  rows: [
+                    row(
+                      "Agriculture Forestry And Fishing Activities",
+                      "Enteric Fermentation",
+                      488422,
+                    ),
+                  ],
+                }),
+              });
 
-    const { rows } = await extractInventoryFromDocument(document, {
-      targetYear: 2022,
-    });
+              const { rows } = await extractInventoryFromDocument(document, {
+                targetYear: 2022,
+              });
 
-    expect(rows).toHaveLength(1);
-    expect(rows[0].gpcRefNo ?? null).toBeNull();
-  });
+              expect(rows).toHaveLength(1);
+              expect(rows[0].gpcRefNo ?? null).toBeNull();
+            },
+        },
+        { reset: resetLlm },
+      ),
+    45000,
+  );
 });
 
 describe("activityClass sanitizer", () => {

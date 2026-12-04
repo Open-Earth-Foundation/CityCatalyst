@@ -17,6 +17,7 @@ import {
   signWebhookPayload,
   verifyWebhookSignature,
 } from "@/util/webhook-signature";
+import { cases } from "./helpers/cases";
 
 const TEST_KEY = randomBytes(32).toString("base64");
 
@@ -36,24 +37,32 @@ describe("webhook event catalog", () => {
 });
 
 describe("webhook secret crypto", () => {
-  beforeEach(() => {
+  const setEncryptionKey = () => {
     process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = TEST_KEY;
-  });
+  };
 
-  it("round-trips a generated signing secret", () => {
-    const { secret, prefix } = generateWebhookSecret();
-    expect(prefix).toHaveLength(6);
-    expect(secret.startsWith(prefix)).toBe(true);
-    const encrypted = encryptWebhookSecret(secret);
-    expect(decryptWebhookSecret(encrypted)).toBe(secret);
-  });
+  beforeEach(setEncryptionKey);
 
-  it("rejects a truncated encryption key", () => {
-    process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = randomBytes(16).toString("base64");
-    expect(() => encryptWebhookSecret("secret")).toThrow(
-      /must be 32 bytes/,
-    );
-  });
+  it("round-trips secrets and rejects a truncated encryption key", () =>
+    cases(
+      {
+        "round-trips a generated signing secret": async () => {
+          const { secret, prefix } = generateWebhookSecret();
+          expect(prefix).toHaveLength(6);
+          expect(secret.startsWith(prefix)).toBe(true);
+          const encrypted = encryptWebhookSecret(secret);
+          expect(decryptWebhookSecret(encrypted)).toBe(secret);
+        },
+        "rejects a truncated encryption key": async () => {
+          process.env.WEBHOOK_SECRET_ENCRYPTION_KEY =
+            randomBytes(16).toString("base64");
+          expect(() => encryptWebhookSecret("secret")).toThrow(
+            /must be 32 bytes/,
+          );
+        },
+      },
+      { reset: setEncryptionKey },
+    ));
 });
 
 describe("webhook HMAC signature", () => {
@@ -66,57 +75,60 @@ describe("webhook HMAC signature", () => {
   });
   const timestampSeconds = 1754812800;
 
-  it("signs timestamp.rawBody as sha256 hex", () => {
-    const expected =
-      "sha256=" +
-      createHmac("sha256", secret)
-        .update(`${timestampSeconds}.${rawBody}`, "utf8")
-        .digest("hex");
-    expect(signWebhookPayload(secret, timestampSeconds, rawBody)).toBe(expected);
-    expect(
-      verifyWebhookSignature({
-        secret,
-        timestampSeconds,
-        rawBody,
-        signatureHeader: expected,
-      }),
-    ).toBe(true);
-  });
-
-  it("rejects a tampered body or signature", () => {
-    const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
-    expect(
-      verifyWebhookSignature({
-        secret,
-        timestampSeconds,
-        rawBody: rawBody.replace("inv-1", "inv-2"),
-        signatureHeader: signature,
-      }),
-    ).toBe(false);
-    expect(
-      verifyWebhookSignature({
-        secret,
-        timestampSeconds,
-        rawBody,
-        signatureHeader: signature.slice(0, -1) + "0",
-      }),
-    ).toBe(false);
-  });
-
-  it("builds the partner-facing CityCatalyst headers", () => {
-    const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
-    expect(
-      buildWebhookHeaders({
-        eventType: "inventory.published",
-        deliveryId: "delivery-1",
-        timestampSeconds,
-        signature,
-      }),
-    ).toEqual({
-      "X-CityCatalyst-Event": "inventory.published",
-      "X-CityCatalyst-Delivery": "delivery-1",
-      "X-CityCatalyst-Timestamp": String(timestampSeconds),
-      "X-CityCatalyst-Signature": signature,
-    });
-  });
+  it("signs, verifies and builds headers for webhook payloads", () =>
+    cases({
+      "signs timestamp.rawBody as sha256 hex": async () => {
+        const expected =
+          "sha256=" +
+          createHmac("sha256", secret)
+            .update(`${timestampSeconds}.${rawBody}`, "utf8")
+            .digest("hex");
+        expect(signWebhookPayload(secret, timestampSeconds, rawBody)).toBe(
+          expected,
+        );
+        expect(
+          verifyWebhookSignature({
+            secret,
+            timestampSeconds,
+            rawBody,
+            signatureHeader: expected,
+          }),
+        ).toBe(true);
+      },
+      "rejects a tampered body or signature": async () => {
+        const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
+        expect(
+          verifyWebhookSignature({
+            secret,
+            timestampSeconds,
+            rawBody: rawBody.replace("inv-1", "inv-2"),
+            signatureHeader: signature,
+          }),
+        ).toBe(false);
+        expect(
+          verifyWebhookSignature({
+            secret,
+            timestampSeconds,
+            rawBody,
+            signatureHeader: signature.slice(0, -1) + "0",
+          }),
+        ).toBe(false);
+      },
+      "builds the partner-facing CityCatalyst headers": async () => {
+        const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
+        expect(
+          buildWebhookHeaders({
+            eventType: "inventory.published",
+            deliveryId: "delivery-1",
+            timestampSeconds,
+            signature,
+          }),
+        ).toEqual({
+          "X-CityCatalyst-Event": "inventory.published",
+          "X-CityCatalyst-Delivery": "delivery-1",
+          "X-CityCatalyst-Timestamp": String(timestampSeconds),
+          "X-CityCatalyst-Signature": signature,
+        });
+      },
+    }));
 });

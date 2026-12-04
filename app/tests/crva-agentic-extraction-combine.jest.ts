@@ -3,11 +3,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
+import { cases } from "./helpers/cases";
 import type {
   CrvaDraftBundle,
   CrvaDraftValue,
 } from "@/backend/ingest/plugins/ccra/draft-schema";
-import { runsTableMarkdown, type RunStats } from "../scripts/crva-eval/run-adapter";
+import {
+  runsTableMarkdown,
+  type RunStats,
+} from "../scripts/crva-eval/run-adapter";
 import { runPlan } from "../scripts/crva-agentic-extraction/run-agentic-refs";
 import {
   clusterValues,
@@ -63,46 +67,52 @@ describe("valueKey", () => {
 });
 
 describe("sameValue", () => {
-  it("matches the same hazard × sector worded slightly differently", () => {
-    expect(
-      sameValue(
-        c12(
-          "Olas de calor",
-          "Energía eléctrica y telecomunicaciones",
-          "Cortes de energía en 2013",
-        ),
-        c12(
-          "Ola de calor",
-          "Energía eléctrica",
-          "Cortes en el suministro de energía en 2013",
-        ),
-      ),
-    ).toBe(true);
-  });
-
-  it("keeps different sectors of one hazard apart", () => {
-    expect(
-      sameValue(
-        c12("Olas de calor", "Población", "Mortalidad"),
-        c12("Olas de calor", "Energía eléctrica", "Cortes"),
-      ),
-    ).toBe(false);
-  });
-
-  it("needs the same year for A1.2a", () => {
-    const a = v("A1.2a", { name: "INDEC — Censo Nacional", year: 2010 });
-    const b = v("A1.2a", { name: "INDEC — Censo Nacional", year: 2001 });
-    expect(sameValue(a, b)).toBe(false);
-    expect(
-      sameValue(a, v("A1.2a", { name: "INDEC — Censo Nacional", year: 2010 })),
-    ).toBe(true);
-  });
-
-  it("never matches across fields", () => {
-    expect(
-      sameValue(v("A1.1", "Límites de CABA"), v("A2.1a", "Límites de CABA")),
-    ).toBe(false);
-  });
+  it("matches values of one field by hazard, sector and year", () =>
+    cases({
+      "matches the same hazard × sector worded slightly differently": () => {
+        expect(
+          sameValue(
+            c12(
+              "Olas de calor",
+              "Energía eléctrica y telecomunicaciones",
+              "Cortes de energía en 2013",
+            ),
+            c12(
+              "Ola de calor",
+              "Energía eléctrica",
+              "Cortes en el suministro de energía en 2013",
+            ),
+          ),
+        ).toBe(true);
+      },
+      "keeps different sectors of one hazard apart": () => {
+        expect(
+          sameValue(
+            c12("Olas de calor", "Población", "Mortalidad"),
+            c12("Olas de calor", "Energía eléctrica", "Cortes"),
+          ),
+        ).toBe(false);
+      },
+      "needs the same year for A1.2a": () => {
+        const a = v("A1.2a", { name: "INDEC — Censo Nacional", year: 2010 });
+        const b = v("A1.2a", { name: "INDEC — Censo Nacional", year: 2001 });
+        expect(sameValue(a, b)).toBe(false);
+        expect(
+          sameValue(
+            a,
+            v("A1.2a", { name: "INDEC — Censo Nacional", year: 2010 }),
+          ),
+        ).toBe(true);
+      },
+      "never matches across fields": () => {
+        expect(
+          sameValue(
+            v("A1.1", "Límites de CABA"),
+            v("A2.1a", "Límites de CABA"),
+          ),
+        ).toBe(false);
+      },
+    }));
 });
 
 describe("clusterValues", () => {
@@ -121,101 +131,125 @@ describe("clusterValues", () => {
 });
 
 describe("voteValues", () => {
-  it("keeps the exact majority when a different reference has a longer quote", () => {
-    const earlierValue = { name: "City Climate Risk Assessment 2020", year: null };
-    const earlier = v("A1.2a", earlierValue, "The 2020 assessment");
-    const secondVote = v("A1.2a", { ...earlierValue }, "2020 assessment");
-    const later = v(
-      "A1.2a",
-      { name: "City Climate Risk Assessment 2050", year: null },
-      "A much longer citation for the separate 2050 assessment",
-    );
-    expect(voteValues([[earlier], [secondVote], [later]], 2)).toEqual([earlier]);
-  });
-
-  it("keeps each reference when all runs contain the same similar titles", () => {
-    const references = () => [
-      v(
-        "A1.2a",
-        { name: "City Climate Risk Assessment 2020", year: null },
-        "short quote",
-      ),
-      v(
-        "A1.2a",
-        { name: "City Climate Risk Assessment 2050", year: null },
-        "a longer quote from a different reference",
-      ),
-    ];
-    const [earlier, later] = references();
-    expect(voteValues([references(), references(), references()], 2)).toEqual([
-      later,
-      earlier,
-    ]);
-    expect(unionValues([references(), references().reverse()])).toEqual([
-      earlier,
-      later,
-    ]);
-  });
-
-  it.each([
+  const sharedHazardWords: Array<[string, object, object]> = [
     ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
     ["C1.1a", { group: "children" }, { group: "elderly" }],
-  ])("does not count shared hazard words as agreement in %s", (field, a, b) => {
-    const hazard = "extreme heat events";
-    const description = "Impacts documented in the climate report";
-    expect(
-      voteValues(
-        [
-          [v(field, { hazard, description, ...a })],
-          [
-            v(
-              field,
-              { hazard, description, ...b },
-              "a much longer quote from the same report",
-            ),
-          ],
-          [],
-        ],
-        2,
-      ),
-    ).toEqual([]);
-  });
-
+  ];
   // One or two tokens per part: Jaccard 0.6 alone would need identical token sets.
-  it.each([
+  const addedQualifiers: Array<[string, object, object]> = [
     ["C1.2a", { sector: "Salud" }, { sector: "Salud pública" }],
     ["C1.1a", { group: "Niños" }, { group: "Niños y niñas" }],
-  ])(
-    "counts an added qualifier on the affected part as agreement in %s",
-    (field, a, b) => {
-      const hazard = "Olas de calor";
-      const description = "Impactos documentados";
-      const longer = v(
-        field,
-        { hazard, description, ...b },
-        "una cita mucho más larga del mismo informe",
-      );
-      expect(
-        voteValues(
-          [[v(field, { hazard, description, ...a })], [longer], []],
-          2,
-        ),
-      ).toEqual([longer]);
-    },
-  );
+  ];
 
-  it("does not count a qualified hazard as agreement for the same sector", () => {
-    expect(
-      voteValues(
-        [
-          [c12("Inundaciones", "Transporte", "Cortes de vías")],
-          [c12("Inundaciones costeras", "Transporte", "Cortes de vías")],
-          [],
-        ],
-        2,
+  it("decides which similar values count as agreement", () =>
+    cases([
+      [
+        "keeps the exact majority when a different reference has a longer quote",
+        () => {
+          const earlierValue = {
+            name: "City Climate Risk Assessment 2020",
+            year: null,
+          };
+          const earlier = v("A1.2a", earlierValue, "The 2020 assessment");
+          const secondVote = v("A1.2a", { ...earlierValue }, "2020 assessment");
+          const later = v(
+            "A1.2a",
+            { name: "City Climate Risk Assessment 2050", year: null },
+            "A much longer citation for the separate 2050 assessment",
+          );
+          expect(voteValues([[earlier], [secondVote], [later]], 2)).toEqual([
+            earlier,
+          ]);
+        },
+      ],
+      [
+        "keeps each reference when all runs contain the same similar titles",
+        () => {
+          const references = () => [
+            v(
+              "A1.2a",
+              { name: "City Climate Risk Assessment 2020", year: null },
+              "short quote",
+            ),
+            v(
+              "A1.2a",
+              { name: "City Climate Risk Assessment 2050", year: null },
+              "a longer quote from a different reference",
+            ),
+          ];
+          const [earlier, later] = references();
+          expect(
+            voteValues([references(), references(), references()], 2),
+          ).toEqual([later, earlier]);
+          expect(unionValues([references(), references().reverse()])).toEqual([
+            earlier,
+            later,
+          ]);
+        },
+      ],
+      ...sharedHazardWords.map(
+        ([field, a, b]) =>
+          [
+            `does not count shared hazard words as agreement in ${field}`,
+            () => {
+              const hazard = "extreme heat events";
+              const description = "Impacts documented in the climate report";
+              expect(
+                voteValues(
+                  [
+                    [v(field, { hazard, description, ...a })],
+                    [
+                      v(
+                        field,
+                        { hazard, description, ...b },
+                        "a much longer quote from the same report",
+                      ),
+                    ],
+                    [],
+                  ],
+                  2,
+                ),
+              ).toEqual([]);
+            },
+          ] as const,
       ),
-    ).toEqual([]);
-  });
+      ...addedQualifiers.map(
+        ([field, a, b]) =>
+          [
+            `counts an added qualifier on the affected part as agreement in ${field}`,
+            () => {
+              const hazard = "Olas de calor";
+              const description = "Impactos documentados";
+              const longer = v(
+                field,
+                { hazard, description, ...b },
+                "una cita mucho más larga del mismo informe",
+              );
+              expect(
+                voteValues(
+                  [[v(field, { hazard, description, ...a })], [longer], []],
+                  2,
+                ),
+              ).toEqual([longer]);
+            },
+          ] as const,
+      ),
+      [
+        "does not count a qualified hazard as agreement for the same sector",
+        () => {
+          expect(
+            voteValues(
+              [
+                [c12("Inundaciones", "Transporte", "Cortes de vías")],
+                [c12("Inundaciones costeras", "Transporte", "Cortes de vías")],
+                [],
+              ],
+              2,
+            ),
+          ).toEqual([]);
+        },
+      ],
+    ]));
 
   const runs = [
     [
@@ -233,74 +267,76 @@ describe("voteValues", () => {
     [c12("Inundaciones", "Vialidad", "Calles")],
   ];
 
-  it("keeps values found in at least 2 runs, with the longest quote", () => {
-    const kept = voteValues(runs, 2);
-    expect(kept).toHaveLength(1);
-    expect(kept[0].source.quote).toBe(
-      "una cita bastante mas larga del informe",
-    );
-  });
-
-  it("uses the longest quote among values with direct support for the quorum", () => {
-    const first = c12("heavy winter rainfall", "transport", "High water");
-    const middle = c12(
-      "heavy winter rainfall flooding",
-      "transport",
-      "High water",
-    );
-    const last = c12(
-      "winter rainfall flooding",
-      "transport",
-      "High water",
-      "a much longer quote from the same report about high water and transport",
-    );
-    const runs = [[first], [middle], [last], [], []];
-    expect(voteValues(runs, 3)).toEqual([middle]);
-    expect(voteValues([[first], [last], [middle], [], []], 3)).toEqual([
-      middle,
-    ]);
-    expect(voteValues([[first, last], [middle], []], 2)).toEqual([last]);
-    expect(unionValues(runs)).toEqual([last]);
-  });
-
-  it("unions every value once", () => {
-    expect(unionValues(runs)).toHaveLength(3);
-  });
+  it("keeps the longest supported quote and unions every value once", () =>
+    cases({
+      "keeps values found in at least 2 runs, with the longest quote": () => {
+        const kept = voteValues(runs, 2);
+        expect(kept).toHaveLength(1);
+        expect(kept[0].source.quote).toBe(
+          "una cita bastante mas larga del informe",
+        );
+      },
+      "uses the longest quote among values with direct support for the quorum":
+        () => {
+          const first = c12("heavy winter rainfall", "transport", "High water");
+          const middle = c12(
+            "heavy winter rainfall flooding",
+            "transport",
+            "High water",
+          );
+          const last = c12(
+            "winter rainfall flooding",
+            "transport",
+            "High water",
+            "a much longer quote from the same report about high water and transport",
+          );
+          const runs = [[first], [middle], [last], [], []];
+          expect(voteValues(runs, 3)).toEqual([middle]);
+          expect(voteValues([[first], [last], [middle], [], []], 3)).toEqual([
+            middle,
+          ]);
+          expect(voteValues([[first, last], [middle], []], 2)).toEqual([last]);
+          expect(unionValues(runs)).toEqual([last]);
+        },
+      "unions every value once": () => {
+        expect(unionValues(runs)).toHaveLength(3);
+      },
+    }));
 });
 
 // Vote 2/3 default (2026-11-20): the runner plans N runs and a combiner.
 describe("runPlan", () => {
-  it("defaults to 3 runs combined by vote", () => {
-    expect(runPlan([])).toEqual({ runs: 3, combine: "vote" });
-  });
-
-  it("gives one uncombined run with --runs 1", () => {
-    expect(runPlan(["--runs", "1"])).toEqual({ runs: 1, combine: "none" });
-  });
-
-  it("allows union of 2 or 3 runs for experiments", () => {
-    expect(runPlan(["--runs", "2", "--combine", "union"])).toEqual({
-      runs: 2,
-      combine: "union",
-    });
-    expect(runPlan(["--combine", "union"])).toEqual({
-      runs: 3,
-      combine: "union",
-    });
-  });
-
-  it("rejects plans that do not make sense", () => {
-    expect(() => runPlan(["--runs", "2"])).toThrow(
-      /vote needs at least 3 runs/,
-    );
-    expect(() => runPlan(["--runs", "1", "--combine", "vote"])).toThrow(
-      /--runs 1/,
-    );
-    expect(() => runPlan(["--runs", "0"])).toThrow(/--runs/);
-    expect(() => runPlan(["--combine", "majority"])).toThrow(/--combine/);
-    expect(() => runPlan(["--groups", "--runs", "3"])).toThrow(/--groups/);
-    expect(runPlan(["--groups"])).toEqual({ runs: 1, combine: "none" });
-  });
+  it("plans the run count and combiner from the flags", () =>
+    cases({
+      "defaults to 3 runs combined by vote": () => {
+        expect(runPlan([])).toEqual({ runs: 3, combine: "vote" });
+      },
+      "gives one uncombined run with --runs 1": () => {
+        expect(runPlan(["--runs", "1"])).toEqual({ runs: 1, combine: "none" });
+      },
+      "allows union of 2 or 3 runs for experiments": () => {
+        expect(runPlan(["--runs", "2", "--combine", "union"])).toEqual({
+          runs: 2,
+          combine: "union",
+        });
+        expect(runPlan(["--combine", "union"])).toEqual({
+          runs: 3,
+          combine: "union",
+        });
+      },
+      "rejects plans that do not make sense": () => {
+        expect(() => runPlan(["--runs", "2"])).toThrow(
+          /vote needs at least 3 runs/,
+        );
+        expect(() => runPlan(["--runs", "1", "--combine", "vote"])).toThrow(
+          /--runs 1/,
+        );
+        expect(() => runPlan(["--runs", "0"])).toThrow(/--runs/);
+        expect(() => runPlan(["--combine", "majority"])).toThrow(/--combine/);
+        expect(() => runPlan(["--groups", "--runs", "3"])).toThrow(/--groups/);
+        expect(runPlan(["--groups"])).toEqual({ runs: 1, combine: "none" });
+      },
+    }));
 });
 
 describe("combineRuns", () => {
@@ -339,144 +375,177 @@ describe("combineRuns", () => {
   const heat = c12("Olas de calor", "Energía", "Cortes");
   const drought = c12("Sequías", "Alimentos", "Precio");
 
-  it.each(["duplicate run", "different report"])(
-    "rejects a %s in the offline vote",
-    async (problem) => {
-      const dir = await mkdtemp(path.join(os.tmpdir(), "crva-combine-"));
-      try {
-        const first = path.join(dir, "run-1.json");
-        const second = path.join(dir, "run-2.json");
-        const data = { bundle: bundle([heat]), stats: stats(100, 10) };
-        await writeFile(first, JSON.stringify(data));
-        await writeFile(
-          second,
-          JSON.stringify({ ...data, bundle: { ...data.bundle, file: "other.pdf" } }),
-        );
-        const result = spawnSync(
-          process.execPath,
-          [
-            "--import", "tsx", "scripts/crva-agentic-extraction/combine.ts",
-            "--mode", "vote", "--out", path.join(dir, "combined.json"),
-            first, problem === "duplicate run" ? first : second,
-          ],
-          { encoding: "utf8", timeout: 10_000 },
-        );
-        expect(result.status).toBe(1);
-        expect(result.stderr).toMatch(
-          problem === "duplicate run" ? /distinct run files/ : /same report/,
-        );
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
+  it(
+    "rejects a duplicate run or a different report in the offline vote",
+    () =>
+      cases(
+        ["duplicate run", "different report"].map(
+          (problem) =>
+            [
+              `rejects a ${problem} in the offline vote`,
+              async () => {
+                const dir = await mkdtemp(
+                  path.join(os.tmpdir(), "crva-combine-"),
+                );
+                try {
+                  const first = path.join(dir, "run-1.json");
+                  const second = path.join(dir, "run-2.json");
+                  const data = {
+                    bundle: bundle([heat]),
+                    stats: stats(100, 10),
+                  };
+                  await writeFile(first, JSON.stringify(data));
+                  await writeFile(
+                    second,
+                    JSON.stringify({
+                      ...data,
+                      bundle: { ...data.bundle, file: "other.pdf" },
+                    }),
+                  );
+                  const result = spawnSync(
+                    process.execPath,
+                    [
+                      "--import",
+                      "tsx",
+                      "scripts/crva-agentic-extraction/combine.ts",
+                      "--mode",
+                      "vote",
+                      "--out",
+                      path.join(dir, "combined.json"),
+                      first,
+                      problem === "duplicate run" ? first : second,
+                    ],
+                    { encoding: "utf8", timeout: 10_000 },
+                  );
+                  expect(result.status).toBe(1);
+                  expect(result.stderr).toMatch(
+                    problem === "duplicate run"
+                      ? /distinct run files/
+                      : /same report/,
+                  );
+                } finally {
+                  await rm(dir, { recursive: true, force: true });
+                }
+              },
+            ] as const,
+        ),
+      ),
+    30_000,
   );
 
-  it("votes 2 of 3 and sums the runs' tokens", () => {
-    const out = combineRuns({
-      bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
-      stats: [stats(100, 10), stats(200, 12), stats(300, 11)],
-      mode: "vote",
-    });
-    expect(out.bundle.values).toHaveLength(1);
-    expect(out.bundle.uncoveredFields).not.toContain("C1.2a");
-    expect(out.stats).toMatchObject({
-      promptTokens: 600,
-      minutes: 12,
-      valuesKept: 1,
-      extractionJobs: { completed: 3, expected: 3 },
-    });
-    expect(out.valuesPerRun).toEqual([2, 1, 0]);
-  });
-
-  it("requires 3 votes from five planned jobs even when only three complete", () => {
-    const failed = { ...stats(100, 10), status: "failed" as const };
-    const ok = stats(100, 10);
-    const out = combineRuns({
-      bundles: [
-        bundle([heat, drought]),
-        bundle([heat, drought]),
-        bundle([heat]),
-        bundle([drought]),
-        bundle([drought]),
-      ],
-      stats: [ok, ok, ok, failed, failed],
-      mode: "vote",
-    });
-    expect(out.bundle.values).toEqual([heat]);
-    expect(out.stats).toMatchObject({
-      status: "ok",
-      extractionJobs: { completed: 3, expected: 5 },
-    });
-  });
-
-  it("unions every value once", () => {
-    const out = combineRuns({
-      bundles: [bundle([heat, drought]), bundle([heat])],
-      stats: [stats(100, 10), stats(200, 12)],
-      mode: "union",
-    });
-    expect(out.bundle.values).toHaveLength(2);
-  });
-
-  it("measures validation drops before voting removes or merges values", () => {
-    const out = combineRuns({
-      bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
-      stats: [
-        {
-          ...stats(100, 10),
-          valuesKept: 2,
-          valuesDropped: 1,
-          droppedByReason: { quote_mismatch: 1 },
+  it("votes, unions and counts completed jobs and costs", () =>
+    cases({
+      "votes 2 of 3 and sums the runs' tokens": () => {
+        const out = combineRuns({
+          bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
+          stats: [stats(100, 10), stats(200, 12), stats(300, 11)],
+          mode: "vote",
+        });
+        expect(out.bundle.values).toHaveLength(1);
+        expect(out.bundle.uncoveredFields).not.toContain("C1.2a");
+        expect(out.stats).toMatchObject({
+          promptTokens: 600,
+          minutes: 12,
+          valuesKept: 1,
+          extractionJobs: { completed: 3, expected: 3 },
+        });
+        expect(out.valuesPerRun).toEqual([2, 1, 0]);
+      },
+      "requires 3 votes from five planned jobs even when only three complete":
+        () => {
+          const failed = { ...stats(100, 10), status: "failed" as const };
+          const ok = stats(100, 10);
+          const out = combineRuns({
+            bundles: [
+              bundle([heat, drought]),
+              bundle([heat, drought]),
+              bundle([heat]),
+              bundle([drought]),
+              bundle([drought]),
+            ],
+            stats: [ok, ok, ok, failed, failed],
+            mode: "vote",
+          });
+          expect(out.bundle.values).toEqual([heat]);
+          expect(out.stats).toMatchObject({
+            status: "ok",
+            extractionJobs: { completed: 3, expected: 5 },
+          });
         },
-        stats(200, 12),
-        {
-          ...stats(300, 11),
-          valuesKept: 0,
-          valuesDropped: 1,
-          droppedByReason: { invalid_value: 1 },
+      "unions every value once": () => {
+        const out = combineRuns({
+          bundles: [bundle([heat, drought]), bundle([heat])],
+          stats: [stats(100, 10), stats(200, 12)],
+          mode: "union",
+        });
+        expect(out.bundle.values).toHaveLength(2);
+      },
+      "measures validation drops before voting removes or merges values":
+        () => {
+          const out = combineRuns({
+            bundles: [bundle([heat, drought]), bundle([heat]), bundle([])],
+            stats: [
+              {
+                ...stats(100, 10),
+                valuesKept: 2,
+                valuesDropped: 1,
+                droppedByReason: { quote_mismatch: 1 },
+              },
+              stats(200, 12),
+              {
+                ...stats(300, 11),
+                valuesKept: 0,
+                valuesDropped: 1,
+                droppedByReason: { invalid_value: 1 },
+              },
+            ],
+            mode: "vote",
+          });
+          expect(out.bundle.values).toEqual([heat]);
+          expect(out.stats).toMatchObject({
+            valuesKept: 1,
+            valuesDropped: 2,
+            droppedByReason: { quote_mismatch: 1, invalid_value: 1 },
+          });
+          expect(runsTableMarkdown([out.stats])).toContain(
+            "| Dropped share | 40.0% |",
+          );
         },
-      ],
-      mode: "vote",
-    });
-    expect(out.bundle.values).toEqual([heat]);
-    expect(out.stats).toMatchObject({
-      valuesKept: 1,
-      valuesDropped: 2,
-      droppedByReason: { quote_mismatch: 1, invalid_value: 1 },
-    });
-    expect(runsTableMarkdown([out.stats])).toContain("| Dropped share | 40.0% |");
-  });
-
-  it("counts only completed jobs in a vote, retaining failed-job costs", () => {
-    const out = combineRuns({
-      bundles: [bundle([drought]), bundle([heat, drought]), bundle([heat])],
-      stats: [
-        { ...stats(100, 10), status: "failed", error: "repair failed" },
-        stats(200, 12),
-        stats(300, 11),
-      ],
-      mode: "vote",
-    });
-    expect(out.bundle.values).toEqual([heat]);
-    expect(out.stats).toMatchObject({
-      status: "ok",
-      extractionJobs: { completed: 2, expected: 3 },
-      promptTokens: 600,
-    });
-    expect(out.stats.error).toBeUndefined();
-  });
-
-  it("marks a vote with only one completed job as failed", () => {
-    const failed = { ...stats(100, 10), status: "failed" as const };
-    const out = combineRuns({
-      bundles: [bundle([heat]), bundle([heat]), bundle([heat])],
-      stats: [stats(200, 12), failed, failed],
-      mode: "vote",
-    });
-    expect(out.bundle.values).toEqual([]);
-    expect(out.stats).toMatchObject({
-      status: "failed",
-      extractionJobs: { completed: 1, expected: 3 },
-    });
-  });
+      "counts only completed jobs in a vote, retaining failed-job costs":
+        () => {
+          const out = combineRuns({
+            bundles: [
+              bundle([drought]),
+              bundle([heat, drought]),
+              bundle([heat]),
+            ],
+            stats: [
+              { ...stats(100, 10), status: "failed", error: "repair failed" },
+              stats(200, 12),
+              stats(300, 11),
+            ],
+            mode: "vote",
+          });
+          expect(out.bundle.values).toEqual([heat]);
+          expect(out.stats).toMatchObject({
+            status: "ok",
+            extractionJobs: { completed: 2, expected: 3 },
+            promptTokens: 600,
+          });
+          expect(out.stats.error).toBeUndefined();
+        },
+      "marks a vote with only one completed job as failed": () => {
+        const failed = { ...stats(100, 10), status: "failed" as const };
+        const out = combineRuns({
+          bundles: [bundle([heat]), bundle([heat]), bundle([heat])],
+          stats: [stats(200, 12), failed, failed],
+          mode: "vote",
+        });
+        expect(out.bundle.values).toEqual([]);
+        expect(out.stats).toMatchObject({
+          status: "failed",
+          extractionJobs: { completed: 1, expected: 3 },
+        });
+      },
+    }));
 });

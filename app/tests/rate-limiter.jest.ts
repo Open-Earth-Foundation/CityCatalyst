@@ -7,96 +7,113 @@ import {
   afterEach,
 } from "@jest/globals";
 import { RateLimiter } from "@/util/rate-limiter";
+import { cases } from "./helpers/cases";
 
 describe("RateLimiter", () => {
   let rateLimiter: RateLimiter;
   const windowMs = 1000; // 1 second for testing
   const maxRequests = 3;
 
-  beforeEach(() => {
+  const setUp = () => {
     rateLimiter = new RateLimiter(windowMs, maxRequests);
     jest.useFakeTimers();
-  });
+  };
 
-  afterEach(() => {
+  const tearDown = () => {
     jest.useRealTimers();
-  });
+  };
+
+  const resetLimiter = () => {
+    tearDown();
+    setUp();
+  };
+
+  beforeEach(setUp);
+
+  afterEach(tearDown);
 
   describe("constructor", () => {
-    it("should create a rate limiter with default values", () => {
-      const defaultLimiter = new RateLimiter();
-      expect(defaultLimiter).toBeDefined();
-    });
-
-    it("should create a rate limiter with custom values", () => {
-      expect(rateLimiter).toBeDefined();
-    });
+    it("should create a rate limiter with default and custom values", () =>
+      cases(
+        {
+          "should create a rate limiter with default values": async () => {
+            const defaultLimiter = new RateLimiter();
+            expect(defaultLimiter).toBeDefined();
+          },
+          "should create a rate limiter with custom values": async () => {
+            expect(rateLimiter).toBeDefined();
+          },
+        },
+        { reset: resetLimiter },
+      ));
   });
 
   describe("checkLimit", () => {
-    it("should allow requests within the limit", () => {
-      const key = "test-ip";
+    it("allows, blocks and resets requests per key", () =>
+      cases(
+        {
+          "should allow requests within the limit": async () => {
+            const key = "test-ip";
 
-      // First request should be allowed
-      expect(rateLimiter.checkLimit(key)).toBe(true);
-      // Second request should be allowed
-      expect(rateLimiter.checkLimit(key)).toBe(true);
-      // Third request should be allowed (at the limit)
-      expect(rateLimiter.checkLimit(key)).toBe(true);
-    });
+            // First request should be allowed
+            expect(rateLimiter.checkLimit(key)).toBe(true);
+            // Second request should be allowed
+            expect(rateLimiter.checkLimit(key)).toBe(true);
+            // Third request should be allowed (at the limit)
+            expect(rateLimiter.checkLimit(key)).toBe(true);
+          },
+          "should block requests over the limit": async () => {
+            const key = "test-ip";
 
-    it("should block requests over the limit", () => {
-      const key = "test-ip";
+            // Use up all requests
+            for (let i = 0; i < maxRequests; i++) {
+              expect(rateLimiter.checkLimit(key)).toBe(true);
+            }
 
-      // Use up all requests
-      for (let i = 0; i < maxRequests; i++) {
-        expect(rateLimiter.checkLimit(key)).toBe(true);
-      }
+            // Next request should be blocked
+            expect(rateLimiter.checkLimit(key)).toBe(false);
+          },
+          "should allow different keys independently": async () => {
+            const key1 = "ip-1";
+            const key2 = "ip-2";
 
-      // Next request should be blocked
-      expect(rateLimiter.checkLimit(key)).toBe(false);
-    });
+            // Use up limit for key1
+            for (let i = 0; i < maxRequests; i++) {
+              expect(rateLimiter.checkLimit(key1)).toBe(true);
+            }
+            expect(rateLimiter.checkLimit(key1)).toBe(false);
 
-    it("should allow different keys independently", () => {
-      const key1 = "ip-1";
-      const key2 = "ip-2";
+            // key2 should still be allowed
+            expect(rateLimiter.checkLimit(key2)).toBe(true);
+          },
+          "should reset limit after window expires": async () => {
+            const key = "test-ip";
 
-      // Use up limit for key1
-      for (let i = 0; i < maxRequests; i++) {
-        expect(rateLimiter.checkLimit(key1)).toBe(true);
-      }
-      expect(rateLimiter.checkLimit(key1)).toBe(false);
+            // Use up all requests
+            for (let i = 0; i < maxRequests; i++) {
+              expect(rateLimiter.checkLimit(key)).toBe(true);
+            }
+            expect(rateLimiter.checkLimit(key)).toBe(false);
 
-      // key2 should still be allowed
-      expect(rateLimiter.checkLimit(key2)).toBe(true);
-    });
+            // Advance time past the window
+            jest.advanceTimersByTime(windowMs + 1);
 
-    it("should reset limit after window expires", () => {
-      const key = "test-ip";
+            // Should allow requests again
+            expect(rateLimiter.checkLimit(key)).toBe(true);
+          },
+          "should handle first request correctly": async () => {
+            const key = "new-ip";
 
-      // Use up all requests
-      for (let i = 0; i < maxRequests; i++) {
-        expect(rateLimiter.checkLimit(key)).toBe(true);
-      }
-      expect(rateLimiter.checkLimit(key)).toBe(false);
+            // First request should initialize the record and allow
+            expect(rateLimiter.checkLimit(key)).toBe(true);
 
-      // Advance time past the window
-      jest.advanceTimersByTime(windowMs + 1);
-
-      // Should allow requests again
-      expect(rateLimiter.checkLimit(key)).toBe(true);
-    });
-
-    it("should handle first request correctly", () => {
-      const key = "new-ip";
-
-      // First request should initialize the record and allow
-      expect(rateLimiter.checkLimit(key)).toBe(true);
-
-      const stats = rateLimiter.getStats(key);
-      expect(stats).toBeTruthy();
-      expect(stats!.count).toBe(1);
-    });
+            const stats = rateLimiter.getStats(key);
+            expect(stats).toBeTruthy();
+            expect(stats!.count).toBe(1);
+          },
+        },
+        { reset: resetLimiter },
+      ));
   });
 
   describe("cleanup", () => {

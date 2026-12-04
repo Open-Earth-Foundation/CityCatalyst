@@ -26,6 +26,7 @@ import {
   cleanupTestData,
   createTestData,
 } from "../helpers/testDataCreationHelper";
+import { cases } from "../helpers/cases";
 
 const mockBuildStationaryEnergyContext = jest.fn<() => Promise<unknown>>();
 const mockCommitAcceptedStationaryEnergyRows =
@@ -231,7 +232,7 @@ describe("internal CA service auth contract", () => {
     await db.initialize();
   });
 
-  beforeEach(() => {
+  function setUpEnvAndStubs() {
     Reflect.deleteProperty(
       globalThis,
       Symbol.for("citycatalyst.ca-user-token-cache.v1"),
@@ -291,9 +292,9 @@ describe("internal CA service auth contract", () => {
     mockCommitStationaryEnergyNotationKeys.mockResolvedValue([
       { proposal_id: PROPOSAL_ID, status: "committed" },
     ]);
-  });
+  }
 
-  afterEach(() => {
+  function restoreStubs() {
     Reflect.deleteProperty(
       globalThis,
       Symbol.for("citycatalyst.ca-user-token-cache.v1"),
@@ -303,7 +304,16 @@ describe("internal CA service auth contract", () => {
     mockCommitAcceptedStationaryEnergyRows.mockReset();
     mockListStationaryEnergyNotationKeyTargets.mockReset();
     mockCommitStationaryEnergyNotationKeys.mockReset();
-  });
+  }
+
+  beforeEach(setUpEnvAndStubs);
+  afterEach(restoreStubs);
+
+  // What afterEach and beforeEach do between two separate tests.
+  const reset = () => {
+    restoreStubs();
+    setUpEnvAndStubs();
+  };
 
   afterAll(async () => {
     if (db.sequelize) await db.sequelize.close();
@@ -313,204 +323,234 @@ describe("internal CA service auth contract", () => {
     process.env.HOST = originalHost;
   });
 
-  it("rejects missing and wrong X-CA-Service-Key on the token route", async () => {
-    const missingResponse = await postUserToken(
-      makeRequest("/api/v1/internal/ca/user-token", {
-        inventory_id: INVENTORY_ID,
-        user_id: USER_ID,
-      }),
-    );
-    const wrongResponse = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
+  it(
+    "issues user tokens only to the CA service and only for existing users",
+    () =>
+      cases(
         {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
+          "rejects missing and wrong X-CA-Service-Key on the token route":
+            async () => {
+              const missingResponse = await postUserToken(
+                makeRequest("/api/v1/internal/ca/user-token", {
+                  inventory_id: INVENTORY_ID,
+                  user_id: USER_ID,
+                }),
+              );
+              const wrongResponse = await postUserToken(
+                makeRequest(
+                  "/api/v1/internal/ca/user-token",
+                  {
+                    inventory_id: INVENTORY_ID,
+                    user_id: USER_ID,
+                  },
+                  { "X-CA-Service-Key": "wrong" },
+                ),
+              );
+
+              expect(missingResponse.status).toBe(401);
+              expect(wrongResponse.status).toBe(401);
+            },
+          "rejects token exchange for nonexistent users": async () => {
+            (
+              db.models.User.findByPk as jest.MockedFunction<
+                typeof db.models.User.findByPk
+              >
+            ).mockResolvedValueOnce(null);
+
+            const response = await postUserToken(
+              makeRequest(
+                "/api/v1/internal/ca/user-token",
+                {
+                  inventory_id: INVENTORY_ID,
+                  user_id: USER_ID,
+                },
+                { "X-CA-Service-Key": "ci-shared-service-key" },
+              ),
+            );
+
+            expect(response.status).toBe(404);
+            await expect(response.json()).resolves.toEqual({
+              error: "User not found",
+            });
+          },
+          "issues a deployment-compatible user-scoped JWT without inventory claims":
+            async () => {
+              const response = await postUserToken(
+                makeRequest(
+                  "/api/v1/internal/ca/user-token",
+                  {
+                    inventory_id: INVENTORY_ID,
+                    user_id: USER_ID,
+                  },
+                  { "X-CA-Service-Key": "ci-shared-service-key" },
+                ),
+              );
+
+              const payload = (await expectJsonStatus(response, 200)) as {
+                access_token: string;
+              };
+              const decoded = jwt.verify(
+                payload.access_token,
+                process.env.VERIFICATION_TOKEN_SECRET!,
+              ) as jwt.JwtPayload;
+              expect(decoded.sub).toBe(USER_ID);
+              expect(decoded.aud).toBe(process.env.HOST);
+              expect(decoded.iss).toBe("climate-advisor-service");
+              expect(decoded.issued_by).toBe("climate-advisor-service");
+              expect(decoded.inventory_id).toBeUndefined();
+            },
         },
-        { "X-CA-Service-Key": "wrong" },
+        { reset },
       ),
-    );
+    45_000,
+  );
 
-    expect(missingResponse.status).toBe(401);
-    expect(wrongResponse.status).toBe(401);
-  });
-
-  it("rechecks live role, permissions, and user existence with a cached token", async () => {
-    jest.mocked(db.models.User.findByPk).mockResolvedValueOnce(
-      db.models.User.build({
-        userId: USER_ID,
-        email: "user@example.test",
-        role: Roles.Admin,
-      }),
-    );
-    const fetchSpy = jest
-      .spyOn(global, "fetch")
-      .mockImplementation(async (_, init) =>
-        postUserToken(
-          makeRequest(
-            "/api/v1/internal/ca/user-token",
-            JSON.parse(String(init?.body)),
-            init?.headers,
-          ),
-        ),
-      );
-    const token = await issueClimateAdvisorUserToken({ userId: USER_ID });
-    const request = () =>
-      postAllowedCapabilities(
-        makeRequest(
-          "/api/v1/internal/ca/capabilities/allowed-capabilities",
-          allowedBody(),
-          serviceHeaders(token.access_token),
-        ),
-        { params: Promise.resolve({}) },
-      );
-    expect((await request()).status).toBe(200);
-    expect(
-      jest.mocked(PermissionService.canAccessInventory).mock.calls.at(-1)?.[0]
-        .user.role,
-    ).toBe(Roles.User);
-
-    jest
-      .mocked(PermissionService.canAccessInventory)
-      .mockRejectedValueOnce(new createHttpError.Forbidden("Access revoked"));
-    expect((await request()).status).toBe(403);
-    jest.mocked(db.models.User.findOne).mockResolvedValueOnce(null);
-    expect((await request()).status).toBe(401);
-    expect(
-      (await issueClimateAdvisorUserToken({ userId: USER_ID })).access_token,
-    ).toBe(token.access_token);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects token exchange for nonexistent users", async () => {
-    (
-      db.models.User.findByPk as jest.MockedFunction<
-        typeof db.models.User.findByPk
-      >
-    ).mockResolvedValueOnce(null);
-
-    const response = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
+  it(
+    "checks the service JWT and live user access on every capability request",
+    () =>
+      cases(
         {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
+          "rechecks live role, permissions, and user existence with a cached token":
+            async () => {
+              jest.mocked(db.models.User.findByPk).mockResolvedValueOnce(
+                db.models.User.build({
+                  userId: USER_ID,
+                  email: "user@example.test",
+                  role: Roles.Admin,
+                }),
+              );
+              const fetchSpy = jest
+                .spyOn(global, "fetch")
+                .mockImplementation(async (_, init) =>
+                  postUserToken(
+                    makeRequest(
+                      "/api/v1/internal/ca/user-token",
+                      JSON.parse(String(init?.body)),
+                      init?.headers,
+                    ),
+                  ),
+                );
+              const token = await issueClimateAdvisorUserToken({
+                userId: USER_ID,
+              });
+              const request = () =>
+                postAllowedCapabilities(
+                  makeRequest(
+                    "/api/v1/internal/ca/capabilities/allowed-capabilities",
+                    allowedBody(),
+                    serviceHeaders(token.access_token),
+                  ),
+                  { params: Promise.resolve({}) },
+                );
+              expect((await request()).status).toBe(200);
+              expect(
+                jest
+                  .mocked(PermissionService.canAccessInventory)
+                  .mock.calls.at(-1)?.[0].user.role,
+              ).toBe(Roles.User);
+
+              jest
+                .mocked(PermissionService.canAccessInventory)
+                .mockRejectedValueOnce(
+                  new createHttpError.Forbidden("Access revoked"),
+                );
+              expect((await request()).status).toBe(403);
+              jest.mocked(db.models.User.findOne).mockResolvedValueOnce(null);
+              expect((await request()).status).toBe(401);
+              expect(
+                (await issueClimateAdvisorUserToken({ userId: USER_ID }))
+                  .access_token,
+              ).toBe(token.access_token);
+              expect(fetchSpy).toHaveBeenCalledTimes(1);
+            },
+          "rejects malformed and signed-but-wrong service JWTs": async () => {
+            const tokenCases = [
+              {
+                expectedStatus: 401,
+                token: "not-a-real-jwt",
+              },
+              {
+                expectedStatus: 401,
+                token: serviceToken(USER_ID, {
+                  audience: "https://wrong.example",
+                }),
+              },
+              {
+                expectedStatus: 401,
+                token: serviceToken(USER_ID, {
+                  issuedBy: "wrong-service",
+                  issuer: "wrong-service",
+                }),
+              },
+              {
+                expectedStatus: 401,
+                token: serviceToken(undefined),
+              },
+              {
+                bodyUserId: OTHER_USER_ID,
+                expectedStatus: 403,
+                token: serviceToken(USER_ID),
+              },
+            ];
+
+            for (const testCase of tokenCases) {
+              const response = await postAllowedCapabilities(
+                makeRequest(
+                  "/api/v1/internal/ca/capabilities/allowed-capabilities",
+                  allowedBody(testCase.bodyUserId ?? USER_ID),
+                  serviceHeaders(testCase.token),
+                ),
+                { params: Promise.resolve({}) },
+              );
+              expect(response.status).toBe(testCase.expectedStatus);
+            }
+          },
+          "accepts a valid token and rejects inaccessible inventory at capability check time":
+            async () => {
+              const tokenResponse = await postUserToken(
+                makeRequest(
+                  "/api/v1/internal/ca/user-token",
+                  {
+                    inventory_id: OTHER_INVENTORY_ID,
+                    user_id: USER_ID,
+                  },
+                  { "X-CA-Service-Key": "ci-shared-service-key" },
+                ),
+              );
+              const payload = (await expectJsonStatus(tokenResponse, 200)) as {
+                access_token: string;
+              };
+
+              const validResponse = await postAllowedCapabilities(
+                makeRequest(
+                  "/api/v1/internal/ca/capabilities/allowed-capabilities",
+                  allowedBody(),
+                  serviceHeaders(payload.access_token),
+                ),
+                { params: Promise.resolve({}) },
+              );
+              await expectJsonStatus(validResponse, 200);
+
+              jest
+                .spyOn(PermissionService, "canAccessInventory")
+                .mockRejectedValueOnce(
+                  new createHttpError.Forbidden("No inventory access"),
+                );
+              const inaccessibleResponse = await postAllowedCapabilities(
+                makeRequest(
+                  "/api/v1/internal/ca/capabilities/allowed-capabilities",
+                  allowedBody(USER_ID, OTHER_INVENTORY_ID),
+                  serviceHeaders(payload.access_token),
+                ),
+                { params: Promise.resolve({}) },
+              );
+              expect(inaccessibleResponse.status).toBe(403);
+            },
         },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
+        { reset },
       ),
-    );
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: "User not found" });
-  });
-
-  it("issues a deployment-compatible user-scoped JWT without inventory claims", async () => {
-    const response = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
-      ),
-    );
-
-    const payload = (await expectJsonStatus(response, 200)) as {
-      access_token: string;
-    };
-    const decoded = jwt.verify(
-      payload.access_token,
-      process.env.VERIFICATION_TOKEN_SECRET!,
-    ) as jwt.JwtPayload;
-    expect(decoded.sub).toBe(USER_ID);
-    expect(decoded.aud).toBe(process.env.HOST);
-    expect(decoded.iss).toBe("climate-advisor-service");
-    expect(decoded.issued_by).toBe("climate-advisor-service");
-    expect(decoded.inventory_id).toBeUndefined();
-  });
-
-  it("rejects malformed and signed-but-wrong service JWTs", async () => {
-    const cases = [
-      {
-        expectedStatus: 401,
-        token: "not-a-real-jwt",
-      },
-      {
-        expectedStatus: 401,
-        token: serviceToken(USER_ID, { audience: "https://wrong.example" }),
-      },
-      {
-        expectedStatus: 401,
-        token: serviceToken(USER_ID, {
-          issuedBy: "wrong-service",
-          issuer: "wrong-service",
-        }),
-      },
-      {
-        expectedStatus: 401,
-        token: serviceToken(undefined),
-      },
-      {
-        bodyUserId: OTHER_USER_ID,
-        expectedStatus: 403,
-        token: serviceToken(USER_ID),
-      },
-    ];
-
-    for (const testCase of cases) {
-      const response = await postAllowedCapabilities(
-        makeRequest(
-          "/api/v1/internal/ca/capabilities/allowed-capabilities",
-          allowedBody(testCase.bodyUserId ?? USER_ID),
-          serviceHeaders(testCase.token),
-        ),
-        { params: Promise.resolve({}) },
-      );
-      expect(response.status).toBe(testCase.expectedStatus);
-    }
-  });
-
-  it("accepts a valid token and rejects inaccessible inventory at capability check time", async () => {
-    const tokenResponse = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: OTHER_INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
-      ),
-    );
-    const payload = (await expectJsonStatus(tokenResponse, 200)) as {
-      access_token: string;
-    };
-
-    const validResponse = await postAllowedCapabilities(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/allowed-capabilities",
-        allowedBody(),
-        serviceHeaders(payload.access_token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-    await expectJsonStatus(validResponse, 200);
-
-    jest
-      .spyOn(PermissionService, "canAccessInventory")
-      .mockRejectedValueOnce(
-        new createHttpError.Forbidden("No inventory access"),
-      );
-    const inaccessibleResponse = await postAllowedCapabilities(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/allowed-capabilities",
-        allowedBody(USER_ID, OTHER_INVENTORY_ID),
-        serviceHeaders(payload.access_token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-    expect(inaccessibleResponse.status).toBe(403);
-  });
+    45_000,
+  );
 
   it("requires current inventory membership for draft capabilities and commits", async () => {
     jest.mocked(PermissionService.canAccessInventory).mockRestore();

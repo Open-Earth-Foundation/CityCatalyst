@@ -18,6 +18,7 @@ import {
   readStoredDraftContext,
   writeStoredDraftContext,
 } from "@/components/StationaryEnergyDraft/storage";
+import { cases } from "./helpers/cases";
 
 let streamOptions: SSEStreamOptions;
 const startStream = jest.fn(
@@ -123,7 +124,7 @@ async function poll(nextStatus: DraftStatusResponse["status"]) {
 }
 
 describe("chat-started draft continuation", () => {
-  beforeEach(() => {
+  const setUp = () => {
     (
       globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -131,149 +132,197 @@ describe("chat-started draft continuation", () => {
     window.localStorage.clear();
     startStream.mockClear();
     status = "generating";
-  });
+  };
 
-  afterEach(async () => {
+  const tearDown = async () => {
     await act(async () => root.unmount());
     container.remove();
     jest.useRealTimers();
-  });
+  };
 
-  it("keeps the earlier request during a follow-up question, then resumes it once", async () => {
-    await mount();
-    await queueRequest();
-    await act(async () => {
-      controller.actions.sendChatMessage("Which sources are available?");
-      await flush();
-    });
-    expect(controller.state.pendingDraftStartRequest).toBe(request);
-    expect(readStoredDraftContext("inventory-1")?.pendingRequest).toBe(request);
-    await poll("ready");
-    expect(startStream).toHaveBeenCalledTimes(2);
-    await act(async () => streamOptions.onComplete?.());
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(0);
-      await flush();
-    });
-    expect(startStream).toHaveBeenCalledTimes(3);
-    const body = JSON.parse(startStream.mock.calls[2][1]?.body as string);
-    expect(body.content).toBe(request);
-    expect(body.options.stationary_energy_resume_after_draft_start).toBe(true);
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-    expect(
-      readStoredDraftContext("inventory-1")?.pendingRequest,
-    ).toBeUndefined();
-    await act(async () => {
-      streamOptions.onComplete?.();
-      await jest.advanceTimersByTimeAsync(10);
-    });
-    expect(startStream).toHaveBeenCalledTimes(3);
-  });
+  const resetHarness = async () => {
+    await tearDown();
+    setUp();
+  };
 
-  it("restores the queued request and thread after reload", async () => {
-    await mount();
-    await queueRequest();
-    await act(async () => root.unmount());
-    container.remove();
-    await mount();
-    expect(controller.state.pendingDraftStartRequest).toBe(request);
-    await poll("ready");
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(0);
-      await flush();
-    });
-    const body = JSON.parse(startStream.mock.calls[1][1]?.body as string);
-    expect(body.content).toBe(request);
-    expect(body.threadId).toBe("thread-1");
-  });
+  beforeEach(setUp);
 
-  it.each(["failed", "saved", "partially_saved", "no_changes"] as const)(
-    "clears the queue and explains why when the run becomes %s",
-    async (terminalStatus) => {
-      await mount();
-      await queueRequest();
-      await poll(terminalStatus);
-      expect(controller.state.pendingDraftStartRequest).toBe(null);
-      expect(controller.state.draftStartResumeNotice).toBe(
-        terminalStatus === "failed"
-          ? "chat-pending-request-failed"
-          : "chat-pending-request-ended",
-      );
-      expect(readStoredDraftContext("inventory-1")).toBe(null);
-      expect(startStream).toHaveBeenCalledTimes(1);
-    },
+  afterEach(tearDown);
+
+  it(
+    "resumes a queued chat request once the draft is ready",
+    () =>
+      cases(
+        {
+          "keeps the earlier request during a follow-up question, then resumes it once":
+            async () => {
+              await mount();
+              await queueRequest();
+              await act(async () => {
+                controller.actions.sendChatMessage(
+                  "Which sources are available?",
+                );
+                await flush();
+              });
+              expect(controller.state.pendingDraftStartRequest).toBe(request);
+              expect(
+                readStoredDraftContext("inventory-1")?.pendingRequest,
+              ).toBe(request);
+              await poll("ready");
+              expect(startStream).toHaveBeenCalledTimes(2);
+              await act(async () => streamOptions.onComplete?.());
+              await act(async () => {
+                await jest.advanceTimersByTimeAsync(0);
+                await flush();
+              });
+              expect(startStream).toHaveBeenCalledTimes(3);
+              const body = JSON.parse(
+                startStream.mock.calls[2][1]?.body as string,
+              );
+              expect(body.content).toBe(request);
+              expect(
+                body.options.stationary_energy_resume_after_draft_start,
+              ).toBe(true);
+              expect(controller.state.pendingDraftStartRequest).toBe(null);
+              expect(
+                readStoredDraftContext("inventory-1")?.pendingRequest,
+              ).toBeUndefined();
+              await act(async () => {
+                streamOptions.onComplete?.();
+                await jest.advanceTimersByTimeAsync(10);
+              });
+              expect(startStream).toHaveBeenCalledTimes(3);
+            },
+          "restores the queued request and thread after reload": async () => {
+            await mount();
+            await queueRequest();
+            await act(async () => root.unmount());
+            container.remove();
+            await mount();
+            expect(controller.state.pendingDraftStartRequest).toBe(request);
+            await poll("ready");
+            await act(async () => {
+              await jest.advanceTimersByTimeAsync(0);
+              await flush();
+            });
+            const body = JSON.parse(
+              startStream.mock.calls[1][1]?.body as string,
+            );
+            expect(body.content).toBe(request);
+            expect(body.threadId).toBe("thread-1");
+          },
+        },
+        { reset: resetHarness },
+      ),
+    30000,
   );
 
-  it("lets the user explicitly cancel without stopping the draft or restoring the request on reload", async () => {
-    await mount();
-    await queueRequest();
-    await act(async () => controller.actions.cancelDraftStartResume());
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-    expect(controller.state.draftStartResumeNotice).toBe(
-      "chat-pending-request-canceled",
-    );
-    expect(readStoredDraftContext("inventory-1")?.draftRunId).toBe("draft-1");
-    expect(
-      readStoredDraftContext("inventory-1")?.pendingRequest,
-    ).toBeUndefined();
-    await act(async () => root.unmount());
-    container.remove();
-    await mount();
-    await poll("ready");
-    expect(startStream).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not replay a cached request against a different deep-linked run", async () => {
-    writeStoredDraftContext("inventory-1", {
-      draftRunId: "old-draft",
-      threadId: "old-thread",
-      pendingRequest: request,
-    });
-    status = "ready";
-    await mount("other-draft");
-    await act(async () => jest.advanceTimersByTimeAsync(10));
-    expect(controller.state.activeDraftRunId).toBe("other-draft");
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-    expect(startStream).not.toHaveBeenCalled();
-  });
-
-  it("clears a request whose run failed while the page was closed", async () => {
-    writeStoredDraftContext("inventory-1", {
-      draftRunId: "draft-1",
-      threadId: "thread-1",
-      pendingRequest: request,
-    });
-    status = "failed";
-    await mount();
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-    expect(controller.state.draftStartResumeNotice).toBe(
-      "chat-pending-request-failed",
-    );
-    expect(readStoredDraftContext("inventory-1")).toBe(null);
-    expect(startStream).not.toHaveBeenCalled();
-  });
-
-  it("cancels a ready continuation before its scheduled send", async () => {
-    await mount();
-    await queueRequest();
-    status = "ready";
-    await act(async () => {
-      controller.actions.refreshActiveDraft();
-      await flush();
-    });
-    await act(async () => controller.actions.cancelDraftStartResume());
-    await act(async () => jest.advanceTimersByTimeAsync(0));
-    expect(startStream).toHaveBeenCalledTimes(1);
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-  });
-
-  it("clears the queued request when starting over", async () => {
-    await mount();
-    await queueRequest();
-    await act(async () => controller.actions.startOver());
-    expect(controller.state.pendingDraftStartRequest).toBe(null);
-    expect(readStoredDraftContext("inventory-1")).toBe(null);
-    await act(async () => jest.advanceTimersByTimeAsync(2000));
-    expect(startStream).toHaveBeenCalledTimes(1);
-  });
+  it(
+    "clears or skips a queued chat request when the run ends or the user cancels",
+    () =>
+      cases(
+        {
+          ...Object.fromEntries(
+            (["failed", "saved", "partially_saved", "no_changes"] as const).map(
+              (terminalStatus) => [
+                `clears the queue and explains why when the run becomes ${terminalStatus}`,
+                async () => {
+                  await mount();
+                  await queueRequest();
+                  await poll(terminalStatus);
+                  expect(controller.state.pendingDraftStartRequest).toBe(null);
+                  expect(controller.state.draftStartResumeNotice).toBe(
+                    terminalStatus === "failed"
+                      ? "chat-pending-request-failed"
+                      : "chat-pending-request-ended",
+                  );
+                  expect(readStoredDraftContext("inventory-1")).toBe(null);
+                  expect(startStream).toHaveBeenCalledTimes(1);
+                },
+              ],
+            ),
+          ),
+          "lets the user explicitly cancel without stopping the draft or restoring the request on reload":
+            async () => {
+              await mount();
+              await queueRequest();
+              await act(async () =>
+                controller.actions.cancelDraftStartResume(),
+              );
+              expect(controller.state.pendingDraftStartRequest).toBe(null);
+              expect(controller.state.draftStartResumeNotice).toBe(
+                "chat-pending-request-canceled",
+              );
+              expect(readStoredDraftContext("inventory-1")?.draftRunId).toBe(
+                "draft-1",
+              );
+              expect(
+                readStoredDraftContext("inventory-1")?.pendingRequest,
+              ).toBeUndefined();
+              await act(async () => root.unmount());
+              container.remove();
+              await mount();
+              await poll("ready");
+              expect(startStream).toHaveBeenCalledTimes(1);
+            },
+          "does not replay a cached request against a different deep-linked run":
+            async () => {
+              writeStoredDraftContext("inventory-1", {
+                draftRunId: "old-draft",
+                threadId: "old-thread",
+                pendingRequest: request,
+              });
+              status = "ready";
+              await mount("other-draft");
+              await act(async () => jest.advanceTimersByTimeAsync(10));
+              expect(controller.state.activeDraftRunId).toBe("other-draft");
+              expect(controller.state.pendingDraftStartRequest).toBe(null);
+              expect(startStream).not.toHaveBeenCalled();
+            },
+          "clears a request whose run failed while the page was closed":
+            async () => {
+              writeStoredDraftContext("inventory-1", {
+                draftRunId: "draft-1",
+                threadId: "thread-1",
+                pendingRequest: request,
+              });
+              status = "failed";
+              await mount();
+              expect(controller.state.pendingDraftStartRequest).toBe(null);
+              expect(controller.state.draftStartResumeNotice).toBe(
+                "chat-pending-request-failed",
+              );
+              expect(readStoredDraftContext("inventory-1")).toBe(null);
+              expect(startStream).not.toHaveBeenCalled();
+            },
+          "cancels a ready continuation before its scheduled send":
+            async () => {
+              await mount();
+              await queueRequest();
+              status = "ready";
+              await act(async () => {
+                controller.actions.refreshActiveDraft();
+                await flush();
+              });
+              await act(async () =>
+                controller.actions.cancelDraftStartResume(),
+              );
+              await act(async () => jest.advanceTimersByTimeAsync(0));
+              expect(startStream).toHaveBeenCalledTimes(1);
+              expect(controller.state.pendingDraftStartRequest).toBe(null);
+            },
+          "clears the queued request when starting over": async () => {
+            await mount();
+            await queueRequest();
+            await act(async () => controller.actions.startOver());
+            expect(controller.state.pendingDraftStartRequest).toBe(null);
+            expect(readStoredDraftContext("inventory-1")).toBe(null);
+            await act(async () => jest.advanceTimersByTimeAsync(2000));
+            expect(startStream).toHaveBeenCalledTimes(1);
+          },
+        },
+        { reset: resetHarness },
+      ),
+    135000,
+  );
 });

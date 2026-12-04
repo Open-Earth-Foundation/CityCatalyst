@@ -8,6 +8,7 @@ import {
 } from "@jest/globals";
 
 import { funderRequest as funder } from "./fixtures/concept-note-funder";
+import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const uploadId = "22222222-2222-4222-8222-222222222222";
@@ -52,41 +53,71 @@ beforeAll(async () => {
       POST: Handler;
     });
 });
-beforeEach(() => {
+const resetMocks = () => {
   jest.clearAllMocks();
   loadRunCity.mockResolvedValue(cityId);
   callApi.mockResolvedValue(
     Response.json({ funder_import: null }, { status: 200 }),
   );
-});
+};
+beforeEach(resetMocks);
 
 describe("Funder API boundary", () => {
-  it.each(["funder", "template"] as const)(
-    "starts a %s import after the city check",
-    async (kind) => {
-      callApi.mockResolvedValue(
-        Response.json(
-          { funder_import: { status: "processing" } },
-          { status: 202 },
+  it("forwards import starts and reviewed funder values after the city check", () =>
+    cases(
+      [
+        ...(["funder", "template"] as const).map(
+          (kind) =>
+            [
+              `starts a ${kind} import after the city check`,
+              async () => {
+                callApi.mockResolvedValue(
+                  Response.json(
+                    { funder_import: { status: "processing" } },
+                    { status: 202 },
+                  ),
+                );
+                const response = await startImport(
+                  post(kind === "funder" ? { uploadId } : { uploadId, kind }),
+                  context,
+                );
+                expect(response.status).toBe(202);
+                expect(callApi).toHaveBeenCalledWith(
+                  expect.objectContaining({
+                    cityId,
+                    session,
+                    path: `/v1/concept-notes/${runId}/funder-imports`,
+                    method: "POST",
+                    body: { upload_id: uploadId, kind },
+                    searchParams: { user_id: "owner" },
+                  }),
+                );
+              },
+            ] as const,
         ),
-      );
-      const response = await startImport(
-        post(kind === "funder" ? { uploadId } : { uploadId, kind }),
-        context,
-      );
-      expect(response.status).toBe(202);
-      expect(callApi).toHaveBeenCalledWith(
-        expect.objectContaining({
-          cityId,
-          session,
-          path: `/v1/concept-notes/${runId}/funder-imports`,
-          method: "POST",
-          body: { upload_id: uploadId, kind },
-          searchParams: { user_id: "owner" },
-        }),
-      );
-    },
-  );
+        [
+          "forwards reviewed funder values",
+          async () => {
+            const created = { funder_id: "f", funding_opportunity_id: "o" };
+            callApi.mockResolvedValue(Response.json(created, { status: 201 }));
+            const response = await createFunder(post(funder), context);
+            expect(response.status).toBe(201);
+            expect(await response.json()).toEqual(created);
+            expect(callApi).toHaveBeenCalledWith(
+              expect.objectContaining({
+                cityId,
+                session,
+                path: `/v1/concept-notes/${runId}/funders`,
+                method: "POST",
+                searchParams: { user_id: "owner" },
+                body: funder,
+              }),
+            );
+          },
+        ],
+      ],
+      { reset: resetMocks },
+    ));
 
   it("reads and discards the current import, keeping upstream codes", async () => {
     const read = await getImport(new Request("http://localhost"), context);
@@ -115,134 +146,165 @@ describe("Funder API boundary", () => {
     expect(await conflict.json()).toEqual({ detail });
   });
 
-  it("forwards reviewed funder values", async () => {
-    const created = { funder_id: "f", funding_opportunity_id: "o" };
-    callApi.mockResolvedValue(Response.json(created, { status: 201 }));
-    const response = await createFunder(post(funder), context);
-    expect(response.status).toBe(201);
-    expect(await response.json()).toEqual(created);
-    expect(callApi).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cityId,
-        session,
-        path: `/v1/concept-notes/${runId}/funders`,
-        method: "POST",
-        searchParams: { user_id: "owner" },
-        body: funder,
-      }),
-    );
-  });
-
-  it.each([404, 409, 500])(
-    "strips internal problem metadata while preserving public errors at %s",
-    async (status) => {
-      const detail = {
-        code: "funder_import_pending",
-        message: "Review the draft",
-      };
-      callApi.mockResolvedValue(
-        Response.json(
-          {
-            detail: { ...detail, error: "internal secret" },
-            instance: "http://internal-ca/funder-imports?user_id=private",
-            title: "internal secret",
-          },
-          { status },
+  it("sanitizes upstream error details to the public contract", () =>
+    cases(
+      [
+        ...[404, 409, 500].map(
+          (status) =>
+            [
+              `strips internal problem metadata while preserving public errors at ${status}`,
+              async () => {
+                const detail = {
+                  code: "funder_import_pending",
+                  message: "Review the draft",
+                };
+                callApi.mockResolvedValue(
+                  Response.json(
+                    {
+                      detail: { ...detail, error: "internal secret" },
+                      instance:
+                        "http://internal-ca/funder-imports?user_id=private",
+                      title: "internal secret",
+                    },
+                    { status },
+                  ),
+                );
+                const response = await startImport(post({ uploadId }), context);
+                expect(response.status).toBe(status);
+                expect(await response.json()).toEqual({ detail });
+              },
+            ] as const,
         ),
-      );
-      const response = await startImport(post({ uploadId }), context);
-      expect(response.status).toBe(status);
-      expect(await response.json()).toEqual({ detail });
-    },
-  );
-
-  it.each([
-    { message: "internal secret" },
-    { code: { nested: "internal secret" } },
-    "internal secret",
-  ])("drops errors outside the public contract: %j", async (detail) => {
-    callApi.mockResolvedValue(Response.json({ detail }, { status: 500 }));
-    const response = await getImport(new Request("http://localhost"), context);
-    expect(await response.json()).toEqual({ detail: "" });
-  });
-
-  it("does not serialize an object-valued error message", async () => {
-    callApi.mockResolvedValue(
-      Response.json(
-        {
-          detail: {
-            code: "funder_import_changed",
-            message: { error: "internal secret" },
+        ...[
+          { message: "internal secret" },
+          { code: { nested: "internal secret" } },
+          "internal secret",
+        ].map(
+          (detail) =>
+            [
+              `drops errors outside the public contract: ${JSON.stringify(detail)}`,
+              async () => {
+                callApi.mockResolvedValue(
+                  Response.json({ detail }, { status: 500 }),
+                );
+                const response = await getImport(
+                  new Request("http://localhost"),
+                  context,
+                );
+                expect(await response.json()).toEqual({ detail: "" });
+              },
+            ] as const,
+        ),
+        [
+          "does not serialize an object-valued error message",
+          async () => {
+            callApi.mockResolvedValue(
+              Response.json(
+                {
+                  detail: {
+                    code: "funder_import_changed",
+                    message: { error: "internal secret" },
+                  },
+                },
+                { status: 409 },
+              ),
+            );
+            const response = await getImport(
+              new Request("http://localhost"),
+              context,
+            );
+            expect(await response.json()).toEqual({
+              detail: { code: "funder_import_changed" },
+            });
           },
-        },
-        { status: 409 },
+        ],
+      ],
+      { reset: resetMocks },
+    ));
+
+  it("rejects invalid input before any upstream call", () =>
+    cases(
+      (
+        [
+          [
+            "a discard without an import id",
+            () =>
+              discardImport(
+                new Request("http://localhost", { method: "DELETE" }),
+                context,
+              ),
+          ],
+          [
+            "an invalid discard import id",
+            () =>
+              discardImport(
+                new Request("http://localhost?importId=invalid", {
+                  method: "DELETE",
+                }),
+                context,
+              ),
+          ],
+          [
+            "a discard with the import id only in the obsolete body",
+            () => discardImport(post({ importId: uploadId }), context),
+          ],
+          [
+            "an invalid upload id",
+            () => startImport(post({ uploadId: "x" }), context),
+          ],
+          [
+            "an empty funder name",
+            () =>
+              createFunder(
+                post({ ...funder, funder: { ...funder.funder, name: " " } }),
+                context,
+              ),
+          ],
+        ] as const
+      ).map(
+        ([name, call]) =>
+          [
+            `rejects ${name} before any upstream call`,
+            async () => {
+              await expect(call()).rejects.toMatchObject({ name: "ZodError" });
+              expect(callApi).not.toHaveBeenCalled();
+            },
+          ] as const,
       ),
-    );
-    const response = await getImport(new Request("http://localhost"), context);
-    expect(await response.json()).toEqual({
-      detail: { code: "funder_import_changed" },
-    });
-  });
+      { reset: resetMocks },
+    ));
 
-  it.each([
-    [
-      "a discard without an import id",
-      () =>
-        discardImport(
-          new Request("http://localhost", { method: "DELETE" }),
-          context,
-        ),
-    ],
-    [
-      "an invalid discard import id",
-      () =>
-        discardImport(
-          new Request("http://localhost?importId=invalid", {
-            method: "DELETE",
-          }),
-          context,
-        ),
-    ],
-    [
-      "a discard with the import id only in the obsolete body",
-      () => discardImport(post({ importId: uploadId }), context),
-    ],
-    [
-      "an invalid upload id",
-      () => startImport(post({ uploadId: "x" }), context),
-    ],
-    [
-      "an empty funder name",
-      () =>
-        createFunder(
-          post({ ...funder, funder: { ...funder.funder, name: " " } }),
-          context,
-        ),
-    ],
-  ])("rejects %s before any upstream call", async (_name, call) => {
-    await expect(call()).rejects.toMatchObject({ name: "ZodError" });
-    expect(callApi).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      "reading an import",
-      () =>
-        getImport(new Request("http://localhost"), {
-          ...context,
-          session: null,
-        }),
-    ],
-    [
-      "creating a funder",
-      () => createFunder(post(funder), { ...context, session: null }),
-    ],
-    [
-      "creating with invalid details",
-      () => createFunder(post({}), { ...context, session: null }),
-    ],
-  ])("requires authentication before %s", async (_name, call) => {
-    await expect(call()).rejects.toMatchObject({ statusCode: 401 });
-    expect(callApi).not.toHaveBeenCalled();
-  });
+  it("requires authentication before any upstream call", () =>
+    cases(
+      (
+        [
+          [
+            "reading an import",
+            () =>
+              getImport(new Request("http://localhost"), {
+                ...context,
+                session: null,
+              }),
+          ],
+          [
+            "creating a funder",
+            () => createFunder(post(funder), { ...context, session: null }),
+          ],
+          [
+            "creating with invalid details",
+            () => createFunder(post({}), { ...context, session: null }),
+          ],
+        ] as const
+      ).map(
+        ([name, call]) =>
+          [
+            `requires authentication before ${name}`,
+            async () => {
+              await expect(call()).rejects.toMatchObject({ statusCode: 401 });
+              expect(callApi).not.toHaveBeenCalled();
+            },
+          ] as const,
+      ),
+      { reset: resetMocks },
+    ));
 });

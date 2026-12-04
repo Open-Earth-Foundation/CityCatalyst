@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { ChakraProvider } from "@chakra-ui/react";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type { ConceptNoteChatThread } from "@/util/types";
+import { cases } from "./helpers/cases";
 
 const latestId = "11111111-1111-4111-8111-111111111111";
 const olderId = "22222222-2222-4222-8222-222222222222";
@@ -119,7 +120,7 @@ const selectItem = async (item: HTMLElement) => {
   }
 };
 
-beforeEach(() => {
+function mount() {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
   globalThis.ResizeObserver = class {
@@ -132,96 +133,132 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-});
-afterEach(async () => {
+}
+async function unmount() {
   await act(async () => root.unmount());
   container.remove();
   jest.clearAllMocks();
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
+}
+/** Gives each case of a merged test the fresh root a separate test starts with. */
+async function remount() {
+  await unmount();
+  mount();
+}
+beforeEach(mount);
+afterEach(unmount);
 
-it("numbers the active chat from the oldest and hides the notice on the latest", async () => {
-  await render(latestId);
-  expect(trigger().textContent).toContain("chat-number:2");
-  expect(
-    container.querySelector('[data-testid="concept-note-older-chat"]'),
-  ).toBeNull();
-});
+it(
+  "numbers, lists, switches and starts chats from the switcher",
+  () =>
+    cases(
+      {
+        "numbers the active chat from the oldest and hides the notice on the latest":
+          async () => {
+            await render(latestId);
+            expect(trigger().textContent).toContain("chat-number:2");
+            expect(
+              container.querySelector(
+                '[data-testid="concept-note-older-chat"]',
+              ),
+            ).toBeNull();
+          },
+        "lists previous chats and switches to the selected one": async () => {
+          await render(latestId);
+          await act(async () => trigger().click());
+          // Counts and previews change as messages are sent, so opening refreshes them.
+          expect(refetchThreads).toHaveBeenCalledTimes(1);
+          const items = menuItems();
+          expect(items).toHaveLength(2);
+          expect(items[0].dataset.active).toBe("true");
+          expect(items[1].textContent).toContain("chat-number:1");
+          expect(items[1].textContent).toContain(
+            "Summarise the Climate Action Plan",
+          );
+          expect(items[1].textContent).toContain("chat-message-count:9");
+          await selectItem(items[1]);
+          expect(activateThread).toHaveBeenCalledWith({
+            cityId: "city",
+            runId: "run",
+            threadId: olderId,
+          });
+        },
+        "starts a new chat from the menu and reports success": async () => {
+          await render(latestId);
+          await act(async () => trigger().click());
+          await selectItem(
+            document.querySelector<HTMLElement>(
+              '[data-testid="concept-note-start-new-chat"]',
+            )!,
+          );
+          expect(startChat).toHaveBeenCalledWith({
+            cityId: "city",
+            runId: "run",
+          });
+          expect(toast).toHaveBeenCalledWith(
+            expect.objectContaining({ title: "start-new-chat-success" }),
+          );
+        },
+      },
+      { reset: remount },
+    ),
+  45_000,
+);
 
-it("lists previous chats and switches to the selected one", async () => {
-  await render(latestId);
-  await act(async () => trigger().click());
-  // Counts and previews change as messages are sent, so opening refreshes them.
-  expect(refetchThreads).toHaveBeenCalledTimes(1);
-  const items = menuItems();
-  expect(items).toHaveLength(2);
-  expect(items[0].dataset.active).toBe("true");
-  expect(items[1].textContent).toContain("chat-number:1");
-  expect(items[1].textContent).toContain("Summarise the Climate Action Plan");
-  expect(items[1].textContent).toContain("chat-message-count:9");
-  await selectItem(items[1]);
-  expect(activateThread).toHaveBeenCalledWith({
-    cityId: "city",
-    runId: "run",
-    threadId: olderId,
-  });
-});
-
-it("starts a new chat from the menu and reports success", async () => {
-  await render(latestId);
-  await act(async () => trigger().click());
-  await selectItem(
-    document.querySelector<HTMLElement>(
-      '[data-testid="concept-note-start-new-chat"]',
-    )!,
-  );
-  expect(startChat).toHaveBeenCalledWith({ cityId: "city", runId: "run" });
-  expect(toast).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "start-new-chat-success" }),
-  );
-});
-
-it("offers a way back to the latest chat while an earlier one is active", async () => {
-  await render(olderId);
-  expect(trigger().textContent).toContain("chat-number:1");
-  const back = container.querySelector<HTMLButtonElement>(
-    '[data-testid="concept-note-back-to-latest-chat"]',
-  );
-  expect(back).not.toBeNull();
-  await act(async () => back!.click());
-  expect(activateThread).toHaveBeenCalledWith({
-    cityId: "city",
-    runId: "run",
-    threadId: latestId,
-  });
-});
-
-it("keeps the way back disabled while a reply or drafting is in flight", async () => {
-  await render(olderId, true);
-  const back = container.querySelector<HTMLButtonElement>(
-    '[data-testid="concept-note-back-to-latest-chat"]',
-  )!;
-  expect(back.disabled).toBe(true);
-  expect(trigger().disabled).toBe(true);
-  await act(async () => back.click());
-  expect(activateThread).not.toHaveBeenCalled();
-});
-
-it("explains a busy run instead of switching", async () => {
-  activateThread.mockReturnValue({
-    unwrap: async () => {
-      throw { status: 409, data: {} };
-    },
-  });
-  await render(olderId);
-  await act(async () =>
-    container
-      .querySelector<HTMLButtonElement>(
-        '[data-testid="concept-note-back-to-latest-chat"]',
-      )!
-      .click(),
-  );
-  expect(toast).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "switch-chat-conflict", type: "error" }),
-  );
-});
+it(
+  "offers a guarded way back to the latest chat",
+  () =>
+    cases(
+      {
+        "offers a way back to the latest chat while an earlier one is active":
+          async () => {
+            await render(olderId);
+            expect(trigger().textContent).toContain("chat-number:1");
+            const back = container.querySelector<HTMLButtonElement>(
+              '[data-testid="concept-note-back-to-latest-chat"]',
+            );
+            expect(back).not.toBeNull();
+            await act(async () => back!.click());
+            expect(activateThread).toHaveBeenCalledWith({
+              cityId: "city",
+              runId: "run",
+              threadId: latestId,
+            });
+          },
+        "keeps the way back disabled while a reply or drafting is in flight":
+          async () => {
+            await render(olderId, true);
+            const back = container.querySelector<HTMLButtonElement>(
+              '[data-testid="concept-note-back-to-latest-chat"]',
+            )!;
+            expect(back.disabled).toBe(true);
+            expect(trigger().disabled).toBe(true);
+            await act(async () => back.click());
+            expect(activateThread).not.toHaveBeenCalled();
+          },
+        "explains a busy run instead of switching": async () => {
+          activateThread.mockReturnValue({
+            unwrap: async () => {
+              throw { status: 409, data: {} };
+            },
+          });
+          await render(olderId);
+          await act(async () =>
+            container
+              .querySelector<HTMLButtonElement>(
+                '[data-testid="concept-note-back-to-latest-chat"]',
+              )!
+              .click(),
+          );
+          expect(toast).toHaveBeenCalledWith(
+            expect.objectContaining({
+              title: "switch-chat-conflict",
+              type: "error",
+            }),
+          );
+        },
+      },
+      { reset: remount },
+    ),
+  45_000,
+);

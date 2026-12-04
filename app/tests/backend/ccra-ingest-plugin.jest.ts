@@ -15,6 +15,7 @@ import type { IngestPluginContext } from "@/backend/ingest/plugin";
 import type { IngestItemRecord } from "@/backend/ingest/types";
 import type { LLMClient } from "@/backend/llm";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
+import { cases } from "../helpers/cases";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const PDF = Buffer.from("%PDF-1.7\nfake");
@@ -144,367 +145,388 @@ async function runPlugin(
 }
 
 describe("CcraIngestPlugin", () => {
-  it("stops at review with sourced, unconfirmed drafts and no commit", async () => {
-    const { llm } = fakeLlm(valuesReply([HAZARD]));
-    const { finished, item, review, urls } = await runPlugin(llm);
+  it("builds the review bundle and stops before commit", () =>
+    cases({
+      "stops at review with sourced, unconfirmed drafts and no commit":
+        async () => {
+          const { llm } = fakeLlm(valuesReply([HAZARD]));
+          const { finished, item, review, urls } = await runPlugin(llm);
 
-    expect(urls).toHaveLength(1);
-    expect(finished.status).toBe("awaiting_review");
-    expect(finished.awaitingReviewCount).toBe(1);
-    expect(item.status).toBe("awaiting_review");
-    expect(item.stage).toBe("decide");
-    expect(review?.bundle.values).toEqual([
-      {
-        fieldId: "B1.2a",
-        value: HAZARD.value,
-        source: { file: "madrid.pdf", page: 1, quote: HAZARD.quote },
-        origin: "ai_draft",
-        confirmed: false,
+          expect(urls).toHaveLength(1);
+          expect(finished.status).toBe("awaiting_review");
+          expect(finished.awaitingReviewCount).toBe(1);
+          expect(item.status).toBe("awaiting_review");
+          expect(item.stage).toBe("decide");
+          expect(review?.bundle.values).toEqual([
+            {
+              fieldId: "B1.2a",
+              value: HAZARD.value,
+              source: { file: "madrid.pdf", page: 1, quote: HAZARD.quote },
+              origin: "ai_draft",
+              confirmed: false,
+            },
+          ]);
+        },
+      "calls the LLM with the crva_extraction role": async () => {
+        const { llm, options } = fakeLlm(valuesReply([HAZARD]));
+        await runPlugin(llm);
+
+        expect(options.length).toBeGreaterThan(0);
+        for (const option of options) {
+          expect(option.use).toBe("crva_extraction");
+          expect(option).not.toHaveProperty("model");
+          expect(option).not.toHaveProperty("temperature");
+        }
       },
-    ]);
-  });
+      "warns about each required field the document does not cover":
+        async () => {
+          const { llm } = fakeLlm(valuesReply([HAZARD]));
+          const { item, review } = await runPlugin(llm);
 
-  it("calls the LLM with the crva_extraction role", async () => {
-    const { llm, options } = fakeLlm(valuesReply([HAZARD]));
-    await runPlugin(llm);
+          expect(review?.coverage).toMatchObject({
+            coveredCount: 1,
+            fieldCount: 12,
+          });
+          expect(review?.bundle.uncoveredFields).toContain("E1.1a");
+          expect(review?.bundle.uncoveredFields).not.toContain("B1.2a");
+          expect(item.warnings).toContain(
+            "Required field not covered: E1.1a Key risks",
+          );
+        },
+      "lists figures with caption and page and never sends them to the LLM":
+        async () => {
+          const { llm, calls } = fakeLlm(valuesReply([]));
+          const { review } = await runPlugin(llm);
 
-    expect(options.length).toBeGreaterThan(0);
-    for (const option of options) {
-      expect(option.use).toBe("crva_extraction");
-      expect(option).not.toHaveProperty("model");
-      expect(option).not.toHaveProperty("temperature");
-    }
-  });
+          expect(review?.bundle.figures).toEqual([
+            {
+              page: 2,
+              imageId: "img-0.jpeg",
+              caption: "Figura 1. Mapa de calor",
+            },
+          ]);
+          expect(calls.join()).not.toContain("img-0.jpeg");
+        },
+      "wraps the excerpt in delimiters": async () => {
+        const { llm, calls } = fakeLlm(valuesReply([]));
+        await runPlugin(llm);
 
-  it("commit always throws", async () => {
-    const plugin = new CcraIngestPlugin();
-    await expect(plugin.commit()).rejects.toMatchObject({
-      code: "commit_failed",
-    });
-  });
+        expect(calls[0]).toMatch(/<excerpt>\n\[page 1\][\s\S]*<\/excerpt>$/);
+      },
+      "round-trips the bundle through a review draft": async () => {
+        const { review } = await runPlugin(fakeLlm(valuesReply([HAZARD])).llm);
+        const plugin = new CcraIngestPlugin();
+        const bundle = review!.bundle;
 
-  it("drops a quote that is not on its cited page and reports it", async () => {
-    const invented = { ...HAZARD, quote: "Las inundaciones destruyeron todo" };
-    const wrongPage = { ...HAZARD, page: 2 };
-    const { llm } = fakeLlm(valuesReply([invented, wrongPage]));
-    const { finished, review } = await runPlugin(llm);
+        const draft = plugin.serializeReviewDraft(bundle);
 
-    expect(finished.status).toBe("awaiting_review");
-    expect(review?.bundle.values).toEqual([]);
-    expect(review?.bundle.dropped).toEqual([
-      expect.objectContaining({
-        fieldId: "B1.2a",
-        reason: "quote_not_on_page",
-      }),
-      expect.objectContaining({
-        fieldId: "B1.2a",
-        reason: "quote_not_on_page",
-      }),
-    ]);
-  });
+        expect(draft).toEqual(bundle);
+        expect(draft).not.toBe(bundle);
+        expect(plugin.hydrateReviewDraft(draft)).toEqual(bundle);
+      },
+      "skips commit, catalog, and review persist when dryRun is true":
+        async () => {
+          const { llm } = fakeLlm(valuesReply([HAZARD]));
+          const { finished, item } = await runPlugin(llm, PDF, {
+            dryRun: true,
+          });
 
-  it("drops a value that does not match its field schema", async () => {
-    const rated = { ...HAZARD, value: { name: "Olas de calor" } };
-    const { llm } = fakeLlm(valuesReply([rated]));
-    const { review } = await runPlugin(llm);
-
-    expect(review?.bundle.values).toEqual([]);
-    expect(review?.bundle.dropped[0]?.reason).toBe("invalid_value");
-  });
-
-  it("warns about source data over 10 years old", async () => {
-    const { llm } = fakeLlm(valuesReply([OLD_SOURCE]));
-    const { item } = await runPlugin(llm);
-
-    expect(item.warnings).toContain(
-      "Data source over 10 years old (X.1): Censo municipal (2010)",
-    );
-  });
-
-  it("does not warn at exactly 10 years", async () => {
-    const { llm } = fakeLlm(valuesReply([OLD_SOURCE]));
-    const { item } = await runPlugin(llm, PDF, { now: new Date("2020-06-01") });
-
-    expect(item.warnings.join()).not.toContain("over 10 years");
-  });
-
-  it("warns about each required field the document does not cover", async () => {
-    const { llm } = fakeLlm(valuesReply([HAZARD]));
-    const { item, review } = await runPlugin(llm);
-
-    expect(review?.coverage).toMatchObject({ coveredCount: 1, fieldCount: 12 });
-    expect(review?.bundle.uncoveredFields).toContain("E1.1a");
-    expect(review?.bundle.uncoveredFields).not.toContain("B1.2a");
-    expect(item.warnings).toContain(
-      "Required field not covered: E1.1a Key risks",
-    );
-  });
-
-  it("fails the item when a response is truncated", async () => {
-    const { llm } = fakeLlm(() => ({
-      content: '{"values": [',
-      finishReason: "length",
+          expect(finished.status).toBe("completed");
+          expect(finished.skippedCount).toBe(1);
+          expect(item.status).toBe("skipped");
+          expect(item.errorCode).toBe("dry_run");
+          expect(item.reviewDraft).toBeUndefined();
+        },
     }));
-    const { finished, item } = await runPlugin(llm);
 
-    expect(finished.status).toBe("failed");
-    expect(item.status).toBe("failed");
-    expect(item.errorCode).toBe("validation_failed");
-    expect(item.errorLog).toContain("finish_reason length");
-  });
-
-  it("fails the item on a response that is not JSON", async () => {
-    const { llm } = fakeLlm(() => ({ content: "no json" }));
-    const { item } = await runPlugin(llm);
-
-    expect(item.status).toBe("failed");
-    expect(item.errorCode).toBe("validation_failed");
-  });
-
-  it("lists figures with caption and page and never sends them to the LLM", async () => {
-    const { llm, calls } = fakeLlm(valuesReply([]));
-    const { review } = await runPlugin(llm);
-
-    expect(review?.bundle.figures).toEqual([
-      { page: 2, imageId: "img-0.jpeg", caption: "Figura 1. Mapa de calor" },
-    ]);
-    expect(calls.join()).not.toContain("img-0.jpeg");
-  });
-
-  it("sends the item bytes to OCR as a data URL by default", async () => {
-    const { urls } = await runPlugin(fakeLlm(valuesReply([])).llm);
-
-    expect(urls).toEqual([
-      `data:application/pdf;base64,${PDF.toString("base64")}`,
-    ]);
-  });
-
-  it("uses resolveDocumentUrl when it is set", async () => {
-    const urls: string[] = [];
-    const plugin = new CcraIngestPlugin({
-      resolveDocumentUrl: () => "https://example.org/crva.pdf",
-      ocr: async (url) => {
-        urls.push(url);
-        return ocrResult();
+  it("parse, adapt and commit: OCR input, provider failures, no commit", () =>
+    cases({
+      "commit always throws": async () => {
+        const plugin = new CcraIngestPlugin();
+        await expect(plugin.commit()).rejects.toMatchObject({
+          code: "commit_failed",
+        });
       },
-    });
-    const item = { buffer: PDF } as IngestItemRecord;
+      "sends the item bytes to OCR as a data URL by default": async () => {
+        const { urls } = await runPlugin(fakeLlm(valuesReply([])).llm);
 
-    await plugin.parse({ item } as IngestPluginContext);
-
-    expect(urls).toEqual(["https://example.org/crva.pdf"]);
-  });
-
-  it("fails parse when the item has no bytes", async () => {
-    const plugin = new CcraIngestPlugin({ ocr: async () => ocrResult() });
-    const item = { buffer: null } as IngestItemRecord;
-
-    await expect(
-      plugin.parse({ item } as IngestPluginContext),
-    ).rejects.toMatchObject({ code: "validation_failed" });
-  });
-
-  it("marks a provider failure in errorLog and keeps the code", async () => {
-    const down = new Error("service down");
-    const ocrPlugin = new CcraIngestPlugin({
-      ocr: async () => {
-        throw down;
+        expect(urls).toEqual([
+          `data:application/pdf;base64,${PDF.toString("base64")}`,
+        ]);
       },
-    });
-    const llmPlugin = new CcraIngestPlugin({
-      llm: () => {
-        throw down;
+      "uses resolveDocumentUrl when it is set": async () => {
+        const urls: string[] = [];
+        const plugin = new CcraIngestPlugin({
+          resolveDocumentUrl: () => "https://example.org/crva.pdf",
+          ocr: async (url) => {
+            urls.push(url);
+            return ocrResult();
+          },
+        });
+        const item = { buffer: PDF } as IngestItemRecord;
+
+        await plugin.parse({ item } as IngestPluginContext);
+
+        expect(urls).toEqual(["https://example.org/crva.pdf"]);
       },
-    });
-    const item = { buffer: PDF, originalFileName: "f.pdf" } as IngestItemRecord;
-    const ctx = { item } as IngestPluginContext;
+      "fails parse when the item has no bytes": async () => {
+        const plugin = new CcraIngestPlugin({ ocr: async () => ocrResult() });
+        const item = { buffer: null } as IngestItemRecord;
 
-    await expect(ocrPlugin.parse(ctx)).rejects.toMatchObject({
-      code: "validation_failed",
-      message: "ocr_failed: service down",
-    });
-    await expect(llmPlugin.adapt(ctx, ocrResult())).rejects.toMatchObject({
-      code: "validation_failed",
-      message: "llm_failed: service down",
-    });
-  });
+        await expect(
+          plugin.parse({ item } as IngestPluginContext),
+        ).rejects.toMatchObject({ code: "validation_failed" });
+      },
+      "marks a provider failure in errorLog and keeps the code": async () => {
+        const down = new Error("service down");
+        const ocrPlugin = new CcraIngestPlugin({
+          ocr: async () => {
+            throw down;
+          },
+        });
+        const llmPlugin = new CcraIngestPlugin({
+          llm: () => {
+            throw down;
+          },
+        });
+        const item = {
+          buffer: PDF,
+          originalFileName: "f.pdf",
+        } as IngestItemRecord;
+        const ctx = { item } as IngestPluginContext;
 
-  it("round-trips the bundle through a review draft", async () => {
-    const { review } = await runPlugin(fakeLlm(valuesReply([HAZARD])).llm);
-    const plugin = new CcraIngestPlugin();
-    const bundle = review!.bundle;
-
-    const draft = plugin.serializeReviewDraft(bundle);
-
-    expect(draft).toEqual(bundle);
-    expect(draft).not.toBe(bundle);
-    expect(plugin.hydrateReviewDraft(draft)).toEqual(bundle);
-  });
-
-  it("skips commit, catalog, and review persist when dryRun is true", async () => {
-    const { llm } = fakeLlm(valuesReply([HAZARD]));
-    const { finished, item } = await runPlugin(llm, PDF, { dryRun: true });
-
-    expect(finished.status).toBe("completed");
-    expect(finished.skippedCount).toBe(1);
-    expect(item.status).toBe("skipped");
-    expect(item.errorCode).toBe("dry_run");
-    expect(item.reviewDraft).toBeUndefined();
-  });
-
-  it("fails the item when one chunk fails among many", async () => {
-    const longPage = "Texto del informe de riesgos climaticos. ".repeat(1000);
-    const markdown = [1, 2, 3]
-      .map((page) => `<!-- page: ${page} -->\n${longPage}`)
-      .join("\n\n");
-    let call = 0;
-    const { llm } = fakeLlm(() => {
-      call += 1;
-      return { content: call === 2 ? "no json" : '{"values": []}' };
-    });
-    const { finished, item, review } = await runPlugin(llm, PDF, {
-      ocr: ocrOf(markdown, 3),
-    });
-
-    expect(call).toBeGreaterThan(1);
-    expect(finished.status).toBe("failed");
-    expect(item.errorCode).toBe("validation_failed");
-    expect(review).toBeUndefined();
-  });
-
-  it("fails the item when OCR has no usable text", async () => {
-    const { llm, calls } = fakeLlm(valuesReply([]));
-    const markdown =
-      "<!-- page: 1 -->\n![img-0.jpeg](img-0.jpeg)\n\n<!-- page: 2 -->\n![img-1.jpeg](img-1.jpeg)";
-    const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
-
-    expect(item.status).toBe("failed");
-    expect(item.errorCode).toBe("validation_failed");
-    expect(item.errorLog).toContain("no text");
-    expect(calls).toEqual([]);
-  });
-
-  it("fails the item on a finish reason other than stop", async () => {
-    const { llm } = fakeLlm(() => ({
-      content: '{"values": []}',
-      finishReason: "content_filter",
+        await expect(ocrPlugin.parse(ctx)).rejects.toMatchObject({
+          code: "validation_failed",
+          message: "ocr_failed: service down",
+        });
+        await expect(llmPlugin.adapt(ctx, ocrResult())).rejects.toMatchObject({
+          code: "validation_failed",
+          message: "llm_failed: service down",
+        });
+      },
     }));
-    const { item } = await runPlugin(llm);
 
-    expect(item.status).toBe("failed");
-    expect(item.errorLog).toContain("finish_reason content_filter");
-  });
+  it("drops values it cannot verify and reports them", () =>
+    cases({
+      "drops a quote that is not on its cited page and reports it":
+        async () => {
+          const invented = {
+            ...HAZARD,
+            quote: "Las inundaciones destruyeron todo",
+          };
+          const wrongPage = { ...HAZARD, page: 2 };
+          const { llm } = fakeLlm(valuesReply([invented, wrongPage]));
+          const { finished, review } = await runPlugin(llm);
 
-  it("wraps the excerpt in delimiters", async () => {
-    const { llm, calls } = fakeLlm(valuesReply([]));
-    await runPlugin(llm);
+          expect(finished.status).toBe("awaiting_review");
+          expect(review?.bundle.values).toEqual([]);
+          expect(review?.bundle.dropped).toEqual([
+            expect.objectContaining({
+              fieldId: "B1.2a",
+              reason: "quote_not_on_page",
+            }),
+            expect.objectContaining({
+              fieldId: "B1.2a",
+              reason: "quote_not_on_page",
+            }),
+          ]);
+        },
+      "drops a value that does not match its field schema": async () => {
+        const rated = { ...HAZARD, value: { name: "Olas de calor" } };
+        const { llm } = fakeLlm(valuesReply([rated]));
+        const { review } = await runPlugin(llm);
 
-    expect(calls[0]).toMatch(/<excerpt>\n\[page 1\][\s\S]*<\/excerpt>$/);
-  });
+        expect(review?.bundle.values).toEqual([]);
+        expect(review?.bundle.dropped[0]?.reason).toBe("invalid_value");
+      },
+      "drops a value with an implausible year": async () => {
+        const zero = { ...OLD_SOURCE, value: { name: "Censo", year: 0 } };
+        const { llm } = fakeLlm(valuesReply([zero]));
+        const { review } = await runPlugin(llm);
 
-  it("warns when the year is not in the quote or is in the future", async () => {
-    const invented = {
-      ...OLD_SOURCE,
-      value: { name: "Censo municipal", year: 2024 },
-    };
-    const future = {
-      fieldId: "A1.2a",
-      value: { name: "Plan futuro", year: 2099 },
-      page: 1,
-      quote: "Las olas de calor 2099 afectan a las personas",
-    };
-    const markdown = `<!-- page: 1 -->\nLas olas de calor 2099 afectan a las personas\n\n<!-- page: 2 -->\n${PAGE_2}`;
-    const { llm } = fakeLlm(valuesReply([invented, future]));
-    const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
+        expect(review?.bundle.values).toEqual([]);
+        expect(review?.bundle.dropped[0]?.reason).toBe("invalid_value");
+      },
+      "drops a quote found only in the page header": async () => {
+        const header = "ANALISIS DE VULNERABILIDAD DE MADRID";
+        const ocr = ocrOf(
+          `<!-- page: 1 -->\n${header}\n\nCuerpo de la pagina uno\n\n<!-- page: 2 -->\n${header}\n\nCuerpo dos`,
+        );
+        for (const page of ocr.structured.document.pages) page.header = header;
+        const value = { ...HAZARD, quote: header };
+        const { llm, calls } = fakeLlm(valuesReply([value]));
+        const { review } = await runPlugin(llm, PDF, { ocr: ocr });
 
-    expect(item.warnings).toContain(
-      "Data source year not verified: Censo municipal (2024)",
-    );
-    expect(item.warnings).toContain(
-      "Data source year not verified: Plan futuro (2099)",
-    );
-  });
+        expect(review?.bundle.values).toEqual([]);
+        expect(review?.bundle.dropped[0]?.reason).toBe("quote_not_on_page");
+        expect(calls.join()).not.toContain(header);
+      },
+    }));
 
-  it("accepts a year that the quote shows inside a code", async () => {
-    const coded = {
-      ...OLD_SOURCE,
-      value: { name: "Consumo", year: 2013 },
-      page: 1,
-      quote: "CONSUMOAGUA_2013 del Banco de Datos",
-    };
-    const markdown =
-      "<!-- page: 1 -->\nCONSUMOAGUA_2013 del Banco de Datos\n\n<!-- page: 2 -->\ndos";
-    const { llm } = fakeLlm(valuesReply([coded]));
-    const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
+  it("warns about data source years", () =>
+    cases({
+      "warns about source data over 10 years old": async () => {
+        const { llm } = fakeLlm(valuesReply([OLD_SOURCE]));
+        const { item } = await runPlugin(llm);
 
-    expect(item.warnings.join()).not.toContain("not verified");
-  });
+        expect(item.warnings).toContain(
+          "Data source over 10 years old (X.1): Censo municipal (2010)",
+        );
+      },
+      "does not warn at exactly 10 years": async () => {
+        const { llm } = fakeLlm(valuesReply([OLD_SOURCE]));
+        const { item } = await runPlugin(llm, PDF, {
+          now: new Date("2020-06-01"),
+        });
 
-  it("drops a value with an implausible year", async () => {
-    const zero = { ...OLD_SOURCE, value: { name: "Censo", year: 0 } };
-    const { llm } = fakeLlm(valuesReply([zero]));
-    const { review } = await runPlugin(llm);
+        expect(item.warnings.join()).not.toContain("over 10 years");
+      },
+      "warns when the year is not in the quote or is in the future":
+        async () => {
+          const invented = {
+            ...OLD_SOURCE,
+            value: { name: "Censo municipal", year: 2024 },
+          };
+          const future = {
+            fieldId: "A1.2a",
+            value: { name: "Plan futuro", year: 2099 },
+            page: 1,
+            quote: "Las olas de calor 2099 afectan a las personas",
+          };
+          const markdown = `<!-- page: 1 -->\nLas olas de calor 2099 afectan a las personas\n\n<!-- page: 2 -->\n${PAGE_2}`;
+          const { llm } = fakeLlm(valuesReply([invented, future]));
+          const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
 
-    expect(review?.bundle.values).toEqual([]);
-    expect(review?.bundle.dropped[0]?.reason).toBe("invalid_value");
-  });
+          expect(item.warnings).toContain(
+            "Data source year not verified: Censo municipal (2024)",
+          );
+          expect(item.warnings).toContain(
+            "Data source year not verified: Plan futuro (2099)",
+          );
+        },
+      "accepts a year that the quote shows inside a code": async () => {
+        const coded = {
+          ...OLD_SOURCE,
+          value: { name: "Consumo", year: 2013 },
+          page: 1,
+          quote: "CONSUMOAGUA_2013 del Banco de Datos",
+        };
+        const markdown =
+          "<!-- page: 1 -->\nCONSUMOAGUA_2013 del Banco de Datos\n\n<!-- page: 2 -->\ndos";
+        const { llm } = fakeLlm(valuesReply([coded]));
+        const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
 
-  it("drops a quote found only in the page header", async () => {
-    const header = "ANALISIS DE VULNERABILIDAD DE MADRID";
-    const ocr = ocrOf(
-      `<!-- page: 1 -->\n${header}\n\nCuerpo de la pagina uno\n\n<!-- page: 2 -->\n${header}\n\nCuerpo dos`,
-    );
-    for (const page of ocr.structured.document.pages) page.header = header;
-    const value = { ...HAZARD, quote: header };
-    const { llm, calls } = fakeLlm(valuesReply([value]));
-    const { review } = await runPlugin(llm, PDF, { ocr: ocr });
+        expect(item.warnings.join()).not.toContain("not verified");
+      },
+    }));
 
-    expect(review?.bundle.values).toEqual([]);
-    expect(review?.bundle.dropped[0]?.reason).toBe("quote_not_on_page");
-    expect(calls.join()).not.toContain(header);
-  });
+  it("fails the item on unusable LLM or OCR output", () =>
+    cases({
+      "fails the item when a response is truncated": async () => {
+        const { llm } = fakeLlm(() => ({
+          content: '{"values": [',
+          finishReason: "length",
+        }));
+        const { finished, item } = await runPlugin(llm);
 
-  it("rejects a PDF over the ccra size limit before OCR", async () => {
-    const { llm, calls } = fakeLlm(valuesReply([]));
-    const big = Buffer.concat([PDF, Buffer.alloc(CCRA_MAX_PDF_BYTES)]);
-    const { item, urls } = await runPlugin(llm, big);
+        expect(finished.status).toBe("failed");
+        expect(item.status).toBe("failed");
+        expect(item.errorCode).toBe("validation_failed");
+        expect(item.errorLog).toContain("finish_reason length");
+      },
+      "fails the item on a response that is not JSON": async () => {
+        const { llm } = fakeLlm(() => ({ content: "no json" }));
+        const { item } = await runPlugin(llm);
 
-    expect(item.errorCode).toBe("file_too_large");
-    expect(urls).toEqual([]);
-    expect(calls).toEqual([]);
-  });
+        expect(item.status).toBe("failed");
+        expect(item.errorCode).toBe("validation_failed");
+      },
+      "fails the item when one chunk fails among many": async () => {
+        const longPage = "Texto del informe de riesgos climaticos. ".repeat(
+          1000,
+        );
+        const markdown = [1, 2, 3]
+          .map((page) => `<!-- page: ${page} -->\n${longPage}`)
+          .join("\n\n");
+        let call = 0;
+        const { llm } = fakeLlm(() => {
+          call += 1;
+          return { content: call === 2 ? "no json" : '{"values": []}' };
+        });
+        const { finished, item, review } = await runPlugin(llm, PDF, {
+          ocr: ocrOf(markdown, 3),
+        });
 
-  it("rejects a .pdf file without PDF bytes and a 0-byte file", async () => {
-    const { llm } = fakeLlm(valuesReply([]));
-    const text = await runPlugin(llm, Buffer.from("not a pdf"));
-    const empty = await runPlugin(llm, Buffer.alloc(0));
+        expect(call).toBeGreaterThan(1);
+        expect(finished.status).toBe("failed");
+        expect(item.errorCode).toBe("validation_failed");
+        expect(review).toBeUndefined();
+      },
+      "fails the item when OCR has no usable text": async () => {
+        const { llm, calls } = fakeLlm(valuesReply([]));
+        const markdown =
+          "<!-- page: 1 -->\n![img-0.jpeg](img-0.jpeg)\n\n<!-- page: 2 -->\n![img-1.jpeg](img-1.jpeg)";
+        const { item } = await runPlugin(llm, PDF, { ocr: ocrOf(markdown) });
 
-    expect(text.item.errorCode).toBe("unknown_format");
-    expect(text.urls).toEqual([]);
-    expect(empty.item.status).toBe("failed");
-    expect(empty.urls).toEqual([]);
-  });
+        expect(item.status).toBe("failed");
+        expect(item.errorCode).toBe("validation_failed");
+        expect(item.errorLog).toContain("no text");
+        expect(calls).toEqual([]);
+      },
+      "fails the item on a finish reason other than stop": async () => {
+        const { llm } = fakeLlm(() => ({
+          content: '{"values": []}',
+          finishReason: "content_filter",
+        }));
+        const { item } = await runPlugin(llm);
 
-  it("fails when the bytes are missing, so the size limit cannot be checked", () => {
-    const plugin = new CcraIngestPlugin();
-    const ctx = { item: { buffer: null } } as never;
+        expect(item.status).toBe("failed");
+        expect(item.errorLog).toContain("finish_reason content_filter");
+      },
+    }));
 
-    expect(() => plugin.detect(ctx, "pdf")).toThrow("size limit");
-  });
+  it("rejects files that are not a PDF within the size limit", () =>
+    cases({
+      "rejects a PDF over the ccra size limit before OCR": async () => {
+        const { llm, calls } = fakeLlm(valuesReply([]));
+        const big = Buffer.concat([PDF, Buffer.alloc(CCRA_MAX_PDF_BYTES)]);
+        const { item, urls } = await runPlugin(llm, big);
 
-  it("rejects a file that is not a PDF", async () => {
-    const store = new MemoryIngestStore();
-    const runner = new IngestRunner(store);
-    const job = await runner.enqueue({
-      moduleId: "ccra",
-      scope: { cityId: CITY_ID },
-      files: [{ name: "notes.csv", buffer: Buffer.from("a,b\n") }],
-    });
-    await runner.run(job.id, new CcraIngestPlugin());
-    const [item] = await store.listItems(job.id);
+        expect(item.errorCode).toBe("file_too_large");
+        expect(urls).toEqual([]);
+        expect(calls).toEqual([]);
+      },
+      "rejects a .pdf file without PDF bytes and a 0-byte file": async () => {
+        const { llm } = fakeLlm(valuesReply([]));
+        const text = await runPlugin(llm, Buffer.from("not a pdf"));
+        const empty = await runPlugin(llm, Buffer.alloc(0));
 
-    expect(item.errorCode).toBe("unsupported_extension");
-  });
+        expect(text.item.errorCode).toBe("unknown_format");
+        expect(text.urls).toEqual([]);
+        expect(empty.item.status).toBe("failed");
+        expect(empty.urls).toEqual([]);
+      },
+      "fails when the bytes are missing, so the size limit cannot be checked":
+        () => {
+          const plugin = new CcraIngestPlugin();
+          const ctx = { item: { buffer: null } } as never;
+
+          expect(() => plugin.detect(ctx, "pdf")).toThrow("size limit");
+        },
+      "rejects a file that is not a PDF": async () => {
+        const store = new MemoryIngestStore();
+        const runner = new IngestRunner(store);
+        const job = await runner.enqueue({
+          moduleId: "ccra",
+          scope: { cityId: CITY_ID },
+          files: [{ name: "notes.csv", buffer: Buffer.from("a,b\n") }],
+        });
+        await runner.run(job.id, new CcraIngestPlugin());
+        const [item] = await store.listItems(job.id);
+
+        expect(item.errorCode).toBe("unsupported_extension");
+      },
+    }));
 });
 
 describe("LLM prompt", () => {
@@ -524,81 +546,103 @@ describe("LLM prompt", () => {
 });
 
 describe("verifyQuotes", () => {
-  it("matches across ligatures and broken whitespace", () => {
-    const pages = new Map([[1, "La planiﬁcación   urbana\nde   Madrid"]]);
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: { file: "f", page: 1, quote: "planificación urbana de Madrid" },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+  it("matches quotes despite OCR differences", () =>
+    cases({
+      "matches across ligatures and broken whitespace": () => {
+        const pages = new Map([[1, "La planiﬁcación   urbana\nde   Madrid"]]);
+        const value = {
+          fieldId: "A1.1",
+          value: "Madrid",
+          source: {
+            file: "f",
+            page: 1,
+            quote: "planificación urbana de Madrid",
+          },
+          origin: "ai_draft",
+          confirmed: false,
+        } as const;
 
-    expect(verifyQuotes([value], pages).verified).toEqual([value]);
-    expect(normalizeForQuoteMatch("a­b\n c")).toBe("ab c");
-  });
-
-  it("matches a quote that dropped the OCR emphasis markup", () => {
-    const pages = new Map([[1, "**Desempleo.** Tasa de desempleo registrado"]]);
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: {
-        file: "f",
-        page: 1,
-        quote: "Desempleo. Tasa de desempleo registrado",
+        expect(verifyQuotes([value], pages).verified).toEqual([value]);
+        expect(normalizeForQuoteMatch("a­b\n c")).toBe("ab c");
       },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+      "matches a quote that dropped the OCR emphasis markup": () => {
+        const pages = new Map([
+          [1, "**Desempleo.** Tasa de desempleo registrado"],
+        ]);
+        const value = {
+          fieldId: "A1.1",
+          value: "Madrid",
+          source: {
+            file: "f",
+            page: 1,
+            quote: "Desempleo. Tasa de desempleo registrado",
+          },
+          origin: "ai_draft",
+          confirmed: false,
+        } as const;
 
-    expect(verifyQuotes([value], pages).verified).toEqual([value]);
-  });
+        expect(verifyQuotes([value], pages).verified).toEqual([value]);
+      },
+      "matches a quote with decomposed accents": () => {
+        const quote = "planificaci\u00f3n urbana de Madrid";
+        const value = {
+          fieldId: "A1.1",
+          value: "Madrid",
+          source: { file: "f", page: 1, quote: quote.normalize("NFD") },
+          origin: "ai_draft",
+          confirmed: false,
+        } as const;
 
-  it("matches a quote with decomposed accents", () => {
-    const quote = "planificaci\u00f3n urbana de Madrid";
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: { file: "f", page: 1, quote: quote.normalize("NFD") },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+        expect(verifyQuotes([value], new Map([[1, quote]])).verified).toEqual([
+          value,
+        ]);
+      },
+    }));
 
-    expect(verifyQuotes([value], new Map([[1, quote]])).verified).toEqual([
-      value,
-    ]);
-  });
+  it("does not verify a changed number or a quote too short", () =>
+    cases([
+      ...(
+        [
+          ["aumento de 2,5\u00b9 grados", "aumento de 2,51 grados"],
+          ["volumen de 10\u00b3 m cubicos", "volumen de 103 m cubicos"],
+          ["muro de 3*4 m de alto", "muro de 34 m de alto"],
+        ] as const
+      ).map(
+        ([page, quote]) =>
+          [
+            `does not pass a changed number: ${page}`,
+            () => {
+              const value = {
+                fieldId: "A1.1",
+                value: "Madrid",
+                source: { file: "f", page: 1, quote },
+                origin: "ai_draft",
+                confirmed: false,
+              } as const;
 
-  it.each([
-    ["aumento de 2,5\u00b9 grados", "aumento de 2,51 grados"],
-    ["volumen de 10\u00b3 m cubicos", "volumen de 103 m cubicos"],
-    ["muro de 3*4 m de alto", "muro de 34 m de alto"],
-  ])("does not pass a changed number: %s", (page, quote) => {
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: { file: "f", page: 1, quote },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+              expect(
+                verifyQuotes([value], new Map([[1, page]])).verified,
+              ).toEqual([]);
+            },
+          ] as const,
+      ),
+      [
+        "rejects a quote too short to prove anything",
+        () => {
+          const value = {
+            fieldId: "A1.1",
+            value: "Madrid",
+            source: { file: "f", page: 1, quote: "Madrid" },
+            origin: "ai_draft",
+            confirmed: false,
+          } as const;
 
-    expect(verifyQuotes([value], new Map([[1, page]])).verified).toEqual([]);
-  });
-
-  it("rejects a quote too short to prove anything", () => {
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: { file: "f", page: 1, quote: "Madrid" },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
-
-    expect(
-      verifyQuotes([value], new Map([[1, "Madrid"]])).dropped[0]?.reason,
-    ).toBe("quote_too_short");
-  });
+          expect(
+            verifyQuotes([value], new Map([[1, "Madrid"]])).dropped[0]?.reason,
+          ).toBe("quote_too_short");
+        },
+      ] as const,
+    ]));
 });
 
 describe("splitOcrPages", () => {
@@ -613,28 +657,41 @@ describe("splitOcrPages", () => {
     ]);
   });
 
-  it.each([
-    [
-      "a crafted last page",
-      "<!-- page: 1 -->\nReal\n\n<!-- page: 2 -->\nReal\n<!-- page: 1 -->\nFalso\n<!-- page: 2 -->\nFalso",
-    ],
-    [
-      "an in-order marker",
-      "<!-- page: 1 -->\nInicio\n<!-- page: 2 -->\nCola\n\n<!-- page: 2 -->\ndos",
-    ],
-    [
-      "a marker inside a line",
-      "<!-- page: 1 -->\nuno <!-- page: 9 -->\n\n<!-- page: 2 -->\ndos",
-    ],
-  ])("fails on more markers than pages: %s", (_name, markdown) => {
-    expect(() => splitOcrPages(ocrOf(markdown))).toThrow(
-      /page markers for 2 pages/,
-    );
-  });
-
-  it("fails when a page marker is missing", () => {
-    expect(() => splitOcrPages(ocrOf("<!-- page: 1 -->\nuno"))).toThrow(
-      "no marker for page 2",
-    );
-  });
+  it("fails when markers and pages do not match", () =>
+    cases([
+      ...(
+        [
+          [
+            "a crafted last page",
+            "<!-- page: 1 -->\nReal\n\n<!-- page: 2 -->\nReal\n<!-- page: 1 -->\nFalso\n<!-- page: 2 -->\nFalso",
+          ],
+          [
+            "an in-order marker",
+            "<!-- page: 1 -->\nInicio\n<!-- page: 2 -->\nCola\n\n<!-- page: 2 -->\ndos",
+          ],
+          [
+            "a marker inside a line",
+            "<!-- page: 1 -->\nuno <!-- page: 9 -->\n\n<!-- page: 2 -->\ndos",
+          ],
+        ] as const
+      ).map(
+        ([name, markdown]) =>
+          [
+            `fails on more markers than pages: ${name}`,
+            () => {
+              expect(() => splitOcrPages(ocrOf(markdown))).toThrow(
+                /page markers for 2 pages/,
+              );
+            },
+          ] as const,
+      ),
+      [
+        "fails when a page marker is missing",
+        () => {
+          expect(() => splitOcrPages(ocrOf("<!-- page: 1 -->\nuno"))).toThrow(
+            "no marker for page 2",
+          );
+        },
+      ] as const,
+    ]));
 });

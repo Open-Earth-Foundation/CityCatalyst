@@ -6,21 +6,24 @@ import {
   detectedColumnsMatchECRFStructure,
   shouldSkipInterpretForAdapter,
 } from "@/backend/AIInterpretationService";
+import { cases } from "../helpers/cases";
 
 describe("shouldSkipInterpretForAdapter", () => {
-  it("skips interpret for FormatAdapter tidy types", () => {
-    expect(shouldSkipInterpretForAdapter("long-tidy")).toBe(true);
-    expect(shouldSkipInterpretForAdapter("wide-year")).toBe(true);
-    expect(shouldSkipInterpretForAdapter("multi-sheet")).toBe(true);
-  });
-
-  it("does not skip for near-ecrf, unknown, or empty", () => {
-    expect(shouldSkipInterpretForAdapter("near-ecrf")).toBe(false);
-    expect(shouldSkipInterpretForAdapter(null)).toBe(false);
-    expect(shouldSkipInterpretForAdapter(undefined)).toBe(false);
-    expect(shouldSkipInterpretForAdapter("")).toBe(false);
-    expect(shouldSkipInterpretForAdapter("other")).toBe(false);
-  });
+  it("skips interpret only for FormatAdapter tidy types", () =>
+    cases({
+      "skips interpret for FormatAdapter tidy types": () => {
+        expect(shouldSkipInterpretForAdapter("long-tidy")).toBe(true);
+        expect(shouldSkipInterpretForAdapter("wide-year")).toBe(true);
+        expect(shouldSkipInterpretForAdapter("multi-sheet")).toBe(true);
+      },
+      "does not skip for near-ecrf, unknown, or empty": () => {
+        expect(shouldSkipInterpretForAdapter("near-ecrf")).toBe(false);
+        expect(shouldSkipInterpretForAdapter(null)).toBe(false);
+        expect(shouldSkipInterpretForAdapter(undefined)).toBe(false);
+        expect(shouldSkipInterpretForAdapter("")).toBe(false);
+        expect(shouldSkipInterpretForAdapter("other")).toBe(false);
+      },
+    }));
 });
 
 describe("detectedColumnsMatchECRFStructure", () => {

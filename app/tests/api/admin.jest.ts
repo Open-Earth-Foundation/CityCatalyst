@@ -18,6 +18,7 @@ import {
   testUserData,
   testUserID,
 } from "../helpers";
+import { cases } from "../helpers/cases";
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
 import {
@@ -71,7 +72,7 @@ describe("Admin API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  beforeEach(async () => {
+  const signInAsUser = async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockSession));
     await db.models.User.upsert({
       userId: testUserID,
@@ -79,7 +80,9 @@ describe("Admin API", () => {
       email: testUserData.email,
       role: Roles.User,
     });
-  });
+  };
+
+  beforeEach(signInAsUser);
 
   it("should allow creating bulk inventories for admin users", async () => {
     const req = mockRequest(mockBulkInventoriesRequest);
@@ -161,60 +164,80 @@ describe("Admin API", () => {
     console.error(body.errors.slice(0, 10));
   }, 60000);
 
-  it("should change the user role when logged in as admin", async () => {
-    const req = mockRequest({
-      email: testUserData.email,
-      role: Roles.Admin,
-    });
-    Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
-    const res = await changeRole(req, emptyParams);
-    await expectStatusCode(res, 200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
+  it(
+    "should change a user role only for admins, existing users and valid requests",
+    () =>
+      cases(
+        {
+          "should change the user role when logged in as admin": async () => {
+            const req = mockRequest({
+              email: testUserData.email,
+              role: Roles.Admin,
+            });
+            Auth.getServerSession = jest.fn(() =>
+              Promise.resolve(mockAdminSession),
+            );
+            const res = await changeRole(req, emptyParams);
+            await expectStatusCode(res, 200);
+            const body = await res.json();
+            expect(body.success).toBe(true);
 
-    const user = await db.models.User.findOne({
-      where: { email: testUserData.email },
-    });
-    expect(user?.role).toBe(Roles.Admin);
-  });
+            const user = await db.models.User.findOne({
+              where: { email: testUserData.email },
+            });
+            expect(user?.role).toBe(Roles.Admin);
+          },
 
-  it("should not change the user role when logged in as normal user", async () => {
-    const req = mockRequest({
-      email: testUserData.email,
-      role: Roles.Admin,
-    });
-    const res = await changeRole(req, emptyParams);
-    await expectStatusCode(res, 403);
+          "should not change the user role when logged in as normal user":
+            async () => {
+              const req = mockRequest({
+                email: testUserData.email,
+                role: Roles.Admin,
+              });
+              const res = await changeRole(req, emptyParams);
+              await expectStatusCode(res, 403);
 
-    const user = await db.models.User.findOne({
-      where: { email: testUserData.email },
-    });
-    expect(user?.role).toBe(Roles.User);
-  });
+              const user = await db.models.User.findOne({
+                where: { email: testUserData.email },
+              });
+              expect(user?.role).toBe(Roles.User);
+            },
 
-  it("should return a 404 error when user does not exist", async () => {
-    const req = mockRequest({
-      email: "not-existing@example.com",
-      role: Roles.Admin,
-    });
-    Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
-    const res = await changeRole(req, emptyParams);
-    await expectStatusCode(res, 404);
-  });
+          "should return a 404 error when user does not exist": async () => {
+            const req = mockRequest({
+              email: "not-existing@example.com",
+              role: Roles.Admin,
+            });
+            Auth.getServerSession = jest.fn(() =>
+              Promise.resolve(mockAdminSession),
+            );
+            const res = await changeRole(req, emptyParams);
+            await expectStatusCode(res, 404);
+          },
 
-  it("should validate the request", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
+          "should validate the request": async () => {
+            Auth.getServerSession = jest.fn(() =>
+              Promise.resolve(mockAdminSession),
+            );
 
-    const req = mockRequest({ email: testUserData.email, role: "invalid" });
-    const res = await changeRole(req, emptyParams);
-    await expectStatusCode(res, 400);
+            const req = mockRequest({
+              email: testUserData.email,
+              role: "invalid",
+            });
+            const res = await changeRole(req, emptyParams);
+            await expectStatusCode(res, 400);
 
-    const req2 = mockRequest({ email: "not-an-email", role: "admin" });
-    const res2 = await changeRole(req2, emptyParams);
-    expect(res2.status).toBe(400);
+            const req2 = mockRequest({ email: "not-an-email", role: "admin" });
+            const res2 = await changeRole(req2, emptyParams);
+            expect(res2.status).toBe(400);
 
-    const req3 = mockRequest({});
-    const res3 = await changeRole(req3, emptyParams);
-    expect(res3.status).toBe(400);
-  });
+            const req3 = mockRequest({});
+            const res3 = await changeRole(req3, emptyParams);
+            expect(res3.status).toBe(400);
+          },
+        },
+        { reset: signInAsUser },
+      ),
+    60000,
+  );
 });

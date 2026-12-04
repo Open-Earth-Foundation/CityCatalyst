@@ -6,6 +6,7 @@ import {
   it,
   jest,
 } from "@jest/globals";
+import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const cityId = "22222222-2222-4222-8222-222222222222";
@@ -37,7 +38,7 @@ beforeAll(async () => {
 });
 
 describe("Concept Note context-bundle retry proxy", () => {
-  beforeEach(() => {
+  function resetMocks() {
     jest.clearAllMocks();
     loadRunCity.mockResolvedValue(cityId);
     canAccessCity.mockResolvedValue(undefined);
@@ -48,46 +49,60 @@ describe("Concept Note context-bundle retry proxy", () => {
       run_id: runId,
       status: "queued",
     });
-  });
+  }
+  beforeEach(resetMocks);
 
-  it("authorizes the city and forwards the scoped retry to Climate Advisor", async () => {
-    const requestId = "cc-request-123";
-    const response = await retryHandler(
-      new Request("http://localhost", {
-        method: "POST",
-        headers: { "x-request-id": requestId },
-      }),
+  it("authorizes and forwards a retry only for an authenticated session", () =>
+    cases(
       {
-        session: { user: { id: "owner-user" } },
-        params: { runId },
+        "authorizes the city and forwards the scoped retry to Climate Advisor":
+          async () => {
+            const requestId = "cc-request-123";
+            const response = await retryHandler(
+              new Request("http://localhost", {
+                method: "POST",
+                headers: { "x-request-id": requestId },
+              }),
+              {
+                session: { user: { id: "owner-user" } },
+                params: { runId },
+              },
+            );
+
+            expect(response.status).toBe(202);
+            expect(await response.json()).toEqual({
+              run_id: runId,
+              status: "queued",
+            });
+            expect(loadRunCity).toHaveBeenCalledWith({
+              runId,
+              userId: "owner-user",
+              requestId,
+            });
+            expect(canAccessCity).toHaveBeenCalledWith(
+              expect.anything(),
+              cityId,
+              {
+                includeResource: false,
+              },
+            );
+            expect(callConceptNoteApi).toHaveBeenCalledWith({
+              path: `/v1/concept-notes/${runId}/context-bundle/retry`,
+              userId: "owner-user",
+              method: "POST",
+              requestId,
+            });
+          },
+        "requires an authenticated session": async () => {
+          await expect(
+            retryHandler(new Request("http://localhost"), {
+              session: null,
+              params: { runId },
+            }),
+          ).rejects.toMatchObject({ statusCode: 401 });
+          expect(callConceptNoteApi).not.toHaveBeenCalled();
+        },
       },
-    );
-
-    expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ run_id: runId, status: "queued" });
-    expect(loadRunCity).toHaveBeenCalledWith({
-      runId,
-      userId: "owner-user",
-      requestId,
-    });
-    expect(canAccessCity).toHaveBeenCalledWith(expect.anything(), cityId, {
-      includeResource: false,
-    });
-    expect(callConceptNoteApi).toHaveBeenCalledWith({
-      path: `/v1/concept-notes/${runId}/context-bundle/retry`,
-      userId: "owner-user",
-      method: "POST",
-      requestId,
-    });
-  });
-
-  it("requires an authenticated session", async () => {
-    await expect(
-      retryHandler(new Request("http://localhost"), {
-        session: null,
-        params: { runId },
-      }),
-    ).rejects.toMatchObject({ statusCode: 401 });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
+      { reset: resetMocks },
+    ));
 });

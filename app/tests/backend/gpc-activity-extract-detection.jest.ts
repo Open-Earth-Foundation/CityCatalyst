@@ -8,6 +8,7 @@ import type { ParsedFileData } from "@/backend/FileParserService";
 import FileValidatorService from "@/backend/FileValidatorService";
 import { countRowsWithEmptyEmissionCells } from "@/util/empty-emission-rows";
 import { inferInventoryYearFromSheets } from "@/util/infer-inventory-year";
+import { cases } from "../helpers/cases";
 
 const BUENOS_AIRES_HEADERS = [
   "gpc_ref_no",
@@ -38,33 +39,40 @@ function parsedFile(
 }
 
 describe("GPC activity extract detection", () => {
-  it("does not treat a gpc_ref_no sheet as long-tidy", () => {
-    const parsed = parsedFile(BUENOS_AIRES_HEADERS, {
-      gpc_ref_no: "I.1.1",
-      sector: "Stationary Energy",
-      subsector: "Residential",
-      activity_name: "Natural gas",
-      activity_amount: 10,
-      scope: "1",
-      co2: null,
-      ch4: null,
-      n2o: null,
-      total_co2e: 12.5,
-      year: 2020,
-    });
+  it("detects long-tidy only without a gpc_ref_no column", () =>
+    cases({
+      "does not treat a gpc_ref_no sheet as long-tidy": () => {
+        const parsed = parsedFile(BUENOS_AIRES_HEADERS, {
+          gpc_ref_no: "I.1.1",
+          sector: "Stationary Energy",
+          subsector: "Residential",
+          activity_name: "Natural gas",
+          activity_amount: 10,
+          scope: "1",
+          co2: null,
+          ch4: null,
+          n2o: null,
+          total_co2e: 12.5,
+          year: 2020,
+        });
 
-    expect(FormatAdapterService.detect(parsed).adapterType).toBeNull();
-  });
+        expect(FormatAdapterService.detect(parsed).adapterType).toBeNull();
+      },
+      "still detects a year + sector + emissions sheet as long-tidy": () => {
+        const parsed = parsedFile(
+          ["Year", "Sector", "GHG emissions (mt CO2e)"],
+          {
+            Year: 2020,
+            Sector: "Waste",
+            "GHG emissions (mt CO2e)": 100,
+          },
+        );
 
-  it("still detects a year + sector + emissions sheet as long-tidy", () => {
-    const parsed = parsedFile(["Year", "Sector", "GHG emissions (mt CO2e)"], {
-      Year: 2020,
-      Sector: "Waste",
-      "GHG emissions (mt CO2e)": 100,
-    });
-
-    expect(FormatAdapterService.detect(parsed).adapterType).toBe("long-tidy");
-  });
+        expect(FormatAdapterService.detect(parsed).adapterType).toBe(
+          "long-tidy",
+        );
+      },
+    }));
 
   it("maps snake_case GPC columns onto the eCRF fields", () => {
     const columns =

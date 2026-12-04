@@ -409,7 +409,11 @@ In the proposed service, the model first returns observations and citations for 
 
 ### Checked result payload
 
-The example below shows one cell from Auckland’s inventory. The row and column identify its classification. The header over the columns gives the unit. Each part of the observation links to the evidence that supports it. In production, the saved page record also gives the coordinates of each named region and explains the coordinate system. If code derives a field, save its input IDs and rule version. The document ID identifies the original file version and its content hash. CC records the check outcomes.
+A **quote** is text copied verbatim from one passage or cell in the cited document version. For prose, quote enough of the sentence to identify what the value measures. For a table, quote the cell exactly, even if it contains only a number. Cite the row label, column heading, unit and reporting period separately wherever they are printed. **Provenance** includes those source locations and the verified relationship between them. If the verifier cannot establish which label or header applies to the cell, keep the observation and mark the affected field `needs_review`.
+
+**Acceptance case for repeated numbers.** In a test table, put `196,407` in both the Scope 1 and Scope 2 columns of the residential buildings row. Submit a Scope 1 claim with the Scope 2 cell as its evidence. The printed-number check passes for the cited cell. The scope check fails with `context_mismatch` because that cell is under Scope 2. Record both outcomes, retain the observation for review and leave the Scope 1 claim unverified.
+
+The Auckland example below links each field to its evidence. The saved page artifact gives the coordinates and coordinate system for each named region. The document ID and version identify the original file and its content hash. For a derived field, also save its input IDs and rule version.
 
 ```json
 {

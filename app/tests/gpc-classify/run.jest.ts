@@ -100,6 +100,8 @@ describe("classifyCase", () => {
     ]);
     const rows = (out as ReturnType<typeof envelope>).result.data.rows;
     expect(rows[2].gpc_ref).toBeNull();
+    expect(audit[1].error).toBe("timeout");
+    expect(audit[0].error).toBeUndefined();
   });
 
   it("marks an answer that is not a Classification as call_failed", async () => {

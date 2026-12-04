@@ -41,6 +41,8 @@ export type AuditRow = {
   duplicateRef: boolean;
   acceptedRef: string | null;
   raw: unknown;
+  /** The call's error message when the call threw. */
+  error?: string;
 };
 
 type Envelope = {
@@ -92,10 +94,11 @@ export async function classifyCase(
       taxonomyText,
     );
     let raw: unknown = null;
+    let error: string | undefined;
     try {
       raw = await deps.complete(messages);
-    } catch {
-      raw = null;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
     }
     if (!isClassification(raw)) {
       audit.push({
@@ -105,6 +108,7 @@ export async function classifyCase(
         duplicateRef: false,
         acceptedRef: null,
         raw,
+        ...(error !== undefined ? { error } : {}),
       });
       continue;
     }
@@ -165,6 +169,9 @@ async function main() {
 
   const config = loadLLMConfig();
   config.models.pdf_extraction = { name: MODEL, reasoningEffort: EFFORT };
+  // The OpenAI API itself: a local LLM_BASE_URL (for example a router) may
+  // not accept the OpenAI key.
+  config.baseURL = undefined;
   const client = createLLMClient(config);
   const usage = { promptTokens: 0, completionTokens: 0, reasoningTokens: 0 };
   const complete = async (messages: LLMMessage[]) => {

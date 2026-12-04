@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
+import { cases } from "./helpers/cases";
+
 const notFoundMock = jest.fn<() => never>(() => {
   throw new Error("not found");
 });
@@ -28,48 +30,50 @@ describe("Concept Note Builder page guard", () => {
     jest.clearAllMocks();
   });
 
-  it("allows the page when both required flags are enabled", async () => {
-    hasServerFeatureFlagMock.mockReturnValue(true);
+  it("shows the page only when both flags are enabled at request time", () =>
+    cases({
+      "allows the page when both required flags are enabled": async () => {
+        hasServerFeatureFlagMock.mockReturnValue(true);
 
-    await expect(requireConceptNoteBuilderPageEnabled()).resolves.toBe(
-      undefined,
-    );
-  });
+        await expect(requireConceptNoteBuilderPageEnabled()).resolves.toBe(
+          undefined,
+        );
+      },
+      "hides the page when Climate Advisor integration is disabled":
+        async () => {
+          hasServerFeatureFlagMock.mockReturnValueOnce(false);
 
-  it("hides the page when Climate Advisor integration is disabled", async () => {
-    hasServerFeatureFlagMock.mockReturnValueOnce(false);
+          await expect(requireConceptNoteBuilderPageEnabled()).rejects.toThrow(
+            "not found",
+          );
+        },
+      "hides the page when the Concept Note Builder flag is disabled":
+        async () => {
+          hasServerFeatureFlagMock
+            .mockReturnValueOnce(true)
+            .mockReturnValueOnce(false);
 
-    await expect(requireConceptNoteBuilderPageEnabled()).rejects.toThrow(
-      "not found",
-    );
-  });
+          await expect(requireConceptNoteBuilderPageEnabled()).rejects.toThrow(
+            "not found",
+          );
+        },
+      "reads the flags only after the request starts": async () => {
+        // Build-time prerender never resolves connection(), so no flag read may
+        // happen before it; otherwise the empty build env bakes in a 404.
+        let releaseRequest!: () => void;
+        connectionMock.mockReturnValueOnce(
+          new Promise<void>((resolve) => {
+            releaseRequest = resolve;
+          }),
+        );
+        hasServerFeatureFlagMock.mockReturnValue(true);
 
-  it("hides the page when the Concept Note Builder flag is disabled", async () => {
-    hasServerFeatureFlagMock
-      .mockReturnValueOnce(true)
-      .mockReturnValueOnce(false);
+        const guard = requireConceptNoteBuilderPageEnabled();
+        expect(hasServerFeatureFlagMock).not.toHaveBeenCalled();
 
-    await expect(requireConceptNoteBuilderPageEnabled()).rejects.toThrow(
-      "not found",
-    );
-  });
-
-  it("reads the flags only after the request starts", async () => {
-    // Build-time prerender never resolves connection(), so no flag read may
-    // happen before it; otherwise the empty build env bakes in a 404.
-    let releaseRequest!: () => void;
-    connectionMock.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        releaseRequest = resolve;
-      }),
-    );
-    hasServerFeatureFlagMock.mockReturnValue(true);
-
-    const guard = requireConceptNoteBuilderPageEnabled();
-    expect(hasServerFeatureFlagMock).not.toHaveBeenCalled();
-
-    releaseRequest();
-    await guard;
-    expect(hasServerFeatureFlagMock).toHaveBeenCalledTimes(2);
-  });
+        releaseRequest();
+        await guard;
+        expect(hasServerFeatureFlagMock).toHaveBeenCalledTimes(2);
+      },
+    }));
 });

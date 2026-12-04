@@ -145,13 +145,16 @@ describe("useVisualFrameHeight", () => {
     onHeightChange.mockClear();
 
     // Content that flips between two heights on every resize, all within one burst.
+    // The clock stands still, so a slow machine cannot split the burst in two.
+    const now = performance.now();
+    const clock = jest.spyOn(performance, "now").mockReturnValue(now);
     for (let i = 0; i < 100; i++) await resizeInner(i % 2 ? 300 : 340);
     expect(onHeightChange.mock.calls.length).toBeLessThanOrEqual(20);
 
     // After a quiet period a real change (closing details) applies again.
-    const now = performance.now();
-    jest.spyOn(performance, "now").mockReturnValue(now + 1000);
+    clock.mockReturnValue(now + 1000);
     await resizeInner(250);
     expect(frame.style.height).toBe("250px");
+    clock.mockRestore();
   });
 });

@@ -6,6 +6,8 @@ import type { EditProposal } from "@/util/concept-note-edit-types";
 import type { ConceptNoteDraftChapter } from "@/util/types";
 import type { EditController } from "@/components/ConceptNoteWorkspace/document-review";
 
+import { cases } from "./helpers/cases";
+
 jest.unstable_mockModule("@/i18n/client", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -35,76 +37,89 @@ function proposal(status: EditProposal["status"]): EditProposal {
 }
 
 describe("recoverable proposal responses", () => {
-  test.each([
-    "clarification_required",
-    "failed",
-    "stale",
-    "processing",
-  ] as const)(
-    "shows a new %s response ahead of the older proposal, including after reload",
-    (status) => {
-      const restored = JSON.parse(
-        JSON.stringify([proposal(status), proposal("proposed")]),
-      );
-      const selected = selectReviewProposal(restored)!;
-      expect(selected.status).toBe(status);
-      const html = renderToStaticMarkup(
-        createElement(
-          ChakraProvider,
-          { value: defaultSystem },
-          createElement(DocumentReviewToolbar, {
-            proposal: selected,
-            chapters: [],
-            changes: [],
-            lng: "en",
-            edits: {
-              busy: null,
-              apply: async () => {},
-              reject: async () => {},
-              refine: async () => {},
-            } as unknown as EditController,
-            onNavigate: () => {},
-            onOpenSources: () => {},
-          }),
-        ),
-      );
-      expect(html).toContain(`edit-status-${status}`);
-      expect(html).not.toContain("edit-inline-stale");
-      if (status === "clarification_required")
-        expect(html).toContain("Which currency should the budget use?");
-      if (status === "failed") expect(html).toContain("edit-retry-hint");
-      expect(html).toContain(
-        status === "processing"
-          ? "concept-note-edit-cancel"
-          : "concept-note-edit-dismiss",
-      );
-    },
-  );
-  test("dismissed and completed responses do not hide the remaining proposal", () => {
-    expect(
-      selectReviewProposal([
-        proposal("rejected"),
-        proposal("applied"),
-        proposal("proposed"),
-      ])?.status,
-    ).toBe("proposed");
-    expect(
-      selectReviewProposal([proposal("rejected"), proposal("applied")]),
-    ).toBeUndefined();
-  });
-  test.each(["applied", "partially_applied", "rejected"] as const)(
-    "an older stale, failed or question response does not return after a newer one is %s",
-    (finished) => {
-      for (const older of [
-        "stale",
-        "failed",
-        "clarification_required",
-      ] as const)
-        expect(
-          selectReviewProposal([proposal(finished), proposal(older)]),
-        ).toBeUndefined();
-    },
-  );
+  test("shows a new recoverable response ahead of the older proposal, including after reload", () =>
+    cases(
+      (
+        ["clarification_required", "failed", "stale", "processing"] as const
+      ).map(
+        (status) =>
+          [
+            `shows a new ${status} response ahead of the older proposal, including after reload`,
+            () => {
+              const restored = JSON.parse(
+                JSON.stringify([proposal(status), proposal("proposed")]),
+              );
+              const selected = selectReviewProposal(restored)!;
+              expect(selected.status).toBe(status);
+              const html = renderToStaticMarkup(
+                createElement(
+                  ChakraProvider,
+                  { value: defaultSystem },
+                  createElement(DocumentReviewToolbar, {
+                    proposal: selected,
+                    chapters: [],
+                    changes: [],
+                    lng: "en",
+                    edits: {
+                      busy: null,
+                      apply: async () => {},
+                      reject: async () => {},
+                      refine: async () => {},
+                    } as unknown as EditController,
+                    onNavigate: () => {},
+                    onOpenSources: () => {},
+                  }),
+                ),
+              );
+              expect(html).toContain(`edit-status-${status}`);
+              expect(html).not.toContain("edit-inline-stale");
+              if (status === "clarification_required")
+                expect(html).toContain("Which currency should the budget use?");
+              if (status === "failed")
+                expect(html).toContain("edit-retry-hint");
+              expect(html).toContain(
+                status === "processing"
+                  ? "concept-note-edit-cancel"
+                  : "concept-note-edit-dismiss",
+              );
+            },
+          ] as const,
+      ),
+    ));
+  test("finished responses do not hide or return over other proposals", () =>
+    cases([
+      [
+        "dismissed and completed responses do not hide the remaining proposal",
+        () => {
+          expect(
+            selectReviewProposal([
+              proposal("rejected"),
+              proposal("applied"),
+              proposal("proposed"),
+            ])?.status,
+          ).toBe("proposed");
+          expect(
+            selectReviewProposal([proposal("rejected"), proposal("applied")]),
+          ).toBeUndefined();
+        },
+      ],
+      ...(["applied", "partially_applied", "rejected"] as const).map(
+        (finished) =>
+          [
+            `an older stale, failed or question response does not return after a newer one is ${finished}`,
+            () => {
+              for (const older of [
+                "stale",
+                "failed",
+                "clarification_required",
+              ] as const)
+                expect(
+                  selectReviewProposal([proposal(finished), proposal(older)]),
+                ).toBeUndefined();
+            },
+          ] as const,
+      ),
+    ]));
 });
 
 test("a rejected proposal shows the review objections after reload", () => {

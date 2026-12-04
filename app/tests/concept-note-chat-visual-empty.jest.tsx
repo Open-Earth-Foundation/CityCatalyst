@@ -12,6 +12,7 @@ import {
 } from "@jest/globals";
 import { ChakraProvider } from "@chakra-ui/react";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
+import { cases } from "./helpers/cases";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -53,30 +54,48 @@ const VISIBLE = [
 ];
 
 describe("sanitized visual content", () => {
-  it.each(BLANK)("is blank after sanitizing: %s", (html) => {
-    expect(hasVisualContent(html)).toBe(false);
-  });
+  it("is blank after sanitizing", () =>
+    cases(
+      BLANK.map((html) => [
+        `is blank after sanitizing: ${html}`,
+        () => {
+          expect(hasVisualContent(html)).toBe(false);
+        },
+      ]),
+    ));
 
-  it.each([
-    '<style>.b::after{content:""}</style><div class="b" style="width:62%"></div>',
-    '<div style="background:transparent;width:62%;height:20px"></div>',
-    '<svg viewBox="0 0 30 10"><use href="https://evil.test/i.svg#h"></use></svg>',
-    // One painted container a script was meant to fill draws no chart.
-    '<style>#chart{background:#fff;height:200px}</style><div id="chart"></div><script>draw()</script>',
-  ])("draws nothing with CSS or a removed reference alone: %s", (html) => {
-    expect(hasVisualContent(html)).toBe(false);
-  });
+  it("draws nothing with CSS or a removed reference alone", () =>
+    cases(
+      [
+        '<style>.b::after{content:""}</style><div class="b" style="width:62%"></div>',
+        '<div style="background:transparent;width:62%;height:20px"></div>',
+        '<svg viewBox="0 0 30 10"><use href="https://evil.test/i.svg#h"></use></svg>',
+        // One painted container a script was meant to fill draws no chart.
+        '<style>#chart{background:#fff;height:200px}</style><div id="chart"></div><script>draw()</script>',
+      ].map((html) => [
+        `draws nothing with CSS or a removed reference alone: ${html}`,
+        () => {
+          expect(hasVisualContent(html)).toBe(false);
+        },
+      ]),
+    ));
 
-  it.each(VISIBLE)("keeps legitimate content: %s", (html) => {
-    expect(hasVisualContent(html)).toBe(true);
-  });
+  it("keeps legitimate content", () =>
+    cases(
+      VISIBLE.map((html) => [
+        `keeps legitimate content: ${html}`,
+        () => {
+          expect(hasVisualContent(html)).toBe(true);
+        },
+      ]),
+    ));
 });
 
 describe("ChatVisualFrame blank visuals", () => {
   let root: Root;
   let container: HTMLDivElement;
 
-  beforeEach(() => {
+  function mount() {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
     globalThis.ResizeObserver = class {
@@ -86,13 +105,17 @@ describe("ChatVisualFrame blank visuals", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-  });
+  }
 
-  afterEach(async () => {
+  async function unmount() {
     await act(async () => root.unmount());
     container.remove();
     globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  });
+  }
+
+  beforeEach(mount);
+
+  afterEach(unmount);
 
   const render = (html: string) =>
     act(async () =>
@@ -105,26 +128,38 @@ describe("ChatVisualFrame blank visuals", () => {
   const expandButton = () =>
     container.querySelector<HTMLButtonElement>("button[aria-label]");
 
-  it("shows a note and hides Expand for a script-only visual", async () => {
-    await render(BLANK[0]);
+  it("shows a note only for a blank visual", () =>
+    cases(
+      {
+        "shows a note and hides Expand for a script-only visual": async () => {
+          await render(BLANK[0]);
 
-    expect(container.querySelector("iframe")).toBeNull();
-    const note = container.querySelector(
-      '[data-testid="concept-note-chat-visual-empty"]',
-    );
-    expect(note?.textContent).toBe("chat-visual-empty");
-    // The title stays so the reader knows which visual failed.
-    expect(container.textContent).toContain("Emissions");
-    expect(expandButton()?.hidden).toBe(true);
-  });
+          expect(container.querySelector("iframe")).toBeNull();
+          const note = container.querySelector(
+            '[data-testid="concept-note-chat-visual-empty"]',
+          );
+          expect(note?.textContent).toBe("chat-visual-empty");
+          // The title stays so the reader knows which visual failed.
+          expect(container.textContent).toContain("Emissions");
+          expect(expandButton()?.hidden).toBe(true);
+        },
+        "keeps an SVG chart with no HTML text": async () => {
+          await render(VISIBLE[1]);
 
-  it("keeps an SVG chart with no HTML text", async () => {
-    await render(VISIBLE[1]);
-
-    expect(container.querySelector("iframe")).not.toBeNull();
-    expect(
-      container.querySelector('[data-testid="concept-note-chat-visual-empty"]'),
-    ).toBeNull();
-    expect(expandButton()?.hidden).toBe(false);
-  });
+          expect(container.querySelector("iframe")).not.toBeNull();
+          expect(
+            container.querySelector(
+              '[data-testid="concept-note-chat-visual-empty"]',
+            ),
+          ).toBeNull();
+          expect(expandButton()?.hidden).toBe(false);
+        },
+      },
+      {
+        reset: async () => {
+          await unmount();
+          mount();
+        },
+      },
+    ));
 });

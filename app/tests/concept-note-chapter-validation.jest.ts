@@ -11,6 +11,7 @@ import type {
   ConceptNoteChapterValidationFinding,
   ConceptNoteDraftChapter,
 } from "@/util/types";
+import { cases } from "./helpers/cases";
 
 const finding: ConceptNoteChapterValidationFinding = {
   category: "missing_information",
@@ -79,14 +80,25 @@ describe("chapter-validation presentation", () => {
     expect(getChapterReviewErrorKind({ status: 400 })).toBe("generic");
   });
 
-  it.each([
-    [validation({ status: "ready" }), "ready"],
-    [validation({ status: "incomplete" }), "incomplete"],
-    [validation({ is_stale: true }), "stale"],
-    [validation({ validated_revision_number: 2 }), "stale"],
-  ] as const)("maps validation state to %s", (result, expected) => {
-    expect(getChapterDisplayStatus(chapter(result))).toBe(expected);
-  });
+  it("maps validation state to a display status", () =>
+    cases(
+      (
+        [
+          [validation({ status: "ready" }), "ready"],
+          [validation({ status: "incomplete" }), "incomplete"],
+          [validation({ is_stale: true }), "stale"],
+          [validation({ validated_revision_number: 2 }), "stale"],
+        ] as const
+      ).map(
+        ([result, expected], index) =>
+          [
+            `maps validation state to ${expected} (row ${index + 1})`,
+            () => {
+              expect(getChapterDisplayStatus(chapter(result))).toBe(expected);
+            },
+          ] as const,
+      ),
+    ));
 
   it("groups findings and deduplicates a symmetric conflict", () => {
     const conflict = {

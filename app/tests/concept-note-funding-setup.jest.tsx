@@ -17,6 +17,8 @@ import type {
   ConceptNoteDraftRunStatus,
 } from "@/util/types";
 
+import { cases } from "./helpers/cases";
+
 const context: ConceptNoteApplicationContext = {
   run_id: "run",
   city_id: "city",
@@ -216,7 +218,7 @@ afterAll(() => {
   globalThis.ResizeObserver = originalResizeObserver;
   globalThis.structuredClone = originalStructuredClone;
 });
-beforeEach(() => {
+function setUp() {
   initialContext = undefined;
   initialWorkspaceState = { draftStatus: "not_started", contextState: "none" };
   refetchDraft.mockReset();
@@ -224,11 +226,17 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-});
-afterEach(async () => {
+}
+async function tearDown() {
   await act(async () => root.unmount());
   container.remove();
-});
+}
+beforeEach(setUp);
+afterEach(tearDown);
+async function resetCase() {
+  await tearDown();
+  setUp();
+}
 async function clickSetup() {
   await act(async () => {
     root.render(
@@ -253,99 +261,137 @@ it("keeps funding closed after a failed context retry and allows another attempt
   expect(container.querySelector('[role="dialog"]')).not.toBeNull();
 });
 
-it("clears ready-to-draft guidance when the saved template is removed", async () => {
-  const template = {
-    name: "EIB starter",
-    chapter_schema: [{}, {}],
-  } as unknown as ConceptNoteApplicationContext["template"];
-  initialContext = { ...context, template };
-  await clickSetup();
-  const save = container.querySelector('[aria-label="save-funding"]');
-  await act(async () => (save as HTMLButtonElement).click());
+it(
+  "shows and clears next-step guidance as funding, sources and drafting change",
+  () =>
+    cases(
+      {
+        "clears ready-to-draft guidance when the saved template is removed":
+          async () => {
+            const template = {
+              name: "EIB starter",
+              chapter_schema: [{}, {}],
+            } as unknown as ConceptNoteApplicationContext["template"];
+            initialContext = { ...context, template };
+            await clickSetup();
+            const save = container.querySelector('[aria-label="save-funding"]');
+            await act(async () => (save as HTMLButtonElement).click());
 
-  const banner = () =>
-    container.querySelector('[data-testid="concept-note-next-step"]');
-  expect(banner()?.textContent).toContain("next-step-funding-saved-title");
+            const banner = () =>
+              container.querySelector('[data-testid="concept-note-next-step"]');
+            expect(banner()?.textContent).toContain(
+              "next-step-funding-saved-title",
+            );
 
-  await act(async () => setApplicationContext({ ...context, template: null }));
-  expect(banner()).toBeNull();
-});
-
-it("clears completion guidance when a chapter is added and drafting resumes", async () => {
-  initialContext = fundedContext;
-  initialWorkspaceState = {
-    draftStatus: "running",
-    contextState: "ready",
-    hasContent: true,
-  };
-  await clickSetup();
-  await act(async () =>
-    setWorkspaceState({ ...initialWorkspaceState, draftStatus: "complete" }),
-  );
-  expect(container.textContent).toContain("next-step-draft-complete-title");
-  for (const draftStatus of ["not_started", "running", "failed"] as const) {
-    await act(async () =>
-      setWorkspaceState({ ...initialWorkspaceState, draftStatus }),
-    );
-    expect(
-      container.querySelector('[data-testid="concept-note-next-step"]'),
-    ).toBeNull();
-  }
-});
-
-it("uses funding that loads after sources become ready", async () => {
-  initialWorkspaceState = {
-    draftStatus: "not_started",
-    contextState: "processing",
-  };
-  await clickSetup();
-  await act(async () =>
-    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
-  );
-  await act(async () => setApplicationContext(fundedContext));
-  expect(container.textContent).toContain("next-step-funding-saved-title");
-  expect(container.textContent).not.toContain(
-    "next-step-sources-ready-funding",
-  );
-});
-
-it("keeps dismissed source guidance closed when funding arrives", async () => {
-  initialContext = context;
-  initialWorkspaceState = {
-    draftStatus: "not_started",
-    contextState: "processing",
-  };
-  await clickSetup();
-  await act(async () =>
-    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
-  );
-  const dismiss = container.querySelector<HTMLButtonElement>(
-    '[data-testid="concept-note-next-step-dismiss"]',
-  );
-  expect(dismiss).not.toBeNull();
-  await act(async () => dismiss!.click());
-  await act(async () => setApplicationContext(fundedContext));
-  expect(
-    container.querySelector('[data-testid="concept-note-next-step"]'),
-  ).toBeNull();
-});
-
-it("waits for sources before showing ready-to-draft guidance after saving funding", async () => {
-  initialContext = fundedContext;
-  initialWorkspaceState = {
-    draftStatus: "not_started",
-    contextState: "processing",
-  };
-  await clickSetup();
-  const save = container.querySelector<HTMLButtonElement>(
-    '[aria-label="save-funding"]',
-  );
-  await act(async () => save!.click());
-  expect(
-    container.querySelector('[data-testid="concept-note-next-step"]'),
-  ).toBeNull();
-  await act(async () =>
-    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
-  );
-  expect(container.textContent).toContain("next-step-funding-saved-title");
-});
+            await act(async () =>
+              setApplicationContext({ ...context, template: null }),
+            );
+            expect(banner()).toBeNull();
+          },
+        "clears completion guidance when a chapter is added and drafting resumes":
+          async () => {
+            initialContext = fundedContext;
+            initialWorkspaceState = {
+              draftStatus: "running",
+              contextState: "ready",
+              hasContent: true,
+            };
+            await clickSetup();
+            await act(async () =>
+              setWorkspaceState({
+                ...initialWorkspaceState,
+                draftStatus: "complete",
+              }),
+            );
+            expect(container.textContent).toContain(
+              "next-step-draft-complete-title",
+            );
+            for (const draftStatus of [
+              "not_started",
+              "running",
+              "failed",
+            ] as const) {
+              await act(async () =>
+                setWorkspaceState({ ...initialWorkspaceState, draftStatus }),
+              );
+              expect(
+                container.querySelector(
+                  '[data-testid="concept-note-next-step"]',
+                ),
+              ).toBeNull();
+            }
+          },
+        "uses funding that loads after sources become ready": async () => {
+          initialWorkspaceState = {
+            draftStatus: "not_started",
+            contextState: "processing",
+          };
+          await clickSetup();
+          await act(async () =>
+            setWorkspaceState({
+              draftStatus: "not_started",
+              contextState: "ready",
+            }),
+          );
+          await act(async () => setApplicationContext(fundedContext));
+          expect(container.textContent).toContain(
+            "next-step-funding-saved-title",
+          );
+          expect(container.textContent).not.toContain(
+            "next-step-sources-ready-funding",
+          );
+        },
+        "keeps dismissed source guidance closed when funding arrives":
+          async () => {
+            initialContext = context;
+            initialWorkspaceState = {
+              draftStatus: "not_started",
+              contextState: "processing",
+            };
+            await clickSetup();
+            await act(async () =>
+              setWorkspaceState({
+                draftStatus: "not_started",
+                contextState: "ready",
+              }),
+            );
+            const dismiss = container.querySelector<HTMLButtonElement>(
+              '[data-testid="concept-note-next-step-dismiss"]',
+            );
+            expect(dismiss).not.toBeNull();
+            await act(async () => dismiss!.click());
+            await act(async () => setApplicationContext(fundedContext));
+            expect(
+              container.querySelector('[data-testid="concept-note-next-step"]'),
+            ).toBeNull();
+          },
+        "waits for sources before showing ready-to-draft guidance after saving funding":
+          async () => {
+            initialContext = fundedContext;
+            initialWorkspaceState = {
+              draftStatus: "not_started",
+              contextState: "processing",
+            };
+            await clickSetup();
+            const save = container.querySelector<HTMLButtonElement>(
+              '[aria-label="save-funding"]',
+            );
+            await act(async () => save!.click());
+            expect(
+              container.querySelector('[data-testid="concept-note-next-step"]'),
+            ).toBeNull();
+            await act(async () =>
+              setWorkspaceState({
+                draftStatus: "not_started",
+                contextState: "ready",
+              }),
+            );
+            expect(container.textContent).toContain(
+              "next-step-funding-saved-title",
+            );
+          },
+      },
+      { reset: resetCase },
+    ),
+  75_000,
+);

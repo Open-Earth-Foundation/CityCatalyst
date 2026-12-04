@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { ChakraProvider } from "@chakra-ui/react";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type { ConceptNoteDraftState } from "@/util/types";
+import { cases } from "./helpers/cases";
 
 const t = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
@@ -62,19 +63,22 @@ function draft(
   };
 }
 
-beforeEach(() => {
+function setUp() {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
   jest.useFakeTimers({ now: new Date("2026-09-24T10:01:30Z") });
   container = document.createElement("div");
   root = createRoot(container);
-});
+}
 
-afterEach(async () => {
+async function tearDown() {
   await act(async () => root.unmount());
   jest.useRealTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
+}
+
+beforeEach(setUp);
+afterEach(tearDown);
 
 async function render(
   state: ConceptNoteDraftState,
@@ -95,70 +99,90 @@ async function render(
   );
 }
 
-it("lists chapters in order with done, current and pending states while drafting", async () => {
-  await render(draft(), "2026-09-24T10:00:00Z");
-  const card = container.querySelector(
-    '[data-testid="concept-note-drafting-card"]',
-  );
-  expect(card).not.toBeNull();
-  expect(card?.textContent).toContain("drafting-card-title");
-  expect(
-    container.querySelector('[data-testid="concept-note-drafting-progress"]')
-      ?.textContent,
-  ).toBe('drafting-card-progress:{"completed":1,"total":3} · 1:30');
-  const rows = Array.from(
-    container.querySelectorAll(
-      '[data-testid="concept-note-drafting-chapters"] li',
+it(
+  "DraftingProgressCard shows drafting progress only while drafting",
+  () =>
+    cases(
+      {
+        "lists chapters in order with done, current and pending states while drafting":
+          async () => {
+            await render(draft(), "2026-09-24T10:00:00Z");
+            const card = container.querySelector(
+              '[data-testid="concept-note-drafting-card"]',
+            );
+            expect(card).not.toBeNull();
+            expect(card?.textContent).toContain("drafting-card-title");
+            expect(
+              container.querySelector(
+                '[data-testid="concept-note-drafting-progress"]',
+              )?.textContent,
+            ).toBe('drafting-card-progress:{"completed":1,"total":3} · 1:30');
+            const rows = Array.from(
+              container.querySelectorAll(
+                '[data-testid="concept-note-drafting-chapters"] li',
+              ),
+            );
+            expect(rows.map((row) => row.getAttribute("data-state"))).toEqual([
+              "done",
+              "current",
+              "pending",
+            ]);
+            expect(rows[1]?.textContent).toContain("drafting-card-writing");
+            expect(
+              container
+                .querySelector('[role="progressbar"]')
+                ?.getAttribute("aria-valuenow"),
+            ).toBe("1");
+          },
+        "shows the summarising state once chapters are complete but the overview is pending":
+          async () => {
+            await render(
+              draft({
+                status: "complete",
+                completed_chapters: 3,
+                current_chapter_id: null,
+                overview_pending: true,
+              }),
+              "2026-09-24T10:00:00Z",
+              "2026-09-24T10:00:45Z",
+            );
+            expect(container.textContent).toContain(
+              "drafting-card-summarising-title",
+            );
+            // The clock freezes at the drafting end time, not "now".
+            expect(
+              container.querySelector(
+                '[data-testid="concept-note-drafting-progress"]',
+              )?.textContent,
+            ).toBe("drafting-card-summarising · 0:45");
+            const rows = Array.from(
+              container.querySelectorAll(
+                '[data-testid="concept-note-drafting-chapters"] li',
+              ),
+            );
+            expect(rows.map((row) => row.getAttribute("data-state"))).toEqual([
+              "done",
+              "done",
+              "done",
+            ]);
+          },
+        "renders nothing when drafting is not in progress": async () => {
+          await render(draft({ status: "complete", overview_pending: false }));
+          expect(container.textContent).toBe("");
+          await render(draft({ status: "not_started" }));
+          expect(container.textContent).toBe("");
+          expect(isDraftingInProgress(null)).toBe(false);
+          expect(isDraftingInProgress({ status: "failed" })).toBe(false);
+          expect(isDraftingInProgress({ status: "running" })).toBe(true);
+        },
+      },
+      {
+        // Each case starts from a fresh root and a fresh fake clock.
+        reset: async () => {
+          await tearDown();
+          setUp();
+        },
+      },
     ),
-  );
-  expect(rows.map((row) => row.getAttribute("data-state"))).toEqual([
-    "done",
-    "current",
-    "pending",
-  ]);
-  expect(rows[1]?.textContent).toContain("drafting-card-writing");
-  expect(
-    container
-      .querySelector('[role="progressbar"]')
-      ?.getAttribute("aria-valuenow"),
-  ).toBe("1");
-});
-
-it("shows the summarising state once chapters are complete but the overview is pending", async () => {
-  await render(
-    draft({
-      status: "complete",
-      completed_chapters: 3,
-      current_chapter_id: null,
-      overview_pending: true,
-    }),
-    "2026-09-24T10:00:00Z",
-    "2026-09-24T10:00:45Z",
-  );
-  expect(container.textContent).toContain("drafting-card-summarising-title");
-  // The clock freezes at the drafting end time, not "now".
-  expect(
-    container.querySelector('[data-testid="concept-note-drafting-progress"]')
-      ?.textContent,
-  ).toBe("drafting-card-summarising · 0:45");
-  const rows = Array.from(
-    container.querySelectorAll(
-      '[data-testid="concept-note-drafting-chapters"] li',
-    ),
-  );
-  expect(rows.map((row) => row.getAttribute("data-state"))).toEqual([
-    "done",
-    "done",
-    "done",
-  ]);
-});
-
-it("renders nothing when drafting is not in progress", async () => {
-  await render(draft({ status: "complete", overview_pending: false }));
-  expect(container.textContent).toBe("");
-  await render(draft({ status: "not_started" }));
-  expect(container.textContent).toBe("");
-  expect(isDraftingInProgress(null)).toBe(false);
-  expect(isDraftingInProgress({ status: "failed" })).toBe(false);
-  expect(isDraftingInProgress({ status: "running" })).toBe(true);
-});
+  45_000,
+);

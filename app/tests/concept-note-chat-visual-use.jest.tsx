@@ -13,6 +13,7 @@ import {
 import { ChakraProvider } from "@chakra-ui/react";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import { readConceptNoteThreadMessages } from "@/components/ConceptNoteWorkspace/chat-utils";
+import { cases } from "./helpers/cases";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -33,36 +34,56 @@ const NESTED = icons(
 );
 
 describe("SVG <use> references", () => {
-  it.each([
-    icons(['<use href="#leaf" x="0"/>', '<use href="#leaf" x="20"/>']),
-    icons(['<use xlink:href="#leaf"/>']),
-    icons(['<use href="#dot"/>'], '<circle id="dot" r="4"/>'),
-    icons(Array(300).fill('<use href="#leaf"/>')),
-  ])("keeps simple icons: %#", (html) => {
-    const visual = prepareVisualDocument(html);
+  it("keeps simple icons and refuses unsafe references", () =>
+    cases([
+      ...[
+        icons(['<use href="#leaf" x="0"/>', '<use href="#leaf" x="20"/>']),
+        icons(['<use xlink:href="#leaf"/>']),
+        icons(['<use href="#dot"/>'], '<circle id="dot" r="4"/>'),
+        icons(Array(300).fill('<use href="#leaf"/>')),
+      ].map(
+        (html, index) =>
+          [
+            `keeps simple icons: ${index}`,
+            () => {
+              const visual = prepareVisualDocument(html);
 
-    expect(visual.rejected).toBeUndefined();
-    expect(visual.srcDoc).toMatch(/<use (xlink:)?href="#(leaf|dot)"/);
-  });
-
-  it.each([
-    ["301 uses", icons(Array(301).fill('<use href="#leaf"/>'))],
-    ["a group holding a use", NESTED],
-    ["a use", icons(['<use id="a" href="#leaf"/>', '<use xlink:href="#a"/>'])],
-    ["a missing id", icons(['<use href="#missing"/>'])],
-    ["a repeated id", icons(['<use href="#leaf"/>'], ICON + ICON)],
-    [
-      "an HTML element",
-      `${icons(['<use href="#box"/>'], "")}<p id="box">x</p>`,
-    ],
-    ["an external file", icons(['<use href="https://e.test/i.svg#leaf"/>'])],
-  ])("refuses the whole visual for %s", (_case, html) => {
-    expect(prepareVisualDocument(html)).toEqual({
-      srcDoc: "",
-      hasContent: false,
-      rejected: true,
-    });
-  });
+              expect(visual.rejected).toBeUndefined();
+              expect(visual.srcDoc).toMatch(/<use (xlink:)?href="#(leaf|dot)"/);
+            },
+          ] as const,
+      ),
+      ...[
+        ["301 uses", icons(Array(301).fill('<use href="#leaf"/>'))],
+        ["a group holding a use", NESTED],
+        [
+          "a use",
+          icons(['<use id="a" href="#leaf"/>', '<use xlink:href="#a"/>']),
+        ],
+        ["a missing id", icons(['<use href="#missing"/>'])],
+        ["a repeated id", icons(['<use href="#leaf"/>'], ICON + ICON)],
+        [
+          "an HTML element",
+          `${icons(['<use href="#box"/>'], "")}<p id="box">x</p>`,
+        ],
+        [
+          "an external file",
+          icons(['<use href="https://e.test/i.svg#leaf"/>']),
+        ],
+      ].map(
+        ([label, html]) =>
+          [
+            `refuses the whole visual for ${label}`,
+            () => {
+              expect(prepareVisualDocument(html)).toEqual({
+                srcDoc: "",
+                hasContent: false,
+                rejected: true,
+              });
+            },
+          ] as const,
+      ),
+    ]));
 });
 
 describe("reopening a note with a saved unsafe visual", () => {

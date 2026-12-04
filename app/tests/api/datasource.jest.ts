@@ -17,6 +17,7 @@ import {
   cleanupTestData,
   TestData,
 } from "../helpers/testDataCreationHelper";
+import { cases } from "../helpers/cases";
 import { City } from "@/models/City";
 import { CreateInventoryRequest } from "@/util/validation";
 import { Sector } from "@/models/Sector";
@@ -216,97 +217,114 @@ describe("DataSource API", () => {
     expect(data.length).toBe(2);
   });
 
-  it("should delete an inventory value", async () => {
-    const datasource = await db.models.DataSource.findOne({
-      // @ts-expect-error -- `url` is typed as `string | undefined`, not `string | null`, even though the DB column allows NULL
-      where: {
-        url: {
-          [Op.ne]: null,
+  it(
+    "should delete an inventory value only when it exists",
+    () =>
+      cases({
+        "should delete an inventory value": async () => {
+          const datasource = await db.models.DataSource.findOne({
+            // @ts-expect-error -- `url` is typed as `string | undefined`, not `string | null`, even though the DB column allows NULL
+            where: {
+              url: {
+                [Op.ne]: null,
+              },
+            },
+          });
+
+          if (!datasource)
+            throw new Error("Test setup failed: datasource not found");
+
+          const { datasourceId } = datasource;
+          const inventoryValueId = randomUUID();
+          await db.models.InventoryValue.create({
+            id: inventoryValueId,
+            datasourceId,
+            inventoryId: inventory.inventoryId,
+          });
+          const req = mockRequest();
+          const res = await deleteInventoryValue(req, {
+            params: Promise.resolve({
+              inventoryId: inventory.inventoryId,
+              datasourceId,
+            }),
+          });
+          await expectStatusCode(res, 200);
+          const { deleted } = await res.json();
+          expect(deleted).toEqual(true);
+          const deletedInventoryValue = await db.models.InventoryValue.findOne({
+            where: { id: inventoryValueId },
+          });
+          expect(deletedInventoryValue).toBeNull();
         },
-      },
-    });
 
-    if (!datasource) throw new Error("Test setup failed: datasource not found");
-
-    const { datasourceId } = datasource;
-    const inventoryValueId = randomUUID();
-    await db.models.InventoryValue.create({
-      id: inventoryValueId,
-      datasourceId,
-      inventoryId: inventory.inventoryId,
-    });
-    const req = mockRequest();
-    const res = await deleteInventoryValue(req, {
-      params: Promise.resolve({
-        inventoryId: inventory.inventoryId,
-        datasourceId,
+        "should not delete a non-existing inventory value": async () => {
+          const req = mockRequest();
+          const res = await deleteInventoryValue(req, {
+            params: Promise.resolve({
+              inventoryId: randomUUID(),
+              datasourceId: randomUUID(),
+            }),
+          });
+          await expectStatusCode(res, 404);
+        },
       }),
-    });
-    await expectStatusCode(res, 200);
-    const { deleted } = await res.json();
-    expect(deleted).toEqual(true);
-    const deletedInventoryValue = await db.models.InventoryValue.findOne({
-      where: { id: inventoryValueId },
-    });
-    expect(deletedInventoryValue).toBeNull();
-  });
+    60000,
+  );
 
-  it("should not delete a non-existing inventory value", async () => {
-    const req = mockRequest();
-    const res = await deleteInventoryValue(req, {
-      params: Promise.resolve({
-        inventoryId: randomUUID(),
-        datasourceId: randomUUID(),
-      }),
-    });
-    await expectStatusCode(res, 404);
-  });
+  it(
+    "should get a single datasource with scaling, or 404 when the datasource or inventory is missing",
+    () =>
+      cases({
+        "should get a single datasource with scaling": async () => {
+          // Use the first created datasource for the positive test
+          const datasource = await db.models.DataSource.findOne({
+            where: { sectorId: sector.sectorId },
+          });
+          if (!datasource)
+            throw new Error("Test setup failed: datasource not found");
+          const req = mockRequest();
+          const res = await getSingleDataSource(req, {
+            params: Promise.resolve({
+              inventoryId: inventory.inventoryId,
+              datasourceId: datasource.datasourceId,
+            }),
+          });
+          await expectStatusCode(res, 200);
+          const data = await res.json();
+          expect(data.source.datasourceId).toBe(datasource.datasourceId);
+          expect(data.data).toBeDefined();
+          expect(data.data.scaleFactor).toBeDefined();
+        },
 
-  it("should get a single datasource with scaling", async () => {
-    // Use the first created datasource for the positive test
-    const datasource = await db.models.DataSource.findOne({
-      where: { sectorId: sector.sectorId },
-    });
-    if (!datasource) throw new Error("Test setup failed: datasource not found");
-    const req = mockRequest();
-    const res = await getSingleDataSource(req, {
-      params: Promise.resolve({
-        inventoryId: inventory.inventoryId,
-        datasourceId: datasource.datasourceId,
-      }),
-    });
-    await expectStatusCode(res, 200);
-    const data = await res.json();
-    expect(data.source.datasourceId).toBe(datasource.datasourceId);
-    expect(data.data).toBeDefined();
-    expect(data.data.scaleFactor).toBeDefined();
-  });
+        "should return 404 if datasource not found": async () => {
+          const req = mockRequest();
+          const res = await getSingleDataSource(req, {
+            params: Promise.resolve({
+              inventoryId: inventory.inventoryId,
+              datasourceId: randomUUID(),
+            }),
+          });
+          await expectStatusCode(res, 404);
+        },
 
-  it("should return 404 if datasource not found", async () => {
-    const req = mockRequest();
-    const res = await getSingleDataSource(req, {
-      params: Promise.resolve({
-        inventoryId: inventory.inventoryId,
-        datasourceId: randomUUID(),
+        "should return 404 if inventory not found": async () => {
+          const datasource = await db.models.DataSource.findOne({
+            where: { sectorId: sector.sectorId },
+          });
+          if (!datasource)
+            throw new Error("Test setup failed: datasource not found");
+          const req = mockRequest();
+          const res = await getSingleDataSource(req, {
+            params: Promise.resolve({
+              inventoryId: randomUUID(),
+              datasourceId: datasource.datasourceId,
+            }),
+          });
+          await expectStatusCode(res, 404);
+        },
       }),
-    });
-    await expectStatusCode(res, 404);
-  });
-
-  it("should return 404 if inventory not found", async () => {
-    const datasource = await db.models.DataSource.findOne({
-      where: { sectorId: sector.sectorId },
-    });
-    if (!datasource) throw new Error("Test setup failed: datasource not found");
-    const req = mockRequest();
-    const res = await getSingleDataSource(req, {
-      params: Promise.resolve({
-        inventoryId: randomUUID(),
-        datasourceId: datasource.datasourceId,
-      }),
-    });
-    await expectStatusCode(res, 404);
-  });
+    60000,
+  );
 
   describe("inventory access control", () => {
     const privateValueId = randomUUID();
@@ -376,23 +394,35 @@ describe("DataSource API", () => {
       expect(body).toContain(privateAmount);
     });
 
-    it.each([
-      ["anonymous", null, 401],
-      ["unrelated user", unrelatedSession, 403],
-    ] as const)(
-      "denies %s access to a private inventory",
-      async (_label, session, status) => {
-        currentSession = session;
-        for (const res of [
-          await getAll(inventory.inventoryId),
-          await getForSector(inventory.inventoryId),
-        ]) {
-          await expectStatusCode(res, status);
-          const body = await res.text();
-          expect(body).not.toContain(privateValueId);
-          expect(body).not.toContain(privateAmount);
-        }
-      },
+    it(
+      "denies anonymous and unrelated users access to a private inventory",
+      () =>
+        cases(
+          (
+            [
+              ["anonymous", null, 401],
+              ["unrelated user", unrelatedSession, 403],
+            ] as const
+          ).map(
+            ([label, session, status]) =>
+              [
+                `denies ${label} access to a private inventory`,
+                async () => {
+                  currentSession = session;
+                  for (const res of [
+                    await getAll(inventory.inventoryId),
+                    await getForSector(inventory.inventoryId),
+                  ]) {
+                    await expectStatusCode(res, status);
+                    const body = await res.text();
+                    expect(body).not.toContain(privateValueId);
+                    expect(body).not.toContain(privateAmount);
+                  }
+                },
+              ] as const,
+          ),
+        ),
+      60000,
     );
 
     it("lets anonymous callers read a public inventory without exposing private ones", async () => {

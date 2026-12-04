@@ -33,6 +33,7 @@ import { Inventory } from "@/models/Inventory";
 import { InventoryValue } from "@/models/InventoryValue";
 import { SubCategory } from "@/models/SubCategory";
 import { SubSector } from "@/models/SubSector";
+import { cases } from "../helpers/cases";
 
 const locode = "XX_SUBCATEGORY_CITY";
 const co2eq = 44000n;
@@ -132,7 +133,7 @@ describe("Inventory Value API", () => {
     });
   });
 
-  beforeEach(async () => {
+  async function recreateInventoryValue() {
     await db.models.InventoryValue.destroy({
       where: { inventoryId: inventory.inventoryId },
     });
@@ -144,48 +145,72 @@ describe("Inventory Value API", () => {
       activityUnits,
       activityValue,
     });
-  });
+  }
+
+  beforeEach(recreateInventoryValue);
 
   afterAll(async () => {
     await cleanupTestData(testData);
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it("should create an inventory value", async () => {
-    await db.models.InventoryValue.destroy({
-      where: { id: inventoryValue.id },
-    });
-    const req = mockRequest(inventoryValue1);
-    const res = await upsertInventoryValue(req, {
-      params: Promise.resolve({
-        inventory: inventory.inventoryId,
-        subcategory: subCategory.subcategoryId,
-      }),
-    });
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
+  it(
+    "should create and find the inventory value of an existing sub category",
+    () =>
+      cases(
+        {
+          "should create an inventory value": async () => {
+            await db.models.InventoryValue.destroy({
+              where: { id: inventoryValue.id },
+            });
+            const req = mockRequest(inventoryValue1);
+            const res = await upsertInventoryValue(req, {
+              params: Promise.resolve({
+                inventory: inventory.inventoryId,
+                subcategory: subCategory.subcategoryId,
+              }),
+            });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
 
-    expect(data.activityUnits).toEqual(inventoryValue1.activityUnits);
-    expectToBeLooselyEqual(data.activityValue, inventoryValue1.activityValue);
-    expectToBeLooselyEqual(data.co2eq, inventoryValue1.co2eq);
-  });
+            expect(data.activityUnits).toEqual(inventoryValue1.activityUnits);
+            expectToBeLooselyEqual(
+              data.activityValue,
+              inventoryValue1.activityValue,
+            );
+            expectToBeLooselyEqual(data.co2eq, inventoryValue1.co2eq);
+          },
+          "should find an inventory value": async () => {
+            const req = mockRequest();
+            const res = await findInventoryValue(req, {
+              params: Promise.resolve({
+                inventory: inventory.inventoryId,
+                subcategory: subCategory.subcategoryId,
+              }),
+            });
 
-  it("should find an inventory value", async () => {
-    const req = mockRequest();
-    const res = await findInventoryValue(req, {
-      params: Promise.resolve({
-        inventory: inventory.inventoryId,
-        subcategory: subCategory.subcategoryId,
-      }),
-    });
+            const { data } = await res.json();
 
-    const { data } = await res.json();
-
-    await expectStatusCode(res, 200);
-    expectToBeLooselyEqual(data.co2eq, co2eq);
-    expect(data.activityUnits).toEqual(activityUnits);
-    expectToBeLooselyEqual(data.activityValue, activityValue);
-  });
+            await expectStatusCode(res, 200);
+            expectToBeLooselyEqual(data.co2eq, co2eq);
+            expect(data.activityUnits).toEqual(activityUnits);
+            expectToBeLooselyEqual(data.activityValue, activityValue);
+          },
+          "should not find a non-existing sub category": async () => {
+            const req = mockRequest(invalidInventoryValue);
+            const res = await findInventoryValue(req, {
+              params: Promise.resolve({
+                inventory: inventory.inventoryId,
+                subcategory: randomUUID(),
+              }),
+            });
+            await expectStatusCode(res, 404);
+          },
+        },
+        { reset: recreateInventoryValue },
+      ),
+    90_000,
+  );
 
   it("should find multiple inventory values", async () => {
     // prepare data
@@ -237,16 +262,5 @@ describe("Inventory Value API", () => {
       data[1].activityValue,
       inventoryValue2.activityValue,
     );
-  });
-
-  it("should not find a non-existing sub category", async () => {
-    const req = mockRequest(invalidInventoryValue);
-    const res = await findInventoryValue(req, {
-      params: Promise.resolve({
-        inventory: inventory.inventoryId,
-        subcategory: randomUUID(),
-      }),
-    });
-    await expectStatusCode(res, 404);
   });
 });

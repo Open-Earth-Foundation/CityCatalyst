@@ -24,6 +24,7 @@ import {
 import { BulkInventoryImportEnqueueService } from "@/backend/BulkInventoryImportEnqueueService";
 import { createBulkInventoryImportZip } from "@/backend/BulkInventoryImportZip";
 import UserService from "@/backend/UserService";
+import { cases } from "../helpers/cases";
 
 const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 const adminSession = {
@@ -162,17 +163,24 @@ describe("Admin bulk inventory import job API", () => {
     expect(filteredBody.data.counts.total).toBe(2);
   });
 
-  it("rejects non-admin sessions", () => {
-    expect(() => UserService.ensureIsAdmin(userSession as never)).toThrow(
-      expect.objectContaining({ statusCode: 401 }),
-    );
-  });
+  it(
+    "rejects non-admin sessions and unknown jobs",
+    () =>
+      cases({
+        "rejects non-admin sessions": () => {
+          expect(() => UserService.ensureIsAdmin(userSession as never)).toThrow(
+            expect.objectContaining({ statusCode: 401 }),
+          );
+        },
 
-  it("returns 404 for an unknown job", async () => {
-    await expect(
-      getJobAsAdmin("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
-    ).rejects.toMatchObject({ statusCode: 404 });
-  });
+        "returns 404 for an unknown job": async () => {
+          await expect(
+            getJobAsAdmin("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+          ).rejects.toMatchObject({ statusCode: 404 });
+        },
+      }),
+    30000,
+  );
 
   it("enqueues a 3-file zip without writing activity rows", async () => {
     const alphaName = `${PREFIX}Alpha`;

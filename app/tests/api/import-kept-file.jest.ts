@@ -12,6 +12,7 @@ import { NextRequest } from "next/server";
 import env from "@next/env";
 import { db } from "@/models";
 import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
+import { cases } from "../helpers/cases";
 import {
   GlobalWarmingPotentialTypeEnum,
   ImportStatusEnum,
@@ -138,17 +139,28 @@ describe("Opening a kept import", () => {
     await db.sequelize?.close();
   });
 
-  it("lets a teammate open an import whose uploader was deleted", async () => {
-    const res = await open(keptFileId);
-    expect(res.status).toBe(200);
-    expect((await res.json()).data.id).toBe(keptFileId);
-  });
+  it(
+    "lets a teammate open a kept import but not one whose uploader still exists",
+    () =>
+      cases({
+        "lets a teammate open an import whose uploader was deleted":
+          async () => {
+            const res = await open(keptFileId);
+            expect(res.status).toBe(200);
+            expect((await res.json()).data.id).toBe(keptFileId);
+          },
 
-  it("still hides an import from a teammate while its uploader exists", async () => {
-    // The test's apiHandler does not turn errors into responses, so the 404
-    // arrives as a thrown NotFoundError.
-    await expect(open(privateFileId)).rejects.toMatchObject({ status: 404 });
-  });
+        "still hides an import from a teammate while its uploader exists":
+          async () => {
+            // The test's apiHandler does not turn errors into responses, so the 404
+            // arrives as a thrown NotFoundError.
+            await expect(open(privateFileId)).rejects.toMatchObject({
+              status: 404,
+            });
+          },
+      }),
+    30000,
+  );
 
   // Every import route (open, extract, interpret, row-preview, approve) uses
   // this filter in its lookup, so this covers the shared condition.

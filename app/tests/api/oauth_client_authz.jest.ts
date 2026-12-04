@@ -20,6 +20,7 @@ import {
   testClients,
   testOAuthClientAuthzs,
 } from "./fixtures/oauth_client_authz";
+import { cases } from "../helpers/cases";
 
 describe("OAuth Client Authz API", () => {
   let oldFeatureFlag: boolean;
@@ -92,77 +93,88 @@ describe("OAuth Client Authz API", () => {
   });
 
   describe("GET /api/v1/user/clients/[client]", () => {
-    it("should get the client object", async () => {
-      const req = mockRequest();
-      const clientAuthz = testOAuthClientAuthzs[0];
-      const res = await getClientAuthz(req, {
-        params: Promise.resolve({ client: clientAuthz.clientId }),
-      });
-      await expectStatusCode(res, 200);
-      const { data } = await res.json();
-      expect(data.lastUsed).toBeDefined();
-      expect(data.created).toBeDefined();
-      expect(typeof data.created).toEqual("string");
-      expect(data.client).toBeDefined();
-      expect(typeof data.client).toEqual("object");
-      expect(data.client).not.toBeNull();
-      const client = data.client;
-      expect(client.clientId).toEqual(clientAuthz.clientId);
-    });
-
-    it("should fail for a non-existent object", async () => {
-      const req = mockRequest();
-      const res = await getClientAuthz(req, {
-        params: Promise.resolve({ client: testClientDNE }),
-      });
-      await expectStatusCode(res, 404);
-    });
-
-    it("should fail for an unauthorized client", async () => {
-      const req = mockRequest();
-      const res = await getClientAuthz(req, {
-        params: Promise.resolve({ client: "test-client-4" }),
-      });
-      await expectStatusCode(res, 404);
-    });
+    it(
+      "should get an authorized client and fail for any other",
+      () =>
+        cases({
+          "should get the client object": async () => {
+            const req = mockRequest();
+            const clientAuthz = testOAuthClientAuthzs[0];
+            const res = await getClientAuthz(req, {
+              params: Promise.resolve({ client: clientAuthz.clientId }),
+            });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
+            expect(data.lastUsed).toBeDefined();
+            expect(data.created).toBeDefined();
+            expect(typeof data.created).toEqual("string");
+            expect(data.client).toBeDefined();
+            expect(typeof data.client).toEqual("object");
+            expect(data.client).not.toBeNull();
+            const client = data.client;
+            expect(client.clientId).toEqual(clientAuthz.clientId);
+          },
+          "should fail for a non-existent object": async () => {
+            const req = mockRequest();
+            const res = await getClientAuthz(req, {
+              params: Promise.resolve({ client: testClientDNE }),
+            });
+            await expectStatusCode(res, 404);
+          },
+          "should fail for an unauthorized client": async () => {
+            const req = mockRequest();
+            const res = await getClientAuthz(req, {
+              params: Promise.resolve({ client: "test-client-4" }),
+            });
+            await expectStatusCode(res, 404);
+          },
+        }),
+      45_000,
+    );
   });
 
   describe("DELETE /api/v1/user/clients/[client]", () => {
-    it("should delete the authorization", async () => {
-      const req = mockRequest();
-      const res = await deleteClientAuthz(req, {
-        params: Promise.resolve({ client: "test-client-3" }),
-      });
-      await expectStatusCode(res, 204);
-    });
-
-    it("should not be in the list of all clients", async () => {
-      const req = mockRequest();
-      const res = await listClientAuthz(req, { params: Promise.resolve({}) });
-      await expectStatusCode(res, 200);
-      const { data } = await res.json();
-      expect(Array.isArray(data)).toBe(true);
-      const found = data.find(
-        (cl: { client: { clientId: string } }) =>
-          cl.client.clientId === "test-client-3",
-      );
-      expect(found).toBeUndefined();
-    });
-
-    it("should fail for a non-existent object", async () => {
-      const req = mockRequest();
-      const res = await deleteClientAuthz(req, {
-        params: Promise.resolve({ client: testClientDNE }),
-      });
-      await expectStatusCode(res, 404);
-    });
-
-    it("should fail for an unauthorized client", async () => {
-      const req = mockRequest();
-      const res = await deleteClientAuthz(req, {
-        params: Promise.resolve({ client: "test-client-4" }),
-      });
-      await expectStatusCode(res, 404);
-    });
+    it(
+      "should delete an authorization and fail for any other client",
+      () =>
+        cases({
+          "should delete the authorization": async () => {
+            const req = mockRequest();
+            const res = await deleteClientAuthz(req, {
+              params: Promise.resolve({ client: "test-client-3" }),
+            });
+            await expectStatusCode(res, 204);
+          },
+          "should not be in the list of all clients": async () => {
+            const req = mockRequest();
+            const res = await listClientAuthz(req, {
+              params: Promise.resolve({}),
+            });
+            await expectStatusCode(res, 200);
+            const { data } = await res.json();
+            expect(Array.isArray(data)).toBe(true);
+            const found = data.find(
+              (cl: { client: { clientId: string } }) =>
+                cl.client.clientId === "test-client-3",
+            );
+            expect(found).toBeUndefined();
+          },
+          "should fail for a non-existent object": async () => {
+            const req = mockRequest();
+            const res = await deleteClientAuthz(req, {
+              params: Promise.resolve({ client: testClientDNE }),
+            });
+            await expectStatusCode(res, 404);
+          },
+          "should fail for an unauthorized client": async () => {
+            const req = mockRequest();
+            const res = await deleteClientAuthz(req, {
+              params: Promise.resolve({ client: "test-client-4" }),
+            });
+            await expectStatusCode(res, 404);
+          },
+        }),
+      60_000,
+    );
   });
 });

@@ -239,7 +239,7 @@ export const CRVA_V1_RULES: CrvaPromptRule[] = [
   {
     id: "R3",
     kind: "do",
-    rule: "In a table of data sources, return one item per row: the indicator, every source in the cell, the year, and whether the analysis used it. When a caption, a sentence or a list names two sources, return two items. Also return the sources named outside the reference list: appendix tables, source lines of figures and tables, and the methods.",
+    rule: "Return one item per source, with its author, name and year. In a table of data sources, a cell or row that names several sources gives several items, each with the indicator and whether the analysis used it. The same holds when a caption, a sentence or a list names two sources. Also return the sources named outside the reference list: appendix tables, source lines of figures and tables, and the methods.",
     fixes: "P3 Data sources in tables and appendices missed or cut short",
     examples: [
       {

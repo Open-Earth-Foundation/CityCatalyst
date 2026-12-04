@@ -1026,6 +1026,13 @@ describe("v1 answer style and capacity scope (CC-1290)", () => {
     expect(v1).toMatch(/whether or not the report calls/);
   });
 
+  // Gold owner, 2026-12-04: a source reads as author, name and year, one line per source.
+  it("asks for one data source per item, not one item per table row", () => {
+    const rule = CRVA_V1_RULES.find((r) => r.id === "R3");
+    expect(rule?.rule).toMatch(/one item per source/);
+    expect(rule?.rule).not.toMatch(/one item per row/);
+  });
+
   it("has no expected example value that cites a table, figure or page", () => {
     for (const rule of CRVA_V1_RULES) {
       for (const e of rule.examples) {

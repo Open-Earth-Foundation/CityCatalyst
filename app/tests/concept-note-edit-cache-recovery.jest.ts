@@ -29,7 +29,7 @@ it("recovers the collection before merging a chat proposal after the initial GET
   };
   let failCollection = true;
   globalThis.fetch = (async (request: Request) =>
-    request.url.endsWith("/proposal")
+    request.url.endsWith("/proposal/")
       ? Response.json(proposal)
       : failCollection
         ? Response.json({}, { status: 503 })

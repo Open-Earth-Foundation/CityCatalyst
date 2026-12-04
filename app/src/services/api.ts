@@ -122,7 +122,14 @@ import type {
   MeedRunRankingRequest,
 } from "@/util/types/meed";
 import type { GeoJSON } from "geojson";
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import {
+  createApi,
+  fetchBaseQuery,
+  type BaseQueryFn,
+  type FetchArgs,
+  type FetchBaseQueryError,
+} from "@reduxjs/toolkit/query/react";
+import { withTrailingSlash } from "@/util/trailing-slash";
 
 export interface BulkInventoryImportItemCountsDto {
   total: number;
@@ -167,6 +174,26 @@ export interface BulkInventoryImportItemDto {
 export interface BulkInventoryImportJobDetailDto extends BulkInventoryImportJobDto {
   items: BulkInventoryImportItemDto[];
 }
+
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: "/api/v1/",
+  credentials: "include",
+});
+
+// Every endpoint goes out on its canonical, slash-terminated path so that
+// Next.js does not answer with a 308 redirect before the real response.
+const canonicalPathBaseQuery: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = (args, queryApi, extraOptions) =>
+  rawBaseQuery(
+    typeof args === "string"
+      ? withTrailingSlash(args)
+      : { ...args, url: withTrailingSlash(args.url) },
+    queryApi,
+    extraOptions,
+  );
 
 export const api = createApi({
   reducerPath: "api",
@@ -226,7 +253,7 @@ export const api = createApi({
     "ConceptNoteFundingCatalogue",
     "ConceptNoteFunderImport",
   ],
-  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+  baseQuery: canonicalPathBaseQuery,
   endpoints: (builder) => {
     return {
       getCitiesAndYears: builder.query<CityAndYearsResponse[], void>({
@@ -2085,7 +2112,7 @@ export const api = createApi({
         query: ({ cityId, lng = "en", isPublic = false }) => {
           const basePath = isPublic
             ? `public/city/${cityId}/dashboard`
-            : `city/${cityId}/dashboard`;
+            : `city/${cityId}/dashboard/`;
           return `${basePath}?lng=${lng}`;
         },
         transformResponse: (response: { data: CityDashboardResponse }) =>

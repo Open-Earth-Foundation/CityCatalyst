@@ -32,7 +32,7 @@ test("chapter confirmation refreshes draft and proposed edits only for its run w
     calls.push(`${request.method} ${path}`);
     if (request.method === "POST") {
       expect(path).toBe(
-        `/api/v1/concept-notes/${runId}/chapters/${chapterId}/confirm`,
+        `/api/v1/concept-notes/${runId}/chapters/${chapterId}/confirm/`,
       );
       expect(await request.json()).toEqual({
         expected_revision: 1,
@@ -42,7 +42,7 @@ test("chapter confirmation refreshes draft and proposed edits only for its run w
       return Response.json({ run_id: runId, chapters: [] });
     }
     const targetRun = path.split("/")[4];
-    if (path.endsWith("/edit-proposals")) {
+    if (path.endsWith("/edit-proposals/")) {
       return Response.json([
         {
           proposal_id: `proposal-${targetRun}`,
@@ -98,8 +98,8 @@ test("chapter confirmation refreshes draft and proposed edits only for its run w
     expect(calls.sort()).toEqual(
       [
         `GET /api/v1/concept-notes/${runId}/draft/`,
-        `GET /api/v1/concept-notes/${runId}/edit-proposals`,
-        `POST /api/v1/concept-notes/${runId}/chapters/${chapterId}/confirm`,
+        `GET /api/v1/concept-notes/${runId}/edit-proposals/`,
+        `POST /api/v1/concept-notes/${runId}/chapters/${chapterId}/confirm/`,
       ].sort(),
     );
     expect(

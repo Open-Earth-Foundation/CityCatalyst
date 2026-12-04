@@ -29,6 +29,7 @@ const config: JestConfigWithTsJest = {
   extensionsToTreatAsEsm: [".ts", ".tsx"],
 
   moduleNameMapper: {
+    "^server-only$": "<rootDir>/tests/stubs/server-only.ts",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
 

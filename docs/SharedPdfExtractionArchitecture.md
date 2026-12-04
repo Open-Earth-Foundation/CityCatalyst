@@ -567,6 +567,35 @@ Save each stage’s output before the next stage uses it. Link it to the job, at
 
 For offline testing, one folder per run is enough. Include an index of the files and save each output as JSON or text. In the app, store the same types of records through CC. If a benchmark uses the plain-table or equivalent-JSON format, save its raw replies, parsed rows, test import decisions and scores. Mark evidence verification and unit conversion as inapplicable for those profiles because the model returned standard units and the task did not ask for citations. The production profile also saves evidence checks and conversions. When testing a new parser or rule on an old response, link the new run to the original and record both versions.
 
+#### Example offline run
+
+The filenames below are illustrative. Each stage saves its output before the next stage reads it. The index links each artifact to its run, attempt and input artifacts. The CC PDF Extractor Service finishes at `checked-result.json`.
+
+```text
+runs/ext_001/
+├── index.json                          # Artifact IDs, versions, hashes and input links
+├── events.jsonl                        # One structured log event per line
+├── extractor/attempt-01/
+│   ├── 01-request/
+│   │   ├── request.json                # Authorized source, requested fields and context
+│   │   └── resolved-adapter.json       # Adapter and resource versions used
+│   ├── 02-source/
+│   │   ├── document-ref.json           # Original PDF reference, version and hash
+│   │   ├── page-017.txt                # Independent page text used to check the quote
+│   │   └── coverage.json               # Pages inspected and any gaps
+│   ├── 03-extraction/
+│   │   ├── model-request.json          # Prompt, settings and source references
+│   │   └── raw-response.json           # Exact reply before parsing
+│   ├── 04-parsing/observations.json
+│   ├── 05-verification/checks.json
+│   ├── 06-conversion/conversions.json
+│   └── 07-result/checked-result.json
+├── ghgi-module/mapping-decisions.json  # Optional downstream mapping
+└── benchmark/score.json                # Optional downstream scoring
+```
+
+For example, follow `obs_007` from its source in the raw reply through parsing, verification and conversion to the checked result. If the GHGI module holds its verified `1,200 tCO₂e` because the scope is unresolved, the mapping decision records `obs_007` and the reason.
+
 | Artifact | What a reviewer or benchmark can establish |
 | --- | --- |
 | File and page index | Which file CC received (identified by its content hash), whether CC accepted it, and why. Record page count, available text or images, reported reads, unreadable pages and pages still to check. A rendered page shows only that the image was available. |

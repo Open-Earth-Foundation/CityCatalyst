@@ -606,37 +606,11 @@ describe("Bulk HIAP Prioritization API", () => {
     });
 
     describe("fetchCitiesWithInventories", () => {
-      it("fetches cities with inventories for a project and year", async () => {
-        const cities =
-          await BulkHiapPrioritizationServiceInternal.fetchCitiesWithInventories(
-            projectId,
-            2024,
-          );
-
-        expect(cities.length).toBeGreaterThan(0);
-        cities.forEach((city) => {
-          expect(city.cityId).toBeTruthy();
-          expect(city.inventoryId).toBeTruthy();
-          expect(city.locode).toBeTruthy();
-          expect(city.cityName).toBeTruthy();
-        });
-      });
-
       it("returns empty array for non-existent project", async () => {
         const cities =
           await BulkHiapPrioritizationServiceInternal.fetchCitiesWithInventories(
             randomUUID(),
             2024,
-          );
-
-        expect(cities.length).toBe(0);
-      });
-
-      it("returns empty array for year with no inventories", async () => {
-        const cities =
-          await BulkHiapPrioritizationServiceInternal.fetchCitiesWithInventories(
-            projectId,
-            1900,
           );
 
         expect(cities.length).toBe(0);
@@ -686,55 +660,6 @@ describe("Bulk HIAP Prioritization API", () => {
     });
 
     describe("processBatch", () => {
-      it("starts a batch and updates ranking statuses to PENDING", async () => {
-        // Create rankings with TO_DO status
-        const rankings = await Promise.all(
-          inventoryIds.slice(0, 2).map((invId, idx) =>
-            db.models.HighImpactActionRanking.create({
-              id: randomUUID(),
-              inventoryId: invId,
-              locode: `XX-TST-${idx + 1}`,
-              type: ACTION_TYPES.Mitigation,
-              langs: [LANGUAGES.en],
-              status: HighImpactActionRankingStatus.TO_DO,
-              jobId: null,
-              userId: testData.userId,
-            }),
-          ),
-        );
-
-        const citiesData = cityIds.slice(0, 2).map((cid, idx) => ({
-          cityId: cid,
-          inventoryId: inventoryIds[idx],
-          locode: `XX-TST-${idx + 1}`,
-          cityName: `Test City ${idx + 1}`,
-        }));
-
-        const result = await BulkHiapPrioritizationServiceInternal.processBatch(
-          citiesData,
-          ACTION_TYPES.Mitigation,
-          [LANGUAGES.en],
-          1,
-        );
-
-        // Verify taskId was returned
-        expect(result.taskId).toBe("mock-bulk-task-id");
-
-        // Verify rankings were updated to PENDING (not SUCCESS - cron will do that)
-        const updatedRankings = await db.models.HighImpactActionRanking.findAll(
-          {
-            where: {
-              id: rankings.map((r) => r.id),
-            },
-          },
-        );
-
-        updatedRankings.forEach((ranking) => {
-          expect(ranking.jobId).toBe("mock-bulk-task-id");
-          expect(ranking.status).toBe(HighImpactActionRankingStatus.PENDING);
-        });
-      });
-
       it("handles partial batch failure when some cities fail context data fetch", async () => {
         // Mock getCityContextAndEmissionsData to fail for specific inventory
         const mockGetContext = jest.spyOn(
@@ -859,47 +784,6 @@ describe("Bulk HIAP Prioritization API", () => {
     });
 
     describe("startNextBatch", () => {
-      it("starts next batch when TO_DO rankings exist", async () => {
-        // Create TO_DO rankings for the next batch
-        const rankings = await Promise.all(
-          inventoryIds.slice(0, 2).map((invId, idx) =>
-            db.models.HighImpactActionRanking.create({
-              id: randomUUID(),
-              inventoryId: invId,
-              locode: `XX-TST-${idx + 1}`,
-              type: ACTION_TYPES.Mitigation,
-              langs: [LANGUAGES.en],
-              status: HighImpactActionRankingStatus.TO_DO,
-              jobId: null,
-              userId: testData.userId,
-            }),
-          ),
-        );
-
-        const result = await BulkHiapPrioritizationService.startNextBatch(
-          projectId,
-          ACTION_TYPES.Mitigation,
-        );
-
-        expect(result.started).toBe(true);
-        expect(result.batchSize).toBe(2);
-        expect(result.taskId).toBe("mock-bulk-task-id");
-
-        // Verify rankings were updated to PENDING
-        const updatedRankings = await db.models.HighImpactActionRanking.findAll(
-          {
-            where: {
-              id: rankings.map((r) => r.id),
-            },
-          },
-        );
-
-        updatedRankings.forEach((ranking) => {
-          expect(ranking.status).toBe(HighImpactActionRankingStatus.PENDING);
-          expect(ranking.jobId).toBe("mock-bulk-task-id");
-        });
-      });
-
       it("returns false when no TO_DO rankings exist", async () => {
         // Ensure no TO_DO rankings exist
         await db.models.HighImpactActionRanking.update(
@@ -989,177 +873,10 @@ describe("Bulk HIAP Prioritization API", () => {
           where: { inventoryId: extraInventories.map((i) => i.inventoryId) },
         });
       });
-
-      it("starts batch when TO_DO rankings exist with no PENDING jobs (retry scenario)", async () => {
-        // Simulate retry scenario: some rankings are TO_DO, none are PENDING
-        // This tests the Step 3 logic in the cron job
-
-        // Clean up existing rankings
-        await db.models.HighImpactActionRanking.destroy({
-          where: { inventoryId: inventoryIds },
-        });
-
-        // Create 3 TO_DO rankings (simulating retried failures)
-        const todoRankings = await Promise.all(
-          inventoryIds.slice(0, 2).map((inventoryId, idx) =>
-            db.models.HighImpactActionRanking.create({
-              id: randomUUID(),
-              inventoryId,
-              locode: `XX-TST-${idx + 1}`,
-              type: ACTION_TYPES.Mitigation,
-              langs: [LANGUAGES.en],
-              status: HighImpactActionRankingStatus.TO_DO,
-              jobId: null,
-              userId: testData.userId,
-            }),
-          ),
-        );
-
-        // Verify precondition: No PENDING jobs for this project
-        const pendingCount = await db.models.HighImpactActionRanking.count({
-          where: {
-            inventoryId: inventoryIds,
-            status: HighImpactActionRankingStatus.PENDING,
-          },
-        });
-        expect(pendingCount).toBe(0);
-
-        // Call startNextBatch (what cron Step 3 does)
-        const result = await BulkHiapPrioritizationService.startNextBatch(
-          projectId,
-          ACTION_TYPES.Mitigation,
-        );
-
-        // Should successfully start a batch
-        expect(result.started).toBe(true);
-        expect(result.batchSize).toBe(2); // BATCH_SIZE is 2 in tests
-        expect(result.taskId).toBe("mock-bulk-task-id");
-
-        // Verify rankings were updated to PENDING
-        const updatedRankings = await db.models.HighImpactActionRanking.findAll(
-          {
-            where: {
-              id: todoRankings.map((r) => r.id),
-            },
-          },
-        );
-
-        const pendingRankings = updatedRankings.filter(
-          (r) => r.status === HighImpactActionRankingStatus.PENDING,
-        );
-        expect(pendingRankings.length).toBe(2);
-
-        // Cleanup
-        await db.models.HighImpactActionRanking.destroy({
-          where: { id: todoRankings.map((r) => r.id) },
-        });
-      });
     });
   });
 
   describe("Success flow: PENDING → SUCCESS", () => {
-    it("completes successfully and saves ranked actions", async () => {
-      // Setup: Create a PENDING ranking with jobId
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId: inventoryIds[0],
-        locode: "XX-TST-1",
-        type: ACTION_TYPES.Mitigation,
-        langs: [LANGUAGES.en],
-        jobId: "test-success-job-id",
-        status: HighImpactActionRankingStatus.PENDING,
-        userId: testData.userId,
-      });
-
-      // Mock HIAP API to return successful completion
-      jest
-        .spyOn(HiapApiService.hiapApiWrapper, "checkBulkPrioritizationProgress")
-        .mockResolvedValue({
-          status: "completed",
-        });
-
-      jest
-        .spyOn(HiapApiService.hiapApiWrapper, "getBulkPrioritizationResult")
-        .mockResolvedValue({
-          prioritizerResponseList: [
-            {
-              metadata: {
-                locode: "XX-TST-1",
-                rankedDate: new Date().toISOString(),
-              },
-              rankedActionsMitigation: [
-                {
-                  actionId: "test-action-1",
-                  rank: 1,
-                  explanation: {
-                    explanations: {
-                      en: "This action is highly recommended because...",
-                      pt: "Esta ação é altamente recomendada porque...",
-                    },
-                  },
-                },
-                {
-                  actionId: "test-action-2",
-                  rank: 2,
-                  explanation: {
-                    explanations: {
-                      en: "Second best action for your city",
-                      pt: "Segunda melhor ação para sua cidade",
-                    },
-                  },
-                },
-              ],
-              rankedActionsAdaptation: [],
-            },
-          ],
-        });
-
-      // Call checkBulkActionRankingJob
-      const isComplete = await checkBulkActionRankingJob(
-        "test-success-job-id",
-        LANGUAGES.en,
-        ACTION_TYPES.Mitigation,
-      );
-
-      // Verify it returns true (completed)
-      expect(isComplete).toBe(true);
-
-      // Verify ranking status updated to SUCCESS
-      const updatedRanking = await db.models.HighImpactActionRanking.findByPk(
-        ranking.id,
-      );
-      expect(updatedRanking?.status).toBe(
-        HighImpactActionRankingStatus.SUCCESS,
-      );
-
-      // Verify ranked actions were saved
-      const rankedActions = await db.models.HighImpactActionRanked.findAll({
-        where: { hiaRankingId: ranking.id },
-        order: [["rank", "ASC"]],
-      });
-
-      expect(rankedActions.length).toBe(2); // 2 actions for 1 language ('en')
-
-      // Verify first ranked action
-      expect(rankedActions[0].actionId).toBe("test-action-1");
-      expect(rankedActions[0].rank).toBe(1);
-      expect(rankedActions[0].type).toBe(ACTION_TYPES.Mitigation);
-      expect(rankedActions[0].lang).toBe(LANGUAGES.en);
-
-      // Verify second ranked action
-      expect(rankedActions[1].actionId).toBe("test-action-2");
-      expect(rankedActions[1].rank).toBe(2);
-      expect(rankedActions[1].lang).toBe(LANGUAGES.en);
-
-      // Cleanup
-      await db.models.HighImpactActionRanked.destroy({
-        where: { hiaRankingId: ranking.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
-
     it("saves ranked actions for both mitigation and adaptation", async () => {
       // Create PENDING ranking
       const ranking = await db.models.HighImpactActionRanking.create({

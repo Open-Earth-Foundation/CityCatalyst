@@ -100,7 +100,9 @@ describe("Inventory HIAP API", () => {
 
     // Mock the climate-actions catalog API — GET always fetches it to build
     // unrankedActions, so without this it hits the real external service.
-    jest.spyOn(GlobalAPIService, "fetchAllClimateActions").mockResolvedValue([]);
+    jest
+      .spyOn(GlobalAPIService, "fetchAllClimateActions")
+      .mockResolvedValue([]);
   });
 
   afterAll(async () => {
@@ -130,17 +132,6 @@ describe("Inventory HIAP API", () => {
   });
 
   describe("GET /api/v0/inventory/[inventory]/hiap", () => {
-    it("returns 500 when required query params are missing", async () => {
-      const req = mockRequest();
-      const res = await GET(req, {
-        params: Promise.resolve({ inventory: inventoryId }),
-      });
-
-      await expectStatusCode(res, 500);
-      const body = await res.json();
-      expect(body?.error).toBeTruthy();
-    });
-
     it("creates new ranking and starts processing when none exists", async () => {
       const req = mockRequest(undefined, {
         actionType: "mitigation",

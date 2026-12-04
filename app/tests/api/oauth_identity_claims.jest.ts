@@ -74,11 +74,6 @@ describe("IdentityClaimsService.orgIdsForUser", () => {
     );
     expect(await IdentityClaimsService.orgIdsForUser(userId)).toEqual([]);
   });
-
-  it("returns an empty list for a user with no memberships", async () => {
-    stub([], [], []);
-    expect(await IdentityClaimsService.orgIdsForUser(userId)).toEqual([]);
-  });
 });
 
 describe("IdentityClaimsService.forUser", () => {

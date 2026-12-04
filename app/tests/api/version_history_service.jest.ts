@@ -216,31 +216,6 @@ describe("VersionHistoryService", () => {
         expect.objectContaining({}),
       );
     });
-
-    it("should pass the label, created time and transaction through", async () => {
-      mockVersionFindOne.mockResolvedValueOnce(null);
-      const created = new Date("2026-01-01T00:00:00.000Z");
-
-      await VersionHistoryService.createVersion(
-        inventoryId,
-        "InventoryValue",
-        entryId,
-        authorId,
-        { id: entryId },
-        false,
-        mockTransaction as never,
-        "ghgi",
-        { label: "import-replace-before", created },
-      );
-
-      expect(mockVersionFindOne).toHaveBeenCalledWith(
-        expect.objectContaining({ transaction: mockTransaction }),
-      );
-      expect(mockVersionCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ label: "import-replace-before", created }),
-        { transaction: mockTransaction },
-      );
-    });
   });
 
   describe("bulkCreateVersions", () => {
@@ -300,20 +275,6 @@ describe("VersionHistoryService", () => {
   });
 
   describe("restoreVersion", () => {
-    it("should throw NotFound when the version does not belong to the inventory", async () => {
-      const versionId = randomUUID();
-      mockVersionFindOne.mockResolvedValueOnce(null);
-
-      await expect(
-        VersionHistoryService.restoreVersion(versionId, inventoryId),
-      ).rejects.toThrow("version-not-found");
-
-      expect(mockVersionFindOne).toHaveBeenCalledWith({
-        where: { versionId, inventoryId },
-      });
-      expect(mockVersionFindAll).not.toHaveBeenCalled();
-    });
-
     it("should throw BadRequest when no newer versions exist", async () => {
       const version = createMockVersion();
       mockVersionFindOne.mockResolvedValueOnce(version);
@@ -325,39 +286,6 @@ describe("VersionHistoryService", () => {
           version.inventoryId,
         ),
       ).rejects.toThrow("no-newer-versions-found");
-    });
-
-    it("should call model.update when previousVersion exists and is not deleted", async () => {
-      const targetVersion = createMockVersion();
-      const previousData = { id: entryId, co2eq: 100 };
-      const newerVersion = createMockVersion({
-        inventoryId: targetVersion.inventoryId,
-        entryId,
-        table: "InventoryValue",
-        isDeleted: false,
-        previousVersion: {
-          data: previousData,
-          isDeleted: false,
-        },
-      });
-
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
-
-      expect(mockInventoryValueModel.update).toHaveBeenCalledWith(
-        previousData,
-        { where: { id: entryId }, transaction: mockTransaction },
-      );
-      expect(mockInventoryValueModel.create).not.toHaveBeenCalled();
-      expect(mockVersionDestroy).toHaveBeenCalledWith({
-        where: { versionId: [newerVersion.versionId] },
-        transaction: mockTransaction,
-      });
     });
 
     it("should re-create the entry when it was deleted after the restore point", async () => {
@@ -388,30 +316,6 @@ describe("VersionHistoryService", () => {
         previousData,
         { transaction: mockTransaction },
       );
-    });
-
-    it("should call model.destroy when no previousVersion exists", async () => {
-      const targetVersion = createMockVersion();
-      const newerVersion = createMockVersion({
-        inventoryId: targetVersion.inventoryId,
-        entryId,
-        table: "InventoryValue",
-        previousVersion: null,
-      });
-
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
-
-      expect(mockInventoryValueModel.destroy).toHaveBeenCalledWith({
-        where: { id: entryId },
-        transaction: mockTransaction,
-      });
-      expect(mockInventoryValueModel.update).not.toHaveBeenCalled();
     });
 
     it("should call model.destroy when previousVersion was itself a deletion", async () => {

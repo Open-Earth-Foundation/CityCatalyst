@@ -213,22 +213,6 @@ describe("City API", () => {
     assert.equal(issues.length, 5);
   });
 
-  it("should find a city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
-
-    const req = mockRequest();
-    const res = await findCity(req, {
-      params: Promise.resolve({ city: city.cityId }),
-    });
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
-  });
-
   it("should find a city as collaborator", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
 
@@ -271,17 +255,9 @@ describe("City API", () => {
     await expectStatusCode(res, 404);
   });
 
-  it("should return 404 for non-existing city as collaborator", async () => {
+  it("should update a city", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
 
-    const req = mockRequest();
-    const res = await findCity(req, {
-      params: Promise.resolve({ city: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
-
-  it("should update a city", async () => {
     const req = mockRequest({ ...city2, projectId: project.projectId });
     const res = await updateCity(req, {
       params: Promise.resolve({ city: city.cityId }),

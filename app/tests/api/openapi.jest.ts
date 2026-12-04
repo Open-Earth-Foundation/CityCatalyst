@@ -64,14 +64,6 @@ describe("OpenAPI Specification Endpoint", () => {
       expect(bearerAuth.bearerFormat).toBe("JWT");
     });
 
-    it("should have documented API paths", () => {
-      expect(openApiSpec).toHaveProperty("paths");
-      expect(typeof openApiSpec.paths).toBe("object");
-
-      const pathCount = Object.keys(openApiSpec.paths).length;
-      expect(pathCount).toBeGreaterThan(0);
-    });
-
     it("should include core API endpoints", () => {
       const paths = Object.keys(openApiSpec.paths);
 

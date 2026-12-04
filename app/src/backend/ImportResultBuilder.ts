@@ -55,7 +55,8 @@ export async function applyReviewedRows(
     )
       continue;
     const review = row.review;
-    const heldExcluded = reviewIssue(row) === "excluded-reference-unconfirmed";
+    const issue = reviewIssue(row);
+    const heldExcluded = issue === "excluded-reference-unconfirmed";
     const originalRef = review.suggestedRefNo ?? row.gpcRefNo;
     if (
       decision.decisionRef !== originalRef ||
@@ -69,8 +70,15 @@ export async function applyReviewedRows(
       review.decision = "skip";
       continue;
     }
-    const askedTotal = reviewIssue(row) === "gpc-subsector-scope-combined";
-    const mixedTotal = reviewIssue(row) === "merge-total-inclusion-mixed";
+    // A value, unit or year extraction could not confirm is kept or skipped,
+    // never moved.
+    const unconfirmed =
+      issue === "value-unconfirmed" ||
+      issue === "unit-unconfirmed" ||
+      issue === "year-unconfirmed";
+    const askedTotal = issue === "gpc-subsector-scope-combined";
+    const mixedTotal = issue === "merge-total-inclusion-mixed";
+    if (unconfirmed && decision.reviewDecision !== "keep") continue;
     if (
       !["keep", "reclassify", "correct-scope"].includes(
         String(decision.reviewDecision),

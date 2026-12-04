@@ -171,6 +171,9 @@
  *                               - direction-unconfirmed
  *                               - excluded-reference-unconfirmed
  *                               - reference-conflict
+ *                               - value-unconfirmed
+ *                               - unit-unconfirmed
+ *                               - year-unconfirmed
  *                               - skipped-in-review
  *                               - gpc-parent-superseded
  *                               - gpc-parent-gap

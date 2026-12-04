@@ -2,7 +2,7 @@
 
 ## What we are building
 
-The CC PDF Extractor Service accepts an authorized reference to a PDF already stored by CityCatalyst, the data categories a caller needs, and the context for the request. It selects a versioned adapter and returns a `runId`. When the run finishes, the caller can retrieve the printed observations, their source evidence, verification outcomes, supported conversions and unresolved issues. The first release delivers this contract with the greenhouse gas inventory (GHGI) adapter.
+The CC PDF Extractor Service accepts an authorized reference to a PDF already stored by CityCatalyst, the data categories a caller needs, and the context for the request. The caller submits this request through `submitExtraction(request)`. The service selects a registered adapter for each requested category and returns a `runId` for each queued job. When the run finishes, the caller can retrieve the printed observations, their source evidence, verification outcomes, supported conversions and unresolved issues. The first release delivers this contract with the greenhouse gas inventory (GHGI) adapter.
 
 Build the **CC PDF Extractor Service** in TypeScript inside CityCatalyst (CC). **CC Core** owns uploads, source storage, duplicate handling and access. A **consumer module**, such as the **GHGI module** or the **CRVA module**, requests data and owns its destination records. An **adapter** belongs to the CC PDF Extractor Service. For example, the **GHGI adapter** defines inventory fields, instructions and checks. The service returns checked observations with stable IDs. The GHGI module decides which observations to map, approve, store and count.
 
@@ -12,7 +12,7 @@ When a run completes, the service records a pending notification with `runId` an
 
 | When | What crosses the service boundary | Example payload |
 | --- | --- | --- |
-| A consumer module submits a request | It sends the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI module request](#extraction-request-payload) |
+| A consumer module submits a request | Its request carries the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI module request](#extraction-request-payload) |
 | The service accepts the request | It returns `202 Accepted` with the source reference and a list of queued jobs. Each job has a `runId`, its categories and the selected adapter version. | [Accepted response](#accepted-response-payload) |
 | A caller checks the run | It supplies the `runId`. When the job completes, the status response includes a `resultRef` for the saved result and a summary of any review needs. | [Completed run](#completed-run-payload) |
 | A caller retrieves the result | The checked result links each observation to its printed value, stable `observationId`, page and supporting quote or region. It includes verification outcomes, any supported conversions, coverage and unresolved issues. The source version and adapter version identify how the result was produced. | [Checked result with evidence](#checked-result-payload) |
@@ -29,7 +29,7 @@ flowchart TD
     I -->|"documentId and source version"| M["Consumer module · Add categories, destination and context"]
     M -->|"Submit extraction request"| R
     subgraph X["CC PDF Extractor Service"]
-        R["Check access through Core and select adapter"] --> J["Queue run and return runId"]
+        R["Check access through Core and resolve registered adapter"] --> J["Queue run and return runId"]
         J --> E["Extract observations and save evidence"]
         E --> V["Verify evidence, then normalize accepted values"]
         V --> O["Save result with documentId, version and runId"]
@@ -108,7 +108,7 @@ If the provider request timed out before the CC PDF Extractor Service saved the 
 | Change | Who makes it and what it affects |
 | --- | --- |
 | Choose legacy or new PDF extraction | At routing rollout, the **GHGI module** evaluates its feature flag for a new eligible PDF import. It records the chosen route. In-flight imports finish on their recorded route. |
-| Change an extraction task or test a variation | Inside the **CC PDF Extractor Service**, select a versioned adapter or run profile. Change its prompt, taxonomy or response schema, or select a supported model and settings in the provider configuration. Pin the versions for each run. Production profiles must provide evidence and pass the required checks. |
+| Change an extraction task or test a variation | The service team updates a typed adapter or provider settings and pins the versions used by each run. Benchmark owners can compare prompts or formats in an isolated test inventory. Production always applies evidence checks. |
 | Use a new provider or PDF-reading method | Implement and test the provider or reader behind the **CC PDF Extractor Service** interface. Adapt its output to the checked-result contract and evaluate it on the same cases. |
 
 For the same extraction task and public contract version, the **GHGI module** sends the same request and reads the same checked-result format when the service changes its internal approach. An incompatible change to the public fields or their meaning requires a new contract version. Raw model responses can differ between benchmark profiles.
@@ -121,10 +121,10 @@ The proposed `app/src/backend/pdf-extraction/` folder contains the CC PDF Extrac
 CityCatalyst/
 └── app/
     ├── src/backend/pdf-extraction/
-    │   ├── service.ts                   # Submit a job, read status and retrieve its result
-    │   ├── registry.ts                  # Match request metadata to a versioned adapter
+    │   ├── service.ts                   # submitExtraction(request), run status and result lookup
+    │   ├── registry.ts                  # Import adapters and resolve by consumer module and category
     │   ├── runner.ts                    # Run each stage and record its output
-    │   ├── contracts.ts                 # Shared job, observation, evidence and result types
+    │   ├── contracts.ts                 # ExtractionAdapter, request and checked-result contracts
     │   ├── store.ts                     # Persist job state and stage artifact references
     │   ├── verify-evidence.ts           # Check claims against source pages and regions
     │   ├── normalize.ts                 # Parse printed numbers and convert supported units
@@ -132,82 +132,89 @@ CityCatalyst/
     │   │   └── openai-agents.ts         # Submit and resume hosted agent runs
     │   └── adapters/
     │       ├── ghgi-inventory/
-    │       │   ├── adapter.json         # Routing, versions and resource references
+    │       │   ├── adapter.ts           # Typed definition with version, resources and checks
     │       │   ├── prompt.md            # Primary extraction instructions
-    │       │   ├── output.schema.json   # Printed observations and required evidence
+    │       │   ├── schemas.ts           # Context and model-output Zod schemas
     │       │   ├── prompts/
-    │       │   │   └── notation-keys.md # Optional instructions selected by the manifest
+    │       │   │   └── notation-keys.md # Optional instructions selected by the adapter
     │       │   └── checks.ts            # GHGI-specific checks such as comparable totals
     │       ├── population/              # Reuses shared checks
-    │       │   ├── adapter.json
+    │       │   ├── adapter.ts
     │       │   ├── prompt.md
-    │       │   └── output.schema.json
+    │       │   └── schemas.ts
     │       └── crva-risk/               # Later adapter for risk assessment fields
     ├── scripts/pdf-benchmark/
     │   └── profiles/                # Examples for later benchmark comparisons
-    │       ├── david-table.json         # Optional table benchmark
-    │       ├── equivalent-json.json     # Optional format comparison
-    │       └── production.json          # References the same adapter used by the app
+    │       ├── david-table.ts         # Optional table benchmark
+    │       ├── equivalent-json.ts     # Optional format comparison
+    │       └── production.ts          # References the same adapter used by the app
     └── tests/pdf-extraction/            # Service tests and adapter fixtures
 ```
 
-Edit an adapter's `prompt.md` to change its instructions and `output.schema.json` to change the fields it returns. Keep an adapter-owned taxonomy beside its schema. When CC already maintains the taxonomy, reference the canonical resource from `adapter.json`, as the GHGI adapter can do with `app/src/util/GHGI/data/gpc-reference-table.json`. Module mapping and approval stay with the owning module. Clima's conversation tools stay in `climate-advisor/service/app/tools/`.
+Edit `prompt.md` to change the instructions and `schemas.ts` to change the expected fields. Keep shared taxonomies in their existing locations. The GHGI adapter can import CC’s GPC reference table from `app/src/util/GHGI/data/gpc-reference-table.json`. Package the Markdown resources with the app and resolve them relative to their adapter. Clima’s conversation tools stay in `climate-advisor/service/app/tools/`.
 
 An adapter defines which fields to extract. For example, a CRVA report can contain both risk statements and population figures. One request can select several categories and reuse the same prepared pages across adapters.
 
-The registry records the selected adapter version with each job. Consumer module owners define the fields and examples they need and decide how checked observations become approved records.
+Consumer module owners define the fields and examples they need. The CC PDF Extractor Service owns the adapter and records its ID and version on each job. The consumer module owns final mapping and approval.
 
 | Resource | Purpose |
 | --- | --- |
 | Taxonomy | The agreed field names, IDs, categories and definitions. For example, the GHGI adapter references the Global Protocol for Community-Scale Greenhouse Gas Inventories (GPC). Give the model the relevant entries and record which version it received. |
-| Output contract | Describes the reply and how the CC PDF Extractor Service reads it. Production contracts are versioned JSON Schemas stored as data. Use the same schema to describe and validate the response. Use TypeScript and Zod for the stable CC job and result envelopes. The benchmark also accepts David's original text table through its existing parser. |
+| Output contract | A Zod schema defines the expected model response. Infer the TypeScript type from it, derive the provider’s JSON Schema from it, and validate each raw response in CC. The service also validates its public request and result contracts. |
 | Prompt | Instructions for the model. They describe what to look for, how to distinguish reporting periods or boundaries, and how to cite the source of a proposed value or classification. |
 | Rules | Deterministic source, consistency, parsing and unit rules. Code runs them in the CC PDF Extractor Service. Module-specific import policy and database validation run in the calling module. |
 
 ### Production adapter contract
 
-Each production adapter defines the request it handles, the context it accepts, its main prompt and the schema for its response. It can also specify additional instructions in a fixed order, a taxonomy, domain checks and unit conversions. The CC PDF Extractor Service checks response format and evidence for every production adapter. A population adapter can read a sentence without needing a taxonomy or a conversion rule.
+A consumer module calls the typed service function with the [extraction request](#extraction-request-payload). Inside the service, `registry.ts` explicitly imports the supported adapters. `resolveAdapter(requestingModule, category)` selects the default registered version for one requested category. The shared runner uses that definition to read the PDF, verify the evidence and convert supported values.
 
-Example production bundle. The routing metadata selects this adapter for a GHGI inventory request. Resource names are illustrative.
+This follows the existing ingestion registry’s explicit selection and the GHGI capability registry’s typed definitions with direct schema references. The extractor uses its own `ExtractionAdapter` interface because review, approval and writes belong to the consumer module. [Ingestion registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/ec4bd5ff5e7c9beec04066d513d1a7c34ce80e14/app/src/backend/ingest/registry.ts) · [Ingestion plugin interface](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/ec4bd5ff5e7c9beec04066d513d1a7c34ce80e14/app/src/backend/ingest/plugin.ts) · [GHGI capability registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/ec4bd5ff5e7c9beec04066d513d1a7c34ce80e14/app/src/backend/agentic/ghgi/inventory/registry.ts)
 
-```json
-{
-  "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
-  "matches": [{ "module": "ghgi", "category": "inventory_emissions" }],
-  "contextSchema": "ghgi-inventory-context@1",
-  "profile": "ghgi.source_observations@1",
-  "prompt": "ghgi-pdf-reader@3",
-  "additionalPrompts": ["reported-notation-keys@1"],
-  "taxonomies": ["gpc-1.1"],
-  "output": { "format": "json", "schema": "ghgi-observations@1", "parser": "source-observations@1" },
-  "rules": "ghgi-source-and-normalization@2"
-}
+Example from the proposed `adapters/ghgi-inventory/adapter.ts`. The service loads this definition from the repository. The GHGI module sends only its extraction request.
+
+```ts
+import type { ExtractionAdapter } from "../../contracts";
+import gpcTaxonomy from "@/util/GHGI/data/gpc-reference-table.json";
+import { contextSchema, observationsSchema } from "./schemas";
+import { checkComparableTotals } from "./checks";
+
+export const ghgiAdapter = {
+  id: "ghgi.report_rows",
+  version: "1.0.0",
+  matches: [{ module: "ghgi", category: "inventory_emissions" }],
+  contextSchema,
+  outputSchema: observationsSchema,
+  prompt: "prompt.md",
+  additionalPrompts: ["prompts/notation-keys.md"],
+  taxonomies: [gpcTaxonomy],
+  checks: [checkComparableTotals],
+} satisfies ExtractionAdapter;
 ```
 
-Start the model request with the shared instructions. Add the adapter’s main prompt and any additional instructions in their declared order, followed by the labelled taxonomy and job context. Identify the PDF as the source to read. Save the assembled request or the exact inputs and versions needed to rebuild it. Publish a new bundle version when a prompt fragment or taxonomy changes.
+`ExtractionAdapter` types the routing keys, schemas, prompt resources, taxonomies and domain-check functions. Optional checks run on the shared observation contract. Every production run includes the service’s evidence checks. Compose the model input from shared instructions, the adapter prompt and any additional prompts in order, then the relevant taxonomy entries, job context and authorized PDF. Save the assembled request or the exact inputs needed to rebuild it.
 
-**Typed schemas.** Keep one versioned JSON Schema for each response format. Use it to describe the expected output and to validate the JSON received from the provider. For adapters used by TypeScript conversion or module code, generate the TypeScript type from that schema during the build. Treat the raw response as `unknown` until it passes validation.
+**Runtime validation.** Define the model-output schema in Zod and derive its TypeScript type with `z.infer`. The provider integration converts that schema to its supported JSON Schema format. Check compatibility when registering the adapter. Treat the raw response as `unknown` until CC validates it against the original Zod schema.
 
-Give the common job, evidence and result records their own shared types. An adapter using the common observation format can reuse both the type and its validator. When registering an adapter, check which schema features the provider supports. The service validates the returned data against the full schema.
+Share the job, evidence and checked-result types across adapters. Increment the adapter version when a prompt, schema, taxonomy, decoder or rule changes. Record resource hashes and the code revision, including shared checks, so a retry can use the same behavior.
 
 **Use a short prompt with a small output schema in production.** The prompt states the task. The schema describes what CC needs back. For example, a population adapter can ask for the reported population of a place and year. Its response contains observations with the printed value, relevant place and year, and evidence such as a physical page and a quote or region. A single sentence can supply them all. Allow an empty observations list when nothing is found, and allow unknown contextual fields or classifications. The schema checks format. The service checks source support separately.
 
 ### How to add an adapter
 
-Keep the adapter manifest (its configuration file), prompt, taxonomy reference, output schema and test examples together in the CC repository. Adapters can share rules and schemas. Initially, load these resources when CC builds or starts, and release changes with the app. If the team later needs updates between releases, an editor can publish resources in the same format.
+Add an `adapter.ts` that implements `ExtractionAdapter`, a prompt, schemas and test fixtures. Import the adapter explicitly in `registry.ts` and declare which consumer modules and categories can use it. Release adapter code and resources with the CC app. An adapter can reuse a shared schema and check functions.
 
 | Change requested by a module owner | Work required |
 | --- | --- |
-| Try new wording, more examples or a longer prompt | Add a prompt resource and a profile version that selects it. Declare any extra context inputs. Keep other resources pinned. |
+| Try new wording or examples | Edit the prompt file or add an ordered prompt resource in `adapter.ts`. Update the context schema if new inputs are required. Pin the new adapter version. |
 | Add a field or an adapter that uses existing observation types | Update the schema and any taxonomy, select existing parsers and rules, and add a test example. For a population adapter, reuse the common format for place, year, count and page citation. A module can inspect results before it implements approval and storage. |
-| Add nested data | Schemas can describe lists, objects and relationships. Keep stable observation IDs and evidence links for each claim. If the new shape no longer decodes into the common observation contract, register a small versioned decoder at that boundary. |
-| Introduce new behavior | Implement new conversions, evidence types and domain checks inside the CC PDF Extractor Service. Register reusable rules by version. Implement destination writes in the consumer module. |
+| Add nested data | Schemas can describe lists, objects and relationships. Keep stable observation IDs and evidence links for each claim. If the new shape no longer decodes into the common observation contract, reference a typed, versioned decoder from the adapter to produce common observations. |
+| Introduce new behavior | Implement new conversions, evidence types and domain checks inside the CC PDF Extractor Service. Reference shared functions directly and record their versions. Implement destination writes in the consumer module. |
 
-Check a bundle before registering it. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For a population adapter, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. If a benchmark compares table and JSON formats, test both parsers with the same example first. Equivalent inputs must produce identical benchmark rows and totals. Reject an incompatible bundle before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
+Check each adapter at registration. Verify that each referenced resource exists, validate the schema, and run the parser and rules on example inputs and outputs. For a population adapter, include a reported number, a passage that gives no number, an ambiguous year and a broken evidence link. If a benchmark compares table and JSON formats, test both parsers with the same example first. Equivalent inputs must produce identical benchmark rows and totals. Reject an incompatible adapter before calling the provider. Record exact versions and content hashes so a retry or replay can use the original resources.
 
 ### Submit a production job
 
-Once Core has resolved the source, the module submits the document ID and version, its destination, the requested categories and job context to the CC PDF Extractor Service. In the example, `ingestItemId` identifies the GHGI import item for review. The CC PDF Extractor Service uses CC Core to check that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
+Once Core has resolved the source, the consumer module calls `submitExtraction(request)` with the document ID and version, its destination, the requested categories and job context. An authorized HTTP handler parses the same request and calls the same function. In the example, `ingestItemId` identifies the GHGI import item for review. The CC PDF Extractor Service uses CC Core to check that the caller can access both the source PDF and the destination, such as a city inventory. This example requests emissions from a PDF already stored for a GHGI import.
 
 #### Extraction request payload
 
@@ -225,9 +232,9 @@ Once Core has resolved the source, the module submits the document ID and versio
 }
 ```
 
-The CC PDF Extractor Service looks up the enabled adapters for the requesting module and category. If an endpoint serves one purpose, it can supply a default category. Use document type to narrow the choice only if the adapter declares such a rule. Select the configured default version and check its required context. If a category is unsupported, two adapters match, or required context is missing, tell the caller which category needs attention and which choices are available. Resolve this before starting paid work. A filename alone cannot identify the requested task.
+For each requested category, call `resolveAdapter(requestingModule, category)` and validate the context with the selected adapter’s schema. A single-purpose endpoint can supply a default category. When a route declares a document-type restriction, check it against the request metadata. If no enabled adapter matches, several match, or required context is missing, return the category and the reason before starting paid work. Keep routing keys separate from the authorization check.
 
-For a request with several categories, validate all categories first. Group categories that use the same adapter and can share a search scope. Queue one job per group and return all job IDs together. The jobs share the original file and each has its own status, result and issues. Repeating the same submission returns the same jobs. For a correction, the service can reuse the earlier adapter version after checking the requested scope and permissions.
+For a request with several categories, validate all categories first. Group categories that use the same adapter and can share a search scope. Queue one job per group and return all job IDs together. The jobs share the original file and each has its own status, result and issues. Repeating the same submission returns the same jobs. Queued jobs and retries load their pinned adapter ID and version. If that version is unavailable, return a visible issue. For a correction, the service can reuse the earlier adapter version after checking the requested scope and permissions.
 
 #### Accepted response payload
 
@@ -255,7 +262,7 @@ The endpoint returns immediately. The `runId` identifies the CC extraction job f
 
 ### Choose an adapter by the requested fields
 
-The upload category suggests adapters. CC resolves the user's requested output and permissions before starting work. A climate risk and vulnerability assessment (CRVA) can contain a population table, an inventory and a bibliography. Each adapter can use the same source version. Start with one pass per coherent field set. Split a pass only when its expected output, coverage checks, or best source pages differ enough to justify a separate run.
+The requested fields determine the extraction task. The registry can route more than one consumer module to the same adapter. A climate risk and vulnerability assessment (CRVA) can contain a population table, an inventory and a bibliography. Each adapter can use the same source version. Start with one pass per coherent field set. Split a pass only when its expected output, coverage checks, or best source pages differ enough to justify a separate run.
 
 | Adapter | Model task and raw output | Checks run by the CC PDF Extractor Service |
 | --- | --- | --- |
@@ -279,7 +286,7 @@ The Python service on `mr/pdf-taxonomy-extraction` is a working reference for th
 ```mermaid
 flowchart TD
     A["Runner · Load authorized PDF, adapter and context"] --> B["Provider · Read PDF and propose observations and classifications with evidence"]
-    B --> C["Runner · Save raw reply, parse schema and assign observation IDs"]
+    B --> C["Runner · Save raw reply, validate output with the adapter schema and assign observation IDs"]
     C --> D{"Verifier · Which claims does the page evidence support?"}
     D -->|"Amount, unit and scale verified"| E["Normalizer · Parse and convert the amount"]
     D -->|"Any unresolved claim"| F["Verifier · Keep the observation and flag the field"]
@@ -504,7 +511,7 @@ When the CC PDF Extractor Service accepts a request, assign a **trace ID**. The 
 | Stage and owner | What the stage receives | What it returns or saves | What to log |
 | --- | --- | --- | --- |
 | Resolve source and choose route · CC Core and requesting module | Existing module import or shared document reference, caller permissions and destination | Authorized `documentId`, source version and selected route | Source ID, version, route and access outcome |
-| Select adapter and queue job · CC PDF Extractor Service | Authorized document reference, requested fields or pages, job context, adapter selection and submission key | `runId` and status, or reason for rejection | Job and attempt IDs, component versions, scope, budget and whether CC reused a job |
+| Select adapter and queue job · CC PDF Extractor Service | Authorized document reference, requesting module, categories, scope, context and submission key | `runId`, status and pinned adapter ID/version, or a rejection reason | Job and attempt IDs, matched module/category, component versions, scope, budget and whether CC reused a job |
 | Prepare page · CC app or its document worker | Source version, page set, preparation format | Artifact ID and coverage, or page-read issue | Pages requested and prepared, native or OCR method, page artifact reuse, latency, unreadable page count |
 | Extract candidate · CC PDF Extractor Service | Pinned adapter, job context, authorized PDF or page references | Candidate result reference with coverage, or provider/contract error | Model, provider run ID, token usage, pages inspected, elapsed time, attempt, result schema version |
 | Verify evidence · CC PDF Extractor Service | Candidate references and independently obtained page artifacts | Verification outcomes, issues, or, in a later repair run, a revised candidate reference | Counts by evidence kind and issue code, rule version, repair round and stop reason |
@@ -549,7 +556,7 @@ For offline testing, one folder per run is enough. Include an index of the files
 | Artifact | What a reviewer or benchmark can establish |
 | --- | --- |
 | File and page index | Which file CC received (identified by its content hash), whether CC accepted it, and why. Record page count, available text or images, reported reads, unreadable pages and pages still to check. A rendered page shows only that the image was available. |
-| Resolved request | Document version, adapter, prompt, taxonomy, schema and rule versions, request scope, model and settings. Save the rendered request or the exact inputs needed to reconstruct it. |
+| Resolved request | Document version, adapter, prompt, taxonomy, schema and rule versions, code revision and resource hashes, request scope, model and settings. Save the rendered request or the exact inputs needed to reconstruct it. |
 | Raw model response per turn | Preserve the exact returned content before parsing or filtering, including malformed or partial responses. |
 | Parsed observations | Stable candidate IDs and source pointers into the raw response, printed values, proposed classifications and citations. Record parse errors here. |
 | Evidence verification | For each candidate, record the source artifact, check outcome and reason. Keep each repair patch and its decision as a linked revision. |
@@ -595,19 +602,19 @@ After the [first backend milestone](#build-order), inspect the saved outputs and
 
 ### Possible evaluation profiles
 
-A **run profile** is a small versioned configuration file. It selects the prompt, any taxonomy supplied to the model, the response format, its parser and the checks to run. The table gives examples the team may use or replace. The first release must deliver checked observations with source evidence, as illustrated by C. Each benchmark comparison is optional. The shared runner resolves the profile, supplies its declared inputs, saves the raw reply and invokes the named parser. Downstream code receives typed records.
+A benchmark **run profile** is a versioned TypeScript definition under `scripts/pdf-benchmark/`. It references the prompt, taxonomy, parser and checks needed for one comparison. The production comparison uses the registered GHGI adapter. The team can select or replace any of these experiments after it inspects the working backend. CC already uses typed definitions for benchmark scoring profiles. [Existing scoring profiles](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/ec4bd5ff5e7c9beec04066d513d1a7c34ce80e14/app/src/backend/ingestion-benchmark/profiles.ts)
 
 | GHGI profile | What the model receives and returns | How CC processes the reply |
 | --- | --- | --- |
 | A · Plain table | Give the runner the same PDF and instructions David gave Claude Chat. For the named city and year, return one row per reported emissions source or subsector in a seven-column table, followed by the reported total, total type and reporting year. | David's fixed parser produces benchmark rows and totals. Score through the existing isolated import. |
 | B · Equivalent JSON | Use the same PDF, task and context. Ask for JSON with the same seven fields, meanings, allowed blanks, units and three summary values. | Validate the JSON and convert it into the same benchmark rows and totals as A. Use the same import and scorer. |
-| C · Source observations | A short extraction request, pinned domain definitions and the production JSON Schema. Return printed values, units, relevant context and citations. | The CC PDF Extractor Service verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
+| C · Source observations | A short extraction request, pinned domain definitions and the provider JSON Schema derived from the GHGI adapter’s output schema. Return printed values, units, relevant context and citations. | The CC PDF Extractor Service verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
 
 Choose profiles according to the question. A and B can test whether asking for the same fields in a table or in JSON changes the delivered rows. A and C can compare the simple chat task with the full production workflow. B and C can explore the combined effect of asking for source evidence and applying the production checks. For a comparison of output contracts, use the same PDF, model, reasoning effort, tools, case context, number of attempts and budget. Disable automatic repair and record any differences from the consumer chat setup.
 
-The registry maps each versioned output contract to a parser and the record type it produces. A and B produce GHGI benchmark rows. C produces source observations. CC chooses the destination from the calling context. The benchmark uses an isolated inventory even when it exercises the real approval code. The production PDF route accepts only an approved evidence-bearing profile and always runs its required checks before module review.
+The benchmark harness selects the table or JSON parser for A and B and scores the resulting rows in an isolated inventory. C calls the same GHGI adapter and runner as production. Only registered production adapters are available through `submitExtraction(request)`. The service applies its required evidence and conversion stages before returning the checked result.
 
-Record the selected resource versions and settings, including whether the provider enforced the JSON schema or CC validated it locally. Preserve the raw reply if parsing fails and apply the same failure policy across profiles.
+Record the selected resource versions, parser, model settings and whether the provider enforced the requested response format. CC validates production responses locally in every case. Preserve the raw reply on a parse failure and apply the same benchmark failure policy across profiles.
 
 ### Which model tools to try
 

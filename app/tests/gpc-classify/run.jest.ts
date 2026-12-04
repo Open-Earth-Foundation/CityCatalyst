@@ -79,6 +79,37 @@ describe("classifyCase", () => {
     ]);
   });
 
+  it("writes a subsector partial as the envelope's subsector prefix, and leaves a sector-only partial unwritten", async () => {
+    const complete = async (msgs: LLMMessage[]) =>
+      label(msgs) === "shops"
+        ? {
+            ref: "I.2.x",
+            level: "partial",
+            evidenceQuote: "Shops gas 10",
+            evidencePage: 4,
+            reason: "commercial, scope unclear",
+          }
+        : {
+            ref: "II.x",
+            level: "partial",
+            evidenceQuote: "Trucks diesel 10",
+            evidencePage: 5,
+            reason: "transport only",
+          };
+    const { envelope: out, audit } = await classifyCase(envelope(), {
+      complete,
+      refs,
+    });
+    const rows = (out as ReturnType<typeof envelope>).result.data.rows;
+    expect(rows.map((r) => r.gpc_ref)).toEqual(["I.1.1", "I.2", null]);
+    expect(
+      audit.map((a) => [a.rowIndex, a.code, a.acceptedRef, a.writtenRef]),
+    ).toEqual([
+      [1, "ok", "I.2.x", "I.2"],
+      [2, "ok", "II.x", null],
+    ]);
+  });
+
   it("marks a failed call as call_failed and still classifies the other rows", async () => {
     const complete = async (msgs: LLMMessage[]) => {
       if (label(msgs) === "trucks") throw new Error("timeout");

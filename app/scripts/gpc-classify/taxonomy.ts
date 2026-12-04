@@ -26,6 +26,32 @@ export function loadTaxonomy(): {
   };
 }
 
+const ENVELOPE_SCHEMA_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../benchmarks/pdf/schemas/ghgi-envelope.schema.json",
+);
+
+/** The gpc_ref values a precomputed envelope may carry (full refs and subsector prefixes such as I.1). */
+export function loadEnvelopeRefs(): Set<string> {
+  const schema = JSON.parse(fs.readFileSync(ENVELOPE_SCHEMA_PATH, "utf8"));
+  return new Set(
+    (schema.properties.rows.items.properties.gpc_ref.enum as unknown[]).filter(
+      (ref): ref is string => typeof ref === "string",
+    ),
+  );
+}
+
+/**
+ * The envelope form of an accepted reference: a subsector partial `I.1.x` is
+ * written `I.1` (approve keeps it unsplit, CC-1311; scorer 3 matches it to a
+ * key `I.1.x`). A form the envelope does not allow, such as a sector-only
+ * `II.x`, has none: null.
+ */
+export function envelopeRef(ref: string, allowed: Set<string>): string | null {
+  const form = ref.endsWith(".x") ? ref.slice(0, -2) : ref;
+  return allowed.has(form) ? form : null;
+}
+
 /**
  * True when `ref` is in the table, or is a `.x` partial reference (`I.1.x`,
  * `I.x`) whose prefix starts at least one reference in the table.

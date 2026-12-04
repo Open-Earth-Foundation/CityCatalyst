@@ -29,7 +29,7 @@ import {
 } from "./check";
 import { CLASSIFY_SCHEMA, buildMessages, promptSha256 } from "./prompt";
 import { nullRefRows } from "./rows";
-import { loadTaxonomy } from "./taxonomy";
+import { envelopeRef, loadEnvelopeRefs, loadTaxonomy } from "./taxonomy";
 
 export const MODEL = "gpt-6.1-sol";
 export const EFFORT: LLMReasoningEffort = "medium";
@@ -40,6 +40,8 @@ export type AuditRow = {
   level: Classification["level"] | null;
   duplicateRef: boolean;
   acceptedRef: string | null;
+  /** The form written to the envelope (I.1.x as I.1); null when it has none (II.x). */
+  writtenRef: string | null;
   raw: unknown;
   /** The call's error message when the call threw. */
   error?: string;
@@ -69,7 +71,7 @@ const isClassification = (value: unknown): value is Classification => {
 
 /**
  * Classifies every row with `gpc_ref: null` and returns a copy of the envelope
- * in which only the accepted references are set. A failed call or an answer
+ * in which only the accepted references are set, in the envelope's form. A failed call or an answer
  * that is not a Classification leaves its row unchanged (`call_failed`).
  */
 export async function classifyCase(
@@ -78,6 +80,7 @@ export async function classifyCase(
     complete: (msgs: LLMMessage[]) => Promise<unknown>;
     refs: Set<string>;
     taxonomyText?: string;
+    envelopeRefs?: Set<string>;
   },
 ): Promise<{ envelope: unknown; audit: AuditRow[] }> {
   const out = structuredClone(envelope) as Envelope;
@@ -86,6 +89,7 @@ export async function classifyCase(
     data.rows.map((r) => r.gpc_ref).filter((r): r is string => r !== null),
   );
   const taxonomyText = deps.taxonomyText ?? loadTaxonomy().text;
+  const allowed = deps.envelopeRefs ?? loadEnvelopeRefs();
   const audit: AuditRow[] = [];
   for (const row of nullRefRows(envelope)) {
     const messages = buildMessages(
@@ -107,19 +111,23 @@ export async function classifyCase(
         level: null,
         duplicateRef: false,
         acceptedRef: null,
+        writtenRef: null,
         raw,
         ...(error !== undefined ? { error } : {}),
       });
       continue;
     }
     const { acceptedRef, code } = checkClassification(row, raw, deps.refs);
-    if (acceptedRef !== null) data.rows[row.rowIndex].gpc_ref = acceptedRef;
+    const writtenRef =
+      acceptedRef === null ? null : envelopeRef(acceptedRef, allowed);
+    if (writtenRef !== null) data.rows[row.rowIndex].gpc_ref = writtenRef;
     audit.push({
       rowIndex: row.rowIndex,
       code,
       level: raw.level,
-      duplicateRef: acceptedRef !== null && presentRefs.has(acceptedRef),
+      duplicateRef: writtenRef !== null && presentRefs.has(writtenRef),
       acceptedRef,
+      writtenRef,
       raw,
     });
   }
@@ -213,9 +221,10 @@ async function main() {
     const codes: Record<string, number> = {};
     for (const a of audit) codes[a.code] = (codes[a.code] ?? 0) + 1;
     const accepted = audit.filter((a) => a.acceptedRef !== null).length;
+    const written = audit.filter((a) => a.writtenRef !== null).length;
     const duplicates = audit.filter((a) => a.duplicateRef).length;
     console.log(
-      `${entry.case_id} attempt ${entry.attempt}: ${audit.length} rows, ${accepted} accepted, ${duplicates} duplicate refs, codes ${JSON.stringify(codes)}`,
+      `${entry.case_id} attempt ${entry.attempt}: ${audit.length} rows, ${accepted} accepted, ${written} written, ${duplicates} duplicate refs, codes ${JSON.stringify(codes)}`,
     );
   }
 

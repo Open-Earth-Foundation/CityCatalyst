@@ -291,11 +291,11 @@ The Python service on `mr/pdf-taxonomy-extraction` is a working reference for th
 
 ```mermaid
 flowchart TD
-    A["Runner · Load authorized PDF, adapter and context"] --> B["Provider · Read PDF and propose printed observations with citations"]
+    A["Runner · Load authorized PDF, adapter and context"] --> B["Provider · Read PDF and propose observations and classifications with evidence"]
     B --> C["Runner · Save raw reply, parse schema and assign observation IDs"]
-    C --> D{"Verifier · Does independent page evidence support the claim and context?"}
-    D -->|"Verified"| E["Normalizer · Parse and convert supported values"]
-    D -->|"Unresolved or ambiguous"| F["Verifier · Preserve candidate and record issue"]
+    C --> D{"Verifier · Which claims does the page evidence support?"}
+    D -->|"Amount, unit and scale verified"| E["Normalizer · Parse and convert the amount"]
+    D -->|"Any unresolved claim"| F["Verifier · Keep the observation and flag the field"]
     E --> G["GHGI adapter · Check coverage and comparable totals"]
     F --> G
     G --> H["Runner · Save checked result, issues and stage artifacts"]
@@ -306,18 +306,20 @@ If a response is unusable, retain the raw output and record the failed stage. A 
 1. **Extract the printed value.** The model returns the value and unit exactly as printed, plus a quotation or image location. Every location identifies a document version and a **physical PDF page**, counted from the first page of the file. If the page has a printed label, save that too. For a table, include the row and column labels when needed. For an image, identify the relevant region. If the model receives only selected pages, translate its page numbers back to the original file.
 2. **Verify in the CC PDF Extractor Service.** Use page text or layout obtained independently of the candidate response. Search the **cited page** for the complete supporting passage, exact first. A second exact comparison can normalize spaces, line breaks, ligatures, and soft hyphens. Preserve significant characters, especially digits, signs and separators. For tables, check the cell and its context. The unit may be in the header and the year in the column heading. A verbatim quote can still point to the wrong row or claim.
 3. **Use fuzzy search to find evidence.** When exact matching fails, fuzzy search can point to a likely location for a repair or human review. One digit can change the meaning while leaving a high similarity score. A repaired citation goes through exact and context checks again. An unresolved fuzzy match, unclear table structure, or image-only chart reading stays flagged with the page or region. A reviewer can confirm the visual evidence and the verified observation can then go through the same conversion code.
-4. **Parse and convert in the CC PDF Extractor Service.** Once the evidence is verified, code parses the printed number using the source's number format and known scale, then converts supported units using decimal arithmetic. Keep the printed value, printed unit, parsed amount and unit, normalized amount and unit, and the conversion rule. Unclear locale, units, scale, or gas basis produce an issue. The GHGI module can receive `100.000,00 kg CO₂e` as printed and `100 t CO₂e` as normalized. The app can format the normalized value for the user's locale.
+4. **Parse and convert in the CC PDF Extractor Service.** Once the amount, unit and any required scale or basis are verified, code parses the printed number using the source's number format and known scale, then converts supported units using decimal arithmetic. Keep the printed value, printed unit, parsed amount and unit, normalized amount and unit, and the conversion rule. Unclear locale, units, scale, or gas basis produce an issue. The GHGI module can receive `100.000,00 kg CO₂e` as printed and `100 t CO₂e` as normalized. The app can format the normalized value for the user's locale.
 5. **Check completeness and consistency.** Apply the adapter’s checks to the candidate set. The GHGI adapter compares only values with matching period, units, scope and reporting boundary. Record missing expected observations, unmatched totals and unknown coverage. Destination validation takes place when the module consumes the result.
 
 The CC extraction package checks the source evidence for every adapter. The current CRVA pipeline already checks quotations against page text. Reuse its limited text cleanup and add checks for the printed number and its context. The pilot records an unresolved citation as an issue. A later targeted reread can propose a repair. Send unclear passages or missing details to review. Prototype #3463 already checks response structure, page numbers and GHGI consistency. This design adds an independent source check and records how code converts a printed value into a standard unit. [Original PR provenance and check](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/9be591fb566f16e878668521fce93ea75d49d539/docs/PdfExtractionArchitecture.md#L214) · [CRVA quote verifier](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/plugins/ccra/verify-quotes.ts#L33) · [Prototype result validation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L399)
 
-Example of one observation with its evidence expanded for a reviewer. The stored result in section 4 uses evidence IDs to link individual claims to citations. The expanded view resolves those IDs from the same result.
+### When only part of an observation is clear
+
+In this illustrative example, the PDF gives a buildings emissions amount and unit but leaves the scope unclear. The extractor verifies the amount against the cell and the unit against its header. It can convert kilograms to tonnes. It leaves the scope open and returns the supporting page with the observation. This example expands the evidence inline. The [checked result payload](#checked-result-payload) shows how stored observations reference evidence by ID.
 
 ```json
 {
   "observationId": "obs_7",
   "fieldId": "stationary_energy.buildings.emissions",
-  "printed": { "value": "100.000,00", "unit": "kg CO₂e" },
+  "printed": { "value": "100.000,00", "unit": "kg CO₂e", "scope": null },
   "parsed": { "value": "100000.00", "unit": "kg_CO2e", "numberFormat": "de-DE" },
   "normalized": { "value": "100", "unit": "t_CO2e", "rule": "kg_to_t@1" },
   "evidence": [{
@@ -330,14 +332,26 @@ Example of one observation with its evidence expanded for a reviewer. The stored
     "locator": { "tableId": "p17_t2", "row": "Buildings", "column": "2024", "unitHeaderText": "kg CO₂e" },
     "artifactId": "art_A_v1_native_01"
   }],
-  "verification": { "status": "verified", "method": "exact_cell_and_headers", "ruleVersion": "2" },
-  "issues": []
+  "verification": {
+    "status": "needs_review",
+    "fields": {
+      "value": { "status": "verified", "method": "exact_cell" },
+      "unit": { "status": "verified", "method": "exact_header" },
+      "scope": { "status": "needs_review", "issue": "scope_unresolved" }
+    },
+    "ruleVersion": "2"
+  },
+  "issues": [{ "field": "scope", "code": "scope_unresolved" }]
 }
 ```
+
+If the unit itself is unclear, keep the printed amount and set `normalized` to `null`. Each operation uses the fields it depends on. The overall `needs_review` status tells the caller to inspect the field outcomes.
 
 The evidence outcome distinguishes `verified`, `needs_review`, and `failed`. Use issue codes such as `quote_not_on_page`, `number_not_in_quote`, `context_mismatch`, `ambiguous_number_format`, and `visual_review_required`. Track field coverage separately with states such as `found`, `not_found_in_scope`, `ambiguous`, and `not_searched`. A run can complete with review issues. A run with a provider, storage or contract failure gets a separate failure status.
 
 ### Where existing GHGI improvements belong
+
+The GHGI adapter can ask the model to propose a GPC reference, scope, row type and whether the **report** includes the row in its total. Keep the printed fields, the basis for each proposal and any unresolved claims. The GHGI module can use a supported proposal directly when its inventory rules allow it. It owns the final mapping and arithmetic for **the city inventory**. For example, the adapter can identify a subtotal and its component rows. The module decides which approved rows contribute to each scope total and prevents counting the subtotal twice. The extractor may sum comparable observations to flag a discrepancy with the PDF’s own total. That check belongs to source verification.
 
 | Existing behavior | Placement in the TypeScript design |
 | --- | --- |
@@ -422,7 +436,7 @@ The example below shows one cell from Auckland’s inventory. The row and column
 }
 ```
 
-Each citation refers to the document version named in the result. Include that document reference when returning an observation on its own or linking it to an approved record. OCR can support a number from a scanned table if CC can verify the printed cell and its headers. An estimate from an image annotation is ineligible for quantitative import. If a cell needs visual review, keep the raw reading and leave the converted amount empty until verification. [Source evidence requirements, CC-1128](https://linear.app/openearth/issue/CC-1128)
+Each citation refers to the document version named in the result. Include that document reference when returning an observation on its own or linking it to an approved record. OCR can support a number from a scanned table if CC can verify the printed cell and its headers. An estimate from an image annotation is ineligible for quantitative import. If the amount or unit needs visual review, keep the raw reading and leave the converted amount empty until the required fields are verified. [Source evidence requirements, CC-1128](https://linear.app/openearth/issue/CC-1128)
 
 When combining results, use the source version, located region, field meaning and context to identify the same observation. Keep all contributing IDs for deduplication and aggregation. Repeated numbers at different locations can represent different claims. Preserve conflicting values as alternatives with their citations. Link a bibliography entry to a claim only with evidence for that relationship. Each approved module row should resolve to its contributing observations, including after re-extraction.
 

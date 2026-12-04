@@ -366,6 +366,8 @@ with an empty env from the Docker build.
   - `mockRequestFormData(formData)` — for file uploads
   - `expectStatusCode(response, code)` — assertion with helpful error messages
   - `testUserID`, `testCityID`, `testUserData` — fixtures
+- Workers are child processes that are replaced when their heap passes `workerIdleMemoryLimit` (see the comment in `jest.config.ts`). Do not turn `workerThreads` back on
+- On the command line, put test file paths before flags such as `--coverageReporters`: an array flag takes the paths that follow it, and Jest then runs every test
 
 ### Playwright (E2E)
 

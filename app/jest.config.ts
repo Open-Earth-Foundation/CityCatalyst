@@ -37,8 +37,15 @@ const config: JestConfigWithTsJest = {
   modulePaths: ["<rootDir>"],
   setupFiles: ["<rootDir>/jest.setup.ts"],
 
-  // enable worker threads feature to fix BigInt serialization issue
-  workerThreads: true,
+  // Workers are child processes that Jest replaces once their heap passes this limit.
+  // A test file's modules are never freed (Node vm modules), and starting V8 coverage for
+  // the next file costs time for every script still loaded, so in a long-lived worker each
+  // file took seconds longer than the one before. With this limit a worker serves roughly
+  // one heavy file, and the full suite takes less than half the time it did.
+  // Child processes, not worker threads: recycled threads sometimes failed to resolve
+  // modules ("Could not locate module @/models"). BigInt values, the reason threads were
+  // turned on under Jest 29, cross the process boundary fine since Jest 30.
+  workerIdleMemoryLimit: "250MB",
 
   // Default per test and hook (Jest's own is 5 s). A file's first DB connection can take
   // 3-7 s on a loaded CI worker, which failed fast DB setup hooks such as inventory-replace's.

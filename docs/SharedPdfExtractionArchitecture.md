@@ -15,7 +15,7 @@ When a run completes, the service records a pending notification with `runId` an
 | A consumer module submits a request | Its request carries the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI module request](#extraction-request-payload) |
 | The service accepts the request | It returns `202 Accepted` with the source reference and a list of queued jobs. Each job has a `runId`, its categories and the selected adapter version. | [Accepted response](#accepted-response-payload) |
 | A caller checks the run | It supplies the `runId`. When the job completes, the status response includes a `resultRef` for the saved result and a summary of any review needs. | [Completed run](#completed-run-payload) |
-| A caller retrieves the result | The checked result links each observation to its printed value, stable `observationId`, page and supporting quote or region. It includes verification outcomes, any supported conversions, coverage and unresolved issues. The source version and adapter version identify how the result was produced. | [Checked result with evidence](#checked-result-payload) |
+| A caller retrieves the result | The checked result links each observation to its printed value, stable `observationId`, page and supporting [quote or region](#quotes-and-source-locations). It includes verification outcomes, any supported conversions, coverage and unresolved issues. The source version and adapter version identify how the result was produced. | [Checked result with evidence](#checked-result-payload) |
 
 **Design status.** API names, schema versions and payloads are proposed. Existing behavior refers to the linked CityCatalyst snapshot and prototypes. [Architecture PR #3474](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3474/changes) · [extractor prototype PR #3463](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3463) · [CityCatalyst `develop` snapshot](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/68619c154a79b0d99487c3b765aad2b6f384deed)
 
@@ -297,6 +297,10 @@ flowchart TD
 
 If a response is unusable, retain the raw output and record the failed stage. A technical retry may recover an interrupted or truncated response within the retry budget. The first release makes one content-extraction pass and records remaining gaps.
 
+### Quotes and source locations
+
+A **quote** is text copied verbatim from one passage or cell in the cited document version. For prose, quote enough of the sentence to identify what the value measures. For a table, quote the cell exactly, even if it contains only a number. Cite the row label, column heading, unit and reporting period separately wherever they are printed. **Provenance** includes those source locations and the verified relationship between them. If the verifier cannot establish which label or header applies to the cell, keep the observation and mark the affected field `needs_review`.
+
 1. **Extract the printed value.** The model returns the value and unit exactly as printed, plus a quotation or image location. Every location identifies a document version and a **physical PDF page**, counted from the first page of the file. If the page has a printed label, save that too. For a table, include the row and column labels when needed. For an image, identify the relevant region. If the model receives only selected pages, translate its page numbers back to the original file.
 2. **Verify in the CC PDF Extractor Service.** Use page text or layout obtained independently of the candidate response. Search the **cited page** for the complete supporting passage, exact first. A second exact comparison can normalize spaces, line breaks, ligatures, and soft hyphens. Preserve significant characters, especially digits, signs and separators. Within the matched passage or cited table cell, compare the claimed amount with the whole printed number, including its sign and separators. For tables, check the cell and its context. The unit may be in the header and the year in the column heading. A verbatim quote can still point to the wrong row or claim.
 3. **Use fuzzy search to find evidence.** When exact matching fails, fuzzy search can point to a likely location for a repair or human review. One digit can change the meaning while leaving a high similarity score. A repaired citation goes through exact and context checks again. An unresolved fuzzy match, unclear table structure, or image-only chart reading stays flagged with the page or region. A reviewer can confirm the visual evidence and the verified observation can then go through the same conversion code.
@@ -311,6 +315,8 @@ If a response is unusable, retain the raw output and record the failed stage. A 
 | `1,800` | The complete quote is on the page. | Record `number_not_in_quote`, retain the candidate and evidence, and leave `normalized` as `null`. |
 
 A claim of `200` also fails against `1,200` because it matches only part of the printed number.
+
+**Acceptance case for repeated numbers.** In a test table, put `196,407` in both the Scope 1 and Scope 2 columns of the residential buildings row. Submit a Scope 1 claim with the Scope 2 cell as its evidence. The printed-number check passes for the cited cell. The scope check fails with `context_mismatch` because that cell is under Scope 2. Record both outcomes, retain the observation for review and leave the Scope 1 claim unverified.
 
 The CC PDF Extractor Service checks the source evidence for every adapter. The current CRVA pipeline already checks quotations against page text. Reuse its limited text cleanup and add checks for the printed number and its context. The pilot records an unresolved citation as an issue. A later targeted reread can propose a repair. Send unclear passages or missing details to review. Prototype #3463 already checks response structure, page numbers and GHGI consistency. This design adds an independent source check and records how code converts a printed value into a standard unit. [Original PR provenance and check](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/9be591fb566f16e878668521fce93ea75d49d539/docs/PdfExtractionArchitecture.md#L214) · [CRVA quote verifier](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/plugins/ccra/verify-quotes.ts#L33) · [Prototype result validation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py#L399)
 
@@ -333,7 +339,7 @@ The legacy PDF reader accepts an empty unit as tonnes for older rows and does no
     "page": 17,
     "printedPageLabel": "15",
     "kind": "table",
-    "quote": "Buildings | 100.000,00",
+    "quote": "100.000,00",
     "locator": { "tableId": "p17_t2", "row": "Buildings", "column": "2024", "unitHeaderText": "kg CO₂e" },
     "artifactId": "art_A_v1_native_01"
   }],
@@ -409,11 +415,7 @@ In the proposed service, the model first returns observations and citations for 
 
 ### Checked result payload
 
-A **quote** is text copied verbatim from one passage or cell in the cited document version. For prose, quote enough of the sentence to identify what the value measures. For a table, quote the cell exactly, even if it contains only a number. Cite the row label, column heading, unit and reporting period separately wherever they are printed. **Provenance** includes those source locations and the verified relationship between them. If the verifier cannot establish which label or header applies to the cell, keep the observation and mark the affected field `needs_review`.
-
-**Acceptance case for repeated numbers.** In a test table, put `196,407` in both the Scope 1 and Scope 2 columns of the residential buildings row. Submit a Scope 1 claim with the Scope 2 cell as its evidence. The printed-number check passes for the cited cell. The scope check fails with `context_mismatch` because that cell is under Scope 2. Record both outcomes, retain the observation for review and leave the Scope 1 claim unverified.
-
-The Auckland example below links each field to its evidence. The saved page artifact gives the coordinates and coordinate system for each named region. The document ID and version identify the original file and its content hash. For a derived field, also save its input IDs and rule version.
+The Auckland example below uses the [quote and source location rules](#quotes-and-source-locations) to link each field to its evidence. The saved page artifact gives the coordinates and coordinate system for each named region. The document ID and version identify the original file and its content hash. For a derived field, also save its input IDs and rule version.
 
 ```json
 {

@@ -20,6 +20,12 @@
  *         required: true
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: includeActivities
+ *         description: Set to false to return the same breakdown totals and metadata with empty activities arrays.
+ *         schema:
+ *           type: boolean
+ *           default: true
  *     responses:
  *       200:
  *         description: Breakdown wrapped in data.
@@ -88,13 +94,17 @@ import {
 } from "@/backend/ResultsService";
 
 export const GET = apiHandler(
-  async (_req, { session, params: { inventory, sectorName } }) => {
+  async (
+    _req,
+    { session, params: { inventory, sectorName }, searchParams },
+  ) => {
     // ensure inventory belongs to user (read-only access)
     await PermissionService.canAccessInventory(session, inventory);
 
     const emissionsBreakdown = await getEmissionsBreakdown(
       inventory,
       sectorName as SectorNamesInFE,
+      searchParams.includeActivities !== "false",
     );
     return NextResponse.json({
       data: emissionsBreakdown,

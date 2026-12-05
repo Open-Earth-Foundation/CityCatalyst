@@ -1,5 +1,6 @@
 import { db } from "@/models";
 import { randomUUID } from "node:crypto";
+import { NextRequest } from "next/server";
 import { GET as getBreakdown } from "@/app/api/v1/inventory/[inventory]/results/[sectorName]/route";
 
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
@@ -29,6 +30,12 @@ import {
 import { Sector, SubSector } from "@/models/init-models";
 
 const locode = "XX_SUBCATEGORY_CITY";
+
+function summaryRequest(): NextRequest {
+  const url = new URL(mockRequest().url);
+  url.searchParams.set("includeActivities", "false");
+  return new NextRequest(url);
+}
 
 // TODO [ON-2579] fix tests - tests work locally but fail on CI
 describe("Results API", () => {
@@ -337,4 +344,228 @@ describe("Results API", () => {
 
     expect(result).toEqual(expected);
   });
+
+  it("returns exact summary totals and keeps full activities in the default response", async () => {
+    const omittedId = randomUUID();
+    const directId = randomUUID();
+    const nullActivityId = randomUUID();
+    const newIds = [omittedId, directId, nullActivityId];
+    const activitySource = "6bbbab3d-2978-4e7d-a2a7-295ecf35f338";
+    const valueSource = "814d43fd-42bf-49f9-a10f-2c5486cf0344";
+    const template = inventoryValuesData[2];
+
+    try {
+      await db.models.InventoryValue.bulkCreate([
+        {
+          ...template,
+          id: omittedId,
+          gpcReferenceNumber: "I.1.2",
+          datasourceId: undefined,
+          co2eq: 999n,
+          omitFromTotal: true,
+        },
+        {
+          ...template,
+          id: directId,
+          gpcReferenceNumber: "I.1.3",
+          co2eq: -11n,
+        },
+        {
+          ...template,
+          id: nullActivityId,
+          gpcReferenceNumber: "I.1.4",
+          co2eq: 777n,
+        },
+      ]);
+      await db.models.ActivityValue.bulkCreate([
+        {
+          id: randomUUID(),
+          inventoryValueId: omittedId,
+          datasourceId: activitySource,
+          co2eq: -9007199254740993n,
+          created: new Date("2024-01-01"),
+        },
+        {
+          id: randomUUID(),
+          inventoryValueId: omittedId,
+          datasourceId: valueSource,
+          co2eq: 5n,
+          created: new Date("2024-01-02"),
+        },
+        {
+          id: randomUUID(),
+          inventoryValueId: nullActivityId,
+          co2eq: undefined,
+        },
+      ]);
+
+      const params = Promise.resolve({
+        inventory: inventory.inventoryId,
+        sectorName: "stationary-energy",
+      });
+      const full = await getBreakdown(mockRequest(), { params });
+      const summary = await getBreakdown(summaryRequest(), { params });
+
+      await expectStatusCode(full, 200);
+      await expectStatusCode(summary, 200);
+      const fullData = (await full.json()).data;
+      const summaryData = (await summary.json()).data;
+      const sortRows = <
+        T extends { activityTitle: string; datasource_id: string | null },
+      >(
+        rows: T[],
+      ): T[] =>
+        rows
+          .slice()
+          .sort(
+            (a, b) =>
+              a.activityTitle.localeCompare(b.activityTitle) ||
+              (a.datasource_id ?? "").localeCompare(b.datasource_id ?? ""),
+          );
+      const summarize = (
+        rows: Array<{
+          activityTitle: string;
+          datasource_id: string | null;
+          activities: unknown[];
+        }>,
+      ) => sortRows(rows.map((row) => ({ ...row, activities: [] })));
+
+      expect({
+        ...summaryData,
+        byScope: sortRows(summaryData.byScope),
+        omittedFromTotal: sortRows(summaryData.omittedFromTotal),
+      }).toEqual({
+        ...fullData,
+        byScope: summarize(fullData.byScope),
+        omittedFromTotal: summarize(fullData.omittedFromTotal),
+      });
+      expect(fullData.omittedFromTotal[0].activities).toHaveLength(2);
+      expect(summaryData.grossTotalEmissions).toBe("1250");
+      expect(summaryData.byScope).toContainEqual(
+        expect.objectContaining({
+          activityTitle: "Residential buildings",
+          datasource_id: valueSource,
+          totalEmissions: "289",
+          scopes: { "1": "289" },
+          percentage: 23,
+        }),
+      );
+      expect(summaryData.omittedFromTotal).toEqual([
+        expect.objectContaining({
+          gpcReferenceNumber: "I.1.2",
+          totalEmissions: "-9007199254740988",
+          scopes: { "1": "-9007199254740988" },
+          percentage: null,
+          datasource_id: activitySource,
+          activities: [],
+        }),
+      ]);
+    } finally {
+      await db.models.ActivityValue.destroy({
+        where: { inventoryValueId: { [Op.in]: newIds } },
+      });
+      await db.models.InventoryValue.destroy({
+        where: { id: { [Op.in]: newIds } },
+      });
+    }
+  });
+
+  it("preserves legacy Decimal rounding when activity sums exceed its precision", async () => {
+    const valueId = randomUUID();
+    try {
+      await db.models.InventoryValue.create({
+        ...inventoryValuesData[2],
+        id: valueId,
+        gpcReferenceNumber: "I.1.5",
+        co2eq: 1n,
+        omitFromTotal: true,
+      });
+      await db.models.ActivityValue.bulkCreate(
+        Array.from({ length: 12 }, () => ({
+          id: randomUUID(),
+          inventoryValueId: valueId,
+          co2eq: 9223372036854775807n,
+        })),
+      );
+      const params = Promise.resolve({
+        inventory: inventory.inventoryId,
+        sectorName: "stationary-energy",
+      });
+      const full = await getBreakdown(mockRequest(), { params });
+      const summary = await getBreakdown(summaryRequest(), { params });
+
+      await expectStatusCode(full, 200);
+      await expectStatusCode(summary, 200);
+      const [fullRow] = (await full.json()).data.omittedFromTotal;
+      const [summaryRow] = (await summary.json()).data.omittedFromTotal;
+      expect(fullRow.activities).toHaveLength(12);
+      expect(summaryRow).toEqual({ ...fullRow, activities: [] });
+      expect(summaryRow.totalEmissions).toBe("110680464442257309690");
+    } finally {
+      await db.models.ActivityValue.destroy({
+        where: { inventoryValueId: valueId },
+      });
+      await db.models.InventoryValue.destroy({ where: { id: valueId } });
+    }
+  });
+
+  it.each([false, true])(
+    "counts an unsplit subsector without a scope column with activities = %s",
+    async (withActivities) => {
+      const valueId = randomUUID();
+      try {
+        await db.models.InventoryValue.create({
+          ...inventoryValuesData[0],
+          id: valueId,
+          subCategoryId: undefined,
+          gpcReferenceNumber: "I.2",
+          co2eq: 901n,
+        });
+        if (withActivities) {
+          await db.models.ActivityValue.create({
+            id: randomUUID(),
+            inventoryValueId: valueId,
+            co2eq: 120n,
+          });
+        }
+        const params = Promise.resolve({
+          inventory: inventory.inventoryId,
+          sectorName: "stationary-energy",
+        });
+        const full = await getBreakdown(mockRequest(), { params });
+        const summary = await getBreakdown(summaryRequest(), { params });
+
+        await expectStatusCode(full, 200);
+        await expectStatusCode(summary, 200);
+        const selectUnsplit = (body: {
+          data: { byScope: { unsplitReferences?: string[] }[] };
+        }) =>
+          body.data.byScope.find((row) =>
+            row.unsplitReferences?.includes("I.2"),
+          );
+        const fullData = await full.json();
+        const summaryData = await summary.json();
+        const fullRow = selectUnsplit(fullData);
+        expect(fullRow).toBeDefined();
+        expect(selectUnsplit(summaryData)).toEqual({
+          ...fullRow,
+          totalEmissions: withActivities ? "1070" : "1851",
+          scopes: { "1": "950" },
+          unsplitReferences: ["I.2"],
+          activities: [],
+        });
+        expect(summaryData.data.grossTotalEmissions).toBe(
+          withActivities ? "1370" : "2151",
+        );
+        expect(fullData.data.grossTotalEmissions).toBe(
+          summaryData.data.grossTotalEmissions,
+        );
+      } finally {
+        await db.models.ActivityValue.destroy({
+          where: { inventoryValueId: valueId },
+        });
+        await db.models.InventoryValue.destroy({ where: { id: valueId } });
+      }
+    },
+  );
 });

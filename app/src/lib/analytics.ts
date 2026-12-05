@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 import { env } from "@/lib/runtime-env";
 import Cookies from "js-cookie";
 import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
@@ -7,7 +7,20 @@ import {
   CONSENT_SUBJECT_COOKIE,
 } from "@/lib/analytics-constants";
 
-let isInitialized = false;
+// posthog-js is about 70 kB compressed. It is imported on demand so that it stays
+// out of the JavaScript every page loads first, including when analytics is off.
+let client: PostHog | null = null;
+let loadStarted = false;
+// Calls made while the SDK is still downloading; replayed once it is ready.
+const pendingCalls: Array<(posthog: PostHog) => void> = [];
+
+function withClient(action: (posthog: PostHog) => void) {
+  if (client) {
+    action(client);
+  } else if (loadStarted) {
+    pendingCalls.push(action);
+  }
+}
 
 const CONSENT_EXPIRY_DAYS = 365;
 
@@ -60,29 +73,43 @@ export function initializeAnalytics() {
     return;
   }
 
-  if (!isInitialized) {
-    posthog.init(posthogKey, {
-      api_host: posthogHost || "https://eu.i.posthog.com",
-      person_profiles: "identified_only",
-      autocapture: false, // Disable automatic event capture to prevent duplicates
-      capture_pageview: false, // trackServerPageView in proxy.ts covers pageviews now
-      loaded: (posthog) => {
-        if (process.env.NODE_ENV === "development") posthog.debug();
-
-        // Align the client's distinct_id with the consent-subject cookie used by
-        // trackServerPageView, so server- and client-captured events land on the
-        // same person. identifyUser() on login then aliases this id to the real one.
-        posthog.identify(consentSubjectKey());
-
-        // Check existing consent and apply it
-        const consent = getAnalyticsConsent();
-        if (consent === false) {
-          posthog.opt_out_capturing();
-        }
-      },
-    });
-    isInitialized = true;
+  if (loadStarted) {
+    return;
   }
+  loadStarted = true;
+
+  void import("posthog-js")
+    .then(({ default: posthog }) => {
+      posthog.init(posthogKey, {
+        api_host: posthogHost || "https://eu.i.posthog.com",
+        person_profiles: "identified_only",
+        autocapture: false, // Disable automatic event capture to prevent duplicates
+        capture_pageview: false, // trackServerPageView in proxy.ts covers pageviews now
+        loaded: (posthog) => {
+          if (process.env.NODE_ENV === "development") posthog.debug();
+
+          // Align the client's distinct_id with the consent-subject cookie used by
+          // trackServerPageView, so server- and client-captured events land on the
+          // same person. identifyUser() on login then aliases this id to the real one.
+          posthog.identify(consentSubjectKey());
+
+          // Check existing consent and apply it
+          const consent = getAnalyticsConsent();
+          if (consent === false) {
+            posthog.opt_out_capturing();
+          }
+        },
+      });
+      client = posthog;
+      for (const call of pendingCalls.splice(0)) {
+        call(posthog);
+      }
+    })
+    .catch((error: unknown) => {
+      loadStarted = false;
+      pendingCalls.length = 0;
+      console.warn("Failed to load analytics", error);
+    });
 }
 
 export function getAnalyticsConsent(): boolean | null {
@@ -101,13 +128,13 @@ export function setAnalyticsConsent(consent: boolean) {
   });
   persistAnalyticsConsent(consent);
 
-  if (!isInitialized) return;
-
-  if (consent) {
-    posthog.opt_in_capturing();
-  } else {
-    posthog.opt_out_capturing();
-  }
+  withClient((posthog) => {
+    if (consent) {
+      posthog.opt_in_capturing();
+    } else {
+      posthog.opt_out_capturing();
+    }
+  });
 }
 
 export function hasAnalyticsConsent(): boolean {
@@ -121,9 +148,7 @@ export function clearAnalyticsConsent() {
   Cookies.remove(CONSENT_COOKIE_NAME);
 
   // Opt out of capturing when consent is cleared
-  if (isInitialized) {
-    posthog.opt_out_capturing();
-  }
+  withClient((posthog) => posthog.opt_out_capturing());
 }
 
 function shouldTrack(): boolean {
@@ -137,7 +162,7 @@ function shouldTrack(): boolean {
 
   return (
     hasFeatureFlag(FeatureFlags.ANALYTICS_ENABLED) &&
-    isInitialized &&
+    loadStarted &&
     hasAnalyticsConsent()
   );
 }
@@ -157,7 +182,7 @@ export function trackEvent(
     deployment_env: env("NEXT_PUBLIC_DEPLOYMENT_ENV") || process.env.NODE_ENV,
   };
 
-  posthog.capture(eventName, enhancedProperties);
+  withClient((posthog) => posthog.capture(eventName, enhancedProperties));
 }
 
 export function identifyUser(
@@ -167,36 +192,36 @@ export function identifyUser(
   if (!shouldTrack()) {
     return;
   }
-  posthog.identify(userId, {
+  const enhancedProperties = {
     ...properties,
     environment: process.env.NODE_ENV,
     deployment_env: env("NEXT_PUBLIC_DEPLOYMENT_ENV") || process.env.NODE_ENV,
-  });
+  };
+  withClient((posthog) => posthog.identify(userId, enhancedProperties));
 }
 
 export function resetUser() {
   if (!shouldTrack()) {
     return;
   }
-  posthog.reset();
+  withClient((posthog) => posthog.reset());
 }
 
 export function setUserProperties(properties: Record<string, unknown>) {
   if (!shouldTrack()) {
     return;
   }
-  posthog.identify(undefined, properties);
+  withClient((posthog) => posthog.identify(undefined, properties));
 }
 
 export function trackPageView(url?: string) {
   if (!shouldTrack()) {
     return;
   }
-  posthog.capture("$pageview", {
+  const properties = {
     $current_url: url || window.location.href,
     environment: process.env.NODE_ENV,
     deployment_env: env("NEXT_PUBLIC_DEPLOYMENT_ENV") || process.env.NODE_ENV,
-  });
+  };
+  withClient((posthog) => posthog.capture("$pageview", properties));
 }
-
-export { posthog };

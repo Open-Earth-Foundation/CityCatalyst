@@ -12,7 +12,7 @@ import type {
   CCRASummary,
   OrganizationWithThemeResponse,
 } from "@/util/types";
-import { Inventory } from "@/models/Inventory";
+import type { Inventory } from "@/models/Inventory";
 import type { AppSession } from "@/lib/auth";
 import { logger } from "@/services/logger";
 import { QueryTypes } from "sequelize";
@@ -119,7 +119,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
     ? [
         // GHGI dashboard data
         ModuleDashboardService.getGHGIDashboardData(
-          cityId,
+          city,
           latestInventory,
         ).catch((err) => {
           // Log error but don't fail the entire request
@@ -128,7 +128,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
         }),
         // HIAP dashboard data
         ModuleDashboardService.getHIAPDashboardData(
-          cityId,
+          city,
           latestInventory,
           lng,
         ).catch((err) => {
@@ -137,7 +137,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
         }),
         // CCRA dashboard data
         ModuleDashboardService.getCCRADashboardData(
-          cityId,
+          city,
           latestInventory,
         ).catch((err) => {
           logger.error({ error: err }, "Error fetching CCRA dashboard");
@@ -269,7 +269,14 @@ async function getOrganizationForInventory(
                   "active",
                   "contactEmail",
                   "created",
-                  "lastUpdated",
+                  "last_updated",
+                ],
+                include: [
+                  {
+                    model: db.models.Theme,
+                    as: "theme",
+                    attributes: ["themeId", "themeKey"],
+                  },
                 ],
               },
             ],
@@ -289,10 +296,8 @@ async function getOrganizationForInventory(
     return null;
   }
 
-  let theme = null;
-  if (organization.themeId) {
-    theme = await db.models.Theme.findByPk(organization.themeId);
-  }
+  const { theme } = organization;
+  const lastUpdated = organization.get("last_updated");
 
   return {
     organizationId: organization.organizationId,
@@ -301,7 +306,7 @@ async function getOrganizationForInventory(
     active: organization.active,
     contactEmail: organization.contactEmail ?? "",
     created: organization.created?.toISOString() ?? "",
-    last_updated: organization.lastUpdated?.toISOString() ?? "",
+    last_updated: lastUpdated instanceof Date ? lastUpdated.toISOString() : "",
     theme: {
       themeId: theme?.themeId ?? "",
       themeKey: theme?.themeKey ?? "",

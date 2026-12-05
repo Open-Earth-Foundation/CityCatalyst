@@ -9,27 +9,41 @@ import {
 import { ModuleService } from "@/backend/ModuleService";
 import { Modules } from "@/util/constants";
 import createHttpError from "http-errors";
+import type { City } from "@/models/City";
 import { Inventory } from "@/models/Inventory";
 import { CcraService, TopRisksResult } from "./ccra/CcraService";
 import { fetchCCRATopRisksDataFromAdaptaBrazil } from "./ccra/CcraApiService";
 import ActionService from "./hiap/ActionService";
 
+type DashboardCity = Pick<City, "cityId" | "locode" | "projectId">;
+
 export class ModuleDashboardService {
+  private static async resolveCity(
+    city: string | DashboardCity,
+  ): Promise<DashboardCity> {
+    if (typeof city !== "string") {
+      return city;
+    }
+
+    const record = await db.models.City.findOne({ where: { cityId: city } });
+    if (!record) {
+      throw new createHttpError.NotFound("city-not-found");
+    }
+
+    return record;
+  }
+
   /**
    * Get GHGI module dashboard data
    */
   public static async getGHGIDashboardData(
-    cityId: string,
+    cityInput: string | DashboardCity,
     inventory: Inventory,
   ): Promise<Record<string, unknown>> {
-    try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
+    const cityId = typeof cityInput === "string" ? cityInput : cityInput.cityId;
 
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+    try {
+      const city = await this.resolveCity(cityInput);
 
       // Check if the project has access to the GHGI module
       const hasModuleAccess = await ModuleService.hasModuleAccess(
@@ -78,18 +92,14 @@ export class ModuleDashboardService {
    * Get HIAP module dashboard data
    */
   public static async getHIAPDashboardData(
-    cityId: string,
+    cityInput: string | DashboardCity,
     inventory: Inventory,
     lng: string = "en",
   ): Promise<Record<string, unknown>> {
-    try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
+    const cityId = typeof cityInput === "string" ? cityInput : cityInput.cityId;
 
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+    try {
+      const city = await this.resolveCity(cityInput);
 
       // Check if the project has access to the HIAP module
       const hasModuleAccess = await ModuleService.hasModuleAccess(
@@ -128,18 +138,14 @@ export class ModuleDashboardService {
   }
 
   public static async getCCRADashboardData(
-    cityId: string,
+    cityInput: string | DashboardCity,
     inventory: Inventory,
     resilienceScore?: number | null,
   ): Promise<TopRisksResult & { inventoryId: string; error?: string }> {
-    try {
-      const city = await db.models.City.findOne({
-        where: { cityId },
-      });
+    const cityId = typeof cityInput === "string" ? cityInput : cityInput.cityId;
 
-      if (!city) {
-        throw new createHttpError.NotFound("city-not-found");
-      }
+    try {
+      const city = await this.resolveCity(cityInput);
 
       // Check module access
       const hasModuleAccess = await ModuleService.hasModuleAccess(

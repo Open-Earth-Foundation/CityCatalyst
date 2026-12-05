@@ -68,7 +68,7 @@ function SectorRow({
     isError: isBreakdownError,
     refetch: refetchBreakdown,
   } = api.useGetSectorBreakdownQuery(
-    { inventoryId, sector: sectorKey },
+    { inventoryId, sector: sectorKey, includeActivities: false },
     { skip: !expanded || !hasData },
   );
 

@@ -758,36 +758,4 @@ export class BulkHiapPrioritizationService {
 
     return { taskId };
   }
-
-  /**
-   * Mark all rankings in a batch as failed
-   */
-  private static async markBatchRankingsAsFailed(
-    batchCities: CityInventoryData[],
-    actionType: ACTION_TYPES,
-    errorMessage: string,
-  ): Promise<void> {
-    await db.models.HighImpactActionRanking.update(
-      {
-        status: HighImpactActionRankingStatus.FAILURE,
-        errorMessage: errorMessage,
-      },
-      {
-        where: {
-          inventoryId: { [Op.in]: batchCities.map((c) => c.inventoryId) },
-          type: actionType,
-        },
-      },
-    );
-
-    logger.info(
-      {
-        cityCount: batchCities.length,
-        actionType,
-        error: errorMessage,
-      },
-      "Marked batch rankings as failed",
-    );
-  }
 }
-

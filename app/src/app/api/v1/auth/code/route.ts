@@ -68,7 +68,7 @@ import { z } from "zod";
 import AuthorizationCodeService from "@/backend/oauth/AuthorizationCodeService";
 import { OAuthClient } from "@/models/OAuthClient";
 import crypto from "node:crypto";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 
 const ALLOWED_SCOPES = ["openid", "read", "write"];

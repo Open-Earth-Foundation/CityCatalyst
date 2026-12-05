@@ -33,7 +33,7 @@ import jwt, {
   type SignOptions,
   type VerifyOptions,
 } from "jsonwebtoken";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /** The only algorithm OAuth tokens are signed and verified with. */
 export const OAUTH_SIGNING_ALGORITHM = "RS256";

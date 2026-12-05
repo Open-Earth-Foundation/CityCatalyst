@@ -20,7 +20,7 @@ import ProjectSettings from "./project/index";
 import MyTokensTab from "@/app/[lng]/settings/my-tokens-tab";
 import { api } from "@/services/api";
 import { Roles } from "@/util/types";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import MyAppsTab from "@/app/[lng]/settings/my-apps-tab";
 import { FiArrowLeft, FiX } from "react-icons/fi";
 import { BiInfoCircle } from "react-icons/bi";

@@ -7,7 +7,7 @@ import {
   CredentialsConfig,
 } from "next-auth/providers/credentials";
 import { Roles } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import crypto from "node:crypto";
 import {
   recoveryTokenLength as recoveryTokenMinLength,

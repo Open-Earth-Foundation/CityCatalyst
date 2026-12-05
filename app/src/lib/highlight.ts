@@ -1,5 +1,5 @@
 import type * as HighlightNextServer from "@highlight-run/next/server";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 // Only import and initialize Highlight if not in test environment
 let H: typeof HighlightNextServer.H | null = null;

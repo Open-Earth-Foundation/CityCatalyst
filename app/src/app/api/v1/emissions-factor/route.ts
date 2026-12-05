@@ -123,7 +123,7 @@ import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { Op } from "sequelize";
 import { fetchEmissionsFactorRequest } from "@/util/validation";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const filterMappings: Record<string, string> = {
   "fuel-type-wood/wood-waste": "fuel-type-wood-wood-waste",

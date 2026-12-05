@@ -2,7 +2,7 @@ import { apiHandler } from "@/util/api";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import { buildDiscoveryDocument, issuerFor } from "@/backend/oauth/discovery";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 
 /**
  * OpenID Connect Discovery 1.0. Public, no authentication.

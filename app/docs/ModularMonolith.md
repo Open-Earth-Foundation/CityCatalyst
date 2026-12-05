@@ -46,9 +46,11 @@ Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<pa
 
 ## 2. Rules
 
-1. **One front door, with a server-only side.** Each package exposes `src/modules/<package>/index.ts`. A package that has server-only code (database, mailer, secrets, `getServerSession`) also exposes `src/modules/<package>/server.ts`, whose first line is `import "server-only"`. Everything else in the package is internal. Inside a package, use relative imports.
+1. **One front door, with a server-only side.** Each package exposes `src/modules/<package>/index.ts`. A package that has server-only code (database, mailer, secrets, `getServerSession`) also exposes `src/modules/<package>/server.ts`. Everything else in the package is internal. Inside a package, use relative imports.
    - `@/modules/<package>`: code that is safe in the browser, and types. Client Components import only this.
-   - `@/modules/<package>/server`: server-only code, for route handlers, Server Components and other packages' server code. A Client Component that imports it fails the build.
+   - `@/modules/<package>/server`: server-only code, for route handlers, Server Components, other packages' server code and `tsx` scripts. Client Components never import it.
+
+   `server.ts` does not import `server-only`. That marker only resolves inside Next.js, and the `tsx` scripts in `app/scripts/` load the same server code and would fail on it. The boundary rests on the `/server` path, review, and the Next.js build, which fails when a client bundle reaches Node-only dependencies such as `nodemailer` or `pg`.
 
    One `index.ts` that mixed both would pull server code into every client bundle that imports the package. `src/i18n/` already splits into `client.ts` and `server.ts` for this reason. Both entry points follow the same dependency rules (rule 4).
 

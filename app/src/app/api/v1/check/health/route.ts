@@ -45,7 +45,7 @@ import { apiHandler } from "@/util/api";
 import { NextResponse } from "next/server";
 import pkg from "@/../package.json";
 import { db } from "@/models/index";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 let lastCheckTime = 0;
 let lastCheckResult = false;

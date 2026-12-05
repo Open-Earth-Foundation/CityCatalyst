@@ -55,7 +55,7 @@ import { getCityHomePath } from "@/util/routes";
 import { useRouteParams } from "@/hooks/useRouteParams";
 import { useCitySwitchNavigation } from "@/hooks/useCitySwitchNavigation";
 import { getParamValue } from "@/util/helpers";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import { getActiveModuleSegment } from "@/util/module-navigation";
 
 // Derived from the theme's navbar color so it follows every theme.

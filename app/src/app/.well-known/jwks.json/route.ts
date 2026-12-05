@@ -2,7 +2,7 @@ import { apiHandler } from "@/util/api";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import { getPublicJwk } from "@/lib/auth/oauth-signing";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 
 /**
  * JSON Web Key Set (RFC 7517). Public, no authentication.

@@ -8,7 +8,7 @@ import { db } from "@/models";
 import {
   CustomOrganizationError,
   OrganizationErrorCodes,
-} from "@/lib/custom-errors/organization-error";
+} from "@/modules/shared";
 import { Op } from "sequelize";
 import {
   resolveOrganizationPlanType,

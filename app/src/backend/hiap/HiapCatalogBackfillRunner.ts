@@ -15,7 +15,7 @@ import {
   type MEEDCatalogBackfillPage,
   type MEEDCatalogBackfillPageOptions,
 } from "@/backend/meed/MeedNativeInputCatalogService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const LOCK_KEY = "citycatalyst:hiap-catalog-backfill";
 const CHECKPOINT_KEY = LOCK_KEY;

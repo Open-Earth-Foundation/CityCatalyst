@@ -5,7 +5,7 @@ import { MethodologyCreationAttributes } from "@/models/Methodology";
 import { FormulaInputCreationAttributes } from "@/models/FormulaInput";
 import { DataSourceFormulaInputCreationAttributes } from "@/models/DataSourceFormulaInput";
 import env from "@next/env";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import createHttpError from "http-errors";
 import _ from "lodash";
 

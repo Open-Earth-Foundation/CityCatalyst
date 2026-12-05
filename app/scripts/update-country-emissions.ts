@@ -1,6 +1,6 @@
 import { db } from "@/models";
 import env from "@next/env";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { Op } from "sequelize";
 
 interface CountryEmissionsEntry {

@@ -1,4 +1,4 @@
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import {
   type CityAttributes,
   type InventoryAttributes,

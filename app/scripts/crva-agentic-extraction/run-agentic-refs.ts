@@ -38,7 +38,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import env from "@next/env";
 import { z } from "zod";
-import { createLLMClient, loadLLMConfig, type LLMClient } from "@/backend/llm";
+import {
+  createLLMClient,
+  loadLLMConfig,
+  type LLMClient,
+} from "@/modules/shared/llm";
 import { readOcrCache, type OcrCache } from "../crva-eval/ocr-cache";
 import { judgeClientConfig } from "../crva-eval/judge";
 import {

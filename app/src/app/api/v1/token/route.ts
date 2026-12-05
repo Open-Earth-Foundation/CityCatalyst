@@ -78,8 +78,7 @@ import {
 } from "@/lib/auth/oauth-signing";
 import AuthorizationCodeService from "@/backend/oauth/AuthorizationCodeService";
 import IdentityClaimsService from "@/backend/oauth/IdentityClaimsService";
-import { logger } from "@/services/logger";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { logger, hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 
 const ACCESS_TOKEN_EXPIRY = 7 * 24 * 60 * 60;

@@ -27,7 +27,7 @@ import {
   requireReviewDraft,
   sameTargetBinding,
 } from "./review-draft";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   IngestItemError,
   type IngestColumnMappingInput,

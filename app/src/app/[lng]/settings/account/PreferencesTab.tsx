@@ -14,7 +14,7 @@ import {
   NativeSelectField,
   NativeSelectRoot,
 } from "@/components/ui/native-select";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { getParamValue } from "@/util/helpers";
 
 interface ProfileInputs {

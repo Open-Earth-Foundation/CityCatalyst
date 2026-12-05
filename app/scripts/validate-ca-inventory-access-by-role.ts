@@ -21,7 +21,7 @@
 
 import { buildAccessibleInventoryList } from "@/backend/agentic/ghgi/inventory/context";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import env from "@next/env";
 import { Op } from "sequelize";
 

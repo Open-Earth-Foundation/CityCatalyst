@@ -1,4 +1,4 @@
-# App LLM configuration (non-secret). Read by src/backend/llm/config.ts.
+# App LLM configuration (non-secret). Read by src/modules/shared/llm/config.ts.
 models:
   # GHGI inventory PDF extraction (InventoryExtractionService)
   # Table extraction needs a stronger model than column mapping (CC-1008:

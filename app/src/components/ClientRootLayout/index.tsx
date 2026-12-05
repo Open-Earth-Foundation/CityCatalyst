@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import ProgressLoader from "@/components/ProgressLoader";
 import NoAccess from "@/components/NoAccess";
 import { Roles } from "@/util/types";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 export function ClientRootLayout({
   lng,

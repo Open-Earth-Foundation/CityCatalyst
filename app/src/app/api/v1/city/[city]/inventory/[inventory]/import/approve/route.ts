@@ -88,7 +88,7 @@ import { ImportStatusEnum } from "@/util/enums";
 import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { createIngestRuntime } from "@/backend/ingest/http";
 import {
   ingestGhgiBuffer,

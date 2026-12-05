@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useParams } from "next/navigation";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { trackEvent, identifyUser } from "@/lib/analytics";
 
 export type LoginData = {

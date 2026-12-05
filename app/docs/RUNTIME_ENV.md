@@ -1,7 +1,7 @@
 # Runtime public environment variables
 
 CityCatalyst replaces `next-runtime-env` with a small in-app helper under
-`src/lib/runtime-env/`.
+`src/modules/shared/runtime-env/`.
 
 Next.js inlines `NEXT_PUBLIC_*` values at **build** time. For Kubernetes and
 other container deploys we often need those values to come from the **runtime**
@@ -40,6 +40,10 @@ in app/[lng]/layout.tsx)
 `npm run build` (when Docker has no public env) and bake `window.__ENV={}`
 into HTML — so k8s runtime flags never reach the browser.
 
+Because it imports `next/server`, `RuntimeEnvScript` is exported from
+`@/modules/shared/server`, not from `@/modules/shared` (which Client Components
+load).
+
 Do **not** add `"use server"` to these files. That directive marks Server
 Actions, not Server Components. `RuntimeEnvScript` is a normal RSC (no
 `"use client"`).
@@ -47,7 +51,7 @@ Actions, not Server Components. `RuntimeEnvScript` is a normal RSC (no
 ## Reading values in code
 
 ```ts
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 // Prefer this for any allowlisted NEXT_PUBLIC_* used in client or shared code
 const flags = env("NEXT_PUBLIC_FEATURE_FLAGS");
@@ -65,7 +69,7 @@ Guidelines:
 ## Adding a new public env var
 
 1. Add the var to deploy/CI config (GitHub Actions, k8s manifests, `.env` / `.env.example` as appropriate).
-2. Append the key to `PUBLIC_RUNTIME_ENV_KEYS` in `src/lib/runtime-env/keys.ts`.
+2. Append the key to `PUBLIC_RUNTIME_ENV_KEYS` in `src/modules/shared/runtime-env/keys.ts`.
 3. Read it with `env("NEXT_PUBLIC_YOUR_KEY")` anywhere the browser (or shared code) needs it.
 
 If you skip step 2, `env()` on the client will return `undefined` even if the
@@ -73,7 +77,7 @@ pod has the variable set.
 
 ## Current allowlist
 
-See `src/lib/runtime-env/keys.ts` for the source of truth. At time of writing:
+See `src/modules/shared/runtime-env/keys.ts` for the source of truth. At time of writing:
 
 - `NEXT_PUBLIC_FEATURE_FLAGS`
 - `NEXT_PUBLIC_OPENCLIMATE_API_URL`

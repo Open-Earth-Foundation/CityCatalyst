@@ -36,7 +36,7 @@ import createHttpError from "http-errors";
 import { getServerSession } from "next-auth";
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const POST = apiHandler(async (req: NextRequest) => {
   logger.debug(req.cookies, "Cookies");

@@ -65,7 +65,7 @@ import CityBoundaryService, {
   CityBoundary,
 } from "@/backend/CityBoundaryService";
 import type { Inventory } from "@/models/Inventory";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 
 // TODO cache the results of this route

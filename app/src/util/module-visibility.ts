@@ -1,5 +1,5 @@
 import { Modules } from "@/util/constants";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 
 type FeatureFlagChecker = (flag: FeatureFlags) => boolean;
 

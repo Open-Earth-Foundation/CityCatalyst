@@ -1,7 +1,9 @@
 import { afterEach, expect, jest, test } from "@jest/globals";
 import { configureStore } from "@reduxjs/toolkit";
 
-jest.unstable_mockModule("@/lib/runtime-env", () => ({ env: () => undefined }));
+jest.unstable_mockModule("@/modules/shared/runtime-env/env", () => ({
+  env: () => undefined,
+}));
 const { api } = await import("@/services/api");
 const { editApi } = await import("@/services/concept-note-edit-api");
 const NativeRequest = globalThis.Request;

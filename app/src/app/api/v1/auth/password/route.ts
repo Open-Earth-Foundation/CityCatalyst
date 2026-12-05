@@ -43,7 +43,7 @@ import bcrypt from "bcrypt";
 import createHttpError from "http-errors";
 import jwt, { JwtPayload, TokenExpiredError } from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const POST = apiHandler(async (req: Request) => {
   const body = resetPasswordRequest.parse(await req.json());

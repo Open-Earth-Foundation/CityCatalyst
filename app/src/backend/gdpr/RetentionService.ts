@@ -1,6 +1,6 @@
 import { Op, Sequelize, type Transaction, type WhereOptions } from "sequelize";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InviteStatus } from "@/util/types";
 import {
   cutoffDate,

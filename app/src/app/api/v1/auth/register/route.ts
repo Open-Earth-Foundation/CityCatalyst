@@ -85,7 +85,7 @@
  *       500:
  *         description: Internal server error during user creation or email processing.
  */
-import { sendEmail } from "@/lib/email";
+import { sendEmail } from "@/modules/shared/server";
 import ConfirmRegistrationTemplate from "@/lib/emails/confirmRegistrationTemplate";
 import { db } from "@/models";
 import { apiHandler } from "@/util/api";
@@ -97,7 +97,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { Roles, LANGUAGES } from "@/util/types";
 import i18next from "@/i18n/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const POST = apiHandler(async (req: Request) => {
   const body = signupRequest.parse(await req.json());

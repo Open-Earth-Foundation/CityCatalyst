@@ -1,5 +1,5 @@
 import type { User } from "@/models/User";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { generateSecret, generateURI, verify } from "otplib";
 import QRCode from "qrcode";
 import crypto from "node:crypto";

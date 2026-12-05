@@ -118,8 +118,7 @@ import {
   issuerFor,
   legacyMetadataHeaders,
 } from "@/backend/oauth/discovery";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
-import { logger } from "@/services/logger";
+import { hasFeatureFlag, FeatureFlags, logger } from "@/modules/shared";
 
 /**
  * Deprecated path for the discovery document. It serves the same document as

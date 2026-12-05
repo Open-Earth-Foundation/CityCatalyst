@@ -12,7 +12,7 @@ import {
   setupTests,
   teardownTests,
 } from "../helpers";
-import { setFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { setFeatureFlag, FeatureFlags } from "@/modules/shared/feature-flags";
 import { OAuthTokenType, signOAuthToken } from "@/lib/auth/oauth-signing";
 import {
   LEGACY_METADATA_SUNSET,

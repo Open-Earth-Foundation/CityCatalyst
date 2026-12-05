@@ -17,7 +17,7 @@ import {
 import { useTranslation } from "@/i18n/client";
 import { RootState } from "@/lib/store";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger, hasFeatureFlag, FeatureFlags, env } from "@/modules/shared";
 import {
   bytesToMB,
   clamp,
@@ -98,10 +98,8 @@ import { LuWheat } from "react-icons/lu";
 import AddFileDataDialog from "@/components/Modals/add-file-data-dialog";
 import { UseErrorToast, UseSuccessToast } from "@/hooks/Toasts";
 import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
 import { getApiErrorMessage, getParamValueRequired } from "@/util/helpers";
 import { Tooltip } from "@/components/ui/tooltip";
-import { env } from "@/lib/runtime-env";
 
 function getMailURI(locode?: string, sector?: string, year?: number): string {
   const emails =

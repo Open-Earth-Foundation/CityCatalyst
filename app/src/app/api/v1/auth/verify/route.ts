@@ -38,7 +38,7 @@ import createHttpError from "http-errors";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const requestVerification = z.object({
   password: z.string().min(4),

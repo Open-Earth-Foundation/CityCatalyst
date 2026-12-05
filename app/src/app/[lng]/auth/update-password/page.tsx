@@ -6,7 +6,7 @@ import { Button, Heading, Text, Box } from "@chakra-ui/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, use } from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getApiErrorMessage } from "@/util/helpers";
 
 type Inputs = {

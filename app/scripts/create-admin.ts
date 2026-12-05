@@ -1,7 +1,7 @@
 import { db } from "@/models";
 import env from "@next/env";
 import { randomUUID } from "node:crypto";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import bcrypt from "bcrypt";
 import { Roles } from "@/util/types";
 

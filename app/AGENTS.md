@@ -49,7 +49,7 @@ app/src/
 │   │   ├── onboarding/         # City/org onboarding flows
 │   │   ├── organization/       # Org management, projects, billing
 │   │   └── public/             # Public dashboards (unauthenticated)
-│   ├── api/v1/                 # REST API (all routes use apiHandler wrapper)
+│   ├── api/v1/                 # REST API
 │   └── docs/                   # Swagger UI (auto-generated OpenAPI)
 │
 ├── backend/                    # Server-side business logic (services)
@@ -187,28 +187,9 @@ app/src/
 
 ## API Route Pattern (Critical)
 
-Every API route MUST use `apiHandler` from `@/util/api`. It provides:
+The [v1 handler check](scripts/check-api-handlers.cjs) enforces the wrapper convention. See [apiHandler](src/util/api.ts) for the signature and request handling.
 
-- **Auth resolution** (NextAuth session → Bearer JWT → PAT → OAuth → service-to-service)
-- **DB initialization** (`db.initialize()` on first request)
-- **Organization frozen check** (blocks mutations on frozen orgs)
-- **Rate limiting** (200 req/min per IP, disabled during Playwright)
-- **Centralized error handling** via `errorHandler`
-- **Request logging** (method, path, status, user, duration)
-
-### Handler Signature
-
-```typescript
-export const GET = apiHandler(
-  async (req, { session, params, searchParams }) => {
-    // session: AppSession | null (already resolved from any auth method)
-    // params: Record<string, string> (route params, already awaited)
-    // searchParams: Record<string, string> (query string)
-    if (!session) throw new createHttpError.Unauthorized("Unauthorized");
-    return NextResponse.json({ data: result });
-  },
-);
-```
+Handlers that require a signed-in user must reject a missing session.
 
 ### Error Handling Hierarchy
 
@@ -299,8 +280,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 
 - Primary keys: UUIDs with `DataTypes.UUIDV4` default
 - Timestamps: `created` / `lastUpdated` (not `createdAt` / `updatedAt`)
-- Migrations: `.cjs` files, always implement both `up()` and `down()`
-- Registration: Every model must be registered in `init-models.ts`
+- Checks: [migration entry points](tests/backend/migration-contract.jest.ts) and [model registration](tests/backend/model-registry.jest.ts).
 
 ---
 
@@ -357,7 +337,7 @@ with an empty env from the Docker build.
 
 ### Jest (API + Unit)
 
-- File naming: `*.jest.ts` (NOT `*.test.ts`)
+- Naming: [Jest test discovery check](tests/backend/test-discovery.jest.ts).
 - Location: `app/tests/`
 - Config: `jest.config.ts` (ESM via `ts-jest`, `@/` paths via `moduleNameMapper`)
 - Helpers (`tests/helpers.ts`):

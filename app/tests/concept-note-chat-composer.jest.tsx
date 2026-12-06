@@ -2,7 +2,6 @@
 
 import { beforeAll, beforeEach, expect, it, jest } from "@jest/globals";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import {
   readConceptNoteThreadMessages,
   type ConceptNoteChatMessage,
@@ -176,11 +175,7 @@ const pressEnter = (shiftKey = false) =>
  * the test root's afterEach and beforeEach, then this file's beforeEach hooks.
  */
 async function resetPanel() {
-  await act(async () => view.root.unmount());
-  view.container.remove();
-  view.container = document.createElement("div");
-  document.body.append(view.container);
-  view.root = createRoot(view.container);
+  await view.reset();
   resetChatState();
   resetFetches();
 }

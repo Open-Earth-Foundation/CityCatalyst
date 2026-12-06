@@ -15,6 +15,10 @@ import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { createRoot, type Root } from "react-dom/client";
 import { TextDecoder } from "node:util";
 import type { ConceptNoteRun, ConceptNoteUploadResponse } from "@/util/types";
+import type {
+  useRetryConceptNoteUploadMutation,
+  useUpdateConceptNotePopulationMutation,
+} from "@/services/api";
 
 import { cases } from "./helpers/cases";
 
@@ -100,7 +104,12 @@ const getUploadQuery = jest.fn(
     isError: false,
   }),
 );
-const updateManualPopulation = jest.fn(() => ({
+type UpdatePopulationInput = Parameters<
+  ReturnType<typeof useUpdateConceptNotePopulationMutation>[0]
+>[0];
+const updateManualPopulation = jest.fn<
+  (input: UpdatePopulationInput) => { unwrap: () => Promise<void> }
+>(() => ({
   unwrap: async () => undefined,
 }));
 const uploadSourceMutation = jest.fn(() => ({
@@ -111,7 +120,12 @@ const uploadSourceMutation = jest.fn(() => ({
   }),
 }));
 const retryBundle = jest.fn();
-const retryUpload = jest.fn(() => ({
+type RetryUploadInput = Parameters<
+  ReturnType<typeof useRetryConceptNoteUploadMutation>[0]
+>[0];
+const retryUpload = jest.fn<
+  (input: RetryUploadInput) => { unwrap: () => Promise<ConceptNoteUploadResponse> }
+>(() => ({
   unwrap: async () => ({
     filename: "evidence.pdf",
     receivedAt: "2026-09-03T10:00:00Z",

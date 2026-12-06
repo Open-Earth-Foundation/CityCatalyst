@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { expect, it, jest } from "@jest/globals";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type { ConceptNoteDraftChapter, ConceptNoteGap } from "@/util/types";
@@ -25,15 +24,6 @@ const { remarkMissingInformation, remarkGapPassages } =
 
 setupDomShims();
 const view = setupTestRoot(appTheme);
-
-/** Gives each case of a merged test the fresh root the test root's hooks give each test. */
-async function resetView() {
-  await act(async () => view.root.unmount());
-  view.container.remove();
-  view.container = document.createElement("div");
-  document.body.append(view.container);
-  view.root = createRoot(view.container);
-}
 
 const gap = (id: string, state: ConceptNoteGap["state"]) =>
   gapRecord(id, { state, severity: id === "b" ? "noncritical" : "critical" });
@@ -256,7 +246,7 @@ it(
             );
           },
       },
-      { reset: resetView },
+      { reset: view.reset },
     ),
   30_000,
 );

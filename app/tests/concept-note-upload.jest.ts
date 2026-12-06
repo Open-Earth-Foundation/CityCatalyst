@@ -7,6 +7,9 @@ import {
   jest,
 } from "@jest/globals";
 
+import { NextRequest } from "next/server";
+import type { NextHandler } from "@/util/api";
+import { Roles } from "@/util/types";
 import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
@@ -79,40 +82,47 @@ jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
 jest.unstable_mockModule("@/backend/ingest/cnb-path-b", () => ({
   registerConceptNoteOnDocumentPool: registerOnPool,
 }));
+let uploadHandler: NextHandler;
 jest.unstable_mockModule("@/util/api", () => ({
-  apiHandler: (handler: unknown) => handler,
+  // Exercise the inner handler with the context normally provided by apiHandler.
+  apiHandler: (handler: NextHandler) => {
+    uploadHandler = handler;
+    return handler;
+  },
 }));
 
-let uploadHandler: typeof import("@/app/api/v1/concept-notes/[runId]/uploads/route").POST;
-
 beforeAll(async () => {
-  ({ POST: uploadHandler } =
-    await import("@/app/api/v1/concept-notes/[runId]/uploads/route"));
+  await import("@/app/api/v1/concept-notes/[runId]/uploads/route");
 });
 
 function requestWithFile(
   bytes: string | Uint8Array,
   options: { name?: string; type?: string; role?: string } = {},
-): Request {
+): NextRequest {
   const form = new FormData();
+  const filePart = typeof bytes === "string" ? bytes : new Uint8Array(bytes);
   form.set(
     "file",
-    new File([bytes], options.name || "plan.pdf", {
+    new File([filePart], options.name || "plan.pdf", {
       type: options.type ?? "application/pdf",
     }),
   );
   form.set("sourceLabel", "Climate plan");
   if (options.role) form.set("sourceRole", options.role);
-  return new Request(`http://localhost/api/v1/concept-notes/${runId}/uploads`, {
+  return new NextRequest(`http://localhost/api/v1/concept-notes/${runId}/uploads`, {
     method: "POST",
     body: form,
   });
 }
 
 const context = {
-  session: { user: { id: "owner-user" } },
+  session: {
+    user: { id: "owner-user", role: Roles.User },
+    expires: "2099-01-01",
+  },
   params: { runId },
-};
+  searchParams: {},
+} satisfies Parameters<NextHandler>[1];
 
 describe("Concept Note source upload route", () => {
   const resetMocks = () => {
@@ -163,7 +173,7 @@ describe("Concept Note source upload route", () => {
   };
   beforeEach(resetMocks);
 
-  async function replayRequest(uploadId: string): Promise<Request> {
+  async function replayRequest(uploadId: string): Promise<NextRequest> {
     const { createHash } = await import("node:crypto");
     const content = "%PDF-1.7\ncontent";
     loadRunCity.mockResolvedValue({
@@ -182,7 +192,7 @@ describe("Concept Note source upload route", () => {
       new File([content], "plan.pdf", { type: "application/pdf" }),
     );
     form.set("initialUploadId", uploadId);
-    return new Request("http://localhost/upload", {
+    return new NextRequest("http://localhost/upload", {
       method: "POST",
       body: form,
     });
@@ -304,7 +314,7 @@ describe("Concept Note source upload route", () => {
                 new File([content], "plan.pdf", { type: "application/pdf" }),
               );
               form.set("initialUploadId", uploadId);
-              return new Request("http://localhost/upload", {
+              return new NextRequest("http://localhost/upload", {
                 method: "POST",
                 body: form,
               });
@@ -333,7 +343,7 @@ describe("Concept Note source upload route", () => {
             changed.set("initialUploadId", uploadId);
             await expect(
               uploadHandler(
-                new Request("http://localhost/upload", {
+                new NextRequest("http://localhost/upload", {
                   method: "POST",
                   body: changed,
                 }),
@@ -519,10 +529,10 @@ describe("Concept Note source upload route", () => {
               }),
             );
             const formData = jest.fn<() => Promise<FormData>>();
-            const request = {
-              headers: new Headers(),
-              formData,
-            } as unknown as Request;
+            const request = new NextRequest("http://localhost/upload", {
+              method: "POST",
+            });
+            jest.spyOn(request, "formData").mockImplementation(formData);
 
             await expect(uploadHandler(request, context)).rejects.toMatchObject(
               {

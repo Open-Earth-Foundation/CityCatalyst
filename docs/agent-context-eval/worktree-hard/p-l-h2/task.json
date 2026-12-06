@@ -1,0 +1,12 @@
+{
+  "title": "CNB source suggestions lifecycle",
+  "mode": "research",
+  "prompt": "A Concept Note Builder user opens a missing-data question for a chapter. Uploaded sources suggest a value, but the editor types a different answer and reloads. Trace from click to service and back, including how answer suggestions and source refs are represented and when anything becomes a persisted answer. Describe which stage must handle ambiguity, missing sources and revisiting an already generated question. Locate runnable tests across both services and give one precise replay case that would detect unintended automatic adoption or lost source attribution. Do not edit files.",
+  "checks": [
+    "workspace entry point through web route and service call with concrete source references",
+    "server-side generation and where current context or source material is obtained",
+    "correct shape and rendering of suggestions with source references",
+    "distinct save or submit flow and persisted data on revisit, with demonstrated limits",
+    "concrete falsifiable replay case and cross-service runnable test commands"
+  ]
+}

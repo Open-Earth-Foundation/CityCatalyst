@@ -1,0 +1,22 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores invalid and fractional years
+
+    expect(received).toBeUndefined()
+
+    Received: 2009
+
+      73 |         },
+      74 |       ]),
+    > 75 |     ).toBeUndefined();
+         |       ^
+      76 |   });
+      77 |
+      78 |   it("returns undefined for no matching year", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:75:7)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 6 passed, 7 total
+Snapshots:   0 total
+Time:        0.638 s
+Ran all test suites within paths "[local path]/runs\run-10\project\app\tests\backend\infer-inventory-year.jest.ts".

@@ -1,0 +1,168 @@
+{
+  "guides": {
+    "app/AGENTS.md": {
+      "f": 13,
+      "p": 13
+    },
+    "climate-advisor/AGENTS.md": {
+      "f": 3,
+      "p": 2
+    },
+    "hiap-brazilv3/AGENTS.md": {
+      "f": 1,
+      "p": 1
+    },
+    "hiap-meed/AGENTS.md": {
+      "f": 2,
+      "p": 3
+    },
+    "hiap/AGENTS.md": {
+      "f": 0,
+      "p": 0
+    }
+  },
+  "skills": {
+    ".cursor/skills/add-rtk-endpoint/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/create-api-endpoint/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/create-component/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/create-migration/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/create-ticket/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/docs-after-change/SKILL.md": {
+      "f": 2,
+      "p": 2
+    },
+    ".cursor/skills/full-feature/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/k8s-health-audit/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/k8s-readonly-query/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/non-tech-contribute/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/pr-review-gate/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/prompt-schema-authoring/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/pull-request-standards/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/refine-ticket/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/repo-doc-audit/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/script-quality-gate/SKILL.md": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/skills/simplify-after-change/SKILL.md": {
+      "f": 2,
+      "p": 2
+    }
+  },
+  "rules": {
+    ".cursor/rules/api-routes.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/auth-permissions.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/chakra-ui-components.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/cmd-windows.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/forms-validation.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/general.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/i18n.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/nextjs-frontend.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/project-architecture.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/python-fastapi.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/rtk-query.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/sequelize-database.mdc": {
+      "f": 0,
+      "p": 0
+    },
+    ".cursor/rules/testing.mdc": {
+      "f": 0,
+      "p": 0
+    }
+  },
+  "initial_guide_signature_t3": [],
+  "full_nonzero_docs": [
+    ".cursor/skills/docs-after-change/SKILL.md",
+    ".cursor/skills/simplify-after-change/SKILL.md",
+    "app/AGENTS.md",
+    "app/README.md",
+    "climate-advisor/AGENTS.md",
+    "climate-advisor/README.md",
+    "hiap-brazilv3/AGENTS.md",
+    "hiap-meed/AGENTS.md"
+  ],
+  "links_nonzero_docs": [
+    ".cursor/skills/docs-after-change/SKILL.md",
+    ".cursor/skills/simplify-after-change/SKILL.md",
+    "app/AGENTS.md",
+    "app/README.md",
+    "climate-advisor/AGENTS.md",
+    "hiap-brazilv3/AGENTS.md",
+    "hiap-meed/AGENTS.md"
+  ]
+}

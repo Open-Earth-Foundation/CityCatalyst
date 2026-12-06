@@ -1,0 +1,55 @@
+{
+  "series": "worktree-hard",
+  "id": "p-t-h3",
+  "task": "H3",
+  "condition": "pruned",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "p-t-h3",
+    "model": "gpt-6.1-terra",
+    "condition": "pruned",
+    "task": "H3",
+    "kind": "implementation",
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 5,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {},
+    "patch_files": 2,
+    "tool_calls": 6,
+    "seconds": 36.6
+  },
+  "seconds": 36.627,
+  "changed_files": [
+    "global-api/scripts/generate_schema.py",
+    "global-api/tests/test_physical_model.py"
+  ],
+  "tool_events": 21,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 263018,
+    "cached_input_tokens": 255360,
+    "uncached_input_tokens": 7658,
+    "output_tokens": 1274,
+    "total_tokens": 264292
+  }
+}

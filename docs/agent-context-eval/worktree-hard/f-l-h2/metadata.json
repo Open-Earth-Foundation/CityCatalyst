@@ -1,0 +1,69 @@
+{
+  "series": "worktree-hard",
+  "id": "f-l-h2",
+  "task": "H2",
+  "condition": "full",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "f-l-h2",
+    "model": "gpt-6-luna",
+    "condition": "full",
+    "task": "H2",
+    "kind": "research",
+    "points": [
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "total": 1,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "1": [
+        0,
+        "References the gap list tool in place of the question generation endpoint."
+      ],
+      "2": [
+        0,
+        "Describes read-only gap listing, not the question generator or its context."
+      ],
+      "4": [
+        0,
+        "Conflates source-only redrafting criteria with the editor's manual resolution path."
+      ],
+      "5": [
+        0,
+        "Provides a replay and test paths but no runnable commands."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 5,
+    "seconds": 43.3
+  },
+  "seconds": 43.271,
+  "changed_files": [],
+  "tool_events": 18,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 240998,
+    "cached_input_tokens": 192000,
+    "uncached_input_tokens": 48998,
+    "output_tokens": 1927,
+    "total_tokens": 242925
+  }
+}

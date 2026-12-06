@@ -1,0 +1,84 @@
+--- a/hiap-meed/app/modules/prioritizer/scoring_config.py
++++ b/hiap-meed/app/modules/prioritizer/scoring_config.py
+@@ -4,7 +4,7 @@
+ 
+ import logging
+ import os
+-from math import isclose
++from math import isclose, isfinite
+ from typing import Mapping
+ 
+ 
+@@ -65,8 +65,10 @@
+         raise ValueError(f"Unknown weight keys: {sorted(unknown)}")
+ 
+     for key, value in resolved.items():
+-        if value < 0:
+-            raise ValueError(f"Weight `{key}` must be >= 0")
++        if not (isinstance(value, (int, float)) and isfinite(value)):
++            raise ValueError(f"Weight `{key}` must be a finite number, got {value!r}")
++        if value < 0 or value > 1:
++            raise ValueError(f"Weight `{key}` must be within [0, 1], got {value}")
+ 
+     total = sum(resolved.values())
+     if total <= 0:
+--- a/hiap-meed/tests/test_scoring_weight_validation.py
++++ b/hiap-meed/tests/test_scoring_weight_validation.py
+@@ -0,0 +1,57 @@
++import pytest
++
++from hiap_meed.app.modules.prioritizer import scoring_config
++
++
++def test_validate_weights_accepts_defaults_and_partial():
++    # None input returns defaults
++    result = scoring_config.validate_weights(None)
++    assert result == scoring_config.DEFAULT_WEIGHTS
++
++    # Partial override updates defaults
++    partial = {"impact": 0.5}
++    result = scoring_config.validate_weights(partial)
++    assert result["impact"] == 0.5
++    assert result["alignment"] == scoring_config.DEFAULT_WEIGHTS["alignment"]
++
++    # Full override with valid values
++    full = {"impact": 0.3, "alignment": 0.3, "feasibility": 0.4}
++    result = scoring_config.validate_weights(full)
++    assert result == full
++
++
++def test_validate_weights_invalid_types_and_values():
++    invalid_inputs = [
++        {"impact": True, "alignment": 0.2, "feasibility": 0.3},
++        {"impact": "0.5", "alignment": 0.2, "feasibility": 0.3},
++        {"impact": None, "alignment": 0.2, "feasibility": 0.3},
++        {"impact": float("nan"), "alignment": 0.2, "feasibility": 0.3},
++        {"impact": float("inf"), "alignment": 0.2, "feasibility": 0.3},
++        {"impact": -0.1, "alignment": 0.2, "feasibility": 0.9},
++        {"impact": 1.1, "alignment": 0.2, "feasibility": 0.9},
++    ]
++    for weights in invalid_inputs:
++        with pytest.raises(ValueError) as excinfo:
++            scoring_config.validate_weights(weights)
++        # The error message should name the invalid pillar
++        assert any(pillar in str(excinfo.value) for pillar in ["impact", "alignment", "feasibility"])
++
++
++def test_validate_weights_sum_checks():
++    # Sum zero
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.0, "alignment": 0.0, "feasibility": 0.0})
++
++    # Sum not close to 1
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.3, "alignment": 0.3, "feasibility": 0.3})
++
++
++def test_validate_weights_unknown_and_missing_keys():
++    # Missing keys
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.5, "alignment": 0.5})
++
++    # Unknown keys
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.5, "alignment": 0.4, "feasibility": 0.1, "extra": 0.0})

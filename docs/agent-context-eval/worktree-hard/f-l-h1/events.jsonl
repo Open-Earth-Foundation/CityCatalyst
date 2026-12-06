@@ -1,0 +1,1 @@
+{"event": "usage", "seconds": 4.752, "cumulative": {"input_tokens": 31380, "cached_input_tokens": 0, "cache_write_input_tokens": 0, "output_tokens": 59, "reasoning_output_tokens": 0, "uncached_input_tokens": 31380, "total_tokens": 31439}}

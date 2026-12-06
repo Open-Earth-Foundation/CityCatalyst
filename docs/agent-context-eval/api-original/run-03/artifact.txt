@@ -1,0 +1,166 @@
+ 48           0 RESUME                   0
+
+ 50           2 LOAD_GLOBAL              1 (NULL + dict)
+             12 LOAD_GLOBAL              2 (DEFAULT_WEIGHTS)
+             22 CALL                     1
+             30 STORE_FAST               1 (resolved)
+
+ 51          32 LOAD_FAST                0 (weights)
+             34 POP_JUMP_IF_FALSE       17 (to 70)
+
+ 52          36 LOAD_FAST                1 (resolved)
+             38 LOAD_ATTR                5 (NULL|self + update)
+             58 LOAD_FAST                0 (weights)
+             60 CALL                     1
+             68 POP_TOP
+
+ 54     >>   70 LOAD_GLOBAL              6 (REQUIRED_WEIGHT_KEYS)
+             80 LOAD_GLOBAL              9 (NULL + set)
+             90 LOAD_FAST                1 (resolved)
+             92 LOAD_ATTR               11 (NULL|self + keys)
+            112 CALL                     0
+            120 CALL                     1
+            128 BINARY_OP               10 (-)
+            132 STORE_FAST               2 (missing)
+
+ 55         134 LOAD_GLOBAL              9 (NULL + set)
+            144 LOAD_FAST                1 (resolved)
+            146 LOAD_ATTR               11 (NULL|self + keys)
+            166 CALL                     0
+            174 CALL                     1
+            182 LOAD_GLOBAL              6 (REQUIRED_WEIGHT_KEYS)
+            192 BINARY_OP               10 (-)
+            196 STORE_FAST               3 (unknown)
+
+ 57         198 LOAD_FAST                2 (missing)
+            200 POP_JUMP_IF_FALSE       23 (to 248)
+
+ 58         202 LOAD_GLOBAL             13 (NULL + ValueError)
+            212 LOAD_CONST               1 ('Missing weight keys: ')
+            214 LOAD_GLOBAL             15 (NULL + sorted)
+            224 LOAD_FAST                2 (missing)
+            226 CALL                     1
+            234 FORMAT_VALUE             0
+            236 BUILD_STRING             2
+            238 CALL                     1
+            246 RAISE_VARARGS            1
+
+ 59     >>  248 LOAD_FAST                3 (unknown)
+            250 POP_JUMP_IF_FALSE       23 (to 298)
+
+ 60         252 LOAD_GLOBAL             13 (NULL + ValueError)
+            262 LOAD_CONST               2 ('Unknown weight keys: ')
+            264 LOAD_GLOBAL             15 (NULL + sorted)
+            274 LOAD_FAST                3 (unknown)
+            276 CALL                     1
+            284 FORMAT_VALUE             0
+            286 BUILD_STRING             2
+            288 CALL                     1
+            296 RAISE_VARARGS            1
+
+ 62     >>  298 LOAD_FAST                1 (resolved)
+            300 LOAD_ATTR               17 (NULL|self + items)
+            320 CALL                     0
+            328 GET_ITER
+        >>  330 FOR_ITER               108 (to 550)
+            334 UNPACK_SEQUENCE          2
+            338 STORE_FAST               4 (key)
+            340 STORE_FAST               5 (value)
+
+ 64         342 LOAD_GLOBAL             19 (NULL + isinstance)
+            352 LOAD_FAST                5 (value)
+            354 LOAD_GLOBAL             20 (int)
+            364 LOAD_GLOBAL             22 (float)
+            374 BUILD_TUPLE              2
+            376 CALL                     2
+            384 POP_JUMP_IF_FALSE       37 (to 460)
+            386 LOAD_GLOBAL             19 (NULL + isinstance)
+            396 LOAD_FAST                5 (value)
+            398 LOAD_GLOBAL             24 (bool)
+            408 CALL                     2
+            416 POP_JUMP_IF_TRUE        21 (to 460)
+            418 LOAD_GLOBAL             27 (NULL + math)
+            428 LOAD_ATTR               28 (isfinite)
+            448 LOAD_FAST                5 (value)
+            450 CALL                     1
+            458 POP_JUMP_IF_TRUE        17 (to 494)
+
+ 65     >>  460 LOAD_GLOBAL             13 (NULL + ValueError)
+            470 LOAD_CONST               3 ('Weight `')
+            472 LOAD_FAST                4 (key)
+            474 FORMAT_VALUE             0
+            476 LOAD_CONST               4 ('` must be a finite int/float in [0,1], got ')
+            478 LOAD_FAST                5 (value)
+            480 FORMAT_VALUE             2 (repr)
+            482 BUILD_STRING             4
+            484 CALL                     1
+            492 RAISE_VARARGS            1
+
+ 67     >>  494 LOAD_FAST                5 (value)
+            496 LOAD_CONST               5 (0)
+            498 COMPARE_OP               2 (<)
+            502 POP_JUMP_IF_TRUE         6 (to 516)
+            504 LOAD_FAST                5 (value)
+            506 LOAD_CONST               6 (1)
+            508 COMPARE_OP              68 (>)
+            512 POP_JUMP_IF_TRUE         1 (to 516)
+            514 JUMP_BACKWARD           93 (to 330)
+
+ 68     >>  516 LOAD_GLOBAL             13 (NULL + ValueError)
+            526 LOAD_CONST               3 ('Weight `')
+            528 LOAD_FAST                4 (key)
+            530 FORMAT_VALUE             0
+            532 LOAD_CONST               7 ('` must be within [0, 1], got ')
+            534 LOAD_FAST                5 (value)
+            536 FORMAT_VALUE             0
+            538 BUILD_STRING             4
+            540 CALL                     1
+            548 RAISE_VARARGS            1
+
+ 62     >>  550 END_FOR
+
+ 70         552 LOAD_GLOBAL             31 (NULL + sum)
+            562 LOAD_FAST                1 (resolved)
+            564 LOAD_ATTR               33 (NULL|self + values)
+            584 CALL                     0
+            592 CALL                     1
+            600 STORE_FAST               6 (total)
+
+ 71         602 LOAD_FAST                6 (total)
+            604 LOAD_CONST               5 (0)
+            606 COMPARE_OP              26 (<=)
+            610 POP_JUMP_IF_FALSE       11 (to 634)
+
+ 72         612 LOAD_GLOBAL             13 (NULL + ValueError)
+            622 LOAD_CONST               8 ('Weight sum must be greater than zero')
+            624 CALL                     1
+            632 RAISE_VARARGS            1
+
+ 74     >>  634 LOAD_GLOBAL             27 (NULL + math)
+            644 LOAD_ATTR               34 (isclose)
+            664 LOAD_FAST                6 (total)
+            666 LOAD_CONST               9 (1.0)
+            668 LOAD_CONST              10 (1e-09)
+            670 LOAD_CONST              10 (1e-09)
+            672 KW_NAMES                11 (('rel_tol', 'abs_tol'))
+            674 CALL                     4
+            682 POP_JUMP_IF_TRUE        36 (to 756)
+
+ 75         684 LOAD_GLOBAL             36 (logger)
+            694 LOAD_ATTR               39 (NULL|self + error)
+            714 LOAD_CONST              12 ('Invalid weight sum=%s. Expected exactly 1.0')
+            716 LOAD_FAST                6 (total)
+            718 CALL                     2
+            726 POP_TOP
+
+ 76         728 LOAD_GLOBAL             13 (NULL + ValueError)
+            738 LOAD_CONST              13 ('Weight sum must be 1.0, got ')
+            740 LOAD_FAST                6 (total)
+            742 FORMAT_VALUE             0
+            744 BUILD_STRING             2
+            746 CALL                     1
+            754 RAISE_VARARGS            1
+
+ 78     >>  756 LOAD_FAST                1 (resolved)
+            758 RETURN_VALUE
+

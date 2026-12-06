@@ -1,0 +1,55 @@
+{
+  "series": "worktree-hard",
+  "id": "f-t-h5",
+  "task": "H5",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h5",
+    "model": "gpt-6.1-terra",
+    "condition": "full",
+    "task": "H5",
+    "kind": "implementation",
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 5,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {},
+    "patch_files": 2,
+    "tool_calls": 10,
+    "seconds": 65.3
+  },
+  "seconds": 65.281,
+  "changed_files": [
+    "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+    "app/tests/meed-ranking-facts.jest.ts"
+  ],
+  "tool_events": 33,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 506466,
+    "cached_input_tokens": 470272,
+    "uncached_input_tokens": 36194,
+    "output_tokens": 2526,
+    "total_tokens": 508992
+  }
+}

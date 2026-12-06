@@ -1,0 +1,61 @@
+{
+  "series": "worktree-hard",
+  "id": "p-t-h2",
+  "task": "H2",
+  "condition": "pruned",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "p-t-h2",
+    "model": "gpt-6.1-terra",
+    "condition": "pruned",
+    "task": "H2",
+    "kind": "research",
+    "points": [
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "total": 3,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "4": [
+        0,
+        "Explicitly leaves the proposal-acceptance and durable-answer write untraced."
+      ],
+      "5": [
+        0,
+        "Names tests without runnable commands."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 4,
+    "seconds": 45.8
+  },
+  "seconds": 45.782,
+  "changed_files": [],
+  "tool_events": 14,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 208100,
+    "cached_input_tokens": 187520,
+    "uncached_input_tokens": 20580,
+    "output_tokens": 2085,
+    "total_tokens": 210185
+  }
+}

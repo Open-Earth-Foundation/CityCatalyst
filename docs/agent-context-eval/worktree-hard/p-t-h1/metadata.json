@@ -1,0 +1,65 @@
+{
+  "series": "worktree-hard",
+  "id": "p-t-h1",
+  "task": "H1",
+  "condition": "pruned",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "p-t-h1",
+    "model": "gpt-6.1-terra",
+    "condition": "pruned",
+    "task": "H1",
+    "kind": "research",
+    "points": [
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "total": 2,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "1": [
+        0,
+        "No cron route or difference in proc batch budgets."
+      ],
+      "3": [
+        0,
+        "No handled failure transition for comparison with a crash."
+      ],
+      "5": [
+        0,
+        "Concrete race cases and fencing, but no tie to an existing worker integration test."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 3,
+    "seconds": 40.6
+  },
+  "seconds": 40.583,
+  "changed_files": [],
+  "tool_events": 11,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 169274,
+    "cached_input_tokens": 149120,
+    "uncached_input_tokens": 20154,
+    "output_tokens": 1786,
+    "total_tokens": 171060
+  }
+}

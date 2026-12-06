@@ -1,0 +1,57 @@
+{
+  "series": "worktree-hard",
+  "id": "f-t-h6",
+  "task": "H6",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h6",
+    "model": "gpt-6.1-terra",
+    "condition": "full",
+    "task": "H6",
+    "kind": "research",
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 5,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "audit": {
+      "3": [
+        1,
+        "The candidate explicitly distinguishes public read permissions and service-protected mutation routes. Judge used a stitched quote."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 4,
+    "seconds": 40.7
+  },
+  "seconds": 40.675,
+  "changed_files": [],
+  "tool_events": 14,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 220016,
+    "cached_input_tokens": 167296,
+    "uncached_input_tokens": 52720,
+    "output_tokens": 1703,
+    "total_tokens": 221719
+  }
+}

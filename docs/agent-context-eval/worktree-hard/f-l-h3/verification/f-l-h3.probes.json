@@ -1,0 +1,17 @@
+{
+  "checks": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "observed": [
+    false,
+    false,
+    true,
+    false,
+    false
+  ],
+  "scope": false
+}

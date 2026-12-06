@@ -1,0 +1,43 @@
+{
+  "series": "worktree-maintenance",
+  "id": "1-w6",
+  "task": "W6",
+  "condition": "full",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "run": "1-w6",
+    "task": "W6",
+    "condition": "full",
+    "score": 5,
+    "checkpoints": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "judge_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "independent_probes": {
+      "4": true,
+      "5": true
+    },
+    "correction": ""
+  },
+  "seconds": 49.829,
+  "changed_files": null,
+  "tool_events": 28,
+  "tokens": {
+    "input_tokens": 384613,
+    "cached_input_tokens": 335360,
+    "uncached_input_tokens": 49253,
+    "output_tokens": 1525,
+    "total_tokens": 386138
+  }
+}

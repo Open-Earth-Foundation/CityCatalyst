@@ -1,0 +1,46 @@
+
+=================================== ERRORS ====================================
+__________ ERROR collecting tests/test_scoring_weight_validation.py ___________
+ImportError while importing test module '[local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\ProgramData\anaconda3\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_scoring_weight_validation.py:2: in <module>
+    from hiap_meed.app.modules.prioritizer.scoring_config import validate_weights
+E   ModuleNotFoundError: No module named 'hiap_meed'
+============================== warnings summary ===============================
+tests\test_scoring_weight_validation.py:27
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:27: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `impact` must be a finite int/float in \[0,1\]"):
+
+tests\test_scoring_weight_validation.py:31
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:31: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `impact` must be a finite int/float in \[0,1\]"):
+
+tests\test_scoring_weight_validation.py:35
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:35: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `alignment` must be a finite int/float in \[0,1\]"):
+
+tests\test_scoring_weight_validation.py:39
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:39: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `feasibility` must be a finite int/float in \[0,1\]"):
+
+tests\test_scoring_weight_validation.py:43
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:43: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `feasibility` must be a finite int/float in \[0,1\]"):
+
+tests\test_scoring_weight_validation.py:47
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:47: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `impact` must be within \[0, 1\]"):
+
+tests\test_scoring_weight_validation.py:51
+  [local path]/runs\run-03\project\hiap-meed\tests\test_scoring_weight_validation.py:51: SyntaxWarning: invalid escape sequence '\['
+    with pytest.raises(ValueError, match="Weight `alignment` must be within \[0, 1\]"):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+ERROR tests/test_scoring_weight_validation.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+7 warnings, 1 error in 0.10s

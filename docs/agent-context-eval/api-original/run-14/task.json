@@ -1,0 +1,5 @@
+{
+  "module": "app/src/util/infer-inventory-year.ts",
+  "test": "app/tests/backend/infer-inventory-year.jest.ts",
+  "prompt": "Fix the workbook inventory-year inference shared by the import routes. An activity table named Year can currently mask the workbook's explicit inventory/reporting/reference year on a later details sheet. Prefer explicit year fields across the entire workbook before generic Year fields. Keep both columns and adjacent label/value layouts, stable source order within a priority, and previous-cell fallback. Accept integer years 1900 through 2100 inclusive and strings with a single unambiguous such year. Ignore invalid, fractional, and multi-year values and continue. Preserve the existing exported interface and include a focused regression test."
+}

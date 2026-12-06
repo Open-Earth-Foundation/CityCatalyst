@@ -1,0 +1,59 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferInventoryYearFromSheets = inferInventoryYearFromSheets;
+const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+function asInventoryYear(value) {
+    if (typeof value === "number" && value >= 1900 && value <= 2100) {
+        return Math.trunc(value);
+    }
+    if (typeof value === "string") {
+        const matches = value.match(/\b(19\d{2}|20\d{2}|2100)\b/g);
+        if (matches && matches.length === 1)
+            return Number(matches[0]);
+    }
+    return undefined;
+}
+/**
+ * Inventory year from explicit year columns or label/value pairs,
+ * falling back to generic Year columns or label/value pairs,
+ * across all sheets in order.
+ *
+ * Prefer explicit inventory/reporting/reference year labels over generic "Year".
+ * Accept integer years 1900-2100 or unambiguous single string years.
+ */
+function inferInventoryYearFromSheets(sheets) {
+    // Helper to find year in a sheet by given labels priority
+    function findYearByLabels(labels) {
+        for (const sheet of sheets) {
+            const headers = sheet.headers.filter(Boolean);
+            for (const labelRegex of labels) {
+                for (const header of headers) {
+                    if (!labelRegex.test(header.trim()))
+                        continue;
+                    for (const row of sheet.rows) {
+                        const year = asInventoryYear(row[header]);
+                        if (year != null)
+                            return year;
+                    }
+                }
+                for (const row of sheet.rows) {
+                    const cells = headers.map((header) => row[header]);
+                    for (let i = 0; i < cells.length; i++) {
+                        const cell = cells[i];
+                        const label = typeof cell === "string" ? cell.trim() : "";
+                        if (!labelRegex.test(label))
+                            continue;
+                        const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+                        if (year != null)
+                            return year;
+                    }
+                }
+            }
+        }
+        return undefined;
+    }
+    // Priority: explicit year labels first, then generic year
+    const explicitLabels = [/^(inventory\s*year|reporting\s*year|reference\s*year)$/i];
+    const genericLabels = [/^year$/i];
+    return findYearByLabels(explicitLabels) ?? findYearByLabels(genericLabels);
+}

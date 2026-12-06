@@ -1,0 +1,59 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferInventoryYearFromSheets = inferInventoryYearFromSheets;
+const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+function asInventoryYear(value) {
+    if (typeof value === "number" && value >= 1900 && value <= 2100) {
+        return Math.trunc(value);
+    }
+    if (typeof value === "string") {
+        const matches = value.trim().match(/\b(?:19|20)\d{2}\b/g);
+        if (matches && matches.length === 1)
+            return Number(matches[0]);
+    }
+    return undefined;
+}
+/**
+ * Inventory year from a year column, or from a label/value pair on any sheet
+ * (eCRF inventory-details sheets keep the year off the activity table).
+ *
+ * Prefer explicit inventory/reporting/reference year columns or pairs over generic Year.
+ * Keep both columns and adjacent label/value layouts, stable source order within a priority,
+ * and previous-cell fallback.
+ *
+ * Accept integer years 1900 through 2100 inclusive and strings with a single unambiguous such year.
+ * Ignore invalid, fractional, and multi-year values and continue.
+ */
+function inferInventoryYearFromSheets(sheets) {
+    const PRIORITY = [
+        /^(inventory\s*year|reporting\s*year|reference\s*year)$/i,
+        /^year$/i,
+    ];
+    for (const priorityRegex of PRIORITY) {
+        for (const sheet of sheets) {
+            const headers = sheet.headers.filter(Boolean);
+            for (const header of headers) {
+                if (!priorityRegex.test(header.trim()))
+                    continue;
+                for (const row of sheet.rows) {
+                    const year = asInventoryYear(row[header]);
+                    if (year != null)
+                        return year;
+                }
+            }
+            for (const row of sheet.rows) {
+                const cells = headers.map((header) => row[header]);
+                for (let i = 0; i < cells.length; i++) {
+                    const cell = cells[i];
+                    const label = typeof cell === "string" ? cell.trim() : "";
+                    if (!priorityRegex.test(label))
+                        continue;
+                    const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+                    if (year != null)
+                        return year;
+                }
+            }
+        }
+    }
+    return undefined;
+}

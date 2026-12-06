@@ -1,0 +1,41 @@
+diff --git a/app/src/backend/BulkInventoryImportMatcher.ts b/app/src/backend/BulkInventoryImportMatcher.ts
+index de54afb26..47f975334 100644
+--- a/app/src/backend/BulkInventoryImportMatcher.ts
++++ b/app/src/backend/BulkInventoryImportMatcher.ts
+@@ -197,10 +197,11 @@ export function parseFilename(originalFileName: string): ParsedFilename {
+ }
+ 
+ function parseYear(value: unknown): number | null {
+-  if (value == null || value === "") return null;
+-  const n = Number(value);
+-  if (!Number.isInteger(n) || n < 1000 || n > 9999) return null;
+-  return n;
++  if (value == null) return null;
++  const text = String(value).trim();
++  if (!/^[0-9]{4}$/.test(text)) return null;
++  const n = Number(text);
++  return n >= 1000 ? n : null;
+ }
+ 
+ function cell(row: Record<string, unknown>, ...keys: string[]): string | null {
+diff --git a/app/tests/backend/bulk-inventory-import-matcher.jest.ts b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+index 7df46db9a..f38e2811f 100644
+--- a/app/tests/backend/bulk-inventory-import-matcher.jest.ts
++++ b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+@@ -127,6 +127,16 @@ describe("BulkInventoryImportMatcher", () => {
+     expect(result.locode).toBe("CL IQQ");
+   });
+ 
++  it("accepts only trimmed four-digit ASCII manifest years and preserves filename fallback", () => {
++    for (const [value, expected] of [[" 2022 ", 2022], ["1e3", 2023], ["0x7e7", 2023], ["2022.5", 2023], ["+2022", 2023], ["FY 2022", 2023], ["", 2023]] as const) {
++      const result = matchFile(
++        { originalFileName: "CL-IQQ-2023.xlsx" },
++        { cities, jobDefaultYear: 2020, manifestCsv: `filename,year\nCL-IQQ-2023.xlsx,${value}` },
++      );
++      expect(result.year).toBe(expected);
++    }
++  });
++
+   it("returns unmatched_city for an unknown name", () => {
+     const result = matchFile(
+       { originalFileName: "Nowhere_CRFFormat_2023_20260917.xlsx" },

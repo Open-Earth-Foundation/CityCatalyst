@@ -1,0 +1,54 @@
+{
+  "series": "worktree-targeted",
+  "id": "f-l-h5",
+  "task": "H5",
+  "condition": "full",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "f-l-h5",
+    "model": "gpt-6-luna",
+    "task": "H5",
+    "variant": "f",
+    "attempt_kind": "coding",
+    "score": 4,
+    "points": [
+      1,
+      0,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      0,
+      1,
+      1,
+      1
+    ],
+    "seconds": 51.179,
+    "calls": 12,
+    "first_input": 31537,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 474125,
+    "cached_input_tokens": 455424,
+    "uncached_input_tokens": 18701,
+    "output_tokens": 2025,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 476150
+  },
+  "seconds": 51.179,
+  "changed_files": [
+    "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+    "app/tests/meed-ranking-facts.jest.ts"
+  ],
+  "tool_events": 36,
+  "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+  "tokens": {
+    "input_tokens": 474125,
+    "cached_input_tokens": 455424,
+    "uncached_input_tokens": 18701,
+    "output_tokens": 2025,
+    "total_tokens": 476150
+  }
+}

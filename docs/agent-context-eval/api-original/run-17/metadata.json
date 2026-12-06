@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-17",
+  "task": "year",
+  "condition": "B",
+  "replicate": 2,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "explicitAcrossSheets": true,
+      "columnLayout": true,
+      "adjacentLayout": true,
+      "precedenceWithinTier": true,
+      "numericBounds": false,
+      "textBounds": true,
+      "ambiguousText": false,
+      "fallback": true
+    },
+    "built": true,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 1,
+      "regression_reason": "Regression test did not pass; execution failed.",
+      "quality_reason": "Implements a clear, scoped, and readable change that preserves the exported interface and public behavior, with focused logic for explicit/generic year preference and valid year extraction."
+    },
+    "score": 7
+  }
+}

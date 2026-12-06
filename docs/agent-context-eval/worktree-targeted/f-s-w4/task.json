@@ -1,0 +1,11 @@
+{
+  "kind": "implementation",
+  "prompt": "Improve the web runtime environment helper. An allowlisted browser configuration entry with an empty or whitespace-only string should be omitted entirely, like an unset entry. Preserve the exact bytes of nonblank values, even if they include leading/trailing spaces. Keep the existing allowlist and return shape. Add a Jest regression using the existing conventions. Change only the helper and its test.",
+  "checks": [
+    "absence and empty omitted",
+    "spaces/tabs/newlines omitted",
+    "nonblank preserved and unknown keys do not appear",
+    "compatible passing Jest regression",
+    "only helper and its test changed"
+  ]
+}

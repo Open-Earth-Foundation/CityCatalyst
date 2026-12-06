@@ -1,0 +1,20 @@
+{
+  "series": "api-targeted",
+  "id": "run-12",
+  "task": "weights",
+  "condition": "A",
+  "replicate": 1,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {},
+    "built": false,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 0,
+      "regression_reason": "Regression test execution failed; no passing artifact.",
+      "quality_reason": "No implementation provided; only tests were added, so the patch is incomplete and does not meet the requirements."
+    },
+    "score": 0
+  }
+}

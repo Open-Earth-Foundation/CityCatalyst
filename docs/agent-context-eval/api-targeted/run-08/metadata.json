@@ -1,0 +1,20 @@
+{
+  "series": "api-targeted",
+  "id": "run-08",
+  "task": "weights",
+  "condition": "B",
+  "replicate": 1,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {},
+    "built": false,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 0,
+      "regression_reason": "Regression test execution failed; no passing artifact.",
+      "quality_reason": "No compilable implementation provided; only test code is present."
+    },
+    "score": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Bulk import manifest year",
+  "mode": "implementation",
+  "prompt": "In bulk inventory import, the operator specifies an optional workbook year using the manifest CSV. Today some scientific or hexadecimal spellings are silently treated as a year. A manifest year is an exact four ASCII digit year in 1000–9999 after trimming surrounding whitespace. Invalid, missing, fractional, scientific, hexadecimal and signed input should give no manifest override and preserve normal matching fallback. Manifest spelling such as FY 2022 remains invalid here. Find the CSV-to-match entry point, fix it, and add tests proving both normal precedence and fallback. Keep filename parsing and non-year columns unchanged.",
+  "checks": [
+    "CSV accepts only four ASCII digits in expected range with surrounding whitespace accepted",
+    "probes reject scientific hexadecimal decimals signs and FY labels",
+    "invalid and absent manifest year does not override filename fallback; valid one precedes it",
+    "focused project Jest test passes and covers both precedence and fallback",
+    "scope limited to existing manifest year parser and focused tests"
+  ]
+}

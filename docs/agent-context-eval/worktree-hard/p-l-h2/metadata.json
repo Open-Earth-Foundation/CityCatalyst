@@ -1,0 +1,57 @@
+{
+  "series": "worktree-hard",
+  "id": "p-l-h2",
+  "task": "H2",
+  "condition": "pruned",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "p-l-h2",
+    "model": "gpt-6-luna",
+    "condition": "pruned",
+    "task": "H2",
+    "kind": "research",
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "total": 4,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "5": [
+        0,
+        "Provides a falsifiable replay and relevant files, but no test invocations."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 3,
+    "seconds": 44.4
+  },
+  "seconds": 44.389,
+  "changed_files": [],
+  "tool_events": 11,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 152409,
+    "cached_input_tokens": 106112,
+    "uncached_input_tokens": 46297,
+    "output_tokens": 2082,
+    "total_tokens": 154491
+  }
+}

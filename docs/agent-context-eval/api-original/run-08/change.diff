@@ -1,0 +1,97 @@
+--- a/hiap-meed/app/modules/prioritizer/scoring_config.py
++++ b/hiap-meed/app/modules/prioritizer/scoring_config.py
+@@ -54,15 +54,22 @@
+     """Validate scoring weights."""
+     resolved: dict[str, float] = dict(DEFAULT_WEIGHTS)
+     if weights:
++        # Validate input keys and values before merging
++        for key, value in weights.items():
++            if key not in REQUIRED_WEIGHT_KEYS:
++                raise ValueError(f"Unknown weight key: {key}")
++            # Validate type and value
++            if not isinstance(value, (int, float)) or isinstance(value, bool):
++                raise ValueError(f"Weight `{key}` must be a finite number between 0 and 1")
++            if not (0 <= value <= 1) or not (value == value) or value in (float('inf'), float('-inf')):
++                raise ValueError(f"Weight `{key}` must be a finite number between 0 and 1")
++
+         resolved.update(weights)
+ 
+     missing = REQUIRED_WEIGHT_KEYS - set(resolved.keys())
+-    unknown = set(resolved.keys()) - REQUIRED_WEIGHT_KEYS
+ 
+     if missing:
+         raise ValueError(f"Missing weight keys: {sorted(missing)}")
+-    if unknown:
+-        raise ValueError(f"Unknown weight keys: {sorted(unknown)}")
+ 
+     for key, value in resolved.items():
+         if value < 0:
+--- a/hiap-meed/tests/test_scoring_weight_validation.py
++++ b/hiap-meed/tests/test_scoring_weight_validation.py
+@@ -0,0 +1,66 @@
++import pytest
++
++from hiap_meed.app.modules.prioritizer import scoring_config
++
++
++def test_validate_weights_accepts_valid_inputs():
++    # Valid partial override
++    weights = {"impact": 0.5, "alignment": 0.3, "feasibility": 0.2}
++    result = scoring_config.validate_weights(weights)
++    assert result["impact"] == 0.5
++    assert result["alignment"] == 0.3
++    assert result["feasibility"] == 0.2
++
++    # Valid partial override (subset keys)
++    partial = {"impact": 0.6}
++    result = scoring_config.validate_weights(partial)
++    # Defaults filled for missing keys
++    assert result["alignment"] == scoring_config.DEFAULT_WEIGHTS["alignment"]
++    assert result["feasibility"] == scoring_config.DEFAULT_WEIGHTS["feasibility"]
++    assert result["impact"] == 0.6
++
++
++def test_validate_weights_rejects_invalid_values():
++    # Invalid types
++    for invalid_value in [None, True, False, "string", float('nan'), float('inf'), float('-inf')]:
++        with pytest.raises(ValueError) as excinfo:
++            scoring_config.validate_weights({"impact": invalid_value})
++        assert "impact" in str(excinfo.value)
++
++    # Out of range values
++    for invalid_value in [-0.1, 1.1]:
++        with pytest.raises(ValueError) as excinfo:
++            scoring_config.validate_weights({"alignment": invalid_value})
++        assert "alignment" in str(excinfo.value)
++
++
++def test_validate_weights_rejects_missing_and_unknown_keys():
++    # Missing keys after override removal
++    with pytest.raises(ValueError) as excinfo:
++        scoring_config.validate_weights({"impact": 0.5})
++    # Remove keys from resolved to simulate missing keys
++    partial = scoring_config.DEFAULT_WEIGHTS.copy()
++    del partial["alignment"]
++    del partial["feasibility"]
++    with pytest.raises(ValueError) as excinfo:
++        scoring_config.validate_weights(partial)
++
++    # Unknown keys
++    with pytest.raises(ValueError) as excinfo:
++        scoring_config.validate_weights({"impact": 0.5, "alignment": 0.5, "foo": 0.0})
++    assert "foo" in str(excinfo.value)
++
++
++def test_validate_weights_rejects_sum_errors():
++    # Sum zero
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.0, "alignment": 0.0, "feasibility": 0.0})
++
++    # Sum not close to 1.0
++    with pytest.raises(ValueError):
++        scoring_config.validate_weights({"impact": 0.5, "alignment": 0.5, "feasibility": 0.5})
++
++    # Sum close to 1.0
++    valid = {"impact": 0.55, "alignment": 0.22, "feasibility": 0.23}
++    result = scoring_config.validate_weights(valid)
++    assert sum(result.values()) == pytest.approx(1.0)

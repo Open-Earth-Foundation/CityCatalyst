@@ -1,0 +1,40 @@
+{
+  "series": "worktree-maintenance",
+  "id": "2-w3",
+  "task": "W3",
+  "condition": "minimal",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "run": "2-w3",
+    "task": "W3",
+    "condition": "minimal",
+    "score": 4,
+    "checkpoints": [
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "judge_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "independent_probes": {},
+    "correction": "Blind judge attributed source-reference identifiers to the answer; neither required runtime variable was named."
+  },
+  "seconds": 75.756,
+  "changed_files": null,
+  "tool_events": 33,
+  "tokens": {
+    "input_tokens": 553588,
+    "cached_input_tokens": 495616,
+    "uncached_input_tokens": 57972,
+    "output_tokens": 2618,
+    "total_tokens": 556206
+  }
+}

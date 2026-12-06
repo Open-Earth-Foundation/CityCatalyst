@@ -1,0 +1,54 @@
+{
+  "series": "worktree-targeted",
+  "id": "p-s-w5",
+  "task": "W5",
+  "condition": "links",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "id": "p-s-w5",
+    "model": "gpt-6.2-sol",
+    "task": "W5",
+    "variant": "p",
+    "attempt_kind": "coding",
+    "score": 5,
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 44.178,
+    "calls": 9,
+    "first_input": 37446,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 382859,
+    "cached_input_tokens": 334336,
+    "uncached_input_tokens": 48523,
+    "output_tokens": 1552,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 384411
+  },
+  "seconds": 44.178,
+  "changed_files": [
+    "hiap-meed/app/modules/prioritizer/scoring_config.py",
+    "hiap-meed/tests/unit/test_scoring_weights.py"
+  ],
+  "tool_events": 27,
+  "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+  "tokens": {
+    "input_tokens": 382859,
+    "cached_input_tokens": 334336,
+    "uncached_input_tokens": 48523,
+    "output_tokens": 1552,
+    "total_tokens": 384411
+  }
+}

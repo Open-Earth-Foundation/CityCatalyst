@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-04",
+  "task": "year",
+  "condition": "B",
+  "replicate": 3,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "explicitAcrossSheets": false,
+      "columnLayout": true,
+      "adjacentLayout": true,
+      "precedenceWithinTier": true,
+      "numericBounds": true,
+      "textBounds": true,
+      "ambiguousText": false,
+      "fallback": true
+    },
+    "built": true,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 1,
+      "regression_reason": "Regression test execution failed; no passing artifact.",
+      "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while improving year inference logic as described."
+    },
+    "score": 7
+  }
+}

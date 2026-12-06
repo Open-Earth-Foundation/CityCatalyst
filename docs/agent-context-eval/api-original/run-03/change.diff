@@ -1,0 +1,111 @@
+--- a/hiap-meed/app/modules/prioritizer/scoring_config.py
++++ b/hiap-meed/app/modules/prioritizer/scoring_config.py
+@@ -1,12 +1,7 @@
+-"""Configuration and validation for prioritization scoring."""
+-
+-from __future__ import annotations
+-
++import math
+ import logging
+ import os
+-from math import isclose
+ from typing import Mapping
+-
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -65,14 +60,18 @@
+         raise ValueError(f"Unknown weight keys: {sorted(unknown)}")
+ 
+     for key, value in resolved.items():
+-        if value < 0:
+-            raise ValueError(f"Weight `{key}` must be >= 0")
++        # Validate type and finiteness
++        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
++            raise ValueError(f"Weight `{key}` must be a finite int/float in [0,1], got {value!r}")
++        # Validate range
++        if value < 0 or value > 1:
++            raise ValueError(f"Weight `{key}` must be within [0, 1], got {value}")
+ 
+     total = sum(resolved.values())
+     if total <= 0:
+         raise ValueError("Weight sum must be greater than zero")
+ 
+-    if not isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-9):
++    if not math.isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-9):
+         logger.error("Invalid weight sum=%s. Expected exactly 1.0", total)
+         raise ValueError(f"Weight sum must be 1.0, got {total}")
+ 
+@@ -109,7 +108,7 @@
+                     f"{weight_name} for `{block_name}` must be within [0, 1], got {value}"
+                 )
+         total = sum(weights.values())
+-        if not isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-9):
++        if not math.isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-9):
+             raise ValueError(
+                 f"Internal `{block_name}` weights must sum to 1.0, got {total}"
+             )
+--- a/hiap-meed/tests/test_scoring_weight_validation.py
++++ b/hiap-meed/tests/test_scoring_weight_validation.py
+@@ -0,0 +1,61 @@
++import pytest
++from hiap_meed.app.modules.prioritizer.scoring_config import validate_weights
++
++
++def test_validate_weights_valid_and_invalid():
++    # Valid weights with partial override
++    valid_input = {"impact": 0.4, "alignment": 0.4, "feasibility": 0.2}
++    result = validate_weights(valid_input)
++    assert result["impact"] == 0.4
++    assert result["alignment"] == 0.4
++    assert result["feasibility"] == 0.2
++
++    # Valid weights with default (None input)
++    result = validate_weights(None)
++    assert isinstance(result, dict)
++    assert set(result.keys()) == {"impact", "alignment", "feasibility"}
++
++    # Invalid: missing key
++    with pytest.raises(ValueError, match="Missing weight keys"):
++        validate_weights({"impact": 0.5, "alignment": 0.5})
++
++    # Invalid: unknown key
++    with pytest.raises(ValueError, match="Unknown weight keys"):
++        validate_weights({"impact": 0.5, "alignment": 0.3, "feasibility": 0.2, "extra": 0.1})
++
++    # Invalid: weight not a number (string)
++    with pytest.raises(ValueError, match="Weight `impact` must be a finite int/float in \[0,1\]"):
++        validate_weights({"impact": "bad", "alignment": 0.3, "feasibility": 0.7})
++
++    # Invalid: weight is boolean True
++    with pytest.raises(ValueError, match="Weight `impact` must be a finite int/float in \[0,1\]"):
++        validate_weights({"impact": True, "alignment": 0.3, "feasibility": 0.7})
++
++    # Invalid: weight is None
++    with pytest.raises(ValueError, match="Weight `alignment` must be a finite int/float in \[0,1\]"):
++        validate_weights({"impact": 0.3, "alignment": None, "feasibility": 0.7})
++
++    # Invalid: weight is NaN
++    with pytest.raises(ValueError, match="Weight `feasibility` must be a finite int/float in \[0,1\]"):
++        validate_weights({"impact": 0.3, "alignment": 0.3, "feasibility": float('nan')})
++
++    # Invalid: weight is infinite
++    with pytest.raises(ValueError, match="Weight `feasibility` must be a finite int/float in \[0,1\]"):
++        validate_weights({"impact": 0.3, "alignment": 0.3, "feasibility": float('inf')})
++
++    # Invalid: weight below 0
++    with pytest.raises(ValueError, match="Weight `impact` must be within \[0, 1\]"):
++        validate_weights({"impact": -0.1, "alignment": 0.5, "feasibility": 0.6})
++
++    # Invalid: weight above 1
++    with pytest.raises(ValueError, match="Weight `alignment` must be within \[0, 1\]"):
++        validate_weights({"impact": 0.3, "alignment": 1.1, "feasibility": 0.6})
++
++    # Invalid: sum of weights 0
++    with pytest.raises(ValueError, match="Weight sum must be greater than zero"):
++        validate_weights({"impact": 0, "alignment": 0, "feasibility": 0})
++
++    # Invalid: sum of weights != 1
++    with pytest.raises(ValueError, match="Weight sum must be 1.0"):
++        validate_weights({"impact": 0.4, "alignment": 0.4, "feasibility": 0.3})
++

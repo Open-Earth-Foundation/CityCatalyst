@@ -1,0 +1,70 @@
+diff --git a/global-api/scripts/generate_schema.py b/global-api/scripts/generate_schema.py
+index af74e6799..498786817 100644
+--- a/global-api/scripts/generate_schema.py
++++ b/global-api/scripts/generate_schema.py
+@@ -154,27 +154,56 @@ def _raw_sql_type(raw: str) -> Any:
+ 
+ 
+ def _split_top_level(text: str, sep: str = ",") -> List[str]:
+-    """Split `text` by `sep` respecting parenthesis depth."""
++    """Split `text` by `sep` outside parentheses and quoted SQL tokens."""
+     parts: List[str] = []
+     current: List[str] = []
+     depth = 0
+-    for ch in text:
+-        if ch == "(":
+-            depth += 1
++    quote: Optional[str] = None
++    i = 0
++    while i < len(text):
++        ch = text[i]
++        if quote:
+             current.append(ch)
+-        elif ch == ")":
+-            depth -= 1
++            if ch == quote:
++                if i + 1 < len(text) and text[i + 1] == quote:
++                    current.append(text[i + 1])
++                    i += 1
++                else:
++                    quote = None
++        elif ch in ("'", '"'):
++            quote = ch
+             current.append(ch)
++        if ch == "(":
++            if quote is None:
++                depth += 1
++                current.append(ch)
++        elif ch == ")":
++            if quote is None:
++                depth -= 1
++                current.append(ch)
+         elif ch == sep and depth == 0:
+-            parts.append("".join(current))
+-            current = []
+-        else:
++            if quote is None:
++                parts.append("".join(current))
++                current = []
++            else:
++                current.append(ch)
++        elif quote is None and ch not in "()":
+             current.append(ch)
++        i += 1
+     if current:
+         parts.append("".join(current))
+     return parts
+ 
+ 
++def test_split_top_level_respects_quotes_and_parentheses() -> None:
++    assert _split_top_level('amount numeric(12,2), label text DEFAULT \'a,b(c)\', "odd,name" text') == [
++        'amount numeric(12,2)',
++        " label text DEFAULT 'a,b(c)'",
++        ' "odd,name" text',
++    ]
++    assert _split_top_level("a,'it''s, fine',b", sep=",") == ["a", "'it''s, fine'", "b"]
++
++
+ def _parse_sql_rename_tables(sql: str, metadata: MetaData) -> None:
+     """Handle ALTER TABLE old_name RENAME TO new_name statements in raw SQL."""
+     pattern = re.compile(

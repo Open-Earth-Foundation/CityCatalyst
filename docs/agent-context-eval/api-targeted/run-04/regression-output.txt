@@ -1,0 +1,55 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores invalid years and continues searching
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2020
+    Received: 2000
+
+      50 |       },
+      51 |     ];
+    > 52 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2020);
+         |                                                  ^
+      53 |   });
+      54 |
+      55 |   it("returns undefined if no valid year found", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:52:50)
+
+  ● inferInventoryYearFromSheets › ignores multi-year strings
+
+    expect(received).toBeUndefined()
+
+    Received: 2020
+
+      94 |       },
+      95 |     ];
+    > 96 |     expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
+         |                                                  ^
+      97 |   });
+      98 |
+      99 |   it("ignores fractional years", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:96:50)
+
+  ● inferInventoryYearFromSheets › ignores fractional years
+
+    expect(received).toBeUndefined()
+
+    Received: 2020
+
+      104 |       },
+      105 |     ];
+    > 106 |     expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
+          |                                                  ^
+      107 |   });
+      108 |
+      109 |   it("prefers explicit label/value pairs over generic label/value pairs", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:106:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 11 passed, 14 total
+Snapshots:   0 total
+Time:        0.65 s
+Ran all test suites within paths "[local path]/api\runs\run-04\project\app\tests\backend\infer-inventory-year.jest.ts".

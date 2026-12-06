@@ -1,0 +1,1 @@
+I wasn’t able to complete the implementation. I confirmed the initial Git HEAD was `c79b92069e47ea5a0127f62b72710441a1433b9d` and the worktree was clean, but did not locate the replay splitter or run the published-schema consistency test. No files were changed.

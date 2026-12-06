@@ -1,0 +1,23 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › falls back to previous cell if next cell has no year
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2022
+    Received: 2020
+
+      69 |       },
+      70 |     ];
+    > 71 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2022);
+         |                                                  ^
+      72 |   });
+      73 |
+      74 |   it("prefers first valid year found in sheet order", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:71:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 5 passed, 6 total
+Snapshots:   0 total
+Time:        0.627 s
+Ran all test suites within paths "[local path]/runs\run-17\project\app\tests\backend\infer-inventory-year.jest.ts".

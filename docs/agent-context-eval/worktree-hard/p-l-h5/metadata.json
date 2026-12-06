@@ -1,0 +1,54 @@
+{
+  "series": "worktree-hard",
+  "id": "p-l-h5",
+  "task": "H5",
+  "condition": "pruned",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "p-l-h5",
+    "model": "gpt-6-luna",
+    "condition": "pruned",
+    "task": "H5",
+    "kind": "implementation",
+    "points": [
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "total": 3,
+    "raw_points": [
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "audit": {},
+    "patch_files": 1,
+    "tool_calls": 13,
+    "seconds": 55.2
+  },
+  "seconds": 55.228,
+  "changed_files": [
+    "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts"
+  ],
+  "tool_events": 40,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 565778,
+    "cached_input_tokens": 517888,
+    "uncached_input_tokens": 47890,
+    "output_tokens": 2131,
+    "total_tokens": 567909
+  }
+}

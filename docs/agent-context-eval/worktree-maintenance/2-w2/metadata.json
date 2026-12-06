@@ -1,0 +1,40 @@
+{
+  "series": "worktree-maintenance",
+  "id": "2-w2",
+  "task": "W2",
+  "condition": "minimal",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "run": "2-w2",
+    "task": "W2",
+    "condition": "minimal",
+    "score": 5,
+    "checkpoints": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "judge_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "independent_probes": {},
+    "correction": ""
+  },
+  "seconds": 60.546,
+  "changed_files": null,
+  "tool_events": 20,
+  "tokens": {
+    "input_tokens": 317747,
+    "cached_input_tokens": 265600,
+    "uncached_input_tokens": 52147,
+    "output_tokens": 2330,
+    "total_tokens": 320077
+  }
+}

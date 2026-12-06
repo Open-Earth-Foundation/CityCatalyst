@@ -1,0 +1,12 @@
+{
+  "title": "Bulk import interruption",
+  "mode": "research",
+  "prompt": "A bulk-inventory ZIP request returns success, but a worker disappears just after claiming two items. A cron tick and another upload happen while the original request is winding down. Trace the real request and queue paths. Explain exactly what protects against simultaneous double import, which records can remain stuck and why, what status an operator would actually see, and one safe repair design that reduces duplicate writes if the original worker later returns. Specify the smallest deterministic PostgreSQL integration test set with concrete initial states, concurrent actions and asserts. Use repository evidence and be candid about test executions. Do not edit files.",
+  "checks": [
+    "enqueue and cron call sites, job scope and different batch budgets",
+    "real claim SQL transaction, SKIP LOCKED and same-transaction status flip",
+    "durable transition and stale-item behavior with worker death versus returned failure",
+    "status/rollup route and timing or resulting visible stuck state",
+    "fenced or persisted-idempotent recovery and two deterministic race assertions tied to existing test harness"
+  ]
+}

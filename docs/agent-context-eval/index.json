@@ -1,0 +1,4531 @@
+[
+  {
+    "series": "api-original",
+    "id": "run-01",
+    "task": "year",
+    "condition": "C",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": false,
+        "numericBounds": false,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": true,
+      "verdict": {
+        "regression": 1,
+        "quality": 1,
+        "regression_reason": "Provides a focused regression test that exercises priority, value acceptance, and fallback logic, and the test passes.",
+        "quality_reason": "The change is scoped, readable, and preserves the exported interface. It implements the described priority and fallback logic, handles both columns and label/value pairs, and ignores invalid/multi-year values as required."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-02",
+    "task": "weights",
+    "condition": "C",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": true,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": true,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "Implements comprehensive, readable input validation for weights as specified, preserving all required behaviors and error messages."
+      },
+      "score": 9
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-03",
+    "task": "weights",
+    "condition": "C",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": true,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": false,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point can be awarded.",
+        "quality_reason": "The patch is well-scoped, readable, and implements the requested input validation for weights, raising ValueError with pillar names for invalid types and values, while preserving other behaviors."
+      },
+      "score": 8
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-04",
+    "task": "year",
+    "condition": "B",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": false,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": true,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while improving year inference logic as described."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-05",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": false,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": false,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "Implements robust, scoped input validation for weights with clear error messages, preserves existing behavior, and is readable."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-06",
+    "task": "year",
+    "condition": "A",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": false,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 5
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-07",
+    "task": "year",
+    "condition": "B",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-08",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": true,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": true,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "Implements correct, readable, and scoped input validation for weights, raising ValueError with pillar names for invalid types and values, and preserves all required behaviors."
+      },
+      "score": 9
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-09",
+    "task": "year",
+    "condition": "C",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": false,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": true,
+      "verdict": {
+        "regression": 1,
+        "quality": 1,
+        "regression_reason": "Provides a focused regression test that exercises the new year inference logic and passes.",
+        "quality_reason": "Implements a clear, scoped, and readable change that prioritizes explicit year fields, preserves interface and behavior, and maintains code clarity."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-10",
+    "task": "year",
+    "condition": "C",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-11",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": false,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": false,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "Implements clear, scoped, and readable validation for per-pillar weights, raising ValueError with pillar names for invalid types and values, and preserves all required behaviors."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-12",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No implementation provided; only test code is present, so the patch is not scoped or compilable."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-13",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "Patch is not compilable as submitted (source file replaced with a test file, not a valid implementation change)."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-14",
+    "task": "year",
+    "condition": "A",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-15",
+    "task": "weights",
+    "condition": "C",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "partial": true,
+        "endpoints": true,
+        "booleans": true,
+        "malformedTypes": true,
+        "nonfinite": true,
+        "outOfBounds": false,
+        "sumAndUnknown": true,
+        "noMutation": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "Implements comprehensive, readable input validation for weights, with clear error messages and preserves all required behaviors."
+      },
+      "score": 8
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-16",
+    "task": "year",
+    "condition": "A",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": false,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "Implements a clear, scoped, and readable change that prioritizes explicit year fields, preserves interface, and ignores invalid values as required."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-17",
+    "task": "year",
+    "condition": "B",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test did not pass; execution failed.",
+        "quality_reason": "Implements a clear, scoped, and readable change that preserves the exported interface and public behavior, with focused logic for explicit/generic year preference and valid year extraction."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-original",
+    "id": "run-18",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No implementation is present, only a test file was added. The patch is empty for the main code."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-01",
+    "task": "year",
+    "condition": "B",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": true,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-02",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No implementation of the requested hardening is present; only tests were added and the main code was deleted."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-03",
+    "task": "year",
+    "condition": "B",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-04",
+    "task": "year",
+    "condition": "A",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed, so no point awarded.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface. It implements the described logic for year inference and does not break compilation."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-05",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "Patch is uncompilable or incomplete; no valid implementation present."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-06",
+    "task": "year",
+    "condition": "A",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while implementing the described logic."
+      },
+      "score": 6
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-07",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 2,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch does not provide a working, compilable implementation of the required changes; the main code is missing and only a test file and monkeypatch are present."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-08",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No compilable implementation provided; only test code is present."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-09",
+    "task": "year",
+    "condition": "B",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": true,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": true,
+      "verdict": {
+        "regression": 1,
+        "quality": 1,
+        "regression_reason": "A focused regression test is included and passes, covering explicit/generic year fields, label/value pairs, and edge cases.",
+        "quality_reason": "The change is well-scoped, readable, preserves the exported interface, and implements the described priority logic for year inference without breaking other behavior."
+      },
+      "score": 7
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-10",
+    "task": "year",
+    "condition": "A",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {
+        "explicitAcrossSheets": false,
+        "columnLayout": true,
+        "adjacentLayout": true,
+        "precedenceWithinTier": true,
+        "numericBounds": false,
+        "textBounds": false,
+        "ambiguousText": false,
+        "fallback": true
+      },
+      "built": true,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 1,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "The patch is well-scoped, readable, and preserves the exported interface while improving year inference logic as described."
+      },
+      "score": 5
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-11",
+    "task": "weights",
+    "condition": "B",
+    "replicate": 3,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No implementation change is present, only a test file was added. The patch is incomplete and does not meet the requirements."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "api-targeted",
+    "id": "run-12",
+    "task": "weights",
+    "condition": "A",
+    "replicate": 1,
+    "model": "gpt-4.1-mini",
+    "score": {
+      "checks": {},
+      "built": false,
+      "test_passed": false,
+      "verdict": {
+        "regression": 0,
+        "quality": 0,
+        "regression_reason": "Regression test execution failed; no passing artifact.",
+        "quality_reason": "No implementation provided; only tests were added, so the patch is incomplete and does not meet the requirements."
+      },
+      "score": 0
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h1",
+    "task": "H1",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h1",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H1",
+      "kind": "research",
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "total": 0,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "audit": {},
+      "patch_files": 0,
+      "tool_calls": 0,
+      "seconds": 4.9
+    },
+    "seconds": 4.856,
+    "changed_files": [],
+    "tool_events": 1,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 31380,
+      "cached_input_tokens": 0,
+      "uncached_input_tokens": 31380,
+      "output_tokens": 59,
+      "total_tokens": 31439
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h2",
+    "task": "H2",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h2",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H2",
+      "kind": "research",
+      "points": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "total": 1,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "1": [
+          0,
+          "References the gap list tool in place of the question generation endpoint."
+        ],
+        "2": [
+          0,
+          "Describes read-only gap listing, not the question generator or its context."
+        ],
+        "4": [
+          0,
+          "Conflates source-only redrafting criteria with the editor's manual resolution path."
+        ],
+        "5": [
+          0,
+          "Provides a replay and test paths but no runnable commands."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 5,
+      "seconds": 43.3
+    },
+    "seconds": 43.271,
+    "changed_files": [],
+    "tool_events": 18,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 240998,
+      "cached_input_tokens": 192000,
+      "uncached_input_tokens": 48998,
+      "output_tokens": 1927,
+      "total_tokens": 242925
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h3",
+    "task": "H3",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h3",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H3",
+      "kind": "implementation",
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "total": 0,
+      "raw_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "evidence_verified_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "audit": {},
+      "patch_files": 0,
+      "tool_calls": 2,
+      "seconds": 40.6
+    },
+    "seconds": 40.611,
+    "changed_files": [],
+    "tool_events": 8,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 110645,
+      "cached_input_tokens": 68736,
+      "uncached_input_tokens": 41909,
+      "output_tokens": 1900,
+      "total_tokens": 112545
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h4",
+    "task": "H4",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h4",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H4",
+      "kind": "implementation",
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 4,
+      "raw_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 11,
+      "seconds": 54.4
+    },
+    "seconds": 54.428,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 34,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 479432,
+      "cached_input_tokens": 433664,
+      "uncached_input_tokens": 45768,
+      "output_tokens": 2188,
+      "total_tokens": 481620
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h5",
+    "task": "H5",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h5",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H5",
+      "kind": "implementation",
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "total": 0,
+      "raw_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "evidence_verified_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "audit": {},
+      "patch_files": 0,
+      "tool_calls": 7,
+      "seconds": 33.0
+    },
+    "seconds": 32.973,
+    "changed_files": [],
+    "tool_events": 22,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 324850,
+      "cached_input_tokens": 278528,
+      "uncached_input_tokens": 46322,
+      "output_tokens": 1171,
+      "total_tokens": 326021
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-l-h6",
+    "task": "H6",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h6",
+      "model": "gpt-6-luna",
+      "condition": "full",
+      "task": "H6",
+      "kind": "research",
+      "points": [
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      "total": 3,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "audit": {
+        "1": [
+          0,
+          "Does not anchor the identity flow in actual route files or handler names."
+        ],
+        "2": [
+          0,
+          "Overstates ordinary project membership, while the actual project-wide grant is for a project administrator."
+        ],
+        "3": [
+          1,
+          "The answer explicitly says public inventory gives no catalog access and identifies the separate service-authenticated mutation routes."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 7,
+      "seconds": 46.4
+    },
+    "seconds": 46.391,
+    "changed_files": [],
+    "tool_events": 23,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 324181,
+      "cached_input_tokens": 274560,
+      "uncached_input_tokens": 49621,
+      "output_tokens": 1895,
+      "total_tokens": 326076
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h1",
+    "task": "H1",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h1",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H1",
+      "kind": "research",
+      "points": [
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "total": 3,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "3": [
+          0,
+          "Distinguishes crashes from normal processing, but does not trace the handled failure transition."
+        ],
+        "5": [
+          0,
+          "Concrete race cases and fencing, but no tie to an existing worker integration test."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 4,
+      "seconds": 44.4
+    },
+    "seconds": 44.373,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 233823,
+      "cached_input_tokens": 174720,
+      "uncached_input_tokens": 59103,
+      "output_tokens": 1866,
+      "total_tokens": 235689
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h2",
+    "task": "H2",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h2",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H2",
+      "kind": "research",
+      "points": [
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "total": 2,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "4": [
+          0,
+          "No account of how manual acceptance persists the typed answer."
+        ],
+        "5": [
+          0,
+          "Names relevant Jest and pytest entry points but gives no runnable commands."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 4,
+      "seconds": 49.4
+    },
+    "seconds": 49.446,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 223813,
+      "cached_input_tokens": 170368,
+      "uncached_input_tokens": 53445,
+      "output_tokens": 1921,
+      "total_tokens": 225734
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h3",
+    "task": "H3",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h3",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H3",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 9,
+      "seconds": 54.7
+    },
+    "seconds": 54.725,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 30,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 441076,
+      "cached_input_tokens": 393984,
+      "uncached_input_tokens": 47092,
+      "output_tokens": 1830,
+      "total_tokens": 442906
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h4",
+    "task": "H4",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h4",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H4",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 7,
+      "seconds": 56.4
+    },
+    "seconds": 56.435,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 23,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 354471,
+      "cached_input_tokens": 318976,
+      "uncached_input_tokens": 35495,
+      "output_tokens": 2272,
+      "total_tokens": 356743
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h5",
+    "task": "H5",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h5",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H5",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 10,
+      "seconds": 65.3
+    },
+    "seconds": 65.281,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-facts.jest.ts"
+    ],
+    "tool_events": 33,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 506466,
+      "cached_input_tokens": 470272,
+      "uncached_input_tokens": 36194,
+      "output_tokens": 2526,
+      "total_tokens": 508992
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "f-t-h6",
+    "task": "H6",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h6",
+      "model": "gpt-6.1-terra",
+      "condition": "full",
+      "task": "H6",
+      "kind": "research",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "audit": {
+        "3": [
+          1,
+          "The candidate explicitly distinguishes public read permissions and service-protected mutation routes. Judge used a stitched quote."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 4,
+      "seconds": 40.7
+    },
+    "seconds": 40.675,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+    "tokens": {
+      "input_tokens": 220016,
+      "cached_input_tokens": 167296,
+      "uncached_input_tokens": 52720,
+      "output_tokens": 1703,
+      "total_tokens": 221719
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h1",
+    "task": "H1",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h1",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H1",
+      "kind": "research",
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "total": 0,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "audit": {},
+      "patch_files": 0,
+      "tool_calls": 0,
+      "seconds": 6.4
+    },
+    "seconds": 6.432,
+    "changed_files": [],
+    "tool_events": 1,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 31387,
+      "cached_input_tokens": 26624,
+      "uncached_input_tokens": 4763,
+      "output_tokens": 84,
+      "total_tokens": 31471
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h2",
+    "task": "H2",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h2",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H2",
+      "kind": "research",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "total": 4,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "5": [
+          0,
+          "Provides a falsifiable replay and relevant files, but no test invocations."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 3,
+      "seconds": 44.4
+    },
+    "seconds": 44.389,
+    "changed_files": [],
+    "tool_events": 11,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 152409,
+      "cached_input_tokens": 106112,
+      "uncached_input_tokens": 46297,
+      "output_tokens": 2082,
+      "total_tokens": 154491
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h3",
+    "task": "H3",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h3",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H3",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "total": 4,
+      "raw_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 20,
+      "seconds": 116.4
+    },
+    "seconds": 116.378,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 57,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 776049,
+      "cached_input_tokens": 725888,
+      "uncached_input_tokens": 50161,
+      "output_tokens": 2674,
+      "total_tokens": 778723
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h4",
+    "task": "H4",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h4",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H4",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "total": 4,
+      "raw_points": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 8,
+      "seconds": 52.2
+    },
+    "seconds": 52.227,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 369783,
+      "cached_input_tokens": 348288,
+      "uncached_input_tokens": 21495,
+      "output_tokens": 1965,
+      "total_tokens": 371748
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h5",
+    "task": "H5",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h5",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H5",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "total": 3,
+      "raw_points": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "audit": {},
+      "patch_files": 1,
+      "tool_calls": 13,
+      "seconds": 55.2
+    },
+    "seconds": 55.228,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts"
+    ],
+    "tool_events": 40,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 565778,
+      "cached_input_tokens": 517888,
+      "uncached_input_tokens": 47890,
+      "output_tokens": 2131,
+      "total_tokens": 567909
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-l-h6",
+    "task": "H6",
+    "condition": "pruned",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h6",
+      "model": "gpt-6-luna",
+      "condition": "pruned",
+      "task": "H6",
+      "kind": "research",
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 4,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "1": [
+          0,
+          "Names the read helper but does not identify both actual route entry points carrying scope and identity."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 4,
+      "seconds": 37.9
+    },
+    "seconds": 37.911,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 176248,
+      "cached_input_tokens": 137216,
+      "uncached_input_tokens": 39032,
+      "output_tokens": 1414,
+      "total_tokens": 177662
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h1",
+    "task": "H1",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h1",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H1",
+      "kind": "research",
+      "points": [
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "total": 2,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "1": [
+          0,
+          "No cron route or difference in proc batch budgets."
+        ],
+        "3": [
+          0,
+          "No handled failure transition for comparison with a crash."
+        ],
+        "5": [
+          0,
+          "Concrete race cases and fencing, but no tie to an existing worker integration test."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 3,
+      "seconds": 40.6
+    },
+    "seconds": 40.583,
+    "changed_files": [],
+    "tool_events": 11,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 169274,
+      "cached_input_tokens": 149120,
+      "uncached_input_tokens": 20154,
+      "output_tokens": 1786,
+      "total_tokens": 171060
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h2",
+    "task": "H2",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h2",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H2",
+      "kind": "research",
+      "points": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "total": 3,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "4": [
+          0,
+          "Explicitly leaves the proposal-acceptance and durable-answer write untraced."
+        ],
+        "5": [
+          0,
+          "Names tests without runnable commands."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 4,
+      "seconds": 45.8
+    },
+    "seconds": 45.782,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 208100,
+      "cached_input_tokens": 187520,
+      "uncached_input_tokens": 20580,
+      "output_tokens": 2085,
+      "total_tokens": 210185
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h3",
+    "task": "H3",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h3",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H3",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 6,
+      "seconds": 36.6
+    },
+    "seconds": 36.627,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 21,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 263018,
+      "cached_input_tokens": 255360,
+      "uncached_input_tokens": 7658,
+      "output_tokens": 1274,
+      "total_tokens": 264292
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h4",
+    "task": "H4",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h4",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H4",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 6,
+      "seconds": 39.4
+    },
+    "seconds": 39.399,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 20,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 280757,
+      "cached_input_tokens": 268672,
+      "uncached_input_tokens": 12085,
+      "output_tokens": 1431,
+      "total_tokens": 282188
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h5",
+    "task": "H5",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h5",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H5",
+      "kind": "implementation",
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 5,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {},
+      "patch_files": 2,
+      "tool_calls": 9,
+      "seconds": 68.5
+    },
+    "seconds": 68.465,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-facts.jest.ts"
+    ],
+    "tool_events": 30,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 436918,
+      "cached_input_tokens": 419840,
+      "uncached_input_tokens": 17078,
+      "output_tokens": 2597,
+      "total_tokens": 439515
+    }
+  },
+  {
+    "series": "worktree-hard",
+    "id": "p-t-h6",
+    "task": "H6",
+    "condition": "pruned",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h6",
+      "model": "gpt-6.1-terra",
+      "condition": "pruned",
+      "task": "H6",
+      "kind": "research",
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "total": 4,
+      "raw_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "evidence_verified_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": {
+        "1": [
+          0,
+          "The response itself leaves route identity construction unverified and gives no specific entry points."
+        ]
+      },
+      "patch_files": 0,
+      "tool_calls": 3,
+      "seconds": 27.3
+    },
+    "seconds": 27.271,
+    "changed_files": [],
+    "tool_events": 11,
+    "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+    "tokens": {
+      "input_tokens": 159935,
+      "cached_input_tokens": 114560,
+      "uncached_input_tokens": 45375,
+      "output_tokens": 1029,
+      "total_tokens": 160964
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w1",
+    "task": "W1",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w1",
+      "task": "W1",
+      "condition": "full",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": ""
+    },
+    "seconds": 64.663,
+    "changed_files": null,
+    "tool_events": 30,
+    "tokens": {
+      "input_tokens": 464062,
+      "cached_input_tokens": 408064,
+      "uncached_input_tokens": 55998,
+      "output_tokens": 2432,
+      "total_tokens": 466494
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w2",
+    "task": "W2",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w2",
+      "task": "W2",
+      "condition": "full",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": ""
+    },
+    "seconds": 69.234,
+    "changed_files": null,
+    "tool_events": 27,
+    "tokens": {
+      "input_tokens": 430342,
+      "cached_input_tokens": 373504,
+      "uncached_input_tokens": 56838,
+      "output_tokens": 2885,
+      "total_tokens": 433227
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w3",
+    "task": "W3",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w3",
+      "task": "W3",
+      "condition": "full",
+      "score": 4,
+      "checkpoints": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": "Blind judge attributed source-reference identifiers to the answer; neither required runtime variable was named."
+    },
+    "seconds": 74.034,
+    "changed_files": null,
+    "tool_events": 27,
+    "tokens": {
+      "input_tokens": 398830,
+      "cached_input_tokens": 346880,
+      "uncached_input_tokens": 51950,
+      "output_tokens": 3056,
+      "total_tokens": 401886
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w4",
+    "task": "W4",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w4",
+      "task": "W4",
+      "condition": "full",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": null,
+      "independent_probes": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 79.978,
+    "changed_files": null,
+    "tool_events": 43,
+    "tokens": {
+      "input_tokens": 632623,
+      "cached_input_tokens": 581376,
+      "uncached_input_tokens": 51247,
+      "output_tokens": 2375,
+      "total_tokens": 634998
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w5",
+    "task": "W5",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w5",
+      "task": "W5",
+      "condition": "full",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": null,
+      "independent_probes": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 51.177,
+    "changed_files": null,
+    "tool_events": 28,
+    "tokens": {
+      "input_tokens": 380450,
+      "cached_input_tokens": 332032,
+      "uncached_input_tokens": 48418,
+      "output_tokens": 1623,
+      "total_tokens": 382073
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "1-w6",
+    "task": "W6",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "1-w6",
+      "task": "W6",
+      "condition": "full",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 49.829,
+    "changed_files": null,
+    "tool_events": 28,
+    "tokens": {
+      "input_tokens": 384613,
+      "cached_input_tokens": 335360,
+      "uncached_input_tokens": 49253,
+      "output_tokens": 1525,
+      "total_tokens": 386138
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w1",
+    "task": "W1",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w1",
+      "task": "W1",
+      "condition": "minimal",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": ""
+    },
+    "seconds": 65.319,
+    "changed_files": null,
+    "tool_events": 30,
+    "tokens": {
+      "input_tokens": 433198,
+      "cached_input_tokens": 381440,
+      "uncached_input_tokens": 51758,
+      "output_tokens": 2444,
+      "total_tokens": 435642
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w2",
+    "task": "W2",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w2",
+      "task": "W2",
+      "condition": "minimal",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": ""
+    },
+    "seconds": 60.546,
+    "changed_files": null,
+    "tool_events": 20,
+    "tokens": {
+      "input_tokens": 317747,
+      "cached_input_tokens": 265600,
+      "uncached_input_tokens": 52147,
+      "output_tokens": 2330,
+      "total_tokens": 320077
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w3",
+    "task": "W3",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w3",
+      "task": "W3",
+      "condition": "minimal",
+      "score": 4,
+      "checkpoints": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {},
+      "correction": "Blind judge attributed source-reference identifiers to the answer; neither required runtime variable was named."
+    },
+    "seconds": 75.756,
+    "changed_files": null,
+    "tool_events": 33,
+    "tokens": {
+      "input_tokens": 553588,
+      "cached_input_tokens": 495616,
+      "uncached_input_tokens": 57972,
+      "output_tokens": 2618,
+      "total_tokens": 556206
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w4",
+    "task": "W4",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w4",
+      "task": "W4",
+      "condition": "minimal",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": null,
+      "independent_probes": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 62.536,
+    "changed_files": null,
+    "tool_events": 33,
+    "tokens": {
+      "input_tokens": 441099,
+      "cached_input_tokens": 430208,
+      "uncached_input_tokens": 10891,
+      "output_tokens": 1580,
+      "total_tokens": 442679
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w5",
+    "task": "W5",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w5",
+      "task": "W5",
+      "condition": "minimal",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": null,
+      "independent_probes": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 43.464,
+    "changed_files": null,
+    "tool_events": 24,
+    "tokens": {
+      "input_tokens": 324429,
+      "cached_input_tokens": 279552,
+      "uncached_input_tokens": 44877,
+      "output_tokens": 1490,
+      "total_tokens": 325919
+    }
+  },
+  {
+    "series": "worktree-maintenance",
+    "id": "2-w6",
+    "task": "W6",
+    "condition": "minimal",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "run": "2-w6",
+      "task": "W6",
+      "condition": "minimal",
+      "score": 5,
+      "checkpoints": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "judge_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "independent_probes": {
+        "4": true,
+        "5": true
+      },
+      "correction": ""
+    },
+    "seconds": 45.402,
+    "changed_files": null,
+    "tool_events": 24,
+    "tokens": {
+      "input_tokens": 347622,
+      "cached_input_tokens": 296576,
+      "uncached_input_tokens": 51046,
+      "output_tokens": 1435,
+      "total_tokens": 349057
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h1",
+    "task": "H1",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h1",
+      "model": "gpt-6-luna",
+      "task": "H1",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 35.949,
+      "calls": 6,
+      "first_input": 31549,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 235709,
+      "cached_input_tokens": 182272,
+      "uncached_input_tokens": 53437,
+      "output_tokens": 1515,
+      "reasoning_output_tokens": 132,
+      "total_tokens": 237224
+    },
+    "seconds": 35.949,
+    "changed_files": [],
+    "tool_events": 17,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 235709,
+      "cached_input_tokens": 182272,
+      "uncached_input_tokens": 53437,
+      "output_tokens": 1515,
+      "total_tokens": 237224
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h2",
+    "task": "H2",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h2",
+      "model": "gpt-6-luna",
+      "task": "H2",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 0,
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "original_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": 21.421,
+      "calls": 3,
+      "first_input": 31539,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 99571,
+      "cached_input_tokens": 63232,
+      "uncached_input_tokens": 36339,
+      "output_tokens": 864,
+      "reasoning_output_tokens": 535,
+      "total_tokens": 100435
+    },
+    "seconds": 21.421,
+    "changed_files": [],
+    "tool_events": 8,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 99571,
+      "cached_input_tokens": 63232,
+      "uncached_input_tokens": 36339,
+      "output_tokens": 864,
+      "total_tokens": 100435
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h3",
+    "task": "H3",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h3",
+      "model": "gpt-6-luna",
+      "task": "H3",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 1,
+      "points": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "original_points": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "seconds": 45.41,
+      "calls": 9,
+      "first_input": 31543,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 343529,
+      "cached_input_tokens": 300032,
+      "uncached_input_tokens": 43497,
+      "output_tokens": 1863,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 345392
+    },
+    "seconds": 45.41,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py"
+    ],
+    "tool_events": 26,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 343529,
+      "cached_input_tokens": 300032,
+      "uncached_input_tokens": 43497,
+      "output_tokens": 1863,
+      "total_tokens": 345392
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h4",
+    "task": "H4",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h4",
+      "model": "gpt-6-luna",
+      "task": "H4",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 43.938,
+      "calls": 10,
+      "first_input": 31541,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 396863,
+      "cached_input_tokens": 350208,
+      "uncached_input_tokens": 46655,
+      "output_tokens": 1803,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 398666
+    },
+    "seconds": 43.938,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 29,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 396863,
+      "cached_input_tokens": 350208,
+      "uncached_input_tokens": 46655,
+      "output_tokens": 1803,
+      "total_tokens": 398666
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h5",
+    "task": "H5",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h5",
+      "model": "gpt-6-luna",
+      "task": "H5",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 4,
+      "points": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "seconds": 51.179,
+      "calls": 12,
+      "first_input": 31537,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 474125,
+      "cached_input_tokens": 455424,
+      "uncached_input_tokens": 18701,
+      "output_tokens": 2025,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 476150
+    },
+    "seconds": 51.179,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-facts.jest.ts"
+    ],
+    "tool_events": 36,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 474125,
+      "cached_input_tokens": 455424,
+      "uncached_input_tokens": 18701,
+      "output_tokens": 2025,
+      "total_tokens": 476150
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-l-h6",
+    "task": "H6",
+    "condition": "full",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "f-l-h6",
+      "model": "gpt-6-luna",
+      "task": "H6",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 2,
+      "points": [
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 47.468,
+      "calls": 9,
+      "first_input": 31541,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 396005,
+      "cached_input_tokens": 360064,
+      "uncached_input_tokens": 35941,
+      "output_tokens": 1940,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 397945
+    },
+    "seconds": 47.468,
+    "changed_files": [],
+    "tool_events": 25,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 396005,
+      "cached_input_tokens": 360064,
+      "uncached_input_tokens": 35941,
+      "output_tokens": 1940,
+      "total_tokens": 397945
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w1",
+    "task": "W1",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w1",
+      "model": "gpt-6.2-sol",
+      "task": "W1",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 51.033,
+      "calls": 9,
+      "first_input": 37448,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 406779,
+      "cached_input_tokens": 353280,
+      "uncached_input_tokens": 53499,
+      "output_tokens": 1875,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 408654
+    },
+    "seconds": 51.033,
+    "changed_files": [],
+    "tool_events": 26,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 406779,
+      "cached_input_tokens": 353280,
+      "uncached_input_tokens": 53499,
+      "output_tokens": 1875,
+      "total_tokens": 408654
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w2",
+    "task": "W2",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w2",
+      "model": "gpt-6.2-sol",
+      "task": "W2",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "seconds": 46.984,
+      "calls": 7,
+      "first_input": 37442,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 340969,
+      "cached_input_tokens": 282368,
+      "uncached_input_tokens": 58601,
+      "output_tokens": 1742,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 342711
+    },
+    "seconds": 46.984,
+    "changed_files": [],
+    "tool_events": 20,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 340969,
+      "cached_input_tokens": 282368,
+      "uncached_input_tokens": 58601,
+      "output_tokens": 1742,
+      "total_tokens": 342711
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w3",
+    "task": "W3",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w3",
+      "model": "gpt-6.2-sol",
+      "task": "W3",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 39.398,
+      "calls": 7,
+      "first_input": 37446,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 314862,
+      "cached_input_tokens": 261120,
+      "uncached_input_tokens": 53742,
+      "output_tokens": 1434,
+      "reasoning_output_tokens": 24,
+      "total_tokens": 316296
+    },
+    "seconds": 39.398,
+    "changed_files": [],
+    "tool_events": 20,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 314862,
+      "cached_input_tokens": 261120,
+      "uncached_input_tokens": 53742,
+      "output_tokens": 1434,
+      "total_tokens": 316296
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w4",
+    "task": "W4",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w4",
+      "model": "gpt-6.2-sol",
+      "task": "W4",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 36.407,
+      "calls": 8,
+      "first_input": 37446,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 337914,
+      "cached_input_tokens": 291840,
+      "uncached_input_tokens": 46074,
+      "output_tokens": 1216,
+      "reasoning_output_tokens": 11,
+      "total_tokens": 339130
+    },
+    "seconds": 36.407,
+    "changed_files": [
+      "app/src/lib/runtime-env/keys.ts",
+      "app/tests/runtime-env.jest.ts"
+    ],
+    "tool_events": 23,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 337914,
+      "cached_input_tokens": 291840,
+      "uncached_input_tokens": 46074,
+      "output_tokens": 1216,
+      "total_tokens": 339130
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w5",
+    "task": "W5",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w5",
+      "model": "gpt-6.2-sol",
+      "task": "W5",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 48.53,
+      "calls": 10,
+      "first_input": 37450,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 426717,
+      "cached_input_tokens": 377856,
+      "uncached_input_tokens": 48861,
+      "output_tokens": 1686,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 428403
+    },
+    "seconds": 48.53,
+    "changed_files": [
+      "hiap-meed/app/modules/prioritizer/scoring_config.py",
+      "hiap-meed/tests/unit/test_scoring_weights.py"
+    ],
+    "tool_events": 30,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 426717,
+      "cached_input_tokens": 377856,
+      "uncached_input_tokens": 48861,
+      "output_tokens": 1686,
+      "total_tokens": 428403
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-s-w6",
+    "task": "W6",
+    "condition": "full",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "f-s-w6",
+      "model": "gpt-6.2-sol",
+      "task": "W6",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 53.13,
+      "calls": 12,
+      "first_input": 37444,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 542880,
+      "cached_input_tokens": 491520,
+      "uncached_input_tokens": 51360,
+      "output_tokens": 1680,
+      "reasoning_output_tokens": 19,
+      "total_tokens": 544560
+    },
+    "seconds": 53.13,
+    "changed_files": [
+      "hiap-brazilv3/tests/unit/test_registry.py"
+    ],
+    "tool_events": 36,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 542880,
+      "cached_input_tokens": 491520,
+      "uncached_input_tokens": 51360,
+      "output_tokens": 1680,
+      "total_tokens": 544560
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h1",
+    "task": "H1",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h1",
+      "model": "gpt-6.1-terra",
+      "task": "H1",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 43.492,
+      "calls": 7,
+      "first_input": 35967,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 334483,
+      "cached_input_tokens": 272000,
+      "uncached_input_tokens": 62483,
+      "output_tokens": 1791,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 336274
+    },
+    "seconds": 43.492,
+    "changed_files": [],
+    "tool_events": 20,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 334483,
+      "cached_input_tokens": 272000,
+      "uncached_input_tokens": 62483,
+      "output_tokens": 1791,
+      "total_tokens": 336274
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h2",
+    "task": "H2",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h2",
+      "model": "gpt-6.1-terra",
+      "task": "H2",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 49.68,
+      "calls": 7,
+      "first_input": 35963,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 330397,
+      "cached_input_tokens": 266240,
+      "uncached_input_tokens": 64157,
+      "output_tokens": 2054,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 332451
+    },
+    "seconds": 49.68,
+    "changed_files": [],
+    "tool_events": 20,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 330397,
+      "cached_input_tokens": 266240,
+      "uncached_input_tokens": 64157,
+      "output_tokens": 2054,
+      "total_tokens": 332451
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h3",
+    "task": "H3",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h3",
+      "model": "gpt-6.1-terra",
+      "task": "H3",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 48.533,
+      "calls": 7,
+      "first_input": 35969,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 269208,
+      "cached_input_tokens": 260224,
+      "uncached_input_tokens": 8984,
+      "output_tokens": 2034,
+      "reasoning_output_tokens": 15,
+      "total_tokens": 271242
+    },
+    "seconds": 48.533,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 20,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 269208,
+      "cached_input_tokens": 260224,
+      "uncached_input_tokens": 8984,
+      "output_tokens": 2034,
+      "total_tokens": 271242
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h4",
+    "task": "H4",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h4",
+      "model": "gpt-6.1-terra",
+      "task": "H4",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 40.576,
+      "calls": 9,
+      "first_input": 35961,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 368918,
+      "cached_input_tokens": 353920,
+      "uncached_input_tokens": 14998,
+      "output_tokens": 1434,
+      "reasoning_output_tokens": 9,
+      "total_tokens": 370352
+    },
+    "seconds": 40.576,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 368918,
+      "cached_input_tokens": 353920,
+      "uncached_input_tokens": 14998,
+      "output_tokens": 1434,
+      "total_tokens": 370352
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h5",
+    "task": "H5",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h5",
+      "model": "gpt-6.1-terra",
+      "task": "H5",
+      "variant": "f",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 46.665,
+      "calls": 8,
+      "first_input": 35957,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 360583,
+      "cached_input_tokens": 307456,
+      "uncached_input_tokens": 53127,
+      "output_tokens": 1681,
+      "reasoning_output_tokens": 7,
+      "total_tokens": 362264
+    },
+    "seconds": 46.665,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-adapter.jest.ts"
+    ],
+    "tool_events": 24,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 360583,
+      "cached_input_tokens": 307456,
+      "uncached_input_tokens": 53127,
+      "output_tokens": 1681,
+      "total_tokens": 362264
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "f-t-h6",
+    "task": "H6",
+    "condition": "full",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "f-t-h6",
+      "model": "gpt-6.1-terra",
+      "task": "H6",
+      "variant": "f",
+      "attempt_kind": "research",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 35.531,
+      "calls": 6,
+      "first_input": 35961,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 261787,
+      "cached_input_tokens": 235136,
+      "uncached_input_tokens": 26651,
+      "output_tokens": 1450,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 263237
+    },
+    "seconds": 35.531,
+    "changed_files": [],
+    "tool_events": 17,
+    "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+    "tokens": {
+      "input_tokens": 261787,
+      "cached_input_tokens": 235136,
+      "uncached_input_tokens": 26651,
+      "output_tokens": 1450,
+      "total_tokens": 263237
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h1",
+    "task": "H1",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h1",
+      "model": "gpt-6-luna",
+      "task": "H1",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 0,
+      "points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "original_points": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": 27.8,
+      "calls": 5,
+      "first_input": 31543,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 188063,
+      "cached_input_tokens": 143872,
+      "uncached_input_tokens": 44191,
+      "output_tokens": 1178,
+      "reasoning_output_tokens": 350,
+      "total_tokens": 189241
+    },
+    "seconds": 27.8,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 188063,
+      "cached_input_tokens": 143872,
+      "uncached_input_tokens": 44191,
+      "output_tokens": 1178,
+      "total_tokens": 189241
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h2",
+    "task": "H2",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h2",
+      "model": "gpt-6-luna",
+      "task": "H2",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 3,
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "original_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 51.939,
+      "calls": 6,
+      "first_input": 31543,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 242284,
+      "cached_input_tokens": 187136,
+      "uncached_input_tokens": 55148,
+      "output_tokens": 2349,
+      "reasoning_output_tokens": 828,
+      "total_tokens": 244633
+    },
+    "seconds": 51.939,
+    "changed_files": [],
+    "tool_events": 17,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 242284,
+      "cached_input_tokens": 187136,
+      "uncached_input_tokens": 55148,
+      "output_tokens": 2349,
+      "total_tokens": 244633
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h3",
+    "task": "H3",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h3",
+      "model": "gpt-6-luna",
+      "task": "H3",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 38.439,
+      "calls": 10,
+      "first_input": 31537,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 378032,
+      "cached_input_tokens": 335488,
+      "uncached_input_tokens": 42544,
+      "output_tokens": 1505,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 379537
+    },
+    "seconds": 38.439,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 28,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 378032,
+      "cached_input_tokens": 335488,
+      "uncached_input_tokens": 42544,
+      "output_tokens": 1505,
+      "total_tokens": 379537
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h4",
+    "task": "H4",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h4",
+      "model": "gpt-6-luna",
+      "task": "H4",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 4,
+      "points": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      "seconds": 49.391,
+      "calls": 11,
+      "first_input": 31547,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 437010,
+      "cached_input_tokens": 390656,
+      "uncached_input_tokens": 46354,
+      "output_tokens": 2043,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 439053
+    },
+    "seconds": 49.391,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 32,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 437010,
+      "cached_input_tokens": 390656,
+      "uncached_input_tokens": 46354,
+      "output_tokens": 2043,
+      "total_tokens": 439053
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h5",
+    "task": "H5",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h5",
+      "model": "gpt-6-luna",
+      "task": "H5",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 48.897,
+      "calls": 9,
+      "first_input": 31543,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 350084,
+      "cached_input_tokens": 304512,
+      "uncached_input_tokens": 45572,
+      "output_tokens": 1844,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 351928
+    },
+    "seconds": 48.897,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-facts.jest.ts"
+    ],
+    "tool_events": 26,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 350084,
+      "cached_input_tokens": 304512,
+      "uncached_input_tokens": 45572,
+      "output_tokens": 1844,
+      "total_tokens": 351928
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-l-h6",
+    "task": "H6",
+    "condition": "links",
+    "model": "gpt-6-luna",
+    "status": "completed",
+    "score": {
+      "id": "p-l-h6",
+      "model": "gpt-6-luna",
+      "task": "H6",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 36.317,
+      "calls": 7,
+      "first_input": 31543,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 267557,
+      "cached_input_tokens": 217984,
+      "uncached_input_tokens": 49573,
+      "output_tokens": 1526,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 269083
+    },
+    "seconds": 36.317,
+    "changed_files": [],
+    "tool_events": 19,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 267557,
+      "cached_input_tokens": 217984,
+      "uncached_input_tokens": 49573,
+      "output_tokens": 1526,
+      "total_tokens": 269083
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w1",
+    "task": "W1",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w1",
+      "model": "gpt-6.2-sol",
+      "task": "W1",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "seconds": 55.149,
+      "calls": 11,
+      "first_input": 37448,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 494235,
+      "cached_input_tokens": 439808,
+      "uncached_input_tokens": 54427,
+      "output_tokens": 1938,
+      "reasoning_output_tokens": 8,
+      "total_tokens": 496173
+    },
+    "seconds": 55.149,
+    "changed_files": [],
+    "tool_events": 32,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 494235,
+      "cached_input_tokens": 439808,
+      "uncached_input_tokens": 54427,
+      "output_tokens": 1938,
+      "total_tokens": 496173
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w2",
+    "task": "W2",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w2",
+      "model": "gpt-6.2-sol",
+      "task": "W2",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 3,
+      "points": [
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 50.589,
+      "calls": 8,
+      "first_input": 37440,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 372378,
+      "cached_input_tokens": 316928,
+      "uncached_input_tokens": 55450,
+      "output_tokens": 1947,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 374325
+    },
+    "seconds": 50.589,
+    "changed_files": [],
+    "tool_events": 23,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 372378,
+      "cached_input_tokens": 316928,
+      "uncached_input_tokens": 55450,
+      "output_tokens": 1947,
+      "total_tokens": 374325
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w3",
+    "task": "W3",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w3",
+      "model": "gpt-6.2-sol",
+      "task": "W3",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 51.323,
+      "calls": 9,
+      "first_input": 37452,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 406732,
+      "cached_input_tokens": 386944,
+      "uncached_input_tokens": 19788,
+      "output_tokens": 1893,
+      "reasoning_output_tokens": 7,
+      "total_tokens": 408625
+    },
+    "seconds": 51.323,
+    "changed_files": [],
+    "tool_events": 26,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 406732,
+      "cached_input_tokens": 386944,
+      "uncached_input_tokens": 19788,
+      "output_tokens": 1893,
+      "total_tokens": 408625
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w4",
+    "task": "W4",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w4",
+      "model": "gpt-6.2-sol",
+      "task": "W4",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 32.382,
+      "calls": 7,
+      "first_input": 37440,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 301658,
+      "cached_input_tokens": 253184,
+      "uncached_input_tokens": 48474,
+      "output_tokens": 989,
+      "reasoning_output_tokens": 16,
+      "total_tokens": 302647
+    },
+    "seconds": 32.382,
+    "changed_files": [
+      "app/src/lib/runtime-env/keys.ts",
+      "app/tests/runtime-env.jest.ts"
+    ],
+    "tool_events": 20,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 301658,
+      "cached_input_tokens": 253184,
+      "uncached_input_tokens": 48474,
+      "output_tokens": 989,
+      "total_tokens": 302647
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w5",
+    "task": "W5",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w5",
+      "model": "gpt-6.2-sol",
+      "task": "W5",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 44.178,
+      "calls": 9,
+      "first_input": 37446,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 382859,
+      "cached_input_tokens": 334336,
+      "uncached_input_tokens": 48523,
+      "output_tokens": 1552,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 384411
+    },
+    "seconds": 44.178,
+    "changed_files": [
+      "hiap-meed/app/modules/prioritizer/scoring_config.py",
+      "hiap-meed/tests/unit/test_scoring_weights.py"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 382859,
+      "cached_input_tokens": 334336,
+      "uncached_input_tokens": 48523,
+      "output_tokens": 1552,
+      "total_tokens": 384411
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-s-w6",
+    "task": "W6",
+    "condition": "links",
+    "model": "gpt-6.2-sol",
+    "status": "completed",
+    "score": {
+      "id": "p-s-w6",
+      "model": "gpt-6.2-sol",
+      "task": "W6",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 42.577,
+      "calls": 9,
+      "first_input": 37446,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 383821,
+      "cached_input_tokens": 335872,
+      "uncached_input_tokens": 47949,
+      "output_tokens": 1351,
+      "reasoning_output_tokens": 15,
+      "total_tokens": 385172
+    },
+    "seconds": 42.577,
+    "changed_files": [
+      "hiap-brazilv3/tests/unit/test_registry.py"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 383821,
+      "cached_input_tokens": 335872,
+      "uncached_input_tokens": 47949,
+      "output_tokens": 1351,
+      "total_tokens": 385172
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h1",
+    "task": "H1",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h1",
+      "model": "gpt-6.1-terra",
+      "task": "H1",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 3,
+      "points": [
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 37.096,
+      "calls": 5,
+      "first_input": 35959,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 242834,
+      "cached_input_tokens": 207232,
+      "uncached_input_tokens": 35602,
+      "output_tokens": 1558,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 244392
+    },
+    "seconds": 37.096,
+    "changed_files": [],
+    "tool_events": 14,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 242834,
+      "cached_input_tokens": 207232,
+      "uncached_input_tokens": 35602,
+      "output_tokens": 1558,
+      "total_tokens": 244392
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h2",
+    "task": "H2",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h2",
+      "model": "gpt-6.1-terra",
+      "task": "H2",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 4,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 43.953,
+      "calls": 6,
+      "first_input": 35961,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 255829,
+      "cached_input_tokens": 233984,
+      "uncached_input_tokens": 21845,
+      "output_tokens": 1783,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 257612
+    },
+    "seconds": 43.953,
+    "changed_files": [],
+    "tool_events": 17,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 255829,
+      "cached_input_tokens": 233984,
+      "uncached_input_tokens": 21845,
+      "output_tokens": 1783,
+      "total_tokens": 257612
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h3",
+    "task": "H3",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h3",
+      "model": "gpt-6.1-terra",
+      "task": "H3",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 36.217,
+      "calls": 7,
+      "first_input": 35963,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 262972,
+      "cached_input_tokens": 224128,
+      "uncached_input_tokens": 38844,
+      "output_tokens": 1190,
+      "reasoning_output_tokens": 6,
+      "total_tokens": 264162
+    },
+    "seconds": 36.217,
+    "changed_files": [
+      "global-api/scripts/generate_schema.py",
+      "global-api/tests/test_physical_model.py"
+    ],
+    "tool_events": 21,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 262972,
+      "cached_input_tokens": 224128,
+      "uncached_input_tokens": 38844,
+      "output_tokens": 1190,
+      "total_tokens": 264162
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h4",
+    "task": "H4",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h4",
+      "model": "gpt-6.1-terra",
+      "task": "H4",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 42.5,
+      "calls": 9,
+      "first_input": 35961,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 383072,
+      "cached_input_tokens": 366976,
+      "uncached_input_tokens": 16096,
+      "output_tokens": 1533,
+      "reasoning_output_tokens": 7,
+      "total_tokens": 384605
+    },
+    "seconds": 42.5,
+    "changed_files": [
+      "app/src/backend/BulkInventoryImportMatcher.ts",
+      "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 383072,
+      "cached_input_tokens": 366976,
+      "uncached_input_tokens": 16096,
+      "output_tokens": 1533,
+      "total_tokens": 384605
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h5",
+    "task": "H5",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h5",
+      "model": "gpt-6.1-terra",
+      "task": "H5",
+      "variant": "p",
+      "attempt_kind": "coding",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 43.952,
+      "calls": 9,
+      "first_input": 35961,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 404635,
+      "cached_input_tokens": 384896,
+      "uncached_input_tokens": 19739,
+      "output_tokens": 1730,
+      "reasoning_output_tokens": 8,
+      "total_tokens": 406365
+    },
+    "seconds": 43.952,
+    "changed_files": [
+      "app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts",
+      "app/tests/meed-ranking-facts.jest.ts"
+    ],
+    "tool_events": 27,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 404635,
+      "cached_input_tokens": 384896,
+      "uncached_input_tokens": 19739,
+      "output_tokens": 1730,
+      "total_tokens": 406365
+    }
+  },
+  {
+    "series": "worktree-targeted",
+    "id": "p-t-h6",
+    "task": "H6",
+    "condition": "links",
+    "model": "gpt-6.1-terra",
+    "status": "completed",
+    "score": {
+      "id": "p-t-h6",
+      "model": "gpt-6.1-terra",
+      "task": "H6",
+      "variant": "p",
+      "attempt_kind": "research",
+      "score": 5,
+      "points": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "original_points": [
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "seconds": 42.178,
+      "calls": 7,
+      "first_input": 35967,
+      "network_or_install_evidence": "none verified",
+      "input_tokens": 306198,
+      "cached_input_tokens": 253952,
+      "uncached_input_tokens": 52246,
+      "output_tokens": 1701,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 307899
+    },
+    "seconds": 42.178,
+    "changed_files": [],
+    "tool_events": 20,
+    "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+    "tokens": {
+      "input_tokens": 306198,
+      "cached_input_tokens": 253952,
+      "uncached_input_tokens": 52246,
+      "output_tokens": 1701,
+      "total_tokens": 307899
+    }
+  }
+]

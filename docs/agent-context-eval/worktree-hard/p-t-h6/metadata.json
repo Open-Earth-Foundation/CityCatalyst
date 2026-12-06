@@ -1,0 +1,57 @@
+{
+  "series": "worktree-hard",
+  "id": "p-t-h6",
+  "task": "H6",
+  "condition": "pruned",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "p-t-h6",
+    "model": "gpt-6.1-terra",
+    "condition": "pruned",
+    "task": "H6",
+    "kind": "research",
+    "points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 4,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "1": [
+        0,
+        "The response itself leaves route identity construction unverified and gives no specific entry points."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 3,
+    "seconds": 27.3
+  },
+  "seconds": 27.271,
+  "changed_files": [],
+  "tool_events": 11,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 159935,
+    "cached_input_tokens": 114560,
+    "uncached_input_tokens": 45375,
+    "output_tokens": 1029,
+    "total_tokens": 160964
+  }
+}

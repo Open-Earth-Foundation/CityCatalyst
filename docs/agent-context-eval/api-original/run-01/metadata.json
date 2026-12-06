@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-01",
+  "task": "year",
+  "condition": "C",
+  "replicate": 2,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "explicitAcrossSheets": true,
+      "columnLayout": true,
+      "adjacentLayout": true,
+      "precedenceWithinTier": false,
+      "numericBounds": false,
+      "textBounds": true,
+      "ambiguousText": false,
+      "fallback": true
+    },
+    "built": true,
+    "test_passed": true,
+    "verdict": {
+      "regression": 1,
+      "quality": 1,
+      "regression_reason": "Provides a focused regression test that exercises priority, value acceptance, and fallback logic, and the test passes.",
+      "quality_reason": "The change is scoped, readable, and preserves the exported interface. It implements the described priority and fallback logic, handles both columns and label/value pairs, and ignores invalid/multi-year values as required."
+    },
+    "score": 7
+  }
+}

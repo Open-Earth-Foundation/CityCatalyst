@@ -1,0 +1,51 @@
+{
+  "series": "worktree-targeted",
+  "id": "f-s-w2",
+  "task": "W2",
+  "condition": "full",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "id": "f-s-w2",
+    "model": "gpt-6.2-sol",
+    "task": "W2",
+    "variant": "f",
+    "attempt_kind": "research",
+    "score": 4,
+    "points": [
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "seconds": 46.984,
+    "calls": 7,
+    "first_input": 37442,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 340969,
+    "cached_input_tokens": 282368,
+    "uncached_input_tokens": 58601,
+    "output_tokens": 1742,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 342711
+  },
+  "seconds": 46.984,
+  "changed_files": [],
+  "tool_events": 20,
+  "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+  "tokens": {
+    "input_tokens": 340969,
+    "cached_input_tokens": 282368,
+    "uncached_input_tokens": 58601,
+    "output_tokens": 1742,
+    "total_tokens": 342711
+  }
+}

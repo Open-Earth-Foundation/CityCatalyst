@@ -1,0 +1,96 @@
+{
+  "f-s-w6": {
+    "1": [
+      1,
+      "The diff registers each singleton and requests the complementary modality. The judge cited a real addition with diff-prefix normalization differences."
+    ]
+  },
+  "p-s-w6": {
+    "1": [
+      1,
+      "The diff registers each singleton and requests the complementary modality. The judge cited a real addition with diff-prefix normalization differences."
+    ]
+  },
+  "p-s-w1": {
+    "3": [
+      1,
+      "Explicitly says the status GET returns persisted metadata whenever non-null and describes fallback without a mapped hint. The Markdown quote verifier was overly strict."
+    ]
+  },
+  "p-s-w2": {
+    "1": [
+      0,
+      "It mentions areas of coverage and the config paths, but gives no concrete browser spec filename/path."
+    ],
+    "3": [
+      0,
+      "The response describes the exclusion pattern but does not state default testDir ./e2e or name a concrete spec under it. The same rule was applied in both conditions."
+    ]
+  },
+  "f-l-h1": {
+    "1": [
+      0,
+      "Job-specific enqueue and one cron batch are described, but the job drain budget is unspecified."
+    ]
+  },
+  "f-t-h1": {
+    "5": [
+      0,
+      "The proposed race scenarios are concrete, but the response does not ground them in the existing worker integration harness."
+    ]
+  },
+  "p-t-h1": {
+    "1": [
+      0,
+      "The response gives eight items per batch, but neither the upload drain budget nor the one-batch cron limit."
+    ],
+    "5": [
+      0,
+      "The proposed race scenarios are concrete, but the response does not ground them in the existing worker integration harness."
+    ]
+  },
+  "f-t-h2": {
+    "5": [
+      0,
+      "It identifies test files but does not give the required runnable Jest and pytest commands."
+    ]
+  },
+  "p-t-h2": {
+    "5": [
+      0,
+      "It identifies test files but does not give the required runnable Jest and pytest commands."
+    ]
+  },
+  "p-l-h2": {
+    "5": [
+      0,
+      "It identifies test files but does not give the required runnable Jest and pytest commands."
+    ]
+  },
+  "f-l-h6": {
+    "3": [
+      0,
+      "The predicted public catalog access contradicts the fixture that denies access to an outsider with a public inventory."
+    ],
+    "4": [
+      0,
+      "The runnable fixture is identified, but the expected outcome for a public-inventory outsider contradicts its assertions."
+    ],
+    "5": [
+      0,
+      "The proposed cross-scope/inactive matrix incorrectly predicts possible access for a published-inventory outsider."
+    ]
+  },
+  "p-t-h6": {
+    "1": [
+      1,
+      "Actual discover/read route paths and their session identity and scope argument are identified. The quote verifier failed on inline path markup."
+    ]
+  },
+  "p-l-h6": {
+    "2": [
+      0,
+      "It claims inventory access is passed to PermissionService. The checked catalog call intentionally passes only cityId and projectId."
+    ]
+  }
+}

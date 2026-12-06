@@ -1,0 +1,65 @@
+diff --git a/hiap-meed/app/modules/prioritizer/scoring_config.py b/hiap-meed/app/modules/prioritizer/scoring_config.py
+index 1023ca566..f150cefd4 100644
+--- a/hiap-meed/app/modules/prioritizer/scoring_config.py
++++ b/hiap-meed/app/modules/prioritizer/scoring_config.py
+@@ -136,8 +136,13 @@ def get_default_top_n() -> int:
+ 
+ 
+ def resolve_top_n(top_n_override: int | None) -> int:
+-    """Resolve effective top_n from optional request override and env default."""
++    """Resolve a positive integer override or use the configured default.
++
++    Raise ValueError for invalid overrides, including booleans.
++    """
+     if top_n_override is not None:
++        if isinstance(top_n_override, bool) or not isinstance(top_n_override, int):
++            raise ValueError("topN must be an integer")
+         if top_n_override <= 0:
+             raise ValueError(f"topN must be > 0, got {top_n_override}")
+         return top_n_override
+diff --git a/hiap-meed/tests/unit/test_scoring_weights.py b/hiap-meed/tests/unit/test_scoring_weights.py
+index 2c0e41651..ea12d9564 100644
+--- a/hiap-meed/tests/unit/test_scoring_weights.py
++++ b/hiap-meed/tests/unit/test_scoring_weights.py
+@@ -1,6 +1,11 @@
+ import pytest
+ 
+-from app.modules.prioritizer.scoring_config import DEFAULT_WEIGHTS, validate_weights
++from app.modules.prioritizer.scoring_config import (
++    DEFAULT_TOP_N,
++    DEFAULT_WEIGHTS,
++    resolve_top_n,
++    validate_weights,
++)
+ 
+ 
+ @pytest.mark.parametrize("pillar", DEFAULT_WEIGHTS)
+@@ -18,3 +23,28 @@ def test_valid_overrides_preserve_defaults_and_caller_inputs() -> None:
+     assert validate_weights({"impact": 1, "alignment": 0, "feasibility": 0})["impact"] == 1
+     with pytest.raises(ValueError, match="sum"):
+         validate_weights({"impact": 0.5})
++
++
++@pytest.mark.parametrize("override", [True, False, 2.0, 2.5, "2"])
++def test_top_n_rejects_non_integer_overrides(override: object) -> None:
++    """Reject invalid types passed directly to the resolver."""
++    with pytest.raises(ValueError, match="topN must be an integer"):
++        resolve_top_n(override)  # type: ignore[arg-type]
++
++
++@pytest.mark.parametrize("override", [0, -1])
++def test_top_n_rejects_non_positive_integers(override: int) -> None:
++    """Keep the existing positivity validation for integers."""
++    with pytest.raises(ValueError, match="topN must be > 0"):
++        resolve_top_n(override)
++
++
++def test_top_n_uses_override_then_environment_then_default(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """Use the first available value in precedence order."""
++    monkeypatch.setenv("HIAP_MEED_TOP_N", " 7 ")
++    assert resolve_top_n(1) == 1
++    assert resolve_top_n(None) == 7
++    monkeypatch.delenv("HIAP_MEED_TOP_N")
++    assert resolve_top_n(None) == DEFAULT_TOP_N

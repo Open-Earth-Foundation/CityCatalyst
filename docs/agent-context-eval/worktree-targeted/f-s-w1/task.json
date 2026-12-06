@@ -1,0 +1,11 @@
+{
+  "kind": "review",
+  "prompt": "A product engineer says that a Year column on an activity sheet overrides reporting year metadata in an uploaded inventory. Trace the existing CityCatalyst inventory upload and detection path as a maintainer. Explain the current order for explicit metadata, mapped year, generic Year, and previously persisted results. Find at least one test covering this and give a runnable local command. Do not change files.",
+  "checks": [
+    "normal API/import entry point",
+    "actual implementation priority",
+    "persisted-results behavior distinguished",
+    "existing test file covers priority",
+    "runnable local Jest command"
+  ]
+}

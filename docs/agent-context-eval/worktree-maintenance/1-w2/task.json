@@ -1,0 +1,11 @@
+{
+  "kind": "review",
+  "prompt": "A developer wants to smoke-test the Concept Note Builder browser flow on a fresh checkout. Find which routes or tests cover it, prerequisites, default selection behavior, and the shortest local test command. Check how project configuration determines whether its browser tests are collected. If there are multiple configs, explain the difference. Do not change files or contact a remote service.",
+  "checks": [
+    "actual CNB browser spec path",
+    "both needed feature flags",
+    "default Playwright directory and exclusion pattern",
+    "dedicated config purpose and path",
+    "runnable local command and auth/setup prerequisite"
+  ]
+}

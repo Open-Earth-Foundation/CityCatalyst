@@ -1,0 +1,38 @@
+diff --git a/app/src/lib/runtime-env/keys.ts b/app/src/lib/runtime-env/keys.ts
+index 333d57bec..03e68ffae 100644
+--- a/app/src/lib/runtime-env/keys.ts
++++ b/app/src/lib/runtime-env/keys.ts
+@@ -24,7 +24,7 @@ export function getPublicRuntimeEnv(): Record<PublicRuntimeEnvKey, string> {
+ 
+   for (const key of PUBLIC_RUNTIME_ENV_KEYS) {
+     const value = process.env[key];
+-    if (value !== undefined) {
++    if (value !== undefined && value.trim() !== "") {
+       result[key] = value;
+     }
+   }
+diff --git a/app/tests/runtime-env.jest.ts b/app/tests/runtime-env.jest.ts
+index 734b9db79..ef4d4f535 100644
+--- a/app/tests/runtime-env.jest.ts
++++ b/app/tests/runtime-env.jest.ts
+@@ -20,6 +20,20 @@ describe("getPublicRuntimeEnv", () => {
+     }
+   });
+ 
++  it("omits blank values and preserves surrounding whitespace on nonblank values", () => {
++    process.env.NEXT_PUBLIC_FEATURE_FLAGS = "";
++    process.env.NEXT_PUBLIC_OPENCLIMATE_API_URL = " \t\n ";
++
++    const blankEnv = getPublicRuntimeEnv();
++    expect(blankEnv).not.toHaveProperty("NEXT_PUBLIC_FEATURE_FLAGS");
++    expect(blankEnv).not.toHaveProperty("NEXT_PUBLIC_OPENCLIMATE_API_URL");
++
++    const paddedValue = "  https://example.test\t ";
++    process.env.NEXT_PUBLIC_OPENCLIMATE_API_URL = paddedValue;
++
++    expect(getPublicRuntimeEnv().NEXT_PUBLIC_OPENCLIMATE_API_URL).toBe(paddedValue);
++  });
++
+   it("returns only allowlisted keys that are present on process.env", () => {
+     delete process.env.NEXT_PUBLIC_FEATURE_FLAGS;
+     delete process.env.NEXT_PUBLIC_OPENCLIMATE_API_URL;

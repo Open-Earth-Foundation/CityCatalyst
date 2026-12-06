@@ -1,0 +1,23 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores invalid, fractional, and multi-year values and continues
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2023
+    Received: 2020
+
+      40 |       sheet(["Inventory Year"], [{ "Inventory Year": 2023 }]),
+      41 |     ];
+    > 42 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2023);
+         |                                                  ^
+      43 |   });
+      44 |
+      45 |   test("prefers label/value pairs over year columns within priority", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:42:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 6 passed, 7 total
+Snapshots:   0 total
+Time:        0.711 s
+Ran all test suites within paths "[local path]/runs\run-14\project\app\tests\backend\infer-inventory-year.jest.ts".

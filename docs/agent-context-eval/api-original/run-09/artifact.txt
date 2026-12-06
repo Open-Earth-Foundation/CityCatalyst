@@ -1,0 +1,77 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferInventoryYearFromSheets = inferInventoryYearFromSheets;
+const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+function asInventoryYear(value) {
+    if (typeof value === "number" && value >= 1900 && value <= 2100) {
+        return Math.trunc(value);
+    }
+    if (typeof value === "string") {
+        // Match all 4-digit year candidates in range
+        const matches = [...value.matchAll(/\b(19\d{2}|20\d{2})\b/g)].map(m => Number(m[0]));
+        // Filter valid years
+        const validYears = matches.filter(y => y >= 1900 && y <= 2100);
+        // If exactly one valid year, accept it
+        if (validYears.length === 1)
+            return validYears[0];
+    }
+    return undefined;
+}
+/**
+ * Inventory year from a year column, or from a label/value pair on any sheet
+ * (eCRF inventory-details sheets keep the year off the activity table).
+ *
+ * Prefer explicit inventory/reporting/reference year columns over generic Year columns.
+ * Keep stable order: inventory year, reporting year, reference year, then year.
+ * Within each sheet, prefer columns before label/value pairs.
+ */
+function inferInventoryYearFromSheets(sheets) {
+    // Priority order of year labels
+    const priority = [
+        /^(inventory\s*year)$/i,
+        /^(reporting\s*year)$/i,
+        /^(reference\s*year)$/i,
+        /^(year)$/i,
+    ];
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        // Try explicit inventory/reporting/reference year columns first in priority order
+        for (const labelRegex of priority.slice(0, 3)) {
+            for (const header of headers) {
+                if (!labelRegex.test(header.trim()))
+                    continue;
+                for (const row of sheet.rows) {
+                    const year = asInventoryYear(row[header]);
+                    if (year != null)
+                        return year;
+                }
+            }
+        }
+        // Then try generic Year column
+        for (const header of headers) {
+            if (!priority[3].test(header.trim()))
+                continue;
+            for (const row of sheet.rows) {
+                const year = asInventoryYear(row[header]);
+                if (year != null)
+                    return year;
+            }
+        }
+        // Then try label/value pairs, respecting priority order
+        for (const labelRegex of priority) {
+            for (const row of sheet.rows) {
+                const cells = headers.map((header) => row[header]);
+                for (let i = 0; i < cells.length; i++) {
+                    const cell = cells[i];
+                    const label = typeof cell === "string" ? cell.trim() : "";
+                    if (!labelRegex.test(label))
+                        continue;
+                    const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+                    if (year != null)
+                        return year;
+                }
+            }
+        }
+    }
+    return undefined;
+}

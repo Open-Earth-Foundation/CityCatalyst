@@ -1,0 +1,56 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores invalid, fractional, and multi-year values
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2021
+    Received: 2022
+
+      65 |       },
+      66 |     ];
+    > 67 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2021);
+         |                                                  ^
+      68 |   });
+      69 |
+      70 |   it("returns undefined when no valid year found", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:67:50)
+
+  ● inferInventoryYearFromSheets › prefers explicit year label/value pairs over generic year columns
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2024
+    Received: 2025
+
+      102 |       },
+      103 |     ];
+    > 104 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2024);
+          |                                                  ^
+      105 |   });
+      106 |
+      107 |   it("prefers generic year columns over generic year label/value pairs", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:104:50)
+
+  ● inferInventoryYearFromSheets › rejects fractional years
+
+    expect(received).toBeUndefined()
+
+    Received: 2022
+
+      151 |       },
+      152 |     ];
+    > 153 |     expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
+          |                                                  ^
+      154 |   });
+      155 |
+      156 |   it("rejects years outside the 1900-2100 range", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:153:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 11 passed, 14 total
+Snapshots:   0 total
+Time:        0.773 s
+Ran all test suites within paths "[local path]/api\runs\run-03\project\app\tests\backend\infer-inventory-year.jest.ts".

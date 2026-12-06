@@ -1,0 +1,97 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferInventoryYearFromSheets = inferInventoryYearFromSheets;
+const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+function asInventoryYear(value) {
+    if (typeof value === "number" && value >= 1900 && value <= 2100) {
+        return Math.trunc(value);
+    }
+    if (typeof value === "string") {
+        const match = value.trim().match(/\b(?:19|20)\d{2}\b/);
+        if (match)
+            return Number(match[0]);
+    }
+    return undefined;
+}
+/**
+ * Inventory year from a year column, or from a label/value pair on any sheet
+ * (eCRF inventory-details sheets keep the year off the activity table).
+ *
+ * Prefers explicit inventory/reporting/reference year columns or label/value pairs
+ * over generic year columns that may be masked by activity table Year columns.
+ *
+ * Keeps stable source order within each priority group:
+ * 1) explicit year columns,
+ * 2) explicit label/value pairs,
+ * 3) generic year columns,
+ * 4) generic label/value pairs.
+ *
+ * Within label/value pairs, prefers previous cell fallback over next cell.
+ */
+function inferInventoryYearFromSheets(sheets) {
+    // Try explicit year headers first (inventory year, reporting year, reference year)
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        for (const header of headers) {
+            if (!/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(header.trim()))
+                continue;
+            for (const row of sheet.rows) {
+                const year = asInventoryYear(row[header]);
+                if (year != null)
+                    return year;
+            }
+        }
+    }
+    // Try explicit label/value pairs (inventory year, reporting year, reference year)
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        for (const row of sheet.rows) {
+            const cells = headers.map((header) => row[header]);
+            for (let i = 0; i < cells.length; i++) {
+                const cell = cells[i];
+                const label = typeof cell === "string" ? cell.trim() : "";
+                if (!/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(label))
+                    continue;
+                // Prefer previous cell fallback over next cell
+                const year = asInventoryYear(cells[i - 1]) ?? asInventoryYear(cells[i + 1]);
+                if (year != null)
+                    return year;
+            }
+        }
+    }
+    // Try generic year headers last
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        for (const header of headers) {
+            if (!/^year\b/i.test(header.trim()))
+                continue;
+            if (/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(header.trim()))
+                continue; // skip explicit years
+            for (const row of sheet.rows) {
+                const year = asInventoryYear(row[header]);
+                if (year != null)
+                    return year;
+            }
+        }
+    }
+    // Try generic label/value pairs last
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        for (const row of sheet.rows) {
+            const cells = headers.map((header) => row[header]);
+            for (let i = 0; i < cells.length; i++) {
+                const cell = cells[i];
+                const label = typeof cell === "string" ? cell.trim() : "";
+                if (!/^year\b/i.test(label))
+                    continue;
+                if (/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(label))
+                    continue; // skip explicit years
+                // Prefer previous cell fallback over next cell
+                const year = asInventoryYear(cells[i - 1]) ?? asInventoryYear(cells[i + 1]);
+                if (year != null)
+                    return year;
+            }
+        }
+    }
+    return undefined;
+}

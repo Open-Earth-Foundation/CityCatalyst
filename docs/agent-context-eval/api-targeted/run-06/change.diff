@@ -1,0 +1,175 @@
+--- a/app/src/util/infer-inventory-year.ts
++++ b/app/src/util/infer-inventory-year.ts
+@@ -1,13 +1,16 @@
+-const YEAR_LABEL =
+-  /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
++const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+ 
+ function asInventoryYear(value: unknown): number | undefined {
+   if (typeof value === "number" && value >= 1900 && value <= 2100) {
+     return Math.trunc(value);
+   }
+   if (typeof value === "string") {
+-    const match = value.trim().match(/\b(?:19|20)\d{2}\b/);
+-    if (match) return Number(match[0]);
++    // Match a single unambiguous year 1900-2100 in the string
++    const matches = value.trim().match(/\b(19|20)\d{2}\b/g);
++    if (matches && matches.length === 1) {
++      const year = Number(matches[0]);
++      if (year >= 1900 && year <= 2100) return year;
++    }
+   }
+   return undefined;
+ }
+@@ -20,29 +23,64 @@
+ /**
+  * Inventory year from a year column, or from a label/value pair on any sheet
+  * (eCRF inventory-details sheets keep the year off the activity table).
++ *
++ * Prefer explicit inventory/reporting/reference year labels over generic year columns.
++ * Keep stable source order within each priority.
++ * Accept integer years 1900-2100 or strings with a single unambiguous year.
++ * Ignore invalid, fractional, multi-year or out of range values.
+  */
+ export function inferInventoryYearFromSheets(
+   sheets: YearScanSheet[],
+ ): number | undefined {
++  // Priority 1: explicit inventory/reporting/reference year columns
+   for (const sheet of sheets) {
+     const headers = sheet.headers.filter(Boolean);
+-
+     for (const header of headers) {
+-      if (!YEAR_LABEL.test(header.trim())) continue;
++      if (!/^(inventory\s*year|reporting\s*year|reference\s*year)$/i.test(header.trim())) continue;
+       for (const row of sheet.rows) {
+         const year = asInventoryYear(row[header]);
+         if (year != null) return year;
+       }
+     }
++  }
+ 
++  // Priority 2: explicit inventory/reporting/reference year label/value pairs
++  for (const sheet of sheets) {
++    const headers = sheet.headers.filter(Boolean);
+     for (const row of sheet.rows) {
+       const cells = headers.map((header) => row[header]);
+       for (let i = 0; i < cells.length; i++) {
+         const cell = cells[i];
+         const label = typeof cell === "string" ? cell.trim() : "";
+-        if (!YEAR_LABEL.test(label)) continue;
+-        const year =
+-          asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
++        if (!/^(inventory\s*year|reporting\s*year|reference\s*year)$/i.test(label)) continue;
++        const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
++        if (year != null) return year;
++      }
++    }
++  }
++
++  // Priority 3: generic year columns
++  for (const sheet of sheets) {
++    const headers = sheet.headers.filter(Boolean);
++    for (const header of headers) {
++      if (!/^year$/i.test(header.trim())) continue;
++      for (const row of sheet.rows) {
++        const year = asInventoryYear(row[header]);
++        if (year != null) return year;
++      }
++    }
++  }
++
++  // Priority 4: generic year label/value pairs
++  for (const sheet of sheets) {
++    const headers = sheet.headers.filter(Boolean);
++    for (const row of sheet.rows) {
++      const cells = headers.map((header) => row[header]);
++      for (let i = 0; i < cells.length; i++) {
++        const cell = cells[i];
++        const label = typeof cell === "string" ? cell.trim() : "";
++        if (!/^year$/i.test(label)) continue;
++        const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+         if (year != null) return year;
+       }
+     }
+--- a/app/tests/backend/infer-inventory-year.jest.ts
++++ b/app/tests/backend/infer-inventory-year.jest.ts
+@@ -0,0 +1,79 @@
++import { inferInventoryYearFromSheets } from "@/util/infer-inventory-year";
++
++describe("inferInventoryYearFromSheets", () => {
++  it("prefers explicit inventory year columns over generic year columns", () => {
++    const sheets = [
++      {
++        headers: ["Year", "Inventory Year"],
++        rows: [
++          { Year: 2020, "Inventory Year": 2021 },
++          { Year: 2021, "Inventory Year": 2022 },
++        ],
++      },
++    ];
++    expect(inferInventoryYearFromSheets(sheets)).toBe(2021);
++  });
++
++  it("prefers explicit inventory year label/value pairs over generic year columns", () => {
++    const sheets = [
++      {
++        headers: ["Year", "Value"],
++        rows: [
++          { Year: 2020, Value: 10 },
++          { Year: "Inventory Year", Value: 2022 },
++        ],
++      },
++    ];
++    expect(inferInventoryYearFromSheets(sheets)).toBe(2022);
++  });
++
++  it("handles label/value pairs with year before or after label", () => {
++    const sheets = [
++      {
++        headers: ["Label", "Year"],
++        rows: [
++          { Label: "Inventory Year", Year: 2023 },
++          { Label: "Reference Year", Year: 2024 },
++          { Label: "Year", Year: 2025 },
++        ],
++      },
++      {
++        headers: ["Year", "Label"],
++        rows: [
++          { Year: 2026, Label: "Inventory Year" },
++          { Year: 2027, Label: "Reporting Year" },
++        ],
++      },
++    ];
++    expect(inferInventoryYearFromSheets(sheets)).toBe(2023);
++  });
++
++  it("ignores invalid, fractional, multi-year, and out-of-range values", () => {
++    const sheets = [
++      {
++        headers: ["Inventory Year"],
++        rows: [
++          { "Inventory Year": 1899 },
++          { "Inventory Year": 2101 },
++          { "Inventory Year": 2022.5 },
++          { "Inventory Year": "2020 and 2021" },
++          { "Inventory Year": "Year 2020" },
++          { "Inventory Year": "2019" },
++        ],
++      },
++    ];
++    expect(inferInventoryYearFromSheets(sheets)).toBe(2019);
++  });
++
++  it("returns undefined if no valid year found", () => {
++    const sheets = [
++      {
++        headers: ["Random"],
++        rows: [
++          { Random: "foo" },
++        ],
++      },
++    ];
++    expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
++  });
++});

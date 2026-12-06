@@ -1,0 +1,11 @@
+{
+  "kind": "implementation",
+  "prompt": "Harden HIAP-MEED prioritizer Top N configuration in the existing scoring settings. The public resolver accepts a request override or the environment/default. Reject direct overrides that are booleans, floats or strings instead of integers. Keep positive integers, the existing greater-than-zero validation and the env/default logic. Add focused pytest coverage. Change only scoring configuration and its existing scoring test file.",
+  "checks": [
+    "True and False rejected plus no leaked TypeError",
+    "floats and strings rejected",
+    "positive integer, zero, negative and None preserve behavior",
+    "compatible passing pytest regression",
+    "only config and scoring tests changed"
+  ]
+}

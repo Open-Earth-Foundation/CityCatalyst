@@ -1,0 +1,122 @@
+{
+  "t3": {
+    "gpt-6-luna": {
+      "f": {
+        "score": 16,
+        "coding": 10,
+        "median_seconds": 44.674,
+        "median_first_input": 31541.0,
+        "calls": 49,
+        "input_tokens": 1945802,
+        "cached_input_tokens": 1711232,
+        "uncached_input_tokens": 234570,
+        "output_tokens": 10010,
+        "reasoning_output_tokens": 667,
+        "total_tokens": 1955812
+      },
+      "p": {
+        "score": 21,
+        "coding": 14,
+        "median_seconds": 43.668,
+        "median_first_input": 31543.0,
+        "calls": 48,
+        "input_tokens": 1863030,
+        "cached_input_tokens": 1579648,
+        "uncached_input_tokens": 283382,
+        "output_tokens": 10445,
+        "reasoning_output_tokens": 1178,
+        "total_tokens": 1873475
+      }
+    },
+    "gpt-6.2-sol": {
+      "f": {
+        "score": 29,
+        "coding": 15,
+        "median_seconds": 47.757000000000005,
+        "median_first_input": 37446.0,
+        "calls": 53,
+        "input_tokens": 2370121,
+        "cached_input_tokens": 2057984,
+        "uncached_input_tokens": 312137,
+        "output_tokens": 9633,
+        "reasoning_output_tokens": 54,
+        "total_tokens": 2379754
+      },
+      "p": {
+        "score": 27,
+        "coding": 15,
+        "median_seconds": 47.3835,
+        "median_first_input": 37446.0,
+        "calls": 53,
+        "input_tokens": 2341683,
+        "cached_input_tokens": 2067072,
+        "uncached_input_tokens": 274611,
+        "output_tokens": 9670,
+        "reasoning_output_tokens": 46,
+        "total_tokens": 2351353
+      }
+    },
+    "gpt-6.1-terra": {
+      "f": {
+        "score": 28,
+        "coding": 15,
+        "median_seconds": 45.0785,
+        "median_first_input": 35962.0,
+        "calls": 44,
+        "input_tokens": 1925376,
+        "cached_input_tokens": 1694976,
+        "uncached_input_tokens": 230400,
+        "output_tokens": 10444,
+        "reasoning_output_tokens": 31,
+        "total_tokens": 1935820
+      },
+      "p": {
+        "score": 27,
+        "coding": 15,
+        "median_seconds": 42.339,
+        "median_first_input": 35961.0,
+        "calls": 43,
+        "input_tokens": 1855540,
+        "cached_input_tokens": 1671168,
+        "uncached_input_tokens": 184372,
+        "output_tokens": 9495,
+        "reasoning_output_tokens": 21,
+        "total_tokens": 1865035
+      }
+    }
+  },
+  "api": {
+    "A": {
+      "paired": [
+        5,
+        6,
+        6
+      ],
+      "median_pair": 6,
+      "median_first_input": 7261.0,
+      "path_only_deliverables": 3,
+      "input_tokens": 106507,
+      "cached_input_tokens": 84480,
+      "output_tokens": 8754,
+      "model_calls": 14,
+      "uncached_input_tokens": 22027,
+      "total_tokens": 115261
+    },
+    "B": {
+      "paired": [
+        7,
+        7,
+        6
+      ],
+      "median_pair": 7,
+      "median_first_input": 7054.5,
+      "path_only_deliverables": 3,
+      "input_tokens": 129604,
+      "cached_input_tokens": 98816,
+      "output_tokens": 10152,
+      "model_calls": 17,
+      "uncached_input_tokens": 30788,
+      "total_tokens": 139756
+    }
+  }
+}

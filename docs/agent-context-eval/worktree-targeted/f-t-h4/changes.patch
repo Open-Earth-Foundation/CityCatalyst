@@ -1,0 +1,49 @@
+diff --git a/app/src/backend/BulkInventoryImportMatcher.ts b/app/src/backend/BulkInventoryImportMatcher.ts
+index de54afb26..44b919d46 100644
+--- a/app/src/backend/BulkInventoryImportMatcher.ts
++++ b/app/src/backend/BulkInventoryImportMatcher.ts
+@@ -197,10 +197,10 @@ export function parseFilename(originalFileName: string): ParsedFilename {
+ }
+ 
+ function parseYear(value: unknown): number | null {
+-  if (value == null || value === "") return null;
+-  const n = Number(value);
+-  if (!Number.isInteger(n) || n < 1000 || n > 9999) return null;
+-  return n;
++  if (typeof value !== "string") return null;
++  const year = value.trim();
++  if (!/^[1-9][0-9]{3}$/.test(year)) return null;
++  return Number(year);
+ }
+ 
+ function cell(row: Record<string, unknown>, ...keys: string[]): string | null {
+diff --git a/app/tests/backend/bulk-inventory-import-matcher.jest.ts b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+index 7df46db9a..cb008ff21 100644
+--- a/app/tests/backend/bulk-inventory-import-matcher.jest.ts
++++ b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+@@ -127,6 +127,25 @@ describe("BulkInventoryImportMatcher", () => {
+     expect(result.locode).toBe("CL IQQ");
+   });
+ 
++  it("uses a trimmed manifest year before filename and job years", () => {
++    const result = matchFile(
++      { originalFileName: "CL-IQQ-2022.xlsx" },
++      { cities, jobDefaultYear: 2023, manifestCsv: "filename,year\nCL-IQQ-2022.xlsx, 2024 " },
++    );
++    expect(result.year).toBe(2024);
++    expect(result.warnings).toEqual(["year_mismatch"]);
++  });
++
++  it.each(["", "999", "10000", "2022.0", "2.022e3", "0x7e6", "+2022", "-2022", "FY 2022", "２０２２"])(
++    "falls back for invalid manifest year %s",
++    (year) => {
++      const manifestCsv = `filename,locode,year\nCL-IQQ-2022.xlsx,CL IQQ,${year}\nmystery.xlsx,CL IQQ,${year}`;
++      expect(matchFile({ originalFileName: "CL-IQQ-2022.xlsx" }, { cities, jobDefaultYear: 2023, manifestCsv }).year).toBe(2022);
++      expect(matchFile({ originalFileName: "mystery.xlsx" }, { cities, jobDefaultYear: 2023, manifestCsv }).year).toBe(2023);
++      expect(matchFile({ originalFileName: "mystery.xlsx" }, { cities, manifestCsv }).error).toBe(BulkInventoryImportMatchError.MISSING_YEAR);
++    },
++  );
++
+   it("returns unmatched_city for an unknown name", () => {
+     const result = matchFile(
+       { originalFileName: "Nowhere_CRFFormat_2023_20260917.xlsx" },

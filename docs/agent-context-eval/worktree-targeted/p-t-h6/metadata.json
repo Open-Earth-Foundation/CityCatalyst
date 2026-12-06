@@ -1,0 +1,51 @@
+{
+  "series": "worktree-targeted",
+  "id": "p-t-h6",
+  "task": "H6",
+  "condition": "links",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "p-t-h6",
+    "model": "gpt-6.1-terra",
+    "task": "H6",
+    "variant": "p",
+    "attempt_kind": "research",
+    "score": 5,
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 42.178,
+    "calls": 7,
+    "first_input": 35967,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 306198,
+    "cached_input_tokens": 253952,
+    "uncached_input_tokens": 52246,
+    "output_tokens": 1701,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 307899
+  },
+  "seconds": 42.178,
+  "changed_files": [],
+  "tool_events": 20,
+  "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+  "tokens": {
+    "input_tokens": 306198,
+    "cached_input_tokens": 253952,
+    "uncached_input_tokens": 52246,
+    "output_tokens": 1701,
+    "total_tokens": 307899
+  }
+}

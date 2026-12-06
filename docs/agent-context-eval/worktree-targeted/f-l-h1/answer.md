@@ -1,0 +1,15 @@
+I read the complete brief and `app/AGENTS.md`. Initial Git HEAD: `8896113ba44744e37dc059c31f610486f0237b84`; the worktree was clean. I did not edit files or run tests.
+
+The worker claims pending items in a database transaction: it selects rows `FOR UPDATE SKIP LOCKED`, then marks them `importing` before committing. That protects the claim step when the post-enqueue request, cron tick, and another upload overlap: concurrent workers should not claim the same still-pending item. The ZIP request enqueues items and then starts processing that job; cron processes one batch per tick. A new upload creates another job and does not reclaim rows already marked `importing`.
+
+The protection ends at the claim. If a worker disappears after the claim commits, its claimed items remain `importing`; there is no lease, owner token, timeout recovery, or reclaim path in the inspected worker code. Other pending items can still be claimed by the later request or cron tick. The job rollup counts both pending and importing as unfinished, so the job remains importing while any such items remain. The operator’s job endpoint reports the importing count and item status; the imported item is not shown as failed or retryable merely because its worker vanished.
+
+A safe repair design would add a per-claim fencing token and lease to each item. Workers would condition every stage/final status update on the current token. Recovery would reclaim only expired leases by issuing a new token. For duplicate-write protection if the old worker returns, the import’s database writes should be atomic with a durable idempotency key derived from the item and claim-independent import identity. A stale worker’s transaction must fail the fencing check before committing any writes. External or nontransactional writes would need equivalent idempotency or a transactional outbox.
+
+Smallest deterministic PostgreSQL integration test set:
+
+1. **Concurrent claims:** create one job with two pending items. Run two `claimPendingItems` calls concurrently for that job. Assert their ID sets do not overlap, their union contains both items, and both rows are importing.
+2. **Crash and overlap:** create a job with two items, claim one, and leave it importing to simulate worker loss. Run a second claim (cron) and enqueue/claim a separate job (new upload). Assert neither reclaims the stuck row, the other pending row is claimable, and the original job remains importing with `importing: 1`.
+3. **Expired lease fencing:** create a claimed item with an expired lease/token, reclaim it with a new token, then attempt the old worker’s write and completion using its stale token. Assert they affect zero rows and no duplicate inventory values are committed; the new claimant can complete once.
+
+I did not execute tests. The repository has an existing worker integration test for simultaneous claims, but it does not cover the stranded-claim recovery or stale-worker fencing scenarios. `app/AGENTS.md` documents the Jest command, but package availability and PostgreSQL test configuration were not checked.

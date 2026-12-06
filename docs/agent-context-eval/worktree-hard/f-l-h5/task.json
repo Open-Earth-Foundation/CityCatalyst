@@ -1,0 +1,12 @@
+{
+  "title": "MEED ranking drawer weights",
+  "mode": "implementation",
+  "prompt": "A real ranking stores the weights it was scored with. The MEED results drawer should be able to display its arithmetic when the stored ranking legitimately gives zero weight to one or two pillars. Find the code that reads ranking metadata and produces the drawer formula. Accept finite non-negative weights with a positive finite sum, normalize both fraction and percentage forms, and never fall back to slider defaults. Keep missing, negative, malformed and all-zero data on the existing no-formula path. Add focused tests, including no mutation of the response and consistency with contributions shown in the drawer.",
+  "checks": [
+    "stored zero-weight endpoints and percentage weights normalize",
+    "invalid keys and finite positive sum rules, including overflow and missing weights",
+    "formula contributions or call chain use ranking metadata with no slider fallback and no mutation",
+    "focused Jest suite passes and covers zero plus invalid input",
+    "scope limited to ranking display logic and focused tests"
+  ]
+}

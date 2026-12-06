@@ -1,0 +1,20 @@
+{
+  "series": "api-original",
+  "id": "run-18",
+  "task": "weights",
+  "condition": "A",
+  "replicate": 2,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {},
+    "built": false,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 0,
+      "regression_reason": "Regression test execution failed; no passing artifact.",
+      "quality_reason": "No implementation is present, only a test file was added. The patch is empty for the main code."
+    },
+    "score": 0
+  }
+}

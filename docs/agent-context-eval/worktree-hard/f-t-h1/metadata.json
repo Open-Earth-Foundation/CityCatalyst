@@ -1,0 +1,61 @@
+{
+  "series": "worktree-hard",
+  "id": "f-t-h1",
+  "task": "H1",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h1",
+    "model": "gpt-6.1-terra",
+    "condition": "full",
+    "task": "H1",
+    "kind": "research",
+    "points": [
+      1,
+      1,
+      0,
+      1,
+      0
+    ],
+    "total": 3,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "3": [
+        0,
+        "Distinguishes crashes from normal processing, but does not trace the handled failure transition."
+      ],
+      "5": [
+        0,
+        "Concrete race cases and fencing, but no tie to an existing worker integration test."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 4,
+    "seconds": 44.4
+  },
+  "seconds": 44.373,
+  "changed_files": [],
+  "tool_events": 14,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 233823,
+    "cached_input_tokens": 174720,
+    "uncached_input_tokens": 59103,
+    "output_tokens": 1866,
+    "total_tokens": 235689
+  }
+}

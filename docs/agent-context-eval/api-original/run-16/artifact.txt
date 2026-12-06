@@ -1,0 +1,89 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferInventoryYearFromSheets = inferInventoryYearFromSheets;
+const YEAR_LABEL = /^(inventory\s*year|reporting\s*year|reference\s*year|year)\b/i;
+function asInventoryYear(value) {
+    if (typeof value === "number" && value >= 1900 && value <= 2100) {
+        return Math.trunc(value);
+    }
+    if (typeof value === "string") {
+        // Prefer exact 4 digit year string, else first 4-digit year found
+        const exactMatch = value.trim().match(/^\d{4}$/);
+        if (exactMatch) {
+            const year = Number(exactMatch[0]);
+            if (year >= 1900 && year <= 2100)
+                return year;
+        }
+        const match = value.trim().match(/\b(?:19|20)\d{2}\b/);
+        if (match) {
+            const year = Number(match[0]);
+            if (year >= 1900 && year <= 2100)
+                return year;
+        }
+    }
+    return undefined;
+}
+/**
+ * Inventory year from a year column, or from a label/value pair on any sheet
+ * (eCRF inventory-details sheets keep the year off the activity table).
+ *
+ * Fix: prioritize explicit inventory/reporting/reference year labels over generic "Year" header
+ * to avoid activity table "Year" masking the workbook year.
+ * Preserve stable source order within each priority, keep previous-cell fallback.
+ */
+function inferInventoryYearFromSheets(sheets) {
+    for (const sheet of sheets) {
+        const headers = sheet.headers.filter(Boolean);
+        // 1. Scan explicit inventory/reporting/reference year columns first
+        for (const header of headers) {
+            if (!/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(header.trim()))
+                continue;
+            for (const row of sheet.rows) {
+                const year = asInventoryYear(row[header]);
+                if (year != null)
+                    return year;
+            }
+        }
+        // 2. Scan generic "Year" columns
+        for (const header of headers) {
+            if (!/^year\b/i.test(header.trim()))
+                continue;
+            if (/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(header.trim()))
+                continue; // skip explicit already checked
+            for (const row of sheet.rows) {
+                const year = asInventoryYear(row[header]);
+                if (year != null)
+                    return year;
+            }
+        }
+        // 3. Scan label/value pairs for explicit inventory/reporting/reference year labels
+        for (const row of sheet.rows) {
+            const cells = headers.map((header) => row[header]);
+            for (let i = 0; i < cells.length; i++) {
+                const cell = cells[i];
+                const label = typeof cell === "string" ? cell.trim() : "";
+                if (!/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(label))
+                    continue;
+                const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+                if (year != null)
+                    return year;
+            }
+        }
+        // 4. Scan label/value pairs for generic "Year" labels
+        for (const row of sheet.rows) {
+            const cells = headers.map((header) => row[header]);
+            for (let i = 0; i < cells.length; i++) {
+                const cell = cells[i];
+                const label = typeof cell === "string" ? cell.trim() : "";
+                if (!/^year\b/i.test(label))
+                    continue;
+                if (/^(inventory\s*year|reporting\s*year|reference\s*year)\b/i.test(label))
+                    continue; // skip explicit
+                const year = asInventoryYear(cells[i + 1]) ?? asInventoryYear(cells[i - 1]);
+                if (year != null)
+                    return year;
+            }
+        }
+    }
+    return undefined;
+}

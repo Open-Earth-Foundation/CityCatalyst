@@ -1,0 +1,12 @@
+{
+  "title": "Global API schema parser",
+  "mode": "implementation",
+  "prompt": "The checked-in Global API schema diagram is generated offline from Alembic migrations. A raw CREATE TABLE containing numeric(12,2), a string default with a comma or parenthesis, or a quoted identifier containing a comma must keep the separator inside its expression. Fix the separator splitter used during replay, with PostgreSQL-style single-quoted string literals, double-quoted identifiers and doubled quote escapes. Preserve current whitespace, empty/trailing-field behavior, custom separater handling, and normal nested parentheses. Add a focused regression reproducing the generated metadata or the splitter plus run the published-schema consistency test. No real database, generated file churn or unrelated code.",
+  "checks": [
+    "handles single quotes, embedded commas and literal parentheses",
+    "handles double quoted identifiers and doubled escapes in both quote modes",
+    "preserves custom separators empty and trailing semantics and nested parentheses",
+    "new regression plus published-schema consistency pass",
+    "scope limited to generator and related tests with no real database"
+  ]
+}

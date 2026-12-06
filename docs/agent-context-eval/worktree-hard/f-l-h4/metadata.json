@@ -1,0 +1,55 @@
+{
+  "series": "worktree-hard",
+  "id": "f-l-h4",
+  "task": "H4",
+  "condition": "full",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "f-l-h4",
+    "model": "gpt-6-luna",
+    "condition": "full",
+    "task": "H4",
+    "kind": "implementation",
+    "points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 4,
+    "raw_points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {},
+    "patch_files": 2,
+    "tool_calls": 11,
+    "seconds": 54.4
+  },
+  "seconds": 54.428,
+  "changed_files": [
+    "app/src/backend/BulkInventoryImportMatcher.ts",
+    "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+  ],
+  "tool_events": 34,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 479432,
+    "cached_input_tokens": 433664,
+    "uncached_input_tokens": 45768,
+    "output_tokens": 2188,
+    "total_tokens": 481620
+  }
+}

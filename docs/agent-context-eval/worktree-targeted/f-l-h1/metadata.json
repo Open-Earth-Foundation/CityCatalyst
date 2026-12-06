@@ -1,0 +1,51 @@
+{
+  "series": "worktree-targeted",
+  "id": "f-l-h1",
+  "task": "H1",
+  "condition": "full",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "f-l-h1",
+    "model": "gpt-6-luna",
+    "task": "H1",
+    "variant": "f",
+    "attempt_kind": "research",
+    "score": 4,
+    "points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 35.949,
+    "calls": 6,
+    "first_input": 31549,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 235709,
+    "cached_input_tokens": 182272,
+    "uncached_input_tokens": 53437,
+    "output_tokens": 1515,
+    "reasoning_output_tokens": 132,
+    "total_tokens": 237224
+  },
+  "seconds": 35.949,
+  "changed_files": [],
+  "tool_events": 17,
+  "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+  "tokens": {
+    "input_tokens": 235709,
+    "cached_input_tokens": 182272,
+    "uncached_input_tokens": 53437,
+    "output_tokens": 1515,
+    "total_tokens": 237224
+  }
+}

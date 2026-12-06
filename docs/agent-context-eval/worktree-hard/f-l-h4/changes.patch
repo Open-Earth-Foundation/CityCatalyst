@@ -1,0 +1,55 @@
+diff --git a/app/src/backend/BulkInventoryImportMatcher.ts b/app/src/backend/BulkInventoryImportMatcher.ts
+index de54afb26..cc5f82917 100644
+--- a/app/src/backend/BulkInventoryImportMatcher.ts
++++ b/app/src/backend/BulkInventoryImportMatcher.ts
+@@ -198,9 +198,9 @@ export function parseFilename(originalFileName: string): ParsedFilename {
+ 
+ function parseYear(value: unknown): number | null {
+   if (value == null || value === "") return null;
+-  const n = Number(value);
+-  if (!Number.isInteger(n) || n < 1000 || n > 9999) return null;
+-  return n;
++  const text = String(value).trim();
++  if (!/^[0-9]{4}$/.test(text)) return null;
++  return Number(text);
+ }
+ 
+ function cell(row: Record<string, unknown>, ...keys: string[]): string | null {
+@@ -481,3 +481,4 @@ export class BulkInventoryImportMatcher {
+   static isIneLocode = isIneLocode;
+   static countryCodeFromLocode = countryCodeFromLocode;
+ }
++
+diff --git a/app/tests/backend/bulk-inventory-import-matcher.jest.ts b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+index 7df46db9a..6c5eea4a7 100644
+--- a/app/tests/backend/bulk-inventory-import-matcher.jest.ts
++++ b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+@@ -202,6 +202,23 @@ describe("BulkInventoryImportMatcher", () => {
+     );
+   });
+ 
++  it("accepts only exact four-digit ASCII manifest years and preserves filename then job fallback", () => {
++    const values = ["2022", " 2022 ", "2022.0", "2.022e3", "0x7e6", "+2022", "-2022", "FY 2022", "999", "10000", "２０２２", ""];
++    for (const value of values) {
++      const csv = `filename,year\nCL-IQQ-2023.xlsx,${value}\n`;
++      const result = matchFile(
++        { originalFileName: "CL-IQQ-2023.xlsx" },
++        { cities, jobDefaultYear: 2024, manifestCsv: csv },
++      );
++      expect(result.year).toBe(value.trim() === "2022" ? 2022 : 2023);
++    }
++
++    const noFilenameYear = matchFile(
++      { originalFileName: "Iquique.xlsx" },
++      { cities, jobDefaultYear: 2024, manifestCsv: "filename,year\\nIquique.xlsx,2.024e3\\n" },
++    );
++    expect(noFilenameYear.year).toBe(2024);
++  });
+   it("indexes manifest rows by filename including quoted names", () => {
+     const csv = `filename,locode,ine_code,city_name,year\n"Abadia de Goiás_CRFFormat_2023_20260917.xlsx",BR GOI,,Abadia de Goiás,2023\n`;
+     const map = parseManifestCsv(csv);
+@@ -219,3 +236,4 @@ describe("BulkInventoryImportMatcher", () => {
+     );
+   });
+ });
++

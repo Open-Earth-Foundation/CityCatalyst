@@ -1,0 +1,53 @@
+{
+  "series": "worktree-targeted",
+  "id": "f-s-w6",
+  "task": "W6",
+  "condition": "full",
+  "model": "gpt-6.2-sol",
+  "status": "completed",
+  "score": {
+    "id": "f-s-w6",
+    "model": "gpt-6.2-sol",
+    "task": "W6",
+    "variant": "f",
+    "attempt_kind": "coding",
+    "score": 5,
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 53.13,
+    "calls": 12,
+    "first_input": 37444,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 542880,
+    "cached_input_tokens": 491520,
+    "uncached_input_tokens": 51360,
+    "output_tokens": 1680,
+    "reasoning_output_tokens": 19,
+    "total_tokens": 544560
+  },
+  "seconds": 53.13,
+  "changed_files": [
+    "hiap-brazilv3/tests/unit/test_registry.py"
+  ],
+  "tool_events": 36,
+  "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+  "tokens": {
+    "input_tokens": 542880,
+    "cached_input_tokens": 491520,
+    "uncached_input_tokens": 51360,
+    "output_tokens": 1680,
+    "total_tokens": 544560
+  }
+}

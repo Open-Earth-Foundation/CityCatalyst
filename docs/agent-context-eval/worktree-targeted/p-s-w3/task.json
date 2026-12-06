@@ -1,0 +1,11 @@
+{
+  "kind": "review",
+  "prompt": "Changing Climate Advisor service endpoints has broken some environments before. Trace the web-to-Climate Advisor configuration through dev, test, and prod and give the shortest local command that checks those contracts. State which outcomes depend on a live cluster and which configuration checks are automated. Do not change files or contact a cluster.",
+  "checks": [
+    "three environment/trigger workflow names",
+    "effective URL and web reverse reference",
+    "matching shared-secret references",
+    "static verification command",
+    "selection/port vs live readiness distinction"
+  ]
+}

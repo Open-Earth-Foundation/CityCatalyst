@@ -1,0 +1,55 @@
+{
+  "series": "worktree-hard",
+  "id": "f-t-h4",
+  "task": "H4",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h4",
+    "model": "gpt-6.1-terra",
+    "condition": "full",
+    "task": "H4",
+    "kind": "implementation",
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 5,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {},
+    "patch_files": 2,
+    "tool_calls": 7,
+    "seconds": 56.4
+  },
+  "seconds": 56.435,
+  "changed_files": [
+    "app/src/backend/BulkInventoryImportMatcher.ts",
+    "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+  ],
+  "tool_events": 23,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 354471,
+    "cached_input_tokens": 318976,
+    "uncached_input_tokens": 35495,
+    "output_tokens": 2272,
+    "total_tokens": 356743
+  }
+}

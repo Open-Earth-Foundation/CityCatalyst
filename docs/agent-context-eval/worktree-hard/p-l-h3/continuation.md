@@ -1,0 +1,1 @@
+Dependencies finished installing. I’ll fix the whitespace flagged by `git diff --check`, rerun the splitter regression and published-schema consistency test, and confirm the generated files remain untouched.

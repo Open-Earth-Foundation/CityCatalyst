@@ -1,0 +1,63 @@
+diff --git a/global-api/scripts/generate_schema.py b/global-api/scripts/generate_schema.py
+index af74e6799..8446d69b9 100644
+--- a/global-api/scripts/generate_schema.py
++++ b/global-api/scripts/generate_schema.py
+@@ -154,12 +154,26 @@ def _raw_sql_type(raw: str) -> Any:
+ 
+ 
+ def _split_top_level(text: str, sep: str = ",") -> List[str]:
+-    """Split `text` by `sep` respecting parenthesis depth."""
++    """Split at top level, respecting parentheses and SQL quoted text."""
+     parts: List[str] = []
+     current: List[str] = []
+     depth = 0
+-    for ch in text:
+-        if ch == "(":
++    quote = None
++    i = 0
++    while i < len(text):
++        ch = text[i]
++        if quote:
++            current.append(ch)
++            if ch == quote:
++                if i + 1 < len(text) and text[i + 1] == quote:
++                    i += 1
++                    current.append(text[i])
++                else:
++                    quote = None
++        elif ch in ("'", '"'):
++            quote = ch
++            current.append(ch)
++        elif ch == "(":
+             depth += 1
+             current.append(ch)
+         elif ch == ")":
+@@ -170,6 +184,7 @@ def _split_top_level(text: str, sep: str = ",") -> List[str]:
+             current = []
+         else:
+             current.append(ch)
++        i += 1
+     if current:
+         parts.append("".join(current))
+     return parts
+diff --git a/global-api/tests/test_physical_model.py b/global-api/tests/test_physical_model.py
+index 60e83f12a..9f4f18e94 100644
+--- a/global-api/tests/test_physical_model.py
++++ b/global-api/tests/test_physical_model.py
+@@ -5,6 +5,16 @@ import re
+ from scripts import generate_schema as schema
+ 
+ 
++def test_split_top_level_respects_sql_quotes_and_parentheses():
++    text = ''' amount numeric(12,2), "a,b" text DEFAULT 'it''s ), fine', "a"",b" text, f((1,2)),, last,'''
++    assert schema._split_top_level(text) == [
++        ' amount numeric(12,2)', ' "a,b" text DEFAULT \'it\'\'s ), fine\'',
++        ' "a"",b" text', ' f((1,2))', '', ' last',
++    ]
++    assert schema._split_top_level("a;'b;''c';(d;e);", ";") == ["a", "'b;''c'", "(d;e)"]
++    assert schema._split_top_level("") == []
++
++
+ def test_published_schema_matches_migrations(tmp_path, monkeypatch):
+     stamp_file = schema.LAST_SYNCED_FILE.read_text(encoding="utf-8")
+     stamp = re.search(r"^\| Generated at \| (.+?) \|$", stamp_file, re.MULTILINE)

@@ -1,0 +1,41 @@
+diff --git a/app/src/backend/BulkInventoryImportMatcher.ts b/app/src/backend/BulkInventoryImportMatcher.ts
+index de54afb26..29f2412df 100644
+--- a/app/src/backend/BulkInventoryImportMatcher.ts
++++ b/app/src/backend/BulkInventoryImportMatcher.ts
+@@ -197,10 +197,11 @@ export function parseFilename(originalFileName: string): ParsedFilename {
+ }
+ 
+ function parseYear(value: unknown): number | null {
+-  if (value == null || value === "") return null;
+-  const n = Number(value);
+-  if (!Number.isInteger(n) || n < 1000 || n > 9999) return null;
+-  return n;
++  if (value == null) return null;
++  const text = String(value).trim();
++  if (!/^\d{4}$/.test(text)) return null;
++  const year = Number(text);
++  return year >= 1000 && year <= 9999 ? year : null;
+ }
+ 
+ function cell(row: Record<string, unknown>, ...keys: string[]): string | null {
+diff --git a/app/tests/backend/bulk-inventory-import-matcher.jest.ts b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+index 7df46db9a..58ed2effc 100644
+--- a/app/tests/backend/bulk-inventory-import-matcher.jest.ts
++++ b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+@@ -210,6 +210,16 @@ describe("BulkInventoryImportMatcher", () => {
+     ).toBe("BR GOI");
+   });
+ 
++  it("accepts only exact four-digit manifest years and falls back otherwise", () => {
++    for (const [raw, expected] of [[" 2022 ", 2022], ["2022.0", null], ["2.022e3", null], ["0x7e6", null], ["+2022", null], ["-2022", null], ["999", null], ["10000", null], ["FY 2022", null]] as const) {
++      const csv = `filename,year\\nCL-IQQ-2023.xlsx,${raw}\\n`;
++      const parsed = parseManifestCsv(csv).get("cl-iqq-2023.xlsx")?.year ?? null;
++      expect(parsed).toBe(expected);
++      const result = matchFile({ originalFileName: "CL-IQQ-2023.xlsx" }, { cities, jobDefaultYear: 2024, manifestCsv: csv });
++      expect(result.year).toBe(expected ?? 2023);
++    }
++  });
++
+   it("stores UN/LOCODE with a space and keeps INE compact", () => {
+     expect(BulkInventoryImportMatcher.formatStoredLocode("cl-iqq")).toBe(
+       "CL IQQ",

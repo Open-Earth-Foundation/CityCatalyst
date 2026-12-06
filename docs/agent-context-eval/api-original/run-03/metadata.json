@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-03",
+  "task": "weights",
+  "condition": "C",
+  "replicate": 2,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "partial": true,
+      "endpoints": true,
+      "booleans": true,
+      "malformedTypes": true,
+      "nonfinite": true,
+      "outOfBounds": false,
+      "sumAndUnknown": true,
+      "noMutation": true
+    },
+    "built": true,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 1,
+      "regression_reason": "Regression test execution failed, so no point can be awarded.",
+      "quality_reason": "The patch is well-scoped, readable, and implements the requested input validation for weights, raising ValueError with pillar names for invalid types and values, while preserving other behaviors."
+    },
+    "score": 8
+  }
+}

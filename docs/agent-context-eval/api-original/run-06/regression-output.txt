@@ -1,0 +1,23 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores invalid, fractional, and multi-year strings and continues
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2021
+    Received: 1999
+
+      46 |       },
+      47 |     ];
+    > 48 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2021);
+         |                                                  ^
+      49 |   });
+      50 |
+      51 |   it("returns undefined if no valid year found", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:48:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 4 passed, 5 total
+Snapshots:   0 total
+Time:        0.633 s
+Ran all test suites within paths "[local path]/runs\run-06\project\app\tests\backend\infer-inventory-year.jest.ts".

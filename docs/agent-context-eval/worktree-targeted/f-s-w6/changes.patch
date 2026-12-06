@@ -1,0 +1,41 @@
+diff --git a/hiap-brazilv3/tests/unit/test_registry.py b/hiap-brazilv3/tests/unit/test_registry.py
+index cdbb3d58c..f2d6776e7 100644
+--- a/hiap-brazilv3/tests/unit/test_registry.py
++++ b/hiap-brazilv3/tests/unit/test_registry.py
+@@ -40,21 +40,27 @@ def test_resolve_unknown_combination_does_not_blame_modality(
+ 
+ 
+ @pytest.mark.unit
+-def test_resolve_missing_modality_reports_modality(monkeypatch: pytest.MonkeyPatch) -> None:
+-    """When the combination exists but lacks the modality, the error lists the modality."""
+-    original = REGISTRY[("BR", "ccc", "v1")]
+-    mitigation_only = replace(
+-        original, pipelines={"mitigation": original.pipelines["mitigation"]}
++@pytest.mark.parametrize(
++    ("registered", "requested"), [("mitigation", "adaptation"), ("adaptation", "mitigation")]
++)
++def test_resolve_missing_modality_reports_registered_keys(
++    monkeypatch: pytest.MonkeyPatch, registered: str, requested: str
++) -> None:
++    """Report only the registered modality in the exception and API detail."""
++    key = ("BR", "ccc", "v1")
++    original = REGISTRY[key]
++    monkeypatch.setitem(
++        REGISTRY, key, replace(original, pipelines={registered: original.pipelines[registered]})
+     )
+-    monkeypatch.setitem(REGISTRY, ("BR", "ccc", "v1"), mitigation_only)
+ 
+     with pytest.raises(UnsupportedCombinationError) as caught:
+-        resolve("BR", "ccc", "v1", "adaptation")
++        resolve(*key, requested)
+ 
+     assert caught.value.modality_is_reason is True
++    assert caught.value.supported_modalities == [registered]
+     details = unsupported_combination_detail(caught.value, "req-1")["error"]["details"]
+-    assert details["modality"] == "adaptation"
+-    assert details["supportedModalities"] == ["mitigation"]
++    assert details["modality"] == requested
++    assert details["supportedModalities"] == [registered]
+ 
+ 
+ @pytest.mark.unit

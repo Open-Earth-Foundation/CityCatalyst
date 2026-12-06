@@ -1,0 +1,5 @@
+{
+  "module": "hiap-meed/app/modules/prioritizer/scoring_config.py",
+  "test": "hiap-meed/tests/test_scoring_weight_validation.py",
+  "prompt": "Harden the MEED prioritizer's validate_weights entry point. Invalid per-pillar inputs must consistently raise ValueError naming the pillar, including booleans, strings, nulls and nonfinite numbers. Only finite int/float values in the closed interval [0,1] are valid. Preserve partial override behavior, current defaults, sum tolerance, unknown-key handling, and caller inputs. Include a focused regression test."
+}

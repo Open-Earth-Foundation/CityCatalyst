@@ -1,0 +1,53 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › prefers explicit label/value pairs over generic Year columns
+
+    ReferenceError: Inventory is not defined
+
+      27 |         headers: ["Inventory Year", "Value"],
+      28 |         rows: [
+    > 29 |           { Inventory Year: "Year", Value: 2021 },
+         |             ^
+      30 |         ],
+      31 |       },
+      32 |     ];
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:29:13)
+
+  ● inferInventoryYearFromSheets › ignores invalid, fractional, and multi-year strings
+
+    expect(received).toBeUndefined()
+
+    Received: 2020
+
+      58 |       },
+      59 |     ];
+    > 60 |     expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
+         |                                                  ^
+      61 |   });
+      62 |
+      63 |   it("uses label/value pairs with fallback to previous cell", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:60:50)
+
+  ● inferInventoryYearFromSheets › handles adjacent label/value pairs with previous cell fallback
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2023
+    Received: 2025
+
+      115 |       },
+      116 |     ];
+    > 117 |     expect(inferInventoryYearFromSheets(sheets)).toBe(2023);
+          |                                                  ^
+      118 |   });
+      119 | });
+      120 |
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:117:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 5 passed, 8 total
+Snapshots:   0 total
+Time:        0.939 s
+Ran all test suites within paths "[local path]/api\runs\run-01\project\app\tests\backend\infer-inventory-year.jest.ts".

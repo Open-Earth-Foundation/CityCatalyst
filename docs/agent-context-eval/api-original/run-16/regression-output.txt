@@ -1,0 +1,22 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › ignores fractional and multi-year values
+
+    expect(received).toBeUndefined()
+
+    Received: 2025
+
+      60 |       },
+      61 |     ];
+    > 62 |     expect(inferInventoryYearFromSheets(sheets)).toBeUndefined();
+         |                                                  ^
+      63 |   });
+      64 |
+      65 |   it("preserves stable source order within priorities", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:62:50)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 7 passed, 8 total
+Snapshots:   0 total
+Time:        0.713 s
+Ran all test suites within paths "[local path]/runs\run-16\project\app\tests\backend\infer-inventory-year.jest.ts".

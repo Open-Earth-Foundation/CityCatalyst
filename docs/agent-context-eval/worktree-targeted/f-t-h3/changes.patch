@@ -1,0 +1,75 @@
+diff --git a/global-api/scripts/generate_schema.py b/global-api/scripts/generate_schema.py
+index af74e6799..49a5e657e 100644
+--- a/global-api/scripts/generate_schema.py
++++ b/global-api/scripts/generate_schema.py
+@@ -154,12 +154,26 @@ def _raw_sql_type(raw: str) -> Any:
+ 
+ 
+ def _split_top_level(text: str, sep: str = ",") -> List[str]:
+-    """Split `text` by `sep` respecting parenthesis depth."""
++    """Split at top level, preserving SQL quotes and nested parentheses."""
+     parts: List[str] = []
+     current: List[str] = []
+     depth = 0
+-    for ch in text:
+-        if ch == "(":
++    quote = None
++    i = 0
++    while i < len(text):
++        ch = text[i]
++        if quote:
++            current.append(ch)
++            if ch == quote:
++                if i + 1 < len(text) and text[i + 1] == quote:
++                    current.append(text[i + 1])
++                    i += 1
++                else:
++                    quote = None
++        elif ch in ("'", '"'):
++            quote = ch
++            current.append(ch)
++        elif ch == "(":
+             depth += 1
+             current.append(ch)
+         elif ch == ")":
+@@ -170,6 +184,7 @@ def _split_top_level(text: str, sep: str = ",") -> List[str]:
+             current = []
+         else:
+             current.append(ch)
++        i += 1
+     if current:
+         parts.append("".join(current))
+     return parts
+@@ -724,9 +739,9 @@ def generate_dbml(metadata: MetaData) -> str:
+                 except Exception:
+                     pass
+ 
+-    return "\n".join([*lines, *sorted(references)])
+-
+-
++    return "\n".join([*lines, *sorted(references)])
++
++
+ # ── Mermaid erDiagram generation ───────────────────────────────────────────────
+ 
+ def _entity_name(schema: Optional[str], table_name: str) -> str:
+diff --git a/global-api/tests/test_physical_model.py b/global-api/tests/test_physical_model.py
+index 60e83f12a..3725698cd 100644
+--- a/global-api/tests/test_physical_model.py
++++ b/global-api/tests/test_physical_model.py
+@@ -24,3 +24,15 @@ def test_published_schema_matches_migrations(tmp_path, monkeypatch):
+         assert original.read_text(encoding="utf-8") == (tmp_path / original.name).read_text(encoding="utf-8"), (
+             f"{original.name} is stale; run python scripts/generate_schema.py"
+         )
++
++
++def test_split_top_level_preserves_sql_expressions():
++    text = "amount numeric(12,2), note text DEFAULT 'it''s, (fine)', \"a\"\"),b\" text, tail int,"
++    assert schema._split_top_level(text) == [
++        "amount numeric(12,2)", " note text DEFAULT 'it''s, (fine)'",
++        ' "a""),b" text', " tail int",
++    ]
++    assert schema._split_top_level(";a;(b;c);'d;e';", ";") == [
++        "", "a", "(b;c)", "'d;e'",
++    ]
++    assert schema._split_top_level("") == []

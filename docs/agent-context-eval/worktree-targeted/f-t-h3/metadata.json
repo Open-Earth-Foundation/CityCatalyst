@@ -1,0 +1,54 @@
+{
+  "series": "worktree-targeted",
+  "id": "f-t-h3",
+  "task": "H3",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h3",
+    "model": "gpt-6.1-terra",
+    "task": "H3",
+    "variant": "f",
+    "attempt_kind": "coding",
+    "score": 5,
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 48.533,
+    "calls": 7,
+    "first_input": 35969,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 269208,
+    "cached_input_tokens": 260224,
+    "uncached_input_tokens": 8984,
+    "output_tokens": 2034,
+    "reasoning_output_tokens": 15,
+    "total_tokens": 271242
+  },
+  "seconds": 48.533,
+  "changed_files": [
+    "global-api/scripts/generate_schema.py",
+    "global-api/tests/test_physical_model.py"
+  ],
+  "tool_events": 20,
+  "snapshot_commit": "8896113ba44744e37dc059c31f610486f0237b84",
+  "tokens": {
+    "input_tokens": 269208,
+    "cached_input_tokens": 260224,
+    "uncached_input_tokens": 8984,
+    "output_tokens": 2034,
+    "total_tokens": 271242
+  }
+}

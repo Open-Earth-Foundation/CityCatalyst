@@ -1,0 +1,3 @@
+Implemented the weight validation change in [rankingFacts.ts]([local path]/app/src/app/%5Blng%5D/cities/%5BcityId%5D/MEED/%5Binventory%5D/results/components/rankingFacts.ts). `readRankingWeights` now accepts finite weights that are zero or greater, normalizes by their sum, and keeps missing, invalid, and all-zero data on the `null` path. It reads without mutating the response and does not use slider defaults.
+
+I did not add the requested focused tests, so contribution consistency and response immutability remain unverified. `git diff --check` passed; no tests were run. The initial Git HEAD was `9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b`; the worktree was clean. I searched for `AGENTS.md` but found none, so no local instruction files were opened.

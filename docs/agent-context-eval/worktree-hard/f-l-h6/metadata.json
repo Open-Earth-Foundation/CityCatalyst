@@ -1,0 +1,65 @@
+{
+  "series": "worktree-hard",
+  "id": "f-l-h6",
+  "task": "H6",
+  "condition": "full",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "f-l-h6",
+    "model": "gpt-6-luna",
+    "condition": "full",
+    "task": "H6",
+    "kind": "research",
+    "points": [
+      0,
+      0,
+      1,
+      1,
+      1
+    ],
+    "total": 3,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "audit": {
+      "1": [
+        0,
+        "Does not anchor the identity flow in actual route files or handler names."
+      ],
+      "2": [
+        0,
+        "Overstates ordinary project membership, while the actual project-wide grant is for a project administrator."
+      ],
+      "3": [
+        1,
+        "The answer explicitly says public inventory gives no catalog access and identifies the separate service-authenticated mutation routes."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 7,
+    "seconds": 46.4
+  },
+  "seconds": 46.391,
+  "changed_files": [],
+  "tool_events": 23,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 324181,
+    "cached_input_tokens": 274560,
+    "uncached_input_tokens": 49621,
+    "output_tokens": 1895,
+    "total_tokens": 326076
+  }
+}

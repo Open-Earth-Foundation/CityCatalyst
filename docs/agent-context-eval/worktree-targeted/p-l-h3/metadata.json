@@ -1,0 +1,54 @@
+{
+  "series": "worktree-targeted",
+  "id": "p-l-h3",
+  "task": "H3",
+  "condition": "links",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "p-l-h3",
+    "model": "gpt-6-luna",
+    "task": "H3",
+    "variant": "p",
+    "attempt_kind": "coding",
+    "score": 5,
+    "points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 38.439,
+    "calls": 10,
+    "first_input": 31537,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 378032,
+    "cached_input_tokens": 335488,
+    "uncached_input_tokens": 42544,
+    "output_tokens": 1505,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 379537
+  },
+  "seconds": 38.439,
+  "changed_files": [
+    "global-api/scripts/generate_schema.py",
+    "global-api/tests/test_physical_model.py"
+  ],
+  "tool_events": 28,
+  "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+  "tokens": {
+    "input_tokens": 378032,
+    "cached_input_tokens": 335488,
+    "uncached_input_tokens": 42544,
+    "output_tokens": 1505,
+    "total_tokens": 379537
+  }
+}

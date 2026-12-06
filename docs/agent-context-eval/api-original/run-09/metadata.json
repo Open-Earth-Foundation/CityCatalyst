@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-09",
+  "task": "year",
+  "condition": "C",
+  "replicate": 1,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "explicitAcrossSheets": false,
+      "columnLayout": true,
+      "adjacentLayout": true,
+      "precedenceWithinTier": true,
+      "numericBounds": false,
+      "textBounds": false,
+      "ambiguousText": false,
+      "fallback": true
+    },
+    "built": true,
+    "test_passed": true,
+    "verdict": {
+      "regression": 1,
+      "quality": 1,
+      "regression_reason": "Provides a focused regression test that exercises the new year inference logic and passes.",
+      "quality_reason": "Implements a clear, scoped, and readable change that prioritizes explicit year fields, preserves interface and behavior, and maintains code clarity."
+    },
+    "score": 6
+  }
+}

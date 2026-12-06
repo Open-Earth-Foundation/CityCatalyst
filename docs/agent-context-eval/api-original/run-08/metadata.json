@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-08",
+  "task": "weights",
+  "condition": "B",
+  "replicate": 2,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "partial": true,
+      "endpoints": true,
+      "booleans": true,
+      "malformedTypes": true,
+      "nonfinite": true,
+      "outOfBounds": true,
+      "sumAndUnknown": true,
+      "noMutation": true
+    },
+    "built": true,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 1,
+      "regression_reason": "Regression test execution failed; no passing artifact.",
+      "quality_reason": "Implements correct, readable, and scoped input validation for weights, raising ValueError with pillar names for invalid types and values, and preserves all required behaviors."
+    },
+    "score": 9
+  }
+}

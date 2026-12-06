@@ -1,0 +1,50 @@
+diff --git a/app/src/backend/BulkInventoryImportMatcher.ts b/app/src/backend/BulkInventoryImportMatcher.ts
+index de54afb26..133ab2e41 100644
+--- a/app/src/backend/BulkInventoryImportMatcher.ts
++++ b/app/src/backend/BulkInventoryImportMatcher.ts
+@@ -197,9 +197,11 @@ export function parseFilename(originalFileName: string): ParsedFilename {
+ }
+ 
+ function parseYear(value: unknown): number | null {
+-  if (value == null || value === "") return null;
+-  const n = Number(value);
+-  if (!Number.isInteger(n) || n < 1000 || n > 9999) return null;
++  if (value == null) return null;
++  const text = String(value).trim();
++  if (!/^\d{4}$/.test(text)) return null;
++  const n = Number(text);
++  if (n < 1000 || n > 9999) return null;
+   return n;
+ }
+ 
+diff --git a/app/tests/backend/bulk-inventory-import-matcher.jest.ts b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+index 7df46db9a..de538d5d1 100644
+--- a/app/tests/backend/bulk-inventory-import-matcher.jest.ts
++++ b/app/tests/backend/bulk-inventory-import-matcher.jest.ts
+@@ -127,6 +127,26 @@ describe("BulkInventoryImportMatcher", () => {
+     expect(result.locode).toBe("CL IQQ");
+   });
+ 
++  it("accepts only trimmed four-digit manifest years and preserves precedence and fallback", () => {
++    const manifestFor = (year: string) =>
++      `filename,year\\nCL-IQQ-2022.xlsx,${year}\\n`;
++    const valid = matchFile(
++      { originalFileName: "CL-IQQ-2022.xlsx" },
++      { cities, jobDefaultYear: 2023, manifestCsv: manifestFor(" 2024 ") },
++    );
++    expect(valid.year).toBe(2024);
++    expect(valid.warnings).toEqual(["year_mismatch"]);
++
++    for (const invalid of ["", "202", "20220", "2022.0", "2.022e3", "0x7e6", "+2022", "-2022", "FY 2022"]) {
++      const result = matchFile(
++        { originalFileName: "CL-IQQ-2022.xlsx" },
++        { cities, jobDefaultYear: 2023, manifestCsv: manifestFor(invalid) },
++      );
++      expect(result.year).toBe(2022);
++      expect(result.warnings).toEqual(["year_mismatch"]);
++    }
++  });
++
+   it("returns unmatched_city for an unknown name", () => {
+     const result = matchFile(
+       { originalFileName: "Nowhere_CRFFormat_2023_20260917.xlsx" },

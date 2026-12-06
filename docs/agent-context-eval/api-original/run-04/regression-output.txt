@@ -1,0 +1,23 @@
+FAIL app/tests/backend/infer-inventory-year.jest.ts
+  ● inferInventoryYearFromSheets › prioritizes explicit label/value pairs over generic Year label/value pairs
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2020
+    Received: 2010
+
+      129 |         },
+      130 |       ]),
+    > 131 |     ).toBe(2020);
+          |       ^
+      132 |   });
+      133 |
+      134 |   it("accepts year strings with single unambiguous year", () => {
+
+      at Object.<anonymous> (tests/backend/infer-inventory-year.jest.ts:131:7)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 passed, 13 total
+Snapshots:   0 total
+Time:        0.648 s
+Ran all test suites within paths "[local path]/runs\run-04\project\app\tests\backend\infer-inventory-year.jest.ts".

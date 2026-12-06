@@ -1,0 +1,67 @@
+diff --git a/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts b/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
+index 5de28ab00..55b0ff036 100644
+--- a/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
++++ b/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
+@@ -72,11 +72,11 @@ export function readRankingWeights(
+   const { impact, alignment, feasibility } = w;
+   const values = [impact, alignment, feasibility];
+   if (
+-    !values.every((v) => typeof v === "number" && Number.isFinite(v) && v > 0)
++    !values.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
+   )
+     return null;
+   const total = values.reduce((a, b) => a + b, 0);
+-  if (total <= 0) return null;
++  if (!Number.isFinite(total) || total <= 0) return null;
+   return {
+     impact: impact / total,
+     alignment: alignment / total,
+diff --git a/app/tests/meed-ranking-adapter.jest.ts b/app/tests/meed-ranking-adapter.jest.ts
+index a66f6e5e5..b72c0105a 100644
+--- a/app/tests/meed-ranking-adapter.jest.ts
++++ b/app/tests/meed-ranking-adapter.jest.ts
+@@ -7,6 +7,7 @@ import { deriveLegalScreening } from "@/app/[lng]/cities/[cityId]/MEED/[inventor
+ import {
+   excludedActionCount,
+   readRankingWeights,
++  scoreContributions,
+ } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts";
+ import type { MeedActionIndex } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/actionCatalog";
+ 
+@@ -149,6 +150,36 @@ describe("MEED ranking adapter — downstream consumers", () => {
+     });
+   });
+ 
++  it.each([
++    [{ impact: 0, alignment: 0.4, feasibility: 0.6 }, { impact: 0, alignment: 0.4, feasibility: 0.6 }],
++    [{ impact: 0, alignment: 100, feasibility: 0 }, { impact: 0, alignment: 1, feasibility: 0 }],
++  ])("uses zero weights from the response without mutating it", (weights, expected) => {
++    const response = { data: { rankedActions: [{ actionId: "a", rank: 1, impactScore: 0.8, alignmentScore: 0.5, feasibilityScore: 0.25, weights }] } };
++    const before = structuredClone(response);
++    const result = toMeedPrioritizeCityResult(response);
++    const resolved = readRankingWeights(result)!;
++    expect(resolved).toEqual(expected);
++    const parts = scoreContributions(result.ranked_actions![0], resolved);
++    expect(parts.impact).toBeCloseTo(0.8 * expected.impact);
++    expect(parts.alignment).toBeCloseTo(0.5 * expected.alignment);
++    expect(parts.feasibility).toBeCloseTo(0.25 * expected.feasibility);
++    expect(parts.total).toBeCloseTo(parts.impact + parts.alignment + parts.feasibility);
++    expect(response).toEqual(before);
++  });
++
++  it.each([
++    { impact: 0, alignment: 0, feasibility: 0 },
++    { impact: -1, alignment: 1, feasibility: 1 },
++    { impact: NaN, alignment: 1, feasibility: 1 },
++    { impact: Infinity, alignment: 1, feasibility: 1 },
++    { impact: Number.MAX_VALUE, alignment: Number.MAX_VALUE, feasibility: 0 },
++    { impact: "0", alignment: 1, feasibility: 1 },
++    { impact: 0, alignment: 1 },
++  ])("omits the formula for invalid weights %p", (weights) => {
++    const result = toMeedPrioritizeCityResult({ data: { rankedActions: [{ actionId: "a", weights }] } });
++    expect(readRankingWeights(result)).toBeNull();
++  });
++
+   it("reports no weights rather than assumed ones when the response omits them", () => {
+     expect(readRankingWeights(null)).toBeNull();
+     expect(

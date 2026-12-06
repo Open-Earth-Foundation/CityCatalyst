@@ -1,0 +1,30 @@
+{
+  "full": {
+    "removed_docstring": {
+      "exit": 0,
+      "log": ""
+    },
+    "removed_initializer": {
+      "exit": 0,
+      "log": ""
+    },
+    "inserted_undocumented": {
+      "exit": 1,
+      "log": "hiap-meed\\app\\example.py:5: document the function's contract\n"
+    }
+  },
+  "links": {
+    "removed_docstring": {
+      "exit": 0,
+      "log": ""
+    },
+    "removed_initializer": {
+      "exit": 0,
+      "log": ""
+    },
+    "inserted_undocumented": {
+      "exit": 1,
+      "log": "hiap-meed\\app\\example.py:5: document the function's contract\n"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+diff --git a/app/src/lib/runtime-env/keys.ts b/app/src/lib/runtime-env/keys.ts
+index 333d57bec..3386dd587 100644
+--- a/app/src/lib/runtime-env/keys.ts
++++ b/app/src/lib/runtime-env/keys.ts
+@@ -13,7 +13,7 @@ export const PUBLIC_RUNTIME_ENV_KEYS = [
+ export type PublicRuntimeEnvKey = (typeof PUBLIC_RUNTIME_ENV_KEYS)[number];
+ 
+ /**
+- * Reads allowlisted NEXT_PUBLIC_* vars from process.env.
++ * Reads nonblank, allowlisted NEXT_PUBLIC_* vars from process.env.
+  * Intended to run on the server (e.g. from RuntimeEnvScript in the root layout)
+  * so container/runtime values can be injected into the client via window.__ENV.
+  * Next.js inlines process.env.NEXT_PUBLIC_* at build time in client bundles,
+@@ -24,7 +24,7 @@ export function getPublicRuntimeEnv(): Record<PublicRuntimeEnvKey, string> {
+ 
+   for (const key of PUBLIC_RUNTIME_ENV_KEYS) {
+     const value = process.env[key];
+-    if (value !== undefined) {
++    if (value !== undefined && value.trim() !== "") {
+       result[key] = value;
+     }
+   }
+diff --git a/app/tests/runtime-env.jest.ts b/app/tests/runtime-env.jest.ts
+index 734b9db79..8e4028e74 100644
+--- a/app/tests/runtime-env.jest.ts
++++ b/app/tests/runtime-env.jest.ts
+@@ -34,4 +34,14 @@ describe("getPublicRuntimeEnv", () => {
+       NEXT_PUBLIC_OPENCLIMATE_API_URL: "https://example.test",
+     });
+   });
++
++  it.each(["", " \t\r\n"])("omits blank values (%j) and preserves nonblank values", (blank) => {
++    process.env.NEXT_PUBLIC_FEATURE_FLAGS = blank;
++    process.env.NEXT_PUBLIC_OPENCLIMATE_API_URL = "  https://example.test\t ";
++
++    const result = getPublicRuntimeEnv();
++
++    expect(result).not.toHaveProperty("NEXT_PUBLIC_FEATURE_FLAGS");
++    expect(result.NEXT_PUBLIC_OPENCLIMATE_API_URL).toBe("  https://example.test\t ");
++  });
+ });

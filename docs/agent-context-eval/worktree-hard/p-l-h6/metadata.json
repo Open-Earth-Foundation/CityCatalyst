@@ -1,0 +1,57 @@
+{
+  "series": "worktree-hard",
+  "id": "p-l-h6",
+  "task": "H6",
+  "condition": "pruned",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "p-l-h6",
+    "model": "gpt-6-luna",
+    "condition": "pruned",
+    "task": "H6",
+    "kind": "research",
+    "points": [
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "total": 4,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "1": [
+        0,
+        "Names the read helper but does not identify both actual route entry points carrying scope and identity."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 4,
+    "seconds": 37.9
+  },
+  "seconds": 37.911,
+  "changed_files": [],
+  "tool_events": 14,
+  "snapshot_commit": "9ed0503b4b53bc6f124b5c9f94b84c9fe69f863b",
+  "tokens": {
+    "input_tokens": 176248,
+    "cached_input_tokens": 137216,
+    "uncached_input_tokens": 39032,
+    "output_tokens": 1414,
+    "total_tokens": 177662
+  }
+}

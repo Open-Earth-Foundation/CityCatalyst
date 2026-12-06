@@ -1,0 +1,54 @@
+{
+  "series": "worktree-targeted",
+  "id": "p-l-h4",
+  "task": "H4",
+  "condition": "links",
+  "model": "gpt-6-luna",
+  "status": "completed",
+  "score": {
+    "id": "p-l-h4",
+    "model": "gpt-6-luna",
+    "task": "H4",
+    "variant": "p",
+    "attempt_kind": "coding",
+    "score": 4,
+    "points": [
+      1,
+      1,
+      1,
+      0,
+      1
+    ],
+    "original_points": [
+      1,
+      1,
+      1,
+      0,
+      1
+    ],
+    "seconds": 49.391,
+    "calls": 11,
+    "first_input": 31547,
+    "network_or_install_evidence": "none verified",
+    "input_tokens": 437010,
+    "cached_input_tokens": 390656,
+    "uncached_input_tokens": 46354,
+    "output_tokens": 2043,
+    "reasoning_output_tokens": 0,
+    "total_tokens": 439053
+  },
+  "seconds": 49.391,
+  "changed_files": [
+    "app/src/backend/BulkInventoryImportMatcher.ts",
+    "app/tests/backend/bulk-inventory-import-matcher.jest.ts"
+  ],
+  "tool_events": 32,
+  "snapshot_commit": "811cce4589105a29af68390257c30a1c9f2a9818",
+  "tokens": {
+    "input_tokens": 437010,
+    "cached_input_tokens": 390656,
+    "uncached_input_tokens": 46354,
+    "output_tokens": 2043,
+    "total_tokens": 439053
+  }
+}

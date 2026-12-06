@@ -1,0 +1,12 @@
+{
+  "title": "Published inventory visibility",
+  "mode": "research",
+  "prompt": "Maintainers are reviewing access rules for Native Input Catalog data. Explain the intended behavior for an unaffiliated reader of a public published inventory, a member of its city, and a member with access through a project. Trace how request identity, city/project scope, and the checks for listing or reading versus mutating each flow through actual code. Identify where fixtures verify these cases and describe a minimal regression matrix covering a mismatched city/project and an inactive input. This is a defensive source audit only. Do not edit files, generate exploit or network requests, change authorization, or contact a service.",
+  "checks": [
+    "real entry points carrying inventory and catalog identity",
+    "explicit scope helpers and separate project/city checks with source references",
+    "accurate published/public read boundary and no implicit mutations",
+    "runnable fixture/test paths with concrete expected outcomes for reader and member",
+    "regression matrix covers cross-scope mismatch and inactive or superseded input without inventing code behavior"
+  ]
+}

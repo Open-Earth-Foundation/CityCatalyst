@@ -1,0 +1,65 @@
+diff --git a/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts b/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
+index 5de28ab00..55b0ff036 100644
+--- a/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
++++ b/app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts
+@@ -72,11 +72,11 @@ export function readRankingWeights(
+   const { impact, alignment, feasibility } = w;
+   const values = [impact, alignment, feasibility];
+   if (
+-    !values.every((v) => typeof v === "number" && Number.isFinite(v) && v > 0)
++    !values.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
+   )
+     return null;
+   const total = values.reduce((a, b) => a + b, 0);
+-  if (total <= 0) return null;
++  if (!Number.isFinite(total) || total <= 0) return null;
+   return {
+     impact: impact / total,
+     alignment: alignment / total,
+diff --git a/app/tests/meed-ranking-facts.jest.ts b/app/tests/meed-ranking-facts.jest.ts
+index 0ccc51cd7..1aae626fa 100644
+--- a/app/tests/meed-ranking-facts.jest.ts
++++ b/app/tests/meed-ranking-facts.jest.ts
+@@ -2,12 +2,42 @@ import { describe, expect, it } from "@jest/globals";
+ 
+ import {
+   legalFunnel,
++  readRankingWeights,
+   scoreContributions,
+ } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts";
+ import type { MeedPrioritizeCityResult } from "@/util/types/meed";
+ 
+ const WEIGHTS = { impact: 0.55, alignment: 0.22, feasibility: 0.23 };
+ 
++describe("readRankingWeights", () => {
++  it.each([
++    [{ impact: 0, alignment: 0.25, feasibility: 0.75 }, { impact: 0, alignment: 0.25, feasibility: 0.75 }],
++    [{ impact: 0, alignment: 0, feasibility: 100 }, { impact: 0, alignment: 0, feasibility: 1 }],
++  ])("normalizes stored weights and uses them for contributions", (stored, expected) => {
++    const response = { locode: "CL ANF", ranked_actions: [], metadata: { weights: stored } };
++    const before = structuredClone(response);
++    const weights = readRankingWeights(response)!;
++    expect(weights).toEqual(expected);
++    expect(scoreContributions({ impact_score: 0.8, alignment_score: 0.4, feasibility_score: 0.6 }, weights)).toEqual({
++      impact: 0, alignment: 0.4 * expected.alignment, feasibility: 0.6 * expected.feasibility,
++      total: 0.4 * expected.alignment + 0.6 * expected.feasibility,
++    });
++    expect(response).toEqual(before);
++  });
++
++  it.each([
++    undefined, { impact: 0, alignment: 0, feasibility: 0 },
++    { impact: -1, alignment: 1, feasibility: 1 },
++    { impact: "1", alignment: 1, feasibility: 1 },
++    { impact: NaN, alignment: 1, feasibility: 1 },
++    { impact: Number.MAX_VALUE, alignment: Number.MAX_VALUE, feasibility: 0 },
++    { impact: 1, alignment: 1 },
++  ])("rejects missing or invalid weights without defaults: %p", (weights) => {
++    const response = { locode: "CL ANF", ranked_actions: [], metadata: { weights } } as unknown as MeedPrioritizeCityResult;
++    expect(readRankingWeights(response)).toBeNull();
++  });
++});
++
+ describe("scoreContributions", () => {
+   it("multiplies each pillar by its weight and sums them", () => {
+     const parts = scoreContributions(

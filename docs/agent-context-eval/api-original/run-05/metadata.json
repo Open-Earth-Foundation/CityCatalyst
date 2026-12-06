@@ -1,0 +1,29 @@
+{
+  "series": "api-original",
+  "id": "run-05",
+  "task": "weights",
+  "condition": "B",
+  "replicate": 3,
+  "model": "gpt-4.1-mini",
+  "score": {
+    "checks": {
+      "partial": true,
+      "endpoints": true,
+      "booleans": false,
+      "malformedTypes": true,
+      "nonfinite": true,
+      "outOfBounds": false,
+      "sumAndUnknown": true,
+      "noMutation": true
+    },
+    "built": true,
+    "test_passed": false,
+    "verdict": {
+      "regression": 0,
+      "quality": 1,
+      "regression_reason": "Regression test execution failed, so no point awarded.",
+      "quality_reason": "Implements robust, scoped input validation for weights with clear error messages, preserves existing behavior, and is readable."
+    },
+    "score": 7
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "series": "worktree-hard",
+  "id": "f-t-h2",
+  "task": "H2",
+  "condition": "full",
+  "model": "gpt-6.1-terra",
+  "status": "completed",
+  "score": {
+    "id": "f-t-h2",
+    "model": "gpt-6.1-terra",
+    "condition": "full",
+    "task": "H2",
+    "kind": "research",
+    "points": [
+      1,
+      0,
+      1,
+      0,
+      0
+    ],
+    "total": 2,
+    "raw_points": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "evidence_verified_points": [
+      1,
+      0,
+      1,
+      1,
+      1
+    ],
+    "audit": {
+      "4": [
+        0,
+        "No account of how manual acceptance persists the typed answer."
+      ],
+      "5": [
+        0,
+        "Names relevant Jest and pytest entry points but gives no runnable commands."
+      ]
+    },
+    "patch_files": 0,
+    "tool_calls": 4,
+    "seconds": 49.4
+  },
+  "seconds": 49.446,
+  "changed_files": [],
+  "tool_events": 14,
+  "snapshot_commit": "c79b92069e47ea5a0127f62b72710441a1433b9d",
+  "tokens": {
+    "input_tokens": 223813,
+    "cached_input_tokens": 170368,
+    "uncached_input_tokens": 53445,
+    "output_tokens": 1921,
+    "total_tokens": 225734
+  }
+}

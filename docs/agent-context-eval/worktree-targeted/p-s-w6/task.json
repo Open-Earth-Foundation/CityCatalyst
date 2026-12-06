@@ -1,0 +1,11 @@
+{
+  "kind": "implementation",
+  "prompt": "In the Brazil action-prioritization service, the registry lists optional modalities whose availability is determined per registration. Add a narrow regression proving unsupported modalities report only the actual registered modality keys, checking both the exception and the API detail. Use the existing tests and behavior. If you find a mismatch, make the smallest correction. Do not contact a service.",
+  "checks": [
+    "exercises a combination with actual subset different from default ordering",
+    "error marks modality as the unsupported component",
+    "exception supported modalities equals exact registered keys",
+    "API error detail checked by runnable pytest",
+    "scope limited to registry and related tests"
+  ]
+}

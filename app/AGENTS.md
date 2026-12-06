@@ -14,6 +14,7 @@ npm run build                   # Production build
 
 # Quality
 npm run lint                    # ESLint (Next.js core-web-vitals + i18next)
+npm run lint:api-handlers       # Check v1 route exports after installing app dependencies
 npm run prettier                # Prettier --write (semi: true)
 npm run openapi:lint            # Spectral lint for OpenAPI spec
 

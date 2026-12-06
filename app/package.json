@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "lint:api-handlers": "node scripts/check-api-handlers.cjs",
     "test": "npm run jest & npm run e2e:test",
     "api:test": "npm run jest",
     "api:test-windows": "npm run jest:windows",

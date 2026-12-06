@@ -1,6 +1,8 @@
 """Unit tests for the combination registry."""
 
+import ast
 from dataclasses import replace
+from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -38,7 +40,9 @@ def test_resolve_unknown_combination_does_not_blame_modality(
 
 
 @pytest.mark.unit
-def test_resolve_missing_modality_reports_modality(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resolve_missing_modality_reports_modality(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """When the combination exists but lacks the modality, the error lists the modality."""
     original = REGISTRY[("BR", "ccc", "v1")]
     mitigation_only = replace(
@@ -56,13 +60,23 @@ def test_resolve_missing_modality_reports_modality(monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.unit
-def test_regions_do_not_import_methodologies() -> None:
-    """Region code must not import methodology code (layering rule; the registry joins them)."""
-    regions_dir = Path(__file__).parents[2] / "app" / "regions"
-    offenders = [
-        str(path)
-        for path in regions_dir.rglob("*.py")
-        if "app.methodologies" in path.read_text(encoding="utf-8")
-    ]
-
-    assert offenders == []
+@pytest.mark.parametrize(
+    ("layer", "other"), [("regions", "methodologies"), ("methodologies", "regions")]
+)
+def test_registry_joins_independent_layers(layer: str, other: str) -> None:
+    """Keep region adapters and methodologies independently importable."""
+    root = Path(__file__).parents[2]
+    forbidden = f"app.{other}"
+    for path in (root / "app" / layer).rglob("*.py"):
+        package = ".".join(path.parent.relative_to(root).parts)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [name.name for name in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                module = resolve_name("." * node.level + (node.module or ""), package)
+                names = [module, *(f"{module}.{name.name}" for name in node.names)]
+            else:
+                continue
+            assert not any(
+                n == forbidden or n.startswith(forbidden + ".") for n in names
+            ), f"{path}:{node.lineno} imports {forbidden}"

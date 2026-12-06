@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from app.config.settings import PromptsConfig, _load_llm_config
@@ -36,52 +37,23 @@ def test_prompt_include_directive_resolves_relative_tools_fragment(tmp_path) -> 
 
 
 def test_configured_prompt_files_use_required_schema_blocks() -> None:
-    """Ensure llm_config prompt entries stay aligned with AGENTS.md."""
+    """Check the ordered schema for every configured entry point."""
     prompts = _load_llm_config().prompts
-    prompt_entries = {
-        "cnb_chat_suggestions": prompts.cnb_chat_suggestions,
-        "core": prompts.core,
-        "chat": prompts.chat,
-        "stationary_energy_review": prompts.stationary_energy_review,
-        "cnb_chat": prompts.cnb_chat,
-        "cnb_chat_edit_planner": prompts.cnb_chat_edit_planner,
-        "cnb_chat_edit_review": prompts.cnb_chat_edit_review,
-        "cnb_funding_opportunity_research": (prompts.cnb_funding_opportunity_research),
-        "cnb_funder_identity_matching": prompts.cnb_funder_identity_matching,
-        "cnb_similar_project_matching": prompts.cnb_similar_project_matching,
-        "cnb_source_document_mapping": prompts.cnb_source_document_mapping,
-        "cnb_source_summary_synthesis": prompts.cnb_source_summary_synthesis,
-        "cnb_source_question_reading": prompts.cnb_source_question_reading,
-        "cnb_source_chapter_evidence": prompts.cnb_source_chapter_evidence,
-        "cnb_source_chapter_evidence_selection": (
-            prompts.cnb_source_chapter_evidence_selection
-        ),
-        "cnb_chapter_drafting": prompts.cnb_chapter_drafting,
-        "cnb_chapter_support_check": prompts.cnb_chapter_support_check,
-        "cnb_source_impact_review": prompts.cnb_source_impact_review,
-        "cnb_draft_overview": prompts.cnb_draft_overview,
-        "cnb_chapter_validation_completeness": (
-            prompts.cnb_chapter_validation_completeness
-        ),
-        "cnb_chapter_validation_consistency": (
-            prompts.cnb_chapter_validation_consistency
-        ),
-        "cnb_chapter_validation_answered_gaps": (
-            prompts.cnb_chapter_validation_answered_gaps
-        ),
-    }
-
-    for prompt_name, prompt_path in prompt_entries.items():
-        assert prompt_path is not None
+    assert prompts.stationary_energy_review, (
+        "The Stationary Energy review prompt must be configured"
+    )
+    tags = ("role", "task", "input", "output")
+    expected = [tag for name in tags for tag in (name, f"/{name}")]
+    for prompt_name, prompt_path in prompts.model_dump(exclude_none=True).items():
         prompt_text = (CA_ROOT / prompt_path).read_text(encoding="utf-8")
-
-        for tag_name in ("role", "task", "input", "output"):
-            assert f"<{tag_name}>" in prompt_text, (
-                f"{prompt_name} prompt must define <{tag_name}>"
-            )
-            assert f"</{tag_name}>" in prompt_text, (
-                f"{prompt_name} prompt must define </{tag_name}>"
-            )
+        blocks = re.findall(
+            r"^\s*<(/?(?:role|task|input|output))>\s*$",
+            prompt_text,
+            re.MULTILINE,
+        )
+        assert blocks == expected, (
+            f"{prompt_name} must contain each required prompt block in order"
+        )
 
 
 def test_cnb_chapter_drafting_prompt_defines_missing_information_ui_contract() -> None:

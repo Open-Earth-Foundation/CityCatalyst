@@ -88,6 +88,10 @@ jobs:
         if: steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci
 
+      - name: Check v1 API handlers
+        if: matrix.shard == 1
+        run: npm run lint:api-handlers
+
       - name: Set up database
         env:
           GLOBAL_API_URL: https://ccglobal.openearth.dev

@@ -40,6 +40,7 @@ class InventoryToolIntegrationTests(unittest.TestCase):
             service = AgentService(cc_access_token="initial-token")
             self.assertEqual(service._token_ref["value"], "initial-token")
 
+            # Simulate token refresh
             service._token_ref["value"] = "refreshed-token"
             self.assertEqual(service._token_ref["value"], "refreshed-token")
 
@@ -299,6 +300,7 @@ class InventoryToolIntegrationTests(unittest.TestCase):
             assert service.system_prompt == "Core + cnb_chat"
             asyncio.run(service.create_agent())
             assert agent_class.call_args.kwargs["instructions"] == "Core + cnb_chat"
+            # Choices need no context bundle, so they stay available without one.
             assert [tool.name for tool in agent_class.call_args.kwargs["tools"]] == [
                 "concept_note_ask_question"
             ]
@@ -311,6 +313,7 @@ class InventoryToolIntegrationTests(unittest.TestCase):
             assert model_settings.store is False
             assert model_settings.extra_body is None
 
+            # Rebuilding an agent must not fall back to general chat instructions.
             service.system_prompt = None
             asyncio.run(service.create_agent())
             assert agent_class.call_args.kwargs["instructions"] == "Core + cnb_chat"

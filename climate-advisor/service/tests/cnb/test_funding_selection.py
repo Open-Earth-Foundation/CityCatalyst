@@ -342,6 +342,7 @@ async def test_funding_switch_replaces_only_untouched_materialized_structure(
         run = await _run(session)
         save = partial(save_funding_selection, session, run, reference_factory=factory)
         context = await save(_selection(first, opportunity_id))
+        # This is the materialization performed by GET /structure, with no draft.
         await workspace.ensure_template_chapters(
             run_id=run.run_id,
             chapters=normalize_template_chapters(context.template.chapter_schema),
@@ -353,6 +354,7 @@ async def test_funding_switch_replaces_only_untouched_materialized_structure(
                 body_markdown="Keep this text.",
                 missing_information=[],
             )
+            # Even an empty-status row must not lose an existing revision.
             async with factory() as reference, reference.begin():
                 row = await reference.get(ConceptNoteChapter, before[0].chapter_id)
                 row.status = "empty"
@@ -387,6 +389,7 @@ async def test_funding_switch_replaces_only_untouched_materialized_structure(
             assert await workspace.list_chapters(run_id=run.run_id) == saved
             assert run.selected_funding_opportunity_id == opportunity_id
         else:
+            # A pristine preview can switch templates without draft acknowledgement.
             updated = await save(selection)
             assert run.selected_funding_opportunity_id == replacement
             assert await workspace.list_chapters(run_id=run.run_id) == []
@@ -570,6 +573,7 @@ async def test_compatible_funding_switch_preserves_reordered_template_and_custom
         workspace, factory, session, run, first, second, opportunity_id, chapter = (
             fixture
         )
+        # Extend the fixture to two template chapters and put a custom chapter first.
         async with factory() as reference, reference.begin():
             reference.add(
                 ConceptNoteChapter(
@@ -632,6 +636,7 @@ async def test_edit_registration_reloads_funding_and_blocks_switch_until_finishe
             fixture
         )
         save = partial(save_funding_selection, session, run, reference_factory=factory)
+        # Simulate a request authorized before another tab changes the funding.
         stale_run = SimpleNamespace(
             run_id=run.run_id,
             user_id=run.user_id,
@@ -690,6 +695,7 @@ async def test_edit_registration_reloads_funding_and_blocks_switch_until_finishe
         proposal = await asyncio.wait_for(task, timeout=5)
         assert proposal.status == "proposed"
         await save(_selection(first, opportunity_id, second, None, True))
+        # SQLite has no advisory locks; exercise the real status/revision checks.
         monkeypatch.setattr("app.persistence.concept_notes.edits.lock_run", AsyncMock())
         with pytest.raises(EditOperationError) as stale:
             await service.apply(

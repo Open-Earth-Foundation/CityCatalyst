@@ -168,8 +168,11 @@ api:
 
   # Request configuration
   requests:
+    # Maximum time to wait for a response
     timeout_ms: 30000
+    # Maximum number of retries for failed requests
     max_retries: 3
+    # Delay between retries (exponential backoff)
     retry_delay_ms: 1000
 
 # Transport recovery after stream headers, before any non-replayable model output.
@@ -223,6 +226,7 @@ conversation:
 
 # Feature Flags
 features:
+  # Enable/disable streaming responses
   streaming_enabled: true
 
 # Logging Configuration

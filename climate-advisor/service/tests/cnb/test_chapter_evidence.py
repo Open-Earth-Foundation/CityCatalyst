@@ -116,13 +116,14 @@ async def test_every_page_is_read_with_the_chapter_requirements(settings):
     runner = ChapterRunner()
     result = await extract(settings, runner)
 
-    assert len(runner.reader_inputs) > 1
+    assert len(runner.reader_inputs) > 1  # several partitions
     assert all(payload["chapters"] == CHAPTERS for payload in runner.reader_inputs)
     assert sorted(s["page"] for p in runner.reader_inputs for s in p["sections"]) == [1, 2, 3, 4]
     by_chapter = {item.chapter_ref: item.excerpts for item in result}
+    # Invented text and unknown chapters are dropped; duplicates collapse.
     assert [(e.text, e.page) for e in by_chapter["scope"]] == [(PLACE, 1)]
     assert [(e.text, e.page) for e in by_chapter["budget"]] == [(COST, 2), (COST, 3)]
-    assert runner.selector_inputs == []
+    assert runner.selector_inputs == []  # every chapter is within its quota
 
 
 async def test_overfull_chapters_keep_the_selectors_choice(settings):
@@ -164,7 +165,7 @@ def test_chapter_requests_over_the_window_fall_back_to_summaries(settings, monke
     fitted = fit_context_window(payload, settings)
     assert fitted["source_documents"] == []
     assert fitted["run_context"]["source_text"]["mode"] == "summary"
-    assert payload["source_documents"]
+    assert payload["source_documents"]  # the caller's payload is unchanged
 
 
 def test_edit_planner_shares_every_chapters_quotations_once():
@@ -189,11 +190,13 @@ def test_edit_planner_shares_every_chapters_quotations_once():
         "chapter_excerpts": [
             {"chapter_ref": "scope", "excerpts": [{"text": PLACE, "page": 1}]},
             {"chapter_ref": "budget", "excerpts": [{"text": COST, "page": None, "anchor": "costs/block-ab12"}]},
+            # The same quotation kept for a second chapter is listed once.
             {"chapter_ref": "summary", "excerpts": [{"text": PLACE, "page": 1}]},
         ],
     }
     request = EditProposalRequest(instruction="Add the cost.", idempotency_key=uuid4())
     payload = build_planner_input(request, current, {"selected_sources": [source]})
+    # A quotation kept for another chapter is evidence for this one too.
     assert payload["run_context"]["source_excerpts"] == [
         {"source_index": "1", "text": PLACE, "page": 1},
         {"source_index": "1", "text": COST, "page": None, "heading": "costs"},
@@ -220,5 +223,5 @@ async def test_funding_change_refreshes_the_bundle(monkeypatch):
         session=SimpleNamespace(),
     )
 
-    assert response == "saved"
+    assert response == "saved"  # a failed refresh never undoes the save
     service.refresh_if_stale.assert_awaited_once_with(user_id="owner", run_id=run_id, token="token-1")

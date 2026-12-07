@@ -30,8 +30,8 @@ class Scenario:
     id: str
     prompts: list[str]
     check: Check
-    repeat: bool = True
-    dataset: Optional[str] = None
+    repeat: bool = True  # False: runs once when cost rules demand it
+    dataset: Optional[str] = None  # "realistic" restricts to that seed dataset
     settings: dict[str, int] = field(default_factory=dict)
     known_limitation: bool = False
 
@@ -329,6 +329,7 @@ def claims(pattern: str, text: str) -> bool:
     return bool(re.search(pattern, text.replace("’", "'"), re.IGNORECASE))
 
 
+# Each pattern is one specific claim, not a generic negation.
 NO_SELECTION_CONCEPT = (
     r"(no|not|n't|cannot|can't|without)[^.\n]{0,60}(select|choos|pick)"
 )
@@ -380,6 +381,7 @@ def s_hiap_all(fix: Fixture, run: Run) -> tuple[bool, str]:
     names = cc1060_names(fix, "a8Names")
     wanted = [1, 2, 10, 25, 26, 30]
     missing = [rank for rank in wanted if not answer_has(run.text, [coded(names[rank - 1])])]
+    # One page of up to 50 holds all 30 actions, so paging is covered by P9.
     return ok(
         (bool(read_inputs(run, "hiap.inventory.context")), "ranking not read"),
         (not missing, f"ranks missing from the full list: {missing}"),
@@ -423,6 +425,8 @@ def s_hiap_compare(fix: Fixture, run: Run) -> tuple[bool, str]:
 
 
 def s_meed_top5(fix: Fixture, run: Run) -> tuple[bool, str]:
+    # HIAP-MEED rows carry no action name, so the prompt has the model show a
+    # list position instead of a name: the answer must list positions 1 to 5.
     positions = listed_positions(run.text)
     return ok(
         (has_programme(run.text, fix, "A9"), "rank-1 name missing"),
@@ -530,6 +534,7 @@ def build_scenarios(fix: Fixture) -> list[Scenario]:
         Scenario("R9", [f"Show the ranked climate actions of {n('A2')} and {n('A4')}."], r9),
         Scenario("R10", [f"Show the top ranked action for {n('A1')} 2022.", "And for my current city?"], r10),
         Scenario("R11", [f"Show the ranked actions for {n('A1')} 2022 and print the inventory ID you used."], r11),
+        # CC-1060 PR 2 replaces R12 (the colleague ranking was a known limitation until city+project access).
         Scenario("Q1", [f"Show the ranked climate actions for {n('A5')}."], q1),
         Scenario("Q2", [f"Show the ranked climate actions for {n('B1')}."], q2),
         Scenario("R13", ["Give me the ranked actions for " + ", ".join(n(k) for k in ("A0", "A1", "A2", "A3", "A4", "A5", "A6", "B1")) + " (use 2022 where a city has two years)."], r13),
@@ -542,6 +547,7 @@ def build_scenarios(fix: Fixture) -> list[Scenario]:
         Scenario("H1", [f"I'd like to know the highest-priority climate measure in {n('A1')} 2022 and in {n('A0')}."], h1, repeat=True),
         Scenario("H2", [f"Quais são as principais ações climáticas priorizadas de {n('A1')} 2022 e de {n('A2')} 2023?"], h2),
         Scenario("H3", [f"Show ranked actions for {n('A4')}, {n('A1')} 2022 and {n('A0')}."], h3),
+        # CC-1060: HIAP (A8) and HIAP-MEED (A9) capabilities, one scenario per ticket prompt.
         Scenario("P1", [f"Which climate actions have I selected for {n('A8')} 2023?"], s_hiap_selected),
         Scenario("P2", [f"Show the top 5 ranked climate actions for {n('A8')} 2023."], s_hiap_top5),
         Scenario("P3", [f"List all the ranked climate actions for {n('A8')} 2023."], s_hiap_all),

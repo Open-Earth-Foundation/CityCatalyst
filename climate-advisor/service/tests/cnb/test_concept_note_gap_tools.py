@@ -63,6 +63,8 @@ def test_gap_tool_reads_the_narrowed_question_and_rebased_saved_answers():
         answered_so_far=saved,
     )
     rows = build_gap_list([chapter(0, "Financing", [narrowed])])["gaps"]
+    # After a narrowing, the listed question is the exact remaining ask and the
+    # saved answers still reach the chat.
     assert rows[0]["question"] == "What amount will the city contribute?"
     assert rows[0]["answered_so_far"] == saved
 
@@ -81,6 +83,7 @@ def test_open_gap_lists_source_suggestions_with_their_sources():
     ]
     rows = build_gap_list(chapters, include_closed=True)["gaps"]
     assert rows[0]["suggestions"] == [found]
+    # Suggestions guide open work only; closed gaps don't repeat stale values.
     assert "suggestions" not in rows[1]
 
 
@@ -98,6 +101,7 @@ def eucf_like_chapters():
                     4,
                     "Population",
                     state="resolved",
+                    # Source revalidation filled this gap from an uploaded file.
                     resolution=SimpleNamespace(
                         action="evidence_update", source_refs=["plan.pdf"]
                     ),
@@ -117,6 +121,7 @@ def test_lists_open_gaps_with_the_chapter_and_gap_numbers_the_draft_shows():
         (1, 2, "Contact persons"),
         (2, 1, "Mitigation target"),
     ]
+    # The popover's words, not the stored severity names.
     assert [row["label"] for row in result["gaps"]] == [
         "Required",
         "Optional",
@@ -128,7 +133,9 @@ def test_filters_by_chapter_number_severity_and_closed_state():
     chapters = eucf_like_chapters()
     political = build_gap_list(chapters, chapter_number=2)
     assert numbered(political["gaps"]) == [(2, 1, "Mitigation target")]
+    # Totals describe the whole note, not the filtered slice.
     assert political["open_total"] == 3
+    # A chapter that exists but is clear returns an empty, successful list.
     assert build_gap_list(chapters, chapter_number=3)["gaps"] == []
     optional = build_gap_list(chapters, severity="noncritical")
     assert numbered(optional["gaps"]) == [(1, 2, "Contact persons")]
@@ -164,10 +171,13 @@ def test_gap_numbers_count_markers_without_records_like_the_draft():
     closed = gap(4, "Old question", state="resolved")
     body = "\n\n".join(
         [
-            "[Information needed: ???]",
+            "[Information needed: ???]",  # No question to number.
             "[Information needed: Where are the cells?]",
+            # No record: the draft lists it as its own gap.
             "[Information needed: Who owns the schoolyards?]",
+            # A closed gap's leftover marker gets no row of its own.
             "[Information needed: Old question]",
+            # Differs from its record only by punctuation, so it pairs with it.
             "[Information needed: What is the budget]",
             "[Information needed: Where are the cells?]",
         ]
@@ -226,7 +236,7 @@ async def test_gap_tool_filters_real_chapters_and_reauthorizes_each_read(monkeyp
     authorize.assert_awaited_once_with(
         session_factory=sessions, user_id="owner", run_id=run_id
     )
-    for number in (0, 4, 10):
+    for number in (0, 4, 10):  # Deleted chapters do not extend the valid range.
         assert await invoke(chapter_number=number) == {
             "success": False,
             "error": f'No chapter {number}. Chapters: 1 "Applicant", 2 "Political commitments", 3 "Budget".',

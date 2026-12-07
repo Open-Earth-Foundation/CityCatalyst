@@ -89,6 +89,7 @@ def _document_with_envelope(envelope: dict) -> dict:
 def test_projection_preserves_full_envelope_equality() -> None:
     """English/Portuguese text, values, units, nulls, and instructions stay intact."""
     stored = deepcopy(FULL_ENVELOPE)
+    # Schema-permitted empty description must survive.
     stored["provider_annotation"] = {
         **FULL_PROVIDER_ANNOTATION,
         "short_description": "",

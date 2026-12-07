@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+# Add the app directory to the Python path
 app_dir = Path(__file__).parent.parent.parent / "app"
 sys.path.insert(0, str(app_dir))
 
@@ -43,17 +44,20 @@ class TestPrioritizerAPI:
             },
         ]
 
+        # Make the API call
         response = client.post(
             "/prioritizer/v1/start_prioritization", json=sample_city_data_request
         )
 
+        # Verify response
         assert response.status_code == 202
         data = response.json()
 
         assert "taskId" in data
         assert "status" in data
-        assert data["status"] in ["pending", "running"]
+        assert data["status"] in ["pending", "running"]  # Accept both statuses
 
+        # Verify taskId is a valid UUID
         try:
             uuid.UUID(data["taskId"])
         except ValueError:
@@ -64,8 +68,8 @@ class TestPrioritizerAPI:
         invalid_request = {
             "cityData": {
                 "cityContextData": {
-                    "locode": "",
-                    "populationSize": -1000,
+                    "locode": "",  # Invalid empty locode
+                    "populationSize": -1000,  # Invalid negative population
                 }
             }
         }
@@ -74,10 +78,12 @@ class TestPrioritizerAPI:
             "/prioritizer/v1/start_prioritization", json=invalid_request
         )
 
+        # Should return validation error
         assert response.status_code == 422
 
     def test_start_prioritization_strict_type_validation(self, client):
         """Test stricter Pydantic datatypes (non-negative ints, strict ints, patterns)."""
+        # populationSize as string (strict int), invalid locode pattern
         invalid_request_1 = {
             "cityData": {
                 "cityContextData": {"locode": "BRRIO", "populationSize": "6748000"},
@@ -91,6 +97,7 @@ class TestPrioritizerAPI:
             }
         }
 
+        # negative value for a NonNegativeInteger field
         invalid_request_2 = {
             "cityData": {
                 "cityContextData": {"locode": "BR RIO", "populationSize": 6748000},
@@ -104,6 +111,7 @@ class TestPrioritizerAPI:
             }
         }
 
+        # float provided where strict int is required
         invalid_request_3 = {
             "cityData": {
                 "cityContextData": {"locode": "BR RIO", "populationSize": 6748000},
@@ -112,7 +120,7 @@ class TestPrioritizerAPI:
                     "transportationEmissions": 2200.5,
                     "wasteEmissions": 800,
                     "ippuEmissions": 300,
-                    "afoluEmissions": -10,
+                    "afoluEmissions": -10,  # allowed to be negative but must be int
                 },
             }
         }
@@ -135,9 +143,11 @@ class TestPrioritizerAPI:
         """Test getting results for non-existent tasks (both single and bulk)."""
         fake_uuid = str(uuid.uuid4())
 
+        # Test single prioritization
         response = client.get(f"/prioritizer/v1/get_prioritization/{fake_uuid}")
         assert response.status_code == 404
 
+        # Test bulk prioritization
         response = client.get(f"/prioritizer/v1/get_prioritization_bulk/{fake_uuid}")
         assert response.status_code == 404
 
@@ -172,6 +182,7 @@ class TestPrioritizerAPI:
         """Test that prioritizer endpoints require proper POST data."""
         response = client.post("/prioritizer/v1/start_prioritization")
 
+        # Should return 422 for missing request body
         assert response.status_code == 422
 
     @patch("prioritizer.api._execute_prioritization")
@@ -210,6 +221,7 @@ class TestPrioritizerAPI:
             "language": ["en"],
         }
 
+        # Test mitigation only
         mitigation_request = base_request.copy()
         mitigation_request["prioritizationType"] = "mitigation"
         response = client.post(
@@ -220,6 +232,7 @@ class TestPrioritizerAPI:
         assert "taskId" in data
         assert "status" in data
 
+        # Test adaptation only
         adaptation_request = base_request.copy()
         adaptation_request["prioritizationType"] = "adaptation"
         response = client.post(
@@ -230,6 +243,7 @@ class TestPrioritizerAPI:
         assert "taskId" in data
         assert "status" in data
 
+        # Test both (default value)
         both_request = base_request.copy()
         both_request["prioritizationType"] = "both"
         response = client.post(
@@ -240,6 +254,7 @@ class TestPrioritizerAPI:
         assert "taskId" in data
         assert "status" in data
 
+        # Test invalid type
         invalid_request = base_request.copy()
         invalid_request["prioritizationType"] = "invalid_type"
         response = client.post(
@@ -399,6 +414,7 @@ class TestPrioritizerWorkflow:
         ]
         mock_get_actions.return_value = mock_actions
 
+        # Start prioritization
         response = client.post(
             "/prioritizer/v1/start_prioritization", json=sample_city_data_request
         )
@@ -440,6 +456,7 @@ class TestPrioritizerWorkflow:
             },
         ]
 
+        # Test valid bulk request (should succeed)
         bulk_request_valid = {
             "cityDataList": [
                 {
@@ -470,13 +487,15 @@ class TestPrioritizerWorkflow:
             "/prioritizer/v1/start_prioritization_bulk", json=bulk_request_valid
         )
 
+        # Verify response
         assert response.status_code == 202
         data = response.json()
 
         assert "taskId" in data
         assert "status" in data
-        assert data["status"] in ["pending", "running"]
+        assert data["status"] in ["pending", "running"]  # Accept both statuses
 
+        # Verify taskId is a valid UUID
         try:
             uuid.UUID(data["taskId"])
         except ValueError:

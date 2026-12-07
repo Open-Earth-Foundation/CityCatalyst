@@ -191,6 +191,7 @@ async def test_real_save_reload_preserves_identity_content_gaps_and_duplicate(
     assert renamed.status == "needs_review"
     assert renamed.gaps[0].gap_id == gap_id
     assert reloaded[0].revision_number == 1
+    # A custom chapter is soft-deleted without deleting its historical content.
     await apply_direct(
         sessions,
         run_id,

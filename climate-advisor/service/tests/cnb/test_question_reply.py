@@ -200,6 +200,7 @@ async def test_retry_reuses_exact_reply_only_after_prior_stream_releases(store):
     retried = await answer(store, thread_id, question_id, retry=True)
     assert retried[0] == claim[0]
     assert retried[1] != claim[1]
+    # Cleanup from an older request must not release the retry's active claim.
     await release_question_reply(store, claim)
     with pytest.raises(HTTPException):
         await answer(store, thread_id, question_id, retry=True)
@@ -237,7 +238,7 @@ async def test_disconnect_releases_claim_even_before_stream_initialization(store
 
     async def interrupted(*args):
         raise asyncio.CancelledError()
-        yield
+        yield  # An async generator is required by the streaming interface.
 
     handler._stream_response = interrupted
     with pytest.raises(asyncio.CancelledError):
@@ -416,6 +417,7 @@ async def test_card_retry_after_crash_respects_the_new_turn_owner(store):
             return turn, claim
 
     old_turn, old_claim = await send(False)
+    # The worker crashed without renewing or releasing. Its lease still blocks.
     with pytest.raises(HTTPException) as error:
         await send(True)
     assert error.value.detail["code"] == "concept_note_reply_in_progress"
@@ -466,6 +468,7 @@ async def test_postgres_renewal_and_takeover_keep_one_owner(postgres_store):
     )
     assert renewed is True and isinstance(rejected, HTTPException)
 
+    # A stalled worker races the next send after its lease lapsed.
     async with postgres_store() as session, session.begin():
         thread = await session.get(Thread, thread_id)
         thread.reply_turn_expires_at = datetime.now(UTC) - timedelta(seconds=1)

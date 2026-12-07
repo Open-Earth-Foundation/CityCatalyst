@@ -353,6 +353,7 @@ async def test_other_chat_modes_link_traces_before_model_start(monkeypatch, mode
     )
     monkeypatch.setattr("app.utils.streaming_runner.Runner.run_streamed", run_streamed)
     payload = MessageCreateRequest(user_id="user-1", content="Review the context")
+    # Every chat owns its root around the entire request, including persistence.
     with conversation_trace(
         payload.content, attributes=handler.workflow_context.telemetry()
     ):
@@ -408,7 +409,7 @@ async def test_cancellation_waits_for_inflight_telemetry_before_closing(
     try:
         if phase == "close":
             await asyncio.wait_for(started.wait(), timeout=2)
-            task.cancel()
+            task.cancel()  # Enter termination with the run already marked FAILED.
         assert await asyncio.to_thread(entered.wait, 2)
         if cancellation == "scope":
             scopes[0].cancel()

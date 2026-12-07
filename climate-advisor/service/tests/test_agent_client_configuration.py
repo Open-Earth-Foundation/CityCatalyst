@@ -23,6 +23,7 @@ class OpenRouterClientConfigurationTests(unittest.TestCase):
         with patch("app.services.agent_service.AsyncOpenAI") as mock_client_class:
             AgentService()
 
+            # Verify AsyncOpenAI was initialized with headers
             mock_client_class.assert_called_once()
             call_kwargs = mock_client_class.call_args[1]
             self.assertIn("default_headers", call_kwargs)

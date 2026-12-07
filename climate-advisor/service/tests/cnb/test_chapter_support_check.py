@@ -57,7 +57,7 @@ def test_unsupported_claim_becomes_a_one_question_gap():
     assert f"[Information needed: {NEW_QUESTION}]" in corrected.body_markdown
     assert [g.field_key for g in corrected.missing_information] == ["start_date", "cooling_centre_reporting"]
     assert records[0]["applied"] and records[0]["skipped"] is None
-    assert "The plan covers 12 corridors." in corrected.body_markdown
+    assert "The plan covers 12 corridors." in corrected.body_markdown  # supported text untouched
 
 
 @pytest.mark.parametrize(
@@ -102,6 +102,7 @@ async def test_draft_chapter_checks_the_draft_with_the_drafters_messages():
         @staticmethod
         async def run(agent: Any, messages: Any, run_config: Any) -> Any:
             seen.append((agent.name, messages))
+            # Source content must not reach the SDK's trace exporter.
             assert run_config.tracing_disabled and not run_config.trace_include_sensitive_data
             if agent.name == "Concept Note chapter drafter":
                 return SimpleNamespace(final_output=draft())

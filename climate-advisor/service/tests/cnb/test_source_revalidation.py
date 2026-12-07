@@ -172,6 +172,7 @@ async def test_failed_attempts_stay_retryable_until_the_budget_runs_out(
         assert claim is not None
         assert claim.user_id == "owner"
         assert claim.upload_ids == [upload_id]
+        # A leased job cannot be claimed twice.
         assert (
             await claim_source_revalidation(
                 session_factory=session_factory, run_id=run_id
@@ -194,6 +195,7 @@ async def test_failed_attempts_stay_retryable_until_the_budget_runs_out(
         is None
     )
 
+    # A later source re-queues everything with a fresh attempt budget.
     new_upload_id = uuid4()
     async with session_factory() as session, session.begin():
         run = await session.get(ConceptNoteRun, run_id)

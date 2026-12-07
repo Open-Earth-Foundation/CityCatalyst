@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 from app.tools.climate_vector_tool import ClimateToolResult, ClimateVectorSearchTool
 from app.config.settings import _load_llm_config
 
+# Load configuration from llm_config.yaml
 _llm_config = _load_llm_config()
 _default_top_k = _llm_config.tools.climate_vector_search.get("top_k", 3)
 _default_min_score = _llm_config.tools.climate_vector_search.get("min_score", 0.6)
@@ -146,7 +147,7 @@ class ClimateVectorSearchToolBehaviorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.matches), _default_top_k)
         self.assertEqual(self.session_factory.session.received_limits, [_default_top_k])
         self.assertIsNotNone(result.prompt_context)
-        assert result.prompt_context is not None
+        assert result.prompt_context is not None  # mypy/type-check friendly
         self.assertTrue(result.prompt_context.startswith("Relevant climate knowledge base excerpts"))
         self.assertEqual(result.prompt_context.count("Full Content:"), _default_top_k)
 
@@ -191,7 +192,7 @@ class ClimateVectorSearchToolBehaviorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.session_factory.session.received_limits, [])
 
     async def test_high_min_score_produces_no_results(self) -> None:
-        self.tool.min_score = 0.95
+        self.tool.min_score = 0.95  # Only allow near-perfect matches
 
         question = "Explain the scopes enumerated in the GPC."
         result = await self.tool.run(question)

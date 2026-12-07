@@ -163,6 +163,7 @@ def test_tool_observations_preserve_call_order_when_read_finishes_first(
         request_id="req-reverse",
         completed_count=0,
     )
+    # Finish read first (sequence 2), then discover (sequence 1).
     mlflow_logging.finish_tool_observation(
         pending,
         completed,

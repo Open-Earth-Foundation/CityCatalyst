@@ -333,6 +333,7 @@ async def test_completed_draft_overview_choices_survive_a_reload(chat_api, monke
         "options": ["Fill the budget gap", "Review the baseline"],
     }
     arguments = json.dumps({"question": question})
+    # The real tool output, as the SDK hands it to the stream after the call.
     output = await concept_note_ask_question.on_invoke_tool(
         ToolContext(
             context=None,
@@ -356,6 +357,8 @@ async def test_completed_draft_overview_choices_survive_a_reload(chat_api, monke
                     type="run_item_stream_event", name=name, item=item
                 )
 
+    # Only agent setup and the model run are stubbed; route, claim, stream,
+    # persistence and history reload are real.
     monkeypatch.setattr(messages, "StreamingHandler", StreamingHandler)
     monkeypatch.setattr(
         "app.utils.streaming_handler.prepare_stream_agent",

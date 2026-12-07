@@ -96,6 +96,7 @@ async def test_retry_after_a_failed_reply_preserves_and_dedupes_exact_text(
 ):
     client, factory, thread_id = chat_api
 
+    # The first attempt stores the question; its reply never arrives.
     await _post(client, thread_id, content)
     assert await _stored(factory, thread_id) == [("user", content)]
     await _post(client, thread_id, content, RETRY_OPTIONS)
@@ -122,6 +123,7 @@ async def test_retry_stores_the_question_when_the_first_attempt_never_arrived(
 ):
     client, factory, thread_id = chat_api
 
+    # A 502 before Climate Advisor saw the request leaves nothing stored.
     await _post(client, thread_id, "What is the budget?", RETRY_OPTIONS)
 
     assert await _stored(factory, thread_id) == [("user", "What is the budget?")]

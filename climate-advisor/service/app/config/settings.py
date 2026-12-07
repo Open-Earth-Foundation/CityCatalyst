@@ -430,6 +430,7 @@ class ToolConfig(BaseModel):
         description="Climate vector search tool configuration (loaded from llm_config.yaml if present, otherwise uses this fallback default)",
     )
     firecrawl: FirecrawlToolConfig = Field(default_factory=FirecrawlToolConfig)
+    # Numbers here are just a fallback if the llm_config.yaml is not present
 
 
 class RetentionConfig(BaseModel):

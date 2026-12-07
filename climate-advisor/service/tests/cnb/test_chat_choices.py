@@ -84,6 +84,7 @@ async def test_invalid_tool_arguments_go_back_to_the_model_without_ending_the_tu
     )
     assert output.startswith(INVALID_QUESTION_PREFIX)
     assert "distinct" in output
+    # The model gets the error and another step instead of an empty reply.
     behavior = stop_at_valid_question(
         None, [tool_result("concept_note_ask_question", output)]
     )

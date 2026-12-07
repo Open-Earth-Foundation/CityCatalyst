@@ -60,6 +60,7 @@ def build_city_data(
     ]:
         cityData[key] = None if contextData is None else contextData.get(key)
 
+    # Step 4: Override populationSize with value from requestBody if provided by the frontend (not 0-value or missing)
     if (
         requestData.get("populationSize") is not None
         and requestData.get("populationSize") >= 0

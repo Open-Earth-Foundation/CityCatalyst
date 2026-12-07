@@ -75,6 +75,7 @@ def migration_connection() -> Iterator[Connection]:
     engine = sa.create_engine(database_url)
     try:
         with engine.connect() as connection, connection.begin() as transaction:
+            # Isolate the affected pre-migration tables without touching other tests.
             schema = f"thread_migration_{uuid4().hex}"
             connection.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
             connection.execute(sa.text(f'SET LOCAL search_path TO "{schema}"'))
@@ -289,6 +290,7 @@ def test_upgrade_preserves_history_and_isolates_runs(
         == missing_thread
     )
 
+    # New replies and cascading deletion must only affect the chosen note.
     connection.execute(
         sa.text("""
         INSERT INTO messages (message_id, thread_id, user_id, text, role)
@@ -330,6 +332,7 @@ def test_upgrade_preserves_history_and_isolates_runs(
             == 3
         )
 
+    # Downgrade keeps the split history, and upgrading again must not clone it again.
     migration.downgrade()
     assert "concept_note_run_id" not in {
         column["name"] for column in sa.inspect(connection).get_columns("threads")

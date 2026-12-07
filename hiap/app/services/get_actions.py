@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # Configure retry strategy
 retry_strategy = Retry(
     total=3,  # number of retries
-    backoff_factor=1,
+    backoff_factor=1,  # wait 1, 2, 4 seconds between retries
     status_forcelist=[500, 502, 503, 504],  # HTTP status codes to retry on
     allowed_methods=["GET"],  # only retry on GET requests
 )
@@ -44,6 +44,7 @@ def get_actions(language: str = "en") -> Optional[list[dict]]:
 
     try:
         logger.info(f"Fetching data from {base_url} ...")
+        # Add timeout of 30 seconds for connection and read
         response = session.get(base_url, timeout=(10, 30))
 
         # Log response details

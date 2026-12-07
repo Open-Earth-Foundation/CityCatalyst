@@ -51,6 +51,7 @@ async def test_completed_summaries_recover_missing_text_without_duplicates():
             ),
         ]:
             await emit_cnb_reasoning(event, stream_id="one", stage="chat")
+        # A second part and a parallel worker are independent of the first part.
         item.summary.append(
             SimpleNamespace(type="summary_text", text="Confirming dates.")
         )

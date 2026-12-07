@@ -77,12 +77,15 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self) -> None:
         """Clean up test database and close connections."""
         self.identity_patcher.stop()
+        # Close test client first
         if hasattr(self, 'client'):
             self.client.close()
         
+        # Dispose of the engine to close all connections
         if hasattr(self, 'engine'):
             await self.engine.dispose()
         
+        # Clear dependency overrides
         if hasattr(self, 'app'):
             self.app.dependency_overrides.clear()
 
@@ -98,6 +101,7 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
             headers={"Authorization": "Bearer user-1"},
         )
         
+        # Should fail with appropriate error (400 or 404)
         self.assertIn(response.status_code, [400, 404, 422])
 
     def test_conversation_with_missing_thread_id(self) -> None:
@@ -127,9 +131,11 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
             headers={"Authorization": "Bearer user-1"},
         )
         
+        # Should succeed with streaming response
         self.assertEqual(response.status_code, 200)
         self.assertIn("text/event-stream", response.headers.get("content-type", ""))
         
+        # Parse SSE stream to find thread_id in done event
         thread_id = None
         for line in response.text.split('\n'):
             if line.startswith('data:'):
@@ -141,8 +147,10 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
                 except json.JSONDecodeError:
                     continue
         
+        # Verify thread_id was found
         self.assertIsNotNone(thread_id, "thread_id not found in SSE stream")
         
+        # Verify thread_id is a valid UUID string
         try:
             from uuid import UUID
             UUID(thread_id)
@@ -151,6 +159,7 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
 
     def test_subsequent_messages_use_created_thread(self) -> None:
         """Test that subsequent messages can use the auto-created thread."""
+        # First message without thread_id
         response1 = self.client.post(
             "/v1/messages",
             json={
@@ -162,6 +171,7 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
         
         self.assertEqual(response1.status_code, 200)
         
+        # Parse SSE stream to find thread_id in done event
         thread_id = None
         for line in response1.text.split('\n'):
             if line.startswith('data:'):
@@ -175,6 +185,7 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
         
         self.assertIsNotNone(thread_id, "thread_id not found in first message SSE stream")
         
+        # Second message with the same thread_id
         response2 = self.client.post(
             "/v1/messages",
             json={
@@ -185,9 +196,11 @@ class ErrorHandlingInConversationTests(unittest.IsolatedAsyncioTestCase):
             headers={"Authorization": "Bearer user-1"},
         )
         
+        # Should succeed with streaming response
         self.assertEqual(response2.status_code, 200)
         self.assertIn("text/event-stream", response2.headers.get("content-type", ""))
         
+        # Verify thread_id in second response matches
         thread_id_2 = None
         for line in response2.text.split('\n'):
             if line.startswith('data:'):

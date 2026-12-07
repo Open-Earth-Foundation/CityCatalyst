@@ -105,6 +105,7 @@ class ProviderStream(httpx.AsyncByteStream):
 def chat(monkeypatch, chat_service):
     """Keep the application and SDK real; isolate HTTP, history, and persistence."""
 
+    # Retain retry counts while removing backoff from deterministic local tests.
     monkeypatch.setattr(get_settings().llm.streaming, "retry_delay_ms", 0)
 
     async def run(*responses: ProviderStream | httpx.Response | Exception, tools=None):
@@ -113,6 +114,7 @@ def chat(monkeypatch, chat_service):
 
         async def transport(request: httpx.Request) -> httpx.Response:
             requests.append(json.loads(request.content))
+            # Repeat the final response when testing retry exhaustion.
             result = responses[min(len(requests), len(responses)) - 1]
             if isinstance(result, Exception):
                 raise result
@@ -132,6 +134,7 @@ def chat(monkeypatch, chat_service):
             max_retries=3,
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(transport)),
         )
+        # Preserve the configured retry count while avoiding real backoff in tests.
         monkeypatch.setattr(client, "_calculate_retry_timeout", lambda *args: 0)
         agent = Agent(
             name="Stream regression",

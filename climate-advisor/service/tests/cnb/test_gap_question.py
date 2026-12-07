@@ -127,17 +127,22 @@ async def test_uses_server_question_and_bounded_chapter_without_writing(gap_rout
     await propose_gap_question(**gap_route.args)
     context = gap_route.generate.call_args.args[1]
     assert context["question"] == "Original question"
+    # Answers saved on this gap version reach the model, so it asks only the rest.
     assert context["earlier_answers"] == (
         "1. Instrument?\nLoan\n\n2. Amount?\nNot decided yet"
     )
+    # Long chapters are cut around the gap, not from the start.
     assert len(context["chapter_excerpt"]) == 12000
     assert context["chapter_excerpt"].endswith("Original question]")
+    # Earlier accepted answers in this chapter steer the model away from re-asking.
     assert gap_route.previous.call_args.kwargs == {
         "run_id": gap_route.args["run_id"],
         "chapter_id": gap_route.chapter.chapter_id,
         "question": "Original question",
     }
+    # Whole entries: truncating would drop later answers and undecided parts.
     assert context["previous_answers"] == ["Earlier answer " * 300]
+    # Source-grounded values let the model confirm instead of asking from scratch.
     assert context["source_suggestions"] == [
         {"value": "Loan of EUR 2 million", "source_refs": ["Plan"]}
     ]
@@ -151,6 +156,7 @@ async def test_narrowed_gap_returns_only_the_literal_remaining_question(gap_rout
     gap.why_asking = ""
     gap_route.args["payload"].question = None
     result = await propose_gap_question(**gap_route.args)
+    # The persisted remainder is asked as one free-text field, with no model call.
     assert result.questions == [
         GapSubQuestion(question="What amount will the city contribute?", options=[])
     ]
@@ -159,6 +165,7 @@ async def test_narrowed_gap_returns_only_the_literal_remaining_question(gap_rout
     assert result.why_asking == "This information is required to complete the chapter."
     gap_route.generate.assert_not_called()
     gap_route.previous.assert_not_called()
+    # Reading the remainder writes nothing, so reopening the form changes no gap.
     gap_route.args["session"].commit.assert_not_called()
 
 
@@ -168,6 +175,7 @@ ESTIMATE = "The City estimates 120 volunteers, pending confirmation."
 @pytest.mark.parametrize(
     ("kept", "body", "resolution"),
     [
+        # A marker formatted unlike its question still anchors the excerpt.
         (
             "[Information needed: **original  question?**]",
             "Before " * 2000
@@ -175,6 +183,7 @@ ESTIMATE = "The City estimates 120 volunteers, pending confirmation."
             + " After" * 2000,
             None,
         ),
+        # An estimate to confirm anchors it even beyond the first 12,000 characters.
         (
             ESTIMATE,
             "Filler " * 3000
@@ -210,6 +219,7 @@ async def test_previous_answers_keep_only_accepted_text_from_this_chapter():
     run_id, chapter_id = uuid4(), uuid4()
     accepted, rejected = str(uuid4()), str(uuid4())
     question = "What is the requested instrument?"
+    # The app's real request templates, so their prose never counts as an answer.
     templates = json.loads(
         (
             Path(__file__).parents[4] / "app/src/i18n/locales/en/concept-notes.json"
@@ -277,6 +287,8 @@ async def test_previous_answers_keep_only_accepted_text_from_this_chapter():
                 question=question,
                 limit=6,
             )
+    # The rejected amount is asked again; the same question in another chapter
+    # does not count as answered here.
     assert answers == [
         "Grant",
         "1. Instrument?\nLoan\n\nPaid back over ten years.",

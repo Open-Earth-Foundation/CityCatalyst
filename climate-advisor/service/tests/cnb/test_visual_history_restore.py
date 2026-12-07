@@ -60,6 +60,7 @@ async def thread_with_visual(factory, later_turns: int, call=VISUAL_CALL):
     start = datetime.now(timezone.utc)
     rows = [
         (MessageRole.USER, QUESTION, None),
+        # A visual-only reply is saved with empty text.
         (MessageRole.ASSISTANT, "", [call]),
     ]
     for i in range(later_turns):
@@ -71,6 +72,7 @@ async def thread_with_visual(factory, later_turns: int, call=VISUAL_CALL):
         thread = await ThreadService(session).create_thread(
             ThreadCreateRequest(user_id="owner")
         )
+        # Explicit timestamps keep the order stable at SQLite's resolution.
         for offset, (role, text, tools) in enumerate(rows):
             session.add(
                 Message(
@@ -112,6 +114,8 @@ async def test_recent_visual_restores_and_replays_compacted(factory) -> None:
     visuals, history = await both_views(factory, thread_id)
 
     assert visuals == [{"title": "EUR 100 budget split", "html": HTML}]
+    # The model keeps the question that holds the values and the visual title,
+    # but never the HTML, and is not told anything was omitted.
     assert history[0] == {"role": "user", "content": QUESTION}
     [replay] = [
         m for m in history if m["content"].startswith("INTERNAL_TOOL_OUTPUT_JSON\n")
@@ -127,10 +131,12 @@ async def test_recent_visual_restores_and_replays_compacted(factory) -> None:
 
 async def test_visual_beyond_model_window_is_flagged(factory) -> None:
     window = get_settings().llm.conversation.retention.max_loaded_messages
+    # Enough later turns that the visual turn falls outside the loaded window.
     thread_id = await thread_with_visual(factory, later_turns=window // 2)
 
     visuals, history = await both_views(factory, thread_id)
 
+    # The user still sees the chart, but the model no longer has its values.
     assert visuals == [{"title": "EUR 100 budget split", "html": HTML}]
     assert QUESTION not in json.dumps(history)
     assert "EUR 100 budget split" not in json.dumps(history)
@@ -181,6 +187,7 @@ async def test_streaming_handler_requests_notice_only_for_cnb(cnb: bool) -> None
     assert loader.call_args.kwargs["note_omitted_messages"] is cnb
 
 
+# Two levels of nested <use>: enough to trip the chat's check, never a freeze.
 NESTED_USE = (
     '<svg><symbol id="a"><path d="M0 0"/></symbol><g id="b"><use href="#a"/></g>'
     '<use href="#b"/></svg>'
@@ -190,6 +197,7 @@ NEW_FORMAT = {
     "arguments": {"title": "Icons", "html": NESTED_USE},
     "result_json": {**VISUAL_CALL["result_json"], "data": {"title": "Icons"}},
 }
+# Rows saved before the result dropped the HTML kept it only in data.html.
 OLD_FORMAT = {
     **VISUAL_CALL,
     "arguments": "{...}",

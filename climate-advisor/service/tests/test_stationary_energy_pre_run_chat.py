@@ -219,6 +219,7 @@ def test_pre_run_page_agent_uses_stationary_energy_prompt_and_pre_run_tools(
     agent_kwargs = mock_agent_class.call_args.kwargs
     tool_names = [getattr(tool, "name", "") for tool in agent_kwargs["tools"]]
     assert agent_kwargs["instructions"] == "stationary_energy_review prompt"
+    # Read-only inventory questions are answered without starting a run.
     assert tool_names == [
         "inventory_status_overview",
         "inventory_emissions_context",

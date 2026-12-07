@@ -19,6 +19,7 @@ for index, city in enumerate(output):
         validate(instance=city, schema=schema)
     except ValidationError as e:
         print(f"Validation error at entry {index}: {e.message}")
+        # Optionally print the failing part of the instance
         print(f"Failing instance: {city}")
         all_valid = False
 

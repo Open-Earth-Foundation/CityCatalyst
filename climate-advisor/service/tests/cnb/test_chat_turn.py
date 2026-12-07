@@ -35,6 +35,8 @@ AUTH = "Bearer owner-token"
 async def chat_api(tmp_path, monkeypatch):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'chat.db'}")
 
+    # SQLite fails a read-to-write lock upgrade at once ("database is locked").
+    # Take the write lock up front so concurrent writers wait, as Postgres rows do.
     @event.listens_for(engine.sync_engine, "connect")
     def manual_transactions(dbapi_connection, _record):
         dbapi_connection.isolation_level = None
@@ -266,6 +268,7 @@ async def test_renewal_extends_only_a_live_lease_held_by_the_same_turn(chat_api)
     assert (await lease_expiry(factory, thread_id))[1] > claimed_until
     assert not await renew_reply_turn(factory, thread_id, uuid4())
 
+    # A worker that stalled past its lease cannot revive it.
     async with factory() as session, session.begin():
         thread = await session.get(Thread, thread_id)
         thread.reply_turn_expires_at = datetime.now(UTC) - timedelta(seconds=1)
@@ -281,14 +284,16 @@ async def test_silent_reply_after_disconnect_renews_its_short_lease(
 
     async def silent_model(handler, *_args):
         started.set()
+        # No tokens and no subscriber for longer than several leases.
         await asyncio.sleep(3)
         handler.assistant_tokens.append("About 2M EUR.")
         yield b"event: message\ndata: {}\n\n"
 
+    # A 1 s lease renewed every 0.05 s tolerates slow CI runners.
     monkeypatch.setattr(chat_turn, "REPLY_TURN_LEASE", timedelta(seconds=1))
     monkeypatch.setattr(messages, "REPLY_TURN_RENEW_SECONDS", 0.05)
     monkeypatch.setattr(streaming_handler, "stream_agent_events", silent_model)
-    await start_reply(factory, thread_id)
+    await start_reply(factory, thread_id)  # The SSE response is never read.
     await asyncio.wait_for(started.wait(), 2)
     await asyncio.sleep(2)
     assert await history(client, thread_id) == (True, [("user", "Budget")])
@@ -323,6 +328,7 @@ async def test_lost_lease_stops_generation_and_drops_the_late_reply(
     response = await start_reply(factory, thread_id)
     await asyncio.wait_for(started.wait(), 2)
 
+    # Another worker took the thread after this one missed its renewals.
     takeover = uuid4()
     async with factory() as session, session.begin():
         thread = await session.get(Thread, thread_id)

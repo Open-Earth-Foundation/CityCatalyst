@@ -54,6 +54,7 @@ async def workspace():
     """Seed one chapter, its first revision and one open gap in an isolated workspace."""
     async with _workspace_repository() as (repository, session_factory):
         async with session_factory() as session, session.begin():
+            # This single-connection SQLite fixture already serializes writes.
             raw = await (await session.connection()).get_raw_connection()
             await raw.driver_connection.create_function(
                 "pg_advisory_xact_lock", 1, lambda _: None
@@ -734,7 +735,7 @@ async def test_apply_rejects_a_stale_gap_or_saved_answer_atomically(workspace) -
     body = before.body_markdown
     narrowing = f"{LEAD_ANSWER} {BUDGET_MARKER}"
     for bindings in (
-        [],
+        [],  # Legacy proposals without a binding must be reviewed again.
         [gap_binding(version=1, mode="narrow", saved="Other")],
         [gap_binding(version=2, mode="narrow", saved=saved)],
     ):
@@ -934,6 +935,8 @@ async def test_estimate_stays_visible_until_its_saved_confirmation_is_accepted(
     assert chapter.body_markdown == f"## Implementation\n\n{ESTIMATE}"
     [gap] = chapter.gaps
     assert (gap.state, gap.version, gap.resolution.answer) == ("caveat", 2, ESTIMATE)
+    # SQLite timestamps non-partial resolutions to the second. Give the earlier
+    # estimate its own timestamp so the public projection orders it before confirmation.
     async with workspace._session_factory() as session, session.begin():
         await session.execute(
             update(ConceptNoteGapResolution)
@@ -1069,6 +1072,7 @@ async def test_only_a_reviewed_edit_to_the_estimate_resolves_its_caveat(workspac
         "Partial reply",
     )
 
+    # Only part of the accepted estimate is the anchor. The saved reply is separate.
     binding = gap_binding(version=2, mode="confirm_estimate", saved="Partial reply")
     await apply_changes(
         workspace,
@@ -1157,6 +1161,7 @@ async def test_revalidation_keeps_progress_only_for_the_same_open_question(
 @pytest.mark.parametrize(
     ("saves", "state", "question", "carried"),
     [
+        # A new cited suggestion for the same question keeps the saved answers.
         (["Loan"], "open", "confirm the lead partner", "Loan"),
         (["Loan"], "open", BUDGET_QUESTION, None),
         (["Loan"], "resolved", LEAD_QUESTION, None),
@@ -1191,6 +1196,7 @@ async def test_revalidation_carries_saved_answers_only_for_the_same_open_questio
     )
     [gap] = (await fixture_chapter(workspace)).gaps
     assert (gap.version, gap.answered_so_far) == (2, carried)
+    # The open card from before the refresh still cannot overwrite the answers.
     assert not await save_answers(workspace, "Grant", previous, version=1)
     if carried:
         assert await save_answers(workspace, "Loan, Grant", carried, version=2)
@@ -1248,6 +1254,7 @@ async def test_working_copy_keeps_gap_answer_progress_with_independent_identity(
     assert (copied.original_question, copied.accepted_passages) == expected
     assert (source.original_question, source.accepted_passages) == expected
 
+    # Clearing the copy's progress does not change the source gap.
     async with workspace._session_factory() as session, session.begin():
         copied_row = await session.get(ConceptNoteGap, copied.gap_id)
         copied_row.answer_progress = None

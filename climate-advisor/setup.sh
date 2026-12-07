@@ -18,6 +18,7 @@ fi
 
 echo "Found .env configuration file"
 
+# Check if required environment variables are set
 if ! grep -q "OPENROUTER_API_KEY" .env || ! grep -q "CA_DATABASE_URL" .env; then
     echo "Required environment variables not found in .env"
     echo "   Please ensure OPENROUTER_API_KEY and CA_DATABASE_URL are set"

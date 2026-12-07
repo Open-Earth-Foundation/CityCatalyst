@@ -308,6 +308,7 @@ async def test_incremental_build_analyzes_only_the_new_upload(monkeypatch) -> No
 
     assert await service.build(user_id="owner", run_id=run_id, token="token")
 
+    # Only the new upload is analyzed; the reused one is re-read for its text.
     analyze.assert_awaited_once()
     assert analyze.await_args.kwargs["upload_id"] == new_upload_id
     assert sorted(
@@ -376,6 +377,7 @@ async def test_build_without_uploads_completes_without_document_evidence(
     fail_build.assert_not_awaited()
     completed = complete_build.await_args.kwargs
     assert completed["selected_sources"] == []
+    # A failed city lookup is optional: it warns and keeps any stored profile.
     assert completed["city"] is None
     assert completed["optional_sources"] == {
         "city": "unavailable",
@@ -740,6 +742,7 @@ async def test_stale_visual_contract_reprojects_without_markdown_llm() -> None:
     )
     client = SimpleNamespace(
         get_concept_note_structured=AsyncMock(return_value=structured),
+        # Source text is re-read for the prompt budget; only the LLM must stay idle.
         get_concept_note_markdown=AsyncMock(
             return_value=ConceptNoteMarkdownArtifact(
                 markdown=markdown,
@@ -862,6 +865,7 @@ def _source_text_build(
     )
 
     async def get_markdown(*, upload_id: str, token: str) -> ConceptNoteMarkdownArtifact:
+        # The reused upload is fetched only to recover its text.
         if fail_reused_fetch and upload_id == str(uploads[0].upload_id):
             raise CityCatalystClientError("unavailable", status_code=503)
         return artifacts[upload_id]
@@ -976,6 +980,7 @@ async def test_chapter_quotations_follow_the_template_and_are_reused_while_curre
     assert await service.build(user_id="owner", run_id=run_id, token="token")
 
     reused, new = complete_build.await_args.kwargs["selected_sources"]
+    # The reused source already holds quotations for this template.
     extract.assert_awaited_once()
     call = extract.await_args.kwargs
     assert call["source_label"] == "new.pdf"
@@ -997,6 +1002,8 @@ async def test_failed_chapter_quotations_keep_the_bundle(monkeypatch) -> None:
 
     sources = complete_build.await_args.kwargs["selected_sources"]
     assert extract.await_count == 2
+    # No fingerprint is stored, so the next build retries the extraction;
+    # the failed one is recorded so opening the workspace does not.
     current = chapter_evidence_fingerprint(get_settings(), template_chapter_requirements(TEMPLATE))
     assert all(s.chapter_evidence_fingerprint is None and not s.chapter_excerpts for s in sources)
     assert all(s.chapter_evidence_failed_fingerprint == current for s in sources)
@@ -1075,6 +1082,7 @@ async def test_refresh_rebuilds_only_when_the_city_inventory_changed(
     ) == "building"
     assert queue.await_count == 1
 
+    # Drafting reads the context mid-run, so a changed inventory waits.
     state = replace(state, status="ready", draft_running=True)
     assert await service.refresh_if_stale(
         user_id="owner", run_id=uuid4(), token="token"
@@ -1122,6 +1130,7 @@ async def test_refresh_rebuilds_when_quotations_predate_the_template(monkeypatch
     sources.return_value = [stored.model_copy(update={"chapter_evidence_fingerprint": None})]
     assert await service.refresh_if_stale(user_id="owner", run_id=uuid4(), token="t") == "queued"
     queue.assert_awaited_once()
+    # A failed extraction for the current template does not rebuild on every open.
     sources.return_value = [
         stored.model_copy(
             update={

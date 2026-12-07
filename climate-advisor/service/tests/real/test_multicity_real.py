@@ -131,6 +131,7 @@ async def test_r15_model_flow(guard: CostGuard) -> None:
             outcomes.append((label, run, first.response if first else None))
 
         (_, run_a, resp_a), (_, run_b, resp_b) = outcomes
+        # The model may refuse before reaching Core; then only the answers can differ.
         core_same = (
             resp_a is None and resp_b is None
         ) or (

@@ -96,6 +96,7 @@ def start_detached_cnb_stream(
             except TimeoutError:
                 logger.warning("Timed out releasing Concept Note reply turn")
             finally:
+                # A fast next send after done must see the lease released.
                 for chunk in terminal:
                     publish(chunk)
                 publish(None)

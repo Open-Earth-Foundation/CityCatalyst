@@ -172,7 +172,7 @@ export default function ImportRowIssues({
               {data.omittedFromTotalTonnes ? (
                 <span data-testid="import-omitted-tonnes">
                   {t("import-rows-omitted-tonnes", {
-                    tonnes: data.omittedFromTotalTonnes.toLocaleString(),
+                    tonnes: data.omittedFromTotalTonnes.toLocaleString(lng),
                   })}
                 </span>
               ) : null}
@@ -211,6 +211,15 @@ export default function ImportRowIssues({
                   <Text color="content.secondary">
                     {t(`import-row-issue-${row.issue}`, {
                       notationKey: row.notationKey,
+                      ...(row.parentSuperseded && {
+                        parentValue:
+                          row.parentSuperseded.parentValue?.toLocaleString(),
+                        childrenSum: (
+                          row.parentSuperseded.childrenSum ?? 0
+                        ).toLocaleString(),
+                        childrenCount: row.parentSuperseded.childrenCount,
+                        gap: row.parentSuperseded.gap?.toLocaleString(),
+                      }),
                     })}
                   </Text>
                 </Table.Cell>

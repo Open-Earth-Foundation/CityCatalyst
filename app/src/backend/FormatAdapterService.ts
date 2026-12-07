@@ -277,6 +277,10 @@ export default class FormatAdapterService {
       "emission factor - description",
       "emission factor description",
     ]);
+    const efYearIdx = this.col(h, [
+      "emission factor - year",
+      "emission factor year",
+    ]);
 
     const rows: ExtractedRow[] = [];
     const warnings: string[] = [];
@@ -373,6 +377,9 @@ export default class FormatAdapterService {
           ? {
               emissionFactorDescription: this.strVal(get(efDescriptionIdx)),
             }
+          : {}),
+        ...(efYearIdx >= 0
+          ? { emissionFactorYear: this.numVal(get(efYearIdx)) }
           : {}),
         ...(efCO2Idx >= 0
           ? { emissionFactorCO2: this.numVal(get(efCO2Idx)) }

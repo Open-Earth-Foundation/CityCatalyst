@@ -16,6 +16,9 @@ export const GRID_GENERATION_GPC_REF = "I.4.4";
  */
 const OMITTED_FROM_TOTAL_GPC_REFS: ReadonlySet<string> = new Set([
   GRID_GENERATION_GPC_REF,
+  "I.7.3",
+  "I.8.3",
+  "II.5.3",
   "III.1.3",
   "III.2.3",
   "III.3.3",
@@ -49,6 +52,19 @@ export function isOmittedGPCReference(
   return (
     gpcReferenceNumber != null &&
     OMITTED_FROM_TOTAL_GPC_REFS.has(gpcReferenceNumber)
+  );
+}
+
+/**
+ * A sector I-III subsector reference (`I.3`): its value has no scope split
+ * (GPC Table 2.1, CC-1311). Sectors IV-V are reported per subsector anyway.
+ */
+export function isUnsplitSubsectorRef(
+  gpcReferenceNumber?: string | null,
+): boolean {
+  return (
+    gpcReferenceNumber != null &&
+    /^(I|II|III)\.\d+$/.test(gpcReferenceNumber)
   );
 }
 

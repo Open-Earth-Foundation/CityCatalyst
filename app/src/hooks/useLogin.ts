@@ -3,7 +3,7 @@ import { signIn } from "next-auth/react";
 import { useParams } from "next/navigation";
 import { logger } from "@/services/logger";
 import { trackEvent, identifyUser } from "@/lib/analytics";
-import { isIdentityLoginEnabledClient } from "@/lib/identity";
+import { isIdentityLoginEnabledClient } from "@/lib/identity/config";
 
 export type LoginData = {
   email: string;

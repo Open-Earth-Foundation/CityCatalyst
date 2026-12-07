@@ -16,7 +16,7 @@ Inputs:
   - `--max-deployment-followups`: Maximum number of unhealthy deployments to inspect in detail. Default `200`.
   - `--max-job-followups`: Maximum number of failed jobs to inspect in detail. Default `500`.
   - `--max-log-lines`: Maximum number of log lines fetched per log call. Default `80`.
-  - `--output-dir`: Directory for generated report files. Defaults to `.cursor/skills/k8s-health-audit/logs`.
+  - `--output-dir`: Directory for generated report files. Defaults to `tools/k8s/logs`.
   - `--skip-logs`: Skip pod log collection.
 - Files/paths:
   - Reads local kubeconfig through the user's normal `kubectl` setup.
@@ -29,7 +29,7 @@ Outputs:
 - Stdout prints the report path and a short status summary.
 
 Usage (from project root):
-- python .cursor/skills/k8s-health-audit/scripts/k8s_health_audit.py --context dev-cluster-readonly
+- python tools/k8s/k8s_health_audit.py --context dev-cluster-readonly
 """
 
 from __future__ import annotations
@@ -49,8 +49,8 @@ from typing import Any
 
 LOGGER = logging.getLogger("k8s_health_audit")
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILL_ROOT = SCRIPT_DIR.parent
-DEFAULT_OUTPUT_DIR = SKILL_ROOT / "logs"
+
+DEFAULT_OUTPUT_DIR = SCRIPT_DIR / "logs"
 READONLY_CONTEXT_SUFFIX = "-readonly"
 
 READ_ONLY_VERBS = {"get", "list", "watch"}

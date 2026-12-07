@@ -10,7 +10,7 @@ Inputs:
   - `--kind`: Optional resource kind hint (for example: service, pod, ingress, deployment, node).
   - `--name`: Optional resource name hint.
   - `--output-dir`: Optional output folder for markdown/json artifacts.
-    Defaults to `.cursor/skills/k8s-readonly-query/logs`.
+    Defaults to `tools/k8s/logs`.
   - `--max-log-lines`: Optional tail line count for pod logs in diagnose mode. Default `120`.
 - Files/paths:
   - Reads kubeconfig/auth state already configured for `kubectl`.
@@ -23,7 +23,7 @@ Outputs:
 - Stdout with artifact paths and short status line.
 
 Usage (from project root):
-- python .cursor/skills/k8s-readonly-query/scripts/k8s_readonly_query.py --context dev-cluster-readonly --question "what internal address does service api have?" --kind service --name api
+- python tools/k8s/k8s_readonly_query.py --context dev-cluster-readonly --question "what internal address does service api have?" --kind service --name api
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ from typing import Any
 
 LOGGER = logging.getLogger("k8s_readonly_query")
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILL_ROOT = SCRIPT_DIR.parent
-DEFAULT_OUTPUT_DIR = SKILL_ROOT / "logs"
+
+DEFAULT_OUTPUT_DIR = SCRIPT_DIR / "logs"
 READONLY_CONTEXT_SUFFIX = "-readonly"
 WRITE_VERBS = {
     "annotate",

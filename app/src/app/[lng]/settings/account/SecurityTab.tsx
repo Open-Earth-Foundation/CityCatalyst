@@ -2,7 +2,7 @@
 
 import { BodyMedium, TitleMedium } from "@/components";
 import { getIdentityPublicConfig } from "@/lib/identity-config";
-import { Box, Button, VStack } from "@chakra-ui/react";
+import { Button, VStack } from "@chakra-ui/react";
 import { TFunction } from "i18next";
 import { UserInfoResponse } from "@/util/types";
 
@@ -26,15 +26,13 @@ const SecurityTab = ({
       <TitleMedium>{t("security")}</TitleMedium>
       <BodyMedium>{t("security-managed-by-identity")}</BodyMedium>
       {securityUrl ? (
-        <Box>
-          <Button
-            onClick={() => {
-              window.open(securityUrl, "_blank", "noopener,noreferrer");
-            }}
-          >
-            {t("open-identity-security")}
-          </Button>
-        </Box>
+        <Button
+          onClick={() => {
+            window.open(securityUrl, "_blank", "noopener,noreferrer");
+          }}
+        >
+          {t("open-identity-security")}
+        </Button>
       ) : null}
     </VStack>
   );

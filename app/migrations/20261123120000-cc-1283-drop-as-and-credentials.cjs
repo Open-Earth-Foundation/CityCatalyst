@@ -3,6 +3,10 @@
 /**
  * CC-1283: credentials and the in-process OAuth AS leave CityCatalyst.
  * Identity owns passwords, 2FA, clients and grants.
+ *
+ * DO NOT apply until authentication data has been copied to the identity
+ * service and CC-1281 + CC-1337 (flag + env) are live on the target env.
+ * Down recreates empty tables/columns — restore from backup if rolled back.
  */
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {

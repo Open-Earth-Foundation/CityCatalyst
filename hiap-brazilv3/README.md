@@ -1,6 +1,6 @@
 # HIAP Brazil v3 (scaffold)
 
-FastAPI scaffold for the Brazil v3 climate-action prioritization service (CC-1023). It serves `POST /v1/prioritize`. No other service calls it yet. The design follows `hiap-meed/docs/modular-hiap-architecture-rfc.md`.
+FastAPI scaffold for the Brazil v3 climate-action prioritization service (CC-1023). It serves `POST /v1/prioritize`. No other service calls it yet.
 
 The service is a scaffold. Its rankings are fictitious mock data, so do not use them for decisions. Mitigation and adaptation share the same three pillars only as a scaffold assumption, not as a decision.
 

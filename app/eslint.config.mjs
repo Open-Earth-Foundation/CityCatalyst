@@ -5,7 +5,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import reactCompiler from "eslint-plugin-react-compiler";
 
-// Package boundaries for the modular monolith (app/docs/ModularMonolith.md, §2).
+// Package boundaries for the modular monolith.
 // Each package may import only the packages listed here, and only through
 // "@/modules/<package>" or, for server-only code, "@/modules/<package>/server". Severity is "warn" until CC-1184 has moved code into
 // src/modules/; its last ticket switches it to "error".

@@ -42,6 +42,8 @@ import type {
 import type { ProjectAttributes } from "@/models/Project";
 import type { OrganizationAttributes } from "@/models/Organization";
 import type { VersionAttributes } from "@/models/Version";
+import type { ImportedInventoryFileAttributes } from "@/models/ImportedInventoryFile";
+import type { UserFileAttributes } from "@/models/UserFile";
 import type { BoundingBox } from "@/util/geojson";
 import type { EditProposal } from "@/util/concept-note-edit-types";
 
@@ -273,7 +275,7 @@ export interface fileContentValues {
 
 export interface UserFileResponse {
   id: string;
-  userId: string;
+  userId: UserFileAttributes["userId"];
   cityId: string;
   fileReference: string;
   url: string;
@@ -965,7 +967,7 @@ export interface CCRATopRisksDataAdaptaBrazil {
 
 export interface ImportedFileResponse {
   id: string;
-  userId: string;
+  userId: ImportedInventoryFileAttributes["userId"];
   cityId: string;
   inventoryId: string;
   fileName: string;

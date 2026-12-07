@@ -3,7 +3,7 @@
 Conventions in this repository are enforced by checks, not described in prose. Run the checks for every service you touch and fix what they report. A failure message says what to do instead.
 
 - `app/`: `npm run check` (ESLint, TypeScript, convention tests), and the Jest tests for what you changed: `npm run jest -- <path> --coverage=false`.
-- Python services (`climate-advisor/`, `hiap/`, `hiap-meed/`, `hiap-brazilv3/`, `global-api/`): from the repository root, `python tools/ruff_ratchet.py <service>`, and the service's pytest suite.
+- Python services (`climate-advisor/`, `hiap/`, `hiap-meed/`, `hiap-brazilv3/`, `global-api/`): from the repository root, `python3 tools/ruff_ratchet.py <service>`, and the service's pytest suite.
 
 What the checks cannot catch:
 

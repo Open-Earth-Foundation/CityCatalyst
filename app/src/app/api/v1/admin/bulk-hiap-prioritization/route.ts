@@ -3,11 +3,8 @@
  *
  * Processes High Impact Action Prioritization for multiple cities in batches.
  *
- * See ./README.md for comprehensive documentation including:
- * - Architecture diagrams
- * - Status flow
- * - Cron job integration
- * - Progress monitoring
+ * The check-hiap-jobs cron starts each next batch; its README covers the
+ * status flow and monitoring.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "@/util/api";

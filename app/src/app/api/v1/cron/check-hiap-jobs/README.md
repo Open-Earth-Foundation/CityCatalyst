@@ -223,7 +223,7 @@ kubectl logs -l job-name=citycatalyst-check-hiap-jobs --tail=20 | grep -E "START
 
 ## Related Documentation
 
-- **API Documentation**: [../../v1/admin/bulk-hiap-prioritization/README.md](../../v1/admin/bulk-hiap-prioritization/README.md) - Full system documentation
+- **API Route**: `app/src/app/api/v1/admin/bulk-hiap-prioritization/route.ts` - Bulk prioritization endpoint
 - **Kubernetes Config**: `k8s/cc-check-hiap-jobs.yml` - CronJob definition
 - **Test Kubernetes Config**: `k8s/test/cc-test-check-hiap-jobs.yml` - Test CronJob targeting `cc-test-web`
 - **Ingress Security**: `k8s/cc-ingress.yml` - Network-level protection

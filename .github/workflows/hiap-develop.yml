@@ -17,6 +17,7 @@ on:
     paths:
       - "hiap/**"
       - ".github/workflows/hiap-develop.yml"
+      - "tools/ruff_ratchet.py"
     types: [opened, synchronize, reopened]
 
 # Notes:
@@ -76,6 +77,13 @@ jobs:
       - name: Install dependencies (uv)
         working-directory: hiap
         run: uv sync --frozen
+
+      - name: Check uv.lock matches pyproject.toml
+        working-directory: hiap
+        run: uv lock --check
+
+      - name: Ruff ratchet (no new lint violations)
+        run: python tools/ruff_ratchet.py hiap
 
       - name: Run non-external tests
         working-directory: hiap

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from app.config.settings import PromptsConfig, _load_llm_config
@@ -36,43 +37,12 @@ def test_prompt_include_directive_resolves_relative_tools_fragment(tmp_path) -> 
 
 
 def test_configured_prompt_files_use_required_schema_blocks() -> None:
-    """Ensure llm_config prompt entries stay aligned with AGENTS.md."""
+    """Every prompt configured in PromptsConfig uses the required blocks."""
     prompts = _load_llm_config().prompts
-    prompt_entries = {
-        "cnb_chat_suggestions": prompts.cnb_chat_suggestions,
-        "core": prompts.core,
-        "chat": prompts.chat,
-        "stationary_energy_review": prompts.stationary_energy_review,
-        "cnb_chat": prompts.cnb_chat,
-        "cnb_chat_edit_planner": prompts.cnb_chat_edit_planner,
-        "cnb_chat_edit_review": prompts.cnb_chat_edit_review,
-        "cnb_funding_opportunity_research": (prompts.cnb_funding_opportunity_research),
-        "cnb_funder_identity_matching": prompts.cnb_funder_identity_matching,
-        "cnb_similar_project_matching": prompts.cnb_similar_project_matching,
-        "cnb_source_document_mapping": prompts.cnb_source_document_mapping,
-        "cnb_source_summary_synthesis": prompts.cnb_source_summary_synthesis,
-        "cnb_source_question_reading": prompts.cnb_source_question_reading,
-        "cnb_source_chapter_evidence": prompts.cnb_source_chapter_evidence,
-        "cnb_source_chapter_evidence_selection": (
-            prompts.cnb_source_chapter_evidence_selection
-        ),
-        "cnb_chapter_drafting": prompts.cnb_chapter_drafting,
-        "cnb_chapter_support_check": prompts.cnb_chapter_support_check,
-        "cnb_source_impact_review": prompts.cnb_source_impact_review,
-        "cnb_draft_overview": prompts.cnb_draft_overview,
-        "cnb_chapter_validation_completeness": (
-            prompts.cnb_chapter_validation_completeness
-        ),
-        "cnb_chapter_validation_consistency": (
-            prompts.cnb_chapter_validation_consistency
-        ),
-        "cnb_chapter_validation_answered_gaps": (
-            prompts.cnb_chapter_validation_answered_gaps
-        ),
-    }
 
-    for prompt_name, prompt_path in prompt_entries.items():
-        assert prompt_path is not None
+    for prompt_name in PromptsConfig.model_fields:
+        prompt_path = getattr(prompts, prompt_name)
+        assert prompt_path is not None, f"{prompt_name} has no configured path"
         prompt_text = (CA_ROOT / prompt_path).read_text(encoding="utf-8")
 
         for tag_name in ("role", "task", "input", "output"):
@@ -82,6 +52,53 @@ def test_configured_prompt_files_use_required_schema_blocks() -> None:
             assert f"</{tag_name}>" in prompt_text, (
                 f"{prompt_name} prompt must define </{tag_name}>"
             )
+
+
+def _prompts_loaded_with_tools() -> dict[str, str]:
+    """Map prompt names to the service/app module that runs them with tools.
+
+    A module counts when it loads a prompt by literal name and passes a
+    non-empty ``tools=`` argument somewhere.
+    """
+    found: dict[str, str] = {}
+    for path in sorted((CA_ROOT / "service" / "app").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+        registers_tools = any(
+            keyword.arg == "tools"
+            and not (isinstance(keyword.value, ast.List) and not keyword.value.elts)
+            for call in calls
+            for keyword in call.keywords
+        )
+        if not registers_tools:
+            continue
+        for call in calls:
+            if (
+                isinstance(call.func, ast.Attribute)
+                and call.func.attr in ("get_prompt", "compose_prompt")
+                and call.args
+                and isinstance(call.args[0], ast.Constant)
+                and isinstance(call.args[0].value, str)
+            ):
+                found.setdefault(call.args[0].value, path.relative_to(CA_ROOT).as_posix())
+    return found
+
+
+def test_prompts_run_with_tools_define_tools_block() -> None:
+    prompts = _load_llm_config().prompts
+    prompts_with_tools = _prompts_loaded_with_tools()
+    assert prompts_with_tools, "no prompt-with-tools call sites found; scan is broken"
+
+    missing = [
+        f"{name} (run with tools in {module})"
+        for name, module in sorted(prompts_with_tools.items())
+        if "<tools>" not in prompts.get_prompt(name)
+        or "</tools>" not in prompts.get_prompt(name)
+    ]
+    assert not missing, (
+        "Prompts for agents that register tools must describe when to use each "
+        f"tool in a <tools> block (an include fragment is fine): {missing}"
+    )
 
 
 def test_cnb_chapter_drafting_prompt_defines_missing_information_ui_contract() -> None:

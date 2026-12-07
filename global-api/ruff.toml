@@ -1,0 +1,25 @@
+# Checked by `python tools/ruff_ratchet.py global-api` (existing violations are
+# baselined in ruff-baseline.json; new ones fail).
+target-version = "py311"
+extend-exclude = ["logs"]
+
+[lint]
+select = [
+    "F",       # unused imports/variables, undefined names
+    "E4",      # import placement
+    "E7",      # statement errors: bare except, `== None`, lambda assignment
+    "E9",      # syntax errors
+    "TID252",  # relative imports: use absolute `from routes.legacy.x import y`
+    "ERA001",  # commented-out code: delete it
+    "T201",    # print: use logging.getLogger(__name__)
+    "LOG015",  # root-logger calls: use logger = logging.getLogger(__name__)
+]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.per-file-ignores]
+# Alembic's revision template imports op and sa even in merge revisions that use neither.
+"migrations/versions/**" = ["F401"]
+# CLI scripts print their user-facing output.
+"scripts/**" = ["T201"]

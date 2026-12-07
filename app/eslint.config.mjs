@@ -1,4 +1,5 @@
 import { defineConfig, globalIgnores } from "eslint/config";
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import i18next from "eslint-plugin-i18next";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -95,6 +96,295 @@ const moduleBoundaries = [
   }),
 ];
 
+// Project conventions. Each concern is its own copy of a core rule under the
+// "conventions" plugin: flat config replaces (does not merge) a rule's options
+// when two config objects set it for the same file, and the module-boundary
+// rule above has to stay at its own severity, so sharing
+// no-restricted-imports / no-restricted-syntax would silently drop one of them.
+// Existing violations are recorded in eslint-suppressions.json.
+const conventionRules = Object.fromEntries(
+  [
+    ["i18n-client-import", "no-restricted-imports"],
+    ["ui-wrapper-import", "no-restricted-imports"],
+    ["s3-presigner-import", "no-restricted-imports"],
+    ["webhook-delivery-import", "no-restricted-imports"],
+    ["webhook-signature-import", "no-restricted-imports"],
+    ["feature-flag-access", "no-restricted-syntax"],
+    ["no-console", "no-restricted-syntax"],
+    ["api-route", "no-restricted-syntax"],
+    ["no-raw-hex-color", "no-restricted-syntax"],
+  ].map(([name, core]) => [name, builtinRules.get(core)]),
+);
+
+const SRC = "src/**/*.{ts,tsx,js,jsx}";
+
+// Wrappers in src/components/ui that nearly all call sites already use, with
+// the @chakra-ui/react names they replace.
+const UI_WRAPPERS = {
+  accordion: [
+    "AccordionItem",
+    "AccordionItemContent",
+    "AccordionItemTrigger",
+    "AccordionRoot",
+  ],
+  avatar: ["Avatar", "AvatarGroup"],
+  breadcrumb: [
+    "BreadcrumbCurrentLink",
+    "BreadcrumbEllipsis",
+    "BreadcrumbLink",
+    "BreadcrumbRoot",
+  ],
+  dialog: [
+    "DialogActionTrigger",
+    "DialogBackdrop",
+    "DialogBody",
+    "DialogCloseTrigger",
+    "DialogContent",
+    "DialogDescription",
+    "DialogFooter",
+    "DialogHeader",
+    "DialogRoot",
+    "DialogTitle",
+    "DialogTrigger",
+  ],
+  drawer: [
+    "DrawerActionTrigger",
+    "DrawerBackdrop",
+    "DrawerBody",
+    "DrawerCloseTrigger",
+    "DrawerContent",
+    "DrawerDescription",
+    "DrawerFooter",
+    "DrawerHeader",
+    "DrawerRoot",
+    "DrawerTitle",
+    "DrawerTrigger",
+  ],
+  "file-upload": [
+    "FileUploadClearTrigger",
+    "FileUploadDropzone",
+    "FileUploadLabel",
+    "FileUploadList",
+    "FileUploadRoot",
+    "FileUploadTrigger",
+  ],
+  menu: [
+    "MenuArrow",
+    "MenuCheckboxItem",
+    "MenuContent",
+    "MenuContextTrigger",
+    "MenuItem",
+    "MenuItemCommand",
+    "MenuItemGroup",
+    "MenuItemText",
+    "MenuRadioItem",
+    "MenuRadioItemGroup",
+    "MenuRoot",
+    "MenuSeparator",
+    "MenuTrigger",
+    "MenuTriggerItem",
+  ],
+  "native-select": ["NativeSelectField", "NativeSelectRoot"],
+  "number-input": [
+    "NumberInputLabel",
+    "NumberInputRoot",
+    "NumberInputScrubber",
+  ],
+  "progress-circle": ["ProgressCircleRoot", "ProgressCircleValueText"],
+  radio: ["RadioGroup"],
+  select: [
+    "SelectContent",
+    "SelectItem",
+    "SelectItemGroup",
+    "SelectItemText",
+    "SelectLabel",
+    "SelectRoot",
+    "SelectTrigger",
+    "SelectValueText",
+  ],
+  slider: ["Slider"],
+  switch: ["Switch"],
+  toaster: ["Toaster"],
+  tooltip: ["Tooltip"],
+};
+
+const HEX_COLOR =
+  "/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/";
+const HEX_COLOR_MESSAGE =
+  'Do not hard-code hex colours in JSX props. Use a Chakra semantic token (e.g. color="content.primary", defined in src/lib/theme/recipes/app-theme.ts), or add one there.';
+const FEATURE_FLAG_KEYS = "/^(NEXT_PUBLIC_FEATURE_FLAGS|qa_feature_flags)$/";
+const FEATURE_FLAG_MESSAGE =
+  'Do not read feature flags directly. Use hasFeatureFlag(FeatureFlags.X) (client) or hasServerFeatureFlag(FeatureFlags.X) (server) from "@/util/feature-flags".';
+
+const conventions = [
+  { plugins: { conventions: { rules: conventionRules } } },
+  {
+    files: [SRC],
+    ignores: ["src/i18n/**"],
+    rules: {
+      "conventions/i18n-client-import": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-i18next",
+              importNames: ["useTranslation"],
+              message:
+                'Import useTranslation from "@/i18n/client"; it binds the app\'s i18next instance and language detection.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    ignores: ["src/components/ui/**"],
+    rules: {
+      "conventions/ui-wrapper-import": [
+        "error",
+        {
+          paths: Object.entries(UI_WRAPPERS).map(([wrapper, importNames]) => ({
+            name: "@chakra-ui/react",
+            importNames,
+            message: `Import this component from "@/components/ui/${wrapper}", the project wrapper, not from "@chakra-ui/react".`,
+          })),
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    ignores: ["src/backend/InventoryFileStorageService.ts"],
+    rules: {
+      "conventions/s3-presigner-import": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@aws-sdk/s3-request-presigner",
+              message:
+                "Do not presign S3 URLs here. Add a method to src/backend/InventoryFileStorageService.ts and call that.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    ignores: [
+      "src/backend/webhooks/**",
+      "src/app/api/v1/cron/process-webhook-deliveries/route.ts",
+    ],
+    rules: {
+      "conventions/webhook-delivery-import": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)WebhookDeliveryService$",
+              message:
+                'Webhook delivery runs only from the process-webhook-deliveries cron. To send a webhook, call WebhookService.emitForCity() from "@/backend/webhooks/WebhookService".',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    ignores: ["src/backend/webhooks/**"],
+    rules: {
+      "conventions/webhook-signature-import": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)webhook-signature$",
+              message:
+                "Webhook payloads are signed only inside src/backend/webhooks. Put signing or verification logic there instead of importing webhook-signature.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    ignores: ["src/util/feature-flags.ts", "src/lib/runtime-env/**"],
+    rules: {
+      "conventions/feature-flag-access": [
+        "error",
+        {
+          selector: `Literal[value=${FEATURE_FLAG_KEYS}]`,
+          message: FEATURE_FLAG_MESSAGE,
+        },
+        {
+          selector: `TemplateElement[value.raw=${FEATURE_FLAG_KEYS}]`,
+          message: FEATURE_FLAG_MESSAGE,
+        },
+        {
+          selector: "Identifier[name='NEXT_PUBLIC_FEATURE_FLAGS']",
+          message: FEATURE_FLAG_MESSAGE,
+        },
+      ],
+    },
+  },
+  {
+    files: [SRC],
+    // feature-flags.ts prints QA overrides to the browser devtools console on purpose.
+    ignores: ["src/util/feature-flags.ts"],
+    rules: {
+      "conventions/no-console": [
+        "error",
+        {
+          selector: "CallExpression[callee.object.name='console']",
+          message:
+            'Use logger from "@/services/logger" (e.g. logger.error({ err }, "message")) instead of console.',
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/app/api/**/route.ts"],
+    rules: {
+      "conventions/api-route": [
+        "error",
+        {
+          selector: "ThrowStatement > NewExpression[callee.name='Error']",
+          message:
+            'Throw an http-errors error (e.g. throw new createHttpError.BadRequest("...")) so apiHandler returns the right status instead of a 500.',
+        },
+        {
+          selector:
+            "CallExpression:matches([callee.name='getServerSession'], [callee.property.name='getServerSession'])",
+          message:
+            "Do not call getServerSession in a route. Use the session apiHandler passes to the handler: apiHandler(async (req, { session }) => ...).",
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    // Emails are rendered for mail clients, which cannot resolve Chakra tokens.
+    ignores: ["src/lib/theme/**", "src/lib/emails/**"],
+    rules: {
+      "conventions/no-raw-hex-color": [
+        "error",
+        {
+          selector: `JSXAttribute Literal[value=${HEX_COLOR}]`,
+          message: HEX_COLOR_MESSAGE,
+        },
+        {
+          selector: `JSXAttribute TemplateElement[value.raw=${HEX_COLOR}]`,
+          message: HEX_COLOR_MESSAGE,
+        },
+      ],
+    },
+  },
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -132,6 +422,7 @@ const eslintConfig = defineConfig([
     },
   },
   ...moduleBoundaries,
+  ...conventions,
   {
     // .cjs files are explicitly CommonJS — require() is the only valid
     // syntax there, ESM import statements aren't legal in this extension.

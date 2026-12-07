@@ -1,0 +1,18 @@
+# Checked by `python tools/ruff_ratchet.py climate-advisor` from the repo root
+# (existing violations are baselined in ruff-baseline.json; new ones fail).
+target-version = "py311"
+extend-exclude = ["output", "vector_db/files"]
+
+[lint]
+select = ["F", "TID252", "T201", "PTH", "ERA001", "D102", "D103", "ANN001", "ANN201", "INP001", "LOG015"]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.per-file-ignores]
+# Docstring, annotation and no-print rules apply to production code only;
+# scripts and CLIs may print.
+"!service/app/**" = ["D", "ANN", "T201"]
+# Alembic loads revision files by path; their directories are not packages.
+"service/migrations/versions/**" = ["INP001"]
+"service/cnb_migrations/versions/**" = ["INP001"]

@@ -1,5 +1,6 @@
 """Unit tests for the combination registry."""
 
+import ast
 from dataclasses import replace
 from pathlib import Path
 
@@ -66,3 +67,58 @@ def test_regions_do_not_import_methodologies() -> None:
     ]
 
     assert offenders == []
+
+
+APP_DIR = Path(__file__).parents[2] / "app"
+
+# Who may import each part of `app/` besides itself. `app/registry.py` is the
+# only place where region code and methodology code meet.
+IMPORT_RULES: dict[str, tuple[str, ...]] = {
+    "app.methodologies": ("app.methodologies", "app.registry"),
+    "app.regions": ("app.regions", "app.registry"),
+    "app.registry": ("app.api",),
+    "app.api": ("app.api", "app.main"),
+}
+
+
+def _module_name(path: Path) -> str:
+    """Return the dotted module name of a file under app/ (packages map to their dir)."""
+    parts = path.relative_to(APP_DIR.parent).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _imported_modules(path: Path) -> set[str]:
+    """Return every `app.*` module a file imports, including `from app import x`."""
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module)
+            imported.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return {name for name in imported if name == "app" or name.startswith("app.")}
+
+
+def _within(module: str, package: str) -> bool:
+    """Return True when `module` is `package` or one of its submodules."""
+    return module == package or module.startswith(f"{package}.")
+
+
+@pytest.mark.unit
+def test_layering_registry_is_the_only_bridge() -> None:
+    """api reaches methodologies and regions only via the registry, and they never import each other."""
+    violations = []
+    for path in sorted(APP_DIR.rglob("*.py")):
+        importer = _module_name(path)
+        for imported in sorted(_imported_modules(path)):
+            for package, allowed in IMPORT_RULES.items():
+                if not _within(imported, package):
+                    continue
+                if not any(_within(importer, owner) for owner in allowed):
+                    violations.append(f"{importer} imports {imported}")
+
+    assert violations == [], (
+        "Layering: api/ calls only app.registry; methodologies/ and regions/ never import each "
+        "other, the registry or the API (shared code goes in app/shared/). Wire region data to a "
+        "methodology in app/registry.py instead. Violations: " + "; ".join(violations)
+    )

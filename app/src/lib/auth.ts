@@ -17,8 +17,10 @@ import {
   verifyToken,
 } from "./2fa";
 import { RateLimiter } from "@/util/rate-limiter";
-import { getIdentityServerConfig } from "./identity-config";
-import { ensureLocalUserFromOidc } from "./identity-user";
+import {
+  getIdentityServerConfig,
+  ensureLocalUserFromOidc,
+} from "./identity";
 
 const isPlaywrightTest = process.env.PLAYWRIGHT_TEST === "1";
 // 5 attempts/15 minutes per email — brute-force throttle for the login path.

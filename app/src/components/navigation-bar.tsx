@@ -19,7 +19,7 @@ import Image from "next/image";
 import {
   buildIdentityEndSessionUrl,
   isIdentityLoginEnabledClient,
-} from "@/lib/identity-config";
+} from "@/lib/identity";
 
 import { CircleFlag } from "react-circle-flags";
 import { FiSettings } from "react-icons/fi";

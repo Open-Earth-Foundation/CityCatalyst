@@ -22,7 +22,7 @@ import { getApiErrorMessage } from "@/util/helpers";
 import {
   getIdentityPublicConfig,
   isIdentityLoginEnabledClient,
-} from "@/lib/identity-config";
+} from "@/lib/identity";
 
 type Inputs = {
   inventory?: string;

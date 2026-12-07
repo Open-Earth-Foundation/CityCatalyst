@@ -1,94 +1,60 @@
-## CityCatalyst Global API
+# CityCatalyst Global API
 
-This is the Global API server used by CityCatalyst for accessing data from services that don't have a public API.
+Global API is a read-only FastAPI service that serves curated third-party climate datasets from its own Postgres database (the `modelled` schema). CityCatalyst calls it for data whose sources have no public API.
 
-### Requirements
+## Install
 
-It runs on Python 3, and requires a Postgres database.
-
-### Setup
-
-#### Code
-
-Install the requirements with `pip`:
+You need Python 3.11, Postgres, and `uv` (for the lint check). From `global-api/`:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-#### Database
-
-You have to create a Postgres database user:
-
-```bash
-createuser ccglobal
-```
-
-Then create a database:
-
-```bash
-createdb ccglobal -O ccglobal
-```
-
-Then, run `alembic` to create the tables:
-
-```bash
-alembic upgrade head
-```
-
-You should re-run alembic each time a new database migration is added.
-
-#### Configuration
-
-Copy `sample.env` to `.env` and edit it to match your configuration.
+## Configure
 
 ```bash
 cp sample.env .env
 ```
 
-Configuration options are:
+`settings.py` requires every variable in `sample.env`: `PROJECT_NAME`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`.
 
-- `PROJECT_NAME`: name of the project; default is `CityCatalyst-Global-API`
-- `DB_NAME`: name of your database; default is `ccglobal` or whatever
-    you set in the database setup above
-- `DB_USER`: `ccglobal` or whatever you used above
-- `DB_PASSWORD`: blank, unless you added something
-- `DB_HOST`: localhost or whatever you used above
-- `DB_PORT`: integer; usually 5432
+## Database
 
-### Running
+```bash
+createuser ccglobal
+createdb ccglobal -O ccglobal
+ALEMBIC_URL=postgresql://ccglobal:@localhost/ccglobal alembic upgrade head
+```
+
+`alembic.ini` points at the cluster host, so set `ALEMBIC_URL` locally. Re-run the upgrade after pulling new migrations.
+
+## Run
 
 ```bash
 python main.py
 ```
 
-On MacOS or other systems, you have to use `python3` instead of `python`.
+The API listens on port 8000.
+
+## Tests and checks
+
+From the repository root:
 
 ```bash
-python3 main.py
+python tools/ruff_ratchet.py global-api
 ```
 
-### Code layout
+From `global-api/` (most tests need the database above):
 
-`routes` will have the API routes
+```bash
+pytest tests/
+python scripts/generate_schema.py
+```
 
-`models` will have the SQLalchemy database models
+After adding a migration, run `generate_schema.py` and commit the changes in `data-model/physical-model/`; CI fails if they are out of date.
 
-`tests` will have our test functions
+## Deployment
 
-`.github` will have setup github actions to run our tests
-
-`utils` will have utility scripts
-
-### New CCRA Adapta endpoint
-
-`GET /api/v1/cities/{actor_id}/climate-risk/adapta`
-
-Optional query params:
-- `timeframe` (int; when omitted, all years for the city and scenario are returned—summary collapses one row per `(timeframe, sector, risk, component)`; chain returns every leaf row. When set, the response is restricted to that year.)
-- `scenario` (text; defaults to `current`)
-- `level` (`summary` or `chain`; defaults to `summary`)
-
-Response shape:
-- `meta`: city/scenario/release provenance; `timeframe` is null when no year filter; `timeframe_resolution` is `all_years` or `single_year`
-- `data`: risk rows each include `timeframe`, plus `null_type` and derived `value_status`
+- `global-api-develop.yml`: push to `develop` deploys to the dev EKS cluster.
+- `global-api-test.yml`: push to `main` deploys to test.
+- `global-api-tag.yml`: a `vX.Y.Z` tag deploys to production.

@@ -1,11 +1,5 @@
-# agents.md (hiap-brazilv3)
+# hiap-brazilv3: domain notes
 
-Base rules: follow [`../hiap-meed/AGENTS.md`](../hiap-meed/AGENTS.md) (absolute imports, docstrings, logging, type hints, block comments, no dead code, `pytest`, `uv`).
-
-Differences in this service:
-
-- Layout is `app/api/`, `app/shared/`, `app/methodologies/<name>/<version>/`, `app/regions/<REGION>/`, plus `app/registry.py` (see `hiap-meed/docs/modular-hiap-architecture-rfc.md`). Region code lives in `regions/`, methodology code in `methodologies/`; neither imports the other except through `registry.py`.
-- The methodology is a **scaffold**. Do not invent methodology, formulas, weights or data sources. Stubs return fictitious mock data, and `/v1/prioritize` responses must keep `meta.mock: true` and `meta.methodologyStatus: "scaffold"` until a methodology is approved.
-- `app/shared/` is intentionally duplicated from the MEED kernel until the RFC phase 2 extraction. Keep it minimal (weight validation, weighted sum, deterministic ranking).
-- No LLM, MLflow or report code here.
-- Public API fields are camelCase (`methodologyVersion`, `requestId`), like HIAP-MEED.
+- The Brazil v3 methodology is an unapproved scaffold. Never invent formulas, weights or data sources. Stubs return fictitious mock data, and rankings must not be used for decisions until the Data team and C40 approve a methodology.
+- `app/shared/` is a deliberate temporary copy of the MEED scoring kernel. Keep it to weight validation, weighted sum and deterministic ranking.
+- Using the same three pillars for adaptation and mitigation is a scaffold assumption, not a decision.

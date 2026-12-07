@@ -1,5 +1,16 @@
-// Public interface of the `shared` package. Other code imports only from
-// "@/modules/shared", or "@/modules/shared/server" for server-only code.
+// Public interface of the `shared` package: code that is safe in the browser,
+// and types. Server-only code is in "@/modules/shared/server".
 // Ownership and rules: app/docs/ModularMonolith.md.
-// Empty until CC-1184 moves code here.
-export {};
+
+export { logger } from "./logger";
+export * from "./feature-flags";
+export {
+  env,
+  getPublicRuntimeEnv,
+  PUBLIC_RUNTIME_ENV_KEYS,
+  type PublicRuntimeEnvKey,
+} from "./runtime-env";
+export * from "./errors/custom-invite-error";
+export * from "./errors/manual-input-error";
+export * from "./errors/organization-error";
+export * from "./types";

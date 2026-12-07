@@ -17,33 +17,41 @@ import { Trans } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { MdOutlineMap, MdWarning } from "react-icons/md";
 import { ConfirmDocumentIcon, EditIconOutlineSquare } from "@/components/icons";
-import { LuRows4 } from "react-icons/lu";
+import { LuChartColumn, LuRows4 } from "react-icons/lu";
 import ReportingLevelWarning from "./reporting-level-warning";
+import NiccdiesInventoryFieldTable from "./niccdies-inventory-field-table";
 import { extractionReviewNotes } from "@/util/GHGI/extraction-summary";
 import {
   rowImportWarnings,
   translateReviewImportWarning,
 } from "@/util/translate-review-import-warning";
+import { formatNumber } from "@/util/helpers";
 
 interface ReviewConfirmStepProps {
   t: TFunction;
+  lng?: string;
   cityId: string;
   cityName?: string;
   inventoryId: string;
   importedFileId: string;
   mappingOverrides?: Record<string, unknown>;
   onEditMapping?: () => void;
+  onMappingChange?: (columnName: string, mappedKey: string) => void;
 }
 
 export default function ReviewConfirmStep({
   t,
+  lng = "en",
   cityId,
   cityName,
   importedFileId,
   onEditMapping,
   inventoryId,
   mappingOverrides,
+  onMappingChange,
 }: ReviewConfirmStepProps) {
+  const { data: userInfo } = api.useGetUserInfoQuery();
+  const numberFormat = userInfo?.numberFormat;
   const { data, isLoading, refetch } = api.useGetImportStatusQuery(
     {
       cityId,
@@ -111,6 +119,12 @@ export default function ReviewConfirmStep({
   const reviewData = data?.reviewData;
   const fileInfo = data?.fileInfo;
   const validationResults = data?.validationResults;
+  const isNiccdies = data?.isNICCDIES === true;
+  const niccdiesRefOverrides = (() => {
+    const raw = mappingOverrides?.columnMappings;
+    if (!raw || typeof raw !== "object") return {} as Record<string, string>;
+    return raw as Record<string, string>;
+  })();
   const storedFileWarnings = (
     data as { validationResults_legacy?: { warnings?: unknown } } | undefined
   )?.validationResults_legacy?.warnings;
@@ -120,6 +134,15 @@ export default function ReviewConfirmStep({
   ].filter((warning, index, all) => all.indexOf(warning) === index);
 
   const extractionSummary = data?.mappingConfiguration?.extractionSummary;
+  const cityContext = (
+    data?.mappingConfiguration as
+      | {
+          cityContext?: { population?: number; landAreaKm2?: number };
+        }
+      | undefined
+  )?.cityContext;
+  const formatTonnes = (value: number) =>
+    Math.round(value).toLocaleString(lng);
   const {
     reconciliation,
     reconciledPages,
@@ -128,38 +151,70 @@ export default function ReviewConfirmStep({
     removalsWarning,
   } = extractionReviewNotes(extractionSummary ?? null);
 
-  // Fallback to fileInfo and validationResults if reviewData is not available
-  const importSummary = reviewData?.importSummary || {
-    sourceFile: fileInfo?.originalFileName || null,
-    formatDetected: fileInfo?.fileType?.toUpperCase() || null,
-    rowsFound: data?.rowCount || 0,
-    fieldsMapped:
-      reviewData?.fieldMappings?.length ||
-      validationResults?.columns?.filter((col) => col.interpretedAs).length ||
-      0,
-  };
-
   interface FieldMappingRow {
     sourceColumn: string;
     mappedField: string;
     sampleValue: string | null;
   }
 
+  const niccdiesFieldMappings: FieldMappingRow[] = isNiccdies
+    ? (data?.niccdiesMappings ?? []).map((row) => {
+        const mapped =
+          niccdiesRefOverrides[row.rowKey]?.trim() || row.gpcRef || "";
+        return {
+          sourceColumn: row.sourceLabel,
+          mappedField: mapped,
+          sampleValue: `${formatNumber(row.value, numberFormat)} tCO2e`,
+        };
+      })
+    : [];
+
   // Use field mappings from reviewData, or fallback to validation results.
   // Example values all come from one source row (see exampleValuesFromSingleRow).
-  const fieldMappings: FieldMappingRow[] =
-    reviewData?.fieldMappings?.map((mapping) => ({
-      ...mapping,
-      sampleValue: mapping.sampleValue ?? null,
-    })) ||
-    validationResults?.columns
-      ?.filter((col) => col.interpretedAs)
-      .map((col) => ({
-        sourceColumn: col.columnName,
-        mappedField: col.interpretedAs ?? "",
-        sampleValue: col.exampleValue || null,
+  const fieldMappings: FieldMappingRow[] = isNiccdies
+    ? niccdiesFieldMappings
+    : reviewData?.fieldMappings?.map((mapping) => ({
+        ...mapping,
+        sampleValue: mapping.sampleValue ?? null,
       })) ||
-    [];
+      validationResults?.columns
+        ?.filter((col) => col.interpretedAs)
+        .map((col) => ({
+          sourceColumn: col.columnName,
+          mappedField: col.interpretedAs ?? "",
+          sampleValue: col.exampleValue || null,
+        })) ||
+      [];
+
+  // Fallback to fileInfo and validationResults if reviewData is not available
+  const niccdiesFileTotal =
+    extractionSummary?.reportedTotals?.find(
+      (total) => total.level === "total" && typeof total.value === "number",
+    )?.value ??
+    reviewData?.importSummary?.totalCO2e ??
+    (isNiccdies
+      ? (data?.niccdiesMappings ?? []).reduce((sum, row) => sum + row.value, 0)
+      : null);
+
+  const importSummary = isNiccdies
+    ? {
+        sourceFile: fileInfo?.originalFileName || null,
+        formatDetected: "NICCDIES",
+        rowsFound: niccdiesFieldMappings.length,
+        fieldsMapped: niccdiesFieldMappings.filter((row) => row.mappedField)
+          .length,
+        totalCO2e: niccdiesFileTotal,
+      }
+    : reviewData?.importSummary || {
+        sourceFile: fileInfo?.originalFileName || null,
+        formatDetected: fileInfo?.fileType?.toUpperCase() || null,
+        rowsFound: data?.rowCount || 0,
+        fieldsMapped:
+          reviewData?.fieldMappings?.length ||
+          validationResults?.columns?.filter((col) => col.interpretedAs)
+            .length ||
+          0,
+      };
 
   return (
     <Box w="full">
@@ -236,13 +291,76 @@ export default function ReviewConfirmStep({
                   {importSummary.fieldsMapped}
                 </Text>
                 <Text fontSize="body.sm" color="content.tertiary">
-                  {t("columns-mapped-in-file")}
+                  {t(
+                    isNiccdies
+                      ? "niccdies-sources-mapped"
+                      : "columns-mapped-in-file",
+                  )}
                 </Text>
               </VStack>
             </Box>
           </HStack>
+          {isNiccdies && niccdiesFileTotal != null && (
+            <HStack w="174px" alignItems="flex-start">
+              <Box display="flex" alignItems="flex-start" gap="4px">
+                <Icon
+                  as={LuChartColumn}
+                  boxSize={6}
+                  color="content.tertiary"
+                  mt="2px"
+                />
+                <VStack alignItems="flex-start" gap="4px" justifyContent="center">
+                  <HStack alignItems="flex-start" gap="4px">
+                    <Text fontSize="headline.sm" fontWeight="bold">
+                      {formatNumber(
+                        Math.round(niccdiesFileTotal),
+                        numberFormat,
+                      )}
+                    </Text>
+                    <Text fontSize="headline.sm" fontWeight="bold">
+                      tCO2e
+                    </Text>
+                  </HStack>
+                  <Text fontSize="body.sm" color="content.tertiary">
+                    {t("niccdies-inventory-total")}
+                  </Text>
+                </VStack>
+              </Box>
+            </HStack>
+          )}
+          {!isNiccdies && extractionSummary?.importedSum != null && (
+            <HStack w="174px" alignItems="flex-start">
+              <VStack alignItems="flex-start" gap="4px">
+                <Text fontSize="headline.sm" fontWeight="bold">
+                  {formatTonnes(extractionSummary.importedSum)}
+                </Text>
+                <Text fontSize="body.sm" color="content.tertiary">
+                  {t("import-total-to-import")}
+                </Text>
+              </VStack>
+            </HStack>
+          )}
         </HStack>
       </VStack>
+      {isNiccdies &&
+        reconciliation != null &&
+        !reconciliation.mismatch && (
+          <Text fontSize="body.sm" color="content.secondary" mb={8}>
+            {t("niccdies-totals-match", {
+              value: formatNumber(
+                Math.round(reconciliation.reportedTotal),
+                numberFormat,
+              ),
+            })}
+          </Text>
+        )}
+      {cityContext?.landAreaKm2 != null && (
+        <Text fontSize="body.sm" color="content.secondary" mb={4}>
+          {t("import-ciris-city-data", {
+            area: cityContext.landAreaKm2.toLocaleString(lng),
+          })}
+        </Text>
+      )}
       {reconciliation?.mismatch && (
         <Box
           bg="sentiment.warningOverlay"
@@ -271,15 +389,22 @@ export default function ReviewConfirmStep({
               {t("import-reconciliation-title")}
             </Text>
             <Text fontSize="body.sm" color="content.secondary" mt={1}>
-              {t("import-reconciliation-detail", {
-                imported: Math.round(
-                  reconciliation.importedSum,
-                ).toLocaleString(),
-                reported: Math.round(
-                  reconciliation.reportedTotal,
-                ).toLocaleString(),
-                deviation: (reconciliation.deviation * 100).toFixed(1),
-              })}
+              {extractionSummary?.source === "ciris"
+                ? t("import-ciris-report-mismatch", {
+                    imported: formatTonnes(reconciliation.importedSum),
+                    reported: formatTonnes(reconciliation.reportedTotal),
+                    sectorDetail: extractionSummary.differingSectors?.length
+                      ? t("import-ciris-report-mismatch-sectors", {
+                          sectors:
+                            extractionSummary.differingSectors.join(", "),
+                        })
+                      : "",
+                  })
+                : t("import-reconciliation-detail", {
+                    imported: formatTonnes(reconciliation.importedSum),
+                    reported: formatTonnes(reconciliation.reportedTotal),
+                    deviation: (reconciliation.deviation * 100).toFixed(1),
+                  })}
             </Text>
           </Box>
         </Box>
@@ -314,12 +439,10 @@ export default function ReviewConfirmStep({
             <Text fontSize="body.sm" color="content.secondary" mt={1}>
               {removalsWarning.kind === "orphan"
                 ? t("import-removals-orphan", {
-                    removals: Math.round(
-                      Math.abs(removalsWarning.removals),
-                    ).toLocaleString(),
+                    removals: formatTonnes(Math.abs(removalsWarning.removals)),
                   })
                 : t("import-removals-gross-only", {
-                    net: Math.round(removalsWarning.net).toLocaleString(),
+                    net: formatTonnes(removalsWarning.net),
                   })}
             </Text>
           </Box>
@@ -433,9 +556,13 @@ export default function ReviewConfirmStep({
         <Table.Root>
           <Table.Header>
             <Table.Row>
-              <Table.ColumnHeader>{t("field-name")}</Table.ColumnHeader>
+              <Table.ColumnHeader>
+                {t(isNiccdies ? "niccdies-source" : "field-name")}
+              </Table.ColumnHeader>
               <Table.ColumnHeader>{t("example-value")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("map-to")}</Table.ColumnHeader>
+              <Table.ColumnHeader>
+                {t(isNiccdies ? "niccdies-map-to-gpc" : "map-to")}
+              </Table.ColumnHeader>
             </Table.Row>
           </Table.Header>
           <Table.Body>
@@ -473,6 +600,31 @@ export default function ReviewConfirmStep({
           </Table.Body>
         </Table.Root>
       </Box>
+      {isNiccdies && (
+        <NiccdiesInventoryFieldTable
+          t={t}
+          numberFormat={numberFormat}
+          overrides={niccdiesRefOverrides}
+          onMappingChange={onMappingChange}
+          example={
+            data?.niccdiesMappings?.[0]
+              ? {
+                  sourceLabel: data.niccdiesMappings[0].sourceLabel,
+                  value: data.niccdiesMappings[0].value,
+                  gpcRef:
+                    niccdiesRefOverrides[data.niccdiesMappings[0].rowKey] ??
+                    data.niccdiesMappings[0].gpcRef,
+                  gpcScope: data.niccdiesMappings[0].gpcScope,
+                  mappingId: data.niccdiesMappings[0].mappingId,
+                  year:
+                    data.niccdiesMappings[0].year ??
+                    data.inferredYearFromFile ??
+                    null,
+                }
+              : null
+          }
+        />
+      )}
     </Box>
   );
 }

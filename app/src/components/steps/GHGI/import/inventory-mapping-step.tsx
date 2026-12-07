@@ -16,20 +16,15 @@ import { MdError, MdWarning } from "react-icons/md";
 import { api } from "@/services/api";
 import type { ColumnInfo, RequiredMappingOption } from "@/util/types";
 import ImportRowIssues from "./import-row-issues";
+import NiccdiesInventoryFieldTable from "./niccdies-inventory-field-table";
 import type { ImportRowDecision } from "./import-row-decisions";
+import { formatNumber } from "@/util/helpers";
 
 const MANDATORY_KEYS = new Set([
   "gpcRefNo",
   "sector",
   "subsector",
   "activityAmount",
-]);
-
-const EMISSION_FACTOR_KEYS = new Set([
-  "emissionFactorCO2",
-  "emissionFactorCH4",
-  "emissionFactorN2O",
-  "emissionFactorTotalCO2e",
 ]);
 
 interface InventoryMappingStepProps {
@@ -60,6 +55,8 @@ export default function InventoryMappingStep({
   onMappingChange,
   canContinue,
 }: InventoryMappingStepProps) {
+  const { data: userInfo } = api.useGetUserInfoQuery();
+  const numberFormat = userInfo?.numberFormat;
   const { data, isLoading } = api.useGetImportStatusQuery(
     { cityId, inventoryId, importedFileId },
     { skip: !cityId || !inventoryId || !importedFileId },
@@ -68,6 +65,9 @@ export default function InventoryMappingStep({
   const columns: ColumnInfo[] = data?.columnMappings?.columns || [];
   const requiredMappings: RequiredMappingOption[] =
     data?.columnMappings?.requiredMappings || [];
+  const isNiccdies = data?.isNICCDIES === true;
+  const niccdiesRows = data?.niccdiesMappings ?? [];
+  const niccdiesChoices = data?.niccdiesGpcChoices ?? [];
 
   const getKeyForLabel = (label: string | null): string => {
     if (!label) return "";
@@ -75,19 +75,9 @@ export default function InventoryMappingStep({
   };
 
   const formatExampleValue = (col: ColumnInfo): string | null => {
-    if (!col.exampleValue) return null;
-    if (EMISSION_FACTOR_KEYS.has(getKeyForLabel(col.interpretedAs))) {
-      const num = parseFloat(col.exampleValue);
-      if (!isNaN(num)) {
-        const tonnes = num / 1000;
-        const formatted =
-          tonnes < 0.0001
-            ? tonnes.toExponential(2)
-            : parseFloat(tonnes.toFixed(4)).toString();
-        return `${formatted} mtCO₂e`;
-      }
-    }
-    return col.exampleValue;
+    // Show the file cell as-is. EF columns are already in the file unit
+    // (e.g. tCO2e/TJ), not kg that we convert to mtCO₂e.
+    return col.exampleValue || null;
   };
 
   const getEffectiveKey = (col: ColumnInfo): string => {
@@ -173,7 +163,11 @@ export default function InventoryMappingStep({
           {t("inventory-mapping-heading")}
         </Text>
         <Text fontSize="body.lg" color="content.tertiary">
-          {t("inventory-mapping-description")}
+          {t(
+            isNiccdies
+              ? "niccdies-mapping-description"
+              : "inventory-mapping-description",
+          )}
         </Text>
       </Box>
 
@@ -205,7 +199,11 @@ export default function InventoryMappingStep({
               {t("required-fields-not-mapped")}
             </Text>
             <Text fontSize="body.sm" color="content.secondary" mt={1}>
-              {t("required-fields-not-mapped-description")}
+              {t(
+                isNiccdies
+                  ? "niccdies-required-unmapped"
+                  : "required-fields-not-mapped-description",
+              )}
             </Text>
           </Box>
         </Box>
@@ -245,7 +243,7 @@ export default function InventoryMappingStep({
         </Box>
       )}
 
-      {canContinue && (
+      {canContinue && !isNiccdies && (
         <ImportRowIssues
           t={t}
           lng={lng}
@@ -270,13 +268,90 @@ export default function InventoryMappingStep({
         <Table.Root>
           <Table.Header>
             <Table.Row>
-              <Table.ColumnHeader>{t("field-name")}</Table.ColumnHeader>
+              <Table.ColumnHeader>
+                {t(isNiccdies ? "niccdies-source" : "field-name")}
+              </Table.ColumnHeader>
               <Table.ColumnHeader>{t("example-value")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("map-to")}</Table.ColumnHeader>
+              <Table.ColumnHeader>
+                {t(isNiccdies ? "niccdies-map-to-gpc" : "map-to")}
+              </Table.ColumnHeader>
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {sortedColumns.map((col, index) => {
+            {isNiccdies
+              ? niccdiesRows.map((row) => {
+                  const effectiveRef =
+                    mappingOverrides[row.rowKey] ?? row.gpcRef ?? "";
+                  const isMapped = effectiveRef.trim() !== "";
+                  const choice = niccdiesChoices.find(
+                    (item) => item.gpcRef === effectiveRef,
+                  );
+                  const scope = choice?.gpcScope ?? row.gpcScope;
+                  return (
+                    <Table.Row key={row.rowKey}>
+                      <Table.Cell>
+                        <Text fontWeight="medium">
+                          {row.sourceLabel}
+                          <Text
+                            as="span"
+                            color="sentiment.negativeDefault"
+                            ml="2px"
+                          >
+                            {" *"}
+                          </Text>
+                        </Text>
+                        {row.mappingId && (
+                          <Text fontSize="body.sm" color="content.tertiary">
+                            {t("niccdies-mapping-id")} {row.mappingId}
+                            {scope != null ? ` · ${t("scope")} ${scope}` : ""}
+                          </Text>
+                        )}
+                      </Table.Cell>
+                      <Table.Cell>
+                        <Text color="content.secondary">
+                          {formatNumber(row.value, numberFormat)} tCO2e
+                        </Text>
+                      </Table.Cell>
+                      <Table.Cell>
+                        <Box>
+                          <NativeSelect.Root>
+                            <NativeSelect.Field
+                              value={effectiveRef}
+                              onChange={(e) =>
+                                onMappingChange(row.rowKey, e.target.value)
+                              }
+                              borderColor={
+                                !isMapped
+                                  ? "sentiment.negativeDefault"
+                                  : undefined
+                              }
+                            >
+                              <option value="">
+                                {t("select-option-to-map")}
+                              </option>
+                              {niccdiesChoices.map((item) => (
+                                <option key={item.gpcRef} value={item.gpcRef}>
+                                  {item.gpcRef} ({t("scope")} {item.gpcScope})
+                                </option>
+                              ))}
+                            </NativeSelect.Field>
+                            <NativeSelect.Indicator />
+                          </NativeSelect.Root>
+                          {!isMapped && (
+                            <Text
+                              fontSize="body.sm"
+                              color="sentiment.negativeDefault"
+                              mt={1}
+                            >
+                              {t("needs-remapping")}
+                            </Text>
+                          )}
+                        </Box>
+                      </Table.Cell>
+                    </Table.Row>
+                  );
+                })
+              : sortedColumns.map((col, index) => {
               const effectiveKey = getEffectiveKey(col);
               const isMapped = effectiveKey !== "";
               const isMandatory = isMandatoryColumn(col);
@@ -359,6 +434,29 @@ export default function InventoryMappingStep({
           </Table.Body>
         </Table.Root>
       </Card.Root>
+      {isNiccdies && (
+        <NiccdiesInventoryFieldTable
+          t={t}
+          numberFormat={numberFormat}
+          overrides={mappingOverrides}
+          onMappingChange={onMappingChange}
+          example={
+            niccdiesRows[0]
+              ? {
+                  sourceLabel: niccdiesRows[0].sourceLabel,
+                  value: niccdiesRows[0].value,
+                  gpcRef:
+                    mappingOverrides[niccdiesRows[0].rowKey] ??
+                    niccdiesRows[0].gpcRef,
+                  gpcScope: niccdiesRows[0].gpcScope,
+                  mappingId: niccdiesRows[0].mappingId,
+                  year:
+                    niccdiesRows[0].year ?? data?.inferredYearFromFile ?? null,
+                }
+              : null
+          }
+        />
+      )}
     </Box>
   );
 }

@@ -45,7 +45,8 @@
  *                 description: |
  *                   Required when the inventory already has data. All existing values (manual data, connected
  *                   third-party data and notation keys) are replaced by the file. The replaced data is kept in
- *                   the inventory's version history and can be restored from there.
+ *                   the inventory's version history and can be restored from there. Since the stored values are
+ *                   deleted, the file is checked only against itself.
  *     responses:
  *       202:
  *         description: Import started; poll GET import status until completion.
@@ -405,6 +406,21 @@ async function runApproveImportInBackground(args: {
             transaction,
           },
         );
+        const cityContext = (
+          importedFile.mappingConfiguration as {
+            cityContext?: {
+              population?: number;
+              populationYear?: number;
+              landAreaKm2?: number;
+            };
+          } | null
+        )?.cityContext;
+        if (cityContext?.landAreaKm2 != null) {
+          await db.models.City.update(
+            { area: Math.round(cityContext.landAreaKm2) },
+            { where: { cityId }, transaction },
+          );
+        }
         if (importSummary.errors.length > 0) {
           throw new Error(
             `Could not import all rows: ${importSummary.errors.join("; ")}`,

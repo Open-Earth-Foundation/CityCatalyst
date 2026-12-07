@@ -12,11 +12,16 @@ import ECRFImportService, {
   type ECRFImportResult,
   type ECRFRowData,
 } from "@/backend/ECRFImportService";
-import { importRowSkipReason } from "@/backend/InventoryImportService";
+import {
+  importRowSkipReason,
+  shouldSkipInferredNotationOverwrite,
+} from "@/backend/InventoryImportService";
 import InventoryProgressService from "@/backend/InventoryProgressService";
 import {
   findPendingRows,
+  findReviewRows,
   previewImportRows,
+  reviewIssue,
 } from "@/backend/ImportRowPreviewService";
 import { applyReviewedRows } from "@/backend/ImportResultBuilder";
 import type { Sector } from "@/models/Sector";
@@ -99,6 +104,18 @@ describe("importRowSkipReason", () => {
   });
 });
 
+describe("shouldSkipInferredNotationOverwrite", () => {
+  it("keeps a stated NO/IE when a later inferred NE lands on the same GPC", () => {
+    expect(
+      shouldSkipInferredNotationOverwrite("no-occurrance", "inferred"),
+    ).toBe(true);
+    expect(
+      shouldSkipInferredNotationOverwrite("no-occurrance", "document"),
+    ).toBe(false);
+    expect(shouldSkipInferredNotationOverwrite(null, "inferred")).toBe(false);
+  });
+});
+
 describe("previewImportRows", () => {
   it("explains every skipped and not-counted row in file order", async () => {
     jest
@@ -176,6 +193,41 @@ describe("previewImportRows", () => {
     );
 
     expect(preview).toMatchObject({ importedRows: 1, rows: [] });
+  });
+
+  // CC-1311: GPC Table 2.1, BASIC needs the scope split, so the user sees it.
+  it("flags an imported subsector row not split by scope", async () => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
+
+    const preview = await previewImportRows(
+      importResult([
+        row(0, {
+          gpcRefNo: "I.1",
+          subcategoryId: null,
+          scopeId: "",
+          totalCO2e: 500,
+        }),
+        row(1, {
+          gpcRefNo: "IV.1",
+          sectorId: "sector-IV",
+          subsectorId: "subsector-IV.1",
+          subcategoryId: null,
+          totalCO2e: 50,
+        }),
+      ]),
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+    );
+
+    expect(preview.importedRows).toBe(2);
+    expect(
+      preview.rows.map(({ gpcRefNo, status, issue }) => [
+        gpcRefNo,
+        status,
+        issue,
+      ]),
+    ).toEqual([["I.1", "imported", "gpc-subsector-total-at-risk"]]);
   });
 
   it("falls back to Excel row index+2 when there is no file row number", async () => {
@@ -408,6 +460,306 @@ describe("ECRFImportService.processECRFFile", () => {
     expect(
       result.rows.every((row) => row.issue !== "no-value-or-notation-key"),
     ).toBe(true);
+  });
+
+  it("skips CIRIS template rows with sector labels but no GPC, emissions, or notation", async () => {
+    jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
+      sectorId: "sector-I",
+      subsectorId: "subsector-I.1",
+      subcategoryId: "subcategory-I.1.1",
+      scopeId: "scope-1",
+    } as Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>);
+
+    const headers = [
+      "GPC ref. no.",
+      "CRF - Sector",
+      "CRF - Sub-sector",
+      "Fuel type or activity",
+      "Notation key",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ];
+    const result = await ECRFImportService.processECRFFile(
+      {
+        fileType: "xlsx",
+        sheets: [],
+        primarySheet: {
+          name: "eCRF_3",
+          headers,
+          rows: [
+            {
+              "GPC ref. no.": "I.1.1",
+              "CRF - Sector": "Stationary Energy",
+              "CRF - Sub-sector": "Residential buildings",
+              "Fuel type or activity": "Natural gas",
+              "Notation key": null,
+              "GHGs (metric tonnes CO2e) - Total CO2e": 12,
+            },
+            {
+              "GPC ref. no.": null,
+              "CRF - Sector": "Stationary Energy",
+              "CRF - Sub-sector": "Please select",
+              "Fuel type or activity": "{{Activity}}",
+              "Notation key": null,
+              "GHGs (metric tonnes CO2e) - Total CO2e": null,
+            },
+          ],
+          rowNumbers: [10, 2721],
+          rowCount: 3,
+          columnCount: headers.length,
+        },
+      },
+      {
+        gpcRefNo: 0,
+        sector: 1,
+        subsector: 2,
+        activityType: 3,
+        notationKey: 4,
+        totalCO2e: 5,
+      },
+    );
+
+    expect(result.rowsSkippedEmptyEmissions).toBe(1);
+    expect(result.rows.map((row) => row.gpcRefNo)).toEqual(["I.1.1"]);
+    expect(result.rows.some((row) => row.issue === "missing-gpc-reference")).toBe(
+      false,
+    );
+  });
+
+  it("infers Generation of grid-supplied energy as I.4.4, not I.4.1", async () => {
+    jest
+      .spyOn(ECRFImportService, "lookupGPCReference")
+      .mockImplementation(async (gpcRefNo: string) => ({
+        sectorId: "sector-I",
+        subsectorId: "subsector-I.4",
+        subcategoryId: `sub-${gpcRefNo}`,
+        scopeId: "scope-1",
+      }));
+
+    const headers = [
+      "GPC ref. no.",
+      "CRF - Sector",
+      "CRF - Sub-sector",
+      "Fuel type or activity",
+      "Scope",
+      "Notation key",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ];
+    const result = await ECRFImportService.processECRFFile(
+      {
+        fileType: "xlsx",
+        sheets: [],
+        primarySheet: {
+          name: "eCRF_3",
+          headers,
+          rows: [
+            {
+              "GPC ref. no.": null,
+              "CRF - Sector": "Stationary Energy",
+              "CRF - Sub-sector": "Energy industries",
+              "Fuel type or activity": "Generation of grid-supplied energy",
+              Scope: "Direct emissions",
+              "Notation key": "NE",
+              "GHGs (metric tonnes CO2e) - Total CO2e": null,
+            },
+          ],
+          rowNumbers: [40],
+          rowCount: 2,
+          columnCount: headers.length,
+        },
+      },
+      {
+        gpcRefNo: 0,
+        sector: 1,
+        subsector: 2,
+        activityType: 3,
+        scope: 4,
+        notationKey: 5,
+        totalCO2e: 6,
+      },
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].gpcRefNo).toBe("I.4.4");
+    expect(result.rows[0].review?.refSource).toBe("inferred");
+    expect(result.rows[0].notationKey).toBe("NE");
+  });
+
+  it("stores II.5.3 with sibling sector IDs and no sibling subcategory", async () => {
+    jest
+      .spyOn(ECRFImportService, "lookupGPCReference")
+      .mockImplementation(async (gpcRefNo: string) => {
+        if (gpcRefNo === "II.5.3") return null;
+        return {
+          sectorId: "sector-II",
+          subsectorId: "subsector-II.5",
+          subcategoryId: `sub-${gpcRefNo}`,
+          scopeId: "scope-1",
+        };
+      });
+
+    const headers = [
+      "GPC ref. no.",
+      "Notation key",
+      "Description of method(s) used or explanation for using notation key(s)",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ];
+    const result = await ECRFImportService.processECRFFile(
+      {
+        fileType: "xlsx",
+        sheets: [],
+        primarySheet: {
+          name: "eCRF_3",
+          headers,
+          rows: [
+            {
+              "GPC ref. no.": "II.5.3",
+              "Notation key": "NE",
+              "Description of method(s) used or explanation for using notation key(s)":
+                "Not in BASIC",
+              "GHGs (metric tonnes CO2e) - Total CO2e": null,
+            },
+          ],
+          rowNumbers: [80],
+          rowCount: 2,
+          columnCount: headers.length,
+        },
+      },
+      { gpcRefNo: 0, notationKey: 1, totalCO2e: 3 },
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      gpcRefNo: "II.5.3",
+      sectorId: "sector-II",
+      subsectorId: "subsector-II.5",
+      subcategoryId: null,
+      notationKey: "NE",
+      notationExplanation: "Not in BASIC",
+    });
+  });
+
+  it("does not hold II.5.3 NE with outside city boundary as a scope conflict", async () => {
+    jest.spyOn(db.models.Scope, "findAll").mockResolvedValue([
+      { scopeId: "scope-1", scopeName: "1" },
+      { scopeId: "scope-3", scopeName: "3" },
+    ] as never);
+    jest
+      .spyOn(ECRFImportService, "lookupGPCReference")
+      .mockImplementation(async (gpcRefNo: string) => {
+        if (gpcRefNo === "II.5.3") return null;
+        return {
+          sectorId: "sector-II",
+          subsectorId: "subsector-II.5",
+          subcategoryId: `sub-${gpcRefNo}`,
+          scopeId: "scope-1",
+        };
+      });
+
+    const headers = [
+      "GPC ref. no.",
+      "Scope",
+      "Notation key",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ];
+    const result = await ECRFImportService.processECRFFile(
+      {
+        fileType: "xlsx",
+        sheets: [],
+        primarySheet: {
+          name: "eCRF_3",
+          headers,
+          rows: [
+            {
+              "GPC ref. no.": "II.5.3",
+              Scope: "Outside city boundary",
+              "Notation key": "NE",
+              "GHGs (metric tonnes CO2e) - Total CO2e": null,
+            },
+          ],
+          rowNumbers: [80],
+          rowCount: 2,
+          columnCount: headers.length,
+        },
+      },
+      { gpcRefNo: 0, scope: 1, notationKey: 2, totalCO2e: 3 },
+    );
+
+    expect(result.rows[0]).toMatchObject({
+      gpcRefNo: "II.5.3",
+      scopeId: "scope-3",
+      notationKey: "NE",
+    });
+    expect(result.rows[0].review?.catalogueScope).toBeUndefined();
+    expect(reviewIssue(result.rows[0])).toBeNull();
+    expect(findReviewRows(result)).toEqual([]);
+  });
+
+  it("imports CIRIS fugitive outside-boundary NE as I.7.3 without a scope conflict", async () => {
+    jest.spyOn(db.models.Scope, "findAll").mockResolvedValue([
+      { scopeId: "scope-1", scopeName: "1" },
+      { scopeId: "scope-3", scopeName: "3" },
+    ] as never);
+    jest
+      .spyOn(ECRFImportService, "lookupGPCReference")
+      .mockImplementation(async (gpcRefNo: string) => {
+        if (gpcRefNo === "I.7.3") return null;
+        return {
+          sectorId: "sector-I",
+          subsectorId: "subsector-I.7",
+          subcategoryId: `sub-${gpcRefNo}`,
+          scopeId: "scope-1",
+        };
+      });
+
+    const headers = [
+      "GPC ref. no.",
+      "CRF - Sector",
+      "CRF - Sub-sector",
+      "Scope",
+      "Notation key",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ];
+    const result = await ECRFImportService.processECRFFile(
+      {
+        fileType: "xlsx",
+        sheets: [],
+        primarySheet: {
+          name: "eCRF_3",
+          headers,
+          rows: [
+            {
+              "GPC ref. no.": null,
+              "CRF - Sector": "Stationary Energy",
+              "CRF - Sub-sector": "Fugitive emissions",
+              Scope: "Outside city boundary",
+              "Notation key": "NE",
+              "GHGs (metric tonnes CO2e) - Total CO2e": null,
+            },
+          ],
+          rowNumbers: [1079],
+          rowCount: 2,
+          columnCount: headers.length,
+        },
+      },
+      {
+        gpcRefNo: 0,
+        sector: 1,
+        subsector: 2,
+        scope: 3,
+        notationKey: 4,
+        totalCO2e: 5,
+      },
+    );
+
+    expect(result.rows[0]).toMatchObject({
+      gpcRefNo: "I.7.3",
+      subcategoryId: null,
+      scopeId: "scope-3",
+      notationKey: "NE",
+    });
+    expect(result.rows[0].errors).toBeUndefined();
+    expect(result.rows[0].review?.catalogueScope).toBeUndefined();
+    expect(reviewIssue(result.rows[0])).toBeNull();
   });
 });
 
@@ -695,11 +1047,7 @@ describe("scope notes", () => {
 
   it("gives a notation-key row with a total of 0 no value", async () => {
     const result = await notes([
-      noted(
-        "I.1.1",
-        { finalScope: "1" },
-        { totalCO2e: 0, notationKey: "NO" },
-      ),
+      noted("I.1.1", { finalScope: "1" }, { totalCO2e: 0, notationKey: "NO" }),
     ]);
     expect(result.inferredScopeRows?.[0]).toMatchObject({
       gpcRefNo: "I.1.1",
@@ -934,5 +1282,154 @@ describe("decisions on held rows (applyReviewedRows)", () => {
     );
     expect(result.rows[0].gpcRefNo).toBe("I.1.1");
     expect(findPendingRows(result)).toHaveLength(1);
+  });
+});
+
+// CC-1311, GPC Box 4.1 p. 40: an unsplit subsector total may hide parts the
+// totals treat differently (scope 3 T&D losses, I.4.4, III.x.3).
+describe("unsplit subsector total at risk", () => {
+  function unsplit(
+    ref: string,
+    review: Record<string, unknown> = {},
+  ): ECRFRowData {
+    return row(0, {
+      gpcRefNo: ref,
+      subcategoryId: null,
+      scopeId: "",
+      totalCO2e: 500,
+      review: {
+        sector: null,
+        subsector: null,
+        category: "Residential buildings",
+        scope: null,
+        refSource: "inferred",
+        directionEvidence: null,
+        directionEvidenceFound: null,
+        page: 1,
+        source: null,
+        decision: null,
+        suggestedRefNo: ref,
+        decisionToken: "tok",
+        ...review,
+      } as ECRFRowData["review"],
+    });
+  }
+  const result = (rows: ECRFRowData[]): ECRFImportResult => ({
+    ...importResult(rows),
+    requiresReferenceReview: true,
+  });
+  const outcome = async (r: ECRFImportResult) =>
+    (await previewImportRows(r, InventoryTypeEnum.GPC_BASIC_PLUS)).rows.map(
+      ({ gpcRefNo, status, issue }) => [gpcRefNo, status, issue],
+    );
+
+  beforeEach(() => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
+    jest
+      .spyOn(InventoryProgressService, "findReferencesOutsideInventoryType")
+      .mockResolvedValue([]);
+    jest.spyOn(ECRFImportService, "lookupGPCReference").mockImplementation(
+      async () =>
+        ({
+          sectorId: "s",
+          subsectorId: "ss",
+          subcategoryId: null,
+          scopeId: null,
+        }) as never,
+    );
+  });
+
+  it.each(["I.3", "III.1"])(
+    "warns on unsplit %s and counts it",
+    async (ref) => {
+      const r = result([unsplit(ref)]);
+      expect(findPendingRows(r)).toHaveLength(0);
+      expect(await outcome(r)).toEqual([
+        [ref, "imported", "gpc-subsector-total-at-risk"],
+      ]);
+    },
+  );
+
+  it("does not warn on sector II without scope text", async () => {
+    expect(await outcome(result([unsplit("II.1")]))).toEqual([
+      ["II.1", "imported", "subsector-not-split-by-scope"],
+    ]);
+  });
+
+  it.each([
+    ["scope text", { scope: "Scope 1, 2 & 3" }],
+    ["scope text in the label", { category: "Residential (Scopes 1-3)" }],
+    ["combined scope basis", { scopeBasis: "combined" }],
+    ["unclear total inclusion", { totalInclusion: "unclear" }],
+  ])("asks on %s and holds the row", async (_name, review) => {
+    const r = result([unsplit("I.3", review)]);
+    const pending = findPendingRows(r);
+    expect(pending.map((p) => p.issue)).toEqual([
+      "gpc-subsector-scope-combined",
+    ]);
+    expect(await outcome(r)).toEqual([
+      ["I.3", "pending", "gpc-subsector-scope-combined"],
+    ]);
+  });
+
+  it.each([
+    [{ scope: "Scope 1, 2 & 3" }, "Scope 1, 2 & 3"],
+    [{ category: "Residential (Scopes 1-3)" }, "Residential (Scopes 1-3)"],
+    [{ totalInclusion: "unclear" }, null],
+    [{ scopeBasis: "combined" }, null],
+  ])("quotes only real scope text (%o)", (review, scopeText) => {
+    const [held] = findPendingRows(result([unsplit("I.3", review)]));
+    expect(held.scopeText ?? null).toBe(scopeText);
+  });
+
+  it("asks on sector II with scope text", () => {
+    expect(
+      findPendingRows(result([unsplit("II.1", { scope: "Scope 1 + 2" })])),
+    ).toHaveLength(1);
+  });
+
+  it("never flags a scoped child row", async () => {
+    const r = result([
+      row(0, {
+        gpcRefNo: "I.1.1",
+        totalCO2e: 5,
+        review: {
+          ...unsplit("I.1.1").review!,
+          scope: "Scope 1, 2 & 3",
+          scopeBasis: "combined",
+        },
+      }),
+    ]);
+    expect(findPendingRows(r).map((p) => p.issue)).not.toContain(
+      "gpc-subsector-scope-combined",
+    );
+    expect(await outcome(r)).toEqual([]);
+  });
+
+  const decide = (reviewDecision: string) => ({
+    "0": {
+      decisionFileId: "file",
+      decisionToken: "tok",
+      decisionRef: "I.3",
+      decisionScope: "Scope 1, 2 & 3",
+      decisionValue: 500,
+      reviewDecision,
+    },
+  });
+
+  it.each([
+    ["keep", false, "subsector-not-split-by-scope", "imported"],
+    ["omit", true, "reported-apart-from-total", "not-counted"],
+    // Not sure leaves the amount out of the total until it is resolved (Stefania, GPC accuracy).
+    ["unsure", true, "gpc-subsector-pending-review", "not-counted"],
+  ])("applies %s", async (decision, omitted, issue, status) => {
+    const r = result([unsplit("I.3", { scope: "Scope 1, 2 & 3" })]);
+    await applyReviewedRows(r, decide(decision), "file");
+    expect(findPendingRows(r)).toHaveLength(0);
+    expect(r.rows[0].omitFromTotal === true).toBe(omitted);
+    expect(r.rows[0].review?.decision).toBe(decision);
+    expect(await outcome(r)).toEqual([["I.3", status, issue]]);
   });
 });

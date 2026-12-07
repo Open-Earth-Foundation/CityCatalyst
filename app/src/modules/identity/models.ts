@@ -5,13 +5,21 @@ import { OAuthClient as _OAuthClient } from "@/models/OAuthClient";
 import { OAuthClientI18N as _OAuthClientI18N } from "@/models/OAuthClientI18N";
 import { OAuthClientAuthz as _OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { AuthorizationCode as _AuthorizationCode } from "@/models/AuthorizationCode";
+import { RefreshToken as _RefreshToken } from "@/models/RefreshToken";
 
 export function initIdentityModels(sequelize: Sequelize) {
   const OAuthClient = _OAuthClient.initModel(sequelize);
   const OAuthClientI18N = _OAuthClientI18N.initModel(sequelize);
   const OAuthClientAuthz = _OAuthClientAuthz.initModel(sequelize);
   const AuthorizationCode = _AuthorizationCode.initModel(sequelize);
-  return { OAuthClient, OAuthClientI18N, OAuthClientAuthz, AuthorizationCode };
+  const RefreshToken = _RefreshToken.initModel(sequelize);
+  return {
+    OAuthClient,
+    OAuthClientI18N,
+    OAuthClientAuthz,
+    AuthorizationCode,
+    RefreshToken,
+  };
 }
 
 export type IdentityModels = ReturnType<typeof initIdentityModels>;

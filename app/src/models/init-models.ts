@@ -338,6 +338,12 @@ import {
   AuthorizationCodeOptionalAttributes,
 } from "./AuthorizationCode";
 import {
+  RefreshToken as _RefreshToken,
+  RefreshTokenAttributes,
+  RefreshTokenCreationAttributes,
+  RefreshTokenOptionalAttributes,
+} from "./RefreshToken";
+import {
   PersonalAccessToken as _PersonalAccessToken,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
@@ -423,6 +429,7 @@ export {
   _OAuthClientI18N as OAuthClientI18N,
   _OAuthClientAuthz as OAuthClientAuthz,
   _AuthorizationCode as AuthorizationCode,
+  _RefreshToken as RefreshToken,
   _PersonalAccessToken as PersonalAccessToken,
   _ConsentRecord as ConsentRecord,
   _RetentionActionLog as RetentionActionLog,
@@ -565,6 +572,9 @@ export type {
   AuthorizationCodeAttributes,
   AuthorizationCodeCreationAttributes,
   AuthorizationCodeOptionalAttributes,
+  RefreshTokenAttributes,
+  RefreshTokenCreationAttributes,
+  RefreshTokenOptionalAttributes,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
   PersonalAccessTokenOptionalAttributes,
@@ -664,6 +674,7 @@ export function initModels(sequelize: Sequelize) {
     OAuthClientI18N: models.OAuthClientI18N,
     OAuthClientAuthz: models.OAuthClientAuthz,
     AuthorizationCode: models.AuthorizationCode,
+    RefreshToken: models.RefreshToken,
     PersonalAccessToken: models.PersonalAccessToken,
     ConsentRecord: models.ConsentRecord,
     RetentionActionLog: models.RetentionActionLog,

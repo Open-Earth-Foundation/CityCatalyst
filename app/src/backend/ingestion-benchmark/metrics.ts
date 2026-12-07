@@ -4,9 +4,8 @@
  */
 import type { KeyFile } from "@/backend/ingestion-benchmark/answer-keys";
 import {
+  caseCostUsd,
   caseMetrics,
-  caseUsage,
-  costUsd,
   type Block,
   type CaseResult,
   type FailureMode,
@@ -26,6 +25,7 @@ const FAILURE_MODES: FailureMode[] = [
   "extraction_error",
   "truncated",
   "zero_rows",
+  "needs_review",
   "approve_error",
   "readback_error",
   "setup_error",
@@ -96,6 +96,8 @@ export type CaseVerdict = {
   notationRecovered: number;
   /** Distractor values stored, mean per scored attempt. */
   distractorsStored: number | null;
+  /** Subsector rows stored without scope, mean per scored attempt (data quality, not scored). */
+  unscopedRows?: number | null;
   totalWithinToleranceAll: boolean | null;
   tenXAttempts: number;
   wrongTotalAttempts: number;
@@ -139,7 +141,8 @@ export function caseVerdict(
     attemptsPassed,
     casePasses:
       runs.length === REQUIRED_ATTEMPTS && attemptsPassed === REQUIRED_ATTEMPTS,
-    exploratory: runs.length !== REQUIRED_ATTEMPTS,
+    exploratory:
+      runs.length !== REQUIRED_ATTEMPTS || runs.some((run) => run.pipeline),
     recallFailedAsZero: hasRows ? mean(runs.map(recallOf)) : null,
     attemptRecalls: hasRows ? runs.map(recallOf) : null,
     attemptTotalFactors: runs.map((run) => {
@@ -171,6 +174,7 @@ export function caseVerdict(
     notationScored: metrics.notationScored,
     notationRecovered: metrics.notationRecovered,
     distractorsStored: metrics.distractorsStored,
+    unscopedRows: metrics.unscopedRows,
     totalWithinToleranceAll:
       withTotal.length === 0
         ? null
@@ -185,7 +189,7 @@ export function caseVerdict(
       (run) => run.warnings.length > 0,
     ).length,
     failureModes,
-    costUsd: costUsd(caseUsage(result), prices),
+    costUsd: caseCostUsd(result, prices),
     seconds: runs.reduce((sum, run) => sum + run.stageMs.total, 0) / 1000,
   };
 }

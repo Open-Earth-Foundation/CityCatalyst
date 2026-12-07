@@ -1,0 +1,67 @@
+/**
+ * @swagger
+ * /api/v1/auth/update-password:
+ *   post:
+ *     tags:
+ *       - auth
+ *     operationId: postAuthUpdatePassword
+ *     summary: Change the current user’s password.
+ *     description: |
+ *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
+ *       
+ *       Validates the current password and sets a new one for the authenticated user. Requires a signed‑in session; non‑authenticated requests fail with 401/404. Returns a success flag indicating if the update persisted.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currentPassword
+ *               - confirmPassword
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 description: User's current password for verification
+ *                 minLength: 8
+ *                 maxLength: 64
+ *               confirmPassword:
+ *                 type: string
+ *                 description: "New password to set (must be at least 4 characters with one lowercase letter, one uppercase letter, and one number)"
+ *                 minLength: 8
+ *                 maxLength: 64
+ *     responses:
+ *       200:
+ *         description: Password successfully updated.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Indicates whether the password update was successful
+ *             examples:
+ *               example:
+ *                 value:
+ *                   success: true
+ *       400:
+ *         description: Current password is incorrect or new password doesn't meet complexity requirements.
+ *       401:
+ *         description: User is not authenticated or session has expired.
+ *       404:
+ *         description: User not found or session expired.
+ *       410:
+ *         description: Gone — moved to core-identity-service (CC-1283). Sunset 2027-05-23.
+ *       422:
+ *         description: Validation error - invalid password format or missing required fields.
+ *       500:
+ *         description: Internal server error during password update.
+ *     deprecated: true
+ *     x-sunset: "2027-05-23"
+ */
+
+import { goneMovedToIdentity } from "@/util/identity-gone";
+import { apiHandler } from "@/util/api";
+
+export const POST = apiHandler(async () => goneMovedToIdentity());

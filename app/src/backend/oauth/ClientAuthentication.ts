@@ -13,20 +13,40 @@ export const AUTHENTICATES_ITSELF: ApiHandlerOptions = {
   authenticateRequest: () => null,
 };
 
-/** Hex SHA-256 of a client or resource server secret. */
+/**
+ * Hex SHA-256 of a confidential-client secret before it is stored.
+ *
+ * These are high-entropy random client secrets (OAuth), not user passwords —
+ * a fast cryptographic hash is enough to keep them out of the database in
+ * clear text. Do not use this for password hashing.
+ */
 export function hashSecret(secret: string): string {
   return createHash("sha256").update(secret).digest("hex");
 }
 
 /**
- * Whether a secret matches a stored hash, in constant time. The secrets are
- * long random values (not passwords), so a fast hash is enough to keep them out
- * of the database in clear text.
+ * Whether a presented secret matches a stored SHA-256 hex hash, in constant time.
  */
 export function secretMatches(secret: string, storedHash: string): boolean {
   const given = Buffer.from(hashSecret(secret), "hex");
   const stored = Buffer.from(storedHash, "hex");
   return given.length === stored.length && timingSafeEqual(given, stored);
+}
+
+/**
+ * Constant-time equality for two utf-8 secrets of possibly different lengths.
+ * Used when both sides are already plaintext (e.g. env-configured resource
+ * server credentials) so we do not hash "passwords" just to compare them.
+ */
+function plaintextSecretEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, "utf8");
+  const right = Buffer.from(b, "utf8");
+  if (left.length !== right.length) {
+    // Keep the work roughly constant so length alone is not a timing oracle.
+    timingSafeEqual(left, left);
+    return false;
+  }
+  return timingSafeEqual(left, right);
 }
 
 /**
@@ -126,12 +146,14 @@ export function authenticateResourceServer(req: Request): string {
     });
 
   // Every entry is compared, so the time taken does not show which ids exist.
+  // Env values are plaintext secrets (not password hashes), so compare them
+  // directly with a timing-safe equality check.
   let matched = false;
   for (const entry of registered) {
     if (
       entry &&
       entry.id === basic.id &&
-      secretMatches(basic.secret, hashSecret(entry.secret))
+      plaintextSecretEqual(basic.secret, entry.secret)
     ) {
       matched = true;
     }

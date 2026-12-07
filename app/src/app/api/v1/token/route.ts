@@ -8,7 +8,7 @@
  *     summary: Exchange an authorization code for access and refresh tokens (OAuth 2.0 PKCE).
  *     description: |
  *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
- *       
+ *
  *       Accepts a short‑lived authorization code issued by the server and returns a bearer access token plus a refresh token. When the code was issued for the `openid` scope, the response also contains an `id_token` (OpenID Connect). Requires the OAUTH_ENABLED feature flag and the content type application/x-www-form-urlencoded; no user session is required for this exchange. Validates client_id/redirect_uri, that the code is unexpired and unused, and the PKCE S256 challenge. A code is spent by its first exchange attempt, even a failed one.
  *     requestBody:
  *       required: true
@@ -36,6 +36,12 @@
  *                 type: string
  *               code_verifier:
  *                 type: string
+ *               refresh_token:
+ *                 type: string
+ *                 description: For grant_type refresh_token. The code, redirect_uri and code_verifier fields are then not sent.
+ *     security:
+ *       - {}
+ *       - BasicAuth: []
  *     responses:
  *       200:
  *         description: Tokens issued successfully.

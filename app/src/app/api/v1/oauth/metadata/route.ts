@@ -35,6 +35,20 @@
  *                 jwks_uri:
  *                   type: string
  *                   description: Where the public keys that verify tokens are published
+ *                 revocation_endpoint:
+ *                   type: string
+ *                   description: Where a client revokes a refresh token (RFC 7009)
+ *                 introspection_endpoint:
+ *                   type: string
+ *                   description: Where a registered resource server checks a token (RFC 7662)
+ *                 revocation_endpoint_auth_methods_supported:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                 introspection_endpoint_auth_methods_supported:
+ *                   type: array
+ *                   items:
+ *                     type: string
  *                 scopes_supported:
  *                   type: array
  *                   items:

@@ -16,7 +16,7 @@ import {
 import i18next from "i18next";
 import { signOut, useSession } from "next-auth/react";
 import Image from "next/image";
-import { buildIdentityEndSessionUrl } from "@/lib/identity-config";
+import { buildIdentityEndSessionUrl } from "@/lib/identity/config";
 
 import { CircleFlag } from "react-circle-flags";
 import { FiSettings } from "react-icons/fi";

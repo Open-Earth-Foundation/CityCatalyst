@@ -12,6 +12,8 @@
 module.exports = {
   async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
+      // RefreshToken FKs to OAuthClient (added on develop after this PR branched).
+      await queryInterface.dropTable("RefreshToken", { transaction });
       await queryInterface.dropTable("AuthorizationCode", { transaction });
       await queryInterface.dropTable("OAuthClientAuthz", { transaction });
       await queryInterface.dropTable("OAuthClientI18N", { transaction });
@@ -162,6 +164,43 @@ module.exports = {
           nonce: { type: Sequelize.STRING(255), allowNull: true },
           expires: { type: Sequelize.DATE, allowNull: false },
           used_at: { type: Sequelize.DATE, allowNull: true },
+          created: {
+            type: Sequelize.DATE,
+            allowNull: false,
+            defaultValue: Sequelize.fn("NOW"),
+          },
+        },
+        { transaction },
+      );
+
+      // Empty RefreshToken shell so down matches develop's token-lifecycle schema.
+      await queryInterface.createTable(
+        "RefreshToken",
+        {
+          token_hash: {
+            type: Sequelize.STRING(64),
+            allowNull: false,
+            primaryKey: true,
+          },
+          family_id: { type: Sequelize.UUID, allowNull: false },
+          client_id: {
+            type: Sequelize.STRING(64),
+            allowNull: false,
+            references: { model: "OAuthClient", key: "client_id" },
+            onUpdate: "CASCADE",
+            onDelete: "CASCADE",
+          },
+          user_id: {
+            type: Sequelize.UUID,
+            allowNull: false,
+            references: { model: "User", key: "user_id" },
+            onUpdate: "CASCADE",
+            onDelete: "CASCADE",
+          },
+          scope: { type: Sequelize.TEXT, allowNull: false },
+          expires: { type: Sequelize.DATE, allowNull: false },
+          consumed_at: { type: Sequelize.DATE, allowNull: true },
+          revoked_at: { type: Sequelize.DATE, allowNull: true },
           created: {
             type: Sequelize.DATE,
             allowNull: false,

@@ -9,7 +9,7 @@
  *     summary: Get OAuth client authorization for current user
  *     description: |
  *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
- *       
+ *
  *       Retrieves OAuth client authorization information for the current user and a specific client. Returns authorization details including client metadata, scopes, and internationalized client names and descriptions. Requires authentication and OAuth feature flag to be enabled.
  *     parameters:
  *       - in: path
@@ -43,7 +43,7 @@
  *     summary: Revoke OAuth client authorization for current user
  *     description: |
  *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
- *       
+ *
  *       Revokes OAuth client authorization for the current user and a specific client. Permanently removes the authorization, preventing the client from accessing the user's resources. Requires authentication and OAuth feature flag to be enabled.
  *     parameters:
  *       - in: path

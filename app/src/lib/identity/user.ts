@@ -1,3 +1,4 @@
+import { UniqueConstraintError } from "sequelize";
 import { db } from "@/models";
 import { Roles } from "@/util/types";
 import { logger } from "@/services/logger";
@@ -32,14 +33,29 @@ export async function ensureLocalUserFromOidc(claims: OidcProfileClaims): Promis
   let user = await db.models.User.findByPk(claims.sub);
 
   if (!user) {
-    user = await db.models.User.create({
-      userId: claims.sub,
-      email,
-      name,
-      role: Roles.User,
-      lastActiveAt: new Date(),
-    });
-    logger.info({ userId: user.userId }, "Created CityCatalyst profile from identity sub");
+    try {
+      user = await db.models.User.create({
+        userId: claims.sub,
+        email,
+        name,
+        role: Roles.User,
+        lastActiveAt: new Date(),
+      });
+      logger.info(
+        { userId: user.userId },
+        "Created CityCatalyst profile from identity sub",
+      );
+    } catch (err: unknown) {
+      // Email already belongs to another CC userId — common when identity
+      // minted a fresh sub for an address that already exists locally.
+      if (err instanceof UniqueConstraintError) {
+        logger.error(
+          { err, email, sub: claims.sub },
+          "OIDC provisioning failed: email already belongs to another userId",
+        );
+      }
+      throw err;
+    }
   } else {
     const patch: {
       email?: string;
@@ -55,7 +71,14 @@ export async function ensureLocalUserFromOidc(claims: OidcProfileClaims): Promis
     try {
       await user.update(patch);
     } catch (err: unknown) {
-      logger.error({ err }, "Failed to sync profile from identity claims");
+      if (err instanceof UniqueConstraintError) {
+        logger.error(
+          { err, email, sub: claims.sub },
+          "OIDC profile sync failed: email already belongs to another userId",
+        );
+      } else {
+        logger.error({ err }, "Failed to sync profile from identity claims");
+      }
     }
   }
 

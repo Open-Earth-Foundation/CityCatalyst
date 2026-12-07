@@ -41,7 +41,6 @@ async def test_child_task_progress_arrives_before_tool_finishes_and_is_request_l
                 "total": 1,
             }
         assert not release.is_set()
-        # A caller outside either producer has no sink.
         await emit_cnb_progress("validating")
         release.set()
         for stream in streams:
@@ -110,7 +109,6 @@ async def test_handler_forwards_worker_progress_without_heartbeat_wrapper(monkey
             await release.wait()
             yield b"event: done\ndata: {}\n\n"
         finally:
-            # Async cleanup must finish even inside Starlette's cancelled scope.
             await asyncio.sleep(0)
             closed.set()
 

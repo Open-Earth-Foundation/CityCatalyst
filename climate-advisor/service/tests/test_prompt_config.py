@@ -221,7 +221,6 @@ def test_compose_prompt_wraps_core_and_stationary_energy_review() -> None:
     assert "</tools>" in composed_prompt
     assert "`inventory_status_overview`" in composed_prompt
     assert "`inventory_emissions_context`" in composed_prompt
-    # The same prompt covers the page before a run exists and after it resumes.
     assert "`STATIONARY_ENERGY_RUN_NOT_STARTED`" in composed_prompt
     assert (
         "call `stationary_energy_start_draft` with `continue_request` true"

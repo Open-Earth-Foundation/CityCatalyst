@@ -1,12 +1,5 @@
 #!/bin/bash
 
-# This script is used to create vector stores with the national strategies of Brazil.
-# The vector stores is saved in the directory: app/runtime_data/vector_stores/
-# One vector store is created for the mitigation strategies and one for the adaptation strategies.
-
-# Run this script from the app/scripts directory.
-# Command: bash app/scripts/br_national_strategies.sh
-
 # Exit immediately if a command exits with a non-zero status
 set -e
 set -o pipefail

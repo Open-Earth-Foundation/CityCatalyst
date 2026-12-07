@@ -17,7 +17,6 @@ class AgentCreationTests(unittest.IsolatedAsyncioTestCase):
         with mock_agent_creation(mock_settings) as (service, mock_agent_class):
             await service.create_agent()
 
-            # Verify agent was created
             mock_agent_class.assert_called_once()
             call_kwargs = mock_agent_class.call_args[1]
             self.assertEqual(call_kwargs["model"].model, "openai/gpt-5.6-terra")
@@ -69,7 +68,6 @@ class AgentCreationTests(unittest.IsolatedAsyncioTestCase):
             await service.create_agent()
 
             call_kwargs = mock_agent_class.call_args[1]
-            # System prompt should be included
             self.assertIsNotNone(call_kwargs.get("instructions"))
             mock_settings.llm.prompts.compose_prompt.assert_any_call("chat")
 
@@ -81,5 +79,4 @@ class AgentCreationTests(unittest.IsolatedAsyncioTestCase):
             await service.create_agent()
 
             call_kwargs = mock_agent_class.call_args[1]
-            # Tools should be included
             self.assertIn("tools", call_kwargs)

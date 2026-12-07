@@ -142,7 +142,7 @@ async def test_delete_removes_private_history_and_cascades_without_touching_anot
                     ]
                 ]
         await repository.delete_run(run_id=run_ids[0])
-        await repository.delete_run(run_id=run_ids[0])  # safe retry
+        await repository.delete_run(run_id=run_ids[0])
         async with sessions() as session:
             for run_id, expected in [(run_ids[0], False), (run_ids[1], True)]:
                 for model, identity in records[run_id]:

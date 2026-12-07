@@ -400,7 +400,6 @@ async def test_edit_source_query_is_pinned_to_the_snapshot_and_skips_annotations
         get_concept_note_structured=AsyncMock(return_value=structured),
         close=AsyncMock(),
     )
-    # The edit snapshot saw this source, or a different document at the same index.
     expected = (str(upload_id), digest if same_source else "b" * 64)
 
     output = await query_concept_note_source(

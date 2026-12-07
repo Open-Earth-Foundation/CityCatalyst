@@ -100,7 +100,6 @@ class StationaryEnergyAuthorizationTests(StationaryEnergyDraftCase):
         data = asyncio.run(exercise())
 
         self.assertTrue(data["success"], data)
-        # The page re-sends the request once the run is ready.
         self.assertTrue(data["continue_request"])
         self._wait_for_draft_status(data["draft_run_id"], "ready")
         mock_client.refresh_token.assert_awaited_once_with("user-1")

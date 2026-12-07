@@ -85,12 +85,9 @@ MERMAID = '<pre class="mermaid">flowchart TD\n  A[Baseline] --> B[Target]</pre>'
         ('<div class="language-mermaid">A --> B</div>', True),
         ("<pre><code>graph LR\nA-->B</code></pre>", True),
         ("<pre>classDiagram\n  Animal <|-- Duck</pre>", True),
-        # Prose that starts like source or mentions a chart type is not source.
         ("<p>classDiagram is the Mermaid keyword for class charts.</p>", False),
         ("<p>Pie chart of sectors: energy 412 ktCO2e</p>", False),
-        # A drawn SVG next to the source is fine.
         (MERMAID + '<svg viewBox="0 0 320 90"><rect width="9"/></svg>', False),
-        # A canvas is never drawn without scripts, even next to an SVG.
         ('<svg viewBox="0 0 320 90"><rect width="9"/></svg><canvas></canvas>', True),
     ],
 )
@@ -126,7 +123,6 @@ async def test_tool_accepts_css_keyframe_animation() -> None:
 @pytest.mark.parametrize(
     ("html", "expected"),
     [
-        # Parts that show in the chat but do nothing there.
         ('<p id="v">calculating</p><script>v.textContent="125"</script>', ["script"]),
         ('<p onclick="go()">Buildings 455</p>', ["script"]),
         ("<button>Show 2024</button><p>2023: 455</p>", ["button"]),
@@ -143,7 +139,6 @@ async def test_tool_accepts_css_keyframe_animation() -> None:
         ('<img src="https://e.org/a.jpg" alt="site">', ["external resource"]),
         ('<style>@import "x.css";</style><p>455</p>', ["external resource"]),
         ('<p style="background:url(//cdn.e.org/x.png)">455</p>', ["external resource"]),
-        # Native controls, popovers, local references and data: URLs work.
         (
             '<input type="radio" id="a" checked><input type="checkbox"><select></select>',
             [],
@@ -180,11 +175,9 @@ def icons(*uses: str, defs: str = ICON) -> str:
 @pytest.mark.parametrize(
     "html",
     [
-        # Plain icons, each <use> straight at a shape or a symbol of shapes.
         icons('<use href="#leaf" x="0"/>', '<use href="#leaf" x="20"/>'),
         icons('<use xlink:href="#leaf"/>', '<use href=" #leaf "/>'),
         icons('<use href="#dot"/>', defs='<circle id="dot" r="4"/>'),
-        # The limit itself is allowed.
         icons(*['<use href="#leaf"/>'] * 300),
     ],
 )
@@ -196,7 +189,6 @@ async def test_tool_accepts_simple_icon_references(html: str) -> None:
     ("html", "problem"),
     [
         (icons(*['<use href="#leaf"/>'] * 301), "more than 300"),
-        # Two levels only: enough to show the rule, far from a freeze.
         (
             icons(
                 '<use href="#pair"/>',
@@ -213,7 +205,6 @@ async def test_tool_accepts_simple_icon_references(html: str) -> None:
         (icons('<use href="#box"/>', defs="") + '<p id="box">x</p>', "not SVG"),
         (icons('<use href="https://e.org/i.svg#leaf"/>'), "without a local href"),
         (icons("<use/>"), "without a local href"),
-        # An unclosed <g> still holds the <use> in the browser's tree.
         (
             '<svg viewBox="0 0 9 9"><g id="row"><use href="#leaf"/>'
             + ICON

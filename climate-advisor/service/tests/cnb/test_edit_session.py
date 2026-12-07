@@ -213,7 +213,7 @@ FUNDS = "The city will use stormwater utility funds."
 @pytest.mark.parametrize(
     "suffix,search_suffix,replacement,other_gap",
     [
-        ("", "", GAP_REMAINDER, None),  # No fact was added.
+        ("", "", GAP_REMAINDER, None),
         (
             " Other [Information needed: Who signs?]",
             " Other",
@@ -328,7 +328,6 @@ def test_saved_gap_quote_rejects_cross_gap_then_accepts_valid_same_gap_retry() -
     assert saved not in cross_gap["message"] + cross_gap["recovery"]
     assert "Omit this operation" in cross_gap["recovery"]
 
-    # The retry omits the unsupported location edit and keeps only the same-gap phase edit.
     retry = edits.propose_edits([phase_edit])
     assert retry["ok"], retry
     [change] = edits.plan.changes

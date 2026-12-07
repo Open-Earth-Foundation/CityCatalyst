@@ -168,11 +168,8 @@ api:
 
   # Request configuration
   requests:
-    # Maximum time to wait for a response
     timeout_ms: 30000
-    # Maximum number of retries for failed requests
     max_retries: 3
-    # Delay between retries (exponential backoff)
     retry_delay_ms: 1000
 
 # Transport recovery after stream headers, before any non-replayable model output.
@@ -202,7 +199,6 @@ tools:
 
 # Conversation Configuration
 conversation:
-  # Number of previous messages to include for context
   history_limit: 5
   # Whether to include conversation history in agent context
   include_history: true
@@ -218,8 +214,6 @@ conversation:
     #   for preserved turns so follow-up requests stay grounded (e.g. remembering inventoryId).
     preserve_turns: 10
 
-    # Maximum number of messages to load from database per request
-    # Older messages beyond this limit are not loaded at all
     max_loaded_messages: 20
 
     # Whether to apply pruning logic for history payload size (message-count based)
@@ -229,7 +223,6 @@ conversation:
 
 # Feature Flags
 features:
-  # Enable/disable streaming responses
   streaming_enabled: true
 
 # Logging Configuration

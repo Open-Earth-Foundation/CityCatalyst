@@ -223,7 +223,6 @@ def _request(
     )
 
 
-# --- Draft building -------------------------------------------------------------
 
 
 def test_build_draft_maps_columns_and_keeps_only_verbatim_quotes():
@@ -233,13 +232,11 @@ def test_build_draft_maps_columns_and_keeps_only_verbatim_quotes():
     assert draft.funder.profile.stated == {"purpose": "Nature for cities"}
     assert draft.opportunity.hazards == ["Flooding"]
     assert draft.opportunity.min_award == Decimal("150000")
-    # Duplicate model refs become unique slugs.
     assert [c.chapter_ref for c in draft.template.chapter_schema] == [
         "applicant-details",
         "applicant-details-2",
     ]
     evidence = {(item.field, item.page) for item in draft.evidence}
-    # Whitespace differences still match; invented quotes and empty fields do not.
     assert evidence == {
         ("funder.name", 1),
         ("opportunity.min_award", 2),
@@ -314,7 +311,6 @@ async def test_extract_rejects_documents_over_the_token_budget():
     runner.run.assert_not_awaited()
 
 
-# --- Adding to the catalogue ------------------------------------------------------
 
 
 async def test_create_from_import_records_extracted_and_edited_provenance():
@@ -345,7 +341,6 @@ async def test_create_from_import_records_extracted_and_edited_provenance():
             "page": 1,
             "original_value": "Private foundation",
         }
-        # Cleared values keep no evidence.
         assert "opportunity.min_award" not in origins
         assert origins["template.chapter_schema.applicant-details"]["origin"] == (
             "extracted"
@@ -363,7 +358,6 @@ async def test_create_from_import_records_extracted_and_edited_provenance():
         assert opportunity.added_from.filename == upload.filename
         assert await load_funder_import(session, run) is None
 
-        # The import is consumed, so replaying the same request is rejected.
         with pytest.raises(HTTPException) as replay:
             await create_funder(
                 session,
@@ -395,13 +389,11 @@ async def test_create_rejects_a_stale_or_wrong_kind_import(status, kind):
         assert error.value.detail["code"] == "funder_import_changed"
 
 
-# --- Import lifecycle ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize("amount, origin", [(150000, "extracted"), (150001, "edited")])
 def test_award_provenance_compares_values_across_browser_decimal_scales(amount, origin):
     draft = build_draft(_extraction(), PAGES)
-    # JSON numbers from the form lose the model's trailing decimal zero.
     reviewed = FunderCreateRequest.model_validate(
         {
             **_request(draft).model_dump(mode="json"),
@@ -672,7 +664,6 @@ async def test_background_job_waits_for_the_upload_to_convert(
         assert (result.status, result.error_code) == (status, error_code)
 
 
-# --- HTTP ---------------------------------------------------------------------------
 
 
 async def test_bodyless_discard_uses_query_id_and_preserves_a_replacement():

@@ -94,7 +94,6 @@ def _template_import(upload):
     return _ready_import(upload).model_copy(update={"kind": "template", "draft": draft})
 
 
-# --- Reading a template document -------------------------------------------------
 
 
 def test_template_draft_fills_only_the_template_and_reports_its_gaps():
@@ -106,11 +105,9 @@ def test_template_draft_fills_only_the_template_and_reports_its_gaps():
     assert chapter.chapter_ref == "applicant-details"
     assert chapter.description == "Who applies."
     assert chapter.required_fields == ["municipality_name"]
-    # Only the verbatim quote survives, renamed to the normalized chapter ref.
     assert [(item.field, item.page) for item in draft.evidence] == [
         ("template.chapter_schema.applicant-details", 2)
     ]
-    # Funder and programme columns are not reported missing for a template read.
     assert draft.missing == ["template.output_format"]
     assert build_template_draft(_template_extraction([]), PAGES).missing == [
         "template.output_format",
@@ -121,7 +118,6 @@ def test_template_draft_fills_only_the_template_and_reports_its_gaps():
 async def test_own_template_rejects_a_funder_import():
     async with _workspace_repository() as (_, factory), _ca_session() as session:
         run, upload = await _run_with_upload(session)
-        # A funder read cannot become an own template.
         funder_import = _ready_import(upload)
         await _store_import(session, run, funder_import)
         with pytest.raises(HTTPException) as template_error:
@@ -135,7 +131,6 @@ async def test_own_template_rejects_a_funder_import():
         assert run.custom_template is None
 
 
-# --- Using an own template --------------------------------------------------------
 
 
 async def test_own_template_by_hand_drives_drafting_without_a_funder():
@@ -161,7 +156,6 @@ async def test_own_template_by_hand_drives_drafting_without_a_funder():
             "City concept note"
         )
 
-        # Drafting and validation read the same template and fingerprint.
         context_service = ConceptNoteApplicationContextService(session_factory=factory)
         reloaded = await context_service.load_for_run(run)
         assert reloaded.template == result.template
@@ -193,17 +187,14 @@ async def test_switching_between_a_funder_and_an_own_template():
         save = partial(save_funding_selection, session, run, reference_factory=factory)
         await save(_choose(funder=first, opportunity=opportunity_id))
 
-        # The own template replaces the funder and its programme.
         own = await save(_choose(_own_template("Summary"), expected=(first, opportunity_id, None)))
         assert run.funder_id is None and run.selected_funding_opportunity_id is None
         assert own.template_source is not None
 
-        # A second tab that still expects the funder is rejected.
         with pytest.raises(HTTPException) as stale:
             await save(_choose(funder=first, opportunity=opportunity_id, expected=(first, opportunity_id, None)))
         assert stale.value.status_code == 409
 
-        # Choosing the funder again removes the own template.
         result = await save(
             _choose(funder=first, opportunity=opportunity_id, expected=(None, None, own.template.id))
         )
@@ -234,7 +225,6 @@ async def test_own_template_with_a_draft_needs_acknowledgement_and_matching_chap
             )
         assert incompatible.value.detail["code"] == "funding_template_incompatible"
 
-        # Same chapters with new guidance keep the draft, which needs review.
         revised = await save(_choose(_own_template("Summary"), expected=expected, acknowledge=True))
         assert revised.template.id != first.template.id
         chapter = (await workspace.list_chapters(run_id=run.run_id))[0]

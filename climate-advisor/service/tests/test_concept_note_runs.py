@@ -506,7 +506,6 @@ async def test_city_collaborator_can_view_but_not_write_another_users_run() -> N
         return exc_info.value.status_code
 
     assert await status(user_id="owner-1") == 403
-    # Another city's URL, revoked city access and a missing run all read as not found.
     assert await status(city_id=uuid4()) == 404
     cc_client.get_city.side_effect = CityCatalystClientError(
         "City access revoked", status_code=403
@@ -516,7 +515,6 @@ async def test_city_collaborator_can_view_but_not_write_another_users_run() -> N
     service.session.get.return_value = None
     assert await status() == 404
 
-    # Every write authorizes through the owner-only run lookup.
     repository.get_for_user.return_value = None
     with pytest.raises(HTTPException) as exc_info:
         await service.get_authorized_run(

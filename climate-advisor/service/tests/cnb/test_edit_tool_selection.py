@@ -74,7 +74,6 @@ async def test_live_cnb_selects_proposal_tool_only_for_available_edit_requests(
         else None,
     )
     try:
-        # Use the runtime prompt and tool schemas, but inspect selection without writes.
         agent = await service.create_agent()
         response = await service.client.chat.completions.create(
             model=service.cnb_chat_model,

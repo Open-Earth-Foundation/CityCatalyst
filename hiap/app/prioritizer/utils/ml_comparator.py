@@ -298,7 +298,6 @@ def ml_compare(city: dict, action_A: dict, action_B: dict) -> int:
             df["actionA_Percentage_Reduction"] - df["actionB_Percentage_Reduction"]
         )
 
-        # Clean up intermediate columns while keeping the percentage reduction columns and final difference.
         intermediate_cols = []
         for action in ["actionA", "actionB"]:
             for sector in sector_mapping.keys():
@@ -563,7 +562,6 @@ def ml_compare(city: dict, action_A: dict, action_B: dict) -> int:
         df = match_action_hazards_with_city_risks_per_hazard(df)
         df = create_weighted_comparative_feature_per_hazard(df)
 
-        # Optionally, drop intermediate columns, leaving only the final comparative feature.
         columns_to_drop = [
             "actionA_AdaptationEffectivenessPerHazard",
             "actionB_AdaptationEffectivenessPerHazard",

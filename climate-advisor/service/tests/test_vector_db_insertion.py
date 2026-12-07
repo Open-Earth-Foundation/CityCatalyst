@@ -24,22 +24,18 @@ class VectorDBInsertionTests(unittest.TestCase):
 
     def setUp(self):
         """Set up test database connection."""
-        # Get database URL from environment
         database_url = os.getenv('VECTOR_TEST_DATABASE_URL')
         if not database_url:
             self.skipTest("VECTOR_TEST_DATABASE_URL environment variable not set")
 
-        # Convert to asyncpg format
         self.database_url = database_url.replace('postgresql://', 'postgresql+asyncpg://')
 
-        # Create engine for testing
         self.engine = create_async_engine(
             self.database_url,
             echo=False,
             future=True,
         )
 
-        # Create session factory
         self.session_factory = async_sessionmaker(
             self.engine,
             class_=AsyncSession,
@@ -62,7 +58,6 @@ class VectorDBInsertionTests(unittest.TestCase):
                 result = await session.execute(text("SELECT 1"))
                 self.assertEqual(result.scalar(), 1)
 
-        # Run the async test
         asyncio.run(_test_connection())
 
     def test_embeddings_table_exists(self):
@@ -83,11 +78,9 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that embeddings were inserted into the database."""
         async def _test_embeddings_exist():
             async with self.session_factory() as session:
-                # Count total embeddings
                 result = await session.execute(text("SELECT COUNT(*) FROM document_embeddings"))
                 count = result.scalar() or 0
 
-                # Should have at least some embeddings from our upload
                 self.assertTrue(count > 0, "Should have embeddings in the database")
                 print(f"Found {count} embeddings in database")
 
@@ -97,7 +90,6 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that embeddings have correct structure and metadata."""
         async def _test_embedding_structure():
             async with self.session_factory() as session:
-                # Get sample embeddings
                 result = await session.execute(text("""
                     SELECT embedding_id, filename, file_type, model_name, chunk_index, chunk_size
                     FROM document_embeddings
@@ -110,17 +102,14 @@ class VectorDBInsertionTests(unittest.TestCase):
                 for embedding in embeddings:
                     embedding_id, filename, file_type, model_name, chunk_index, chunk_size = embedding
 
-                    # Validate UUID format
                     self.assertIsInstance(embedding_id, UUID, "embedding_id should be a UUID")
 
-                    # Validate required fields
                     self.assertIsNotNone(filename, "filename should not be None")
                     self.assertEqual(file_type, "pdf", "file_type should be 'pdf'")
                     self.assertEqual(model_name, "text-embedding-3-large", "model should be text-embedding-3-large")
                     self.assertIsInstance(chunk_index, int, "chunk_index should be an integer")
                     self.assertGreater(chunk_size, 0, "chunk_size should be positive")
 
-                    # Validate filename
                     self.assertIn("GPC_Full_MASTER_RW_v7.pdf", filename, "Should be the GPC document")
 
         asyncio.run(_test_embedding_structure())
@@ -129,7 +118,6 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that embedding vectors are properly stored."""
         async def _test_vector_data():
             async with self.session_factory() as session:
-                # Check that embeddings have vectors
                 result = await session.execute(text("""
                     SELECT COUNT(*) FROM document_embeddings WHERE embedding_vector IS NOT NULL
                 """))
@@ -141,14 +129,12 @@ class VectorDBInsertionTests(unittest.TestCase):
                 self.assertEqual(count_with_vectors, total_count,
                                "All embeddings should have vectors")
 
-                # Check vector column type
                 result = await session.execute(text("""
                     SELECT data_type FROM information_schema.columns
                     WHERE table_name = 'document_embeddings' AND column_name = 'embedding_vector'
                 """))
                 vector_type = result.scalar()
 
-                # Should be a user-defined type (pgvector)
                 self.assertEqual(vector_type, "USER-DEFINED", "Vector column should be USER-DEFINED type")
 
         asyncio.run(_test_vector_data())
@@ -157,7 +143,6 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that all required metadata fields are populated."""
         async def _test_metadata():
             async with self.session_factory() as session:
-                # Check for required fields that should not be NULL
                 required_fields = [
                     'embedding_id', 'model_name', 'filename', 'file_type',
                     'chunk_content', 'chunk_index', 'chunk_size', 'created_at'
@@ -170,7 +155,6 @@ class VectorDBInsertionTests(unittest.TestCase):
                     null_count = result.scalar()
                     self.assertEqual(null_count, 0, f"No embeddings should have NULL {field}")
 
-                # Verify specific metadata values
                 result = await session.execute(text("""
                     SELECT DISTINCT model_name FROM document_embeddings
                 """))
@@ -189,7 +173,6 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that chunks are properly ordered and continuous."""
         async def _test_chunk_continuity():
             async with self.session_factory() as session:
-                # Get all chunk indices for the main document
                 result = await session.execute(text("""
                     SELECT DISTINCT chunk_index
                     FROM document_embeddings
@@ -199,7 +182,6 @@ class VectorDBInsertionTests(unittest.TestCase):
 
                 chunk_indices = [row[0] for row in result.fetchall()]
 
-                # Should have continuous chunk indices starting from 0
                 expected_chunks = list(range(len(chunk_indices)))
                 self.assertEqual(chunk_indices, expected_chunks,
                                f"Chunk indices should be continuous: {chunk_indices}")
@@ -212,11 +194,8 @@ class VectorDBInsertionTests(unittest.TestCase):
         """Test that embeddings have the expected dimensions."""
         async def _test_dimensions():
             async with self.session_factory() as session:
-                # For text-embedding-3-large, we expect 3072 dimensions
                 expected_dimensions = 3072
 
-                # Note: Direct dimension checking with pgvector is complex,
-                # but we can verify the model name implies correct dimensions
                 result = await session.execute(text("""
                     SELECT COUNT(*) FROM document_embeddings
                     WHERE model_name = 'text-embedding-3-large'
@@ -239,7 +218,6 @@ class VectorDBIntegrationTests(unittest.TestCase):
 
     def setUp(self):
         """Set up integration test environment."""
-        # Similar setup to unit tests but for integration scenarios
         database_url = os.getenv('VECTOR_TEST_DATABASE_URL')
         if not database_url:
             self.skipTest("VECTOR_TEST_DATABASE_URL environment variable not set")
@@ -249,7 +227,6 @@ class VectorDBIntegrationTests(unittest.TestCase):
     def test_vector_similarity_setup(self):
         """Test that vector similarity operations can be set up."""
         async def _test_similarity_setup():
-            # This is a basic test to ensure pgvector extension is working
             engine = create_async_engine(
                 self.database_url,
                 echo=False,
@@ -257,11 +234,9 @@ class VectorDBIntegrationTests(unittest.TestCase):
             )
 
             async with engine.begin() as conn:
-                # Test basic vector operations setup with a simple 1D vector
                 result = await conn.execute(text("SELECT '[1]'::vector"))
                 vector_result = result.scalar()
 
-                # Should return a vector
                 self.assertIsNotNone(vector_result)
 
             await engine.dispose()
@@ -270,5 +245,4 @@ class VectorDBIntegrationTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # Run the tests
     unittest.main(verbosity=2)

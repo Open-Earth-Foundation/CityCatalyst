@@ -173,7 +173,6 @@ async def test_progress_identifies_inventory_from_persisted_bundle(tmp_path) -> 
         assert run.context_summary["context_bundle"]["source_provenance"] == {
             "ghgi": {"inventory_id": str(first_inventory), "inventory_year": 2024}
         }
-        # The first bundle has no predecessor, so nothing is reported as new.
         assert run.context_summary["context_bundle"]["context_changes"] == []
 
         await set_selected_inventory(
@@ -270,7 +269,6 @@ async def test_rebuild_reports_inventory_with_new_data_as_updated(tmp_path) -> N
         async with session_factory() as session:
             run = await session.get(ConceptNoteRun, run_id)
         assert run is not None
-        # Same inventory, newer data: the rebuild must announce it as updated.
         assert run.context_summary["context_bundle"]["context_changes"] == [
             {"source": "ghgi", "change": "updated", "inventory_year": 2024}
         ]
@@ -1293,7 +1291,6 @@ async def test_progress_reports_the_city_population_the_models_receive(
         async with session_factory() as session, session.begin():
             session.add(concept_note_run(run_id))
 
-        # A city profile without a population record reports no population.
         first = await build({**city, "population": None})
         assert first["building"]["city_population"] is None
         assert first["building"]["optional_sources"]["city"] == "pending"
@@ -1306,7 +1303,6 @@ async def test_progress_reports_the_city_population_the_models_receive(
             "year": 2025,
         }
 
-        # A rebuild whose city lookup fails keeps reporting the stored figure.
         third = await build(None)
         assert third["building"]["city_population"] == {
             "population": 1_000_000,
@@ -1317,7 +1313,6 @@ async def test_progress_reports_the_city_population_the_models_receive(
             "year": 2025,
         }
 
-        # A forced rebuild whose population-only lookup fails keeps the figure.
         fourth = await build(
             {
                 **city,
@@ -1339,7 +1334,6 @@ async def test_progress_reports_the_city_population_the_models_receive(
         assert stored_city["population_year"] == 2025
         assert "population_lookup_failed" not in stored_city
 
-        # A genuine no-population response still clears the stored figure.
         fifth = await build({**city, "population": None, "population_year": None})
         assert fifth["ready"]["city_population"] is None
     finally:

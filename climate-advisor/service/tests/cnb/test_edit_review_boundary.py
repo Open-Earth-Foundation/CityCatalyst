@@ -265,7 +265,6 @@ async def test_reviewer_feedback_repairs_and_rechecks_the_complete_candidate(rej
                 )
                 output = EditAgentOutput(intent="edit")
             else:
-                # Reviewers can only read sources; they never get draft or edit tools.
                 assert [tool.name for tool in agent.tools] == ["query_source"]
                 assert "review_feedback" not in data
                 reviewer_inputs.append(data)
@@ -287,8 +286,6 @@ async def test_reviewer_feedback_repairs_and_rechecks_the_complete_candidate(rej
         request, [current, second], {}
     )
     assert len(editor_inputs) == rejections + 1
-    # The second chapter's unchanged, supported changes keep their first review;
-    # every changed candidate is reviewed again.
     assert len(reviewer_inputs) == rejections + 3
     assert [item["chapter"]["position"] for item in reviewer_inputs].count(1) == 2
     assert all(c.after == "10" and c.semantic_support == "preserved" for c in plan.changes)
@@ -340,7 +337,6 @@ async def test_repair_limits_never_bypass_candidate_or_review_guards(
         )
     assert error.value.code == expected_code
     assert attempts == expected_attempts
-    # Only a final semantic rejection explains itself to chat.
     assert error.value.objections == (
         [
             EditReviewObjection(
@@ -356,7 +352,6 @@ async def test_repair_limits_never_bypass_candidate_or_review_guards(
 @pytest.mark.asyncio
 async def test_planner_and_reviewers_share_one_bounded_verified_source_lookup():
     current = replace(chapter("Minimum DSCR is to be confirmed."), chapter_ref="financing")
-    # The DSCR quotation was kept for the risk chapter, not the edited one.
     context = {
         "selected_sources": [
             {
@@ -417,14 +412,12 @@ async def test_planner_and_reviewers_share_one_bounded_verified_source_lookup():
             assert {"source_index": "1", "text": "Minimum DSCR 1.15x.", "page": 7} in (
                 data["run_context"]["source_excerpts"]
             )
-            # The planner sees every quotation; a reviewer only its cited sources'.
             assert (uncited in data["run_context"]["source_excerpts"]) == (
                 agent.output_type is EditAgentOutput
             )
             if agent.output_type is EditAgentOutput:
                 assert (await ask(agent, "What is the DSCR?"))["success"]
                 assert not (await ask(agent, "fail once"))["success"]
-                # The failure was not cached, but this run's limit is spent.
                 limited = await ask(agent, "fail once")
                 assert limited["error_code"] == "source_query_limit"
                 await propose_with_tools(
@@ -436,7 +429,6 @@ async def test_planner_and_reviewers_share_one_bounded_verified_source_lookup():
                 )
                 output = EditAgentOutput(intent="edit")
             else:
-                # The planner's answer is shared, and costs this reviewer nothing.
                 assert (await ask(agent, "  what is the  DSCR? "))["success"]
                 assert (await ask(agent, "Is it base case?"))["success"]
                 assert not (await ask(agent, "fail once"))["success"]
@@ -481,7 +473,6 @@ async def test_service_pins_lookups_to_snapshot_and_keeps_review_objections(
     monkeypatch.setattr("app.services.cnb.edits.query_concept_note_source", query)
 
     async def plan(request, chapters, context, *, source_lookup, **kwargs):
-        # An index the snapshot never held cannot answer from a newer upload.
         outside = json.loads(await source_lookup(2, "Is the amendment signed?"))
         assert outside["error_code"] == "concept_note_source_not_selected"
         assert json.loads(await source_lookup(1, "Is the amendment signed?"))["success"]
@@ -644,7 +635,6 @@ async def test_a_lookup_that_raises_or_returns_non_json_stays_retryable(failure)
     )
     arguments = json.dumps({"source_index": 1, "question": "Is the tranche drawn?"})
 
-    # The SDK turns the raised error into a tool message; the retry must read again.
     await tool.on_invoke_tool(context, arguments)
     retried = json.loads(await tool.on_invoke_tool(context, arguments))
 
@@ -709,7 +699,6 @@ def test_a_large_rewrite_trims_review_quotations_instead_of_failing():
     assert trimmed["run_context"]["source_excerpts_omitted"] == len(excerpts) - len(kept)
     assert size(["prompt", trimmed]) <= full - 400
     assert payload["run_context"]["source_excerpts"] == excerpts
-    # The chapter and changes alone must still fit; otherwise review stays a context limit.
     assert fit_review_evidence(payload, "prompt", count=size, limit=600) is None
 
 
@@ -763,13 +752,11 @@ async def test_a_replayed_request_returns_its_proposal_while_sources_update():
 
         service.locked_context = locked
 
-        # A replay resolves to the stored proposal instead of the source guard.
         replayed = await service._propose(
             run, request, token="token", recent_messages=None
         )
         assert replayed.proposal_id == stored.proposal_id
 
-        # A new request still waits for the sources and stores nothing.
         with pytest.raises(EditOperationError) as error:
             await service._propose(
                 run,
@@ -818,7 +805,6 @@ async def test_rejection_objections_persist_and_planning_state_expires():
         assert restored.review_objections == [objection]
         assert not await edit_planning_in_progress(sessions, run_id)
 
-        # An interrupted plan must not hold source revalidation back forever.
         abandoned, _ = await repository.start(
             run_id=run_id, user_id="owner", request=request()
         )
@@ -918,7 +904,6 @@ async def test_operation_deadline_cancels_pending_work_and_returns_retryable_err
                 cancelled.set()
 
     settings = get_settings().model_copy(deep=True)
-    # Shorten only the test deadline without weakening production configuration bounds.
     settings.llm.generation.prompt_budget.cnb_edits = (
         settings.llm.generation.prompt_budget.cnb_edits.model_copy(
             update={"timeout_seconds": 0.01}
@@ -1041,7 +1026,6 @@ async def test_bound_reopen_retries_initial_planner_timeout_then_reviews_fresh_c
             if agent.output_type is EditAgentOutput:
                 planner_calls += 1
                 if planner_calls == 1:
-                    # Stage a stale candidate before the first planner slice expires.
                     amount = "USD 2,000,000."
                 else:
                     amount = "USD 2,500,000."
@@ -1055,7 +1039,6 @@ async def test_bound_reopen_retries_initial_planner_timeout_then_reviews_fresh_c
                 if planner_calls == 1:
                     await asyncio.Event().wait()
                 return SimpleNamespace(final_output=EditAgentOutput(intent="edit"))
-            # Only the fresh candidate reaches the independent reviewer.
             [change] = json.loads(payload)["changes"]
             [target] = change["gap_targets"]
             assert target["original_question"] == "Confirm the instrument and amount."
@@ -1497,7 +1480,6 @@ def test_refinement_rebinds_snapshots_without_replaying_private_source_refs(
     changes = validate_edit_plan(
         request, [current], plan, {"selected_sources": duplicate_sources}
     )
-    # A saved proposal may carry private references; only its verified snapshots are trusted.
     changes[0] = changes[0].model_copy(
         update={"source_refs": [duplicate_sources[0]["upload_id"]]}
     )
@@ -1605,10 +1587,8 @@ def test_user_entered_population_is_citable_run_context():
 @pytest.mark.parametrize(
     "context_refs,supports,context,code",
     [
-        # Citing a section the run does not hold is fabricated evidence.
         (["ghgi"], ["context"], CITY_CONTEXT, "invalid_context"),
         (["city"], ["context"], {"cc_context": {"city": None}}, "invalid_context"),
-        # Context support without a cited section cannot pass review.
         ([], ["context"], CITY_CONTEXT, "invalid_context"),
     ],
 )
@@ -1645,7 +1625,6 @@ def test_planner_input_exposes_manual_population_and_context_refs():
 
 
 def test_context_snapshot_changes_when_citycatalyst_data_changes():
-    # Accepting an edit compares this fingerprint with the current run context.
     before = context_snapshot(CITY_CONTEXT, "city")
     updated = {
         "cc_context": {
@@ -1807,7 +1786,6 @@ async def test_optional_funding_scope_objection_repairs_without_losing_bound_gap
     plan = await ConceptNoteEditPlanner(
         planner_settings(), runner=OptionalRepairRunner
     ).plan(request, chapters, {})
-    # The rejected optional sibling costs one bounded repair; the target is unchanged.
     assert editor_calls == 2
     changes = validate_edit_plan(request, chapters, plan)
     [bound] = [c for c in changes if c.chapter_id == target_chapter.chapter_id]
@@ -1843,7 +1821,6 @@ def test_review_input_never_uses_another_gaps_saved_answers_for_provenance():
     bindings = gap_bindings_for_change(planned_lead, current, request.scope)
     [target] = gap_review_targets(planned_lead, current, bindings)
     assert target["saved_answers"] == "Lincoln Park Council"
-    # The budget's saved answer is evidence for the budget gap only.
     with pytest.raises(EditOperationError) as error:
         validate_edit_plan(
             request, [current], reviewed_plan(current, [lead], ["user"], ["complete"])
@@ -1877,29 +1854,24 @@ def test_estimate_confirmation_requires_review_of_the_actual_estimate():
         )
         return [binding.mode for binding in accepted.gap_bindings]
 
-    # Without a reviewed confirmation the caveat keeps its estimate.
     with pytest.raises(EditOperationError) as error:
         modes(current, confirm, coverage="none")
     assert error.value.code == "invalid_review"
     assert modes(current, confirm) == ["confirm_estimate"]
 
-    # An unrelated factual edit, even inside a request bound to the caveat, never resolves it.
     unrelated = change_at(body, "12 months", "14 months", "14 months", "schedule")
     bound = edit_request(instruction, chapter=current, gap=current.gaps[0])
     with pytest.raises(EditOperationError) as error:
         modes(current, unrelated, scoped=bound)
     assert error.value.code == "invalid_review"
 
-    # A partial-span confirmation of the unique estimate binds the same gap.
     partial = change_at(body, "EUR 2 million", "EUR 2.1 million", "EUR 2.1 million", "budget")
     assert modes(current, partial) == ["confirm_estimate"]
 
-    # Two gaps for the same question and estimate bind together.
     twins = chapter(body)
     twins.gaps.extend(caveat_gap("Confirm the budget.", estimate) for _ in range(2))
     assert modes(twins, confirm) == ["confirm_estimate", "confirm_estimate"]
 
-    # Different questions sharing one estimate: only the form's gap may bind.
     shared = chapter(body)
     budget_gap = caveat_gap("Confirm the budget.", estimate)
     shared.gaps.extend([budget_gap, caveat_gap("Confirm the schedule.", estimate)])
@@ -1939,7 +1911,6 @@ def test_edit_plan_rejects_duplicate_candidate_estimate_anchor():
         )
     assert error.value.code == "ambiguous_gap"
 
-    # A narrowing whose prose copies an existing caveat anchor is refused too.
     caveat_text = "a provisional schedule of 12 months"
     schedule_marker = marker("Confirm the schedule.")
     narrowing = chapter(f"Plan: {caveat_text}. Gap: {schedule_marker}")

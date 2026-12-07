@@ -98,7 +98,6 @@ async def test_cards_load_with_answers_labels_and_legacy_reply_mode(store):
     assert cards[0]["options"][1] == {"label": "B", "text": "Months throughout"}
     assert cards[0]["selected_label"] == "A"
     assert cards[1]["answer"] is None and cards[1]["selected_label"] is None
-    # Another user's thread rows never become cards for this user.
     assert await recent_question_cards(store, thread_id=thread_id, user_id="x") == []
 
 
@@ -149,7 +148,6 @@ class Runner(StreamingTestRunner):
                                 "kind": "factual",
                                 "group_id": "opening",
                                 "source_refs": [],
-                                # Option B is quoted although the user only typed a letter.
                                 "user_input_quote": OPENINGS[1],
                             }
                         ]
@@ -193,7 +191,6 @@ async def plan_opening(instruction, cards, chosen):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("clicked", [False, True])
 async def test_only_a_clicked_option_can_ground_an_edit(store, clicked):
-    # A typed "option B" reaches the planner but is not human input for B's words.
     instruction = OPENINGS[1] if clicked else "Actually, go with option B instead."
     thread_id = await seed(
         store,

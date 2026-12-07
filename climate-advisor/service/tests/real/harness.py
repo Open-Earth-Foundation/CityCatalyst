@@ -53,7 +53,6 @@ def _load_env_files() -> None:
 
 
 _load_env_files()
-# Local test traces must not reach hosted tracing services.
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
@@ -64,8 +63,6 @@ def tracing_requested() -> bool:
 
 
 if tracing_requested():
-    # Opt-in: keep the MLflow settings from the environment/.env, but send the
-    # traces to a dedicated experiment and tag the environment as local evidence.
     os.environ["MLFLOW_ENABLED"] = "true"
     os.environ["MLFLOW_EXPERIMENT_NAME"] = (
         os.getenv("REAL_LLM_MLFLOW_EXPERIMENT") or "cc1060-local-review"
@@ -74,8 +71,6 @@ if tracing_requested():
 else:
     os.environ["MLFLOW_ENABLED"] = "false"
 
-# Scenario id and run number stamped on every trace while tracing is on, and
-# the trace IDs seen since the last pop_trace_ids().
 _TRACE_CONTEXT: dict[str, str] = {}
 _TRACE_IDS: list[str] = []
 _TRACE_TAGGING_INSTALLED = False
@@ -453,7 +448,6 @@ async def run_conversation(
                 elif name == "done" and isinstance(data, dict):
                     turn.done_ok = bool(data.get("ok"))
     run.seconds = time.perf_counter() - started
-    # OpenRouter usage lags the requests by a few seconds.
     await asyncio.sleep(6)
     usage_after = openrouter_usage()
     if usage_before is not None and usage_after is not None:

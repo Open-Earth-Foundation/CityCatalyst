@@ -70,7 +70,6 @@ class ThreadCreationRouteTests(unittest.IsolatedAsyncioTestCase):
 
         self.app = get_app()
         
-        # Patch the session factory dependency
         async def get_session():
             async with self.session_factory() as session:
                 yield session
@@ -157,7 +156,6 @@ class ThreadCreationRouteTests(unittest.IsolatedAsyncioTestCase):
         
         self.assertEqual(response.status_code, 422)
         data = response.json()
-        # Check Problem Details format
         self.assertIn("type", data)
         self.assertIn("title", data)
         self.assertIn("status", data)
@@ -407,7 +405,6 @@ class MessageCreationRouteTests(unittest.IsolatedAsyncioTestCase):
 
         self.app = get_app()
         
-        # Patch dependencies
         async def get_session():
             async with self.session_factory() as session:
                 yield session
@@ -490,7 +487,6 @@ class MessageCreationRouteTests(unittest.IsolatedAsyncioTestCase):
                 headers={"Authorization": "Bearer user-1"},
             )
 
-            # Should return streaming response
             self.assertEqual(response.status_code, 200)
             self.assertIn("text/event-stream", response.headers.get("content-type", ""))
 
@@ -565,7 +561,7 @@ class MessageCreationRouteTests(unittest.IsolatedAsyncioTestCase):
                 headers={"Authorization": "Bearer user-1"},
             )
             
-            self.assertIn(response.status_code, [200, 400])  # May fail if agent setup fails
+            self.assertIn(response.status_code, [200, 400])
 
 
 class ThreadMessagesRouteTests(unittest.IsolatedAsyncioTestCase):
@@ -606,7 +602,6 @@ class ThreadMessagesRouteTests(unittest.IsolatedAsyncioTestCase):
                                 "error_code": None,
                             },
                         },
-                        # Rows saved before results dropped the HTML.
                         {
                             "name": "concept_note_render_visual",
                             "result_json": {
@@ -686,7 +681,6 @@ class ResponseFormatTests(unittest.TestCase):
             headers={"Origin": "http://localhost:3000"}
         )
         
-        # OPTIONS should return 200 if CORS is enabled
         self.assertEqual(response.status_code, 200)
 
 
@@ -701,7 +695,6 @@ class CORSTests(unittest.TestCase):
         """Test CORS headers are present on successful responses."""
         response = self.client.get("/health")
         
-        # Check that we can set CORS headers (depends on configuration)
         self.assertEqual(response.status_code, 200)
 
 

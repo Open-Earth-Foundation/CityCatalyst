@@ -434,9 +434,6 @@ def _deterministic_notation_proposal(
             f"({_notation_key_label(notation_key, source_data.get('notation_key_name'))})"
             f": {explanation_text or 'see source notation.'}"
         ),
-        # No emissions value to draft, but this is a confirmed "not occurring"
-        # answer rather than a blind gap; the UI distinguishes it via the
-        # proposed_value notation key.
         "status": "gap",
         "confidence_score": None,
     }

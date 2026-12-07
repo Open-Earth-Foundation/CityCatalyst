@@ -78,7 +78,6 @@ class TestHistoryManagerLoadMessages:
         self, mock_session_factory, sample_messages
     ):
         """Test loading messages when session factory is available."""
-        # Mock the MessageService
         mock_message_service = AsyncMock()
         mock_message_service.get_thread_messages.return_value = sample_messages
 
@@ -114,7 +113,6 @@ class TestHistoryManagerLoadMessages:
     @pytest.mark.asyncio
     async def test_load_messages_respects_limit(self, mock_session_factory):
         """Test that load_messages respects the limit parameter."""
-        # Create 10 sample messages
         messages = [
             MockMessage(
                 f"msg{i}",
@@ -137,7 +135,6 @@ class TestHistoryManagerLoadMessages:
             assert len(loaded) == 5
             mock_message_service.get_thread_messages.assert_called_once()
             call_kwargs = mock_message_service.get_thread_messages.call_args[1]
-            # One extra row only detects whether older messages exist.
             assert call_kwargs["limit"] == 6
             assert manager.older_messages_omitted is False
 
@@ -166,7 +163,6 @@ class TestHistoryManagerBuildContext:
 
     def test_build_context_preserves_latest_turns(self, sample_messages):
         """Test that latest turns are preserved (message-count pruning)."""
-        # Mock retention config: preserve 2 turns (4 messages max)
         with patch("app.utils.history_manager.get_settings") as mock_settings:
             mock_settings.return_value.llm.conversation.retention = RetentionConfig(
                 preserve_turns=2,
@@ -178,13 +174,10 @@ class TestHistoryManagerBuildContext:
                 sample_messages
             )
 
-            # With 6 messages and preserve_turns=2, should preserve last 4 (prune 2 for LLM)
             assert preserved_count == 4
             assert pruned_count == 2
-            # Tool outputs for preserved assistant messages are added as system messages.
             assert len(context) == 8
 
-            # LLM context must not include `tools_used` because the Responses API rejects it.
             assert all("tools_used" not in msg for msg in context)
             assert any(
                 msg.get("role") == "system"
@@ -202,10 +195,8 @@ class TestHistoryManagerBuildContext:
                 sample_messages
             )
 
-            # All messages preserved
             assert preserved_count == 6
             assert discarded_count == 0
-            # 3 assistant messages have tool outputs → 3 extra system messages
             assert len(context) == 9
             assert all("tools_used" not in msg for msg in context)
 
@@ -213,7 +204,7 @@ class TestHistoryManagerBuildContext:
         """Test that LLM context never includes `tools_used`."""
         with patch("app.utils.history_manager.get_settings") as mock_settings:
             mock_settings.return_value.llm.conversation.retention = RetentionConfig(
-                preserve_turns=1,  # Only preserve last 2 messages for LLM
+                preserve_turns=1,
                 prune_tools_for_llm=True,
             )
 
@@ -276,7 +267,6 @@ def test_tool_context_replaces_visual_html_with_placeholder():
         "title": "Chart",
         "html": f"[visual 'Chart' rendered, {len(html)} chars omitted]",
     }
-    # The stored invocation keeps the full HTML for reload and the done event.
     assert invocation["result_json"]["data"]["html"] == html
     assert invocation["arguments"]["html"] == html
 
@@ -317,10 +307,8 @@ class TestLoadConversationHistory:
                     "thread123", "user456", mock_session_factory
                 )
 
-                # Should have pruned context
                 assert len(history) == 8
 
-                # LLM history must not include `tools_used` because the Responses API rejects it.
                 assert all("tools_used" not in msg for msg in history)
                 assert any(
                     msg.get("role") == "system"

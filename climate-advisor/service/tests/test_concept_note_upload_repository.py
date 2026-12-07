@@ -210,7 +210,6 @@ async def test_repository_limits_uploads_per_run_but_allows_replays(
             await repository.create_upload(
                 user_id="owner-user", run_id=run_id, payload=request(upload_id, index)
             )
-        # A failed upload keeps its slot: there is no per-file delete.
         await repository.mark_failed(
             user_id="owner-user",
             run_id=run_id,
@@ -227,7 +226,6 @@ async def test_repository_limits_uploads_per_run_but_allows_replays(
         assert error.value.code == "concept_note_upload_limit_reached"
         assert error.value.status_code == 409
 
-        # Replaying an existing upload is idempotent and never hits the limit.
         replay = await repository.create_upload(
             user_id="owner-user", run_id=run_id, payload=request(upload_ids[-1], 9)
         )

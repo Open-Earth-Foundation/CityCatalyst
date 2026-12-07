@@ -203,7 +203,6 @@ def test_ca_city_population_backfill_derives_from_stored_bundle() -> None:
             database_env="CA_DATABASE_URL",
             args=["upgrade", "20260811_120000"],
         )
-        # Seed runs as the pre-CC-948 build left them.
         with engine.begin() as connection:
             for run_id, (summary, bundle_city) in runs.items():
                 connection.execute(
@@ -267,7 +266,6 @@ def test_ca_city_population_backfill_derives_from_stored_bundle() -> None:
             database_env="CA_DATABASE_URL",
             args=["downgrade", "base"],
         )
-        # Leave no CA version table for the CNB table-set assertions.
         with engine.begin() as connection:
             connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
         engine.dispose()
@@ -323,7 +321,6 @@ def test_cnb_merge_upgrades_either_existing_head_without_losing_gaps(
             database_env="CNB_DATABASE_URL",
             args=["upgrade", parent],
         )
-        # Seed a real gap using the schema that existed on each branch.
         if parent == "20260828_120000":
             insert = """
                 INSERT INTO concept_note_gaps
@@ -373,7 +370,6 @@ def test_cnb_notices_upgrade_and_downgrade_preserve_existing_proposal() -> None:
     assert CNB_DATABASE_URL is not None
     engine = create_engine(CNB_DATABASE_URL)
     try:
-        # Seed a proposal before notices existed, retaining every original field.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -406,7 +402,6 @@ def test_cnb_notices_upgrade_and_downgrade_preserve_existing_proposal() -> None:
                 .one()
             )
 
-        # Test the notices revision independently of later schema additions.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -433,7 +428,6 @@ def test_cnb_notices_upgrade_and_downgrade_preserve_existing_proposal() -> None:
                 """)
             )
 
-        # Downgrading removes populated notices while preserving the proposal.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -471,7 +465,6 @@ def test_cnb_review_objections_migration_preserves_existing_proposal() -> None:
     assert CNB_DATABASE_URL is not None
     engine = create_engine(CNB_DATABASE_URL)
     try:
-        # Seed a proposal on the parent revision, before objections existed.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -505,7 +498,6 @@ def test_cnb_review_objections_migration_preserves_existing_proposal() -> None:
                 .one()
             )
 
-        # Existing proposals get an empty objection list and keep every other field.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -533,7 +525,6 @@ def test_cnb_review_objections_migration_preserves_existing_proposal() -> None:
                 """)
             )
 
-        # Downgrading removes populated objections while preserving the proposal.
         _run_alembic(
             config="cnb-alembic.ini",
             database_env="CNB_DATABASE_URL",
@@ -979,7 +970,6 @@ def test_upload_roles_upgrade_current_develop_and_preserve_existing_uploads() ->
     engine = create_engine(CNB_DATABASE_URL)
     run_id, existing_id, plan_id = uuid4(), uuid4(), uuid4()
     try:
-        # Seed an upload on the current develop schema, before roles exist.
         _run_alembic(
             config="alembic.ini",
             database_env="CA_DATABASE_URL",
@@ -1010,7 +1000,6 @@ def test_upload_roles_upgrade_current_develop_and_preserve_existing_uploads() ->
             args=["upgrade", "20261008_120000"],
         )
 
-        # Existing sources default to references; only documented roles are valid.
         with engine.begin() as connection:
             assert (
                 connection.execute(
@@ -1043,7 +1032,6 @@ def test_upload_roles_upgrade_current_develop_and_preserve_existing_uploads() ->
                 == "20261008_120000"
             )
 
-        # Removing role metadata must retain both documents and the merged schema.
         _run_alembic(
             config="alembic.ini",
             database_env="CA_DATABASE_URL",

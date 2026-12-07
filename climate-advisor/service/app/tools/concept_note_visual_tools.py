@@ -96,7 +96,6 @@ VISUAL_HTML_CHECKS: tuple[
     # Content only in scripts, iframes or external files leaves a blank card.
     ("visual_no_visible_content", _blank, NO_VISIBLE_CONTENT_HINT),
     ("visual_needs_svg", _mermaid, NEEDS_SVG_HINT),
-    # Scripts, dead controls and network resources show but never work.
     ("visual_unsupported_html", _unsupported, UNSUPPORTED_HTML_HINT),
     ("visual_uses_svg_animation", _svg_animation, SVG_ANIMATION_HINT),
     # Nested <use> copies multiply until the browser freezes.

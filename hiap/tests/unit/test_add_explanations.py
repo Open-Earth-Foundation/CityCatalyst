@@ -44,7 +44,6 @@ def test_generate_multilingual_explanation_returns_explanation_content() -> None
     }
 
     def _fake_parse(**kwargs):
-        # Use the same dynamic model class the helper passes as response_format
         model_cls = kwargs["response_format"]
         return _mock_completion(model_cls(en=expected_en, pt=expected_pt))
 

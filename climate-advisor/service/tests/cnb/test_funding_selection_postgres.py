@@ -115,7 +115,6 @@ async def test_switch_waits_for_edit_registration_then_rejects_active_planning(
     try:
         await asyncio.wait_for(registration.wait(), 5)
         switch_task = asyncio.create_task(switch())
-        # This must stay blocked even though no processing proposal exists yet.
         done, _ = await asyncio.wait({switch_task}, timeout=0.2)
         assert not done
         register.set()

@@ -166,7 +166,6 @@ async def test_rejects_unready_persisted_context_before_turn_or_agent(
             "thread_id": str(thread_id),
             "user_id": "owner",
             "content": "Use my evidence",
-            # Omitted run ID forces the guard to read persisted thread scope.
         },
         headers=AUTH_HEADERS,
     )
@@ -312,7 +311,6 @@ async def test_rejects_an_unusable_edit_request_before_saving_the_turn(chat_api)
     save_message.assert_not_awaited()
     handler.assert_not_called()
 
-    # The limit itself is still accepted.
     response = await client.post(
         "/v1/messages",
         json={

@@ -123,7 +123,6 @@ async def test_all_chat_modes_export_complete_or_partial_turns(
     )
 
     async def persist(self):
-        # Persistence must occur while the root still exists; its outcome goes on the root.
         assert mlflow.get_current_active_span().name == "Climate Advisor Turn"
         self.history_saved = True
         return True
@@ -182,7 +181,6 @@ async def test_all_chat_modes_export_complete_or_partial_turns(
         artifacts = {item.path for item in client.list_artifacts(run_id, "chat")}
         assert "chat/assistant_response.txt" in artifacts
         assert "chat/conversation_history.json" in artifacts
-    # Compaction is a logging-only transformation; the provider still gets full prompts.
     assert all(
         "System prompt reference:" not in json.dumps(request)
         for request in sent_requests

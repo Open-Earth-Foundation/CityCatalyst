@@ -40,7 +40,6 @@ def assert_clean(value):
                 "analysis_contract_version",
                 "visual_context_contract_version",
             }
-            # Document-local visual envelope identity is model-facing context.
             if key == "image_id":
                 assert_clean(child)
                 continue

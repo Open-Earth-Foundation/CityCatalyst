@@ -41,7 +41,7 @@ def test_active_critical_gaps_require_acknowledgement_without_blocking_export():
     chapter.gaps = []
     state = build_ui_state([chapter])
     assert state["export"]["blockers"] == []
-    assert state["export"]["enabled"] is None  # Browser acknowledgement is unknown.
+    assert state["export"]["enabled"] is None
     assert state["export"]["critical_gap_count"] == 0
     assert state["export"]["requires_acknowledgement"] is None
 
@@ -104,7 +104,6 @@ def test_open_gaps_are_counted_per_chapter_in_document_order():
             position=3, title="Removed", status="deleted", body_markdown="x", gaps=gaps
         ),
     ]
-    # Position 1 is shown as chapter 2; "required" matches the popover label.
     assert build_ui_state(chapters)["open_gaps_by_chapter"] == [
         {"chapter_number": 2, "chapter": "Commitments", "open": 2, "required": 1}
     ]

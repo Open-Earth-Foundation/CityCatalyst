@@ -217,7 +217,6 @@ async def test_drafts_in_order_and_passes_every_previous_chapter() -> None:
     ]
     assert payloads[0]["previous_chapters"] == []
     assert payloads[0]["current_body_markdown"] is None
-    # Each chapter sees only the quotations chosen for its own requirements.
     for payload, excerpt in zip(payloads, ["Scope", "Budget"], strict=True):
         assert payload["run_context"]["context_bundle"]["selected_sources"] == [
             {

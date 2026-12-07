@@ -79,7 +79,6 @@ async def test_create_by_hand_adds_ordinary_catalogue_rows_without_evidence():
             "applicant-details",
             "budget",
         ]
-        # Every inventory field is owned by a chapter, as validation requires.
         assert template.required_fields == ["municipality_name", "budget_total"]
         async with factory() as reference:
             assert (await reference.scalars(select(CnbFundingEvidence))).all() == []

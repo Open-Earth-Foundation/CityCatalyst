@@ -68,7 +68,6 @@ UI_LABELS: dict[str, dict[str, str]] = {
         "export_pdf": "Export PDF",
         "export_docx": "Export DOCX",
         "gap_answer": "Answer in chat",
-        # Not translated in the app yet; the UI shows English.
         "gap_source_suggestions": "Found in your sources",
         "gap_use": "Use",
     },

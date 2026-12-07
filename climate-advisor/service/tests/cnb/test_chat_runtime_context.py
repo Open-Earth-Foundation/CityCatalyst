@@ -99,7 +99,6 @@ async def test_cnb_evidence_uses_user_role_and_preserves_current_request(
         session_factory=session_factory, user_id="owner", run_id=run_id
     )
 
-    # The runner still receives the composed instructions separately from data.
     instructions = get_settings().llm.prompts.compose_prompt("cnb_chat")
     agent = SimpleNamespace(instructions=instructions)
 

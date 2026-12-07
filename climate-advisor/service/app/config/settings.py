@@ -430,7 +430,6 @@ class ToolConfig(BaseModel):
         description="Climate vector search tool configuration (loaded from llm_config.yaml if present, otherwise uses this fallback default)",
     )
     firecrawl: FirecrawlToolConfig = Field(default_factory=FirecrawlToolConfig)
-    # Numbers here are just a fallback if the llm_config.yaml is not present
 
 
 class RetentionConfig(BaseModel):
@@ -445,7 +444,6 @@ class RetentionConfig(BaseModel):
     # are injected as additional SYSTEM messages (role/content only) for preserved turns.
     preserve_turns: Optional[int] = 10
 
-    # Maximum number of messages to load from database per request
     max_loaded_messages: Optional[int] = 20
 
     # Whether to apply the pruning window for tool-output SYSTEM message injection.

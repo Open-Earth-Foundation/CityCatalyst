@@ -1,4 +1,3 @@
-# app/plan_creator_bundle/scripts/download_json_files_from_s3.py
 
 """
 This module provides functionality to download a JSON file from S3.

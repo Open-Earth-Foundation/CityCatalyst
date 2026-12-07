@@ -461,7 +461,6 @@ async def test_failed_source_cleanup_preserves_run_and_workspace_for_retry(
         service.workspace.delete_run.assert_not_called()
         assert await session.get(ConceptNoteRun, run.run_id) is not None
         assert await session.get(Thread, run.thread_id) is not None
-        # Once source delivery finishes, the same note can be deleted on retry.
         service.run_service.cc_client.delete_concept_note_sources.side_effect = None
         await service.delete_run(
             run_id=run.run_id,
@@ -479,7 +478,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
         run = _run(run_id=uuid4(), thread_id=uuid4(), city_id=uuid4())
         other_run = _run(run_id=uuid4(), thread_id=uuid4(), city_id=uuid4())
         session.add_all([run, other_run])
-        # SQLite timestamps have second precision; keep the first chat clearly older.
         started_at = datetime.now(UTC) - timedelta(minutes=5)
         first_thread = Thread(
             thread_id=run.thread_id,
@@ -527,7 +525,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
         service = ConceptNoteLifecycleService(session, workspace=AsyncMock())
         service.run_service.get_authorized_run = AsyncMock(return_value=run)
 
-        # Step 1: a new chat becomes active without deleting the first one.
         started = await service.start_chat(
             run_id=run.run_id,
             requested_user_id=run.user_id,
@@ -539,7 +536,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
         assert new_thread.concept_note_run_id == run.run_id
         assert new_thread.context["concept_note_run_id"] == str(run.run_id)
 
-        # Step 2: listing is run-scoped, newest first, and hides the overview trigger.
         listing = await service.list_chat_threads(
             run_id=run.run_id,
             requested_user_id=run.user_id,
@@ -560,7 +556,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
         assert oldest.preview == "Tighten the budget justification please"
         assert oldest.last_message_at is not None
 
-        # Step 3: switching back only accepts chats attached to this run.
         with pytest.raises(HTTPException) as foreign:
             await service.activate_chat_thread(
                 run_id=run.run_id,
@@ -580,7 +575,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
             first_thread.thread_id
         )
 
-        # Step 4: busy runs keep their active chat until the work finishes.
         run.context_summary = {"draft_document": {"status": "running"}}
         with pytest.raises(HTTPException) as busy:
             await service.activate_chat_thread(
@@ -598,7 +592,6 @@ async def test_chats_stay_attached_to_their_run_and_can_be_switched() -> None:
             )
         assert busy_start.value.status_code == 409
 
-        # Step 5: deleting the run removes every attached chat, nothing else.
         run.context_summary = {}
         service._unshared_source_upload_ids = AsyncMock(return_value=[])
         await service.delete_run(
@@ -624,7 +617,6 @@ async def test_delete_hands_a_shared_chat_to_the_note_still_using_it() -> None:
         keeper = _run(run_id=uuid4(), thread_id=shared_thread_id, city_id=uuid4())
         deleted = _run(run_id=uuid4(), thread_id=shared_thread_id, city_id=uuid4())
         session.add_all([keeper, deleted])
-        # Both notes started from one chat; the later start claimed it.
         session.add(
             Thread(
                 thread_id=shared_thread_id,
@@ -647,7 +639,6 @@ async def test_delete_hands_a_shared_chat_to_the_note_still_using_it() -> None:
         service.run_service.get_authorized_run = AsyncMock(return_value=deleted)
         service._unshared_source_upload_ids = AsyncMock(return_value=[])
 
-        # The note being deleted moves on to its own chat first.
         started = await service.start_chat(
             run_id=deleted.run_id,
             requested_user_id=deleted.user_id,

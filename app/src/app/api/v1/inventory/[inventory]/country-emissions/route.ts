@@ -54,7 +54,7 @@ import { validate } from "uuid";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { CountryEmissionsService } from "@/backend/CountryEmissionsService";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { Inventory } from "@/models/Inventory";
 
 export const GET = apiHandler(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { PDFDocument } from "pdf-lib";
 import { CcraIngestPlugin } from "@/backend/ingest/plugins/CcraIngestPlugin";
-import type { LLMClient } from "@/backend/llm";
+import type { LLMClient } from "@/modules/shared/llm";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import { recordingClient } from "../scripts/crva-eval/llm-recorder";
 import path from "node:path";

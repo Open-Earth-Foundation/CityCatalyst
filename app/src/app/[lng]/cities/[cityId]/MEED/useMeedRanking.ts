@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useGetMeedRankingQuery } from "@/services/api";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import {
   getMeedRanking,
   MEED_STATE_CHANGED_EVENT,

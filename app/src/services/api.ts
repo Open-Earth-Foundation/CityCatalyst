@@ -1,4 +1,4 @@
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import {
   type CityAttributes,
   type InventoryAttributes,
@@ -123,6 +123,7 @@ import type {
 } from "@/util/types/meed";
 import type { GeoJSON } from "geojson";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { baseApi } from "@/modules/shared";
 
 export interface BulkInventoryImportItemCountsDto {
   total: number;
@@ -168,65 +169,7 @@ export interface BulkInventoryImportJobDetailDto extends BulkInventoryImportJobD
   items: BulkInventoryImportItemDto[];
 }
 
-export const api = createApi({
-  reducerPath: "api",
-  tagTypes: [
-    "UserInfo",
-    "UserPermissions",
-    "InventoryProgress",
-    "UserInventories",
-    "SubSectorValue",
-    "InventoryValue",
-    "ActivityValue",
-    "UserData",
-    "FileData",
-    "CityData",
-    "ReportResults",
-    "YearlyReportResults",
-    "SectorBreakdown",
-    "Inventory",
-    "CitiesAndInventories",
-    "Inventories",
-    "Invites",
-    "Organizations",
-    "OrganizationInvite",
-    "Projects",
-    "Organization",
-    "Project",
-    "ProjectUsers",
-    "UserAccessStatus",
-    "Cities",
-    "Hiap",
-    "HiapJobs",
-    "Themes",
-    "Client",
-    "CityDashboard",
-    "Modules",
-    "GHGIDashboard",
-    "HiapDashboard",
-    "Authz",
-    "CCRADashboard",
-    "ProjectModules",
-    "Modules",
-    "ActionPlan",
-    "VersionHistory",
-    "PersonalAccessToken",
-    "Webhook",
-    "AdminModules",
-    "Meed",
-    "MeedRanking",
-    "MeedPlan",
-    "ConceptNoteRuns",
-    "ConceptNoteChatThreads",
-    "ConceptNoteUpload",
-    "ConceptNoteDraft",
-    "ConceptNoteEdits",
-    "BulkInventoryImport",
-    "ConceptNoteApplicationContext",
-    "ConceptNoteFundingCatalogue",
-    "ConceptNoteFunderImport",
-  ],
-  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+export const api = baseApi.injectEndpoints({
   endpoints: (builder) => {
     return {
       getCitiesAndYears: builder.query<CityAndYearsResponse[], void>({

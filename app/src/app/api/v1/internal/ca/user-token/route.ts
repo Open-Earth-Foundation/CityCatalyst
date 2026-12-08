@@ -49,7 +49,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export async function POST(req: NextRequest) {
   try {

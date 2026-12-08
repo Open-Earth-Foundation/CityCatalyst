@@ -1,5 +1,5 @@
 import createHttpError from "http-errors";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /**
  * Calls core-identity-service internal APIs with the shared service credential.

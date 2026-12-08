@@ -22,7 +22,7 @@ import {
   normalizeCountryLocode,
   type OpenClimateCityResolveResult,
 } from "@/backend/openclimate-city-search";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   BulkInventoryImportItemStatus,
   BulkInventoryImportJobStatus,

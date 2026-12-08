@@ -27,7 +27,7 @@ import {
 import type { ACTION_TYPES } from "@/util/types";
 import { HighImpactActionRankingStatus } from "@/util/types";
 import { ImportStatusEnum } from "@/util/enums";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const RECONCILIATION_MODES = ["dry-run", "apply"] as const;
 export type ReconciliationMode = (typeof RECONCILIATION_MODES)[number];

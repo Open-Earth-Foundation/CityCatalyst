@@ -26,7 +26,7 @@ import { useOrganizationContext } from "@/hooks/organization-context-provider/us
 import { UseErrorToast, UseSuccessToast } from "@/hooks/Toasts";
 import { trackEvent } from "@/lib/analytics";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import LogoUploadCard from "./logo-file-upload";
 import { OrganizationResponse } from "@/util/types";
 

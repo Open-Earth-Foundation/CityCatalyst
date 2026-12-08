@@ -1,4 +1,4 @@
-import type { LLMClient } from "@/backend/llm";
+import type { LLMClient } from "@/modules/shared/llm";
 
 export interface LlmCallRecord {
   promptTokens: number;

@@ -19,7 +19,7 @@ import {
   FeatureFlags,
   listQAFeatureFlags,
   hasFeatureFlag,
-} from "@/util/feature-flags";
+} from "@/modules/shared";
 
 interface FlagStatus {
   flag: FeatureFlags;

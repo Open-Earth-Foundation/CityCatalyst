@@ -1,7 +1,7 @@
 "use client";
 
 import { BodyMedium, TitleMedium } from "@/components";
-import { getIdentityPublicConfig } from "@/lib/identity-config";
+import { getIdentityPublicConfig } from "@/lib/identity/config";
 import { Button, VStack } from "@chakra-ui/react";
 import { TFunction } from "i18next";
 import { UserInfoResponse } from "@/util/types";

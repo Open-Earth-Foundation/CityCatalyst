@@ -398,7 +398,7 @@ export async function main(argv: string[]): Promise<number> {
   // The model the application will use, from its own llm_config.yaml.
   let extraction: ExtractionModel;
   try {
-    const { loadLLMFileConfig } = await import("@/backend/llm/config");
+    const { loadLLMFileConfig } = await import("@/modules/shared/llm/config");
     extraction = pdfExtractionModel(
       loadLLMFileConfig(),
       (process.env.LLM_PROVIDER?.trim() || "openai").toLowerCase(),

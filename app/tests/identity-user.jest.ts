@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { randomUUID } from "node:crypto";
 import { db } from "@/models";
-import { ensureLocalUserFromOidc } from "@/lib/identity-user";
+import { ensureLocalUserFromOidc } from "@/lib/identity/user";
 import { Roles } from "@/util/types";
 import { setupTests } from "./helpers";
 

@@ -1,5 +1,5 @@
 // backend/ccra/CcraService.ts
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { groupBy } from "@/util/helpers";
 import {
   CCRATopRisksData,

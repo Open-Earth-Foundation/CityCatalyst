@@ -5,7 +5,7 @@ const send =
   jest.fn<(...args: unknown[]) => Promise<Record<string, unknown>>>();
 const previousBucket = process.env.AWS_FILE_UPLOAD_S3_BUCKET_ID;
 const logError = jest.fn();
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: logError },
 }));
 process.env.AWS_FILE_UPLOAD_S3_BUCKET_ID = "test-cnb-deletion";

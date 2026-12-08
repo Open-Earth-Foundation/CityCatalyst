@@ -9,7 +9,7 @@ import { useLogin } from "@/hooks/useLogin";
 import {
   getIdentityPublicConfig,
   isIdentityLoginEnabledClient,
-} from "@/lib/identity-config";
+} from "@/lib/identity/config";
 
 export default function Login(props: { params: Promise<{ lng: string }> }) {
   const { lng } = use(props.params);

@@ -2,7 +2,7 @@
  * Universal LLM client: loads config, selects adapter, exposes complete() with retries and logging.
  */
 
-import { logger } from "@/services/logger";
+import { logger } from "../logger";
 import { loadLLMConfig } from "./config";
 import { openaiComplete } from "./openai-adapter";
 import type {
@@ -37,7 +37,7 @@ function getAdapter(provider: string): ILLMAdapter {
     return { complete: openaiComplete };
   }
   throw new LLMError(
-    `Unsupported LLM provider: ${provider}. Add an adapter in backend/llm/ and register here.`,
+    `Unsupported LLM provider: ${provider}. Add an adapter in modules/shared/llm/ and register here.`,
     LLMErrorCode.CONFIG,
   );
 }

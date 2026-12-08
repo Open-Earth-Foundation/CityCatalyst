@@ -1,8 +1,8 @@
 import type { Transaction } from "sequelize";
 import createHttpError from "http-errors";
 import { db } from "@/models";
-import { deleteIdentityUser } from "@/lib/identity-internal-client";
-import { logger } from "@/services/logger";
+import { deleteIdentityUser } from "@/lib/identity/internal-client";
+import { logger } from "@/modules/shared";
 
 /**
  * Deletes a CityCatalyst account after asking identity to remove credentials
@@ -21,13 +21,8 @@ export default class AccountDeletionService {
     // Identity first: user cannot sign in again even if the CC step fails.
     await deleteIdentityUser(userId);
 
-    const sequelize = db.sequelize;
-    if (!sequelize) {
-      throw new createHttpError.InternalServerError("Database not initialized");
-    }
-
     try {
-      await sequelize.transaction(async (transaction) => {
+      await db.sequelize!.transaction(async (transaction) => {
         await this.deleteOwnedRows(userId, transaction);
         const destroyed = await db.models.User.destroy({
           where: { userId },

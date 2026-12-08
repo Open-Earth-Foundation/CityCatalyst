@@ -60,7 +60,7 @@ import { convertKgToTonnes, getApiErrorMessage } from "@/util/helpers";
 import Decimal from "decimal.js";
 import { getTranslationFromDict } from "@/i18n";
 import { DataCheckIcon } from "@/components/icons";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import type {
   DataSourceWithRelations,
   GlobalAPISourceResponse,

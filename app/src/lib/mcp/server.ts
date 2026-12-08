@@ -7,7 +7,7 @@ import {
   ErrorCode,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { AppSession } from "@/lib/auth";
 
 // Import tool implementations

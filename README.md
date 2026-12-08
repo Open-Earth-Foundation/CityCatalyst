@@ -39,14 +39,15 @@ risk maps). These are independently hosted and surfaced in-app via the module ca
 
 CityCatalyst is a monorepo of cooperating services:
 
-| Path                                           | Service                                  | Stack                       |
-| ---------------------------------------------- | ---------------------------------------- | --------------------------- |
-| [`app/`](./app)                                | Main web app — UI + REST API (`/api/v1`) | Next.js / TypeScript        |
-| [`global-api/`](./global-api)                  | Global emissions, risk & action data API | Python / FastAPI / PostGIS  |
-| [`climate-advisor/`](./climate-advisor)        | Conversational AI advisor                | Python / FastAPI / pgvector |
-| [`hiap/`](./hiap), [`hiap-meed/`](./hiap-meed) | Action prioritization & plan generation  | Python / FastAPI            |
-| [`api-demo/`](./api-demo)                      | Example OAuth API client                 | Static / Nginx              |
-| [`k8s/`](./k8s)                                | Kubernetes manifests (dev / test / prod) | YAML                        |
+| Path                                           | Service                                              | Stack                       |
+| ---------------------------------------------- | ---------------------------------------------------- | --------------------------- |
+| [`app/`](./app)                                | Main web app — UI + REST API (`/api/v1`)             | Next.js / TypeScript        |
+| [`global-api/`](./global-api)                  | Global emissions, risk & action data API             | Python / FastAPI / PostGIS  |
+| [`climate-advisor/`](./climate-advisor)        | Conversational AI advisor                            | Python / FastAPI / pgvector |
+| [`hiap/`](./hiap), [`hiap-meed/`](./hiap-meed) | Action prioritization & plan generation              | Python / FastAPI            |
+| [`crva/`](./crva)                              | CRVA mock (contract + fixtures); future CRVA service | Python / FastAPI            |
+| [`api-demo/`](./api-demo)                      | Example OAuth API client                             | Static / Nginx              |
+| [`k8s/`](./k8s)                                | Kubernetes manifests (dev / test / prod)             | YAML                        |
 
 **Data standard:** GPC (Global Protocol for Community-Scale GHG Inventories).
 

@@ -1,0 +1,227 @@
+# CRVA service contract (v1, mock)
+
+This is the contract between the CRVA front end ("Work with Clima", Plan > Risk Assessment) and whatever serves it. Today a mock in [`crva/`](../crva) serves every path from fixtures. Later each path moves to its real owner, with no front-end change.
+
+- Machine-readable contract: [`crva/openapi.json`](../crva/openapi.json), generated from the Pydantic models in `crva/app/contract/`.
+- TypeScript types: `app/src/backend/crva/contract.ts`, generated from `openapi.json` (`npm run crva:types` in `app/`).
+- Run the mock, scenarios, fixtures: [`crva/README.md`](../crva/README.md).
+- Document and extraction shapes follow [PR #3504](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3504) (shared PDF extraction architecture, open and proposed). If that PR changes before it merges, this contract follows in a later PR. The result carries `contractVersion: "1"`.
+- [`RapidCRVAAgenticFlowArchitecture.md`](./RapidCRVAAgenticFlowArchitecture.md) is superseded by this contract for the user-upload path: use this document instead of its Endpoints section. That file is not edited.
+
+## How a call travels
+
+```
+browser -> /api/v1/city/{cityId}/crva/{path}      (app proxy)
+        -> {CRVA_API_URL}/{path}                   (mock today)
+```
+
+The front end calls one module API. The proxy checks the session and city access, then forwards the call. The `CRVA_SERVICE` feature flag must be on, or the proxy returns `404`.
+
+What the proxy sends upstream:
+
+| Header            | Value                                                        |
+| ----------------- | ------------------------------------------------------------ |
+| `Authorization`   | `Bearer <user token>` (see Auth)                             |
+| `X-City-Id`       | The `{cityId}` of the route, after the city access check     |
+| `content-type`    | Copied from the request (multipart passes through unchanged) |
+| `X-Mock-Scenario` | Copied from the request when present. Only the mock uses it  |
+
+For `POST /crva` the proxy also replaces `cityId` in the JSON body with the route city. A path segment that is `.`, `..`, or contains `/`, `\` or `:` returns `400`. An unreachable or slow upstream returns `502` (timeout 60 s). Other upstream statuses and bodies pass through.
+
+Proxy code: `app/src/app/api/v1/city/[city]/crva/[...path]/route.ts`. Route table: `app/src/backend/crva/route-table.ts`.
+
+## Ownership and route table
+
+The route table decides, by path, which service owns a call. Rules are checked in order and the first match wins. Unknown paths return `404`. In this PR every owner resolves to `CRVA_API_URL`.
+
+| Order | Path (after `/crva/` in the app URL)            | Owner key        | Production owner (target)                           |
+| ----- | ----------------------------------------------- | ---------------- | --------------------------------------------------- |
+| 1     | `crva/{id}/documents` (and `.../documents/...`) | `core-documents` | CC Core document pool (PR #3504)                    |
+| 2     | `documents/{documentId}`                        | `core-documents` | CC Core document pool (PR #3504)                    |
+| 3     | `extraction-runs/{runId}[/result]`              | `pdf-extractor`  | CC PDF Extractor Service, `crva` adapter (PR #3504) |
+| 4     | `crva/...`, `terms/...` (everything else)       | `crva-service`   | CRVA Python service                                 |
+
+Chat is not in this contract and not in the route table. The front end uses the existing Climate Advisor routes, `/api/v1/chat/threads` and `/api/v1/chat/messages`, with CA's current SSE format.
+
+Switching an owner means changing one row. For an owner inside the app (rows 1-3), the row calls the in-app service instead of HTTP. After a switch the Python contract suite runs against the new upstream and the Jest proxy tests keep passing.
+
+## Endpoints
+
+Paths are relative to the upstream. Every call needs `Authorization: Bearer` (else `401`) and `X-City-Id` (else `422`). A CRVA, document or run that belongs to another city returns `404`. Ids are opaque strings; do not parse them. Times are ISO 8601. Errors use FastAPI's `{detail}`. Lists are bare arrays with no pagination.
+
+| Area        | Method and path                            | Success | Notes                                                                                                                                                           |
+| ----------- | ------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assessment  | `GET /crva`                                | 200     | Hub list of the city's CRVAs: `id, title, status, mode, partProgress, resumeStep, ...`                                                                          |
+|             | `POST /crva`                               | 201     | `{cityId, title, mode: clima\|manual, aiConsent}`. The `X-City-Id` header wins over `cityId`                                                                    |
+|             | `GET /crva/{id}`                           | 200     |                                                                                                                                                                 |
+|             | `PATCH /crva/{id}`                         | 200     | `title`, `resumeStep`                                                                                                                                           |
+|             | `DELETE /crva/{id}`                        | 204     |                                                                                                                                                                 |
+| Reference   | `GET /crva/taxonomy`                       | 200     | Pick lists: hazards, key sectors, group options, IPCC terms, levels, timescales, scenarios, areas, languages, licences, feature types, the 13 essential sources |
+| Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` (PDF only, else `422`) and optional JSON string `details`. Returns `{document, source, jobs[]}`                                                |
+|             | `GET /crva/{id}/documents`                 | 200     | Newest first                                                                                                                                                    |
+|             | `GET /documents/{documentId}`              | 200     | `{documentId, version, file, details, checks[], latestRun}`                                                                                                     |
+|             | `PATCH /documents/{documentId}`            | 200     | Edits details; resets the CRVA's coverage validation to `idle`                                                                                                  |
+|             | `DELETE /documents/{documentId}`           | 204     |                                                                                                                                                                 |
+| Extraction  | `GET /extraction-runs/{runId}`             | 200     | Run progress; `counts`, `coverage` and `resultRef` fill in once `completed`                                                                                     |
+|             | `GET /extraction-runs/{runId}/result`      | 200     | Checked result. `409` until the run is `completed`, and `409` with the error when it `failed`                                                                   |
+| Coverage    | `POST /crva/{id}/source-coverage/validate` | 202     | `{status: running}`                                                                                                                                             |
+|             | `GET /crva/{id}/source-coverage`           | 200     | 13 rows plus `covered`, `total`, `validation: idle\|running\|completed`                                                                                         |
+|             | `POST /crva/{id}/source-requests`          | 201     | `{coreSource, toName, toEmail, message}`. Marks the row `requested`; no email is sent                                                                           |
+| Suggestions | `GET /crva/{id}/suggestions?step=`         | 200     | Drafts for one of the 19 steps (`a1` ... `e2`)                                                                                                                  |
+| Answers     | `GET /crva/{id}/answers?step=`             | 200     | `{key: {value, origin: aiDraft\|user, edited, sourceLink}}`                                                                                                     |
+|             | `PUT /crva/{id}/answers?step=`             | 200     | Merges. Every key must start with `{step}.`, else `422`                                                                                                         |
+|             | `PUT /crva/{id}/levels/{key}`              | 200     | `{value, naReason, reason, confidence}`. `value` is a taxonomy level id or `N/A`; `N/A` needs `naReason`                                                        |
+| Risks       | `PUT /crva/{id}/key-risks`                 | 200     | List of `{id, hazardId, sectorOrGroupId, expertNote}`                                                                                                           |
+|             | `PUT /crva/{id}/priority-risks`            | 200     | `{ids}`: ordered, at least 5, each a saved key risk id (else `422`)                                                                                             |
+| Terms       | `POST /terms/map`                          | 200     | `{crvaId}` returns `[{term, where {documentId, page}, ipccTerm, kind, status: ok\|choose, choices}]`                                                            |
+|             | `PUT /crva/{id}/terms`                     | 200     | `{mappings, confirmed}`                                                                                                                                         |
+| Ops         | `GET /health`                              | 200     |                                                                                                                                                                 |
+|             | `POST /mock/reset`                         | 204     | Mock only. Not in the contract or the proxy                                                                                                                     |
+
+Run statuses are `queued | running | completed | failed`, as in PR #3504. The UI shows "Reading..." for `running`.
+
+Not in the contract: chat and quick answers. Quick answers stay client-side: a list per step of `{id, label, message}` built from i18n keys, as in `app/src/components/StationaryEnergyDraft/stationary-energy-chat-suggestions.tsx`. Clicking one sends its `message` through the existing Climate Advisor chat.
+
+### Ticket mapping (CC-1381)
+
+| Ticket endpoint                                               | Where it went                                                                                               |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST /documents`, `GET /documents/{id}`                      | `POST /crva/{id}/documents`, `GET /documents/{documentId}`                                                  |
+| `GET /documents/{id}/extraction`                              | `GET /extraction-runs/{runId}` and `GET /extraction-runs/{runId}/result`, reached through `latestRun.runId` |
+| `GET /source-coverage`, `GET /suggestions`, `POST /terms/map` | Same names, scoped as in the table above                                                                    |
+| `POST /chat`                                                  | Climate Advisor chat (`/api/v1/chat/...`). No CRVA endpoint                                                 |
+| Quick answers                                                 | Client-side chips, see above                                                                                |
+
+The ticket's statuses `queued -> reading -> done` become `queued -> running -> completed`.
+
+### Acceptance criterion 7, reworded
+
+The ticket says the swap needs no front-end change. The wording here is: "the front end does not change; switching = route table + env". After each switch the Python contract suite runs against the new upstream, and the Jest proxy tests keep passing. For in-app owners (documents and extraction) the contract test runs against the in-app route through the proxy with a mocked session. The PR that makes that switch writes that Jest test.
+
+## Conventions
+
+- JSON is camelCase everywhere.
+- Answer, level and suggestion keys are `{step}.{entityId}.{field}`, for example `b12.extreme_heat.likelihood`. Entity ids are slugs from `GET /crva/taxonomy`.
+- The upload `details` object is optional and can be completed later with `PATCH /documents/{documentId}`. All its fields are optional: `title, publisher, year, area, language, licence, covers[]`.
+- `checks[]` are quick checks on the details given: `year` (not older than 10 years), `area` (not wider than the city), `licence` (shareable). Each is `{kind, ok, message}`.
+
+## Shared shapes
+
+**Citation** — where a value comes from. Aligned with the PR #3504 evidence entry.
+
+| Field                                                                     | Meaning                                                                                                                                             |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`                                                                    | `document` (a page of an uploaded file), `provided` (a source OEF provides, such as census or boundary) or `answer` (the city's own earlier answer) |
+| `documentId`, `documentVersion`, `evidenceId`, `page`, `pageEnd`, `quote` | Nullable. Filled for `document`                                                                                                                     |
+| `label`                                                                   | Display text, for example "CAP 2020 · p. 14-16"                                                                                                     |
+
+**Suggestion item** — `{key, kind: field|listItem|evidence, value, citation, noEvidence}`. `listItem` items that share a key form one list, in order. `evidence` is the "Sources say" note beside a level. When nothing is found, `noEvidence` is `true` and `value` and `citation` are `null`; the UI shows "No evidence found". Suggestions carry no AI confidence: only the user sets confidence, on levels.
+
+**Extraction run** — `{runId, source {documentId, version}, adapter {id, version}, status, error, resultRef, reviewRequired, counts {candidates, verified, needsReview}, coverage {requestedScope, documentPages, modelReportedReviewed, pagesWithVerifiedEvidence}}`. `counts`, `coverage` and `resultRef` are `null` and `reviewRequired` is `false` until `completed`.
+
+**Extraction result** (PR #3504 checked result, `crva` adapter `crva.risk_fields`):
+
+```json
+{
+  "contractVersion": "1",
+  "runId": "...",
+  "source": { "documentId": "...", "version": 1 },
+  "adapter": { "id": "crva.risk_fields", "version": "0.1.0" },
+  "observations": [
+    {
+      "observationId": "...",
+      "fieldId": "A1.1",
+      "printed": { "value": "..." },
+      "claimEvidence": { "value": "ev_1" },
+      "verification": { "status": "verified" },
+      "normalized": null
+    }
+  ],
+  "evidence": [
+    { "id": "ev_1", "page": 14, "printedPageLabel": "12", "quote": "..." }
+  ],
+  "coverage": {
+    "requestedScope": "full_document",
+    "documentPages": 48,
+    "pagesRead": [3, 14],
+    "missingFields": ["D1.2a"],
+    "state": "assessed_in_scope"
+  },
+  "issues": [
+    {
+      "id": "i1",
+      "code": "not_supported_by_quote",
+      "observationId": null,
+      "fieldId": "C1.2a",
+      "page": 22,
+      "quote": "..."
+    }
+  ],
+  "qualityStatus": "needs_review",
+  "lineage": { "ocrModel": "...", "extractionModel": "..." }
+}
+```
+
+`fieldId` is one of the 12 v0 field IDs. `verification.status` is `verified` or `needs_review` (with `issue`). `artifactId` and `region` from PR #3504 are optional and the mock omits them.
+
+## Adapter bundle to PR #3504 result
+
+The app's current CRVA adapter (`app/src/backend/ingest/plugins/ccra/draft-schema.ts`) produces a draft bundle. These calls map it to the result above. The TS ingest pipeline itself (`CcraIngestPlugin`, `/api/v1/ingest/...`) is not changed or called by this work.
+
+| Adapter bundle                             | PR #3504 result                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `values[]`                                 | `observations[]` plus `evidence[]`                                                  |
+| `values[].source {file, page, quote}`      | An `evidence[]` entry `{id, page, quote}`                                           |
+| `uncoveredFields`                          | `coverage.missingFields` (PR #3504 records missing observations but names no field) |
+| `dropped[] {fieldId, page, quote, reason}` | `issues[]` with `fieldId`, `page`, `quote`; `reason` becomes `code`                 |
+| `pageCount`                                | `coverage.documentPages`                                                            |
+| `ocrModel`, `extractionModel`              | `lineage`                                                                           |
+| `figures`                                  | Left out; no screen uses it                                                         |
+
+## What the 12 v0 fields can feed today
+
+The prototype has 19 steps. The mock serves suggestions for all of them from fixtures, because the UI needs them. The v0 adapter can feed only some. The rest need new extraction or OEF data. This table is a reading of the field labels, not a tested mapping.
+
+| Step               | Draft                           | Fed by v0 fields                     |
+| ------------------ | ------------------------------- | ------------------------------------ |
+| a1                 | Area description                | A1.1 boundary description            |
+| a21                | Location and natural features   | A2.1a, A2.1b                         |
+| a22                | Population                      | None (OEF data)                      |
+| a23                | Socio-economic indicators       | None (OEF data)                      |
+| a24                | Key sectors                     | A2.4a                                |
+| a25                | Vulnerable groups               | A2.5a                                |
+| b11                | Climate trends today            | None (OEF data)                      |
+| b12                | Hazards today                   | B1.2a (descriptions only; no levels) |
+| b21, b22           | Climate and hazards in 2050     | None                                 |
+| c11                | Impact per hazard and group     | C1.1a                                |
+| c12                | Impact per hazard and sector    | C1.2a                                |
+| c13, c21, c22, c23 | Areas, and impacts in 2050      | None                                 |
+| d1                 | Enabling and inhibiting factors | D1.1a, D1.2a                         |
+| e1                 | Key risks                       | E1.1a                                |
+| e2                 | Priority risks                  | None                                 |
+
+A1.2a (data sources with year) feeds no step. It could inform document details and source coverage.
+
+## Auth
+
+The proxy issues a user-scoped token with the Climate Advisor helper, `issueClimateAdvisorUserToken` (`app/src/backend/climate-advisor-token.ts`), and sends it as `Authorization: Bearer`. There is no static CRVA API key and no new scheme.
+
+The mock only checks that a Bearer token is present. When the CRVA service exists it should validate the token the way `climate-advisor/service/app/utils/citycatalyst_auth.py` does, through the Core identity route `api/v1/internal/ca/auth/identity`.
+
+## Known limits of the proxy
+
+- The forwarded bearer is the Climate Advisor user token. Until a CRVA-specific token exists, `CRVA_API_URL` must point only at a trusted service.
+- The 60 s upstream timeout also covers streamed response bodies, not only the first byte.
+- `apiHandler` rejects non-admin writes for a frozen organisation before the feature-flag check runs, so such a write can return that error even with the flag off.
+
+## Open questions
+
+- Should PR #3504 name a coverage field for missing expected fields (`missingFields` here)?
+- A Climate Advisor capability for CRVA context (`crvaId`, `step`, approved sources), following the `internal/ca/capabilities/...` pattern. A separate ticket.
+- Must CA's citation events follow the Citation shape above (`kind`, `documentId`, `page`, `quote`, `label`)?
+- Is AI confidence ever needed? It is dropped for now.
+- Pagination for document lists.
+- Should upload `details` come with the upload or after it? Both work now: `details` is optional on `POST`, and `PATCH` completes it.
+- Which service owns members, invites and city data (Tier 3)?
+- Tier 2 (review, generate, results, report, GCoM) is not in this contract. It comes in a later PR, once generate and results aggregation are decided.
+- The split of mock and contract work with the front end.

@@ -16,6 +16,7 @@ from app.models.responses import (
 )
 from app.services.message_service import MessageService
 from app.services.thread_service import ThreadService
+from app.tools.workspace_tools import saved_screen_previews
 from app.tools.concept_note_question import saved_question_choices
 from app.utils.citycatalyst_auth import (
     authenticate_write_request,
@@ -135,6 +136,7 @@ async def get_thread_messages(
                 text=message.text,
                 created_at=message.created_at,
                 visuals=rendered_visuals(message.tools_used),
+                screen_previews=saved_screen_previews(message.tools_used),
                 choices=saved_question_choices(message.tools_used),
             )
             for message in messages

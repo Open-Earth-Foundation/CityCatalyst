@@ -25,6 +25,7 @@ from app.utils.mlflow_logging import (
 from app.utils.streaming_context import (
     native_input_catalog_request,
     recent_concept_note_edit_messages,
+    with_current_screen,
 )
 
 if TYPE_CHECKING:
@@ -89,6 +90,8 @@ async def prepare_stream_agent(
     # Load the effective chat input before tool registration so the edit
     # planner can resolve short follow-ups from a bounded visible window.
     conversation_history = await handler._load_conversation_history(settings, payload)
+    if not concept_note_run_id and not stationary_energy_surface:
+        conversation_history = with_current_screen(conversation_history, payload)
     concept_note_edit_history = (
         recent_concept_note_edit_messages(
             conversation_history,

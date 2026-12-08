@@ -21,6 +21,7 @@ from app.services.cnb.draft_overview import (
     load_draft_overview_message,
     release_draft_overview,
 )
+from app.tools.workspace_tools import saved_screen_previews
 from app.utils.chat_workflow_context import ChatWorkflowContext
 from app.utils.cnb_progress import emit_cnb_progress, stream_cnb_events
 from app.utils.concept_note_context import (
@@ -417,6 +418,10 @@ class StreamingHandler:
             "tools_used": self.tool_invocations or None,
         }
 
+        previews = saved_screen_previews(self.tool_invocations)
+        if previews:
+            event_data["screen_previews"] = [p.model_dump(mode="json") for p in previews]
+
         if not ok:
             event_data["error"] = "Streaming error occurred"
 
@@ -429,7 +434,9 @@ class StreamingHandler:
         thread reload can still show the visual.
         """
         if self.streaming_error or not (
-            self.assistant_tokens or rendered_visuals(self.tool_invocations)
+            self.assistant_tokens
+            or rendered_visuals(self.tool_invocations)
+            or saved_screen_previews(self.tool_invocations)
         ):
             return False
 

@@ -261,6 +261,8 @@ async def handle_tool_output(
 
     # Handle token refresh and errors
     if parsed_output is not None:
+        if invocation.get("name") == "preview_screen" and parsed_output.get("kind") == "screen_preview":
+            yield format_sse({"name": "preview_screen", **parsed_output}, event="tool_result").encode("utf-8")
         if invocation.get("name") == "concept_note_ask_question":
             question = ConceptNoteQuestion.model_validate(parsed_output)
             content = ("\n\n" if handler.assistant_tokens else "") + question.message

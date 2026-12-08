@@ -166,6 +166,30 @@ async def load_concept_note_source_documents_message(
     return {"role": "user", "content": render_source_documents_message(documents)}
 
 
+def with_current_screen(
+    history: list[dict[str, str]], payload: MessageCreateRequest
+) -> list[dict[str, str]]:
+    """Place a bounded, user-role page observation directly before the user's question."""
+    screen = payload.context.get("screen_context") if isinstance(payload.context, dict) else None
+    if not isinstance(screen, dict):
+        return history
+
+    fields = (
+        "screen", "available_screens", "path", "title", "city_id", "inventory_id",
+        "visible_text", "headings", "visible_links", "accessible_cities",
+    )
+    snapshot = json.dumps({key: screen[key] for key in fields if key in screen}, ensure_ascii=False)
+    if len(snapshot) > 24000:
+        snapshot = snapshot[:24000] + "\n[screen observation truncated]"
+    current_turn = {"role": "user", "content": payload.content}
+    prior = history[:-1] if history and history[-1] == current_turn else history
+    return [
+        *prior,
+        {"role": "user", "content": "CURRENT_SCREEN_DATA\n" + snapshot},
+        current_turn,
+    ]
+
+
 def history_contains_current_user_message(
     conversation_history: List[Dict[str, str]],
     content: str,

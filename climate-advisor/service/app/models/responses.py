@@ -1,7 +1,17 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class ScreenPreview(BaseModel):
+    """A destination descriptor. The client resolves it against its own routes."""
+
+    kind: Literal["screen_preview"] = "screen_preview"
+    screen: str = Field(min_length=1, max_length=80)
+    title: str = Field(min_length=1, max_length=200)
+    city_id: UUID | None = None
+    inventory_id: UUID | None = None
 
 
 class ThreadCreateResponse(BaseModel):
@@ -20,9 +30,10 @@ class ThreadMessageResponse(BaseModel):
     role: str
     text: str
     created_at: datetime
-    # Successful CNB render-visual results stored with this message.
+    # Successful interactive tool results stored with this message.
     visuals: list[ThreadMessageVisual] = []
     choices: list[str] | None = None
+    screen_previews: list[ScreenPreview] = []
 
 
 class ThreadMessagesResponse(BaseModel):

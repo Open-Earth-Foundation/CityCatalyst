@@ -38,6 +38,7 @@ from app.services.native_input_catalog_service import (
     NativeInputCatalogService,
 )
 from app.services.openrouter_client import build_openrouter_client_options
+from app.tools.workspace_tools import calculate, preview_screen
 from app.tools.cc_inventory_tool import CCInventoryTool
 from app.tools.cc_inventory_wrappers import build_cc_datasource_tools
 from app.tools.climate_vector_sync import climate_vector_search
@@ -535,7 +536,13 @@ class AgentService:
             not self._uses_stationary_energy_review_prompt
             and not self._has_concept_note_context
         ):
-            tools.append(climate_vector_search)
+            tools.extend([
+                climate_vector_search,
+                calculate,
+                preview_screen,
+                concept_note_ask_question,
+                concept_note_render_visual,
+            ])
 
         self.active_instructions = agent_instructions
 
@@ -554,7 +561,7 @@ class AgentService:
             name="Climate Advisor",
             tool_use_behavior=(
                 {"stop_at_tool_names": ["concept_note_ask_question"]}
-                if self._has_concept_note_context
+                if not self._uses_stationary_energy_review_prompt
                 else "run_llm_again"
             ),
             instructions=agent_instructions,

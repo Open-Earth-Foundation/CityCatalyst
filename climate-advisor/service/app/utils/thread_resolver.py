@@ -177,7 +177,10 @@ class ThreadResolver:
                 thread_payload = ThreadCreateRequest(
                     user_id=user_id,
                     inventory_id=payload.inventory_id,
-                    context=payload.context,
+                    context=(
+                        {k: v for k, v in payload.context.items() if k != "screen_context"}
+                        if isinstance(payload.context, dict) else payload.context
+                    ),
                 )
 
                 created_thread = await thread_service.create_thread(

@@ -1,44 +1,4 @@
-// Custom organization error types and classes
-
-export enum OrganizationErrorCodes {
-  NAME_ALREADY_EXISTS = "NAME_ALREADY_EXISTS",
-  ORGANIZATION_NOT_FOUND = "ORGANIZATION_NOT_FOUND",
-  INVALID_ORGANIZATION_NAME = "INVALID_ORGANIZATION_NAME",
-}
-
-export interface OrganizationErrorData {
-  errorKey: OrganizationErrorCodes;
-  organizationName?: string;
-  message?: string;
-}
-
-export interface OrganizationErrorResponse {
-  data: {
-    error: {
-      data: OrganizationErrorData;
-    };
-  };
-}
-
-export class CustomOrganizationError
-  extends Error
-  implements OrganizationErrorResponse
-{
-  data: {
-    error: {
-      data: OrganizationErrorData;
-    };
-  };
-
-  constructor(errorData: OrganizationErrorData) {
-    super(errorData.message || `Organization error: ${errorData.errorKey}`);
-    this.name = "CustomOrganizationError";
-
-    this.data = {
-      error: {
-        data: errorData,
-      },
-    };
-  }
-}
-
+// Transitional re-export (CC-1312). The code lives in src/modules/shared.
+// Import from "@/modules/shared" or "@/modules/shared/server" instead.
+// eslint-disable-next-line no-restricted-imports
+export * from "@/modules/shared/errors/organization-error";

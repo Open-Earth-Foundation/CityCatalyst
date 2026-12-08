@@ -94,9 +94,9 @@ Key consequences:
 Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/app/[lng]`, `src/components`, `src/lib`, `src/util`, `src/hooks`, `src/features`, `src/services` and `src/data` is assigned to exactly one package (510 entries). Folders that mix packages (`api/v1/city/[city]`, `api/v1/user`, `api/v1/admin`, `api/v1/cron`, `api/v1/internal/ca`, `components/Modals`) are split one level down.
 
 <details>
-<summary><strong>identity</strong> (26)</summary>
+<summary><strong>identity</strong> (27)</summary>
 
-- **Models:** `OAuthClient.ts`, `OAuthClientAuthz.ts`, `OAuthClientI18N.ts`, `UsedAuthorizationCode.ts`
+- **Models:** `OAuthClient.ts`, `OAuthClientAuthz.ts`, `OAuthClientI18N.ts`, `AuthorizationCode.ts`, `RefreshToken.ts`
 - **API routes:** `auth/2fa`, `auth/code`, `auth/delete`, `auth/forgot`, `auth/password`, `auth/register`, `auth/update-password`, `auth/verify`, `client`, `oauth`, `token`, `user/clients`
 - **Pages:** `[lng]/auth`, `[lng]/authorize`, `.well-known`
 - **Components:** `Modals/disable-2fa-modal.tsx`, `password-input.tsx`
@@ -255,7 +255,7 @@ Each package owns one Postgres schema and one role. A package's role can write o
 
 | Schema          | Owner     | Tables                                                                                                                                                                                                                                                                                                       |
 | --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sys_identity`  | identity  | `OAuthClient`, `OAuthClientI18N`, `OAuthClientAuthz`, `UsedAuthorizationCode`, the credential columns of `User` (password hash, 2FA). These move to the identity database with core-identity.                                                                                                                |
+| `sys_identity`  | identity  | `OAuthClient`, `OAuthClientI18N`, `OAuthClientAuthz`, `AuthorizationCode`, `RefreshToken`, the credential columns of `User` (password hash, 2FA). These move to the identity database with core-identity.                                                                                                    |
 | `sys_tenancy`   | tenancy   | `User` (profile and role), `Organization`, `OrganizationAdmin`, `OrganizationInvite`, `Project`, `ProjectAdmin`, `ProjectInvite`, `ProjectModules`, `Module`, `City`, `CityUser`, `CityInvite`, `Theme`, `PersonalAccessToken`, `ConsentRecord`, `RetentionActionLog`                                        |
 | `sys_registry`  | registry  | `NativeInputCatalog`                                                                                                                                                                                                                                                                                         |
 | `sys_records`   | records   | `Version`                                                                                                                                                                                                                                                                                                    |

@@ -23,7 +23,7 @@ import {
   verifyOAuthToken,
 } from "@/lib/auth/oauth-signing";
 import { db } from "@/models";
-import { OAuthClient } from "@/models/OAuthClient";
+
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { apiHandler } from "@/util/api";
 import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
@@ -103,14 +103,17 @@ describe("OAuth signing key", () => {
     expect(getOAuthSigningKey().kid).not.toBe(first);
   });
 
-  it("does not verify a JWT token as oauth-refresh+jwt", () => {
+  it.each([
+    [OAuthTokenType.Id, OAuthTokenType.Access],
+    [OAuthTokenType.Access, OAuthTokenType.Id],
+  ])("does not verify a %s token as %s", (issued, expected) => {
     process.env.OAUTH_SIGNING_KEY = toPem(primaryKey);
-    const token = signOAuthToken(OAuthTokenType.Id, { sub: USER_ID });
-    expect(() => verifyOAuthToken(token, OAuthTokenType.Refresh)).toThrow(
+    const token = signOAuthToken(issued, { sub: USER_ID });
+    expect(() => verifyOAuthToken(token, expected)).toThrow(
       jwt.JsonWebTokenError,
     );
     // The right type still works.
-    expect(verifyOAuthToken(token, OAuthTokenType.Id).sub).toBe(USER_ID);
+    expect(verifyOAuthToken(token, issued).sub).toBe(USER_ID);
   });
 
   it("does not verify a token that carries no type", () => {
@@ -196,7 +199,9 @@ describe("Bearer tokens in apiHandler", () => {
     );
   }
 
-  let findClient: ReturnType<typeof jest.spyOn>;
+  // The grant lookup runs only after a token has passed verification, so a
+  // rejected token must never reach it.
+  let findGrant: ReturnType<typeof jest.spyOn>;
 
   beforeAll(async () => {
     setupTests();
@@ -223,11 +228,8 @@ describe("Bearer tokens in apiHandler", () => {
     process.env.CC_SERVICE_API_KEY = SERVICE_KEY;
     process.env.HOST = ORIGIN;
 
-    // No database: the client, the grant and the user are stubbed.
-    findClient = jest
-      .spyOn(OAuthClient, "findByPk")
-      .mockResolvedValue({ clientId: CLIENT_ID } as never);
-    jest
+    // No database: the grant and the user are stubbed.
+    findGrant = jest
       .spyOn(OAuthClientAuthz, "findOne")
       .mockResolvedValue({ update: async () => undefined } as never);
     jest.spyOn(db.models.User, "findOne").mockResolvedValue({
@@ -255,16 +257,15 @@ describe("Bearer tokens in apiHandler", () => {
     expect((await res.json()).userId).toBe(USER_ID);
   });
 
-  it("rejects a JWT token used as a bearer token", async () => {
-    // An id_token (typ JWT) with the key, claims and audience of an access
-    // token: only the type differs.
+  it("rejects an id_token used as a bearer token", async () => {
+    // Same key, same claims, same audience: only the type differs.
     const token = signOAuthToken(
       OAuthTokenType.Id,
       accessClaims,
       accessOptions,
     );
     await expectStatusCode(await call(token), 401);
-    expect(findClient).not.toHaveBeenCalled();
+    expect(findGrant).not.toHaveBeenCalled();
   });
 
   it("rejects an HS256 token with OAuth-shaped claims signed with the shared secret", async () => {
@@ -275,7 +276,7 @@ describe("Bearer tokens in apiHandler", () => {
     });
     const res = await call(token);
     await expectStatusCode(res, 401);
-    expect(findClient).not.toHaveBeenCalled();
+    expect(findGrant).not.toHaveBeenCalled();
   });
 
   it("rejects a token signed with a different RSA key", async () => {

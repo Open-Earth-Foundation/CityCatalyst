@@ -567,9 +567,10 @@ export interface components {
             area?: string | null;
             /**
              * Covers
+             * @description Essential sources the document covers, by number n (1-13) as in GET /crva/taxonomy.
              * @default []
              */
-            covers: string[];
+            covers: number[];
             /** Language */
             language?: string | null;
             /** Licence */
@@ -1252,8 +1253,8 @@ export interface operations {
     };
     get_answers_crva__crva_id__answers_get: {
         parameters: {
-            query: {
-                step: "a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2";
+            query?: {
+                step?: ("a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2") | null;
             };
             header: {
                 authorization?: string | null;

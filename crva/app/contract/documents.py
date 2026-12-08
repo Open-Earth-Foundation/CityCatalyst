@@ -1,6 +1,8 @@
 """Documents contract: uploaded files, their details and quick checks."""
 
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from app.contract.base import ApiModel
 from app.contract.shared import AdapterRef, SourceRef
@@ -17,7 +19,10 @@ class DocumentDetails(ApiModel):
     area: str | None = None
     language: str | None = None
     licence: str | None = None
-    covers: list[str] = []
+    covers: list[Annotated[int, Field(ge=1, le=13)]] = Field(
+        default=[],
+        description="Essential sources the document covers, by number n (1-13) as in GET /crva/taxonomy.",
+    )
 
 
 class DocumentCheck(ApiModel):

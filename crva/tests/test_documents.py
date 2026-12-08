@@ -1,6 +1,8 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
+
 from app.mock.store import store
 from tests.conftest import PDF, upload
 
@@ -45,7 +47,17 @@ def test_known_filename_uses_prototype_details(client, crva_id):
     file = ("climate_action_plan_2020.pdf", b"%PDF", "application/pdf")
     doc = upload(client, crva_id, file=file)["document"]
     assert doc["details"]["title"] == "Climate Action Plan 2020"
-    assert doc["details"]["covers"] == ["4", "5", "6"]
+    assert doc["details"]["covers"] == [4, 5, 6]
+
+
+@pytest.mark.parametrize("covers", [[0], [14]])
+def test_covers_outside_the_13_essential_sources_is_422(client, crva_id, covers):
+    r = client.post(
+        f"/crva/{crva_id}/documents",
+        files={"file": PDF},
+        data={"details": json.dumps({"covers": covers})},
+    )
+    assert r.status_code == 422
 
 
 def test_explicit_details_win_over_filename_match(client, crva_id):

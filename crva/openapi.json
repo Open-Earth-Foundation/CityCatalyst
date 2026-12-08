@@ -609,8 +609,11 @@
           },
           "covers": {
             "default": [],
+            "description": "Essential sources the document covers, by number n (1-13) as in GET /crva/taxonomy.",
             "items": {
-              "type": "string"
+              "maximum": 13.0,
+              "minimum": 1.0,
+              "type": "integer"
             },
             "title": "Covers",
             "type": "array"
@@ -2400,31 +2403,38 @@
           {
             "in": "query",
             "name": "step",
-            "required": true,
+            "required": false,
             "schema": {
-              "enum": [
-                "a1",
-                "a21",
-                "a22",
-                "a23",
-                "a24",
-                "a25",
-                "b11",
-                "b12",
-                "b21",
-                "b22",
-                "c11",
-                "c12",
-                "c13",
-                "c21",
-                "c22",
-                "c23",
-                "d1",
-                "e1",
-                "e2"
+              "anyOf": [
+                {
+                  "enum": [
+                    "a1",
+                    "a21",
+                    "a22",
+                    "a23",
+                    "a24",
+                    "a25",
+                    "b11",
+                    "b12",
+                    "b21",
+                    "b22",
+                    "c11",
+                    "c12",
+                    "c13",
+                    "c21",
+                    "c22",
+                    "c23",
+                    "d1",
+                    "e1",
+                    "e2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Step",
-              "type": "string"
+              "title": "Step"
             }
           },
           {

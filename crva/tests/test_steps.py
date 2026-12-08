@@ -58,6 +58,21 @@ def test_answers_empty_then_put_merges_and_get_returns(client, crva_id):
     assert client.get(url, params={"step": "a1"}).json() == {}
 
 
+def test_answers_without_step_return_every_step(client, crva_id):
+    url = f"/crva/{crva_id}/answers"
+    assert client.get(url).json() == {}
+    a1 = {"a1.riverton_city.description": ANSWER}
+    b22 = {"b22.extreme_heat.timescale": {**ANSWER, "value": "2040s"}}
+    client.put(url, params={"step": "a1"}, json=a1)
+    client.put(url, params={"step": "b22"}, json=b22)
+    assert client.get(url).json() == {**a1, **b22}
+
+
+def test_put_answers_still_needs_a_step(client, crva_id):
+    r = client.put(f"/crva/{crva_id}/answers", json={"a1.x.y": ANSWER})
+    assert r.status_code == 422
+
+
 def test_answer_key_from_other_step_is_422(client, crva_id):
     r = client.put(
         f"/crva/{crva_id}/answers",

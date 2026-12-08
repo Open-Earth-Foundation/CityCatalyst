@@ -113,7 +113,6 @@ def prototype_details(filename: str) -> DocumentDetails:
     for upload in load_fixture("uploads"):
         if upload["file"] == filename:
             details = dict(upload["details"])
-            details["covers"] = [str(n) for n in details.get("covers", [])]
             return DocumentDetails.model_validate(details)
     return DocumentDetails()
 

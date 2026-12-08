@@ -55,14 +55,14 @@ async def get_suggestions(
 @router.get("/crva/{crva_id}/answers", response_model=dict[str, Answer])
 async def get_answers(
     crva_id: str,
-    step: StepQuery,
+    step: Annotated[Step | None, Query()] = None,
     city: str = Depends(city_id),
     sc: Scenario = Depends(scenario),
 ) -> dict:
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
     stored = store.answers.get(crva_id, {})
-    return {k: v for k, v in stored.items() if k.startswith(f"{step}.")}
+    return {k: v for k, v in stored.items() if step is None or k.startswith(f"{step}.")}
 
 
 @router.put("/crva/{crva_id}/answers", response_model=dict[str, Answer])

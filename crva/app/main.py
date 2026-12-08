@@ -1,6 +1,15 @@
 from fastapi import FastAPI
 
-from app.routes import assessment, coverage, documents, extraction, ops, reference
+from app.routes import (
+    assessment,
+    coverage,
+    documents,
+    extraction,
+    ops,
+    reference,
+    steps,
+    terms,
+)
 
 
 def create_app() -> FastAPI:
@@ -17,6 +26,8 @@ def create_app() -> FastAPI:
     app.include_router(documents.router)
     app.include_router(extraction.router)
     app.include_router(coverage.router)
+    app.include_router(steps.router)
+    app.include_router(terms.router)
 
     return app
 

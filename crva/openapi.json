@@ -20,6 +20,44 @@
         "title": "AdapterRef",
         "type": "object"
       },
+      "Answer": {
+        "description": "The city's answer to one key: kept as drafted by Clima or edited by the user.",
+        "properties": {
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "origin": {
+            "enum": [
+              "aiDraft",
+              "user"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "sourceLink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcelink"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "origin",
+          "edited"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
       "AreaItem": {
         "properties": {
           "id": {
@@ -71,6 +109,96 @@
           "file"
         ],
         "title": "Body_upload_document_crva__crva_id__documents_post",
+        "type": "object"
+      },
+      "Citation": {
+        "description": "Where a value comes from: an uploaded page, a provided source or the city's own answer.",
+        "properties": {
+          "documentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documentid"
+          },
+          "documentVersion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documentversion"
+          },
+          "evidenceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidenceid"
+          },
+          "kind": {
+            "enum": [
+              "document",
+              "provided",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "pageEnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pageend"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "Citation",
         "type": "object"
       },
       "ClaimEvidence": {
@@ -865,6 +993,41 @@
         "title": "JobAccepted",
         "type": "object"
       },
+      "KeyRisk": {
+        "description": "A hazard met with a sector or group, with the expert's note.",
+        "properties": {
+          "expertNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expertnote"
+          },
+          "hazardId": {
+            "title": "Hazardid",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "sectorOrGroupId": {
+            "title": "Sectororgroupid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hazardId",
+          "sectorOrGroupId"
+        ],
+        "title": "KeyRisk",
+        "type": "object"
+      },
       "KeySector": {
         "properties": {
           "id": {
@@ -912,6 +1075,59 @@
           "description"
         ],
         "title": "LevelItem",
+        "type": "object"
+      },
+      "LevelSet": {
+        "description": "A level the city sets, or N/A with the reason.",
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "naReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nareason"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "description": "A taxonomy level id (including dont_know) or N/A.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "LevelSet",
         "type": "object"
       },
       "LicenceItem": {
@@ -1004,6 +1220,24 @@
           "value"
         ],
         "title": "Printed",
+        "type": "object"
+      },
+      "PriorityRisks": {
+        "description": "The ordered ids of the priority risks (at least 5).",
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 5,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "PriorityRisks",
         "type": "object"
       },
       "RunCoverage": {
@@ -1181,6 +1415,93 @@
         "title": "SourceRequest",
         "type": "object"
       },
+      "SuggestionItem": {
+        "description": "One draft: a field, one element of a list, or the evidence note beside a level.",
+        "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Citation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "field",
+              "listItem",
+              "evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "noEvidence": {
+            "title": "Noevidence",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "value",
+          "citation",
+          "noEvidence"
+        ],
+        "title": "SuggestionItem",
+        "type": "object"
+      },
+      "Suggestions": {
+        "description": "Every draft for one step.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "step": {
+            "enum": [
+              "a1",
+              "a21",
+              "a22",
+              "a23",
+              "a24",
+              "a25",
+              "b11",
+              "b12",
+              "b21",
+              "b22",
+              "c11",
+              "c12",
+              "c13",
+              "c21",
+              "c22",
+              "c23",
+              "d1",
+              "e1",
+              "e2"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "items"
+        ],
+        "title": "Suggestions",
+        "type": "object"
+      },
       "Taxonomy": {
         "properties": {
           "areas": {
@@ -1318,6 +1639,119 @@
           "label"
         ],
         "title": "TaxonomyItem",
+        "type": "object"
+      },
+      "TermLocation": {
+        "description": "Where a term appears: an uploaded document, when known, and the page.",
+        "properties": {
+          "documentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documentid"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "documentId",
+          "page"
+        ],
+        "title": "TermLocation",
+        "type": "object"
+      },
+      "TermMapping": {
+        "description": "A term found in the sources and the IPCC term it maps to.",
+        "properties": {
+          "ipccTerm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipccterm"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "choose"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "where": {
+            "$ref": "#/components/schemas/TermLocation"
+          }
+        },
+        "required": [
+          "term",
+          "where",
+          "ipccTerm",
+          "kind",
+          "status"
+        ],
+        "title": "TermMapping",
+        "type": "object"
+      },
+      "TermsMapRequest": {
+        "description": "Body of POST /terms/map.",
+        "properties": {
+          "crvaId": {
+            "title": "Crvaid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "crvaId"
+        ],
+        "title": "TermsMapRequest",
+        "type": "object"
+      },
+      "TermsSave": {
+        "description": "Body of PUT /crva/{id}/terms: the mappings as the city left them.",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/TermMapping"
+            },
+            "title": "Mappings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mappings",
+          "confirmed"
+        ],
+        "title": "TermsSave",
         "type": "object"
       },
       "UploadAccepted": {
@@ -1918,6 +2352,252 @@
         ]
       }
     },
+    "/crva/{crva_id}/answers": {
+      "get": {
+        "operationId": "get_answers_crva__crva_id__answers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "a1",
+                "a21",
+                "a22",
+                "a23",
+                "a24",
+                "a25",
+                "b11",
+                "b12",
+                "b21",
+                "b22",
+                "c11",
+                "c12",
+                "c13",
+                "c21",
+                "c22",
+                "c23",
+                "d1",
+                "e1",
+                "e2"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Answer"
+                  },
+                  "title": "Response Get Answers Crva  Crva Id  Answers Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Answers",
+        "tags": [
+          "steps"
+        ]
+      },
+      "put": {
+        "operationId": "put_answers_crva__crva_id__answers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "a1",
+                "a21",
+                "a22",
+                "a23",
+                "a24",
+                "a25",
+                "b11",
+                "b12",
+                "b21",
+                "b22",
+                "c11",
+                "c12",
+                "c13",
+                "c21",
+                "c22",
+                "c23",
+                "d1",
+                "e1",
+                "e2"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Answer"
+                },
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Answer"
+                  },
+                  "title": "Response Put Answers Crva  Crva Id  Answers Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Answers",
+        "tags": [
+          "steps"
+        ]
+      }
+    },
     "/crva/{crva_id}/documents": {
       "get": {
         "operationId": "list_documents_crva__crva_id__documents_get",
@@ -2093,6 +2773,302 @@
         "summary": "Upload Document",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/crva/{crva_id}/key-risks": {
+      "put": {
+        "operationId": "put_key_risks_crva__crva_id__key_risks_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/KeyRisk"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeyRisk"
+                  },
+                  "title": "Response Put Key Risks Crva  Crva Id  Key Risks Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Key Risks",
+        "tags": [
+          "steps"
+        ]
+      }
+    },
+    "/crva/{crva_id}/levels/{key}": {
+      "put": {
+        "operationId": "put_level_crva__crva_id__levels__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LevelSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Level",
+        "tags": [
+          "steps"
+        ]
+      }
+    },
+    "/crva/{crva_id}/priority-risks": {
+      "put": {
+        "operationId": "put_priority_risks_crva__crva_id__priority_risks_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriorityRisks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriorityRisks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Priority Risks",
+        "tags": [
+          "steps"
         ]
       }
     },
@@ -2352,6 +3328,212 @@
         "summary": "Create Source Request",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/crva/{crva_id}/suggestions": {
+      "get": {
+        "operationId": "get_suggestions_crva__crva_id__suggestions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "a1",
+                "a21",
+                "a22",
+                "a23",
+                "a24",
+                "a25",
+                "b11",
+                "b12",
+                "b21",
+                "b22",
+                "c11",
+                "c12",
+                "c13",
+                "c21",
+                "c22",
+                "c23",
+                "d1",
+                "e1",
+                "e2"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Suggestions",
+        "tags": [
+          "steps"
+        ]
+      }
+    },
+    "/crva/{crva_id}/terms": {
+      "put": {
+        "operationId": "save_terms_crva__crva_id__terms_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsSave"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Terms",
+        "tags": [
+          "terms"
         ]
       }
     },
@@ -2789,6 +3971,94 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/terms/map": {
+      "post": {
+        "operationId": "map_terms_terms_map_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsMapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TermMapping"
+                  },
+                  "title": "Response Map Terms Terms Map Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Map Terms",
+        "tags": [
+          "terms"
+        ]
       }
     }
   }

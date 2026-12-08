@@ -6,31 +6,10 @@ from typing import Literal
 from pydantic import Field
 
 from app.contract.base import ApiModel
+from app.contract.steps import Step
 
 Mode = Literal["clima", "manual"]
 CrvaStatus = Literal["draft", "generated", "submitted"]
-# The prototype's 19 steps, in order (Review and Dashboard are not steps).
-Step = Literal[
-    "a1",
-    "a21",
-    "a22",
-    "a23",
-    "a24",
-    "a25",
-    "b11",
-    "b12",
-    "b21",
-    "b22",
-    "c11",
-    "c12",
-    "c13",
-    "c21",
-    "c22",
-    "c23",
-    "d1",
-    "e1",
-    "e2",
-]
 
 
 class Crva(ApiModel):

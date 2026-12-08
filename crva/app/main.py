@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routes import ops
+from app.routes import assessment, ops, reference
 
 
 def create_app() -> FastAPI:
@@ -11,6 +11,9 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(ops.router)
+    # reference first: /crva/taxonomy must match before /crva/{crva_id}.
+    app.include_router(reference.router)
+    app.include_router(assessment.router)
 
     return app
 

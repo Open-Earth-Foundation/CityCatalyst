@@ -1,10 +1,1023 @@
 {
+  "components": {
+    "schemas": {
+      "AreaItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "city",
+              "wider"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "scope"
+        ],
+        "title": "AreaItem",
+        "type": "object"
+      },
+      "Crva": {
+        "description": "One assessment of one city.",
+        "properties": {
+          "aiConsent": {
+            "title": "Aiconsent",
+            "type": "boolean"
+          },
+          "cityId": {
+            "title": "Cityid",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "clima",
+              "manual"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "partProgress": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Percent done per part letter A to E.",
+            "title": "Partprogress",
+            "type": "object"
+          },
+          "resumeStep": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a1",
+                  "a21",
+                  "a22",
+                  "a23",
+                  "a24",
+                  "a25",
+                  "b11",
+                  "b12",
+                  "b21",
+                  "b22",
+                  "c11",
+                  "c12",
+                  "c13",
+                  "c21",
+                  "c22",
+                  "c23",
+                  "d1",
+                  "e1",
+                  "e2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumestep"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "generated",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cityId",
+          "title",
+          "status",
+          "mode",
+          "aiConsent",
+          "partProgress",
+          "resumeStep",
+          "createdAt"
+        ],
+        "title": "Crva",
+        "type": "object"
+      },
+      "CrvaCreate": {
+        "description": "Body of POST /crva. The X-City-Id header wins over `cityId`.",
+        "properties": {
+          "aiConsent": {
+            "title": "Aiconsent",
+            "type": "boolean"
+          },
+          "cityId": {
+            "title": "Cityid",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "clima",
+              "manual"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cityId",
+          "title",
+          "mode",
+          "aiConsent"
+        ],
+        "title": "CrvaCreate",
+        "type": "object"
+      },
+      "CrvaPatch": {
+        "description": "Body of PATCH /crva/{id}: only the fields sent change.",
+        "properties": {
+          "resumeStep": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a1",
+                  "a21",
+                  "a22",
+                  "a23",
+                  "a24",
+                  "a25",
+                  "b11",
+                  "b12",
+                  "b21",
+                  "b22",
+                  "c11",
+                  "c12",
+                  "c13",
+                  "c21",
+                  "c22",
+                  "c23",
+                  "d1",
+                  "e1",
+                  "e2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumestep"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CrvaPatch",
+        "type": "object"
+      },
+      "EssentialSource": {
+        "description": "One of the 13 essential sources on the coverage checklist.",
+        "properties": {
+          "helper": {
+            "title": "Helper",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "usualNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Usualnames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n",
+          "name",
+          "usualNames",
+          "helper"
+        ],
+        "title": "EssentialSource",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "KeySector": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "subSectors": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Subsectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "subSectors"
+        ],
+        "title": "KeySector",
+        "type": "object"
+      },
+      "LevelItem": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description"
+        ],
+        "title": "LevelItem",
+        "type": "object"
+      },
+      "LicenceItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "shareable": {
+            "title": "Shareable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "shareable"
+        ],
+        "title": "LicenceItem",
+        "type": "object"
+      },
+      "ScenarioItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "required"
+        ],
+        "title": "ScenarioItem",
+        "type": "object"
+      },
+      "Taxonomy": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaItem"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "essentialSources": {
+            "items": {
+              "$ref": "#/components/schemas/EssentialSource"
+            },
+            "title": "Essentialsources",
+            "type": "array"
+          },
+          "factorCategories": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Factorcategories",
+            "type": "array"
+          },
+          "featureEffects": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Featureeffects",
+            "type": "array"
+          },
+          "featureTypes": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Featuretypes",
+            "type": "array"
+          },
+          "groupOptions": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Groupoptions",
+            "type": "array"
+          },
+          "hazards": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Hazards",
+            "type": "array"
+          },
+          "ipccTerms": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Ipccterms",
+            "type": "array"
+          },
+          "keySectors": {
+            "items": {
+              "$ref": "#/components/schemas/KeySector"
+            },
+            "title": "Keysectors",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelItem"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "licences": {
+            "items": {
+              "$ref": "#/components/schemas/LicenceItem"
+            },
+            "title": "Licences",
+            "type": "array"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioItem"
+            },
+            "title": "Scenarios",
+            "type": "array"
+          },
+          "timescales": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyItem"
+            },
+            "title": "Timescales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hazards",
+          "keySectors",
+          "groupOptions",
+          "ipccTerms",
+          "levels",
+          "timescales",
+          "scenarios",
+          "areas",
+          "languages",
+          "licences",
+          "featureTypes",
+          "featureEffects",
+          "factorCategories",
+          "essentialSources"
+        ],
+        "title": "Taxonomy",
+        "type": "object"
+      },
+      "TaxonomyItem": {
+        "description": "A pick-list entry. Answer, level and suggestion keys use `id`.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "TaxonomyItem",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
   "info": {
     "title": "CRVA mock",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/crva": {
+      "get": {
+        "operationId": "list_crvas_crva_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Crva"
+                  },
+                  "title": "Response List Crvas Crva Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Crvas",
+        "tags": [
+          "assessment"
+        ]
+      },
+      "post": {
+        "operationId": "create_crva_crva_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrvaCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crva"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Crva",
+        "tags": [
+          "assessment"
+        ]
+      }
+    },
+    "/crva/taxonomy": {
+      "get": {
+        "operationId": "get_taxonomy_crva_taxonomy_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Taxonomy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Taxonomy",
+        "tags": [
+          "reference"
+        ]
+      }
+    },
+    "/crva/{crva_id}": {
+      "delete": {
+        "operationId": "delete_crva_crva__crva_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Crva",
+        "tags": [
+          "assessment"
+        ]
+      },
+      "get": {
+        "operationId": "get_crva_crva__crva_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crva"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Crva",
+        "tags": [
+          "assessment"
+        ]
+      },
+      "patch": {
+        "operationId": "update_crva_crva__crva_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrvaPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crva"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Crva",
+        "tags": [
+          "assessment"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",

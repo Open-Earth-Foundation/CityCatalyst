@@ -1,0 +1,507 @@
+{
+  "contractVersion": "1",
+  "runId": "run_placeholder",
+  "source": {
+    "documentId": "doc_placeholder",
+    "version": 1
+  },
+  "adapter": {
+    "id": "crva.risk_fields",
+    "version": "0.1.0"
+  },
+  "observations": [
+    {
+      "observationId": "obs_1",
+      "fieldId": "A1.1",
+      "printed": {
+        "value": "The plan covers the City of Riverton within its official administrative boundary."
+      },
+      "claimEvidence": {
+        "value": "ev_1"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_2",
+      "fieldId": "A2.1a",
+      "printed": {
+        "value": "Riverton lies in the River Meri delta, in the east of Meridia, with 12 km of river frontage."
+      },
+      "claimEvidence": {
+        "value": "ev_2"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_3",
+      "fieldId": "A2.1b",
+      "printed": {
+        "value": {
+          "name": "River Meri",
+          "description": "Moderates summer heat, but autumn storms push water into low-lying districts."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_3"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_4",
+      "fieldId": "A2.1b",
+      "printed": {
+        "value": {
+          "name": "Lowmoor channel",
+          "description": "Floods often; many informal settlements are on its banks."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_4"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_5",
+      "fieldId": "A2.1b",
+      "printed": {
+        "value": {
+          "name": "Parks and green corridors",
+          "description": "Cool the air and soak up rainwater."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_5"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_6",
+      "fieldId": "A2.4a",
+      "printed": {
+        "value": {
+          "name": "Energy Infrastructure & Systems",
+          "description": "The city relies on the national grid; air-conditioning demand in heatwaves has caused power cuts."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_6"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_7",
+      "fieldId": "A2.4a",
+      "printed": {
+        "value": {
+          "name": "Healthcare",
+          "description": "Two public hospitals and 14 health centres serve the city."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_7"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_8",
+      "fieldId": "A2.5a",
+      "printed": {
+        "value": {
+          "name": "Older people (65+)",
+          "description": "More at risk in heatwaves, especially if living alone."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_8"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_9",
+      "fieldId": "A2.5a",
+      "printed": {
+        "value": {
+          "name": "People in poverty",
+          "description": "Less able to prepare for or recover from floods and heat."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_9"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_10",
+      "fieldId": "A2.5a",
+      "printed": {
+        "value": {
+          "name": "Homeless people",
+          "description": "Directly exposed to heat, cold and storms with little shelter."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_10"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_11",
+      "fieldId": "B1.2a",
+      "printed": {
+        "value": {
+          "name": "Extreme Heat",
+          "description": "Heatwaves every summer since 2013, mostly between December and February."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_11"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_12",
+      "fieldId": "B1.2a",
+      "printed": {
+        "value": {
+          "name": "River Flood",
+          "description": "The River Meri and the Lowmoor channel overflow after autumn storms."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_12"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_13",
+      "fieldId": "B1.2a",
+      "printed": {
+        "value": {
+          "name": "Pluvial / Surface Flood",
+          "description": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_13"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_14",
+      "fieldId": "C1.2a",
+      "printed": {
+        "value": {
+          "hazard": "Extreme Heat",
+          "sector": "Energy Infrastructure & Systems",
+          "description": "Power cuts during heatwaves stop water pumping and strain hospitals."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_14"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_15",
+      "fieldId": "D1.1a",
+      "printed": {
+        "value": {
+          "category": "physical_environmental",
+          "factor": "Parks and green corridors",
+          "description": "Green areas lower temperatures and absorb heavy rain."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_15"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_16",
+      "fieldId": "D1.1a",
+      "printed": {
+        "value": {
+          "category": "governmental",
+          "factor": "A dedicated climate team",
+          "description": "The Climate Change Directorate leads climate work across departments."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_16"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_17",
+      "fieldId": "D1.2a",
+      "printed": {
+        "value": {
+          "category": "physical_environmental",
+          "factor": "Old drainage network",
+          "description": "Storm drains were built for less rain than falls today."
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_17"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_18",
+      "fieldId": "E1.1a",
+      "printed": {
+        "value": {
+          "title": "Heat illness among older people",
+          "description": "Hospital visits among people over 65 rise during heatwaves.",
+          "hazards": [
+            "Extreme Heat"
+          ],
+          "affected": [
+            "Older people (65+)"
+          ]
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_18"
+      },
+      "verification": {
+        "status": "verified"
+      },
+      "normalized": null
+    },
+    {
+      "observationId": "obs_19",
+      "fieldId": "E1.1a",
+      "printed": {
+        "value": {
+          "title": "Power cuts during heatwaves",
+          "description": "Grid failures in heatwaves stop water pumping and strain hospitals.",
+          "hazards": [
+            "Extreme Heat"
+          ],
+          "affected": [
+            "Energy Infrastructure & Systems",
+            "Healthcare"
+          ]
+        }
+      },
+      "claimEvidence": {
+        "value": "ev_19"
+      },
+      "verification": {
+        "status": "needs_review",
+        "issue": "not_supported_by_quote"
+      },
+      "normalized": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_1",
+      "page": 8,
+      "printedPageLabel": "8",
+      "quote": "This plan covers the City of Riverton within its official administrative boundary."
+    },
+    {
+      "id": "ev_2",
+      "page": 6,
+      "printedPageLabel": "6",
+      "quote": "Riverton lies in the River Meri delta, in the east of Meridia, with 12 km of river frontage."
+    },
+    {
+      "id": "ev_3",
+      "page": 14,
+      "printedPageLabel": "14",
+      "quote": "The River Meri moderates summer heat, but autumn storms push water into low-lying districts."
+    },
+    {
+      "id": "ev_4",
+      "page": 15,
+      "printedPageLabel": "15",
+      "quote": "Many informal settlements sit on the banks of the Lowmoor channel, which floods often."
+    },
+    {
+      "id": "ev_5",
+      "page": 50,
+      "printedPageLabel": "50",
+      "quote": "Parks and green corridors cool the air and soak up rainwater."
+    },
+    {
+      "id": "ev_6",
+      "page": 21,
+      "printedPageLabel": "21",
+      "quote": "Air-conditioning demand during heatwaves has caused power cuts across the city."
+    },
+    {
+      "id": "ev_7",
+      "page": 26,
+      "printedPageLabel": "26",
+      "quote": "Two public hospitals and 14 health centres serve the city."
+    },
+    {
+      "id": "ev_8",
+      "page": 40,
+      "printedPageLabel": "40",
+      "quote": "Older residents living alone are most at risk during heatwaves."
+    },
+    {
+      "id": "ev_9",
+      "page": 38,
+      "printedPageLabel": "38",
+      "quote": "Poorer households are less able to prepare for or recover from floods and heat."
+    },
+    {
+      "id": "ev_10",
+      "page": 42,
+      "printedPageLabel": "42",
+      "quote": "Homeless people are directly exposed to heat, cold and storms."
+    },
+    {
+      "id": "ev_11",
+      "page": 31,
+      "printedPageLabel": "31",
+      "quote": "Heatwaves have occurred every summer since 2013, mostly between December and February."
+    },
+    {
+      "id": "ev_12",
+      "page": 32,
+      "printedPageLabel": "32",
+      "quote": "The River Meri and the Lowmoor channel overflow after autumn storms."
+    },
+    {
+      "id": "ev_13",
+      "page": 33,
+      "printedPageLabel": "33",
+      "quote": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses."
+    },
+    {
+      "id": "ev_14",
+      "page": 22,
+      "printedPageLabel": "22",
+      "quote": "Power cuts stop water pumping and strain hospitals."
+    },
+    {
+      "id": "ev_15",
+      "page": 50,
+      "printedPageLabel": "50",
+      "quote": "Green areas lower temperatures and absorb heavy rain."
+    },
+    {
+      "id": "ev_16",
+      "page": 8,
+      "printedPageLabel": "8",
+      "quote": "The Climate Change Directorate leads climate work across departments."
+    },
+    {
+      "id": "ev_17",
+      "page": 54,
+      "printedPageLabel": "54",
+      "quote": "Storm drains were built for less rain than falls today."
+    },
+    {
+      "id": "ev_18",
+      "page": 40,
+      "printedPageLabel": "40",
+      "quote": "Hospital visits among people over 65 rise during heatwaves."
+    },
+    {
+      "id": "ev_19",
+      "page": 21,
+      "printedPageLabel": "21",
+      "quote": "Air-conditioning demand during heatwaves has caused power cuts across the city."
+    }
+  ],
+  "coverage": {
+    "requestedScope": "full_document",
+    "documentPages": 96,
+    "pagesRead": [
+      6,
+      8,
+      14,
+      15,
+      21,
+      22,
+      24,
+      26,
+      31,
+      32,
+      33,
+      38,
+      40,
+      42,
+      50,
+      54
+    ],
+    "missingFields": [
+      "A1.2a",
+      "C1.1a"
+    ],
+    "state": "assessed_in_scope"
+  },
+  "issues": [
+    {
+      "id": "i1",
+      "code": "quote_not_on_page",
+      "observationId": null,
+      "fieldId": "C1.2a",
+      "page": 24,
+      "quote": "Water pumping stations lose power within minutes of a grid failure."
+    }
+  ],
+  "qualityStatus": "needs_review",
+  "lineage": {
+    "ocrModel": "mistral-ocr-latest",
+    "extractionModel": "gpt-5.6-luna"
+  }
+}

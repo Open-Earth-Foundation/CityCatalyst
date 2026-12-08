@@ -1,0 +1,515 @@
+{
+  "hazards": [
+    {
+      "id": "extreme_heat",
+      "label": "Extreme Heat"
+    },
+    {
+      "id": "river_flood",
+      "label": "River Flood"
+    },
+    {
+      "id": "pluvial_flood",
+      "label": "Pluvial / Surface Flood"
+    },
+    {
+      "id": "severe_wind",
+      "label": "Severe Wind"
+    },
+    {
+      "id": "hydrological_drought",
+      "label": "Hydrological Drought"
+    },
+    {
+      "id": "extreme_cold",
+      "label": "Extreme Cold"
+    },
+    {
+      "id": "wildfire",
+      "label": "Wildfire"
+    }
+  ],
+  "keySectors": [
+    {
+      "id": "critical_infrastructure",
+      "label": "Critical Infrastructure & Services",
+      "subSectors": [
+        {
+          "id": "energy",
+          "label": "Energy Infrastructure & Systems"
+        },
+        {
+          "id": "transport",
+          "label": "Transport Infrastructure"
+        },
+        {
+          "id": "water_sanitation",
+          "label": "Water & Sanitation Infrastructure"
+        },
+        {
+          "id": "solid_waste",
+          "label": "Solid Waste Management"
+        },
+        {
+          "id": "communications",
+          "label": "Communications & Digital Infrastructure"
+        }
+      ]
+    },
+    {
+      "id": "public_social_services",
+      "label": "Essential Public & Social Services",
+      "subSectors": [
+        {
+          "id": "healthcare",
+          "label": "Critical & Social Infrastructure › Healthcare"
+        }
+      ]
+    },
+    {
+      "id": "built_environment",
+      "label": "Built Environment",
+      "subSectors": [
+        {
+          "id": "residential",
+          "label": "Buildings & Housing › Residential"
+        }
+      ]
+    },
+    {
+      "id": "natural_environment",
+      "label": "Natural Environment & Ecosystems",
+      "subSectors": [
+        {
+          "id": "ecosystems",
+          "label": "Ecosystems & Biodiversity"
+        },
+        {
+          "id": "water_resources",
+          "label": "Water Resources"
+        }
+      ]
+    },
+    {
+      "id": "economy_livelihoods",
+      "label": "Economy & Livelihoods",
+      "subSectors": [
+        {
+          "id": "tourism",
+          "label": "Tourism & Recreation"
+        },
+        {
+          "id": "agriculture_food",
+          "label": "Agriculture & Food"
+        }
+      ]
+    }
+  ],
+  "groupOptions": [
+    {
+      "id": "older_people",
+      "label": "Older people (65+)"
+    },
+    {
+      "id": "people_in_poverty",
+      "label": "People in poverty"
+    },
+    {
+      "id": "informal_workers",
+      "label": "Informal and low-income workers"
+    },
+    {
+      "id": "homeless_people",
+      "label": "Homeless people"
+    },
+    {
+      "id": "migrants",
+      "label": "Migrants"
+    },
+    {
+      "id": "children_youth",
+      "label": "Children and youth"
+    },
+    {
+      "id": "unemployed_people",
+      "label": "Unemployed people"
+    },
+    {
+      "id": "people_with_disabilities",
+      "label": "People with disabilities"
+    },
+    {
+      "id": "people_with_chronic_illness",
+      "label": "People with chronic illness"
+    }
+  ],
+  "ipccTerms": [
+    {
+      "id": "hazard",
+      "label": "Hazard"
+    },
+    {
+      "id": "exposure",
+      "label": "Exposure"
+    },
+    {
+      "id": "sensitivity",
+      "label": "Sensitivity"
+    },
+    {
+      "id": "adaptive_capacity",
+      "label": "Adaptive capacity"
+    },
+    {
+      "id": "extreme_heat",
+      "label": "Extreme Heat"
+    },
+    {
+      "id": "river_flood",
+      "label": "River Flood"
+    },
+    {
+      "id": "pluvial_flood",
+      "label": "Pluvial / Surface Flood"
+    },
+    {
+      "id": "risk",
+      "label": "Risk"
+    }
+  ],
+  "levels": [
+    {
+      "id": "dont_know",
+      "label": "Don’t know",
+      "description": "There isn’t enough evidence to choose. Say what’s missing in the reason; the review lists it as a gap."
+    },
+    {
+      "id": "very_low",
+      "label": "Very Low",
+      "description": "Rare or barely noticeable. No recorded damage or disruption in the last 10 years."
+    },
+    {
+      "id": "low",
+      "label": "Low",
+      "description": "Happens now and then with small, local effects that are quickly recovered from."
+    },
+    {
+      "id": "medium",
+      "label": "Medium",
+      "description": "Happens regularly or disrupts a key service locally for hours to a day."
+    },
+    {
+      "id": "high",
+      "label": "High",
+      "description": "Happens often or causes serious harm: people hospitalised or displaced, services down for days."
+    },
+    {
+      "id": "very_high",
+      "label": "Very high",
+      "description": "Happens very often or causes widespread, lasting harm, including loss of life."
+    }
+  ],
+  "timescales": [
+    {
+      "id": "dont_know",
+      "label": "Don’t know"
+    },
+    {
+      "id": "2030s",
+      "label": "2030s"
+    },
+    {
+      "id": "2040s",
+      "label": "2040s"
+    },
+    {
+      "id": "2050",
+      "label": "2050"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "low",
+      "label": "Low · SSP1-2.6",
+      "required": false
+    },
+    {
+      "id": "medium",
+      "label": "Medium · SSP2-4.5",
+      "required": true
+    },
+    {
+      "id": "high",
+      "label": "High · SSP5-8.5",
+      "required": false
+    }
+  ],
+  "areas": [
+    {
+      "id": "riverton_city",
+      "label": "Riverton (city)",
+      "scope": "city"
+    },
+    {
+      "id": "riverton_metro",
+      "label": "Riverton metro area",
+      "scope": "wider"
+    },
+    {
+      "id": "riverton_province",
+      "label": "Riverton province",
+      "scope": "wider"
+    },
+    {
+      "id": "meridia",
+      "label": "Meridia (country)",
+      "scope": "wider"
+    },
+    {
+      "id": "another_city",
+      "label": "Another city",
+      "scope": "wider"
+    }
+  ],
+  "languages": [
+    {
+      "id": "en",
+      "label": "English"
+    },
+    {
+      "id": "es",
+      "label": "Spanish"
+    },
+    {
+      "id": "pt",
+      "label": "Portuguese"
+    },
+    {
+      "id": "fr",
+      "label": "French"
+    }
+  ],
+  "licences": [
+    {
+      "id": "public",
+      "label": "Public · can be shared",
+      "shareable": true
+    },
+    {
+      "id": "open_cc_by",
+      "label": "Open (CC BY) · can be shared",
+      "shareable": true
+    },
+    {
+      "id": "internal",
+      "label": "Internal · can’t be shared",
+      "shareable": false
+    }
+  ],
+  "featureTypes": [
+    {
+      "id": "river",
+      "label": "River"
+    },
+    {
+      "id": "stream",
+      "label": "Stream"
+    },
+    {
+      "id": "wetland",
+      "label": "Wetland"
+    },
+    {
+      "id": "park",
+      "label": "Park"
+    },
+    {
+      "id": "coast",
+      "label": "Coast"
+    },
+    {
+      "id": "hill",
+      "label": "Hill"
+    },
+    {
+      "id": "forest",
+      "label": "Forest"
+    },
+    {
+      "id": "other",
+      "label": "Other"
+    }
+  ],
+  "featureEffects": [
+    {
+      "id": "makes_worse",
+      "label": "Makes worse"
+    },
+    {
+      "id": "reduces",
+      "label": "Reduces"
+    },
+    {
+      "id": "both",
+      "label": "Both"
+    }
+  ],
+  "factorCategories": [
+    {
+      "id": "physical_environmental",
+      "label": "Physical & environmental"
+    },
+    {
+      "id": "socio_economic",
+      "label": "Social & economic"
+    },
+    {
+      "id": "governmental",
+      "label": "Government"
+    },
+    {
+      "id": "service",
+      "label": "Services"
+    }
+  ],
+  "essentialSources": [
+    {
+      "n": 1,
+      "name": "Official city boundary (administrative or GIS file)",
+      "usualNames": [
+        "Municipal boundary shapefile",
+        "administrative limits",
+        "official city map"
+      ],
+      "helper": "Not needed: provided for you"
+    },
+    {
+      "n": 2,
+      "name": "Population census or official statistics (total, age, gender)",
+      "usualNames": [
+        "Population and housing census",
+        "census tract data"
+      ],
+      "helper": "Not needed: provided for you"
+    },
+    {
+      "n": 3,
+      "name": "Life expectancy data",
+      "usualNames": [
+        "Vital statistics",
+        "life tables",
+        "health situation report"
+      ],
+      "helper": "Ava Patel (Health dpt.)"
+    },
+    {
+      "n": 4,
+      "name": "National climate framework: national adaptation plan, climate law, national risk method",
+      "usualNames": [
+        "NDC",
+        "National Adaptation Plan (NAP)",
+        "National Communication to the UNFCCC",
+        "climate change law"
+      ],
+      "helper": "Noah Kim (Legal dpt.)"
+    },
+    {
+      "n": 5,
+      "name": "Existing city plans: previous CRVA, Climate Action Plan, disaster risk or emergency plan",
+      "usualNames": [
+        "Climate action plan",
+        "master plan",
+        "land-use plan",
+        "development plan",
+        "risk management plan"
+      ],
+      "helper": "Ana Pérez (Climate Change Directorate)"
+    },
+    {
+      "n": 6,
+      "name": "Records of past climate events (last 10 years): floods, heatwaves, storms, droughts, with dates and effects",
+      "usualNames": [
+        "Emergency or incident reports",
+        "disaster loss database",
+        "emergency declarations"
+      ],
+      "helper": "Evan Park (Civil Defence)"
+    },
+    {
+      "n": 7,
+      "name": "Weather observations (temperature, rainfall, extremes)",
+      "usualNames": [
+        "Weather station records",
+        "climatological bulletin",
+        "climate normals"
+      ],
+      "helper": "Ella Reed (Environment dpt.)"
+    },
+    {
+      "n": 8,
+      "name": "Climate projections to 2050, at least a medium scenario",
+      "usualNames": [
+        "Climate projections",
+        "climate change scenarios",
+        "downscaled projections",
+        "IPCC AR6 Interactive Atlas"
+      ],
+      "helper": "Ella Reed (Environment dpt.)"
+    },
+    {
+      "n": 9,
+      "name": "Information on key sectors and their assets: infrastructure inventories, utility and service operator reports",
+      "usualNames": [
+        "Critical infrastructure inventory",
+        "asset register",
+        "public facilities map",
+        "utility network maps"
+      ],
+      "helper": "Leo Ortiz (Public Works dpt.)"
+    },
+    {
+      "n": 10,
+      "name": "Social vulnerability data: poverty or social programme data, informal settlement registry, health data such as chronic disease",
+      "usualNames": [
+        "Social vulnerability index",
+        "poverty map",
+        "household survey",
+        "informal settlements register"
+      ],
+      "helper": "Amir Shah (Social Development dpt.)"
+    },
+    {
+      "n": 11,
+      "name": "Evidence of past impacts: damage and loss reports, hospital admissions during heatwaves or floods, service outage logs, post-event assessments",
+      "usualNames": [
+        "Damage and loss assessment",
+        "post-event report",
+        "health surveillance bulletin",
+        "insurance claims"
+      ],
+      "helper": "Isla Brown (Health dpt.)"
+    },
+    {
+      "n": 12,
+      "name": "Institutional and adaptive capacity information: budgets, policies, early warning systems, programmes, the decree or memo setting up the CRVA team",
+      "usualNames": [
+        "Org chart",
+        "municipal budget",
+        "contingency plan",
+        "emergency response plan",
+        "early warning system"
+      ],
+      "helper": "Omar Ali (Finance dpt.)"
+    },
+    {
+      "n": 13,
+      "name": "Expert and stakeholder input: workshop notes, interviews with officials, researchers and community groups",
+      "usualNames": [
+        "Workshop minutes",
+        "consultation report",
+        "participatory mapping"
+      ],
+      "helper": "Nina Silva (Climate Change Directorate)"
+    }
+  ]
+}

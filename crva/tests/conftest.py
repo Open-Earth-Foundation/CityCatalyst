@@ -24,3 +24,18 @@ def client():
         headers={"Authorization": "Bearer test", "X-City-Id": "city-1"},
     ) as c:
         yield c
+
+
+@pytest.fixture
+def crva_id(client):
+    """Id of a fresh Riverton CRVA owned by city-1."""
+    created = client.post(
+        "/crva",
+        json={
+            "cityId": "city-1",
+            "title": "Riverton CRVA",
+            "mode": "clima",
+            "aiConsent": True,
+        },
+    )
+    return created.json()["id"]

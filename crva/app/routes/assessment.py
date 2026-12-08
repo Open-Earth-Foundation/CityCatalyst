@@ -81,5 +81,5 @@ async def delete_crva(
 ) -> Response:
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
-    del store.crvas[crva_id]
+    store.delete_crva(crva_id)
     return Response(status_code=204)

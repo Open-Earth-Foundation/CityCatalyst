@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.contract.steps import (
     STEPS,
+    AdaptiveFactor,
     Answer,
     KeyRisk,
     LevelSet,
@@ -34,6 +35,13 @@ def check_key_step(key: str, step: str) -> None:
         raise HTTPException(
             status_code=422, detail=f"Key {key!r} does not belong to step {step!r}"
         )
+
+
+def check_unique_ids(items: list) -> None:
+    """Raise 422 when two list items share an id."""
+    ids = [i.id for i in items]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(status_code=422, detail="List item ids must be unique")
 
 
 @router.get("/crva/{crva_id}/suggestions", response_model=Suggestions)
@@ -132,6 +140,11 @@ async def put_key_risks(
 ) -> list[KeyRisk]:
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
+    check_unique_ids(body)
+    hazards = {h["id"] for h in load_fixture("taxonomy")["hazards"]}
+    unknown = sorted({h for r in body for h in r.hazard_ids} - hazards)
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown hazard ids: {unknown}")
     risks = store.risks.setdefault(crva_id, {})
     risks["key"] = body
     priority = risks.get("priority")
@@ -171,4 +184,34 @@ async def put_priority_risks(
             status_code=422, detail=f"Not key risks of this CRVA: {unknown}"
         )
     risks["priority"] = body
+    return body
+
+
+@router.get("/crva/{crva_id}/adaptive-factors", response_model=list[AdaptiveFactor])
+async def get_adaptive_factors(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> list[AdaptiveFactor]:
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    return store.risks.get(crva_id, {}).get("factors", [])
+
+
+@router.put("/crva/{crva_id}/adaptive-factors", response_model=list[AdaptiveFactor])
+async def put_adaptive_factors(
+    crva_id: str,
+    body: list[AdaptiveFactor],
+    city: str = Depends(city_id),
+    sc: Scenario = Depends(scenario),
+) -> list[AdaptiveFactor]:
+    """Replace the D1 list. Levels and answers of a dropped factor stay saved."""
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    check_unique_ids(body)
+    categories = {c["id"] for c in load_fixture("taxonomy")["factorCategories"]}
+    unknown = sorted({f.category_id for f in body} - categories)
+    if unknown:
+        raise HTTPException(
+            status_code=422, detail=f"Unknown factor category ids: {unknown}"
+        )
+    store.risks.setdefault(crva_id, {})["factors"] = body
     return body

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from app.contract.base import ApiModel
 from app.contract.steps import Step
@@ -38,7 +38,13 @@ class CrvaCreate(ApiModel):
 
 
 class CrvaPatch(ApiModel):
-    """Body of PATCH /crva/{id}: only the fields sent change."""
+    """Body of PATCH /crva/{id}: only the fields sent change.
+
+    Any other field is a 422. `status` moves only through POST /crva/{id}/generate
+    and POST /crva/{id}/submit.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     title: str | None = Field(default=None, min_length=1)
     resume_step: Step | None = None

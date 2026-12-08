@@ -20,7 +20,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(ops.router)
-    # reference first: /crva/taxonomy must match before /crva/{crva_id}.
+    # reference first: /crva/taxonomy and /crva/fields must match before /crva/{crva_id}.
     app.include_router(reference.router)
     app.include_router(assessment.router)
     app.include_router(documents.router)

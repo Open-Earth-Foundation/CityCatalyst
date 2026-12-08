@@ -62,7 +62,7 @@
       "subSectors": [
         {
           "id": "healthcare",
-          "label": "Critical & Social Infrastructure › Healthcare"
+          "label": "Healthcare"
         }
       ]
     },
@@ -72,7 +72,7 @@
       "subSectors": [
         {
           "id": "residential",
-          "label": "Buildings & Housing › Residential"
+          "label": "Residential"
         }
       ]
     },

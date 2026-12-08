@@ -83,3 +83,36 @@ async def delete_crva(
     get_owned_crva(crva_id, city)
     store.delete_crva(crva_id)
     return Response(status_code=204)
+
+
+@router.post("/crva/{crva_id}/generate", response_model=Crva)
+async def generate_crva(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> dict:
+    """Build the results: `draft` or `generated` becomes `generated`.
+
+    The real service may refuse with 409 when required steps are missing; the
+    mock does not check completeness.
+    """
+    await simulate_latency(sc)
+    crva = get_owned_crva(crva_id, city)
+    if crva["status"] == "submitted":
+        raise HTTPException(status_code=409, detail="CRVA is already submitted")
+    crva["status"] = "generated"
+    return crva
+
+
+@router.post("/crva/{crva_id}/submit", response_model=Crva)
+async def submit_crva(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> dict:
+    """Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`."""
+    await simulate_latency(sc)
+    crva = get_owned_crva(crva_id, city)
+    if crva["status"] != "generated":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only a generated CRVA can be submitted (status is {crva['status']!r})",
+        )
+    crva["status"] = "submitted"
+    return crva

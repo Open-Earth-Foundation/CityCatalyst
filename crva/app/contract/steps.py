@@ -74,12 +74,43 @@ class LevelSet(ApiModel):
 
 
 class KeyRisk(ApiModel):
-    """A hazard met with a sector or group, with the expert's note."""
+    """One or more hazards met with a sector or group, with the expert's note.
 
-    id: str
-    hazard_id: str
+    The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
+    comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
+    """
+
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    hazard_ids: list[str] = Field(min_length=1)
     sector_or_group_id: str
     expert_note: str | None = None
+
+
+class AdaptiveFactor(ApiModel):
+    """Something that helps the city adapt or makes it harder (D1).
+
+    The client chooses `id` (a slug unique in the CRVA; a factor Clima proposes
+    comes with one). Its level is `d1.{id}.strength`, its text `d1.{id}.description`.
+    """
+
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    effect: Literal["helps", "holds"]
+    category_id: str = Field(description="A taxonomy factorCategories id.")
+
+
+class StepField(ApiModel):
+    """One answer or level the city gives in a step, as a key pattern.
+
+    `{hazard}`, `{group}`, `{subSector}`, `{scenario}`, `{area}`, `{keyRisk}` and
+    `{factor}` stand for a taxonomy id or a saved list item id.
+    """
+
+    step: Step
+    key: str
+    kind: Literal["field", "list", "level"]
+    label: str
 
 
 class SavedPriorityRisks(ApiModel):

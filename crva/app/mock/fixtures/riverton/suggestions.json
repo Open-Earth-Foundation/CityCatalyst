@@ -3443,11 +3443,13 @@
   ],
   "d1": [
     {
-      "key": "d1.riverton_city.helps",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "parks_and_green_corridors",
         "name": "Parks and green corridors",
-        "category": "physical_environmental",
+        "effect": "helps",
+        "categoryId": "physical_environmental",
         "description": "Green areas lower temperatures and absorb heavy rain in some neighbourhoods."
       },
       "citation": {
@@ -3463,11 +3465,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.helps",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "a_dedicated_climate_team",
         "name": "A dedicated climate team",
-        "category": "governmental",
+        "effect": "helps",
+        "categoryId": "governmental",
         "description": "The Climate Change Directorate leads climate work across departments."
       },
       "citation": {
@@ -3483,11 +3487,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.helps",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "heat_shelters",
         "name": "Heat shelters",
-        "category": "service",
+        "effect": "helps",
+        "categoryId": "service",
         "description": "Air-conditioned public buildings open as shelters during heatwaves."
       },
       "citation": {
@@ -3503,11 +3509,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.holds",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "informal_settlements_in_flood_prone_areas",
         "name": "Informal settlements in flood-prone areas",
-        "category": "physical_environmental",
+        "effect": "holds",
+        "categoryId": "physical_environmental",
         "description": "About 7% of residents live in informal settlements, many in low-lying areas."
       },
       "citation": {
@@ -3523,11 +3531,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.holds",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "many_informal_jobs",
         "name": "Many informal jobs",
-        "category": "socio_economic",
+        "effect": "holds",
+        "categoryId": "socio_economic",
         "description": "A third of workers are informal, with no sick pay or protection when hazards hit."
       },
       "citation": {
@@ -3543,11 +3553,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.holds",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "no_dedicated_adaptation_budget",
         "name": "No dedicated adaptation budget",
-        "category": "governmental",
+        "effect": "holds",
+        "categoryId": "governmental",
         "description": "There is no budget line for adaptation, so projects compete with other spending."
       },
       "citation": {
@@ -3563,11 +3575,13 @@
       "noEvidence": false
     },
     {
-      "key": "d1.riverton_city.holds",
+      "key": "d1.riverton_city.factors",
       "kind": "listItem",
       "value": {
+        "id": "old_drainage_network",
         "name": "Old drainage network",
-        "category": "physical_environmental",
+        "effect": "holds",
+        "categoryId": "physical_environmental",
         "description": "Storm drains were built for less rain than falls today and overflow during heavy rain."
       },
       "citation": {
@@ -3588,11 +3602,12 @@
       "key": "e1.riverton_city.key_risks",
       "kind": "listItem",
       "value": {
+        "id": "heat_illness_older_people",
         "name": "Heat illness among older people",
-        "hazards": [
+        "hazardIds": [
           "extreme_heat"
         ],
-        "affected": "older_people",
+        "sectorOrGroupId": "older_people",
         "basedOn": [
           "C1.1 Extreme Heat × Older people: High",
           "C2.1: High"
@@ -3614,12 +3629,13 @@
       "key": "e1.riverton_city.key_risks",
       "kind": "listItem",
       "value": {
+        "id": "flooding_informal_settlements",
         "name": "Flooding of homes in informal settlements",
-        "hazards": [
+        "hazardIds": [
           "river_flood",
           "pluvial_flood"
         ],
-        "affected": "people_in_poverty",
+        "sectorOrGroupId": "people_in_poverty",
         "basedOn": [
           "C1.1 River Flood × Poverty: High"
         ]
@@ -3640,11 +3656,12 @@
       "key": "e1.riverton_city.key_risks",
       "kind": "listItem",
       "value": {
+        "id": "power_cuts_heatwaves",
         "name": "Power cuts during heatwaves",
-        "hazards": [
+        "hazardIds": [
           "extreme_heat"
         ],
-        "affected": "energy",
+        "sectorOrGroupId": "energy",
         "basedOn": [
           "C1.2 Extreme Heat × Energy Infrastructure & Systems: Medium",
           "C2.2: High"
@@ -3663,7 +3680,61 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.older_people.description",
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "lost_income_informal_workers",
+        "name": "Lost income for informal workers in heatwaves",
+        "hazardIds": [
+          "extreme_heat"
+        ],
+        "sectorOrGroupId": "informal_workers",
+        "basedOn": [
+          "C1.1 Extreme Heat × Informal workers: Medium",
+          "C2.1: High"
+        ]
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1, C2.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "heat_informal_settlements",
+        "name": "Heat in informal settlements",
+        "hazardIds": [
+          "extreme_heat"
+        ],
+        "sectorOrGroupId": "people_in_poverty",
+        "basedOn": [
+          "C1.1 Extreme Heat × Poverty: High",
+          "C2.1: High"
+        ]
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1, C2.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.heat_illness_older_people.description",
       "kind": "field",
       "value": "Hospital visits among people over 65 rise during heatwaves, and heatwaves are expected to double by 2050.",
       "citation": {
@@ -3679,7 +3750,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.older_people.why_today",
+      "key": "e1.heat_illness_older_people.why_today",
       "kind": "field",
       "value": "High: heatwaves already send many older people to hospital each summer, and isolated heat-related deaths were recorded in 2022 and 2023 (Heat and health report 2023, p. 12). Any death puts it at High or above; the heat early warning system keeps it from Very high.",
       "citation": {
@@ -3695,7 +3766,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.older_people.why_2050",
+      "key": "e1.heat_illness_older_people.why_2050",
       "kind": "field",
       "value": "Stays High: heatwave days are expected to roughly double by 2050 (climate projections) and the population is ageing, but heat shelters and the early warning system are expanding. Revisit if heatwaves start causing multiple deaths.",
       "citation": {
@@ -3711,7 +3782,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.river_flood.people_in_poverty.description",
+      "key": "e1.flooding_informal_settlements.description",
       "kind": "field",
       "value": "Many settlements sit in low-lying areas along the Lowmoor channel that flood often, and flooding is expected to increase.",
       "citation": {
@@ -3727,7 +3798,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.river_flood.people_in_poverty.why_today",
+      "key": "e1.flooding_informal_settlements.why_today",
       "kind": "field",
       "value": "High: riverbank settlements along the Lowmoor channel flood 1–2 times a year and families are displaced for days (Emergency event records 2016–2025). Households lose belongings and income, and recovery takes weeks.",
       "citation": {
@@ -3743,7 +3814,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.river_flood.people_in_poverty.why_2050",
+      "key": "e1.flooding_informal_settlements.why_2050",
       "kind": "field",
       "value": "Stays High: river floods are expected more often from the 2040s and heavy rain gets stronger, but each flood still matches the High description. It could reach Very high if more homes are built in flood-prone areas without better drainage.",
       "citation": {
@@ -3759,7 +3830,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.energy.description",
+      "key": "e1.power_cuts_heatwaves.description",
       "kind": "field",
       "value": "Peak demand during heatwaves causes grid failures, which also stop water pumping and strain hospitals.",
       "citation": {
@@ -3775,7 +3846,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.energy.why_today",
+      "key": "e1.power_cuts_heatwaves.why_today",
       "kind": "field",
       "value": "Medium: heatwave demand peaks have cut power in parts of the city for hours, up to a day (Emergency event records 2016–2025). A key service is disrupted locally; hospitals’ backup power limits the knock-on effects.",
       "citation": {
@@ -3791,7 +3862,7 @@
       "noEvidence": false
     },
     {
-      "key": "e1.extreme_heat.energy.why_2050",
+      "key": "e1.power_cuts_heatwaves.why_2050",
       "kind": "field",
       "value": "High: peak demand keeps rising in hotter summers (climate projections; CAP 2020, p. 23). Without grid upgrades, cuts could last days or reach citywide, and they also stop water pumping (CAP 2020, p. 22).",
       "citation": {
@@ -3809,7 +3880,7 @@
   ],
   "e2": [
     {
-      "key": "e2.extreme_heat.older_people.why_it_matters",
+      "key": "e2.heat_illness_older_people.why_it_matters",
       "kind": "field",
       "value": "Older people already show more hospital visits during heatwaves, and heatwaves are increasing.",
       "citation": {
@@ -3825,7 +3896,7 @@
       "noEvidence": false
     },
     {
-      "key": "e2.river_flood.people_in_poverty.why_it_matters",
+      "key": "e2.flooding_informal_settlements.why_it_matters",
       "kind": "field",
       "value": "Many settlements sit in low-lying areas that flood often.",
       "citation": {
@@ -3841,7 +3912,7 @@
       "noEvidence": false
     },
     {
-      "key": "e2.extreme_heat.informal_workers.why_it_matters",
+      "key": "e2.lost_income_informal_workers.why_it_matters",
       "kind": "field",
       "value": "Outdoor informal workers lose working days with no sick pay.",
       "citation": {
@@ -3857,7 +3928,7 @@
       "noEvidence": false
     },
     {
-      "key": "e2.extreme_heat.people_in_poverty.why_it_matters",
+      "key": "e2.heat_informal_settlements.why_it_matters",
       "kind": "field",
       "value": "Dense housing with little shade traps heat.",
       "citation": {
@@ -3873,7 +3944,7 @@
       "noEvidence": false
     },
     {
-      "key": "e2.extreme_heat.energy.why_it_matters",
+      "key": "e2.power_cuts_heatwaves.why_it_matters",
       "kind": "field",
       "value": "Grid failures in heatwaves also stop water pumping and strain hospitals.",
       "citation": {

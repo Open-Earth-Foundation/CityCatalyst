@@ -87,6 +87,29 @@ def test_patch_rejects_unknown_step(client, crva_id):
     )
 
 
+def test_patch_cannot_set_status(client, crva_id):
+    r = client.patch(f"/crva/{crva_id}", json={"status": "submitted"})
+    assert r.status_code == 422
+    assert client.get(f"/crva/{crva_id}").json()["status"] == "draft"
+
+
+def test_generate_then_submit(client, crva_id):
+    assert client.post(f"/crva/{crva_id}/submit").status_code == 409
+    assert client.post(f"/crva/{crva_id}/generate").json()["status"] == "generated"
+    assert client.post(f"/crva/{crva_id}/generate").json()["status"] == "generated"
+    assert client.post(f"/crva/{crva_id}/submit").json()["status"] == "submitted"
+    assert client.get(f"/crva/{crva_id}").json()["status"] == "submitted"
+    assert client.post(f"/crva/{crva_id}/generate").status_code == 409
+    assert client.post(f"/crva/{crva_id}/submit").status_code == 409
+
+
+def test_generate_and_submit_belong_to_the_city(raw_client, crva_id):
+    other = {"Authorization": "Bearer t", "X-City-Id": "city-2"}
+    for action in ("generate", "submit"):
+        r = raw_client.post(f"/crva/{crva_id}/{action}", headers=other)
+        assert r.status_code == 404, action
+
+
 def test_create_rejects_unknown_mode(client):
     assert client.post("/crva", json={**NEW_CRVA, "mode": "auto"}).status_code == 422
 
@@ -149,8 +172,14 @@ def _taxonomy_ids():
     return ids
 
 
+def _proposed_list_ids():
+    """Ids of the key risks and factors Clima proposes: E1, E2 and D1 keys use them."""
+    s = load_fixture("suggestions")
+    return {i["value"]["id"] for i in s["e1"] + s["d1"] if i["kind"] == "listItem"}
+
+
 def test_suggestion_keys_use_taxonomy_entity_ids():
-    ids = _taxonomy_ids()
+    ids = _taxonomy_ids() | _proposed_list_ids()
     for step, items in load_fixture("suggestions").items():
         assert items, step
         for item in items:

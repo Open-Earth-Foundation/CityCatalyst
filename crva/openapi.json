@@ -20,6 +20,42 @@
         "title": "AdapterRef",
         "type": "object"
       },
+      "AdaptiveFactor": {
+        "description": "Something that helps the city adapt or makes it harder (D1).\n\nThe client chooses `id` (a slug unique in the CRVA; a factor Clima proposes\ncomes with one). Its level is `d1.{id}.strength`, its text `d1.{id}.description`.",
+        "properties": {
+          "categoryId": {
+            "description": "A taxonomy factorCategories id.",
+            "title": "Categoryid",
+            "type": "string"
+          },
+          "effect": {
+            "enum": [
+              "helps",
+              "holds"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effect",
+          "categoryId"
+        ],
+        "title": "AdaptiveFactor",
+        "type": "object"
+      },
       "Answer": {
         "description": "The city's answer to one key: kept as drafted by Clima or edited by the user.",
         "properties": {
@@ -468,7 +504,8 @@
         "type": "object"
       },
       "CrvaPatch": {
-        "description": "Body of PATCH /crva/{id}: only the fields sent change.",
+        "additionalProperties": false,
+        "description": "Body of PATCH /crva/{id}: only the fields sent change.\n\nAny other field is a 422. `status` moves only through POST /crva/{id}/generate\nand POST /crva/{id}/submit.",
         "properties": {
           "resumeStep": {
             "anyOf": [
@@ -997,7 +1034,7 @@
         "type": "object"
       },
       "KeyRisk": {
-        "description": "A hazard met with a sector or group, with the expert's note.",
+        "description": "One or more hazards met with a sector or group, with the expert's note.\n\nThe client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes\ncomes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.",
         "properties": {
           "expertNote": {
             "anyOf": [
@@ -1010,12 +1047,22 @@
             ],
             "title": "Expertnote"
           },
-          "hazardId": {
-            "title": "Hazardid",
-            "type": "string"
+          "hazardIds": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Hazardids",
+            "type": "array"
           },
           "id": {
+            "minLength": 1,
             "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
             "type": "string"
           },
           "sectorOrGroupId": {
@@ -1025,7 +1072,8 @@
         },
         "required": [
           "id",
-          "hazardId",
+          "name",
+          "hazardIds",
           "sectorOrGroupId"
         ],
         "title": "KeyRisk",
@@ -1433,6 +1481,61 @@
           "message"
         ],
         "title": "SourceRequest",
+        "type": "object"
+      },
+      "StepField": {
+        "description": "One answer or level the city gives in a step, as a key pattern.\n\n`{hazard}`, `{group}`, `{subSector}`, `{scenario}`, `{area}`, `{keyRisk}` and\n`{factor}` stand for a taxonomy id or a saved list item id.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "field",
+              "list",
+              "level"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "a1",
+              "a21",
+              "a22",
+              "a23",
+              "a24",
+              "a25",
+              "b11",
+              "b12",
+              "b21",
+              "b22",
+              "c11",
+              "c12",
+              "c13",
+              "c21",
+              "c22",
+              "c23",
+              "d1",
+              "e1",
+              "e2"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "key",
+          "kind",
+          "label"
+        ],
+        "title": "StepField",
         "type": "object"
       },
       "SuggestionItem": {
@@ -2065,6 +2168,122 @@
         ]
       }
     },
+    "/crva/fields": {
+      "get": {
+        "description": "The answer and level keys of each step, so no client keys a field by its label.",
+        "operationId": "get_fields_crva_fields_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "a1",
+                    "a21",
+                    "a22",
+                    "a23",
+                    "a24",
+                    "a25",
+                    "b11",
+                    "b12",
+                    "b21",
+                    "b22",
+                    "c11",
+                    "c12",
+                    "c13",
+                    "c21",
+                    "c22",
+                    "c23",
+                    "d1",
+                    "e1",
+                    "e2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Step"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StepField"
+                  },
+                  "title": "Response Get Fields Crva Fields Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fields",
+        "tags": [
+          "reference"
+        ]
+      }
+    },
     "/crva/taxonomy": {
       "get": {
         "operationId": "get_taxonomy_crva_taxonomy_get",
@@ -2384,6 +2603,193 @@
         "summary": "Update Crva",
         "tags": [
           "assessment"
+        ]
+      }
+    },
+    "/crva/{crva_id}/adaptive-factors": {
+      "get": {
+        "operationId": "get_adaptive_factors_crva__crva_id__adaptive_factors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdaptiveFactor"
+                  },
+                  "title": "Response Get Adaptive Factors Crva  Crva Id  Adaptive Factors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Adaptive Factors",
+        "tags": [
+          "steps"
+        ]
+      },
+      "put": {
+        "description": "Replace the D1 list. Levels and answers of a dropped factor stay saved.",
+        "operationId": "put_adaptive_factors_crva__crva_id__adaptive_factors_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/AdaptiveFactor"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdaptiveFactor"
+                  },
+                  "title": "Response Put Adaptive Factors Crva  Crva Id  Adaptive Factors Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Adaptive Factors",
+        "tags": [
+          "steps"
         ]
       }
     },
@@ -2815,6 +3221,90 @@
         "summary": "Upload Document",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/crva/{crva_id}/generate": {
+      "post": {
+        "description": "Build the results: `draft` or `generated` becomes `generated`.\n\nThe real service may refuse with 409 when required steps are missing; the\nmock does not check completeness.",
+        "operationId": "generate_crva_crva__crva_id__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crva"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Crva",
+        "tags": [
+          "assessment"
         ]
       }
     },
@@ -3660,6 +4150,90 @@
         "summary": "Create Source Request",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/crva/{crva_id}/submit": {
+      "post": {
+        "description": "Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`.",
+        "operationId": "submit_crva_crva__crva_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Crva"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Crva",
+        "tags": [
+          "assessment"
         ]
       }
     },

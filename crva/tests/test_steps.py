@@ -137,7 +137,8 @@ def test_level_value_and_key_are_validated(client, crva_id):
 def risk(i):
     return {
         "id": f"r{i}",
-        "hazardId": "extreme_heat",
+        "name": f"Risk {i}",
+        "hazardIds": ["extreme_heat"],
         "sectorOrGroupId": "older_people",
         "expertNote": None,
     }
@@ -246,3 +247,96 @@ def test_ownership_auth_and_cascade(client, raw_client, crva_id):
     for name in ("answers", "levels", "risks", "terms"):
         assert crva_id not in getattr(store, name)
         assert not any(crva_id in str(k) for k in getattr(store, name))
+
+
+def test_a_key_risk_can_have_several_hazards(client, crva_id):
+    url = f"/crva/{crva_id}/key-risks"
+    flood = {**risk(1), "hazardIds": ["river_flood", "pluvial_flood"]}
+    assert client.put(url, json=[flood]).json() == [flood]
+
+
+@pytest.mark.parametrize(
+    "risks",
+    [
+        [{**risk(1), "hazardIds": []}],
+        [{**risk(1), "hazardIds": ["meteor"]}],
+        [risk(1), risk(1)],
+    ],
+    ids=["no-hazard", "unknown-hazard", "duplicate-id"],
+)
+def test_bad_key_risks_are_422(client, crva_id, risks):
+    assert client.put(f"/crva/{crva_id}/key-risks", json=risks).status_code == 422
+
+
+def factor(i, effect="helps"):
+    return {
+        "id": f"f{i}",
+        "name": f"Factor {i}",
+        "effect": effect,
+        "categoryId": "governmental",
+    }
+
+
+def test_adaptive_factors_replace_and_read_back(client, crva_id):
+    url = f"/crva/{crva_id}/adaptive-factors"
+    assert client.get(url).json() == []
+    factors = [factor(1), factor(2, "holds")]
+    assert client.put(url, json=factors).json() == factors
+    assert client.get(url).json() == factors
+    assert client.put(url, json=[factor(3)]).json() == [factor(3)]
+    strength = {"value": "high", "naReason": None, "reason": None, "confidence": None}
+    assert client.put(level_url(crva_id, "d1.f3.strength"), json=strength).json() == (
+        strength
+    )
+
+
+@pytest.mark.parametrize(
+    "factors",
+    [
+        [{**factor(1), "categoryId": "weather"}],
+        [{**factor(1), "effect": "neutral"}],
+        [factor(1), factor(1, "holds")],
+    ],
+    ids=["unknown-category", "unknown-effect", "duplicate-id"],
+)
+def test_bad_adaptive_factors_are_422(client, crva_id, factors):
+    r = client.put(f"/crva/{crva_id}/adaptive-factors", json=factors)
+    assert r.status_code == 422
+
+
+def test_adaptive_factors_belong_to_the_crva(client, raw_client, crva_id):
+    other = {"Authorization": "Bearer t", "X-City-Id": "city-2"}
+    url = f"/crva/{crva_id}/adaptive-factors"
+    assert raw_client.get(url, headers=other).status_code == 404
+    assert raw_client.put(url, json=[], headers=other).status_code == 404
+    client.put(url, json=[factor(1)])
+    client.delete(f"/crva/{crva_id}")
+    from app.mock.store import store
+
+    assert crva_id not in store.risks
+
+
+def test_fields_list_every_step(client):
+    fields = client.get("/crva/fields").json()
+    assert {f["step"] for f in fields} == set(STEPS)
+    assert all(f["kind"] in {"field", "list", "level"} and f["label"] for f in fields)
+    keys = {f["key"]: f["kind"] for f in fields}
+    assert keys["d1.{factor}.strength"] == "level"
+    assert keys["e1.{keyRisk}.today"] == "level"
+    assert keys["b22.{hazard}.timescale"] == "field"
+    assert not any(k.endswith("_reason") for k in keys)
+    b12 = client.get("/crva/fields", params={"step": "b12"}).json()
+    assert b12 and {f["step"] for f in b12} == {"b12"}
+
+
+def test_proposed_list_items_save_as_they_are(client, crva_id):
+    s = client.get(f"/crva/{crva_id}/suggestions", params={"step": "e1"}).json()
+    risks = [i["value"] for i in s["items"] if i["kind"] == "listItem"]
+    body = [
+        {k: r[k] for k in ("id", "name", "hazardIds", "sectorOrGroupId")} for r in risks
+    ]
+    assert client.put(f"/crva/{crva_id}/key-risks", json=body).status_code == 200
+    s = client.get(f"/crva/{crva_id}/suggestions", params={"step": "d1"}).json()
+    factors = [i["value"] for i in s["items"] if i["kind"] == "listItem"]
+    body = [{k: f[k] for k in ("id", "name", "effect", "categoryId")} for f in factors]
+    assert client.put(f"/crva/{crva_id}/adaptive-factors", json=body).status_code == 200

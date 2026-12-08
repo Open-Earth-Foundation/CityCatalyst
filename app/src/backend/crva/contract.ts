@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/crva/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fields
+         * @description The answer and level keys of each step, so no client keys a field by its label.
+         */
+        get: operations["get_fields_crva_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crva/taxonomy": {
         parameters: {
             query?: never;
@@ -58,6 +78,27 @@ export interface paths {
         patch: operations["update_crva_crva__crva_id__patch"];
         trace?: never;
     };
+    "/crva/{crva_id}/adaptive-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Adaptive Factors */
+        get: operations["get_adaptive_factors_crva__crva_id__adaptive_factors_get"];
+        /**
+         * Put Adaptive Factors
+         * @description Replace the D1 list. Levels and answers of a dropped factor stay saved.
+         */
+        put: operations["put_adaptive_factors_crva__crva_id__adaptive_factors_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crva/{crva_id}/answers": {
         parameters: {
             query?: never;
@@ -88,6 +129,29 @@ export interface paths {
         put?: never;
         /** Upload Document */
         post: operations["upload_document_crva__crva_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crva/{crva_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Crva
+         * @description Build the results: `draft` or `generated` becomes `generated`.
+         *
+         *     The real service may refuse with 409 when required steps are missing; the
+         *     mock does not check completeness.
+         */
+        post: operations["generate_crva_crva__crva_id__generate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -209,6 +273,26 @@ export interface paths {
         put?: never;
         /** Create Source Request */
         post: operations["create_source_request_crva__crva_id__source_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crva/{crva_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Crva
+         * @description Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`.
+         */
+        post: operations["submit_crva_crva__crva_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -350,6 +434,29 @@ export interface components {
             id: string;
             /** Version */
             version: string;
+        };
+        /**
+         * AdaptiveFactor
+         * @description Something that helps the city adapt or makes it harder (D1).
+         *
+         *     The client chooses `id` (a slug unique in the CRVA; a factor Clima proposes
+         *     comes with one). Its level is `d1.{id}.strength`, its text `d1.{id}.description`.
+         */
+        AdaptiveFactor: {
+            /**
+             * Categoryid
+             * @description A taxonomy factorCategories id.
+             */
+            categoryId: string;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "helps" | "holds";
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * Answer
@@ -523,6 +630,9 @@ export interface components {
         /**
          * CrvaPatch
          * @description Body of PATCH /crva/{id}: only the fields sent change.
+         *
+         *     Any other field is a 422. `status` moves only through POST /crva/{id}/generate
+         *     and POST /crva/{id}/submit.
          */
         CrvaPatch: {
             /** Resumestep */
@@ -693,15 +803,20 @@ export interface components {
         };
         /**
          * KeyRisk
-         * @description A hazard met with a sector or group, with the expert's note.
+         * @description One or more hazards met with a sector or group, with the expert's note.
+         *
+         *     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
+         *     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
          */
         KeyRisk: {
             /** Expertnote */
             expertNote?: string | null;
-            /** Hazardid */
-            hazardId: string;
+            /** Hazardids */
+            hazardIds: string[];
             /** Id */
             id: string;
+            /** Name */
+            name: string;
             /** Sectororgroupid */
             sectorOrGroupId: string;
         };
@@ -864,6 +979,29 @@ export interface components {
             toEmail: string;
             /** Toname */
             toName: string;
+        };
+        /**
+         * StepField
+         * @description One answer or level the city gives in a step, as a key pattern.
+         *
+         *     `{hazard}`, `{group}`, `{subSector}`, `{scenario}`, `{area}`, `{keyRisk}` and
+         *     `{factor}` stand for a taxonomy id or a saved list item id.
+         */
+        StepField: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "field" | "list" | "level";
+            /** Label */
+            label: string;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2";
         };
         /**
          * SuggestionItem
@@ -1111,6 +1249,41 @@ export interface operations {
             };
         };
     };
+    get_fields_crva_fields_get: {
+        parameters: {
+            query?: {
+                step?: ("a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2") | null;
+            };
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepField"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_taxonomy_crva_taxonomy_get: {
         parameters: {
             query?: never;
@@ -1238,6 +1411,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Crva"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_adaptive_factors_crva__crva_id__adaptive_factors_get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveFactor"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_adaptive_factors_crva__crva_id__adaptive_factors_put: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptiveFactor"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveFactor"][];
                 };
             };
             /** @description Validation Error */
@@ -1396,6 +1643,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_crva_crva__crva_id__generate_post: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Crva"];
                 };
             };
             /** @description Validation Error */
@@ -1732,6 +2014,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_crva_crva__crva_id__submit_post: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Crva"];
                 };
             };
             /** @description Validation Error */

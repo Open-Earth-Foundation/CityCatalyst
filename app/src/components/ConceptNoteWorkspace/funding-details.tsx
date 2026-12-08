@@ -282,6 +282,7 @@ export function ApplicationTemplatePreview({
   lng: string;
 }) {
   const { t } = useTranslation(lng, "concept-notes");
+  const requiredFields = template?.required_fields ?? [];
   return (
     <>
       <HStack justify="space-between" mb={3} align="start">
@@ -358,13 +359,13 @@ export function ApplicationTemplatePreview({
               </Flex>
             ))}
           </Box>
-          {template.required_fields.length > 0 && (
+          {requiredFields.length > 0 && (
             <Box>
               <Text fontWeight="semibold" fontSize="body.sm" mb={2}>
                 {t("funding-required-fields")}
               </Text>
               <Box as="ul" ps={5}>
-                {template.required_fields.map((field, index) => (
+                {requiredFields.map((field, index) => (
                   <Text
                     as="li"
                     key={index}

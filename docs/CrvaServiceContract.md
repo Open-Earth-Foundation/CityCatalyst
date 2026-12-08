@@ -26,7 +26,17 @@ What the proxy sends upstream:
 | `content-type`    | Copied from the request (multipart passes through unchanged) |
 | `X-Mock-Scenario` | Copied from the request when present. Only the mock uses it  |
 
-For `POST /crva` the proxy also replaces `cityId` in the JSON body with the route city. A path segment that is `.`, `..`, or contains `/`, `\` or `:` returns `400`. An unreachable or slow upstream returns `502` (timeout 60 s). Other upstream statuses and bodies pass through.
+For `POST /crva` the proxy also replaces `cityId` in the JSON body with the route city. A path segment that is `.`, `..`, or contains `/`, `\` or `:` returns `400`. Proxy status codes of its own:
+
+| Status | When                                                          |
+| ------ | ------------------------------------------------------------- |
+| `401`  | Not signed in                                                 |
+| `403`  | No access to the city                                         |
+| `404`  | `CRVA_SERVICE` flag off, or a path no service owns            |
+| `400`  | Invalid path segment (or, on `POST /crva`, invalid JSON body) |
+| `502`  | Upstream unreachable or timed out (timeout 60 s)              |
+
+Other upstream statuses and bodies pass through.
 
 Proxy code: `app/src/app/api/v1/city/[city]/crva/[...path]/route.ts`. Route table: `app/src/backend/crva/route-table.ts`.
 
@@ -47,40 +57,53 @@ Switching an owner means changing one row. For an owner inside the app (rows 1-3
 
 ## Endpoints
 
-Paths are relative to the upstream. Every call needs `Authorization: Bearer` (else `401`) and `X-City-Id` (else `422`). A CRVA, document or run that belongs to another city returns `404`. Ids are opaque strings; do not parse them. Times are ISO 8601. Errors use FastAPI's `{detail}`. Lists are bare arrays with no pagination.
+Paths are relative to the upstream. Every contract route needs `Authorization: Bearer` (else `401`) and `X-City-Id` (else `422`); `/health` and `/mock/reset` need neither. A CRVA, document or run that belongs to another city returns `404`. Ids are opaque strings; do not parse them. Times are ISO 8601. Errors use FastAPI's `{detail}`. Lists are bare arrays with no pagination.
 
-| Area        | Method and path                            | Success | Notes                                                                                                                                                               |
-| ----------- | ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Assessment  | `GET /crva`                                | 200     | Hub list of the city's CRVAs: `id, title, status, mode, partProgress, resumeStep, ...`                                                                              |
-|             | `POST /crva`                               | 201     | `{cityId, title, mode: clima\|manual, aiConsent}`. The `X-City-Id` header wins over `cityId`                                                                        |
-|             | `GET /crva/{id}`                           | 200     |                                                                                                                                                                     |
-|             | `PATCH /crva/{id}`                         | 200     | `title`, `resumeStep`                                                                                                                                               |
-|             | `DELETE /crva/{id}`                        | 204     |                                                                                                                                                                     |
-| Reference   | `GET /crva/taxonomy`                       | 200     | Pick lists: hazards, key sectors, group options, IPCC terms, levels, timescales, scenarios, areas, languages, licences, feature types, the 13 essential sources     |
-| Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` (PDF only, else `422`) and optional JSON string `details`. Returns `{document, source, jobs[]}`                                                    |
-|             | `GET /crva/{id}/documents`                 | 200     | Newest first                                                                                                                                                        |
-|             | `GET /documents/{documentId}`              | 200     | `{documentId, version, file, details, checks[], latestRun}`                                                                                                         |
-|             | `PATCH /documents/{documentId}`            | 200     | Edits details; resets the CRVA's coverage validation to `idle`                                                                                                      |
-|             | `DELETE /documents/{documentId}`           | 204     |                                                                                                                                                                     |
-| Extraction  | `GET /extraction-runs/{runId}`             | 200     | Run progress; `counts`, `coverage` and `resultRef` fill in once `completed`                                                                                         |
-|             | `GET /extraction-runs/{runId}/result`      | 200     | Checked result. `409` until the run is `completed`, and `409` with the error when it `failed`                                                                       |
-| Coverage    | `POST /crva/{id}/source-coverage/validate` | 202     | `{status: running}`                                                                                                                                                 |
-|             | `GET /crva/{id}/source-coverage`           | 200     | 13 rows plus `covered`, `total`, `validation: idle\|running\|completed`                                                                                             |
-|             | `POST /crva/{id}/source-requests`          | 201     | `{coreSource, toName, toEmail, message}`. Marks the row `requested`; no email is sent                                                                               |
-| Suggestions | `GET /crva/{id}/suggestions?step=`         | 200     | Drafts for one of the 19 steps (`a1` ... `e2`)                                                                                                                      |
-| Answers     | `GET /crva/{id}/answers?step=`             | 200     | `{key: {value, origin: aiDraft\|user, edited, sourceLink}}`                                                                                                         |
-|             | `PUT /crva/{id}/answers?step=`             | 200     | Merges. Every key must start with `{step}.`, else `422`                                                                                                             |
-|             | `GET /crva/{id}/levels?step=`              | 200     | `{key: {value, naReason, reason, confidence}}` for the saved levels of one step, or of every step without `step`. `{}` when none are saved. Unknown `step` is `422` |
-|             | `PUT /crva/{id}/levels/{key}`              | 200     | `{value, naReason, reason, confidence}`. `value` is a taxonomy level id or `N/A`; `N/A` needs `naReason`                                                            |
-| Risks       | `GET /crva/{id}/key-risks`                 | 200     | The saved list, `[]` when none                                                                                                                                      |
-|             | `PUT /crva/{id}/key-risks`                 | 200     | List of `{id, hazardId, sectorOrGroupId, expertNote}`. Replaces the list and drops saved priority ids that are no longer key risks                                  |
-|             | `GET /crva/{id}/priority-risks`            | 200     | `{ids}`, `{ids: []}` when none are saved                                                                                                                            |
-|             | `PUT /crva/{id}/priority-risks`            | 200     | `{ids}`: ordered, at least 5, no repeats, each a saved key risk id (else `422`)                                                                                     |
-| Terms       | `POST /terms/map`                          | 200     | `{crvaId}` returns `[{term, where {documentId, page}, ipccTerm, kind, status: ok\|choose, choices}]`                                                                |
-|             | `GET /crva/{id}/terms`                     | 200     | The saved `{mappings, confirmed}`; `{mappings: [], confirmed: false}` when nothing is saved                                                                         |
-|             | `PUT /crva/{id}/terms`                     | 200     | `{mappings, confirmed}`                                                                                                                                             |
-| Ops         | `GET /health`                              | 200     |                                                                                                                                                                     |
-|             | `POST /mock/reset`                         | 204     | Mock only. Not in the contract or the proxy                                                                                                                         |
+| Area        | Method and path                            | Success | Notes                                                                                                                                                                                        |
+| ----------- | ------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assessment  | `GET /crva`                                | 200     | Hub list of the city's CRVAs: `id, title, status, mode, partProgress, resumeStep, ...`                                                                                                       |
+|             | `POST /crva`                               | 201     | `{cityId, title, mode: clima\|manual, aiConsent}`. The `X-City-Id` header wins over `cityId`                                                                                                 |
+|             | `GET /crva/{id}`                           | 200     |                                                                                                                                                                                              |
+|             | `PATCH /crva/{id}`                         | 200     | `title`, `resumeStep`                                                                                                                                                                        |
+|             | `DELETE /crva/{id}`                        | 204     |                                                                                                                                                                                              |
+| Reference   | `GET /crva/taxonomy`                       | 200     | Pick lists: hazards, key sectors, group options, IPCC terms, levels, timescales, scenarios, areas, languages, licences, feature types, the 13 essential sources                              |
+| Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` (the mock accepts PDFs only, an MVP limit, else `422`; the contract's file field is type-agnostic) and optional JSON string `details`. Returns `{document, source, jobs[]}` |
+|             | `GET /crva/{id}/documents`                 | 200     | Newest first                                                                                                                                                                                 |
+|             | `GET /documents/{documentId}`              | 200     | `{documentId, version, file, details, checks[], latestRun}`                                                                                                                                  |
+|             | `PATCH /documents/{documentId}`            | 200     | Edits details; resets the CRVA's coverage validation to `idle`                                                                                                                               |
+|             | `DELETE /documents/{documentId}`           | 204     |                                                                                                                                                                                              |
+| Extraction  | `GET /extraction-runs/{runId}`             | 200     | Run progress; `counts`, `coverage` and `resultRef` fill in once `completed`                                                                                                                  |
+|             | `GET /extraction-runs/{runId}/result`      | 200     | Checked result. `409` until the run is `completed`, and `409` with the error when it `failed`                                                                                                |
+| Coverage    | `POST /crva/{id}/source-coverage/validate` | 202     | `{status: running}`                                                                                                                                                                          |
+|             | `GET /crva/{id}/source-coverage`           | 200     | 13 rows plus `covered`, `total`, `validation: idle\|running\|completed`                                                                                                                      |
+|             | `POST /crva/{id}/source-requests`          | 201     | `{coreSource, toName, toEmail, message}`. Marks the row `requested`; no email is sent                                                                                                        |
+| Suggestions | `GET /crva/{id}/suggestions?step=`         | 200     | Drafts for one of the 19 steps (`a1` ... `e2`)                                                                                                                                               |
+| Answers     | `GET /crva/{id}/answers?step=`             | 200     | `{key: {value, origin: aiDraft\|user, edited, sourceLink}}`                                                                                                                                  |
+|             | `PUT /crva/{id}/answers?step=`             | 200     | Merges. Every key must start with `{step}.`, else `422`                                                                                                                                      |
+|             | `GET /crva/{id}/levels?step=`              | 200     | `{key: {value, naReason, reason, confidence}}` for the saved levels of one step, or of every step without `step`. `{}` when none are saved. Unknown `step` is `422`                          |
+|             | `PUT /crva/{id}/levels/{key}`              | 200     | `{value, naReason, reason, confidence}`. `value` is a taxonomy level id or `N/A`; `N/A` needs `naReason`                                                                                     |
+| Risks       | `GET /crva/{id}/key-risks`                 | 200     | The saved list, `[]` when none                                                                                                                                                               |
+|             | `PUT /crva/{id}/key-risks`                 | 200     | List of `{id, hazardId, sectorOrGroupId, expertNote}`. Replaces the list and drops saved priority ids that are no longer key risks                                                           |
+|             | `GET /crva/{id}/priority-risks`            | 200     | `{ids}`, `{ids: []}` when none are saved                                                                                                                                                     |
+|             | `PUT /crva/{id}/priority-risks`            | 200     | `{ids}`: ordered, at least 5, no repeats, each a saved key risk id (else `422`)                                                                                                              |
+| Terms       | `POST /terms/map`                          | 200     | `{crvaId}` returns `[{term, where {documentId, page}, ipccTerm, kind, status: ok\|choose, choices}]`                                                                                         |
+|             | `GET /crva/{id}/terms`                     | 200     | The saved `{mappings, confirmed}`; `{mappings: [], confirmed: false}` when nothing is saved                                                                                                  |
+|             | `PUT /crva/{id}/terms`                     | 200     | `{mappings, confirmed}`                                                                                                                                                                      |
+| Ops         | `GET /health`                              | 200     |                                                                                                                                                                                              |
+|             | `POST /mock/reset`                         | 204     | Mock only. Not in the contract or the proxy                                                                                                                                                  |
+
+Coverage row `status` is one of:
+
+| Status      | Meaning                                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provided`  | OEF provides the source (for example census or boundary). Counts as covered                                                                   |
+| `covered`   | The uploaded documents hold the source. Counts as covered                                                                                     |
+| `limited`   | The documents hold it only in part                                                                                                            |
+| `notFound`  | Validation looked in the documents and found nothing                                                                                          |
+| `requested` | The city asked someone for it with `POST /crva/{id}/source-requests`. Wins over every other status                                            |
+| `pending`   | Not checked: before validation completes. After `completed` the mock still returns `pending` for the rows its fixture leaves open (3, 12, 13) |
+
+`matchedDocs` and `notFoundIn` hold document ids. The mock emits the id of the uploaded document when its file name matches a fixture document, and otherwise the prototype's file name (for example `weather_station_records_2024.pdf`), because that document was not uploaded.
 
 Run statuses are `queued | running | completed | failed`, as in PR #3504. The UI shows "Reading..." for `running`.
 

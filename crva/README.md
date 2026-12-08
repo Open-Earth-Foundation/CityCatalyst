@@ -35,7 +35,7 @@ Pick a scenario per request with the `X-Mock-Scenario` header, or for the whole 
 
 State lives in process memory. Restart the server, or call `POST /mock/reset`, to clear it. The reset route is not part of the contract.
 
-Every call needs an `Authorization: Bearer <any token>` header (else `401`) and an `X-City-Id` header (else `422`). A CRVA, document or run that belongs to another city returns `404`.
+Every contract route needs an `Authorization: Bearer <any token>` header (else `401`) and an `X-City-Id` header (else `422`). `/health` and `/mock/reset` need neither. A CRVA, document or run that belongs to another city returns `404`.
 
 ## Fixtures
 
@@ -67,7 +67,10 @@ In `app/.env`:
 ```bash
 CRVA_API_URL=http://localhost:8082
 NEXT_PUBLIC_FEATURE_FLAGS="<your existing flags>,CRVA_SERVICE"
+CC_SERVICE_API_KEY=<any local value>
 ```
+
+The proxy issues its upstream token with the Climate Advisor helper, which also reads `HOST` (the app's own URL) and `VERIFICATION_TOKEN_SECRET`. Both are already set in `app/env.example`; keep them set. Without `CC_SERVICE_API_KEY` every CRVA call returns a `500`.
 
 The browser then calls `/api/v1/city/{cityId}/crva/...` and the app forwards it to the mock. With the flag off the route returns `404`. See the contract doc for how the proxy works.
 

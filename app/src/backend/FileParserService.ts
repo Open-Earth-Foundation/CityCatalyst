@@ -15,7 +15,7 @@ import {
   isNiccdiesSheetList,
   niccdiesSheetsToParse,
 } from "@/backend/ingest/niccdies-workbook";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export interface ParsedSheet {
   name: string;

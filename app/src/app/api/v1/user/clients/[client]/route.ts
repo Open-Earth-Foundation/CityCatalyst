@@ -28,7 +28,7 @@ import RefreshTokenService from "@/backend/oauth/RefreshTokenService";
 import { apiHandler } from "@/util/api";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { OAuthClient } from "@/models/OAuthClient";
 import { OAuthClientI18N } from "@/models/OAuthClientI18N";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";

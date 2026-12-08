@@ -24,7 +24,7 @@ import { OAuthClient } from "@/models/OAuthClient";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { OAuthTokenType, signOAuthToken } from "@/lib/auth/oauth-signing";
 import { apiHandler } from "@/util/api";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import {
   expectStatusCode,
   setupOAuthSigningKey,

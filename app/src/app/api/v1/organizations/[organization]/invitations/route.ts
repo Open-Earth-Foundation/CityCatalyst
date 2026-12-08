@@ -34,7 +34,7 @@ import { randomUUID } from "node:crypto";
 import { InviteStatus, OrganizationRole } from "@/util/types";
 import { User } from "@/models/User";
 import EmailService from "@/backend/EmailService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const GET = apiHandler(async (_req, { params, session }) => {
   const { organization: organizationId } = params;

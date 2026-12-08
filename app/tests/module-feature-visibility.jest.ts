@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { Modules } from "@/util/constants";
-import { FeatureFlags } from "@/util/feature-flags";
+import { FeatureFlags } from "@/modules/shared/feature-flags";
 import { isModuleVisible } from "@/util/module-visibility";
 
 function withFlags(...enabledFlags: FeatureFlags[]) {

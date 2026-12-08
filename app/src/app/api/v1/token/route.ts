@@ -90,7 +90,7 @@ import {
 import RefreshTokenService from "@/backend/oauth/RefreshTokenService";
 import { getOAuthAudience, getOAuthIssuer } from "@/lib/auth/oauth-config";
 import IdentityClaimsService from "@/backend/oauth/IdentityClaimsService";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 // Short, so that revoking an app or deleting a user takes hold quickly. A client
 // that wants to keep going uses its refresh token.

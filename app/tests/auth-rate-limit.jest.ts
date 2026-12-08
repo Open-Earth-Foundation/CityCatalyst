@@ -14,7 +14,7 @@ jest.unstable_mockModule("@/models", () => ({
 jest.unstable_mockModule("bcrypt", () => ({
   default: { compare },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: loggerError },
 }));
 jest.unstable_mockModule("otplib", () => ({

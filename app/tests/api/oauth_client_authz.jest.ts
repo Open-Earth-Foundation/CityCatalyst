@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { OAuthClient } from "@/models/OAuthClient";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { OAuthClientI18N } from "@/models/OAuthClientI18N";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import { expectStatusCode, mockRequest, setupTests } from "../helpers";
 import {
   testClientDNE,

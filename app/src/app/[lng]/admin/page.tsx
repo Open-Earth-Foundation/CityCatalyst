@@ -43,7 +43,7 @@ import { OrganizationRole } from "@/util/types";
 import { isFetchBaseQueryError } from "@/util/helpers";
 import { toaster } from "@/components/ui/toaster";
 import ProgressLoader from "@/components/ProgressLoader";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import type { TFunction } from "i18next";
 
 interface OrgData {

@@ -17,7 +17,7 @@ import {
   OAuthClientI18N,
   OAuthClientI18NAttributes,
 } from "@/models/OAuthClientI18N";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import { expectStatusCode, mockRequest, setupTests } from "../helpers";
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";

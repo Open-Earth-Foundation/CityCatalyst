@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { Suspense } from "react";
 import { Auth } from "@/lib/auth";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import AuthorizeForm from "./AuthorizeForm";
 import RedirectToLogin from "@/components/Navigation/RedirectToLogin";
 import OAuthNotEnabled from "./OAuthNotEnabled";

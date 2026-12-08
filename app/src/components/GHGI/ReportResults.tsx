@@ -34,7 +34,7 @@ import { EmissionsForecastSection } from "@/components/GHGI/inventory-result/Emi
 import { TooltipProvider } from "@nivo/tooltip";
 import { UseErrorToast } from "@/hooks/Toasts";
 import Decimal from "decimal.js";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import ProgressLoader from "../ProgressLoader";
 
 enum TableView {

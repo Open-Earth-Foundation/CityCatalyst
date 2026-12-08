@@ -15,7 +15,7 @@ import {
   ManualInputValidationError,
   ManualInputValidationErrorCodes,
   ManualValidationErrorDetails,
-} from "@/lib/custom-errors/manual-input-error";
+} from "@/modules/shared";
 import createHttpError from "http-errors";
 
 // validation rules

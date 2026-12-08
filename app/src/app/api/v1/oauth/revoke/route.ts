@@ -49,7 +49,7 @@ import {
 } from "@/backend/oauth/ClientAuthentication";
 import { readForm } from "@/backend/oauth/form";
 import RefreshTokenService from "@/backend/oauth/RefreshTokenService";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 
 const revocationRequest = z.object({
   token: z.string().min(1, "token is required"),

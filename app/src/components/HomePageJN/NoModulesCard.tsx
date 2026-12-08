@@ -2,7 +2,7 @@ import { TFunction } from "i18next";
 import { Link, VStack, Card } from "@chakra-ui/react";
 import { TitleMedium } from "@/components/package/Texts/Title";
 import { BodyMedium } from "@/components/package/Texts/Body";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 export const NoModulesCard = ({ t }: { t: TFunction }) => {
   const emails =

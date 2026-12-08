@@ -4,7 +4,7 @@
  */
 import { db } from "@/models";
 import env from "@next/env";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { Transaction } from "sequelize";
 
 async function deleteUserDependents(userId: string, transaction: Transaction) {

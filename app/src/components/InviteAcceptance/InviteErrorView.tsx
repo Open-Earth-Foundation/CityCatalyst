@@ -6,7 +6,7 @@ import { Button, Center, Icon, Box, Link } from "@chakra-ui/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { BodyXLarge } from "@/components/package/Texts/Body";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 interface InviteErrorViewProps {
   lng: string;

@@ -8,8 +8,7 @@ import {
 } from "next-auth/providers/credentials";
 import type { OAuthConfig } from "next-auth/providers/oauth";
 import { Roles } from "@/util/types";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
-import { logger } from "@/services/logger";
+import { logger, FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 import crypto from "node:crypto";
 import {
   recoveryTokenLength as recoveryTokenMinLength,

@@ -15,7 +15,7 @@ import { toaster } from "@/components/ui/toaster";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useEffect, useMemo } from "react";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { useGetClientQuery, useGenerateCodeMutation } from "@/services/api";
 
 export default function AuthorizeForm(props: { lng: string, csrfToken: string}) {

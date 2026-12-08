@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import createHttpError from "http-errors";
 import { Op } from "sequelize";
 import { AuthorizationCode } from "@/models/AuthorizationCode";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /** A code is valid for one minute. */
 export const AUTHORIZATION_CODE_LIFETIME_SECONDS = 60;

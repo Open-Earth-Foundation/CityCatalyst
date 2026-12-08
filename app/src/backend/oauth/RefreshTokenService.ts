@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import createHttpError from "http-errors";
 import { Op, Transaction } from "sequelize";
 import { RefreshToken } from "@/models/RefreshToken";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { hasActiveGrant, isGrantActive } from "./grants";
 
 /** A refresh token is valid for 30 days from the moment it is issued. */

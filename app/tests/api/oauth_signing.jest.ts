@@ -27,7 +27,7 @@ import { db } from "@/models";
 
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { apiHandler } from "@/util/api";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import { expectStatusCode, setupTests } from "../helpers";
 
 const ORIGIN = "http://localhost:3000";

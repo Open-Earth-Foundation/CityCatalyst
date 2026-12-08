@@ -11,7 +11,7 @@ import env from "@next/env";
 
 import { db } from "@/models";
 import { runCatalogScopeBackfill } from "@/backend/NativeInputCatalogScopeBackfill";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 async function main(): Promise<void> {
   env.loadEnvConfig(process.cwd());

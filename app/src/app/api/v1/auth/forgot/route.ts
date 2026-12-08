@@ -34,7 +34,7 @@
  *       500:
  *         description: Configuration error, email service unavailable, or internal server error.
  */
-import { sendEmail } from "@/lib/email";
+import { sendEmail } from "@/modules/shared/server";
 import ForgotPasswordTemplate from "@/lib/emails/ForgotPasswordTemplate";
 import { apiHandler } from "@/util/api";
 import { forgotRequest } from "@/util/validation";
@@ -42,7 +42,7 @@ import { render } from "react-email";
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
 import { NextResponse } from "next/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import i18next from "@/i18n/server";
 import { LANGUAGES } from "@/util/types";

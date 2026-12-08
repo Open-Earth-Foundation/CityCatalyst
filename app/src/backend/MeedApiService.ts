@@ -5,7 +5,7 @@ import createHttpError from "http-errors";
 import { InventoryService } from "./InventoryService";
 import { createHash, randomUUID } from "node:crypto";
 import { Op } from "sequelize";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   registerMEEDRanking,
   registerMEEDOutputPlan,

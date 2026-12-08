@@ -11,7 +11,7 @@ import { AuthorizationCode } from "@/models/AuthorizationCode";
 import { OAuthClient } from "@/models/OAuthClient";
 import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { RefreshToken } from "@/models/RefreshToken";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import {

@@ -16,7 +16,7 @@ import {
   parseHIAPCatalogBackfillConfig,
   runHIAPCatalogBackfill,
 } from "@/backend/hiap/HiapCatalogBackfillRunner";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 async function main(): Promise<void> {
   env.loadEnvConfig(process.cwd());

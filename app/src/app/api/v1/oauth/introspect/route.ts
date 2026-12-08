@@ -86,7 +86,7 @@ import { hasActiveGrant } from "@/backend/oauth/grants";
 import RefreshTokenService from "@/backend/oauth/RefreshTokenService";
 import { getOAuthAudience, getOAuthIssuer } from "@/lib/auth/oauth-config";
 import { verifyAccessTokenWith } from "@/lib/auth/oauth-verify";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 
 const introspectionRequest = z.object({
   token: z.string().min(1, "token is required"),

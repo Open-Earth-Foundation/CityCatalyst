@@ -5,3 +5,4 @@ import "server-only";
 export * from "./llm";
 export * from "./mail";
 export { RuntimeEnvScript } from "./runtime-env";
+export { default as serverI18n } from "./i18n/server";

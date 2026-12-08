@@ -4,7 +4,7 @@
  *
  * A real HTTP server serves the key set, so fetching, caching, rotation and an
  * unreachable key server are exercised for real. The database is stubbed: the
- * user and the grant are looked up with spies.
+ * user is looked up with a spy (local grant tables are gone after CC-1283).
  */
 import {
   afterAll,
@@ -27,7 +27,6 @@ import type { AddressInfo } from "node:net";
 import { generateKeyPairSync, type KeyObject } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/models";
-import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import {
   OAuthTokenType,
   getOAuthSigningKey,
@@ -124,7 +123,6 @@ describe("Access tokens verified through a JWKS", () => {
   const keyB = makeKey("key-b");
   const saved: Record<string, string | undefined> = {};
   let oldFeatureFlag: boolean;
-  let findGrant: ReturnType<typeof jest.spyOn>;
   let findUser: ReturnType<typeof jest.spyOn>;
 
   // A route that reports who the session belongs to and when it ends.
@@ -178,9 +176,6 @@ describe("Access tokens verified through a JWKS", () => {
     server.requests = 0;
     clearJwksCache();
 
-    findGrant = jest
-      .spyOn(OAuthClientAuthz, "findOne")
-      .mockResolvedValue({ update: async () => undefined } as never);
     findUser = jest.spyOn(db.models.User, "findOne").mockResolvedValue({
       userId: USER_ID,
       name: "Test User",
@@ -264,15 +259,9 @@ describe("Access tokens verified through a JWKS", () => {
       await expectStatusCode(await call(token), 401);
     });
 
-    it("does not look up the grant or the user for a rejected token", async () => {
+    it("does not look up the user for a rejected token", async () => {
       await call(mint({ key: keyA, expiresIn: -60 }));
-      expect(findGrant).not.toHaveBeenCalled();
       expect(findUser).not.toHaveBeenCalled();
-    });
-
-    it("answers 401 when the grant was revoked", async () => {
-      findGrant.mockResolvedValue(null as never);
-      await expectStatusCode(await call(mint({ key: keyA })), 401);
     });
 
     it("answers 401 when the user no longer exists", async () => {

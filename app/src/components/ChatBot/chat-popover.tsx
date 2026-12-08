@@ -1,24 +1,34 @@
 "use client";
 
-import { Icon, PopoverHeader, useDisclosure } from "@chakra-ui/react";
-import React, { useCallback, useEffect, useState } from "react";
+import { Box, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BsStars } from "react-icons/bs";
+import { LuMaximize2, LuMinimize2, LuX } from "react-icons/lu";
 import ChatBot, { type ChatBotProps } from "./chat-bot";
 import ClimaAIAssistantDisclaimerDialog from "./clima-ai-assistant-disclaimer-dialog";
 import { useTranslation } from "@/i18n/client";
 import { AskAiIcon } from "../icons";
 
-import {
-  PopoverBody,
-  PopoverCloseTrigger,
-  PopoverContent,
-  PopoverRoot,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-
 import { Button } from "@/components/ui/button";
-import { OpenChangeDetails } from "@zag-js/popover";
 import { api } from "@/services/api";
 import { useAIButtonPosition } from "@/hooks/useAIButtonPosition";
+import { routeScreen } from "@/util/clima-screens";
+import { usePathname } from "next/navigation";
+import { CHAT_SURFACE_ATTRIBUTE } from "./screen-context";
+
+const chatSurface = { [CHAT_SURFACE_ATTRIBUTE]: "" };
+
+/** Width of the docked panel: part of the screen, so the page stays usable. */
+const PANEL_WIDTH = {
+  base: "100vw",
+  md: "min(560px, calc(100vw - 48px))",
+  lg: "clamp(560px, 42vw, 760px)",
+};
+const WIDE_PANEL_WIDTH = {
+  base: "100vw",
+  md: "calc(100vw - 48px)",
+  lg: "clamp(760px, 64vw, 1120px)",
+};
 
 export default function ChatPopover({
   lng,
@@ -28,9 +38,12 @@ export default function ChatPopover({
   lng?: string;
   inventoryId?: string; // optional value to override the default inventory ID
 }) {
-  const { open, onOpen, onClose } = useDisclosure();
-  const inputRef = React.useRef(null);
-  const { t } = useTranslation(lng as string, "chat");
+  const language = lng ?? "en";
+  const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const { t } = useTranslation(language, "chat");
 
   // Disclaimer dialog state
   const [showDisclaimer, setShowDisclaimer] = useState(false);
@@ -43,10 +56,16 @@ export default function ChatPopover({
   // get user info
   const { data: userInfo } = api.useGetUserInfoQuery();
 
-  // Leave undefined when the user has no inventory yet (e.g. during onboarding)
-  // so Clima opens an inventory-less thread instead of sending an invalid "".
+  // The inventory on screen wins over the user's default, so "my inventory"
+  // means the one being viewed. A city screen without an inventory sends none
+  // rather than the default, which may belong to another city. Leave it
+  // undefined when the user has no inventory yet (e.g. during onboarding) so
+  // Clima opens an inventory-less thread instead of sending an invalid "".
+  const route = routeScreen(usePathname() ?? "");
   const effectiveInventoryId =
-    inventoryId ?? userInfo?.defaultInventoryId ?? undefined;
+    inventoryId ??
+    route.inventoryId ??
+    (route.cityId ? undefined : (userInfo?.defaultInventoryId ?? undefined));
 
   // Check if user has accepted disclaimer on mount
   useEffect(() => {
@@ -56,30 +75,27 @@ export default function ChatPopover({
     setHasAcceptedDisclaimer(disclaimerAccepted === "true");
   }, []);
 
-  const onOpenChange = useCallback(
-    (e: OpenChangeDetails) => {
-      if (!e.open) {
-        onClose();
-      } else {
-        // Check if user needs to see disclaimer first
-        if (!hasAcceptedDisclaimer) {
-          setShowDisclaimer(true);
-        } else {
-          onOpen();
-        }
-      }
-    },
-    [hasAcceptedDisclaimer, onClose, onOpen],
-  );
+  const openChat = useCallback(() => {
+    if (!hasAcceptedDisclaimer) {
+      setShowDisclaimer(true);
+    } else {
+      setOpen(true);
+    }
+  }, [hasAcceptedDisclaimer]);
+
+  const closeChat = useCallback(() => {
+    setOpen(false);
+    launcherRef.current?.focus();
+  }, []);
 
   const handleDisclaimerAccept = () => {
     localStorage.setItem("clima-ai-disclaimer-accepted", "true");
     setHasAcceptedDisclaimer(true);
     setShowDisclaimer(false);
-    onOpen();
+    setOpen(true);
   };
 
-  // Allow external components to open the popover via a custom event.
+  // Allow external components to open the chat via a custom event.
   // The event detail may include context-specific suggestions to replace the defaults.
   const handleOpenClimaAI = useCallback(
     (e: Event) => {
@@ -89,9 +105,9 @@ export default function ChatPopover({
         }>
       ).detail;
       setContextSuggestions(detail?.suggestions ?? null);
-      onOpenChange({ open: true });
+      openChat();
     },
-    [onOpenChange],
+    [openChat],
   );
 
   useEffect(() => {
@@ -99,13 +115,14 @@ export default function ChatPopover({
     return () => window.removeEventListener("open-clima-ai", handleOpenClimaAI);
   }, [handleOpenClimaAI]);
 
-  // Lock body scroll while popover is open
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
+    if (open) inputRef.current?.focus();
   }, [open]);
+
+  // On phones the panel covers the page, so opening a screen closes it.
+  const handleNavigate = useCallback(() => {
+    if (!window.matchMedia("(min-width: 48em)").matches) setOpen(false);
+  }, []);
 
   // Use the new hook to position the AI button
   const dynamicBottomPosition = useAIButtonPosition();
@@ -118,85 +135,131 @@ export default function ChatPopover({
         onOpenChange={setShowDisclaimer}
         onAccept={handleDisclaimerAccept}
       />
-      <PopoverRoot
-        open={open}
-        initialFocusEl={() => inputRef.current}
-        onOpenChange={onOpenChange}
-        positioning={{
-          placement: "top-end",
-          offset: { mainAxis: -50 },
-        }}
-      >
-        <PopoverTrigger asChild>
-          <Button
-            position="fixed"
-            zIndex={1300}
-            right={6}
-            transition="all 300ms"
-            bottom={dynamicBottomPosition}
-            fontSize="button.md"
-            fontStyle="normal"
-            fontWeight="600"
-            letterSpacing="wider"
-            py="26px"
-            px="24px"
-            bg="interactive.tertiary"
-            w="fit-content"
-            maxW="280px"
-            whiteSpace="nowrap"
-            fontFamily="heading"
-            aria-label={t("ai-expert")}
-            variant="solid"
-            data-ai-button
-          >
-            <Icon as={AskAiIcon} h={24} w={24} />
-            {t("ask-ai")}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          p={0}
-          w="min(533px, calc(100vw - 2rem))"
-          maxHeight={"76vh"}
-          display="flex"
-          flexDirection="column"
-          overflow="hidden"
-          bg="sentiment.backgroundOverlay"
-          className="drop-shadow-md"
-          pos="relative"
-          zIndex={9999}
+      {!open && (
+        <Button
+          ref={launcherRef}
+          position="fixed"
+          zIndex={1300}
+          right={6}
+          transition="all 300ms"
+          bottom={dynamicBottomPosition}
+          fontSize="button.md"
+          fontStyle="normal"
+          fontWeight="600"
+          letterSpacing="wider"
+          py="26px"
+          px="24px"
+          bg="interactive.tertiary"
+          w="fit-content"
+          maxW="280px"
+          whiteSpace="nowrap"
+          fontFamily="heading"
+          aria-label={t("ai-expert")}
+          aria-expanded={false}
+          variant="solid"
+          onClick={openChat}
+          data-ai-button
+          {...chatSurface}
         >
-          <PopoverHeader
-            bg="interactive.tertiary"
-            color="base.light"
-            fontWeight="600"
-            fontSize="28px"
-            fontFamily="heading"
-            textTransform="capitalize"
-            lineHeight="36px"
-            borderTopRadius={4}
-            p={6}
-          >
-            {t("ask-clima")}
-          </PopoverHeader>
-          <PopoverBody
-            w="full"
-            p={6}
-            borderRadius={4}
-            flex="1"
-            overflow="hidden"
+          <Icon as={AskAiIcon} h={24} w={24} />
+          {t("ask-ai")}
+        </Button>
+      )}
+      {/* Kept mounted while closed so the conversation survives closing. */}
+      <Box
+        as="section"
+        role="dialog"
+        aria-modal={false}
+        aria-label={t("ask-clima")}
+        position="fixed"
+        zIndex={1400}
+        right={{ base: 0, md: 6 }}
+        bottom={{ base: 0, md: 6 }}
+        w={wide ? WIDE_PANEL_WIDTH : PANEL_WIDTH}
+        h={{
+          base: "min(88dvh, calc(100dvh - 24px))",
+          md: "min(880px, calc(100dvh - 48px))",
+        }}
+        display={open ? "flex" : "none"}
+        flexDirection="column"
+        overflow="hidden"
+        bg="background.backgroundLight"
+        borderRadius={{ base: "16px 16px 0 0", md: "16px" }}
+        borderWidth="1px"
+        borderColor="border.neutral"
+        boxShadow="0 24px 64px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08)"
+        transition="width 200ms ease"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") closeChat();
+        }}
+        data-testid="clima-chat-panel"
+        {...chatSurface}
+      >
+        <HStack
+          gap={3}
+          px={{ base: 4, md: 5 }}
+          py={3}
+          bg="interactive.tertiary"
+          color="base.light"
+          flexShrink={0}
+        >
+          <Box
+            boxSize="32px"
+            borderRadius="full"
+            bg="whiteAlpha.300"
             display="flex"
-            flexDirection="column"
+            alignItems="center"
+            justifyContent="center"
+            flexShrink={0}
           >
-            <ChatBot
-              inputRef={inputRef}
-              t={t}
-              inventoryId={effectiveInventoryId}
-              contextSuggestions={contextSuggestions}
-            />
-          </PopoverBody>
-          <PopoverCloseTrigger color="base.light" boxSize={10} mr={4} mt={4} />
-        </PopoverContent>
-      </PopoverRoot>
+            <Icon as={BsStars} boxSize={4} />
+          </Box>
+          <Box flex={1} minW={0}>
+            <Text
+              fontFamily="heading"
+              fontWeight="600"
+              fontSize="title.lg"
+              lineHeight="28px"
+              truncate
+            >
+              {t("ask-clima")}
+            </Text>
+            <Text fontSize="label.md" color="whiteAlpha.800" truncate>
+              {t("panel-subtitle")}
+            </Text>
+          </Box>
+          <IconButton
+            variant="ghost"
+            color="base.light"
+            size="sm"
+            display={{ base: "none", md: "inline-flex" }}
+            aria-label={wide ? t("panel-shrink") : t("panel-expand")}
+            aria-pressed={wide}
+            onClick={() => setWide((value) => !value)}
+            _hover={{ bg: "whiteAlpha.200" }}
+          >
+            <Icon as={wide ? LuMinimize2 : LuMaximize2} boxSize={4} />
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            color="base.light"
+            size="sm"
+            aria-label={t("panel-close")}
+            onClick={closeChat}
+            _hover={{ bg: "whiteAlpha.200" }}
+          >
+            <Icon as={LuX} boxSize={5} />
+          </IconButton>
+        </HStack>
+        <ChatBot
+          inputRef={inputRef}
+          t={t}
+          lng={language}
+          inventoryId={effectiveInventoryId}
+          contextSuggestions={contextSuggestions}
+          onNavigate={handleNavigate}
+        />
+      </Box>
     </>
   );
 }

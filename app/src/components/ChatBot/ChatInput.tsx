@@ -33,7 +33,8 @@ export function ChatInput({
     <form onSubmit={onSubmit} ref={formRef}>
       <HStack mt={1}>
         <Textarea
-          h="80px"
+          h={{ base: "64px", md: "72px" }}
+          resize="none"
           ref={inputRef}
           flexGrow={1}
           w="full"

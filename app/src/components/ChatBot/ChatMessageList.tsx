@@ -1,17 +1,21 @@
-import React, { useEffect, useRef } from "react";
-import { Box, HStack, Icon, IconButton, Spacer } from "@chakra-ui/react";
+import React, { useCallback, useEffect, useRef } from "react";
+import { Box, HStack, Icon, IconButton, VStack } from "@chakra-ui/react";
+import type { TFunction } from "i18next";
 import { BsStars } from "react-icons/bs";
 import { MdCheckCircle, MdContentCopy } from "react-icons/md";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createChatMarkdownComponents } from "@/components/shared/chat-markdown-components";
+import { ChatChoices } from "@/components/ConceptNoteWorkspace/chat-choices";
+import { ChatVisualFrame } from "@/components/ConceptNoteWorkspace/chat-visual-frame";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { Message } from "@/utils/chatUtils";
 import { PulsingAIIcon } from "./PulsingAIIcon";
+import { ScreenPreviewCard } from "./screen-preview-card";
 
 const markdownComponents = createChatMarkdownComponents({
   paragraph: {
-    fontSize: "16px",
+    fontSize: "15px",
     lineHeight: "24px",
     color: "inherit",
   },
@@ -57,25 +61,50 @@ interface ChatMessageListProps {
   messages: Message[];
   isGenerating?: boolean;
   assistantStartedResponding?: boolean;
+  lng: string;
+  t: TFunction;
+  onReply?: (answer: string) => Promise<void>;
+  onNavigate?: () => void;
+}
+
+function AssistantAvatar() {
+  return (
+    <Box
+      w={8}
+      h={8}
+      p="7px"
+      borderRadius="full"
+      bg="interactive.tertiary"
+      flexShrink={0}
+    >
+      <Icon as={BsStars} boxSize="18px" color="base.light" display="block" />
+    </Box>
+  );
 }
 
 export function ChatMessageList({
   messages,
   isGenerating,
   assistantStartedResponding,
+  lng,
+  t,
+  onReply,
+  onNavigate,
 }: ChatMessageListProps) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const showPulsingIcon = isGenerating && !assistantStartedResponding;
 
-  // Auto-scroll to bottom when messages change
-  useEffect(() => {
+  const scrollToBottom = useCallback(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop =
         scrollContainerRef.current.scrollHeight;
     }
-  }, [messages, isGenerating]);
+  }, []);
+
+  // Auto-scroll to bottom when messages change
+  useEffect(scrollToBottom, [messages, isGenerating, scrollToBottom]);
 
   return (
     <Box
@@ -83,101 +112,127 @@ export function ChatMessageList({
       overflowY="auto"
       flex="1"
       minH={0}
+      px={{ base: 4, md: 6 }}
+      py={4}
       css={{
         scrollBehavior: "smooth",
       }}
+      data-testid="clima-chat-messages"
     >
       {messages.map((m, i) => {
         const isUser = m.role === "user";
+        const isLast = i === messages.length - 1;
+        const hasWidgets = Boolean(
+          m.visuals?.length || m.choices?.length || m.screenPreviews?.length,
+        );
         const isEmptyAssistantMessage = !isUser && !m.text.trim();
         const shouldShowPulsing =
-          isEmptyAssistantMessage &&
-          showPulsingIcon &&
-          i === messages.length - 1;
+          isEmptyAssistantMessage && !hasWidgets && showPulsingIcon && isLast;
+
+        if (isUser) {
+          return (
+            <HStack key={m.id ?? i} justify="flex-end" mb={4}>
+              <Box
+                maxW="85%"
+                borderRadius="2xl"
+                borderTopRightRadius="sm"
+                px={4}
+                py={3}
+                bg="interactive.tertiary"
+                color="base.light"
+                whiteSpace="pre-wrap"
+                fontSize="15px"
+                lineHeight="24px"
+                overflowWrap="anywhere"
+              >
+                {m.text}
+              </Box>
+            </HStack>
+          );
+        }
 
         return (
-          <Box key={i} mb={4}>
-            <HStack align="top" asChild>
-              <Box>
-                {shouldShowPulsing ? (
-                  <PulsingAIIcon />
-                ) : (
+          <HStack key={m.id ?? i} align="flex-start" gap={3} mb={5}>
+            {shouldShowPulsing ? (
+              <PulsingAIIcon size={8} />
+            ) : (
+              <AssistantAvatar />
+            )}
+            {!shouldShowPulsing && (
+              <VStack align="stretch" gap={3} flex={1} minW={0}>
+                {m.text.trim() && (
                   <Box
-                    w={9}
-                    h={9}
-                    p={2}
-                    borderRadius="full"
-                    bg="interactive.tertiary"
-                    visibility={isUser ? "hidden" : "visible"}
-                  >
-                    <Icon as={BsStars} boxSize={5} color="base.light" />
-                  </Box>
-                )}
-                {/* Push the bubble right only for user messages; assistant
-                    bubbles stay left next to the avatar. */}
-                {isUser && <Spacer />}
-                {!shouldShowPulsing && (
-                  <Box
-                    borderTopLeftRadius={isUser ? "2xl" : "0"}
-                    borderBottomLeftRadius={isUser ? "2xl" : "0"}
-                    borderTopRightRadius={isUser ? "0" : "2xl"}
-                    borderBottomRightRadius={isUser ? "0" : "2xl"}
-                    borderTopRadius="2xl"
-                    px={6}
-                    py={4}
-                    bg={isUser ? "interactive.tertiary" : "base.light"}
-                    whiteSpace={isUser ? "pre-wrap" : undefined}
+                    borderRadius="2xl"
+                    borderTopLeftRadius="sm"
+                    px={4}
+                    py={3}
+                    bg="base.light"
                     minW={0}
-                    color={isUser ? "base.light" : "content.tertiary"}
-                    letterSpacing="0.5px"
+                    color="content.secondary"
+                    fontSize="15px"
                     lineHeight="24px"
-                    fontSize="16px"
                     borderWidth="1px"
                     borderColor="border.overlay"
                   >
-                    <>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={isUser ? undefined : markdownComponents}
-                      >
-                        {m.text}
-                      </ReactMarkdown>
-                      {!isUser &&
-                        i === messages.length - 1 &&
-                        messages.length > 1 && (
-                          <>
-                            <Box
-                              divideX="2px"
-                              borderColor="border.overlay"
-                              my={3}
-                            />
-                            <HStack asChild>
-                              <IconButton
-                                onClick={() => copyToClipboard(m.text)}
-                                variant="ghost"
-                                aria-label="Copy text"
-                                color={
-                                  isCopied
-                                    ? "sentiment.positiveDefault"
-                                    : "content.tertiary"
-                                }
-                              >
-                                <Icon
-                                  as={isCopied ? MdCheckCircle : MdContentCopy}
-                                  boxSize={5}
-                                />
-                              </IconButton>
-                            </HStack>
-                          </>
-                        )}
-                    </>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={markdownComponents}
+                    >
+                      {m.text}
+                    </ReactMarkdown>
+                    {m.choices && onReply && (
+                      <ChatChoices
+                        choices={m.choices}
+                        disabled={Boolean(isGenerating)}
+                        answered={!isLast}
+                        lng={lng}
+                        onReply={onReply}
+                      />
+                    )}
+                    {isLast && messages.length > 1 && !isGenerating && (
+                      <HStack mt={2} justify="flex-end">
+                        <IconButton
+                          onClick={() => copyToClipboard(m.text)}
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t("copy-text")}
+                          color={
+                            isCopied
+                              ? "sentiment.positiveDefault"
+                              : "content.tertiary"
+                          }
+                        >
+                          <Icon
+                            as={isCopied ? MdCheckCircle : MdContentCopy}
+                            boxSize={4}
+                          />
+                        </IconButton>
+                      </HStack>
+                    )}
                   </Box>
                 )}
-                {/* Fill remaining space to the right of an assistant bubble. */}
-                {!isUser && !shouldShowPulsing && <Spacer />}
-              </Box>
-            </HStack>
-          </Box>
+                {m.visuals?.map((visual, index) => (
+                  <ChatVisualFrame
+                    key={`${visual.title}-${index}`}
+                    html={visual.html}
+                    title={visual.title}
+                    lng={lng}
+                    onHeightChange={isLast ? scrollToBottom : undefined}
+                  />
+                ))}
+                {m.screenPreviews?.map((preview) => (
+                  <ScreenPreviewCard
+                    key={`${preview.screen}-${preview.cityId}-${preview.inventoryId}-${preview.title}`}
+                    preview={preview}
+                    links={m.visibleLinks ?? []}
+                    lng={lng}
+                    t={t}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </VStack>
+            )}
+          </HStack>
         );
       })}
     </Box>

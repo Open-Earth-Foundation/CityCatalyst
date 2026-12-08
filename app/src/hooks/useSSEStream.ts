@@ -26,6 +26,8 @@ export interface SSEStreamOptions {
   onToolResult?: (tool: ToolResultPayload) => void;
   onProgress?: (progress: unknown) => void;
   onReasoning?: (reasoning: unknown) => void;
+  /** Receives a successful done event's payload before `onComplete`. */
+  onDone?: (data: SSEDataRecord) => void;
   onComplete?: () => void;
   onError?: (error: string, code?: string, details?: SSEErrorDetails) => void;
   onWarning?: (warning: string) => void;
@@ -179,6 +181,9 @@ export function useSSEStream(
               for (const toolResult of collectToolResultPayloads(event.data)) {
                 options.onToolResult(toolResult);
               }
+            }
+            if (isRecord(event.data) && event.data.ok === true) {
+              options.onDone?.(event.data);
             }
             if (
               isRecord(event.data) &&

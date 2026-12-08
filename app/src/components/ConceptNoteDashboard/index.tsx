@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Box,
@@ -15,7 +15,7 @@ import {
 } from "@chakra-ui/react";
 import { motion, useReducedMotion } from "framer-motion";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LuArrowUpRight,
   LuBuilding2,
@@ -62,6 +62,8 @@ import {
   normalizePopulationData,
 } from "./utils";
 
+import { NEW_CONCEPT_NOTE_PARAM } from "@/util/clima-screens";
+
 interface ConceptNoteDashboardProps {
   cityId: string;
   lng: string;
@@ -76,7 +78,26 @@ export function ConceptNoteDashboard({
   const { t } = useTranslation(lng, "concept-notes");
   const router = useRouter();
   const reducedMotion = useReducedMotion() ?? false;
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requestedNewNote = searchParams?.get(NEW_CONCEPT_NOTE_PARAM) === "1";
+  const [createDialogOpen, setCreateDialogOpen] = useState(requestedNewNote);
+  // Clima's "new concept note" link opens the dialog once, also when the list
+  // is already open, then drops the flag so a reload or Back does not reopen it.
+  const [openedFromLink, setOpenedFromLink] = useState(requestedNewNote);
+  if (requestedNewNote !== openedFromLink) {
+    setOpenedFromLink(requestedNewNote);
+    if (requestedNewNote) setCreateDialogOpen(true);
+  }
+  useEffect(() => {
+    if (!requestedNewNote) return;
+    const params = new URLSearchParams(searchParams?.toString());
+    params.delete(NEW_CONCEPT_NOTE_PARAM);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, requestedNewNote, router, searchParams]);
   const [retryRun, setRetryRun] = useState<ConceptNoteRun | null>(null);
   const [uploadingRunId, setUploadingRunId] = useState<string | null>(null);
   const [lifecycleDialog, setLifecycleDialog] = useState<{

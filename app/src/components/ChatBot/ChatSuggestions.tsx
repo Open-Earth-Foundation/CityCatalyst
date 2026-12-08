@@ -39,14 +39,15 @@ export function ChatSuggestions({
           onClick={() => onSuggestionClick(suggestion.message)}
           bg="sentiment.positiveOverlay"
           color="interactive.primary"
-          py={2}
-          px={4}
+          py={1.5}
+          px={3}
+          h="auto"
           textTransform="none"
-          fontSize="16px"
+          fontSize="14px"
           fontFamily="body"
           w="fit-content"
-          letterSpacing="0.5px"
-          lineHeight="24px"
+          letterSpacing="0.25px"
+          lineHeight="20px"
           fontWeight="400"
           whiteSpace="nowrap"
           display="inline-block"

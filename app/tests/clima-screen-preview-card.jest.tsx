@@ -1,0 +1,184 @@
+/** @jest-environment jsdom */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { ScreenPreview } from "@/util/clima-screens";
+
+const push = jest.fn<(href: string) => void>();
+type Query = { data?: unknown; isLoading: boolean; isError?: boolean };
+const queries: {
+  cities: Query;
+  results: Query;
+  cityYears: Query;
+  inventory: Query;
+} = {
+  cities: { isLoading: false },
+  results: { isLoading: false },
+  cityYears: { isLoading: false },
+  inventory: { isLoading: false },
+};
+const skipped: Record<string, boolean> = {};
+
+jest.unstable_mockModule("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
+jest.unstable_mockModule("@/services/api", () => ({
+  api: {
+    useGetCitiesAndYearsQuery: () => queries.cities,
+    useGetUserInfoQuery: () => ({ data: { numberFormat: undefined } }),
+    useGetResultsQuery: () => queries.results,
+    useGetInventoryQuery: (_id: string, options: { skip: boolean }) => {
+      skipped.inventory = options.skip;
+      return options.skip ? { isLoading: false } : queries.inventory;
+    },
+    useGetCityYearsQuery: (_id: string, options: { skip: boolean }) => {
+      skipped.cityYears = options.skip;
+      return options.skip ? { isLoading: false } : queries.cityYears;
+    },
+  },
+}));
+
+let ScreenPreviewCard: typeof import("@/components/ChatBot/screen-preview-card").ScreenPreviewCard;
+let root: Root;
+let container: HTMLDivElement;
+const originalClone = globalThis.structuredClone;
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options?.city ? `${key}:${options.city}` : key) as never;
+
+beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.structuredClone = (value) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value));
+  ({ ScreenPreviewCard } =
+    await import("@/components/ChatBot/screen-preview-card"));
+});
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  globalThis.structuredClone = originalClone;
+});
+beforeEach(() => {
+  push.mockReset();
+  queries.cities = {
+    isLoading: false,
+    data: [
+      {
+        city: { cityId: "la", name: "Los Angeles" },
+        years: [{ year: 2023, inventoryId: "la-2023" }],
+      },
+    ],
+  };
+  queries.results = {
+    isLoading: false,
+    data: {
+      totalEmissions: {
+        total: "25000000000",
+        bySector: [
+          {
+            sectorName: "Stationary Energy",
+            co2eq: "15000000000",
+            percentage: 60,
+          },
+          {
+            sectorName: "Transportation",
+            co2eq: "10000000000",
+            percentage: 40,
+          },
+        ],
+      },
+      topEmissions: { bySubSector: [] },
+    },
+  };
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+async function render(preview: ScreenPreview, onNavigate = jest.fn()) {
+  await act(async () => {
+    root.render(
+      <ChakraProvider value={defaultSystem}>
+        <ScreenPreviewCard
+          preview={preview}
+          links={[]}
+          lng="en"
+          t={t}
+          onNavigate={onNavigate}
+        />
+      </ChakraProvider>,
+    );
+  });
+  return onNavigate;
+}
+
+function button(): HTMLButtonElement {
+  const found = container.querySelector("button");
+  if (!found) throw new Error("no button");
+  return found;
+}
+
+it("previews the inventory's real totals and opens it", async () => {
+  const onNavigate = await render({
+    screen: "inventory",
+    title: "Los Angeles 2023",
+    cityId: "la",
+    inventoryId: "la-2023",
+  });
+
+  const numbers = container.querySelector(
+    '[data-testid="screen-preview-numbers"]',
+  );
+  expect(container.textContent).toContain("Los Angeles · 2023");
+  expect(numbers?.textContent).toContain("Stationary Energy");
+  expect(numbers?.textContent).toContain("60%");
+  expect(numbers?.textContent).toMatch(/25/);
+
+  await act(async () => button().click());
+  expect(push).toHaveBeenCalledWith("/en/cities/la/GHGI/la-2023");
+  expect(onNavigate).toHaveBeenCalled();
+});
+
+it("starts a new concept note for the city", async () => {
+  await render({ screen: "new_concept_note", title: "New note", cityId: "la" });
+
+  expect(container.textContent).toContain(
+    "screen-preview-new-concept-note:Los Angeles",
+  );
+  await act(async () => button().click());
+  expect(push).toHaveBeenCalledWith("/en/cities/la/concept-notes?new=1");
+});
+
+it("checks a city outside direct memberships with the city-years read", async () => {
+  queries.cityYears = {
+    isLoading: false,
+    data: {
+      city: { cityId: "proj", name: "Project City" },
+      years: [{ year: 2022, inventoryId: "proj-2022" }],
+    },
+  };
+  await render({ screen: "inventory_data", title: "Data", cityId: "proj" });
+
+  expect(skipped.cityYears).toBe(false);
+  await act(async () => button().click());
+  expect(push).toHaveBeenCalledWith("/en/cities/proj/GHGI/proj-2022/data");
+});
+
+it("offers no open action for a city the user cannot reach", async () => {
+  queries.cityYears = { isLoading: false, isError: true };
+  await render({ screen: "city_dashboard", title: "x", cityId: "nope" });
+
+  expect(container.querySelector("button")).toBeNull();
+  expect(container.textContent).toContain("screen-preview-unknown_city");
+});

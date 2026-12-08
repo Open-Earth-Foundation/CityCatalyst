@@ -103,6 +103,9 @@ class TermMapping(ApiModel):
     ipcc_term: str | None
     kind: str
     status: Literal["ok", "choose"]
+    choices: list[str] | None = Field(
+        default=None, description="IPCC term ids to pick from when status is choose."
+    )
 
 
 class TermsMapRequest(ApiModel):

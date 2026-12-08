@@ -1,3 +1,4 @@
+from app.mock.fixtures.loader import load_fixture
 from tests.conftest import upload
 
 CAP = ("climate_action_plan_2020.pdf", b"%PDF-1.4", "application/pdf")
@@ -9,7 +10,7 @@ def test_terms_map_returns_choose_and_ok(client, crva_id):
     rows = r.json()
     assert {row["status"] for row in rows} == {"ok", "choose"}
     first = rows[0]
-    assert set(first) == {"term", "where", "ipccTerm", "kind", "status"}
+    assert set(first) == {"term", "where", "ipccTerm", "kind", "status", "choices"}
     assert set(first["where"]) == {"documentId", "page"}
     assert all(row["where"]["documentId"] is None for row in rows)
     assert next(r for r in rows if r["status"] == "choose")["ipccTerm"] is None
@@ -37,3 +38,13 @@ def test_terms_save_returns_body(client, crva_id):
     body = {"mappings": rows, "confirmed": True}
     r = client.put(f"/crva/{crva_id}/terms", json=body)
     assert r.status_code == 200 and r.json() == body
+
+
+def test_choose_rows_carry_ipcc_choices(client, crva_id):
+    rows = client.post("/terms/map", json={"crvaId": crva_id}).json()
+    ipcc = {t["id"] for t in load_fixture("taxonomy")["ipccTerms"]}
+    for row in rows:
+        if row["status"] == "choose":
+            assert row["choices"] and set(row["choices"]) <= ipcc
+        else:
+            assert row["choices"] is None

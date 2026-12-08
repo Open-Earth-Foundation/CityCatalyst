@@ -37,6 +37,7 @@ async def map_terms(
             "ipcc_term": row["ipccTerm"],
             "kind": row["kind"],
             "status": row["status"],
+            "choices": row.get("choices"),
         }
         for row in load_fixture("terms")
     ]

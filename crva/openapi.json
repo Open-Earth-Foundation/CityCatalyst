@@ -1677,6 +1677,21 @@
       "TermMapping": {
         "description": "A term found in the sources and the IPCC term it maps to.",
         "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IPCC term ids to pick from when status is choose.",
+            "title": "Choices"
+          },
           "ipccTerm": {
             "anyOf": [
               {

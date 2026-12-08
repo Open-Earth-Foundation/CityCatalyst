@@ -17,6 +17,7 @@ from app.mock.fixtures.loader import load_fixture
 from app.mock.scenarios import Scenario, scenario, simulate_latency
 from app.mock.store import store
 from app.routes.assessment import get_owned_crva
+from app.routes.coverage import reset_validation
 from app.routes.extraction import current_status, run_error
 
 ADAPTER = {"id": "crva.risk_fields", "version": "0.1.0"}
@@ -198,6 +199,7 @@ async def update_document(
     await simulate_latency(sc)
     doc = get_owned_document(document_id, city)
     doc["details"] = {**doc["details"], **body.model_dump(exclude_unset=True)}
+    reset_validation(doc["crva_id"])
     return build_document(doc)
 
 

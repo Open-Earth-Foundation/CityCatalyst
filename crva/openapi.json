@@ -148,6 +148,67 @@
         "title": "Coverage",
         "type": "object"
       },
+      "CoverageRow": {
+        "description": "One essential source and whether the uploaded documents cover it.",
+        "properties": {
+          "helper": {
+            "title": "Helper",
+            "type": "string"
+          },
+          "matchedDocs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matcheddocs",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notFoundIn": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notfoundin",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "provided",
+              "covered",
+              "limited",
+              "notFound",
+              "requested",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usualNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Usualnames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n",
+          "name",
+          "usualNames",
+          "helper",
+          "status",
+          "matchedDocs",
+          "notFoundIn"
+        ],
+        "title": "CoverageRow",
+        "type": "object"
+      },
       "Crva": {
         "description": "One assessment of one city.",
         "properties": {
@@ -1033,6 +1094,43 @@
         "title": "ScenarioItem",
         "type": "object"
       },
+      "SourceCoverage": {
+        "description": "The checklist, its count and the state of the validation run.",
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "validation": {
+            "enum": [
+              "idle",
+              "running",
+              "completed"
+            ],
+            "title": "Validation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "covered",
+          "total",
+          "validation"
+        ],
+        "title": "SourceCoverage",
+        "type": "object"
+      },
       "SourceRef": {
         "description": "The document version an extraction read.",
         "properties": {
@@ -1050,6 +1148,37 @@
           "version"
         ],
         "title": "SourceRef",
+        "type": "object"
+      },
+      "SourceRequest": {
+        "description": "A request to someone for an essential source (no email is sent).",
+        "properties": {
+          "coreSource": {
+            "maximum": 13.0,
+            "minimum": 1.0,
+            "title": "Coresource",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "toEmail": {
+            "title": "Toemail",
+            "type": "string"
+          },
+          "toName": {
+            "title": "Toname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coreSource",
+          "toName",
+          "toEmail",
+          "message"
+        ],
+        "title": "SourceRequest",
         "type": "object"
       },
       "Taxonomy": {
@@ -1214,6 +1343,21 @@
           "jobs"
         ],
         "title": "UploadAccepted",
+        "type": "object"
+      },
+      "ValidationAccepted": {
+        "description": "Body of the 202 returned when validation starts.",
+        "properties": {
+          "status": {
+            "const": "running",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ValidationAccepted",
         "type": "object"
       },
       "ValidationError": {
@@ -1949,6 +2093,265 @@
         "summary": "Upload Document",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/crva/{crva_id}/source-coverage": {
+      "get": {
+        "operationId": "get_coverage_crva__crva_id__source_coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceCoverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Coverage",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
+    "/crva/{crva_id}/source-coverage/validate": {
+      "post": {
+        "operationId": "validate_coverage_crva__crva_id__source_coverage_validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Coverage",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
+    "/crva/{crva_id}/source-requests": {
+      "post": {
+        "operationId": "create_source_request_crva__crva_id__source_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Source Request",
+        "tags": [
+          "coverage"
         ]
       }
     },

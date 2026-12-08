@@ -2,20 +2,7 @@ import json
 from datetime import UTC, datetime
 
 from app.mock.store import store
-
-PDF = ("cap-2020.pdf", b"%PDF-1.4", "application/pdf")
-
-
-def upload(client, crva_id, details=None, file=PDF, headers=None):
-    data = {"details": json.dumps(details)} if details is not None else None
-    r = client.post(
-        f"/crva/{crva_id}/documents",
-        files={"file": file},
-        data=data,
-        headers=headers,
-    )
-    assert r.status_code == 202, r.text
-    return r.json()
+from tests.conftest import PDF, upload
 
 
 def test_upload_returns_document_source_and_job(client, crva_id):

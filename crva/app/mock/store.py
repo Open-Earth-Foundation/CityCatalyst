@@ -28,8 +28,9 @@ class Store:
             del self.runs[run_id]
 
     def delete_crva(self, crva_id: str) -> None:
-        """Remove a CRVA together with its documents and runs."""
+        """Remove a CRVA together with its documents, runs and coverage."""
         self.crvas.pop(crva_id, None)
+        self.coverage.pop(crva_id, None)
         for doc_id in [
             d for d, doc in self.documents.items() if doc["crva_id"] == crva_id
         ]:

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -39,3 +41,18 @@ def crva_id(client):
         },
     )
     return created.json()["id"]
+
+
+PDF = ("cap-2020.pdf", b"%PDF-1.4", "application/pdf")
+
+
+def upload(client, crva_id, details=None, file=PDF, headers=None):
+    data = {"details": json.dumps(details)} if details is not None else None
+    r = client.post(
+        f"/crva/{crva_id}/documents",
+        files={"file": file},
+        data=data,
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    return r.json()

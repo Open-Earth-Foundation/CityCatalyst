@@ -76,10 +76,10 @@ jest.mock("@/backend/hiap/HiapNativeInputCatalogService", () => ({
   resolveHIAPCatalogScope: jest.fn(),
 }));
 
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn() },
 }));
-jest.mock("@/services/logger", () => ({
+jest.mock("@/modules/shared/logger", () => ({
   logger: { info: jest.fn() },
 }));
 

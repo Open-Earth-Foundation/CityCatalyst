@@ -16,7 +16,7 @@ type CompleteArgs = {
 const complete =
   jest.fn<(args: CompleteArgs) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({ complete }),
   LLMError: class LLMError extends Error {
     code: string;
@@ -27,7 +27,7 @@ jest.unstable_mockModule("@/backend/llm", () => ({
   },
   LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: {
     info: jest.fn(),
     warn: jest.fn(),
@@ -735,7 +735,7 @@ describe("extractInventoryFromStructured", () => {
   });
 
   it("falls back to jsonMode when the provider rejects the schema", async () => {
-    const { LLMError } = await import("@/backend/llm");
+    const { LLMError } = await import("@/modules/shared/llm");
     complete.mockImplementation(async (args) => {
       if (args.jsonSchema) {
         throw new (

@@ -36,7 +36,7 @@ import ProgressLoader from "@/components/ProgressLoader";
 import type { SubCategoryAttributes } from "@/models/SubCategory";
 import type { InventoryValueAttributes } from "@/models/InventoryValue";
 import type { SubSectorAttributes } from "@/models/SubSector";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getApiErrorMessage, isFetchBaseQueryError } from "@/util/helpers";
 
 interface SubcategoryItem {

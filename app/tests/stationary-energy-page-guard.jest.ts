@@ -8,7 +8,7 @@ const hasServerFeatureFlag = jest.fn<(flag: string) => boolean>();
 
 jest.unstable_mockModule("next/navigation", () => ({ notFound }));
 jest.unstable_mockModule("next/server", () => ({ connection }));
-jest.unstable_mockModule("@/util/feature-flags", () => ({
+jest.unstable_mockModule("@/modules/shared/feature-flags", () => ({
   FeatureFlags: {
     CA_SERVICE_INTEGRATION: "CA_SERVICE_INTEGRATION",
     STATIONARY_ENERGY_AGENTIC: "STATIONARY_ENERGY_AGENTIC",

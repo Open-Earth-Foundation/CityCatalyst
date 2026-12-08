@@ -1,5 +1,5 @@
 import { GLOBAL_API_URL } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import createHttpError from "http-errors";
 import wellknown from "wellknown";
 

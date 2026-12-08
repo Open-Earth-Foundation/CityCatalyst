@@ -1,6 +1,6 @@
 import { db } from "@/models";
 import { getEmissionResults } from "@/backend/ResultsService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   ACTION_TYPES,
   HighImpactActionRankingStatus,

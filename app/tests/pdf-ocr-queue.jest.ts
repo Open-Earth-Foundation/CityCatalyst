@@ -108,7 +108,7 @@ jest.unstable_mockModule("@/backend/GHGINativeInputCatalogService", () => ({
   syncPendingGHGIOcrArtifacts,
   withdrawGHGIImportCatalog,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
@@ -718,7 +718,7 @@ describe("PdfOcrJob queue", () => {
       extractionPath: "structured" | "markdown",
       reason: string | null,
     ) => {
-      const { logger } = await import("@/services/logger");
+      const { logger } = await import("@/modules/shared/logger");
       const calls = (logger.info as jest.Mock).mock.calls.filter(
         (call) => call[1] === "Inventory extraction path",
       );
@@ -873,7 +873,7 @@ describe("PdfOcrJob queue", () => {
 
     it("a structured run with no line item falls back to the Markdown path (structured_empty)", async () => {
       const { readFileSync } = await import("node:fs");
-      const { logger } = await import("@/services/logger");
+      const { logger } = await import("@/modules/shared/logger");
       const chartOnly = readFileSync(
         "tests/fixtures/structured/chart-caption-only.json",
         "utf8",
@@ -981,7 +981,7 @@ describe("PdfOcrJob queue", () => {
     });
 
     it("a structured run emptied by the year filter falls back to the Markdown path", async () => {
-      const { LLMError, LLMErrorCode } = await import("@/backend/llm/types");
+      const { LLMError, LLMErrorCode } = await import("@/modules/shared/llm/types");
       extractStructured.mockRejectedValueOnce(
         new LLMError(
           "Inventory not found for the target year",

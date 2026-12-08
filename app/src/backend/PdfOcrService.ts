@@ -31,11 +31,13 @@ import {
   type ExtractOptions,
   type ExtractionResult,
 } from "@/backend/InventoryExtractionService";
-// The types module only: the client entry point needs a configured logger.
-import { LLMError } from "@/backend/llm/types";
+// The types module only: the server entry loads the LLM client, which needs
+// a configured logger.
+// eslint-disable-next-line no-restricted-imports
+import { LLMError } from "@/modules/shared/llm/types";
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   syncGHGIImportedInventorySource,
   syncGHGIOcrArtifact,

@@ -1,5 +1,9 @@
-import { env } from "@/lib/runtime-env";
-import { FeatureFlags, hasFeatureFlag, hasServerFeatureFlag } from "@/util/feature-flags";
+import {
+  env,
+  FeatureFlags,
+  hasFeatureFlag,
+  hasServerFeatureFlag,
+} from "@/modules/shared";
 
 /** Server-side identity OIDC settings. Secret never goes to the browser. */
 export function getIdentityServerConfig(): {

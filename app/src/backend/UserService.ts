@@ -19,7 +19,7 @@ import {
   hasOrgOwnerLevelAccess,
   hasProjectOwnerLevelAccess,
 } from "@/backend/RoleBasedAccessService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import EmailService from "@/backend/EmailService";
 import uniqBy from "lodash/uniqBy";
 

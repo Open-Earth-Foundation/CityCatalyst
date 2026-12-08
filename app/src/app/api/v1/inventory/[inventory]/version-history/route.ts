@@ -7,7 +7,7 @@ import { Op } from "sequelize";
 import VersionHistoryService from "@/backend/VersionHistoryService";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { Inventory_Sector_Hierarchy } from "@/backend/InventoryProgressService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import type { SubCategory } from "@/models/SubCategory";
 import { VersionHistoryEntry } from "@/util/types";

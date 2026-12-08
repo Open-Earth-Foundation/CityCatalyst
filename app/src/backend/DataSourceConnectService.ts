@@ -2,7 +2,7 @@ import { db } from "@/models";
 import { City } from "@/models/City";
 import { DataSourceI18n as DataSource } from "@/models/DataSourceI18n";
 import { Inventory } from "@/models/Inventory";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { groupBy } from "@/util/helpers";
 import {
   getScopesForInventoryAndSector,

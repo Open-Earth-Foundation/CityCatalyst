@@ -2,7 +2,7 @@ import "@/util/big_int_json";
 import { db } from "@/models";
 import type { Version } from "@/models/Version";
 import { isOmittedGPCReference } from "@/util/GHGI/reported-totals";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { VersionChange } from "@/util/types";
 import createHttpError from "http-errors";
 import { randomUUID } from "node:crypto";

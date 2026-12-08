@@ -19,7 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/models";
 import { OAuthTokenType, signOAuthToken } from "@/lib/auth/oauth-signing";
 import { apiHandler } from "@/util/api";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import {
   expectStatusCode,
   setupOAuthSigningKey,

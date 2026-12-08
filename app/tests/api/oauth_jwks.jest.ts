@@ -34,7 +34,7 @@ import {
 } from "@/lib/auth/oauth-signing";
 import { clearJwksCache, verifyAccessTokenWith } from "@/lib/auth/oauth-verify";
 import { apiHandler } from "@/util/api";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import { expectStatusCode, setupTests, teardownTests } from "../helpers";
 
 const ORIGIN = "http://localhost:3000";

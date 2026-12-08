@@ -14,7 +14,7 @@ import PopulationService from "@/backend/PopulationService";
 import CityBoundaryService, {
   CityBoundary,
 } from "@/backend/CityBoundaryService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { toShort } from "@/util/notation-keys";
 import { isUnsplitSubsectorRef } from "@/util/GHGI/reported-totals";
 import { hasSignedNumericValue } from "@/util/parse-numeric-cell";

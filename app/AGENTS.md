@@ -245,7 +245,7 @@ Add `@swagger` comments above imports for OpenAPI generation:
 
 ## RTK Query (`src/services/api.ts`)
 
-Main client-side data layer. Uses `fetchBaseQuery` with `baseUrl: "/api/v1/"` and `credentials: "include"`.
+Main client-side data layer. The base API (`fetchBaseQuery` with `baseUrl: "/api/v1/"` and `credentials: "include"`, plus `tagTypes`) is in `src/modules/shared/base-api.ts`; `api.ts` adds the endpoints with `baseApi.injectEndpoints`.
 
 ### Existing Tag Types
 
@@ -325,7 +325,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 
 ---
 
-## Feature Flags (`src/util/feature-flags.ts`)
+## Feature Flags (`src/modules/shared/feature-flags.ts`)
 
 ```
 ENTERPRISE_MODE, PROJECT_OVERVIEW_ENABLED, ACCOUNT_SETTINGS_ENABLED,
@@ -334,20 +334,20 @@ ANALYTICS_ENABLED, CCRA_MODULE, CA_SERVICE_INTEGRATION, HIGHLIGHT_ENABLED
 # Login is OIDC via core-identity-service; credentials/2FA columns are gone from User.
 ```
 
-- Parsed from `NEXT_PUBLIC_FEATURE_FLAGS` env (comma-separated) via `env()` from `@/lib/runtime-env`
+- Parsed from `NEXT_PUBLIC_FEATURE_FLAGS` env (comma-separated) via `env()` from `@/modules/shared`
 - QA override via `localStorage` key `qa_feature_flags`
 - Use `hasFeatureFlag(flag)` on client, `hasServerFeatureFlag(flag)` on server
 
 ---
 
-## Runtime public env (`src/lib/runtime-env/`)
+## Runtime public env (`src/modules/shared/runtime-env/`)
 
 Replaces `next-runtime-env`. Injects allowlisted `NEXT_PUBLIC_*` vars into
 `window.__ENV` at request time so k8s/runtime values are not frozen at build time.
 `RuntimeEnvScript` uses `connection()` so the layout is not statically prerendered
 with an empty env from the Docker build.
 
-- Client/shared: `import { env } from "@/lib/runtime-env"` then `env("NEXT_PUBLIC_…")`
+- Client/shared: `import { env } from "@/modules/shared"` then `env("NEXT_PUBLIC_…")`
 - Add new browser-facing keys to `PUBLIC_RUNTIME_ENV_KEYS` in `keys.ts`
 - Full guide: [docs/RUNTIME_ENV.md](./docs/RUNTIME_ENV.md)
 
@@ -390,7 +390,7 @@ with an empty env from the Docker build.
 - **Import order**: external → internal (`@/`) → relative (`./`)
 - **Functions**: Small, focused, explicit return types preferred
 - **Errors**: Use `http-errors` on server, meaningful messages always
-- **Logging**: `import { logger } from "@/services/logger"` (Pino)
+- **Logging**: `import { logger } from "@/modules/shared"` (Pino)
 - **Styling**: Chakra v3 semantic tokens (never raw colors)
 - **Strings**: All user-facing text via `t()` from i18next
 

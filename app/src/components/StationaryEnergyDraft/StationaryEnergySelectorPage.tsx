@@ -20,7 +20,7 @@ import ProgressLoader from "@/components/ProgressLoader";
 import { Button } from "@/components/ui/button";
 import Wrapper from "@/components/wrapper";
 import { api } from "@/services/api";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import { getParamValueRequired } from "@/util/helpers";
 import type { CityYearData } from "@/util/types";
 

@@ -8,7 +8,7 @@ import { MdArrowForward } from "react-icons/md";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export default function Onboarding(props: {
   params: Promise<{ lng: string }>;

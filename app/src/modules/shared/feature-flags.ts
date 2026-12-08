@@ -1,4 +1,4 @@
-import { env } from "@/lib/runtime-env";
+import { env } from "./runtime-env";
 
 export enum FeatureFlags {
   ENTERPRISE_MODE = "ENTERPRISE_MODE",

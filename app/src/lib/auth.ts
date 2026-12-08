@@ -1,7 +1,7 @@
 import { DefaultSession, getServerSession, NextAuthOptions } from "next-auth";
 import type { OAuthConfig } from "next-auth/providers/oauth";
 import { Roles } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import crypto from "node:crypto";
 import { getIdentityServerConfig } from "./identity/config";
 import { ensureLocalUserFromOidc } from "./identity/user";

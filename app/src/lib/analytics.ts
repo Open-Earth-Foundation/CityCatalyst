@@ -1,7 +1,6 @@
 import posthog from "posthog-js";
-import { env } from "@/lib/runtime-env";
+import { env, FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import Cookies from "js-cookie";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
 import {
   CONSENT_COOKIE_NAME,
   CONSENT_SUBJECT_COOKIE,

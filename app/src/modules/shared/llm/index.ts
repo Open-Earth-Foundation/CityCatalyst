@@ -28,6 +28,7 @@ export type {
   LLMConfig,
   LLMCompleteOptions,
   LLMCompleteResult,
+  LLMFileConfig,
   LLMMessage,
   LLMMessageRole,
   LLMModelConfig,

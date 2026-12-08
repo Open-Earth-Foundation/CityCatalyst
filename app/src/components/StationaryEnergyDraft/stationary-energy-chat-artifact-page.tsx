@@ -20,7 +20,7 @@ import type { DraftStage } from "@/components/StationaryEnergyDraft/flow";
 import { useStationaryEnergyChatArtifactController } from "@/components/StationaryEnergyDraft/use-stationary-energy-chat-artifact-controller";
 import { useTranslation } from "@/i18n/client";
 import { api } from "@/services/api";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import { getParamValueRequired } from "@/util/helpers";
 
 interface StationaryEnergyChatArtifactPageProps {

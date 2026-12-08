@@ -28,11 +28,11 @@ import { randomUUID } from "crypto";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import { sendEmail } from "@/lib/email";
+import { sendEmail } from "@/modules/shared/server";
 import { render } from "react-email";
 import { InviteUserToMultipleCitiesTemplate } from "@/lib/emails/InviteUserToMultipleCitiesTemplate";
 import { Op } from "sequelize";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InviteStatus, Roles } from "@/util/types";
 
 import { subDays } from "date-fns";

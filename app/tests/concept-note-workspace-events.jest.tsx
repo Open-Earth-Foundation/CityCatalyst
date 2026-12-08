@@ -41,7 +41,7 @@ jest.unstable_mockModule("@/lib/hooks", () => ({
 jest.unstable_mockModule("@/services/api", () => ({
   api: { util: { updateQueryData, upsertQueryEntries, invalidateTags } },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { warn: jest.fn() },
 }));
 

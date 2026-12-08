@@ -18,18 +18,10 @@ import {
 } from "@/lib/auth/oauth-signing";
 import { verifyAccessToken } from "@/lib/auth/oauth-verify";
 import { AppSession, Auth } from "@/lib/auth";
-import { CustomInviteError } from "@/lib/custom-errors/custom-invite-error";
-import { ManualInputValidationError } from "@/lib/custom-errors/manual-input-error";
-import { CustomOrganizationError } from "@/lib/custom-errors/organization-error";
+import { CustomInviteError, ManualInputValidationError, CustomOrganizationError, logger, FeatureFlags, hasFeatureFlag, hasServerFeatureFlag } from "@/modules/shared";
 import { H } from "@/lib/highlight";
 import { db } from "@/models";
 import { Organization } from "@/models/Organization";
-import { logger } from "@/services/logger";
-import {
-  FeatureFlags,
-  hasFeatureFlag,
-  hasServerFeatureFlag,
-} from "@/util/feature-flags";
 import { RateLimiter } from "@/util/rate-limiter";
 import { Roles } from "@/util/types";
 

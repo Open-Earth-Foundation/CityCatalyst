@@ -108,7 +108,7 @@ import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /** Quick response for tabular uploads; validation/processing runs in background. */
 export const maxDuration = 30;

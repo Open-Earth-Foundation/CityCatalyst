@@ -5,7 +5,7 @@ The multipart upload is left out here; test_flows.py covers it.
 
 import pytest
 import schemathesis
-from hypothesis import HealthCheck, settings
+from hypothesis import HealthCheck, assume, settings
 from schemathesis.checks import not_a_server_error
 from schemathesis.specs.openapi.checks import response_schema_conformance
 
@@ -24,6 +24,10 @@ pytestmark = pytest.mark.contract
 
 schema = schema.exclude(method="POST", path="/crva/{crva_id}/documents")
 
+# Fixed paths under /crva/ that match before /crva/{crva_id}. Schemathesis reuses
+# path literals as parameter values; a CRVA id (a UUID) is never one of these.
+RESERVED_CRVA_IDS = {"taxonomy", "fields"}
+
 
 @schema.parametrize()
 @settings(
@@ -32,6 +36,7 @@ schema = schema.exclude(method="POST", path="/crva/{crva_id}/documents")
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )
 def test_operation_conforms_to_schema(case):
+    assume((case.path_parameters or {}).get("crva_id") not in RESERVED_CRVA_IDS)
     case.call_and_validate(
         headers=CONTRACT_HEADERS,
         checks=[not_a_server_error, response_schema_conformance],

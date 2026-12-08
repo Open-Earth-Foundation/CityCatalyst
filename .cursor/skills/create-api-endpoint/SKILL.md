@@ -73,7 +73,7 @@ get<Resource>: builder.query<ResponseType, string>({
 }),
 ```
 
-Add tag type to `tagTypes` array if new.
+Add tag type to the `tagTypes` array in `src/modules/shared/base-api.ts` if new.
 
 ### Step 5: Add i18n Keys
 

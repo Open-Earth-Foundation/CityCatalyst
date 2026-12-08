@@ -1,18 +1,4 @@
-import pino from "pino";
-
-const LOG_LEVEL =
-  process.env.LOG_LEVEL ||
-  (process.env.NODE_ENV === "production" ? "info" : "debug");
-
-export const logger = pino({
-  timestamp: pino.stdTimeFunctions.isoTime,
-  level: LOG_LEVEL,
-  formatters: {
-    level(label) {
-      return { level: label };
-    },
-    log(object) {
-      return object;
-    },
-  },
-});
+// Transitional re-export (CC-1312). The code lives in src/modules/shared.
+// Import from "@/modules/shared" or "@/modules/shared/server" instead.
+// eslint-disable-next-line no-restricted-imports
+export * from "@/modules/shared/logger";

@@ -1,7 +1,4 @@
-export { env } from "./env";
-export { RuntimeEnvScript } from "./RuntimeEnvScript";
-export {
-  getPublicRuntimeEnv,
-  PUBLIC_RUNTIME_ENV_KEYS,
-  type PublicRuntimeEnvKey,
-} from "./keys";
+// Transitional re-export (CC-1312). The code lives in src/modules/shared.
+// Import from "@/modules/shared" or "@/modules/shared/server" instead.
+// eslint-disable-next-line no-restricted-imports
+export * from "@/modules/shared/runtime-env";

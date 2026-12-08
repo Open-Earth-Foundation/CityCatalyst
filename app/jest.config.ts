@@ -29,6 +29,7 @@ const config: JestConfigWithTsJest = {
   extensionsToTreatAsEsm: [".ts", ".tsx"],
 
   moduleNameMapper: {
+    "^server-only$": "<rootDir>/tests/stubs/server-only.ts",
     "^@/(.*)$": "<rootDir>/src/$1",
   },
 
@@ -77,6 +78,7 @@ const config: JestConfigWithTsJest = {
     "!src/data/**",
     "!src/lib/emails/**",
     "!src/i18n/**",
+    "!src/modules/shared/i18n/**",
     "!**/node_modules/**",
     "!**/*.config.{ts,js}",
     "!**/coverage/**",

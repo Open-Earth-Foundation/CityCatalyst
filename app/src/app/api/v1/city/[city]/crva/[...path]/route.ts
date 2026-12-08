@@ -125,6 +125,7 @@ const handler = apiHandler(async (req: NextRequest, { params, session }) => {
         throw new createHttpError.BadRequest("Invalid JSON body");
       }
       init.body = JSON.stringify({ ...body, cityId: city });
+      headers["content-type"] = "application/json";
     } else {
       init.body = req.body;
       init.duplex = "half";

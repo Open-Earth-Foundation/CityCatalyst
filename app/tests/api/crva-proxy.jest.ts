@@ -18,10 +18,17 @@ const canAccessCity = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const issueClimateAdvisorUserToken =
   jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const hasServerFeatureFlag = jest.fn();
+const validatePAT = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const hasFeatureFlag = jest.fn();
 
 jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
   PermissionService: { canAccessCity },
+}));
+// apiHandler validates a client Authorization header before the route runs;
+// a personal access token is the way to let one through without a database.
+jest.unstable_mockModule("@/lib/auth/access-token-validator", () => ({
+  isPATToken: (token: string) => token.startsWith("cc_pat_"),
+  validatePAT,
 }));
 jest.unstable_mockModule("@/backend/climate-advisor-token", () => ({
   issueClimateAdvisorUserToken,
@@ -126,6 +133,7 @@ describe("CRVA proxy route", () => {
     delete process.env.CRVA_API_URL;
     hasServerFeatureFlag.mockReturnValue(true);
     jest.spyOn(Auth, "getServerSession").mockResolvedValue(session);
+    validatePAT.mockReset().mockResolvedValue({ session });
     canAccessCity.mockReset().mockResolvedValue({ hasAccess: true });
     issueClimateAdvisorUserToken.mockReset().mockResolvedValue({
       access_token: "issued-token",
@@ -199,6 +207,37 @@ describe("CRVA proxy route", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("http://localhost:8082/crva");
     expect(JSON.parse(init?.body as string)).toEqual({ cityId, name: "A" });
+  });
+
+  it("sends application/json upstream after rewriting the POST crva body", async () => {
+    await call("POST", ["crva"], {
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ cityId: "someone-elses-city", name: "A" }),
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect((init?.headers as Record<string, string>)["content-type"]).toBe(
+      "application/json",
+    );
+  });
+
+  it("forwards only the allow-listed headers", async () => {
+    await call("GET", ["crva", "taxonomy"], {
+      headers: {
+        cookie: "session=secret",
+        authorization: "Bearer cc_pat_client-token",
+        "x-mock-scenario": "slow",
+        "content-type": "application/json",
+      },
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.headers).toEqual({
+      Authorization: "Bearer issued-token",
+      "X-City-Id": cityId,
+      "content-type": "application/json",
+      "X-Mock-Scenario": "slow",
+    });
   });
 
   it("returns 404 when CRVA_SERVICE is off", async () => {

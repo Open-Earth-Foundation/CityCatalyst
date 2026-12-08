@@ -1,6 +1,6 @@
 import { AppSession } from "@/lib/auth";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import createHttpError from "http-errors";
 import { randomUUID } from "node:crypto";
 import DataSourceConnectService from "./DataSourceConnectService";

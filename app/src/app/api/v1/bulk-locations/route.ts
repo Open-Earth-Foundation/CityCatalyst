@@ -4,7 +4,7 @@ import CityBoundaryService, {
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { db } from "@/models";
 import { City } from "@/models/City";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";

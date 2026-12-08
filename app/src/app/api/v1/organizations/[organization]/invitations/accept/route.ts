@@ -45,7 +45,7 @@ import { AcceptOrganizationInvite } from "@/util/validation";
 import { randomUUID } from "crypto";
 import createHttpError from "http-errors";
 import jwt, { JwtPayload } from "jsonwebtoken";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InviteStatus } from "@/util/types";
 import { NextResponse } from "next/server";
 import EmailService from "@/backend/EmailService";

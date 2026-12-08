@@ -14,7 +14,7 @@ import {
   AboutPrivacyIcon,
 } from "../icons";
 import DialogItem from "./DialogItem";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 export default function ClimaAIAssistantDisclaimerDialog({
   t,

@@ -25,7 +25,7 @@
 import { randomUUID } from "node:crypto";
 
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { Roles } from "@/util/types";
 import env from "@next/env";
 import bcrypt from "bcrypt";

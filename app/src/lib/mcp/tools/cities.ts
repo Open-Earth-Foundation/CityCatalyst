@@ -1,6 +1,6 @@
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { AppSession } from "@/lib/auth";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { ProjectService } from "@/backend/ProjectsService";
 
 export const getUserCitiesTool: Tool = {

@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { GhgiIngestPlugin } from "./plugins/GhgiIngestPlugin";
 import { IngestRunner } from "./IngestRunner";
 import { startModuleIngest } from "./start";

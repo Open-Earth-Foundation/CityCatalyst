@@ -9,7 +9,7 @@ import {
 } from "@/backend/ingest/ghgi-run";
 import InventoryReplaceService from "@/backend/InventoryReplaceService";
 import { BulkInventoryImportJobService } from "@/backend/BulkInventoryImportJobService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   BulkInventoryImportItemStatus,
   BulkInventoryImportJobStatus,

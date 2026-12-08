@@ -214,7 +214,7 @@ import {
   syncGHGIInventory,
 } from "@/backend/GHGINativeInputCatalogService";
 import { getInventoryPdfOcrStatus } from "@/backend/PdfOcrService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import { apiHandler } from "@/util/api";
 import { ImportStatusEnum } from "@/util/enums";

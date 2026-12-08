@@ -19,7 +19,7 @@ import { clear, removeSectorData } from "@/features/city/inventoryDataSlice";
 import { api } from "@/services/api";
 import { appendFileToFormData, getParamValueRequired } from "@/util/helpers";
 import { useState } from "react";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import type { InventoryUserFileAttributes } from "@/features/city/inventoryDataSlice";
 
 export default function ReviewPage() {

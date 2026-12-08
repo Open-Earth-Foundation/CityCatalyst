@@ -14,7 +14,7 @@ import type {
 } from "@/util/types";
 import { Inventory } from "@/models/Inventory";
 import type { AppSession } from "@/lib/auth";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { QueryTypes } from "sequelize";
 import { sqlOmitFromTotal } from "@/util/GHGI/reported-totals";
 

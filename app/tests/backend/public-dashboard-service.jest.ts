@@ -67,10 +67,10 @@ jest.mock("@/backend/ModuleDashboardService", () => ({
   },
 }));
 
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
 }));
-jest.mock("@/services/logger", () => ({
+jest.mock("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
 }));
 

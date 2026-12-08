@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 export async function requireConceptNoteBuilderPageEnabled(): Promise<void> {
   // Read flags from the running pod; without this, cacheComponents bakes the

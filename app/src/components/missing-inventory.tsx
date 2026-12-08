@@ -10,7 +10,7 @@ import {
   ProgressCircleRing,
   ProgressCircleRoot,
 } from "@/components/ui/progress-circle";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 const MissingInventory = ({
   lng,

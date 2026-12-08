@@ -1,5 +1,5 @@
 import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
-import type { LLMClient } from "@/backend/llm";
+import type { LLMClient } from "@/modules/shared/server";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import { z } from "zod";
 import { IngestItemError } from "../../types";

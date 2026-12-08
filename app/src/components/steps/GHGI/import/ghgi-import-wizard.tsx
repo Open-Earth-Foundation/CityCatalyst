@@ -30,7 +30,7 @@ import ImportingInventoryStep from "@/components/steps/GHGI/import/importing-inv
 import DataLossWarningModal from "@/components/Modals/data-loss-warning-modal";
 import ReplaceInventoryConfirmModal from "@/components/Modals/replace-inventory-confirm-modal";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getApiErrorMessage } from "@/util/helpers";
 import type { ImportStatusResponse } from "@/util/types";
 import { readImportChunkProgress } from "@/util/import-chunk-progress";

@@ -29,7 +29,9 @@ import {
 
 // The forgot route sends mail through SMTP. Replace it before the route loads.
 const sendEmailMock = jest.fn<(data: unknown) => Promise<void>>();
-jest.unstable_mockModule("@/lib/email", () => ({ sendEmail: sendEmailMock }));
+jest.unstable_mockModule("@/modules/shared/mail", () => ({
+  sendEmail: sendEmailMock,
+}));
 const { POST: forgot } = await import("@/app/api/v1/auth/forgot/route");
 const { POST: resetPassword } =
   await import("@/app/api/v1/auth/password/route");

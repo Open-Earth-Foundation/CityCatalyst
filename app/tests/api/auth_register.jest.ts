@@ -32,7 +32,9 @@ import {
 
 // The route sends mail through SMTP. Replace it before the route is loaded.
 const sendEmailMock = jest.fn<(data: unknown) => Promise<void>>();
-jest.unstable_mockModule("@/lib/email", () => ({ sendEmail: sendEmailMock }));
+jest.unstable_mockModule("@/modules/shared/mail", () => ({
+  sendEmail: sendEmailMock,
+}));
 const { POST: register } = await import("@/app/api/v1/auth/register/route");
 
 const PASSWORD = "Passw0rdTest";

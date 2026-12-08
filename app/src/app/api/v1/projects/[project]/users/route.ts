@@ -6,7 +6,7 @@
  *       - projects
  *     operationId: getProjectUsers
  *     summary: List users who belong to a project (admin only).
- *     description: Returns all users who have access to the specified project. Requires a signed‑in session with admin or organization admin privileges for the project's organization. Response is an array of user objects with their roles and join timestamps.
+ *     description: Returns all users who have access to the specified project. Requires a signed‑in session with admin or organization admin privileges for the project's organization. Response is an array of membership and invitation records.
  *     parameters:
  *       - in: path
  *         name: project
@@ -25,22 +25,21 @@
  *               items:
  *                 type: object
  *                 properties:
- *                   userId:
- *                     type: string
- *                     format: uuid
- *                     description: Unique identifier for the user
  *                   email:
  *                     type: string
  *                     format: email
- *                     description: User's email address
+ *                   name:
+ *                     type: string
+ *                     nullable: true
  *                   role:
  *                     type: string
- *                     enum: ['Admin', 'User', 'Viewer']
- *                     description: User's role within the project
- *                   joinedAt:
+ *                     enum: [org_admin, collaborator]
+ *                   status:
  *                     type: string
- *                     format: date-time
- *                     description: Timestamp when user joined the project
+ *                     enum: [pending, accepted, canceled, expired]
+ *                   cityId:
+ *                     type: string
+ *                     format: uuid
  *                   twoFactorEnabled:
  *                     type: boolean
  *                     description: If two factor authorization is enabled for security
@@ -106,12 +105,9 @@ export const GET = apiHandler(async (_req, { params, session }) => {
   return NextResponse.json(users);
 });
 
-// --- NEW DELETE Handler ---
 export const DELETE = apiHandler(async (req, { params, session }) => {
-  // 2. Get Path Parameter (projectId)
   const { project: projectId } = params;
 
-  // 3. Get Query Parameter (email) from the URL
   const url = new URL(req.url);
   const email = url.searchParams.get("email");
 

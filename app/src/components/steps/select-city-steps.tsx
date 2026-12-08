@@ -306,7 +306,6 @@ export default function SelectCityStep({
 
   // using useOutsideClick instead of onBlur input attribute
   // to fix clicking city dropdown entries not working
-  // const cityInputRef = useRef<HTMLDivElement>(null);
   const cityInputRef = useOutsideClick(() =>
     setTimeout(() => setOnInputClicked(false), 0),
   );

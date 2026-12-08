@@ -71,8 +71,6 @@
  *                   description: Array of module objects with localized metadata
  *       401:
  *         description: Unauthorized - user lacks access to the project.
- *       404:
- *         description: Project not found.
  */
 import { db } from "@/models";
 import { apiHandler } from "@/util/api";

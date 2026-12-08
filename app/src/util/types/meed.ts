@@ -275,8 +275,7 @@ export interface MeedPrioritizationSnapshot {
 // POST /api/v1/city/{cityId}/meed/rank   — runs the ranking and stores it
 // GET  /api/v1/city/{cityId}/meed/rank?inventoryId={uuid}
 //
-// This is the only MEED boundary the frontend touches: the route owns the call
-// to hiap-meed. Its model is camelCase, which is correct for CityCatalyst and
+// The ranking route owns the call to hiap-meed. Its model is camelCase, which is correct for CityCatalyst and
 // deliberately unlike the snake_case prioritizer types above — the two are
 // bridged in `MEED/meedRankingAdapter.ts` and nowhere else.
 

@@ -86,7 +86,6 @@ export const GET = apiHandler(async (req: NextRequest, { session, searchParams }
     throw new createHttpError.BadRequest("projectId and actionType are required");
   }
 
-  // Verify project exists
   const project = await db.models.Project.findByPk(projectId);
   if (!project) {
     throw new createHttpError.NotFound("Project not found");

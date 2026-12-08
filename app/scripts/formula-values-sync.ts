@@ -54,14 +54,6 @@ interface FormulaInputDataSourceMapping {
   formula_input_id: string;
 }
 
-// Utility function for snake_case to camelCase conversion (unused but kept for potential future use)
-// function snakeToCamel(str: string): string {
-//   return str
-//     .toLowerCase()
-//     .replace(/([-_][a-z])/g, (group) =>
-//       group.toUpperCase().replace("-", "").replace("_", ""),
-//     );
-// }
 
 async function fetchFormulaData(baseUrl: string) {
   logger.info("Fetching formula input data from global API...");

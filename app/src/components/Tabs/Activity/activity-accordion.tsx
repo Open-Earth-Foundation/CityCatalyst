@@ -150,34 +150,6 @@ const ActivityAccordion: FC<ActivityAccordionProps> = ({
     };
   }, [activityData, methodology, referenceNumber]);
 
-  // let extraFields = (methodology as Methodology)?.activities?.[0]?.[
-  //   "extra-fields"
-  // ] as ExtraField[];
-  //
-  // let groupBy = methodology?.activities?.[0]["group-by"];
-  // const title = methodology?.activities?.[0]["activity-title"] as string;
-  // const tag = referenceNumber.includes("II") ? "-transport-types" : "";
-  //
-  // const activityGroups = useMemo<Record<string, ActivityValue[]>>(() => {
-  //   if (!groupBy) return {};
-  //   return activityData?.reduce((acc: any, activity: any) => {
-  //     // TODO extend for groupby with multiple values
-  //     const key = activity.activityData[groupBy];
-  //     if (!acc[key]) {
-  //       acc[key] = [];
-  //     }
-  //     acc[key].push(activity);
-  //     return acc;
-  //   }, {});
-  // }, [activityData, groupBy]);
-  //
-  // const sourceField = extraFields.find(
-  //   (f) => f.id.includes("-source") && f.type === "text",
-  // )?.id;
-  //
-  // const filteredFields = extraFields.filter(
-  //   (f) => !f.id.includes(groupBy as string),
-  // );
 
   // if there is no groupBy, return the activityData as is a regular table.
   const renderTable = (
@@ -458,14 +430,6 @@ const ActivityAccordion: FC<ActivityAccordionProps> = ({
                       </Text>
                     </Box>
                     {/*Todo find a way to sum all consumptions regardless of their units*/}
-                    {/*<Box*/}
-                    {/*  alignItems="start"*/}
-                    {/*  display="flex"*/}
-                    {/*  fontFamily="heading"*/}
-                    {/*>*/}
-                    {/*  <Text fontWeight="medium">{t(title)}:&nbsp;</Text>*/}
-                    {/*  <Text fontWeight="normal">0M gallons</Text>*/}
-                    {/*</Box>*/}
                     <Box display="flex" alignItems="center" gap="6">
                       <Box
                         alignItems="start"

@@ -222,16 +222,12 @@ async function inventoryXLS(
       ) {
         row.getCell("AC").value = "✓";
         row.getCell("AD").value = converKgToTons(groupedGases.CO2?.gasAmount);
-        // row.getCell("AI").value = converKgToTons(groupedGases.CO2?.gasAmount);
 
         row.getCell("AE").value = converKgToTons(groupedGases.CH4?.gasAmount);
-        // row.getCell("AJ").value = converKgToTons(groupedGases.CH4?.gasAmount);
 
         row.getCell("AF").value = converKgToTons(groupedGases.N2O?.gasAmount);
-        // row.getCell("AK").value = converKgToTons(groupedGases.N2O?.gasAmount);
 
         row.getCell("AG").value = converKgToTons(inventoryValue.co2eq);
-        // row.getCell("AL").value = converKgToTons(inventoryValue.co2eq);
         // CO2(b) is biogeneric CO2 - CO2 not from burning fossil fuel
         // applies to columns Z, AF, AK
       } else {
@@ -239,7 +235,6 @@ async function inventoryXLS(
       }
 
       // TODO calculate
-      // row.getCell("AL").value = converKgToTons(inventoryValue.co2eq);
       row.getCell("AD").value = inventoryValue.dataSource?.dataQuality
         ?.slice(0, 1)
         .toUpperCase();
@@ -252,10 +247,8 @@ async function inventoryXLS(
   }
   logger.debug({ timeEnd: Date.now() }, "edit_ciris");
 
-  // await workbook.xlsx.writeFile("test.xlsx");
   logger.debug({ time: Date.now() }, "save_ciris");
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
   logger.debug({ timeEnd: Date.now() }, "save_ciris");
   return buffer;
-  // return Buffer.from("Not implemented");
 }

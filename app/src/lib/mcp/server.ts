@@ -10,7 +10,6 @@ import {
 import { logger } from "@/services/logger";
 import { AppSession } from "@/lib/auth";
 
-// Import tool implementations
 import { getUserInventoriesTool } from "./tools/inventories";
 import { getInventoryEmissionsTool } from "./tools/emissions";
 import { getUserCitiesTool } from "./tools/cities";
@@ -119,7 +118,6 @@ export class CityCatalystMCPServer {
       }
     });
 
-    // Handle errors
     this.server.onerror = (error) => {
       logger.error({ error }, "MCP Server error");
     };
@@ -173,6 +171,5 @@ export class CityCatalystMCPServer {
   }
 }
 
-// Create singleton instance for HTTP endpoint use
 export const mcpServer = new CityCatalystMCPServer();
 

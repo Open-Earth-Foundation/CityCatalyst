@@ -72,14 +72,12 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
     callbackUrl = "";
   }
 
-  // only redirect to user invite page as a fallback if there is a token present in the search params
   if (!callbackUrl) {
     if (!("token" in queryParams)) {
       callbackUrl = `/`;
     }
   }
 
-  // redirect to dashboard if user is already authenticated
   useSession();
 
   const { showSuccessToast: showLoginSuccessToast } = UseSuccessToast({
@@ -122,7 +120,6 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
   };
 
   // Extract doesInvitedUserExist from callback params
-  // If it is true, redirect to /user/invites page
   // If it is false, redirect to /auth/signup page
   // Check if the callbackUrl contains a query string
   const hasQueryString = callbackUrl.includes("?");

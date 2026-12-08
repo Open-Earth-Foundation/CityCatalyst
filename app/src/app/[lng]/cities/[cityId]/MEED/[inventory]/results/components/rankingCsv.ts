@@ -1,9 +1,8 @@
 /**
  * The ranked-actions table, as CSV rows.
  *
- * Every cell is rendered the same way the table renders it — same catalog
- * lookups, same reduction-level label mapping — so an exported file and the
- * screen it came from can never disagree. Scores are written as whole numbers
+ * The export includes reduction and pillar scores alongside the shared ranking
+ * columns. Scores are written as whole numbers
  * (0–100) rather than the 0–1 fractions the API returns, matching how the
  * prototype's export read in a spreadsheet.
  */

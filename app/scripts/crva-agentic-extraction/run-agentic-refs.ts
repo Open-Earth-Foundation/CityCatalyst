@@ -157,7 +157,7 @@ async function fingerprintInputs(
 /**
  * How many pipeline jobs to run per report and how to combine them. Default since
  * 2026-11-20: 3 runs, vote 2 of 3. --runs 1 gives one uncombined run (waves up to
- * 2.7); --combine union (2 or 3 runs) is for experiments. Group mode runs once.
+ * 2.7); --combine union (2–5 runs) is for experiments. Group mode runs once.
  */
 export function runPlan(argv: string[]): RunPlan {
   const value = (flag: string) => {

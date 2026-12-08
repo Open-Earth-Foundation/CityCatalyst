@@ -4,9 +4,9 @@
  * beside it, labelled.
  *
  * An external pipeline can report an unsplit subsector (I.3 with no scope)
- * where the key splits it into children. Approve drops such a row
- * (gpc-reference-unknown), so the standard score never sees it. The variant
- * adds those dropped rows back and writes every unsplit I/II/III subsector in
+ * where the key splits it into children. Older approval runs could drop that
+ * row. The variant adds those dropped rows back and writes every unsplit
+ * I/II/III subsector in
  * the scorer's `.x` wildcard form (Mirco's rule): `I.3.x` matches a key row
  * written as `I.3` or `I.3.x`, never an exact scoped child row such as I.3.1
  * scope 1, so no scope or child reference is invented.

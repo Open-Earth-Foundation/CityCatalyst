@@ -8,7 +8,7 @@ interface TopRisksWidgetProps {
   cityId: string;
   cityName?: string;
   riskAssessment: CCRARiskAssessment[];
-  resilienceScore?: number | null; // Added this prop
+  resilienceScore?: number | null;
   className?: string;
   lng: string;
 }

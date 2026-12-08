@@ -48,7 +48,6 @@ const romanTable: Record<string, number> = {
   VII: 7,
   "": 1337,
 };
-// Construct the absolute path to your JSON file
 const filePath = path.join(
   process.cwd(),
   "src",
@@ -74,8 +73,8 @@ export default class InventoryProgressService {
         referenceNumber: sector.referenceNumber,
         sectorName: sector.sectorName,
         subSectors: sector.subSectors.map((subsector) => ({
-          sectorId: subsector.sectorId, // optional string defaults to empty string
-          referenceNumber: subsector.referenceNumber, // optional string defaults to empty string
+          sectorId: subsector.sectorId,
+          referenceNumber: subsector.referenceNumber,
           scopeId: subsector.scopeId,
           subsectorId: subsector.subsectorId,
           subsectorName: subsector.subsectorName,
@@ -205,7 +204,6 @@ export default class InventoryProgressService {
         }
       }
 
-      // add completed field to subsectors if there is a value for it
       const subSectors = sector.subSectors.map((subSector) => {
         const subSectorUnits =
           requiredUnitsBySubSector.get(subSector.subsectorId) ?? [];
@@ -218,8 +216,8 @@ export default class InventoryProgressService {
           completed: completedCount === totalCount,
           completedCount,
           totalCount,
-          sectorId: subSector.sectorId, // optional string defaults to empty string
-          referenceNumber: subSector.referenceNumber, // optional string defaults to empty string
+          sectorId: subSector.sectorId,
+          referenceNumber: subSector.referenceNumber,
           scopeId: subSector.scopeId,
           subsectorId: subSector.subsectorId,
           subsectorName: subSector.subsectorName,

@@ -11,7 +11,6 @@ import {
   withdrawHIAPActionPlanCatalog,
 } from "./HiapNativeInputCatalogService";
 
-// Interfaces updated to work with new table structure
 
 export interface CreateActionPlanInput {
   actionId: string;

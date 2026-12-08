@@ -90,9 +90,6 @@ export const GET = apiHandler(async (req, { params }) => {
   })) as unknown as { sum: number }[];
 
   // TODO [ON-2429]: enable this over the raw query above
-  /* const totalEmissions = inventories.reduce((acc, inventory) => {
-    return acc + (inventory.totalEmissions ?? 0);
-  }, 0); */
   const latestUsedCityPopulations = await Promise.all(
     project.cities.map(async (city) => {
       if (city.inventories.length === 0) {

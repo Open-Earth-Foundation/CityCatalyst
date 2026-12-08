@@ -1154,7 +1154,6 @@ export async function copyRankedActionsToLang(
     throw new Error("No existing ranked actions found for this ranking");
   }
 
-  // Use lodash.uniqBy to get unique actions by actionId, then get the first occurrence of each
   const uniqueActions = uniqBy(allLangRanked, "actionId").sort(
     (a, b) => a.rank - b.rank,
   );

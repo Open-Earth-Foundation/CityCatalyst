@@ -1,13 +1,12 @@
 """Extraction routes: poll a run and read its checked result."""
 
-import copy
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.contract.extraction import ExtractionResult, ExtractionRun
 from app.deps import city_id, require_bearer
-from app.mock.fixtures.loader import load_fixture
+from app.mock.fixtures.loader import extraction_for
 from app.mock.scenarios import (
     Scenario,
     run_status,
@@ -49,8 +48,8 @@ def run_error(run: dict) -> str | None:
 
 
 def build_result(run: dict) -> dict[str, Any]:
-    """The checked result for a run: the Riverton fixture, or an empty one."""
-    result = copy.deepcopy(load_fixture("extraction"))
+    """The checked result for a run: the fixture for its file name, or an empty one."""
+    result = extraction_for(store.documents[run["document_id"]]["file"])
     result["runId"] = run["run_id"]
     result["source"] = {"documentId": run["document_id"], "version": run["version"]}
     if run["scenario"] == "no_evidence":

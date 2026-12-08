@@ -2,6 +2,10 @@
 
 `riverton/` holds the only committed fixture set: Riverton (Meridia), the prototype lab's fictional demo city. Read them with `load_fixture(name)` from `loader.py`; the result is cached and shared, so copy it before changing it.
 
+## Local city results (optional)
+
+`local/` is gitignored and holds extraction results for Buenos Aires and Seattle. Make one from a `crva-eval` run with `uv run python scripts/convert_eval_run.py <run-1.json> buenos_aires` (or `seattle`). An upload whose file name matches `*buenos*aires*` or `*seattle*` then gets that result instead of Riverton's, through `extraction_for(filename)` in `loader.py`. Nothing in `local/` is committed.
+
 The content comes from the CRVA prototype, Risk v1 (`modules/risk/v1/` on prototype-lab.openearth.dev), which records Brian Seba's CRVA V2 wireframes. It was translated once into JSON; the JSON is now the source of truth. Names of people are fictional. The prototype's chat (`CHAT`), quick answers (`QUICK`) and `evidence.json` (design notes) are not used.
 
 ## Files

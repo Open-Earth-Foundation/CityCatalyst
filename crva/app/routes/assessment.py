@@ -91,8 +91,8 @@ async def generate_crva(
 ) -> dict:
     """Build the results: `draft` or `generated` becomes `generated`.
 
-    The real service may refuse with 409 when required steps are missing; the
-    mock does not check completeness.
+    The real service refuses with 409 while a Core answer is missing or not
+    confirmed; the mock does not check completeness.
     """
     await simulate_latency(sc)
     crva = get_owned_crva(crva_id, city)

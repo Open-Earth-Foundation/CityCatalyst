@@ -373,25 +373,25 @@
   },
   {
     "step": "b22",
-    "key": "b22.{hazard}.frequency",
+    "key": "b22.{scenario}.{hazard}.frequency",
     "kind": "level",
     "label": "Frequency"
   },
   {
     "step": "b22",
-    "key": "b22.{hazard}.intensity",
+    "key": "b22.{scenario}.{hazard}.intensity",
     "kind": "level",
     "label": "Intensity"
   },
   {
     "step": "b22",
-    "key": "b22.{hazard}.likelihood",
+    "key": "b22.{scenario}.{hazard}.likelihood",
     "kind": "level",
     "label": "Likelihood"
   },
   {
     "step": "b22",
-    "key": "b22.{hazard}.timescale",
+    "key": "b22.{scenario}.{hazard}.timescale",
     "kind": "field",
     "label": "Timescale"
   },
@@ -463,25 +463,25 @@
   },
   {
     "step": "c21",
-    "key": "c21.{hazard}.{group}.description",
+    "key": "c21.{scenario}.{hazard}.{group}.description",
     "kind": "field",
     "label": "Description"
   },
   {
     "step": "c21",
-    "key": "c21.{hazard}.{group}.impact",
+    "key": "c21.{scenario}.{hazard}.{group}.impact",
     "kind": "level",
     "label": "Impact"
   },
   {
     "step": "c22",
-    "key": "c22.{hazard}.{subSector}.description",
+    "key": "c22.{scenario}.{hazard}.{subSector}.description",
     "kind": "field",
     "label": "Description"
   },
   {
     "step": "c22",
-    "key": "c22.{hazard}.{subSector}.impact",
+    "key": "c22.{scenario}.{hazard}.{subSector}.impact",
     "kind": "level",
     "label": "Impact"
   },
@@ -520,6 +520,12 @@
     "key": "e1.{area}.key_risks",
     "kind": "list",
     "label": "Key risks"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.cascading_description",
+    "kind": "field",
+    "label": "Cascading description"
   },
   {
     "step": "e1",

@@ -1,5 +1,6 @@
 """Step routes: suggestions, answers, levels and risks."""
 
+import re
 from copy import deepcopy
 from typing import Annotated
 
@@ -35,6 +36,20 @@ def check_key_step(key: str, step: str) -> None:
         raise HTTPException(
             status_code=422, detail=f"Key {key!r} does not belong to step {step!r}"
         )
+
+
+IMPACT_KEY = re.compile(r"^c[12][12]\.[a-z0-9_]+(\.[a-z0-9_]+)+\.impact$")
+
+
+def check_known(kind: str, ids, known: set[str]) -> None:
+    """Raise 422 listing the ids that are not in `known`."""
+    unknown = sorted(set(ids) - known)
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown {kind} ids: {unknown}")
+
+
+def check_hazards(ids) -> None:
+    check_known("hazard", ids, {h["id"] for h in load_fixture("taxonomy")["hazards"]})
 
 
 def check_unique_ids(items: list) -> None:
@@ -141,10 +156,27 @@ async def put_key_risks(
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
     check_unique_ids(body)
-    hazards = {h["id"] for h in load_fixture("taxonomy")["hazards"]}
-    unknown = sorted({h for r in body for h in r.hazard_ids} - hazards)
-    if unknown:
-        raise HTTPException(status_code=422, detail=f"Unknown hazard ids: {unknown}")
+    check_hazards(h for r in body for h in r.hazard_ids)
+    taxonomy = load_fixture("taxonomy")
+    check_known(
+        "sector",
+        (i for r in body for i in r.sector_ids),
+        {s["id"] for k in taxonomy["keySectors"] for s in k["subSectors"]},
+    )
+    check_known(
+        "group",
+        (i for r in body for i in r.group_ids),
+        {g["id"] for g in taxonomy["groupOptions"]},
+    )
+    ids = {r.id for r in body}
+    check_known("linked risk", (i for r in body for i in r.linked_risk_ids), ids)
+    if any(r.id in r.linked_risk_ids for r in body):
+        raise HTTPException(status_code=422, detail="A key risk cannot link to itself")
+    bad = [c for r in body for c in r.basis_cells if not IMPACT_KEY.match(c)]
+    if bad:
+        raise HTTPException(
+            status_code=422, detail=f"basisCells must be C impact level keys: {bad}"
+        )
     risks = store.risks.setdefault(crva_id, {})
     risks["key"] = body
     priority = risks.get("priority")
@@ -207,6 +239,7 @@ async def put_adaptive_factors(
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
     check_unique_ids(body)
+    check_hazards(h for f in body for h in f.hazard_ids)
     categories = {c["id"] for c in load_fixture("taxonomy")["factorCategories"]}
     unknown = sorted({f.category_id for f in body} - categories)
     if unknown:

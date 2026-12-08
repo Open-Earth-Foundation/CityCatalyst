@@ -148,8 +148,8 @@ export interface paths {
          * Generate Crva
          * @description Build the results: `draft` or `generated` becomes `generated`.
          *
-         *     The real service may refuse with 409 when required steps are missing; the
-         *     mock does not check completeness.
+         *     The real service refuses with 409 while a Core answer is missing or not
+         *     confirmed; the mock does not check completeness.
          */
         post: operations["generate_crva_crva__crva_id__generate_post"];
         delete?: never;
@@ -453,6 +453,12 @@ export interface components {
              * @enum {string}
              */
             effect: "helps" | "holds";
+            /**
+             * Hazardids
+             * @description Optional: the hazards this factor affects.
+             * @default []
+             */
+            hazardIds: string[];
             /** Id */
             id: string;
             /** Name */
@@ -460,16 +466,22 @@ export interface components {
         };
         /**
          * Answer
-         * @description The city's answer to one key: kept as drafted by Clima or edited by the user.
+         * @description The city's answer to one key, with where it came from and whether it is confirmed.
+         *
+         *     `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
+         *     `user` (the city wrote it). A draft or city value stays unconfirmed until the
+         *     user accepts or edits it; Generate needs the Core answers confirmed.
          */
         Answer: {
+            /** Confirmed */
+            confirmed: boolean;
             /** Edited */
             edited: boolean;
             /**
              * Origin
              * @enum {string}
              */
-            origin: "aiDraft" | "user";
+            origin: "aiDraft" | "city" | "user";
             /** Sourcelink */
             sourceLink?: string | null;
             /** Value */
@@ -803,22 +815,52 @@ export interface components {
         };
         /**
          * KeyRisk
-         * @description One or more hazards met with a sector or group, with the expert's note.
+         * @description One or more hazards met with the sectors and groups they affect (E1).
          *
          *     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
          *     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
          */
         KeyRisk: {
-            /** Expertnote */
+            /**
+             * Basiscells
+             * @description The C1/C2 impact level keys the risk is based on, for example c11.extreme_heat.older_people.impact.
+             * @default []
+             */
+            basisCells: string[];
+            /**
+             * Cascading
+             * @default false
+             */
+            cascading: boolean;
+            /**
+             * Expertnote
+             * @description Knowledge or expert judgement behind the risk.
+             */
             expertNote?: string | null;
+            /**
+             * Groupids
+             * @description Taxonomy groupOptions ids (A2.5).
+             * @default []
+             */
+            groupIds: string[];
             /** Hazardids */
             hazardIds: string[];
             /** Id */
             id: string;
+            /**
+             * Linkedriskids
+             * @description Key risks this one can trigger, when cascading. The text is the answer e1.{id}.cascading_description.
+             * @default []
+             */
+            linkedRiskIds: string[];
             /** Name */
             name: string;
-            /** Sectororgroupid */
-            sectorOrGroupId: string;
+            /**
+             * Sectorids
+             * @description Taxonomy sub-sector ids (A2.4).
+             * @default []
+             */
+            sectorIds: string[];
         };
         /** KeySector */
         KeySector: {

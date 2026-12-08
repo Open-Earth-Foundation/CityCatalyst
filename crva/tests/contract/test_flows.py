@@ -8,7 +8,13 @@ import pytest
 pytestmark = pytest.mark.contract
 
 POLL_SECONDS = 60
-ANSWER = {"value": "high", "origin": "user", "edited": True, "sourceLink": None}
+ANSWER = {
+    "value": "high",
+    "origin": "user",
+    "edited": True,
+    "confirmed": True,
+    "sourceLink": None,
+}
 
 
 def wait_for(fetch, done):

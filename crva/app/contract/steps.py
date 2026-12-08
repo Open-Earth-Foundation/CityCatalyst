@@ -50,12 +50,24 @@ class Suggestions(ApiModel):
 
 
 class Answer(ApiModel):
-    """The city's answer to one key: kept as drafted by Clima or edited by the user."""
+    """The city's answer to one key, with where it came from and whether it is confirmed.
+
+    `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
+    `user` (the city wrote it). A draft or city value stays unconfirmed until the
+    user accepts or edits it; Generate needs the Core answers confirmed.
+    """
 
     value: Any
-    origin: Literal["aiDraft", "user"]
+    origin: Literal["aiDraft", "city", "user"]
     edited: bool
+    confirmed: bool
     source_link: str | None = None
+
+    @model_validator(mode="after")
+    def _written_or_edited_is_confirmed(self) -> "Answer":
+        if (self.origin == "user" or self.edited) and not self.confirmed:
+            raise ValueError("An answer the user wrote or edited is confirmed")
+        return self
 
 
 class LevelSet(ApiModel):
@@ -74,7 +86,7 @@ class LevelSet(ApiModel):
 
 
 class KeyRisk(ApiModel):
-    """One or more hazards met with a sector or group, with the expert's note.
+    """One or more hazards met with the sectors and groups they affect (E1).
 
     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
@@ -83,8 +95,34 @@ class KeyRisk(ApiModel):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     hazard_ids: list[str] = Field(min_length=1)
-    sector_or_group_id: str
-    expert_note: str | None = None
+    sector_ids: list[str] = Field(
+        default=[], description="Taxonomy sub-sector ids (A2.4)."
+    )
+    group_ids: list[str] = Field(
+        default=[], description="Taxonomy groupOptions ids (A2.5)."
+    )
+    basis_cells: list[str] = Field(
+        default=[],
+        description="The C1/C2 impact level keys the risk is based on, for example "
+        "c11.extreme_heat.older_people.impact.",
+    )
+    expert_note: str | None = Field(
+        default=None, description="Knowledge or expert judgement behind the risk."
+    )
+    cascading: bool = False
+    linked_risk_ids: list[str] = Field(
+        default=[],
+        description="Key risks this one can trigger, when cascading. The text is "
+        "the answer e1.{id}.cascading_description.",
+    )
+
+    @model_validator(mode="after")
+    def _affects_something(self) -> "KeyRisk":
+        if not self.sector_ids and not self.group_ids:
+            raise ValueError("A key risk affects at least one sector or group")
+        if self.linked_risk_ids and not self.cascading:
+            raise ValueError("linkedRiskIds needs cascading: true")
+        return self
 
 
 class AdaptiveFactor(ApiModel):
@@ -98,6 +136,9 @@ class AdaptiveFactor(ApiModel):
     name: str = Field(min_length=1)
     effect: Literal["helps", "holds"]
     category_id: str = Field(description="A taxonomy factorCategories id.")
+    hazard_ids: list[str] = Field(
+        default=[], description="Optional: the hazards this factor affects."
+    )
 
 
 class StepField(ApiModel):

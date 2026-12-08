@@ -2022,7 +2022,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.likelihood",
+      "key": "b22.medium.extreme_heat.likelihood",
       "kind": "evidence",
       "value": "heatwaves stay near-certain every summer",
       "citation": {
@@ -2038,7 +2038,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.likelihood_reason",
+      "key": "b22.medium.extreme_heat.likelihood_reason",
       "kind": "field",
       "value": "Heatwaves stay near-certain every summer under the medium scenario (Climate projections to 2050)",
       "citation": {
@@ -2054,7 +2054,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.frequency",
+      "key": "b22.medium.extreme_heat.frequency",
       "kind": "evidence",
       "value": "about 2× more heatwave days by 2050",
       "citation": {
@@ -2070,7 +2070,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.frequency_reason",
+      "key": "b22.medium.extreme_heat.frequency_reason",
       "kind": "field",
       "value": "Heatwave days roughly double by 2050 (Climate projections to 2050)",
       "citation": {
@@ -2086,7 +2086,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.intensity",
+      "key": "b22.medium.extreme_heat.intensity",
       "kind": "evidence",
       "value": "peaks 2–3 °C above today’s",
       "citation": {
@@ -2102,7 +2102,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.intensity_reason",
+      "key": "b22.medium.extreme_heat.intensity_reason",
       "kind": "field",
       "value": "Peaks 2–3 °C above today’s are expected (Climate projections to 2050)",
       "citation": {
@@ -2118,7 +2118,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.likelihood",
+      "key": "b22.medium.river_flood.likelihood",
       "kind": "evidence",
       "value": "river floods more often from the 2040s",
       "citation": {
@@ -2134,7 +2134,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.likelihood_reason",
+      "key": "b22.medium.river_flood.likelihood_reason",
       "kind": "field",
       "value": "River floods are expected more often from the 2040s (Climate projections to 2050)",
       "citation": {
@@ -2150,7 +2150,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.frequency",
+      "key": "b22.medium.river_flood.frequency",
       "kind": "evidence",
       "value": "high river flows more frequent from the 2040s",
       "citation": {
@@ -2166,7 +2166,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.frequency_reason",
+      "key": "b22.medium.river_flood.frequency_reason",
       "kind": "field",
       "value": "High river flows become more frequent from the 2040s (Climate projections to 2050)",
       "citation": {
@@ -2182,7 +2182,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.intensity",
+      "key": "b22.medium.river_flood.intensity",
       "kind": "evidence",
       "value": "peak flows similar to today’s worst floods",
       "citation": {
@@ -2198,7 +2198,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.intensity_reason",
+      "key": "b22.medium.river_flood.intensity_reason",
       "kind": "field",
       "value": "Peak flows similar to today’s worst floods (Climate projections to 2050)",
       "citation": {
@@ -2214,7 +2214,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.pluvial_flood.likelihood",
+      "key": "b22.medium.pluvial_flood.likelihood",
       "kind": "evidence",
       "value": "heavier rain on the wettest days by 2050",
       "citation": {
@@ -2230,7 +2230,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.pluvial_flood.likelihood_reason",
+      "key": "b22.medium.pluvial_flood.likelihood_reason",
       "kind": "field",
       "value": "Heavier rain on the wettest days by 2050 (Climate projections to 2050)",
       "citation": {
@@ -2246,21 +2246,21 @@
       "noEvidence": false
     },
     {
-      "key": "b22.pluvial_flood.frequency",
+      "key": "b22.medium.pluvial_flood.frequency",
       "kind": "evidence",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "b22.pluvial_flood.frequency_reason",
+      "key": "b22.medium.pluvial_flood.frequency_reason",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "b22.pluvial_flood.intensity",
+      "key": "b22.medium.pluvial_flood.intensity",
       "kind": "evidence",
       "value": "rain on the wettest days up 10–15%",
       "citation": {
@@ -2276,7 +2276,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.pluvial_flood.intensity_reason",
+      "key": "b22.medium.pluvial_flood.intensity_reason",
       "kind": "field",
       "value": "Rain on the wettest days up 10–15% (Climate projections to 2050)",
       "citation": {
@@ -2292,7 +2292,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.extreme_heat.timescale",
+      "key": "b22.medium.extreme_heat.timescale",
       "kind": "evidence",
       "value": "change clear by the 2030s",
       "citation": {
@@ -2308,7 +2308,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.river_flood.timescale",
+      "key": "b22.medium.river_flood.timescale",
       "kind": "evidence",
       "value": "change shows from the 2040s",
       "citation": {
@@ -2324,7 +2324,7 @@
       "noEvidence": false
     },
     {
-      "key": "b22.pluvial_flood.timescale",
+      "key": "b22.medium.pluvial_flood.timescale",
       "kind": "evidence",
       "value": "change shows from the 2030s",
       "citation": {
@@ -3047,7 +3047,7 @@
   ],
   "c21": [
     {
-      "key": "c21.extreme_heat.older_people.impact",
+      "key": "c21.medium.extreme_heat.older_people.impact",
       "kind": "evidence",
       "value": "about 2× more heatwave days by 2050",
       "citation": {
@@ -3063,7 +3063,7 @@
       "noEvidence": false
     },
     {
-      "key": "c21.extreme_heat.older_people.description",
+      "key": "c21.medium.extreme_heat.older_people.description",
       "kind": "field",
       "value": "With about twice as many heatwave days and an older population, heat-related illness among people over 65 is likely to grow.",
       "citation": {
@@ -3079,7 +3079,7 @@
       "noEvidence": false
     },
     {
-      "key": "c21.extreme_heat.people_in_poverty.description",
+      "key": "c21.medium.extreme_heat.people_in_poverty.description",
       "kind": "field",
       "value": "More very hot days keep crowded, poorly shaded homes in the eastern districts hotter for longer.",
       "citation": {
@@ -3095,7 +3095,7 @@
       "noEvidence": false
     },
     {
-      "key": "c21.extreme_heat.informal_workers.description",
+      "key": "c21.medium.extreme_heat.informal_workers.description",
       "kind": "field",
       "value": "Outdoor workers are likely to lose more working days as very hot days increase.",
       "citation": {
@@ -3111,21 +3111,21 @@
       "noEvidence": false
     },
     {
-      "key": "c21.extreme_heat.homeless_people.description",
+      "key": "c21.medium.extreme_heat.homeless_people.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.river_flood.older_people.description",
+      "key": "c21.medium.river_flood.older_people.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.river_flood.people_in_poverty.impact",
+      "key": "c21.medium.river_flood.people_in_poverty.impact",
       "kind": "evidence",
       "value": "your 2050 River Flood likelihood is higher than today",
       "citation": {
@@ -3141,7 +3141,7 @@
       "noEvidence": false
     },
     {
-      "key": "c21.river_flood.people_in_poverty.description",
+      "key": "c21.medium.river_flood.people_in_poverty.description",
       "kind": "field",
       "value": "River floods are expected more often from the 2040s, so riverbank settlements may flood more often than today.",
       "citation": {
@@ -3157,28 +3157,28 @@
       "noEvidence": false
     },
     {
-      "key": "c21.river_flood.informal_workers.description",
+      "key": "c21.medium.river_flood.informal_workers.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.river_flood.homeless_people.description",
+      "key": "c21.medium.river_flood.homeless_people.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.pluvial_flood.older_people.description",
+      "key": "c21.medium.pluvial_flood.older_people.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.pluvial_flood.people_in_poverty.description",
+      "key": "c21.medium.pluvial_flood.people_in_poverty.description",
       "kind": "field",
       "value": "Heavier rain on the wettest days is likely to flood low-lying streets in Lowmoor and Dockside more often.",
       "citation": {
@@ -3194,14 +3194,14 @@
       "noEvidence": false
     },
     {
-      "key": "c21.pluvial_flood.informal_workers.description",
+      "key": "c21.medium.pluvial_flood.informal_workers.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c21.pluvial_flood.homeless_people.description",
+      "key": "c21.medium.pluvial_flood.homeless_people.description",
       "kind": "field",
       "value": null,
       "citation": null,
@@ -3210,7 +3210,7 @@
   ],
   "c22": [
     {
-      "key": "c22.extreme_heat.energy.impact",
+      "key": "c22.medium.extreme_heat.energy.impact",
       "kind": "evidence",
       "value": "about 2× more heatwave days by 2050",
       "citation": {
@@ -3226,7 +3226,7 @@
       "noEvidence": false
     },
     {
-      "key": "c22.extreme_heat.energy.description",
+      "key": "c22.medium.extreme_heat.energy.description",
       "kind": "field",
       "value": "With more very hot days, peak electricity demand is expected to keep rising, and grid failures could last longer.",
       "citation": {
@@ -3242,14 +3242,14 @@
       "noEvidence": false
     },
     {
-      "key": "c22.extreme_heat.transport.description",
+      "key": "c22.medium.extreme_heat.transport.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.extreme_heat.water_sanitation.description",
+      "key": "c22.medium.extreme_heat.water_sanitation.description",
       "kind": "field",
       "value": "Longer heatwaves raise water demand while power cuts still threaten pumping.",
       "citation": {
@@ -3265,7 +3265,7 @@
       "noEvidence": false
     },
     {
-      "key": "c22.extreme_heat.healthcare.description",
+      "key": "c22.medium.extreme_heat.healthcare.description",
       "kind": "field",
       "value": "Health services can expect more heat-related emergency visits as heatwave days double.",
       "citation": {
@@ -3281,42 +3281,42 @@
       "noEvidence": false
     },
     {
-      "key": "c22.river_flood.energy.description",
+      "key": "c22.medium.river_flood.energy.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.river_flood.transport.description",
+      "key": "c22.medium.river_flood.transport.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.river_flood.water_sanitation.description",
+      "key": "c22.medium.river_flood.water_sanitation.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.river_flood.healthcare.description",
+      "key": "c22.medium.river_flood.healthcare.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.pluvial_flood.energy.description",
+      "key": "c22.medium.pluvial_flood.energy.description",
       "kind": "field",
       "value": null,
       "citation": null,
       "noEvidence": true
     },
     {
-      "key": "c22.pluvial_flood.transport.description",
+      "key": "c22.medium.pluvial_flood.transport.description",
       "kind": "field",
       "value": "Heavier rain on the wettest days may flood underpasses and streets more often.",
       "citation": {
@@ -3332,7 +3332,7 @@
       "noEvidence": false
     },
     {
-      "key": "c22.pluvial_flood.water_sanitation.description",
+      "key": "c22.medium.pluvial_flood.water_sanitation.description",
       "kind": "field",
       "value": "Storm drains built for today’s rain will overflow more often.",
       "citation": {
@@ -3348,7 +3348,7 @@
       "noEvidence": false
     },
     {
-      "key": "c22.pluvial_flood.healthcare.description",
+      "key": "c22.medium.pluvial_flood.healthcare.description",
       "kind": "field",
       "value": null,
       "citation": null,
@@ -3607,11 +3607,16 @@
         "hazardIds": [
           "extreme_heat"
         ],
-        "sectorOrGroupId": "older_people",
-        "basedOn": [
-          "C1.1 Extreme Heat × Older people: High",
-          "C2.1: High"
-        ]
+        "sectorIds": [],
+        "groupIds": [
+          "older_people"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.older_people.impact",
+          "c21.medium.extreme_heat.older_people.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
       },
       "citation": {
         "kind": "answer",
@@ -3635,10 +3640,18 @@
           "river_flood",
           "pluvial_flood"
         ],
-        "sectorOrGroupId": "people_in_poverty",
-        "basedOn": [
-          "C1.1 River Flood × Poverty: High"
-        ]
+        "sectorIds": [],
+        "groupIds": [
+          "people_in_poverty"
+        ],
+        "basisCells": [
+          "c11.river_flood.people_in_poverty.impact",
+          "c11.pluvial_flood.people_in_poverty.impact",
+          "c21.medium.river_flood.people_in_poverty.impact",
+          "c21.medium.pluvial_flood.people_in_poverty.impact"
+        ],
+        "cascading": true,
+        "linkedRiskIds": []
       },
       "citation": {
         "kind": "answer",
@@ -3661,11 +3674,16 @@
         "hazardIds": [
           "extreme_heat"
         ],
-        "sectorOrGroupId": "energy",
-        "basedOn": [
-          "C1.2 Extreme Heat × Energy Infrastructure & Systems: Medium",
-          "C2.2: High"
-        ]
+        "sectorIds": [
+          "energy"
+        ],
+        "groupIds": [],
+        "basisCells": [
+          "c12.extreme_heat.energy.impact",
+          "c22.medium.extreme_heat.energy.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
       },
       "citation": {
         "kind": "answer",
@@ -3688,11 +3706,16 @@
         "hazardIds": [
           "extreme_heat"
         ],
-        "sectorOrGroupId": "informal_workers",
-        "basedOn": [
-          "C1.1 Extreme Heat × Informal workers: Medium",
-          "C2.1: High"
-        ]
+        "sectorIds": [],
+        "groupIds": [
+          "informal_workers"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.informal_workers.impact",
+          "c21.medium.extreme_heat.informal_workers.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
       },
       "citation": {
         "kind": "answer",
@@ -3715,11 +3738,16 @@
         "hazardIds": [
           "extreme_heat"
         ],
-        "sectorOrGroupId": "people_in_poverty",
-        "basedOn": [
-          "C1.1 Extreme Heat × Poverty: High",
-          "C2.1: High"
-        ]
+        "sectorIds": [],
+        "groupIds": [
+          "people_in_poverty"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.people_in_poverty.impact",
+          "c21.medium.extreme_heat.people_in_poverty.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
       },
       "citation": {
         "kind": "answer",
@@ -3874,6 +3902,22 @@
         "pageEnd": null,
         "quote": "Peak electricity demand keeps rising as summers get hotter.",
         "label": "CAP 2020 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.flooding_informal_settlements.cascading_description",
+      "kind": "field",
+      "value": "Repeated flooding damages homes and health, and families lose income while they recover.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Many informal settlements sit in low-lying areas that flood often.",
+        "label": "CAP 2020 · p. 15"
       },
       "noEvidence": false
     }

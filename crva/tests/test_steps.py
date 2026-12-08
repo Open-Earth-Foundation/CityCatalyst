@@ -2,7 +2,13 @@ import pytest
 
 from app.contract.steps import STEPS
 
-ANSWER = {"value": "high", "origin": "user", "edited": True, "sourceLink": None}
+ANSWER = {
+    "value": "high",
+    "origin": "user",
+    "edited": True,
+    "confirmed": True,
+    "sourceLink": None,
+}
 
 
 def test_steps_are_the_19_prototype_steps():
@@ -62,7 +68,7 @@ def test_answers_without_step_return_every_step(client, crva_id):
     url = f"/crva/{crva_id}/answers"
     assert client.get(url).json() == {}
     a1 = {"a1.riverton_city.description": ANSWER}
-    b22 = {"b22.extreme_heat.timescale": {**ANSWER, "value": "2040s"}}
+    b22 = {"b22.medium.extreme_heat.timescale": {**ANSWER, "value": "2040s"}}
     client.put(url, params={"step": "a1"}, json=a1)
     client.put(url, params={"step": "b22"}, json=b22)
     assert client.get(url).json() == {**a1, **b22}
@@ -139,8 +145,12 @@ def risk(i):
         "id": f"r{i}",
         "name": f"Risk {i}",
         "hazardIds": ["extreme_heat"],
-        "sectorOrGroupId": "older_people",
+        "sectorIds": [],
+        "groupIds": ["older_people"],
+        "basisCells": [],
         "expertNote": None,
+        "cascading": False,
+        "linkedRiskIds": [],
     }
 
 
@@ -274,6 +284,7 @@ def factor(i, effect="helps"):
         "name": f"Factor {i}",
         "effect": effect,
         "categoryId": "governmental",
+        "hazardIds": [],
     }
 
 
@@ -323,7 +334,9 @@ def test_fields_list_every_step(client):
     keys = {f["key"]: f["kind"] for f in fields}
     assert keys["d1.{factor}.strength"] == "level"
     assert keys["e1.{keyRisk}.today"] == "level"
-    assert keys["b22.{hazard}.timescale"] == "field"
+    assert keys["b22.{scenario}.{hazard}.timescale"] == "field"
+    assert keys["c21.{scenario}.{hazard}.{group}.impact"] == "level"
+    assert keys["e1.{keyRisk}.cascading_description"] == "field"
     assert not any(k.endswith("_reason") for k in keys)
     b12 = client.get("/crva/fields", params={"step": "b12"}).json()
     assert b12 and {f["step"] for f in b12} == {"b12"}
@@ -332,11 +345,84 @@ def test_fields_list_every_step(client):
 def test_proposed_list_items_save_as_they_are(client, crva_id):
     s = client.get(f"/crva/{crva_id}/suggestions", params={"step": "e1"}).json()
     risks = [i["value"] for i in s["items"] if i["kind"] == "listItem"]
-    body = [
-        {k: r[k] for k in ("id", "name", "hazardIds", "sectorOrGroupId")} for r in risks
-    ]
+    body = [{k: r[k] for k in r} for r in risks]
     assert client.put(f"/crva/{crva_id}/key-risks", json=body).status_code == 200
     s = client.get(f"/crva/{crva_id}/suggestions", params={"step": "d1"}).json()
     factors = [i["value"] for i in s["items"] if i["kind"] == "listItem"]
     body = [{k: f[k] for k in ("id", "name", "effect", "categoryId")} for f in factors]
     assert client.put(f"/crva/{crva_id}/adaptive-factors", json=body).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {**ANSWER, "confirmed": False},
+        {**ANSWER, "origin": "aiDraft", "edited": True, "confirmed": False},
+    ],
+    ids=["user-unconfirmed", "edited-unconfirmed"],
+)
+def test_written_or_edited_answers_are_confirmed(client, crva_id, answer):
+    r = client.put(
+        f"/crva/{crva_id}/answers", params={"step": "a1"}, json={"a1.x.y": answer}
+    )
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("origin", ["aiDraft", "city"])
+def test_kept_drafts_and_city_data_start_unconfirmed(client, crva_id, origin):
+    kept = {**ANSWER, "origin": origin, "edited": False, "confirmed": False}
+    url = f"/crva/{crva_id}/answers"
+    client.put(url, params={"step": "a1"}, json={"a1.x.y": kept})
+    accepted = {**kept, "confirmed": True}
+    client.put(url, params={"step": "a1"}, json={"a1.x.y": accepted})
+    assert client.get(url).json() == {"a1.x.y": accepted}
+
+
+def test_a_key_risk_affects_sectors_and_groups_and_can_cascade(client, crva_id):
+    url = f"/crva/{crva_id}/key-risks"
+    heat = {
+        **risk(1),
+        "sectorIds": ["energy", "healthcare"],
+        "groupIds": ["older_people"],
+        "basisCells": [
+            "c11.extreme_heat.older_people.impact",
+            "c22.medium.extreme_heat.energy.impact",
+        ],
+        "cascading": True,
+        "linkedRiskIds": ["r2"],
+    }
+    assert client.put(url, json=[heat, risk(2)]).json() == [heat, risk(2)]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"sectorIds": [], "groupIds": []},
+        {"sectorIds": ["mining"]},
+        {"groupIds": ["dragons"]},
+        {"cascading": True, "linkedRiskIds": ["nope"]},
+        {"cascading": True, "linkedRiskIds": ["r1"]},
+        {"cascading": False, "linkedRiskIds": ["r2"]},
+        {"basisCells": ["b12.extreme_heat.likelihood"]},
+    ],
+    ids=[
+        "affects-nothing",
+        "unknown-sector",
+        "unknown-group",
+        "unknown-link",
+        "self-link",
+        "link-without-cascading",
+        "basis-not-impact",
+    ],
+)
+def test_bad_key_risk_details_are_422(client, crva_id, change):
+    r = client.put(f"/crva/{crva_id}/key-risks", json=[{**risk(1), **change}, risk(2)])
+    assert r.status_code == 422
+
+
+def test_a_factor_can_name_its_hazards(client, crva_id):
+    url = f"/crva/{crva_id}/adaptive-factors"
+    drains = {**factor(1, "holds"), "hazardIds": ["pluvial_flood"]}
+    assert client.put(url, json=[drains]).json() == [drains]
+    bad = {**drains, "hazardIds": ["meteor"]}
+    assert client.put(url, json=[bad]).status_code == 422

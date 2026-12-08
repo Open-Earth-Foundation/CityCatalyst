@@ -28,8 +28,8 @@ Files and documents are referenced by upload file name (`matchedDocs`, `notFound
 
 `suggestions.json` maps each of the 19 steps (`a1` … `e2`) to its items `{key, kind, value, citation, noEvidence}`.
 
-- Keys are `{step}.{entityId}.{field}`. Entity ids are taxonomy ids, one or two of them: `b12.extreme_heat.description`, `c11.extreme_heat.older_people.description`. City-wide fields use the area id `riverton_city`. E1 and E2 keys use a proposed key risk id (`e1.heat_illness_older_people.why_today`).
-- The proposed key risks (`e1.riverton_city.key_risks`) and adaptation factors (`d1.riverton_city.factors`) are list items whose `value` has an `id` and the saved shape (`KeyRisk`, `AdaptiveFactor`), plus display extras (`basedOn`, `description`).
+- Keys are `{step}.{entityId}.{field}`. Entity ids are taxonomy ids, one or two of them: `b12.extreme_heat.description`, `c11.extreme_heat.older_people.description`. City-wide fields use the area id `riverton_city`. E1 and E2 keys use a proposed key risk id (`e1.heat_illness_older_people.why_today`). B2.2, C2.1 and C2.2 keys put the scenario first, always `medium` (`b22.medium.extreme_heat.likelihood`).
+- The proposed key risks (`e1.riverton_city.key_risks`) and adaptation factors (`d1.riverton_city.factors`) are list items whose `value` has an `id` and the saved shape (`KeyRisk`, `AdaptiveFactor`), plus a display extra (`description` of a factor). Each proposed key risk lists the C cells it rests on (`basisCells`); the flooding risk is proposed as cascading, with its `cascading_description` drafted.
 - `kind: field` drafts one answer. `kind: listItem` drafts one element of a list answer: items sharing a key are the list, in order. `kind: evidence` is the "Sources say" note shown next to a level the city sets; its key is the level key (for example `b12.extreme_heat.likelihood`).
 - Clima never sets a level. A level's drafted reason is the field `{level field}_reason` (for example `b12.extreme_heat.likelihood_reason`).
 - `noEvidence: true` items have `value: null` and `citation: null`; the UI shows "No evidence found".

@@ -36,6 +36,15 @@
             "title": "Effect",
             "type": "string"
           },
+          "hazardIds": {
+            "default": [],
+            "description": "Optional: the hazards this factor affects.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hazardids",
+            "type": "array"
+          },
           "id": {
             "minLength": 1,
             "title": "Id",
@@ -57,8 +66,12 @@
         "type": "object"
       },
       "Answer": {
-        "description": "The city's answer to one key: kept as drafted by Clima or edited by the user.",
+        "description": "The city's answer to one key, with where it came from and whether it is confirmed.\n\n`origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or\n`user` (the city wrote it). A draft or city value stays unconfirmed until the\nuser accepts or edits it; Generate needs the Core answers confirmed.",
         "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
           "edited": {
             "title": "Edited",
             "type": "boolean"
@@ -66,6 +79,7 @@
           "origin": {
             "enum": [
               "aiDraft",
+              "city",
               "user"
             ],
             "title": "Origin",
@@ -89,7 +103,8 @@
         "required": [
           "value",
           "origin",
-          "edited"
+          "edited",
+          "confirmed"
         ],
         "title": "Answer",
         "type": "object"
@@ -1034,8 +1049,22 @@
         "type": "object"
       },
       "KeyRisk": {
-        "description": "One or more hazards met with a sector or group, with the expert's note.\n\nThe client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes\ncomes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.",
+        "description": "One or more hazards met with the sectors and groups they affect (E1).\n\nThe client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes\ncomes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.",
         "properties": {
+          "basisCells": {
+            "default": [],
+            "description": "The C1/C2 impact level keys the risk is based on, for example c11.extreme_heat.older_people.impact.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Basiscells",
+            "type": "array"
+          },
+          "cascading": {
+            "default": false,
+            "title": "Cascading",
+            "type": "boolean"
+          },
           "expertNote": {
             "anyOf": [
               {
@@ -1045,7 +1074,17 @@
                 "type": "null"
               }
             ],
+            "description": "Knowledge or expert judgement behind the risk.",
             "title": "Expertnote"
+          },
+          "groupIds": {
+            "default": [],
+            "description": "Taxonomy groupOptions ids (A2.5).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groupids",
+            "type": "array"
           },
           "hazardIds": {
             "items": {
@@ -1060,21 +1099,34 @@
             "title": "Id",
             "type": "string"
           },
+          "linkedRiskIds": {
+            "default": [],
+            "description": "Key risks this one can trigger, when cascading. The text is the answer e1.{id}.cascading_description.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Linkedriskids",
+            "type": "array"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
-          "sectorOrGroupId": {
-            "title": "Sectororgroupid",
-            "type": "string"
+          "sectorIds": {
+            "default": [],
+            "description": "Taxonomy sub-sector ids (A2.4).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sectorids",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
-          "hazardIds",
-          "sectorOrGroupId"
+          "hazardIds"
         ],
         "title": "KeyRisk",
         "type": "object"
@@ -3226,7 +3278,7 @@
     },
     "/crva/{crva_id}/generate": {
       "post": {
-        "description": "Build the results: `draft` or `generated` becomes `generated`.\n\nThe real service may refuse with 409 when required steps are missing; the\nmock does not check completeness.",
+        "description": "Build the results: `draft` or `generated` becomes `generated`.\n\nThe real service refuses with 409 while a Core answer is missing or not\nconfirmed; the mock does not check completeness.",
         "operationId": "generate_crva_crva__crva_id__generate_post",
         "parameters": [
           {

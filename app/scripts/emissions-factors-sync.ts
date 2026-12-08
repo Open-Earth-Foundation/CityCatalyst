@@ -5,7 +5,7 @@ import { MethodologyCreationAttributes } from "@/models/Methodology";
 import { EmissionsFactorCreationAttributes } from "@/models/EmissionsFactor";
 import { DataSourceEmissionsFactorCreationAttributes } from "@/models/DataSourceEmissionsFactor";
 import env from "@next/env";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 interface EmissionsFactorPublisher {
   name: string;

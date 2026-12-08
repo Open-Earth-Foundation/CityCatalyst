@@ -14,8 +14,10 @@ import PopulationService from "@/backend/PopulationService";
 import CityBoundaryService, {
   CityBoundary,
 } from "@/backend/CityBoundaryService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { toShort } from "@/util/notation-keys";
+import { isUnsplitSubsectorRef } from "@/util/GHGI/reported-totals";
+import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
 import fs from "fs";
 import path from "path";
 
@@ -123,7 +125,8 @@ export default class ECRFDownloadService {
         if (placeholderMatch) {
           const fieldName = placeholderMatch[1] as string;
           const replacementValue = sheetData[fieldName];
-          placeholderCell.value = (replacementValue ?? "N/A") as Excel.CellValue;
+          placeholderCell.value = (replacementValue ??
+            "N/A") as Excel.CellValue;
         }
       }
     });
@@ -161,9 +164,33 @@ export default class ECRFDownloadService {
 
     // prepare the data for sheet 2
     const dataDictionary = this.transformDataForTemplate2(output);
-    const fugitive_emissions_data =
-      this.groupFugitiveEmissionData(dataDictionary);
-    totals.stationary1 = fugitive_emissions_data?.total;
+
+    // A subsector value with no scope split has no cell of its own: its
+    // subcategories show IE and the subsector note says where the value is.
+    // It stays out of the scope totals (GPC Table 2.1, p. 71; CC-1311).
+    const unsplitNotes = new Map<string, string>();
+    for (const value of output.inventoryValues) {
+      const ref = value.gpcReferenceNumber;
+      const entry = ref ? dataDictionary[ref] : undefined;
+      if (!isUnsplitSubsectorRef(ref) || !entry || entry.total == null)
+        continue;
+      unsplitNotes.set(
+        ref!,
+        t("ecrf-included-elsewhere-unsplit", {
+          ref,
+          tonnes: (Number(entry.total) / 1000).toLocaleString("en-US"),
+        }),
+      );
+    }
+    const unsplitParent = (ref: string) =>
+      unsplitNotes.has(ref.split(".").slice(0, 2).join(".")) &&
+      ref.split(".").length === 3;
+
+    const fugitive_emissions_data = this.groupFugitiveEmissionData(
+      dataDictionary,
+      unsplitNotes,
+    );
+    totals.stationary1 = fugitive_emissions_data.total;
 
     const updatedDataDictionary: Record<string, Template2Entry> = {
       ...dataDictionary,
@@ -194,6 +221,16 @@ export default class ECRFDownloadService {
           if (targetIdentifier === "full-total") {
             // if sector total placeholder read from totals
             replacementValue = totals[referenceNoIdentifier];
+          } else if (
+            targetIdentifier === "explanation" &&
+            unsplitNotes.has(referenceNoIdentifier)
+          ) {
+            replacementValue = [
+              justificationString,
+              unsplitNotes.get(referenceNoIdentifier),
+            ]
+              .filter(Boolean)
+              .join(", ");
           } else if (referenceNoIdentifier in updatedDataDictionary) {
             replacementValue =
               updatedDataDictionary[referenceNoIdentifier]?.[targetIdentifier]; // eg dataDictionary.I.total or dataDictionary.I.notation-key
@@ -222,7 +259,7 @@ export default class ECRFDownloadService {
             }
           } else if (targetIdentifier === "notation-key") {
             // Leave blank. Filling NE here invents a claim the city did not make.
-            replacementValue = "";
+            replacementValue = unsplitParent(referenceNoIdentifier) ? "IE" : "";
           } else if (targetIdentifier === "explanation") {
             replacementValue = justificationString;
           }
@@ -279,9 +316,13 @@ export default class ECRFDownloadService {
 
     const visitedScopes = {};
 
-    // Walk bottom → top so inserting extra activity rows does not shift
-    // unprocessed template GPC refs (which left III.4.x etc. as NE).
     if (worksheet) {
+      // CIRIS I.7.3 (and similar .3 refs) are stored but not on the stock
+      // template. Clone the in-boundary sibling so the download round-trips.
+      this.insertMissingGpcTemplateRows(worksheet, dataDictionary);
+
+      // Walk bottom → top so inserting extra activity rows does not shift
+      // unprocessed template GPC refs (which left III.4.x etc. as NE).
       for (let rowNumber = worksheet.rowCount; rowNumber >= 2; rowNumber--) {
         const row = worksheet.getRow(rowNumber);
         row.eachCell((cell) => {
@@ -322,43 +363,43 @@ export default class ECRFDownloadService {
     }
   }
 
+  /**
+   * The template has one fugitive row for I.7.1 and I.8.1. An unsplit I.7 or
+   * I.8 value (CC-1311) gives IE to its part without a value of its own and a
+   * note in the explanation; it stays out of the total. A value of either
+   * part wins over the notation keys, as on any other row.
+   */
   private static groupFugitiveEmissionData(
-    subcategoryDataGroup: Record<
-      string,
-      {
-        total?: bigint;
-        "notation-key"?: string;
-        explanation?: string;
-      }
-    >,
-  ) {
-    const {
-      total: totalI71 = BigInt(0),
-      "notation-key": keyI71 = "",
-      explanation: explanationI71 = "",
-    } = subcategoryDataGroup["I.7.1"] || {};
-    const {
-      total: totalI81 = BigInt(0),
-      "notation-key": keyI81 = "",
-      explanation: explanationI81 = "",
-    } = subcategoryDataGroup["I.8.1"] || {};
-
-    // Calculate fugitive emissions total
-    const fugitiveEmissionsTotal = totalI71 + totalI81;
-
-    // Combine notation keys
-    const fugitiveEmissionsNotationKey = [keyI71, keyI81]
-      .filter(Boolean)
-      .join(" / ");
-
-    const fugitiveEmissionsUnavailableReasons = [explanationI71, explanationI81]
-      .filter(Boolean)
-      .join(", ");
+    subcategoryDataGroup: Record<string, Template2Entry>,
+    unsplitNotes: Map<string, string>,
+  ): Template2Entry & { total: bigint } {
+    const parts = ["I.7", "I.8"].map((ref) => {
+      const entry = subcategoryDataGroup[`${ref}.1`];
+      return {
+        total: entry?.total,
+        key:
+          entry?.["notation-key"] ||
+          (!entry && unsplitNotes.has(ref) ? "IE" : ""),
+        explanations: [entry?.explanation, unsplitNotes.get(ref)],
+      };
+    });
+    const hasValue = parts.some((part) => part.total != null);
+    const notationKey = hasValue
+      ? ""
+      : parts
+          .map((part) => part.key)
+          .filter(Boolean)
+          .join(" / ");
 
     return {
-      total: fugitiveEmissionsTotal,
-      "notation-key": fugitiveEmissionsNotationKey,
-      explanation: fugitiveEmissionsUnavailableReasons,
+      total: parts.reduce((sum, part) => sum + (part.total ?? 0n), 0n),
+      "notation-key": notationKey,
+      // The template's placeholder for this row is `fugitive_notation`.
+      notation: notationKey,
+      explanation: parts
+        .flatMap((part) => part.explanations)
+        .filter(Boolean)
+        .join(", "),
     };
   }
 
@@ -391,6 +432,7 @@ export default class ECRFDownloadService {
 
     const dataDictionary: Record<string, DataSection> = {};
     inventoryValues.forEach((inventoryValue) => {
+      if (!this.shouldExportInventoryValue(inventoryValue)) return;
       const gpcRefNo = inventoryValue.gpcReferenceNumber;
       const activityValues = inventoryValue.activityValues || [];
 
@@ -399,13 +441,14 @@ export default class ECRFDownloadService {
         dataDictionary[gpcRefNo as string] = {
           inventory_year: inventoryYear,
           gpc_reference_number: inventoryValue.gpcReferenceNumber,
-          notation_key:
-            toShort(inventoryValue.unavailableReason) ?? undefined,
+          notation_key: toShort(inventoryValue.unavailableReason) ?? undefined,
+          explanation: inventoryValue.unavailableExplanation ?? undefined,
           activityValues: [
             {
               activity_type: null,
               emission_factor_unit: null,
               emission_factor_source: null,
+              emission_factor_year: null,
               emission_co2: null,
               emission_ch4: null,
               emission_n2o: null,
@@ -428,88 +471,95 @@ export default class ECRFDownloadService {
         const activityKey = methodology?.activityTypeField as string;
 
         const mappedActivities = activityValues.map((activityValue) => {
-            const activityTitleKey =
-              activityValue.metadata?.activityTitle?.toString() ?? "";
-            const dataQuality = activityValue.metadata?.dataQuality;
-            const dataSource =
-              activityValue.activityData?.["data-source"] ??
-              activityValue.metadata?.sourceExplanation;
-            const activityAmount =
-              activityValue.activityData?.[activityTitleKey];
-            const activityUnit = t(
-              String(
-                activityValue.activityData?.[`${activityTitleKey}-unit`] ??
-                  "",
-              ),
-            );
-            // eCRF imports often have empty gasValues on the ActivityValue
-            // (gases live on InventoryValue / activityData). Treat missing
-            // gases and missing emissions factors as null — never BigInt(undefined).
-            const gasValues = activityValue.gasValues ?? [];
-            const co2_gas = gasValues.find((g) => g.gas === "CO2");
-            const ch4_gas = gasValues.find((g) => g.gas === "CH4");
-            const n2o_gas = gasValues.find((g) => g.gas === "N2O");
+          const activityTitleKey =
+            activityValue.metadata?.activityTitle?.toString() ?? "";
+          const dataQuality = activityValue.metadata?.dataQuality;
+          const dataSource =
+            activityValue.activityData?.["data-source"] ??
+            activityValue.metadata?.sourceExplanation;
+          const activityAmount = activityValue.activityData?.[activityTitleKey];
+          const activityUnit = t(
+            String(
+              activityValue.activityData?.[`${activityTitleKey}-unit`] ?? "",
+            ),
+          );
+          // eCRF imports often have empty gasValues on the ActivityValue
+          // (gases live on InventoryValue / activityData). Treat missing
+          // gases and missing emissions factors as null — never BigInt(undefined).
+          const gasValues = activityValue.gasValues ?? [];
+          const co2_gas = gasValues.find((g) => g.gas === "CO2");
+          const ch4_gas = gasValues.find((g) => g.gas === "CH4");
+          const n2o_gas = gasValues.find((g) => g.gas === "N2O");
 
-            const emission_co2 =
-              co2_gas?.emissionsFactor?.emissionsPerActivity ?? null;
-            const emission_ch4 =
-              ch4_gas?.emissionsFactor?.emissionsPerActivity ?? null;
-            const emission_n2o =
-              n2o_gas?.emissionsFactor?.emissionsPerActivity ?? null;
+          const emission_co2 =
+            co2_gas?.emissionsFactor?.emissionsPerActivity ?? null;
+          const emission_ch4 =
+            ch4_gas?.emissionsFactor?.emissionsPerActivity ?? null;
+          const emission_n2o =
+            n2o_gas?.emissionsFactor?.emissionsPerActivity ?? null;
 
-            let ghg_co2_kg = this.toNullableBigInt(co2_gas?.gasAmount);
-            let ghg_ch4_kg = this.toNullableBigInt(ch4_gas?.gasAmount);
-            let ghg_n2o_kg = this.toNullableBigInt(n2o_gas?.gasAmount);
+          const activityData = activityValue.activityData ?? {};
+          const metadata = activityValue.metadata ?? {};
 
-            // Fallback: eCRF import stores tonnes on activityData without
-            // attaching GasValue rows to the activity.
-            const activityData = activityValue.activityData ?? {};
-            if (ghg_co2_kg == null) {
-              ghg_co2_kg = this.tonnesFieldToKg(activityData.co2_amount);
-            }
-            if (ghg_ch4_kg == null) {
-              ghg_ch4_kg = this.tonnesFieldToKg(activityData.ch4_amount);
-            }
-            if (ghg_n2o_kg == null) {
-              ghg_n2o_kg = this.tonnesFieldToKg(activityData.n2o_amount);
-            }
-
-            // Template columns are "GHGs (metric tonnes CO2e)" — convert kg → t.
-            return {
-              ghg_co2:
-                ghg_co2_kg != null
-                  ? bigIntToDecimal(ghg_co2_kg).div(1000).toNumber()
-                  : null,
-              // AR5 GWP factors (same as pre-fix export behaviour)
-              ghg_ch4:
-                ghg_ch4_kg != null
-                  ? bigIntToDecimal(ghg_ch4_kg * 28n).div(1000).toNumber()
-                  : null,
-              ghg_n2o:
-                ghg_n2o_kg != null
-                  ? bigIntToDecimal(ghg_n2o_kg * 265n).div(1000).toNumber()
-                  : null,
-              activity_type: t(
-                String(activityValue.activityData?.[activityKey] ?? ""),
-              ),
-              emission_factor_unit: null,
-              emission_co2,
-              emission_ch4,
-              emission_n2o,
-              activity_amount: activityAmount,
-              emission_factor_source:
-                activityValue.metadata?.emissionFactorName,
-              emission_factor_description:
-                activityValue.metadata?.emissionFactorTypeReference,
-              activity_unit: activityUnit,
-              methodology: t(methodologyDescription ?? ""),
-              activity_data_quality: dataQuality,
-              activity_data_source: dataSource,
-              total_co2e: toDecimal(activityValue.co2eq as bigint)
-                ?.div(new Decimal("1e3"))
-                .toNumber(),
-            };
+          // Template columns are "GHGs (metric tonnes CO2e)". Native
+          // GasValue.gasAmount is kg of gas (apply AR5 GWP). CIRIS/eCRF
+          // tonnes live on activityData when there is no GasValue.
+          const ghg_co2 = this.ghgColumnTonnesCO2e({
+            activityTonnes: activityData.co2_amount,
+            gasAmountKg: this.toNullableBigInt(co2_gas?.gasAmount),
+            gwp: 1n,
           });
+          const ghg_ch4 = this.ghgColumnTonnesCO2e({
+            activityTonnes: activityData.ch4_amount,
+            gasAmountKg: this.toNullableBigInt(ch4_gas?.gasAmount),
+            gwp: 28n,
+          });
+          const ghg_n2o = this.ghgColumnTonnesCO2e({
+            activityTonnes: activityData.n2o_amount,
+            gasAmountKg: this.toNullableBigInt(n2o_gas?.gasAmount),
+            gwp: 265n,
+          });
+
+          const fileActivityType =
+            typeof metadata.ecrfActivityType === "string"
+              ? metadata.ecrfActivityType
+              : "";
+          const fileMethodology =
+            typeof metadata.ecrfMethodology === "string"
+              ? metadata.ecrfMethodology
+              : "";
+          const fileActivityUnit =
+            typeof metadata.ecrfActivityUnit === "string"
+              ? metadata.ecrfActivityUnit
+              : "";
+
+          return {
+            ghg_co2,
+            ghg_ch4,
+            ghg_n2o,
+            activity_type:
+              fileActivityType || t(String(activityData[activityKey] ?? "")),
+            emission_factor_unit: metadata.emissionFactorUnit ?? null,
+            emission_co2:
+              this.metaNumber(metadata.emissionFactorCO2) ?? emission_co2,
+            emission_ch4:
+              this.metaNumber(metadata.emissionFactorCH4) ?? emission_ch4,
+            emission_n2o:
+              this.metaNumber(metadata.emissionFactorN2O) ?? emission_n2o,
+            activity_amount: activityAmount,
+            emission_factor_source: activityValue.metadata?.emissionFactorName,
+            emission_factor_description:
+              activityValue.metadata?.emissionFactorTypeReference,
+            emission_factor_year: this.metaNumber(metadata.emissionFactorYear),
+            activity_unit: fileActivityUnit || activityUnit,
+            methodology: fileMethodology || t(methodologyDescription ?? ""),
+            activity_data_quality: dataQuality,
+            activity_data_source: dataSource,
+            total_co2e: toDecimal(activityValue.co2eq as bigint)
+              ?.div(new Decimal("1e3"))
+              .toNumber(),
+          };
+        });
 
         // No activity rows: still emit inventory total so sheet 3 is not NE-only.
         const activityRows =
@@ -536,8 +586,8 @@ export default class ECRFDownloadService {
         dataDictionary[gpcRefNo as string] = {
           inventory_year: inventoryYear,
           gpc_reference_number: inventoryValue.gpcReferenceNumber,
-          notation_key:
-            toShort(inventoryValue.unavailableReason) ?? undefined,
+          notation_key: toShort(inventoryValue.unavailableReason) ?? undefined,
+          explanation: inventoryValue.unavailableExplanation ?? undefined,
           input_methodology: t(inventoryValue.inputMethodology ?? ""),
           activityValues: activityRows,
         };
@@ -573,6 +623,10 @@ export default class ECRFDownloadService {
       this.markRowAsNotEstimated(row, {
         notation: dataSection.notation_key,
         inventoryYear,
+        explanation:
+          typeof dataSection.explanation === "string"
+            ? dataSection.explanation
+            : undefined,
       });
       return;
     }
@@ -619,23 +673,61 @@ export default class ECRFDownloadService {
           }
         }
       });
+      this.writeEmissionFactorYear(
+        targetRow,
+        worksheet,
+        this.metaNumber(dataSection.emission_factor_year),
+      );
     });
 
     visitedScopes[referenceValue as string] = true;
   }
 
-  private static writeInventoryYear(
-    row: Excel.Row,
-    inventoryYear?: number,
-  ) {
+  private static writeInventoryYear(row: Excel.Row, inventoryYear?: number) {
     if (inventoryYear == null) return;
     // eCRF_3 column A is a year dropdown seeded with "Please select", not {{inventory_year}}.
     row.getCell(1).value = inventoryYear;
   }
 
+  /** Column T has no {{placeholder}}; match the CIRIS/eCRF header. */
+  private static writeEmissionFactorYear(
+    row: Excel.Row,
+    worksheet: Worksheet,
+    emissionFactorYear: number | null,
+  ) {
+    if (emissionFactorYear == null) return;
+    const col = this.findHeaderColumn(worksheet, "emission factor - year");
+    if (col == null) return;
+    row.getCell(col).value = emissionFactorYear;
+  }
+
+  private static findHeaderColumn(
+    worksheet: Worksheet,
+    needle: string,
+  ): number | undefined {
+    const want = needle.toLowerCase();
+    const last = Math.min(worksheet.rowCount, 40);
+    for (let r = 1; r <= last; r++) {
+      let found: number | undefined;
+      worksheet.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
+        if (found != null) return;
+        const text = String(cell.value ?? "")
+          .toLowerCase()
+          .trim();
+        if (text === want || text.includes(want)) found = col;
+      });
+      if (found != null) return found;
+    }
+    return undefined;
+  }
+
   private static markRowAsNotEstimated(
     row: Excel.Row,
-    options?: { notation?: string; inventoryYear?: number },
+    options?: {
+      notation?: string;
+      inventoryYear?: number;
+      explanation?: string;
+    },
   ) {
     this.writeInventoryYear(row, options?.inventoryYear);
     row.eachCell((cell) => {
@@ -651,6 +743,12 @@ export default class ECRFDownloadService {
             options?.inventoryYear != null
           ) {
             cell.value = options.inventoryYear;
+          } else if (
+            (fieldName === "methodology" || fieldName === "explanation") &&
+            options?.explanation
+          ) {
+            // CIRIS NE/NO justification (e.g. II.5.3 "not required for BASIC").
+            cell.value = options.explanation;
           } else {
             cell.value = "";
           }
@@ -684,6 +782,36 @@ export default class ECRFDownloadService {
     });
   }
 
+  /**
+   * eCRF_3 GHG cells are metric tonnes CO2e. Prefer GasValue kg × GWP
+   * (manual Direct Measure). Fall back to activityData tonnes (CIRIS/eCRF).
+   */
+  private static ghgColumnTonnesCO2e(input: {
+    activityTonnes: unknown;
+    gasAmountKg: bigint | null;
+    gwp: bigint;
+  }): number | null {
+    if (input.gasAmountKg != null) {
+      return bigIntToDecimal(input.gasAmountKg * input.gwp)
+        .div(1000)
+        .toNumber();
+    }
+    const tonnes = this.metaNumber(input.activityTonnes);
+    if (hasSignedNumericValue(tonnes)) {
+      return tonnes;
+    }
+    return null;
+  }
+
+  private static metaNumber(value: unknown): number | null {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && value.trim() !== "") {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  }
+
   /** Safe BigInt for optional gas amounts — never throw on null/undefined. */
   private static toNullableBigInt(value: unknown): bigint | null {
     if (value == null || value === "") return null;
@@ -694,13 +822,59 @@ export default class ECRFDownloadService {
     }
   }
 
-  /** Convert activityData tonne fields (eCRF import) to kg bigint. */
-  private static tonnesFieldToKg(value: unknown): bigint | null {
-    if (typeof value !== "number" || Number.isNaN(value)) return null;
-    try {
-      return BigInt(new Decimal(value).mul(1000).trunc().toString());
-    } catch {
-      return null;
+  /**
+   * Empty progress / adapter rows (no amount, no notation) must not land on
+   * eCRF_3. Re-import would treat them as extra GPC boxes (I.4.1 / I.4.3).
+   */
+  private static shouldExportInventoryValue(
+    inventoryValue: InventoryValueWithActivityValues,
+  ): boolean {
+    if (toShort(inventoryValue.unavailableReason)) return true;
+    const tonnes = Number(inventoryValue.co2eq ?? 0) / 1000;
+    return hasSignedNumericValue(tonnes);
+  }
+
+  /** I.7.3 → I.7.1 (in-boundary sibling on the stock template). */
+  private static donorTemplateGpc(gpc: string): string | null {
+    const parts = gpc.split(".");
+    if (parts.length < 3 || parts[2] !== "3") return null;
+    return `${parts[0]}.${parts[1]}.1`;
+  }
+
+  private static insertMissingGpcTemplateRows(
+    worksheet: Worksheet,
+    dataDictionary: Record<string, DataSection>,
+  ) {
+    const rowByGpc = new Map<string, number>();
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber < 2) return;
+      const gpc = row.getCell(2).value;
+      if (typeof gpc === "string" && gpc.trim()) {
+        rowByGpc.set(gpc.trim(), rowNumber);
+      }
+    });
+
+    const inserts: { gpc: string; donorRow: number }[] = [];
+    for (const gpc of Object.keys(dataDictionary)) {
+      if (rowByGpc.has(gpc)) continue;
+      const donorGpc = this.donorTemplateGpc(gpc);
+      if (!donorGpc) continue;
+      const donorRow = rowByGpc.get(donorGpc);
+      if (donorRow == null) continue;
+      inserts.push({ gpc, donorRow });
+    }
+    inserts.sort((a, b) => b.donorRow - a.donorRow);
+    for (const { gpc, donorRow } of inserts) {
+      const donor = worksheet.getRow(donorRow);
+      const newRow = this.cloneRowAndInsertInWorkSheet(
+        donorRow + 1,
+        donor,
+        worksheet,
+      );
+      newRow.getCell(2).value = gpc;
+      if (String(newRow.getCell(5).value ?? "") === "Direct emissions") {
+        newRow.getCell(5).value = "Outside city boundary";
+      }
     }
   }
 

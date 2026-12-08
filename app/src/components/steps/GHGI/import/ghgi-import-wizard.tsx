@@ -23,13 +23,14 @@ import {
   withRowDecision,
 } from "@/components/steps/GHGI/import/import-row-decisions";
 import InventoryMappingStep from "@/components/steps/GHGI/import/inventory-mapping-step";
+import { niccdiesStructureFieldsMapped } from "@/util/GHGI/niccdies-field-map";
 import ReviewConfirmStep from "@/components/steps/GHGI/import/review-confirm-step";
 import ImportReviewRows from "@/components/steps/GHGI/import/import-review-rows";
 import ImportingInventoryStep from "@/components/steps/GHGI/import/importing-inventory-step";
 import DataLossWarningModal from "@/components/Modals/data-loss-warning-modal";
 import ReplaceInventoryConfirmModal from "@/components/Modals/replace-inventory-confirm-modal";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getApiErrorMessage } from "@/util/helpers";
 import type { ImportStatusResponse } from "@/util/types";
 import { readImportChunkProgress } from "@/util/import-chunk-progress";
@@ -398,6 +399,18 @@ export default function GhgiImportWizard({
   }, [inventoryProgress]);
 
   const canContinueMapping = useMemo(() => {
+    if (
+      mappingStepData?.isNICCDIES === true ||
+      lastImportStatus?.isNICCDIES === true
+    ) {
+      const rows = mappingStepData?.niccdiesMappings ?? [];
+      if (rows.length === 0) return false;
+      const sourcesMapped = rows.every((row) => {
+        const mapped = mappingOverrides[row.rowKey] ?? row.gpcRef ?? "";
+        return mapped.trim() !== "";
+      });
+      return sourcesMapped && niccdiesStructureFieldsMapped(mappingOverrides);
+    }
     const cols = mappingStepData?.columnMappings?.columns ?? [];
     const reqMappings = mappingStepData?.columnMappings?.requiredMappings ?? [];
     if (cols.length === 0 || reqMappings.length === 0) return false;
@@ -423,7 +436,7 @@ export default function GhgiImportWizard({
       MANDATORY.has(keyForLabel(col.interpretedAs)) ||
       MANDATORY.has(mappingOverrides[col.columnName] ?? "");
     return cols.filter(isMandatory).every((col) => effectiveKey(col) !== "");
-  }, [mappingStepData, mappingOverrides]);
+  }, [mappingStepData, mappingOverrides, lastImportStatus]);
 
   // Same preview the approve route checks, so the button matches the server.
   const {
@@ -1210,12 +1223,19 @@ export default function GhgiImportWizard({
                       )}
                       <ReviewConfirmStep
                         t={t}
+                        lng={lng}
                         cityId={cityId}
                         cityName={inventory?.city?.name}
                         inventoryId={inventoryId}
                         importedFileId={importedFileId}
                         onEditMapping={goToPrevStep}
                         mappingOverrides={allOverrides}
+                        onMappingChange={(columnName, mappedKey) => {
+                          setMappingOverrides((prev) => ({
+                            ...prev,
+                            [columnName]: mappedKey,
+                          }));
+                        }}
                       />
                     </>
                   )}
@@ -1352,7 +1372,8 @@ export default function GhgiImportWizard({
                       fileYearMismatch ||
                       !rowPreview ||
                       isPreviewFetching ||
-                      isPreviewError
+                      isPreviewError ||
+                      !canContinueMapping
                     }
                     inventoryHasData={inventoryHasData}
                     inventoryYear={inventoryYear}

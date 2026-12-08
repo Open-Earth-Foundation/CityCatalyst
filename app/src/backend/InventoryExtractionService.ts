@@ -4,8 +4,12 @@
  * Prompts ask for canonical sector/subsector names and GPC reference numbers when present in the document.
  */
 
-import { createLLMClient, LLMError, LLMErrorCode } from "@/backend/llm";
-import { logger } from "@/services/logger";
+import {
+  createLLMClient,
+  LLMError,
+  LLMErrorCode,
+} from "@/modules/shared/server";
+import { logger } from "@/modules/shared";
 import { EXTRACTION_RESPONSE_SCHEMA } from "@/backend/extraction-response-schema";
 import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
 import { resolveGpcRefNo } from "@/util/GHGI/gpc-ref-resolver";
@@ -117,6 +121,12 @@ export type ExtractedRow = {
   originalScope?: string | null;
   category: string | null;
   totalCO2e: number | null;
+  /** Stored but left out of the inventory total (the source marks it excluded). */
+  omitFromTotal?: boolean;
+  /** External pipeline `scope_basis` (`combined` = several scopes in one value). */
+  scopeBasis?: string | null;
+  /** External pipeline `total_inclusion` (`included`, `excluded`, `unclear`). */
+  totalInclusion?: string | null;
   co2?: number | null;
   ch4?: number | null;
   n2o?: number | null;
@@ -176,6 +186,7 @@ export type ExtractedRow = {
   emissionFactorUnit?: string | null;
   emissionFactorSource?: string | null;
   emissionFactorDescription?: string | null;
+  emissionFactorYear?: number | null;
   emissionFactorCO2?: number | null;
   emissionFactorCH4?: number | null;
   emissionFactorN2O?: number | null;

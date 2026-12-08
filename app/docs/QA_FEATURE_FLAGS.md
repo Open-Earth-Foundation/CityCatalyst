@@ -52,7 +52,7 @@ NEXT_PUBLIC_FEATURE_FLAGS="JN_ENABLED,ANALYTICS_ENABLED,CCRA_MODULE,MY_NEW_FEATU
 
 ### Step 2: Add to TypeScript Enum
 
-In `/app/src/util/feature-flags.ts`:
+In `/app/src/modules/shared/feature-flags.ts`:
 
 ```typescript
 export enum FeatureFlags {
@@ -64,7 +64,7 @@ export enum FeatureFlags {
 ### Step 3: Use in Code
 
 ```typescript
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 if (hasFeatureFlag(FeatureFlags.MY_NEW_FEATURE)) {
   // Show new feature
@@ -205,6 +205,7 @@ Result:       ❌ FALSE (localStorage wins)
 | `UPLOAD_OWN_DATA_ENABLED` | File upload functionality | ON |
 | `JN_ENABLED` | Journey Navigation (new UI) | ON |
 | `OAUTH_ENABLED` | OAuth authentication | ON |
+| `IDENTITY_SERVICE_LOGIN` | Login via core-identity-service (OIDC RP) | OFF |
 | `ANALYTICS_ENABLED` | Analytics tracking | ON |
 | `CCRA_MODULE` | Climate Change Risk Assessment | OFF |
 | `CONCEPT_NOTE_BUILDER` | Concept Note Builder pages; also requires `CA_SERVICE_INTEGRATION` | OFF |
@@ -214,7 +215,7 @@ Result:       ❌ FALSE (localStorage wins)
 ### Basic Usage
 
 ```typescript
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 export function MyComponent() {
   const showNewFeature = hasFeatureFlag(FeatureFlags.CCRA_MODULE);
@@ -232,7 +233,7 @@ export function MyComponent() {
 Set QA overrides in Playwright tests using `context.addInitScript()`:
 
 ```typescript
-import { FeatureFlags } from "@/util/feature-flags";
+import { FeatureFlags } from "@/modules/shared";
 
 test('should show CCRA module when flag is enabled', async ({ page, context }) => {
   // Set QA override BEFORE page loads
@@ -383,7 +384,7 @@ import {
   listQAFeatureFlags,
   debugFeatureFlags,
   FeatureFlags
-} from "@/util/feature-flags";
+} from "@/modules/shared";
 
 hasFeatureFlag(flag: FeatureFlags): boolean
 setQAFeatureFlag(flag: FeatureFlags, enabled: boolean): void
@@ -396,7 +397,7 @@ debugFeatureFlags(): void
 ## Support
 
 **Admin UI:** `/en/admin/feature-flags`  
-**Implementation:** `/app/src/util/feature-flags.ts`  
+**Implementation:** `/app/src/modules/shared/feature-flags.ts`  
 **Console:** `qaFlags.debug()` for current state
 
 For issues, check the console with `qaFlags.debug()` and verify localStorage with `localStorage.getItem('qa_feature_flags')`.

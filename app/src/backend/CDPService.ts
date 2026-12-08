@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import createHttpError from "http-errors";
 
 export interface CDPQuestionOption {

@@ -68,7 +68,7 @@ import {
   retryConceptNotePdfOcr,
 } from "@/backend/PdfOcrService";
 import { PermissionService } from "@/backend/permissions/PermissionService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 
 const paramsSchema = z.object({

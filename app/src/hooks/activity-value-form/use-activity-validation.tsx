@@ -2,7 +2,7 @@ import { Trans } from "react-i18next";
 import {
   ManualInputValidationErrorCodes,
   ManualValidationErrorDetails,
-} from "@/lib/custom-errors/manual-input-error";
+} from "@/modules/shared";
 import { TFunction } from "i18next";
 import { Path, UseFormSetError, UseFormSetFocus } from "react-hook-form";
 import { Inputs } from "@/components/Modals/activity-modal/activity-modal-body";

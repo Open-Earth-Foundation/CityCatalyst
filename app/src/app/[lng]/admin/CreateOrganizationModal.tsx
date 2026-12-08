@@ -24,8 +24,7 @@ import {
   NativeSelectField,
   NativeSelectRoot,
 } from "@/components/ui/native-select";
-import { CustomInviteError } from "@/lib/custom-errors/custom-invite-error";
-import { CustomOrganizationError } from "@/lib/custom-errors/organization-error";
+import { CustomInviteError, CustomOrganizationError } from "@/modules/shared";
 import { trackEvent } from "@/lib/analytics";
 
 type CustomError = CustomInviteError | CustomOrganizationError;

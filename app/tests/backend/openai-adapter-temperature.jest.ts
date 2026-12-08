@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
-import type { LLMModelConfig } from "@/backend/llm/types";
+import type { LLMModelConfig } from "@/modules/shared/llm/types";
 
 const create = jest.fn<(body: Record<string, unknown>) => Promise<unknown>>();
 const clientOptions: Record<string, unknown>[] = [];
@@ -20,7 +20,7 @@ jest.unstable_mockModule("openai", () => ({
   },
 }));
 
-const { openaiComplete } = await import("@/backend/llm/openai-adapter");
+const { openaiComplete } = await import("@/modules/shared/llm/openai-adapter");
 
 const config = {
   provider: "openai",

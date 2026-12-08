@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { GhgiIngestPlugin } from "./plugins/GhgiIngestPlugin";
 import { IngestRunner } from "./IngestRunner";
 import { startModuleIngest } from "./start";
@@ -68,6 +68,7 @@ export function shouldCommitViaGhgiRunner(file: {
   // CIRIS Path A stores isCIRIS + processingResults; isCIRIS alone is enough
   // when approve re-parses before processingResults is written.
   if (validation.isCIRIS === true) return true;
+  if (validation.isNICCDIES === true) return true;
   return false;
 }
 

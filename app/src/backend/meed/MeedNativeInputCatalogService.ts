@@ -9,7 +9,7 @@ import {
   type NativeInputCatalogRegistration,
 } from "@/backend/NativeInputCatalogService";
 import type { NativeInputCatalog } from "@/models/NativeInputCatalog";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   isCompleteMEEDOutputPlan,
   meedOutputPlanLanguageKey,

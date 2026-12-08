@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 type SSEDataRecord = Record<string, unknown>;
 export type ToolResultPayload = SSEDataRecord;

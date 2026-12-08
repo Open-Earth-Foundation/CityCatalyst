@@ -6,7 +6,10 @@
  *       - auth
  *     operationId: getAuthVerify
  *     summary: Create a verification token for the current user.
- *     description: Issues a JWT verification token (valid for 1 hour) for the authenticated user. The token is used to verify the user's identity without exposing sensitive session data. Requires an authenticated session with a valid email. Use the returned token with the POST route to verify passwords without requiring re-authentication.
+ *     description: |
+ *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
+ *       
+ *       Issues a JWT verification token (valid for 1 hour) for the authenticated user. The token is used to verify the user's identity without exposing sensitive session data. Requires an authenticated session with a valid email. Use the returned token with the POST route to verify passwords without requiring re-authentication.
  *     responses:
  *       200:
  *         description: Token wrapped in a JSON object.
@@ -21,61 +24,20 @@
  *             examples:
  *               example:
  *                 value:
- *                   verificationToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *                   verificationToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
  *       400:
  *         description: User email missing in session or invalid session state.
  *       401:
  *         description: User is not authenticated.
  *       404:
  *         description: User not found in database.
+ *       410:
+ *         description: Gone — moved to core-identity-service (CC-1283). Sunset 2027-05-23.
  *       500:
  *         description: Configuration error or missing VERIFICATION_TOKEN_SECRET environment variable.
+ *     deprecated: true
+ *     x-sunset: "2027-05-23"
  */
-import { db } from "@/models";
-import { apiHandler } from "@/util/api";
-import bcrypt from "bcrypt";
-import createHttpError from "http-errors";
-import jwt, { JwtPayload } from "jsonwebtoken";
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { logger } from "@/services/logger";
-
-const requestVerification = z.object({
-  password: z.string().min(4),
-  token: z.string(),
-});
-
-export const GET = apiHandler(async (_req, { session }) => {
-  const email = session?.user.email;
-  if (!email) {
-    throw new createHttpError.BadRequest(
-      "User doesn't have an email assigned!",
-    );
-  }
-
-  const user = await db.models.User.findOne({ where: { email } });
-
-  if (!user) {
-    throw createHttpError.NotFound("User not found!");
-  }
-
-  if (!process.env.VERIFICATION_TOKEN_SECRET) {
-    logger.error("Need to assign VERIFICATION_TOKEN_SECRET in env!");
-    throw createHttpError.InternalServerError("Configuration error");
-  }
-
-  const verificationToken = jwt.sign(
-    { email: email },
-    process.env.VERIFICATION_TOKEN_SECRET,
-    {
-      expiresIn: "1h",
-    },
-  );
-
-  return NextResponse.json({
-    verificationToken,
-  });
-});
 
 /**
  * @swagger
@@ -85,14 +47,19 @@ export const GET = apiHandler(async (_req, { session }) => {
  *       - auth
  *     operationId: postAuthVerify
  *     summary: Check if a password matches the user referenced by a token.
- *     description: Verifies the supplied password against the user identified by the JWT verification token. This endpoint doesn't require authentication - the token serves as proof of identity. Useful for password verification in scenarios where you want to avoid exposing session cookies or API keys. Returns true if the password matches the user's stored password hash.
+ *     description: |
+ *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
+ *       
+ *       Verifies the supplied password against the user identified by the JWT verification token. This endpoint doesn't require authentication - the token serves as proof of identity. Useful for password verification in scenarios where you want to avoid exposing session cookies or API keys. Returns true if the password matches the user's stored password hash.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [password, token]
+ *             required:
+ *               - password
+ *               - token
  *             properties:
  *               password:
  *                 type: string
@@ -120,34 +87,18 @@ export const GET = apiHandler(async (_req, { session }) => {
  *         description: Invalid or expired JWT verification token.
  *       404:
  *         description: User referenced by token not found in database.
+ *       410:
+ *         description: Gone — moved to core-identity-service (CC-1283). Sunset 2027-05-23.
  *       422:
  *         description: Validation error - invalid password format or missing required fields.
  *       500:
  *         description: Configuration error or missing VERIFICATION_TOKEN_SECRET environment variable.
+ *     deprecated: true
+ *     x-sunset: "2027-05-23"
  */
-export const POST = apiHandler(async (req: Request) => {
-  const body = requestVerification.parse(await req.json());
 
-  if (!process.env.VERIFICATION_TOKEN_SECRET) {
-    logger.error("Need to assign RESET_TOKEN_SECRET in env!");
-    throw createHttpError.InternalServerError("Configuration error");
-  }
+import { goneMovedToIdentity } from "@/util/identity-gone";
+import { apiHandler } from "@/util/api";
 
-  const verificationTokenData = jwt.verify(
-    body.token,
-    process.env.VERIFICATION_TOKEN_SECRET,
-  );
-  const email = (verificationTokenData as JwtPayload).email;
-  const user = await db.models.User.findOne({ where: { email } });
-
-  if (!user) {
-    throw createHttpError.NotFound("User not found!");
-  }
-
-  const comparePassword = await bcrypt.compare(
-    body.password,
-    user.passwordHash!,
-  );
-
-  return NextResponse.json({ comparePassword });
-});
+export const GET = apiHandler(async () => goneMovedToIdentity());
+export const POST = apiHandler(async () => goneMovedToIdentity());

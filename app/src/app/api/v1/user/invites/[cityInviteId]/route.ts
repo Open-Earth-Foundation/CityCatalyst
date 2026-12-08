@@ -48,7 +48,7 @@ import { InviteStatus } from "@/util/types";
 import { CityUser } from "@/models/CityUser";
 import { QueryTypes } from "sequelize";
 import UserService from "@/backend/UserService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const DELETE = apiHandler(async (req, { params, session }) => {
   if (!session) {

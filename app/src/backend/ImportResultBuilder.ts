@@ -1,7 +1,10 @@
 import ECRFImportService, {
+  markMixedTotalInclusion,
+  supersedeParentsWithChildren,
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
 import FileParserService from "@/backend/FileParserService";
+import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import type { ImportedInventoryFile } from "@/models/ImportedInventoryFile";
@@ -20,6 +23,8 @@ export interface ImportValidationResults {
   adapterType?: string;
   detectedColumns?: Record<string, number>;
   headerKey?: string;
+  isNICCDIES?: boolean;
+  isCIRIS?: boolean;
 }
 
 export interface BuiltImportResult {
@@ -64,10 +69,19 @@ export async function applyReviewedRows(
       review.decision = "skip";
       continue;
     }
+    const askedTotal = reviewIssue(row) === "gpc-subsector-scope-combined";
+    const mixedTotal = reviewIssue(row) === "merge-total-inclusion-mixed";
     if (
       !["keep", "reclassify", "correct-scope"].includes(
         String(decision.reviewDecision),
-      )
+      ) &&
+      // Only the total-at-risk question offers "leave out" and "not sure";
+      // rows that disagree on the total offer "leave out".
+      !(
+        askedTotal &&
+        ["omit", "unsure"].includes(String(decision.reviewDecision))
+      ) &&
+      !(mixedTotal && decision.reviewDecision === "omit")
     )
       continue;
     const chosenRef =
@@ -80,10 +94,15 @@ export async function applyReviewedRows(
       typeof decision.scope === "string"
         ? decision.scope
         : review.scope;
-    const mapping = await ECRFImportService.lookupGPCReference(chosenRef);
+    const mapping =
+      await ECRFImportService.lookupGPCReferenceOrSibling(chosenRef);
     if (!mapping) continue;
-    const catalogueScope = await db.models.Scope.findByPk(mapping.scopeId);
-    const expected = scopeFromLabel(catalogueScope?.scopeName) ?? null;
+    const catalogueScope = mapping.scopeId
+      ? await db.models.Scope.findByPk(mapping.scopeId)
+      : null;
+    const expected = mapping.usedSibling
+      ? (taxonomyScope(chosenRef) ?? null)
+      : (scopeFromLabel(catalogueScope?.scopeName) ?? null);
     // A held excluded row has no scope conflict to correct, so a reclassify
     // takes the target reference's own scope.
     const normalizedScope =
@@ -129,7 +148,7 @@ export async function applyReviewedRows(
     row.sectorId = mapping.sectorId;
     row.subsectorId = mapping.subsectorId;
     row.subcategoryId = mapping.subcategoryId;
-    row.scopeId = scope?.scopeId ?? mapping.scopeId;
+    row.scopeId = scope?.scopeId ?? mapping.scopeId ?? "";
     review.suggestedRefNo = originalRef;
     review.finalScope =
       normalizedScope == null
@@ -137,8 +156,21 @@ export async function applyReviewedRows(
         : String(normalizedScope);
     review.finalCatalogueScope = expected;
     review.decision = decision.reviewDecision as
-      "keep" | "reclassify" | "correct-scope";
+      "keep" | "reclassify" | "correct-scope" | "omit" | "unsure";
+    // "Leave out" stores the value apart from the totals (GPC Box 4.1).
+    // "Not sure" does too until it is resolved: a total must not overstate
+    // (GPC accuracy principle, p. 30; Stefania 2026-11-30).
+    if (askedTotal)
+      row.omitFromTotal = ["omit", "unsure"].includes(
+        String(decision.reviewDecision),
+      );
+    else if (mixedTotal && ["keep", "omit"].includes(review.decision ?? ""))
+      row.omitFromTotal = decision.reviewDecision === "omit";
   }
+  // A reclassify can move a child into or out of a subsector (CC-1311), or
+  // next to a row of its new reference that disagrees on the total.
+  supersedeParentsWithChildren(result.rows, result.warnings);
+  markMixedTotalInclusion(result.rows);
 }
 
 // Fields a user may correct per row on PDF/AI-extracted imports.
@@ -377,8 +409,18 @@ export async function buildImportResult(
     ...(validationResults.detectedColumns || {}),
   };
 
+  const niccdiesRefOverrides: Record<string, string> = {};
+  if (columnMappings) {
+    for (const [key, value] of Object.entries(columnMappings)) {
+      if (typeof value === "string" && value.trim()) {
+        niccdiesRefOverrides[key] = value.trim();
+      }
+    }
+  }
+
   // Apply mapping overrides: columnName -> key; resolve column name to index
   if (
+    !validationResults.isNICCDIES &&
     columnMappings &&
     Object.keys(columnMappings).length > 0 &&
     parsedData.primarySheet
@@ -393,10 +435,9 @@ export async function buildImportResult(
     }
   }
 
-  const importResult = await ECRFImportService.processECRFFile(
-    parsedData,
-    detectedColumns,
-  );
+  const importResult = validationResults.isNICCDIES
+    ? await NiccdiesImportService.process(parsedData, niccdiesRefOverrides)
+    : await ECRFImportService.processECRFFile(parsedData, detectedColumns);
   const source = createHash("sha256")
     .update(fileBuffer)
     .update(JSON.stringify(detectedColumns))

@@ -3,6 +3,7 @@
 // Ownership and rules: app/docs/ModularMonolith.md.
 
 export { logger } from "./logger";
+export { baseApi } from "./base-api";
 export * from "./feature-flags";
 export {
   env,
@@ -15,3 +16,4 @@ export * from "./errors/manual-input-error";
 export * from "./errors/organization-error";
 export { fallbackLng, languages, defaultNS, getOptions } from "./i18n/settings";
 export { getTranslationFromDict } from "./i18n";
+export * from "./types";

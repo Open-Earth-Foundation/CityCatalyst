@@ -19,5 +19,7 @@ def build_openapi() -> dict:
 
 if __name__ == "__main__":
     out = ROOT / "openapi.json"
-    out.write_text(json.dumps(build_openapi(), indent=2, sort_keys=True) + "\n")
+    out.write_text(
+        json.dumps(build_openapi(), indent=2, sort_keys=True) + "\n", newline="\n"
+    )
     print(f"Wrote {out}")

@@ -76,6 +76,6 @@ def test_reset_store_clears_state():
     assert fresh.crvas == {}
 
 
-def test_reset_is_hidden_from_openapi(client):
-    assert client.post("/mock/reset").status_code == 204
+def test_reset_is_hidden_from_openapi(raw_client):
+    assert raw_client.post("/mock/reset").status_code == 204
     assert "/mock/reset" not in build_openapi()["paths"]

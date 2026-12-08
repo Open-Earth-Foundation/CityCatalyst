@@ -57,7 +57,9 @@ def build_result(run: dict) -> dict[str, Any]:
         result["evidence"] = []
         result["issues"] = []
         result["coverage"]["pagesRead"] = []
-        result["coverage"]["missingFields"] = list(FIELD_IDS)
+        result["coverage"]["fields"] = [
+            {"fieldId": f, "state": "not_found_in_scope"} for f in FIELD_IDS
+        ]
         result["qualityStatus"] = "ok"
     return result
 

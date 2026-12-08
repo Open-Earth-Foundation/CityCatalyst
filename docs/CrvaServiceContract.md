@@ -65,12 +65,14 @@ Paths are relative to the upstream. Every contract route needs `Authorization: B
 |             | `POST /crva`                               | 201     | `{cityId, title, mode: clima\|manual, aiConsent}`. The `X-City-Id` header wins over `cityId`                                                                                                                                                                                                                                                                                                                                                                                |
 |             | `GET /crva/{id}`                           | 200     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 |             | `PATCH /crva/{id}`                         | 200     | `title`, `resumeStep`. Any other field, `status` included, is `422`                                                                                                                                                                                                                                                                                                                                                                                                         |
-|             | `POST /crva/{id}/generate`                 | 200     | Builds the results: `draft` or `generated` becomes `generated`. `409` once `submitted`. The service may also refuse with `409` when required steps are missing; the mock does not check                                                                                                                                                                                                                                                                                     |
-|             | `POST /crva/{id}/submit`                   | 200     | Reports the CRVA to GCoM: only a `generated` CRVA becomes `submitted`, else `409`. The mock sends nothing to GCoM                                                                                                                                                                                                                                                                                                                                                           |
+|             | `POST /crva/{id}/generate`                 | 200     | Freezes the CRVA as a new version and returns `{version, createdAt, unconfirmed, submittedAt, reference}`. Synchronous. Allowed with missing or unconfirmed answers: `unconfirmed` lists the answer keys still `confirmed: false`. `draft` or `generated` becomes `generated`; `409` once `submitted`                                                                                                                                                                       |
+|             | `GET /crva/{id}/versions`                  | 200     | The generated versions, newest first; `[]` before the first Generate                                                                                                                                                                                                                                                                                                                                                                                                        |
+|             | `GET /crva/{id}/versions/{v}`              | 200     | One version with its frozen inputs: `crva, answers, levels, keyRisks, priorityRiskIds, adaptiveFactors, terms`. Later edits do not change it. Unknown version is `404`                                                                                                                                                                                                                                                                                                      |
+|             | `POST /crva/{id}/submit`                   | 200     | Reports the latest version to GCoM and returns `{version, reference, submittedAt}`. Only a `generated` CRVA becomes `submitted`, else `409`. The real service also refuses with `409` while a Core answer is missing or not confirmed. The mock sends nothing to GCoM and makes up the reference                                                                                                                                                                            |
 |             | `DELETE /crva/{id}`                        | 204     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Reference   | `GET /crva/taxonomy`                       | 200     | Pick lists: hazards, key sectors, group options, IPCC terms, levels, timescales, scenarios, areas, languages, licences, feature types, the 13 essential sources                                                                                                                                                                                                                                                                                                             |
-|             | `GET /crva/fields?step=`                   | 200     | Field catalog: `[{step, key, kind: field\|list\|level, label}]` for one step, or every step without `step`. `key` is a pattern such as `c12.{hazard}.{subSector}.impact`. A draft for product to check                                                                                                                                                                                                                                                                      |
-| Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` (the mock accepts PDFs only, an MVP limit, else `422`; the contract's file field is type-agnostic) and optional JSON string `details`. Returns `{document, source, jobs[]}`                                                                                                                                                                                                                                                                                |
+|             | `GET /crva/fields?step=`                   | 200     | Field catalog: `[{step, key, kind: field\|list\|level, label, requirement}]` for one step, or every step without `step`. `key` is a pattern such as `c12.{hazard}.{subSector}.impact`. `requirement` is `core`, `supporting` or `context` from the C40 Guideline Requirements; `null` until the catalog follows that document. A draft for product to check                                                                                                                 |
+| Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` and optional JSON string `details`. Returns `{document, source, jobs[]}`. The mock accepts PDFs only (an MVP limit; the contract's file field is type-agnostic), up to 20 MB, and 50 documents per CRVA; anything else is `422`. No pagination: a CRVA holds a handful of documents                                                                                                                                                                        |
 |             | `GET /crva/{id}/documents`                 | 200     | Newest first                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 |             | `GET /documents/{documentId}`              | 200     | `{documentId, version, file, details, checks[], latestRun}`                                                                                                                                                                                                                                                                                                                                                                                                                 |
 |             | `PATCH /documents/{documentId}`            | 200     | Edits details; resets the CRVA's coverage validation to `idle`                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -137,9 +139,9 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
 - Key risks and adaptation factors are lists the city builds. The client chooses each item's id (a slug unique in the CRVA). An item Clima proposes comes with an id and the same shape as the saved item, so keeping it is a `PUT` of that value. Its levels and texts use the id: `e1.{keyRiskId}.today`, `e1.{keyRiskId}.in_2050`, `e1.{keyRiskId}.cascading_description`, `d1.{factorId}.strength`, `d1.{factorId}.description`.
 - An impact grid (C1.1, C1.2, C2.1, C2.2) has one column per taxonomy group or sub-sector and one level per cell: `c12.{hazardId}.{subSectorId}.impact`.
 - Future steps are per scenario, the scenario id right after the step: `b22.{scenarioId}.{hazardId}.likelihood`, `c21.{scenarioId}.{hazardId}.{groupId}.impact`, as `b21` and `c23` already were. The C40 Guideline requires at least the medium scenario (B2.2c); Clima drafts for `medium`.
-- Every answer records its source and whether the city confirmed it, as the C40 CRVA Guideline Requirements (UI field specs) ask. `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or `user` (the city wrote it). A draft or city value stays `confirmed: false` until the user accepts it (`confirmed: true`, `edited: false`) or edits it (`edited: true`, which is confirmed). The front end saves a kept draft with `confirmed: false`; the review screen lists the unconfirmed ones, and Generate needs the Core answers confirmed (the real service refuses with `409`; the mock does not check completeness). Suggestions are never answers on their own: until the front end saves a draft, the CRVA has no answer for that key.
+- Every answer records its source and whether the city confirmed it, as the C40 CRVA Guideline Requirements (UI field specs) ask. `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or `user` (the city wrote it). A draft or city value stays `confirmed: false` until the user accepts it (`confirmed: true`, `edited: false`) or edits it (`edited: true`, which is confirmed). The front end saves a kept draft with `confirmed: false`; the review screen lists the unconfirmed ones, Generate works with unconfirmed answers and lists them in the version; Submit needs the Core answers confirmed (the real service refuses with `409`; the mock does not check completeness). Suggestions are never answers on their own: until the front end saves a draft, the CRVA has no answer for that key.
 - Clima drafts a level's reason as a field ending in `_reason` (for example `b12.extreme_heat.likelihood_reason`). It is saved as the level's `reason`, not as an answer.
-- The upload `details` object is optional and can be completed later with `PATCH /documents/{documentId}`. All its fields are optional: `title, publisher, year, area, language, licence, covers[]`.
+- The front end sends the upload `details` with the `POST`, since the prototype asks for them before "Add sources", and uses `PATCH /documents/{documentId}` only for edits. A cancelled upload so leaves no document behind. `details` and all its fields stay optional in the contract: `title, publisher, year, area, language, licence, covers[]`.
 - An essential source is identified by its number `n` (1-13) everywhere: `essentialSources[].n` in the taxonomy, `covers[]` in upload details, coverage rows and `coreSource` in source requests.
 - `checks[]` are quick checks on the details given: `year` (not older than 10 years), `area` (not wider than the city), `licence` (shareable). Each is `{kind, ok, message}`.
 
@@ -153,7 +155,7 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
 | `documentId`, `documentVersion`, `evidenceId`, `page`, `pageEnd`, `quote` | Nullable. Filled for `document`                                                                                                                     |
 | `label`                                                                   | Display text, for example "CAP 2020 · p. 14-16"                                                                                                     |
 
-**Suggestion item** — `{key, kind: field|listItem|evidence, value, citation, noEvidence}`. `listItem` items that share a key form one list, in order. `evidence` is the "Sources say" note beside a level. When nothing is found, `noEvidence` is `true` and `value` and `citation` are `null`; the UI shows "No evidence found". Suggestions carry no AI confidence: only the user sets confidence, on levels.
+**Suggestion item** — `{key, kind: field|listItem|evidence, value, citation, noEvidence}`. `listItem` items that share a key form one list, in order. `evidence` is the "Sources say" note beside a level. When nothing is found, `noEvidence` is `true` and `value` and `citation` are `null`; the UI shows "No evidence found". Suggestions carry no AI confidence: only the user sets confidence, on levels. Only `verified` extraction values become suggestions; a `needs_review` value is returned as `noEvidence`, so the UI has two states, not three.
 
 **Extraction run** — `{runId, source {documentId, version}, adapter {id, version}, status, error, resultRef, reviewRequired, counts {candidates, verified, needsReview}, coverage {requestedScope, documentPages, modelReportedReviewed, pagesWithVerifiedEvidence}}`. `counts`, `coverage` and `resultRef` are `null` and `reviewRequired` is `false` until `completed`.
 
@@ -182,7 +184,10 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
     "requestedScope": "full_document",
     "documentPages": 48,
     "pagesRead": [3, 14],
-    "missingFields": ["D1.2a"],
+    "fields": [
+      { "fieldId": "A1.1", "state": "found" },
+      { "fieldId": "D1.2a", "state": "not_found_in_scope" }
+    ],
     "state": "assessed_in_scope"
   },
   "issues": [
@@ -200,21 +205,21 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
 }
 ```
 
-`fieldId` is one of the 12 v0 field IDs. `verification.status` is `verified` or `needs_review` (with `issue`). `artifactId` and `region` from PR #3504 are optional and the mock omits them.
+`fieldId` is one of the 12 v0 field IDs. `coverage.fields` has one row per expected field, with the PR #3504 field coverage states: `found`, `not_found_in_scope` (looked, not in the document), `ambiguous` or `not_searched` (not checked). `verification.status` is `verified` or `needs_review` (with `issue`). `artifactId` and `region` from PR #3504 are optional and the mock omits them.
 
 ## Adapter bundle to PR #3504 result
 
 The app's current CRVA adapter (`app/src/backend/ingest/plugins/ccra/draft-schema.ts`) produces a draft bundle. These calls map it to the result above. The TS ingest pipeline itself (`CcraIngestPlugin`, `/api/v1/ingest/...`) is not changed or called by this work.
 
-| Adapter bundle                             | PR #3504 result                                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `values[]`                                 | `observations[]` plus `evidence[]`                                                  |
-| `values[].source {file, page, quote}`      | An `evidence[]` entry `{id, page, quote}`                                           |
-| `uncoveredFields`                          | `coverage.missingFields` (PR #3504 records missing observations but names no field) |
-| `dropped[] {fieldId, page, quote, reason}` | `issues[]` with `fieldId`, `page`, `quote`; `reason` becomes `code`                 |
-| `pageCount`                                | `coverage.documentPages`                                                            |
-| `ocrModel`, `extractionModel`              | `lineage`                                                                           |
-| `figures`                                  | Left out; no screen uses it                                                         |
+| Adapter bundle                             | PR #3504 result                                                                                                                  |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `values[]`                                 | `observations[]` plus `evidence[]`                                                                                               |
+| `values[].source {file, page, quote}`      | An `evidence[]` entry `{id, page, quote}`                                                                                        |
+| `uncoveredFields`                          | `coverage.fields` rows with `not_found_in_scope`; a field only in `dropped[]` is `ambiguous`, one in neither list `not_searched` |
+| `dropped[] {fieldId, page, quote, reason}` | `issues[]` with `fieldId`, `page`, `quote`; `reason` becomes `code`                                                              |
+| `pageCount`                                | `coverage.documentPages`                                                                                                         |
+| `ocrModel`, `extractionModel`              | `lineage`                                                                                                                        |
+| `figures`                                  | Left out; no screen uses it                                                                                                      |
 
 ## What the 12 v0 fields can feed today
 
@@ -252,17 +257,23 @@ The mock only checks that a Bearer token is present. When the CRVA service exist
 - The 60 s upstream timeout also covers streamed response bodies, not only the first byte.
 - `apiHandler` rejects non-admin writes for a frozen organisation before the feature-flag check runs, so such a write can return that error even with the flag off.
 
+## Agreed with the front end
+
+Tatiana's answers on PR #3514 (8 Dec):
+
+- Ownership: David owns the contract, the mock, its tests and the real services; Tatiana owns the front end and the typed client. Contract changes are PRs to `crva/` with Tatiana as reviewer; she can open small fixture PRs. Her repository generates types from `crva/openapi.json` at a pinned commit. The contract moves to platform-contracts when drop 1 ships.
+- Term `choices` and the read-back GETs stay.
+- Team table (A1) is report content, saved as answers (`a1.team.*`). Share and invites belong to CityCatalyst. City data (population, boundary) comes from CityCatalyst directly.
+- Chat citations use the Citation shape above, in a `citations` event after the text and before `done`. Not the concept note builder's evidence links: they have no `documentId` or page.
+- Results and the dashboard are built in the front end from the city's own levels and risks. The back end keeps versions (Generate, `GET /versions`) and the submission.
+
 ## Open questions
 
-- Should PR #3504 name a coverage field for missing expected fields (`missingFields` here)?
-- A Climate Advisor capability for CRVA context (`crvaId`, `step`, approved sources), following the `internal/ca/capabilities/...` pattern. A separate ticket.
-- Must CA's citation events follow the Citation shape above (`kind`, `documentId`, `page`, `quote`, `label`)?
-- Is AI confidence ever needed? It is dropped for now.
-- Pagination for document lists.
-- Should upload `details` come with the upload or after it? Both work now: `details` is optional on `POST`, and `PATCH` completes it.
-- Which service owns members, invites and city data (Tier 3)?
-- Generate and submit are in the contract only as status changes. The results, review and report content (Tier 2) come in a later PR, once results aggregation is decided.
-- Does GCoM submission belong to the CRVA service or to the Report module? `POST /crva/{id}/submit` only changes the status, so it can move.
+- PR #3504: can its example result carry the per-field coverage states (`coverage.fields`) this contract uses? Naming is for Mirco.
+- A Climate Advisor capability for CRVA context, following the `internal/ca/capabilities/...` pattern. A separate ticket, needed by 23 Feb: one thread per CRVA step (`/api/v1/chat/threads` takes `crvaId` and `step`, and a step's thread can be found again); no write access for Clima in the MVP; Clima reads only this CRVA's documents, only when `aiConsent` is true, plus OEF data.
+- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. A CityCatalyst ticket, needed by 26 Jan. Owner to be named.
+- File types: the prototype accepts CSV, XLSX and PDF up to 20 MB; the mock accepts PDF only. The 50-document cap is also to confirm with product.
+- Which CityCatalyst or Global API endpoint feeds the climate charts?
+- Does GCoM submission belong to the CRVA service or to the Report module? `POST /crva/{id}/submit` returns a made-up reference for now, so it can move.
 - Rating scales: the Guideline Requirements name separate probability, intensity, magnitude and degree scales, defined in the CRVA PRD. The contract has one six-step `levels` list, and calls probability `likelihood`.
-- The field catalog (`GET /crva/fields`) comes from the prototype. The Guideline Requirements list more fields per screen (for example per-sector informal workforce and digital dependency, per-hazard scale and spatial distribution) and which inputs are Core; the catalog should follow that document.
-- The split of mock and contract work with the front end.
+- The field catalog (`GET /crva/fields`) comes from the prototype. The Guideline Requirements list more fields per screen (for example per-sector informal workforce and digital dependency, per-hazard scale and spatial distribution) and which inputs are Core; the catalog should follow that document, which also fills `requirement`.

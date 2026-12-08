@@ -146,10 +146,10 @@ export interface paths {
         put?: never;
         /**
          * Generate Crva
-         * @description Build the results: `draft` or `generated` becomes `generated`.
+         * @description Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.
          *
-         *     The real service refuses with 409 while a Core answer is missing or not
-         *     confirmed; the mock does not check completeness.
+         *     Synchronous. Allowed with missing or unconfirmed answers: the version lists
+         *     the unconfirmed keys, so Review can show them. `409` once submitted.
          */
         post: operations["generate_crva_crva__crva_id__generate_post"];
         delete?: never;
@@ -290,7 +290,10 @@ export interface paths {
         put?: never;
         /**
          * Submit Crva
-         * @description Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`.
+         * @description Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.
+         *
+         *     The mock sends nothing to GCoM and makes up the reference. The real service
+         *     refuses with 409 while a Core answer is missing or not confirmed.
          */
         post: operations["submit_crva_crva__crva_id__submit_post"];
         delete?: never;
@@ -327,6 +330,46 @@ export interface paths {
         get: operations["get_terms_crva__crva_id__terms_get"];
         /** Save Terms */
         put: operations["save_terms_crva__crva_id__terms_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crva/{crva_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Versions
+         * @description The CRVA's generated versions, newest first; `[]` before the first Generate.
+         */
+        get: operations["list_versions_crva__crva_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crva/{crva_id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description One version with its frozen inputs. Unknown version is `404`.
+         */
+        get: operations["get_version_crva__crva_id__versions__version__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -552,8 +595,11 @@ export interface components {
         Coverage: {
             /** Documentpages */
             documentPages: number;
-            /** Missingfields */
-            missingFields: string[];
+            /**
+             * Fields
+             * @description One row per expected field: `not_found_in_scope` (looked, not in the document) is not `not_searched` (not checked).
+             */
+            fields: components["schemas"]["FieldCoverage"][];
             /** Pagesread */
             pagesRead: number[];
             /** Requestedscope */
@@ -651,6 +697,78 @@ export interface components {
             resumeStep?: ("a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2") | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * CrvaVersion
+         * @description One generated version of a CRVA, as listed in its history.
+         */
+        CrvaVersion: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Reference
+             * @description GCoM reference once submitted.
+             */
+            reference: string | null;
+            /** Submittedat */
+            submittedAt: string | null;
+            /**
+             * Unconfirmed
+             * @description Answer keys still `confirmed: false` when the version was generated.
+             */
+            unconfirmed: string[];
+            /**
+             * Version
+             * @description 1 for the first Generate, then 2, 3 ...
+             */
+            version: number;
+        };
+        /**
+         * CrvaVersionBundle
+         * @description A version with the frozen inputs: later edits to the CRVA do not change it.
+         */
+        CrvaVersionBundle: {
+            /** Adaptivefactors */
+            adaptiveFactors: components["schemas"]["AdaptiveFactor"][];
+            /** Answers */
+            answers: {
+                [key: string]: components["schemas"]["Answer"];
+            };
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            crva: components["schemas"]["Crva"];
+            /** Keyrisks */
+            keyRisks: components["schemas"]["KeyRisk"][];
+            /** Levels */
+            levels: {
+                [key: string]: components["schemas"]["LevelSet"];
+            };
+            /** Priorityriskids */
+            priorityRiskIds: string[];
+            /**
+             * Reference
+             * @description GCoM reference once submitted.
+             */
+            reference: string | null;
+            /** Submittedat */
+            submittedAt: string | null;
+            terms: components["schemas"]["TermsSave"];
+            /**
+             * Unconfirmed
+             * @description Answer keys still `confirmed: false` when the version was generated.
+             */
+            unconfirmed: string[];
+            /**
+             * Version
+             * @description 1 for the first Generate, then 2, 3 ...
+             */
+            version: number;
         };
         /** Document */
         Document: {
@@ -776,6 +894,19 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "failed";
+        };
+        /**
+         * FieldCoverage
+         * @description Whether the run found one expected field (PR #3504 field coverage states).
+         */
+        FieldCoverage: {
+            /** Fieldid */
+            fieldId: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "found" | "not_found_in_scope" | "ambiguous" | "not_searched";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1040,10 +1171,30 @@ export interface components {
             /** Label */
             label: string;
             /**
+             * Requirement
+             * @description Its level in the C40 CRVA Guideline Requirements. Null until the catalog follows that document.
+             */
+            requirement?: ("core" | "supporting" | "context") | null;
+            /**
              * Step
              * @enum {string}
              */
             step: "a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2";
+        };
+        /**
+         * Submission
+         * @description What POST /crva/{id}/submit returns: the version reported to GCoM.
+         */
+        Submission: {
+            /** Reference */
+            reference: string;
+            /**
+             * Submittedat
+             * Format: date-time
+             */
+            submittedAt: string;
+            /** Version */
+            version: number;
         };
         /**
          * SuggestionItem
@@ -1719,7 +1870,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Crva"];
+                    "application/json": components["schemas"]["CrvaVersion"];
                 };
             };
             /** @description Validation Error */
@@ -2090,7 +2241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Crva"];
+                    "application/json": components["schemas"]["Submission"];
                 };
             };
             /** @description Validation Error */
@@ -2202,6 +2353,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TermsSave"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_versions_crva__crva_id__versions_get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrvaVersion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_crva__crva_id__versions__version__get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrvaVersionBundle"];
                 };
             };
             /** @description Validation Error */

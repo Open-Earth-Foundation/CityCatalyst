@@ -23,6 +23,9 @@ from app.routes.extraction import current_status, run_error
 ADAPTER = {"id": "crva.risk_fields", "version": "0.1.0"}
 CATEGORIES = ["crva_risk_fields"]
 MAX_AGE_YEARS = 10
+# Front-end answer on PR #3514 (8 Dec): a handful of documents per CRVA, no pagination; the cap is to confirm with product.
+MAX_DOCUMENTS = 50
+MAX_FILE_BYTES = 20 * 1024 * 1024  # the prototype accepts files up to 20 MB
 
 router = APIRouter(
     tags=["documents"], dependencies=[Depends(require_bearer), Depends(city_id)]
@@ -131,6 +134,13 @@ async def upload_document(
     get_owned_crva(crva_id, city)
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=422, detail="Only PDF files are accepted")
+    if len(await file.read()) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=422, detail="Files are limited to 20 MB")
+    if sum(d["crva_id"] == crva_id for d in store.documents.values()) >= MAX_DOCUMENTS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"A CRVA holds at most {MAX_DOCUMENTS} documents",
+        )
     try:
         parsed = (
             DocumentDetails.model_validate_json(details)

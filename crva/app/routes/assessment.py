@@ -1,11 +1,14 @@
 """Assessment routes: create, list, read, update and delete a city's CRVAs."""
 
+from copy import deepcopy
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.contract.assessment import Crva, CrvaCreate, CrvaPatch
+from app.contract.steps import TermsSave
+from app.contract.versions import CrvaVersion, CrvaVersionBundle, Submission
 from app.deps import city_id, require_bearer
 from app.mock.scenarios import Scenario, scenario, simulate_latency
 from app.mock.store import store
@@ -85,28 +88,92 @@ async def delete_crva(
     return Response(status_code=204)
 
 
-@router.post("/crva/{crva_id}/generate", response_model=Crva)
+def frozen_inputs(crva_id: str, crva: dict) -> dict:
+    """A deep copy of everything the city saved, as a version bundle holds it."""
+    risks = store.risks.get(crva_id, {})
+    priority = risks.get("priority")
+    return deepcopy(
+        {
+            "crva": crva,
+            "answers": store.answers.get(crva_id, {}),
+            "levels": store.levels.get(crva_id, {}),
+            "key_risks": risks.get("key", []),
+            "priority_risk_ids": list(priority.ids) if priority else [],
+            "adaptive_factors": risks.get("factors", []),
+            "terms": store.terms.get(crva_id, TermsSave(mappings=[], confirmed=False)),
+        }
+    )
+
+
+def summary(version: dict) -> dict:
+    return {k: v for k, v in version.items() if k in CrvaVersion.model_fields}
+
+
+@router.post("/crva/{crva_id}/generate", response_model=CrvaVersion)
 async def generate_crva(
     crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
 ) -> dict:
-    """Build the results: `draft` or `generated` becomes `generated`.
+    """Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.
 
-    The real service refuses with 409 while a Core answer is missing or not
-    confirmed; the mock does not check completeness.
+    Synchronous. Allowed with missing or unconfirmed answers: the version lists
+    the unconfirmed keys, so Review can show them. `409` once submitted.
     """
     await simulate_latency(sc)
     crva = get_owned_crva(crva_id, city)
     if crva["status"] == "submitted":
         raise HTTPException(status_code=409, detail="CRVA is already submitted")
     crva["status"] = "generated"
-    return crva
+    versions = store.versions.setdefault(crva_id, [])
+    inputs = frozen_inputs(crva_id, crva)
+    version = {
+        "version": len(versions) + 1,
+        "created_at": datetime.now(UTC),
+        "unconfirmed": sorted(
+            k for k, a in inputs["answers"].items() if not a.confirmed
+        ),
+        "submitted_at": None,
+        "reference": None,
+        **inputs,
+    }
+    versions.append(version)
+    return summary(version)
 
 
-@router.post("/crva/{crva_id}/submit", response_model=Crva)
+@router.get("/crva/{crva_id}/versions", response_model=list[CrvaVersion])
+async def list_versions(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> list[dict]:
+    """The CRVA's generated versions, newest first; `[]` before the first Generate."""
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    return [summary(v) for v in reversed(store.versions.get(crva_id, []))]
+
+
+@router.get("/crva/{crva_id}/versions/{version}", response_model=CrvaVersionBundle)
+async def get_version(
+    crva_id: str,
+    version: int,
+    city: str = Depends(city_id),
+    sc: Scenario = Depends(scenario),
+) -> dict:
+    """One version with its frozen inputs. Unknown version is `404`."""
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    versions = store.versions.get(crva_id, [])
+    if not 1 <= version <= len(versions):
+        raise HTTPException(status_code=404, detail="Version not found")
+    return versions[version - 1]
+
+
+@router.post("/crva/{crva_id}/submit", response_model=Submission)
 async def submit_crva(
     crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
 ) -> dict:
-    """Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`."""
+    """Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.
+
+    The mock sends nothing to GCoM and makes up the reference. The real service
+    refuses with 409 while a Core answer is missing or not confirmed.
+    """
     await simulate_latency(sc)
     crva = get_owned_crva(crva_id, city)
     if crva["status"] != "generated":
@@ -115,4 +182,11 @@ async def submit_crva(
             detail=f"Only a generated CRVA can be submitted (status is {crva['status']!r})",
         )
     crva["status"] = "submitted"
-    return crva
+    latest = store.versions[crva_id][-1]
+    latest["submitted_at"] = datetime.now(UTC)
+    latest["reference"] = f"GCOM-MOCK-{crva_id[:8].upper()}-{latest['version']}"
+    return {
+        "version": latest["version"],
+        "reference": latest["reference"],
+        "submitted_at": latest["submitted_at"],
+    }

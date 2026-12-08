@@ -152,6 +152,10 @@ class StepField(ApiModel):
     key: str
     kind: Literal["field", "list", "level"]
     label: str
+    requirement: Literal["core", "supporting", "context"] | None = Field(
+        default=None,
+        description="Its level in the C40 CRVA Guideline Requirements. Null until the catalog follows that document.",
+    )
 
 
 class SavedPriorityRisks(ApiModel):

@@ -17,6 +17,23 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.mock.fixtures import loader  # noqa: E402
+from app.routes.extraction import FIELD_IDS  # noqa: E402
+
+
+def field_states(bundle: dict) -> list[dict]:
+    """PR #3504 field coverage: found, uncovered, dropped only (ambiguous), or not searched."""
+    found = {v["fieldId"] for v in bundle["values"]}
+    uncovered = set(bundle["uncoveredFields"])
+    dropped = {d["fieldId"] for d in bundle["dropped"]}
+
+    def state(field_id: str) -> str:
+        if field_id in found:
+            return "found"
+        if field_id in uncovered:
+            return "not_found_in_scope"
+        return "ambiguous" if field_id in dropped else "not_searched"
+
+    return [{"fieldId": f, "state": state(f)} for f in FIELD_IDS]
 
 
 def convert(run: dict) -> dict:
@@ -65,7 +82,7 @@ def convert(run: dict) -> dict:
             "requestedScope": "full_document",
             "documentPages": bundle["pageCount"],
             "pagesRead": sorted({e["page"] for e in evidence}),
-            "missingFields": bundle["uncoveredFields"],
+            "fields": field_states(bundle),
             "state": "assessed_in_scope",
         },
         "issues": issues,

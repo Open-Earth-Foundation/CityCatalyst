@@ -11,7 +11,7 @@ def test_openapi_json_is_fresh():
     assert committed == build_openapi()
 
 
-def test_contract_has_33_operations_plus_health():
+def test_contract_has_35_operations_plus_health():
     paths = build_openapi()["paths"]
     operations = [
         (p, m)
@@ -21,4 +21,4 @@ def test_contract_has_33_operations_plus_health():
     ]
     assert ("/health", "get") in operations
     assert not any(p.startswith("/mock") for p, _ in operations)
-    assert len(operations) - 1 == 33
+    assert len(operations) - 1 == 35

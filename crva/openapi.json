@@ -294,11 +294,12 @@
             "title": "Documentpages",
             "type": "integer"
           },
-          "missingFields": {
+          "fields": {
+            "description": "One row per expected field: `not_found_in_scope` (looked, not in the document) is not `not_searched` (not checked).",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FieldCoverage"
             },
-            "title": "Missingfields",
+            "title": "Fields",
             "type": "array"
           },
           "pagesRead": {
@@ -321,7 +322,7 @@
           "requestedScope",
           "documentPages",
           "pagesRead",
-          "missingFields",
+          "fields",
           "state"
         ],
         "title": "Coverage",
@@ -568,6 +569,168 @@
           }
         },
         "title": "CrvaPatch",
+        "type": "object"
+      },
+      "CrvaVersion": {
+        "description": "One generated version of a CRVA, as listed in its history.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GCoM reference once submitted.",
+            "title": "Reference"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          },
+          "unconfirmed": {
+            "description": "Answer keys still `confirmed: false` when the version was generated.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unconfirmed",
+            "type": "array"
+          },
+          "version": {
+            "description": "1 for the first Generate, then 2, 3 ...",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "createdAt",
+          "unconfirmed",
+          "submittedAt",
+          "reference"
+        ],
+        "title": "CrvaVersion",
+        "type": "object"
+      },
+      "CrvaVersionBundle": {
+        "description": "A version with the frozen inputs: later edits to the CRVA do not change it.",
+        "properties": {
+          "adaptiveFactors": {
+            "items": {
+              "$ref": "#/components/schemas/AdaptiveFactor"
+            },
+            "title": "Adaptivefactors",
+            "type": "array"
+          },
+          "answers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "title": "Answers",
+            "type": "object"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "crva": {
+            "$ref": "#/components/schemas/Crva"
+          },
+          "keyRisks": {
+            "items": {
+              "$ref": "#/components/schemas/KeyRisk"
+            },
+            "title": "Keyrisks",
+            "type": "array"
+          },
+          "levels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LevelSet"
+            },
+            "title": "Levels",
+            "type": "object"
+          },
+          "priorityRiskIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Priorityriskids",
+            "type": "array"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GCoM reference once submitted.",
+            "title": "Reference"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/TermsSave"
+          },
+          "unconfirmed": {
+            "description": "Answer keys still `confirmed: false` when the version was generated.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unconfirmed",
+            "type": "array"
+          },
+          "version": {
+            "description": "1 for the first Generate, then 2, 3 ...",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "createdAt",
+          "unconfirmed",
+          "submittedAt",
+          "reference",
+          "crva",
+          "answers",
+          "levels",
+          "keyRisks",
+          "priorityRiskIds",
+          "adaptiveFactors",
+          "terms"
+        ],
+        "title": "CrvaVersionBundle",
         "type": "object"
       },
       "Document": {
@@ -942,6 +1105,31 @@
           "coverage"
         ],
         "title": "ExtractionRun",
+        "type": "object"
+      },
+      "FieldCoverage": {
+        "description": "Whether the run found one expected field (PR #3504 field coverage states).",
+        "properties": {
+          "fieldId": {
+            "title": "Fieldid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "found",
+              "not_found_in_scope",
+              "ambiguous",
+              "not_searched"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fieldId",
+          "state"
+        ],
+        "title": "FieldCoverage",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1555,6 +1743,23 @@
             "title": "Label",
             "type": "string"
           },
+          "requirement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "core",
+                  "supporting",
+                  "context"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its level in the C40 CRVA Guideline Requirements. Null until the catalog follows that document.",
+            "title": "Requirement"
+          },
           "step": {
             "enum": [
               "a1",
@@ -1588,6 +1793,31 @@
           "label"
         ],
         "title": "StepField",
+        "type": "object"
+      },
+      "Submission": {
+        "description": "What POST /crva/{id}/submit returns: the version reported to GCoM.",
+        "properties": {
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "title": "Submittedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reference",
+          "submittedAt"
+        ],
+        "title": "Submission",
         "type": "object"
       },
       "SuggestionItem": {
@@ -3278,7 +3508,7 @@
     },
     "/crva/{crva_id}/generate": {
       "post": {
-        "description": "Build the results: `draft` or `generated` becomes `generated`.\n\nThe real service refuses with 409 while a Core answer is missing or not\nconfirmed; the mock does not check completeness.",
+        "description": "Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.\n\nSynchronous. Allowed with missing or unconfirmed answers: the version lists\nthe unconfirmed keys, so Review can show them. `409` once submitted.",
         "operationId": "generate_crva_crva__crva_id__generate_post",
         "parameters": [
           {
@@ -3337,7 +3567,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Crva"
+                  "$ref": "#/components/schemas/CrvaVersion"
                 }
               }
             },
@@ -4207,7 +4437,7 @@
     },
     "/crva/{crva_id}/submit": {
       "post": {
-        "description": "Report the CRVA to GCoM: only a `generated` CRVA becomes `submitted`.",
+        "description": "Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.\n\nThe mock sends nothing to GCoM and makes up the reference. The real service\nrefuses with 409 while a Core answer is missing or not confirmed.",
         "operationId": "submit_crva_crva__crva_id__submit_post",
         "parameters": [
           {
@@ -4266,7 +4496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Crva"
+                  "$ref": "#/components/schemas/Submission"
                 }
               }
             },
@@ -4573,6 +4803,187 @@
         "summary": "Save Terms",
         "tags": [
           "terms"
+        ]
+      }
+    },
+    "/crva/{crva_id}/versions": {
+      "get": {
+        "description": "The CRVA's generated versions, newest first; `[]` before the first Generate.",
+        "operationId": "list_versions_crva__crva_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CrvaVersion"
+                  },
+                  "title": "Response List Versions Crva  Crva Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Versions",
+        "tags": [
+          "assessment"
+        ]
+      }
+    },
+    "/crva/{crva_id}/versions/{version}": {
+      "get": {
+        "description": "One version with its frozen inputs. Unknown version is `404`.",
+        "operationId": "get_version_crva__crva_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrvaVersionBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Version",
+        "tags": [
+          "assessment"
         ]
       }
     },

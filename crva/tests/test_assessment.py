@@ -93,14 +93,52 @@ def test_patch_cannot_set_status(client, crva_id):
     assert client.get(f"/crva/{crva_id}").json()["status"] == "draft"
 
 
+ANSWER = {"value": "x", "origin": "user", "edited": False, "confirmed": True}
+DRAFT = {"value": "d", "origin": "aiDraft", "edited": False, "confirmed": False}
+
+
 def test_generate_then_submit(client, crva_id):
     assert client.post(f"/crva/{crva_id}/submit").status_code == 409
-    assert client.post(f"/crva/{crva_id}/generate").json()["status"] == "generated"
-    assert client.post(f"/crva/{crva_id}/generate").json()["status"] == "generated"
-    assert client.post(f"/crva/{crva_id}/submit").json()["status"] == "submitted"
+    assert client.get(f"/crva/{crva_id}/versions").json() == []
+    first = client.post(f"/crva/{crva_id}/generate").json()
+    assert first["version"] == 1 and first["submittedAt"] is None
+    assert client.post(f"/crva/{crva_id}/generate").json()["version"] == 2
+    assert client.get(f"/crva/{crva_id}").json()["status"] == "generated"
+    sub = client.post(f"/crva/{crva_id}/submit").json()
+    assert sub["version"] == 2 and sub["reference"] and sub["submittedAt"]
     assert client.get(f"/crva/{crva_id}").json()["status"] == "submitted"
+    history = client.get(f"/crva/{crva_id}/versions").json()
+    assert [v["version"] for v in history] == [2, 1]
+    assert history[0]["reference"] == sub["reference"]
+    assert history[1]["reference"] is None
     assert client.post(f"/crva/{crva_id}/generate").status_code == 409
     assert client.post(f"/crva/{crva_id}/submit").status_code == 409
+
+
+def test_generate_allows_missing_and_lists_unconfirmed(client, crva_id):
+    client.put(
+        f"/crva/{crva_id}/answers?step=a1",
+        json={
+            "a1.riverton_city.description": ANSWER,
+            "a1.riverton_city.boundary": DRAFT,
+        },
+    )
+    version = client.post(f"/crva/{crva_id}/generate").json()
+    assert version["unconfirmed"] == ["a1.riverton_city.boundary"]
+
+
+def test_a_version_is_frozen(client, crva_id):
+    key = "a1.riverton_city.description"
+    client.put(f"/crva/{crva_id}/answers?step=a1", json={key: ANSWER})
+    client.post(f"/crva/{crva_id}/generate")
+    client.put(f"/crva/{crva_id}/answers?step=a1", json={key: {**ANSWER, "value": "y"}})
+    bundle = client.get(f"/crva/{crva_id}/versions/1").json()
+    assert bundle["answers"][key]["value"] == "x"
+    assert bundle["crva"]["status"] == "generated"
+    assert bundle["keyRisks"] == [] and bundle["priorityRiskIds"] == []
+    assert bundle["terms"] == {"mappings": [], "confirmed": False}
+    assert client.get(f"/crva/{crva_id}/versions/2").status_code == 404
+    assert client.get(f"/crva/{crva_id}/versions/0").status_code == 404
 
 
 def test_generate_and_submit_belong_to_the_city(raw_client, crva_id):
@@ -108,6 +146,9 @@ def test_generate_and_submit_belong_to_the_city(raw_client, crva_id):
     for action in ("generate", "submit"):
         r = raw_client.post(f"/crva/{crva_id}/{action}", headers=other)
         assert r.status_code == 404, action
+    for path in ("versions", "versions/1"):
+        r = raw_client.get(f"/crva/{crva_id}/{path}", headers=other)
+        assert r.status_code == 404, path
 
 
 def test_create_rejects_unknown_mode(client):
@@ -251,9 +292,9 @@ def test_extraction_fixture_is_a_3504_checked_result():
     assert result["contractVersion"] == "1"
     assert result["adapter"] == {"id": "crva.risk_fields", "version": "0.1.0"}
     observed = {o["fieldId"] for o in result["observations"]}
-    missing = set(result["coverage"]["missingFields"])
-    assert observed | missing == FIELD_IDS
-    assert not observed & missing
+    states = {f["fieldId"]: f["state"] for f in result["coverage"]["fields"]}
+    assert set(states) == FIELD_IDS
+    assert {f for f, s in states.items() if s == "found"} == observed
     evidence_ids = {e["id"] for e in result["evidence"]}
     assert {o["claimEvidence"]["value"] for o in result["observations"]} == (
         evidence_ids

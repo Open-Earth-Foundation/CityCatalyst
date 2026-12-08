@@ -41,7 +41,7 @@ def test_upload_then_poll_to_result(client, crva_id):
     assert result["runId"] == job["runId"]
     assert result["source"]["documentId"] == body["source"]["documentId"]
     fields = {o["fieldId"] for o in result["observations"]}
-    assert fields | set(result["coverage"]["missingFields"]) <= FIELD_IDS
+    assert fields <= {f["fieldId"] for f in result["coverage"]["fields"]} == FIELD_IDS
 
 
 def test_results_are_independent_and_fixture_untouched(client, crva_id):
@@ -93,8 +93,10 @@ def test_no_evidence_scenario_has_no_observations(client, crva_id):
     run_id = run_of(client, crva_id, headers={"X-Mock-Scenario": "no_evidence"})
     result = client.get(f"/extraction-runs/{run_id}/result").json()
     assert result["observations"] == [] and result["evidence"] == []
-    assert set(result["coverage"]["missingFields"]) == FIELD_IDS
-    assert len(result["coverage"]["missingFields"]) == 12
+    assert [f["state"] for f in result["coverage"]["fields"]] == [
+        "not_found_in_scope"
+    ] * 12
+    assert {f["fieldId"] for f in result["coverage"]["fields"]} == FIELD_IDS
     run = client.get(f"/extraction-runs/{run_id}").json()
     assert run["counts"] == {"candidates": 0, "verified": 0, "needsReview": 0}
     assert run["reviewRequired"] is False

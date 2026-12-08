@@ -29,6 +29,22 @@ def test_upload_non_pdf_is_422(client, crva_id):
     assert r.status_code == 422
 
 
+def test_upload_over_20_mb_is_422(client, crva_id):
+    big = b"%PDF" + b"0" * (20 * 1024 * 1024)
+    r = client.post(
+        f"/crva/{crva_id}/documents",
+        files={"file": ("big.pdf", big, "application/pdf")},
+    )
+    assert r.status_code == 422 and "20 MB" in r.json()["detail"]
+
+
+def test_a_crva_holds_at_most_50_documents(client, crva_id):
+    for _ in range(50):
+        upload(client, crva_id)
+    r = client.post(f"/crva/{crva_id}/documents", files={"file": PDF})
+    assert r.status_code == 422 and "50" in r.json()["detail"]
+
+
 def test_upload_invalid_details_is_422(client, crva_id):
     r = client.post(
         f"/crva/{crva_id}/documents",

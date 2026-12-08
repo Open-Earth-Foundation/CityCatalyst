@@ -18,6 +18,7 @@ class Store:
         self.risks: dict[str, Any] = {}
         self.terms: dict[str, Any] = {}
         self.coverage: dict[str, Any] = {}
+        self.versions: dict[str, Any] = {}
 
     def delete_document(self, document_id: str) -> None:
         """Remove a document and the extraction runs that read it."""
@@ -28,9 +29,9 @@ class Store:
             del self.runs[run_id]
 
     def delete_crva(self, crva_id: str) -> None:
-        """Remove a CRVA together with its documents, runs, coverage, answers, levels, risks and terms."""
+        """Remove a CRVA together with its documents, runs, coverage, answers, levels, risks, terms and versions."""
         self.crvas.pop(crva_id, None)
-        for name in ("coverage", "answers", "levels", "risks", "terms"):
+        for name in ("coverage", "answers", "levels", "risks", "terms", "versions"):
             getattr(self, name).pop(crva_id, None)
         for doc_id in [
             d for d, doc in self.documents.items() if doc["crva_id"] == crva_id
@@ -49,6 +50,7 @@ class Store:
             "risks",
             "terms",
             "coverage",
+            "versions",
         ):
             getattr(self, name).clear()
 

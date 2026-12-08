@@ -2,6 +2,8 @@
 
 from typing import Any, Literal
 
+from pydantic import Field
+
 from app.contract.base import ApiModel
 from app.contract.documents import RunStatus
 from app.contract.shared import AdapterRef, SourceRef
@@ -65,11 +67,23 @@ class Evidence(ApiModel):
     quote: str
 
 
+FieldState = Literal["found", "not_found_in_scope", "ambiguous", "not_searched"]
+
+
+class FieldCoverage(ApiModel):
+    """Whether the run found one expected field (PR #3504 field coverage states)."""
+
+    field_id: str
+    state: FieldState
+
+
 class Coverage(ApiModel):
     requested_scope: str
     document_pages: int
     pages_read: list[int]
-    missing_fields: list[str]
+    fields: list[FieldCoverage] = Field(
+        description="One row per expected field: `not_found_in_scope` (looked, not in the document) is not `not_searched` (not checked)."
+    )
     state: str
 
 

@@ -483,9 +483,55 @@
       50,
       54
     ],
-    "missingFields": [
-      "A1.2a",
-      "C1.1a"
+    "fields": [
+      {
+        "fieldId": "A1.1",
+        "state": "found"
+      },
+      {
+        "fieldId": "A1.2a",
+        "state": "not_found_in_scope"
+      },
+      {
+        "fieldId": "A2.1a",
+        "state": "found"
+      },
+      {
+        "fieldId": "A2.1b",
+        "state": "found"
+      },
+      {
+        "fieldId": "A2.4a",
+        "state": "found"
+      },
+      {
+        "fieldId": "A2.5a",
+        "state": "found"
+      },
+      {
+        "fieldId": "B1.2a",
+        "state": "found"
+      },
+      {
+        "fieldId": "C1.1a",
+        "state": "not_found_in_scope"
+      },
+      {
+        "fieldId": "C1.2a",
+        "state": "found"
+      },
+      {
+        "fieldId": "D1.1a",
+        "state": "found"
+      },
+      {
+        "fieldId": "D1.2a",
+        "state": "found"
+      },
+      {
+        "fieldId": "E1.1a",
+        "state": "found"
+      }
     ],
     "state": "assessed_in_scope"
   },

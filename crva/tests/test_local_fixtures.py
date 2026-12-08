@@ -80,7 +80,15 @@ def bundle():
 
 def test_convert_maps_uncovered_and_dropped():
     result = convert_eval_run.convert(bundle())
-    assert result["coverage"]["missingFields"] == ["A1.2a", "E1.1a"]
+    states = {f["fieldId"]: f["state"] for f in result["coverage"]["fields"]}
+    assert [f for f, s in states.items() if s == "not_found_in_scope"] == [
+        "A1.2a",
+        "E1.1a",
+    ]
+    assert len(states) == 12
+    assert states["A1.1"] == "found"
+    assert states["C1.2a"] == states["D1.1a"] == "ambiguous"
+    assert states["A2.1a"] == "not_searched"
     assert result["coverage"]["documentPages"] == 40
     assert result["coverage"]["pagesRead"] == [4]
     assert [

@@ -89,7 +89,7 @@ flowchart LR
 
 Kubernetes already calls an authenticated route in `cc-web` to process leased `PdfOcrJob` records and deliver source artifacts for the CNB module. Reuse the timer and lease pattern. Give the CC PDF Extractor Service its own scheduled route and durable job record for provider state and completion notifications. [OCR job processor](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/PdfOcrService.ts#L785) · [OCR job model](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PdfOcrJob.ts#L29)
 
-Store jobs in PostgreSQL. Across all running copies of the app, allow one active extraction job in the pilot. A job waiting for the model provider still counts as active. When an app process claims the job, the database grants it a **lease**, a time-limited right to work on that job. The process renews the lease while it works. If it stops, the next process resumes the provider run using its saved ID.
+Store jobs in PostgreSQL. The pilot runs the job handler in `cc-web` with a deployment-wide concurrency limit of one. A database transaction claims the job and reserves capacity so concurrent timer calls on different app replicas cannot both start work. A job waiting for the model provider still counts as active. When an app process claims the job, the database grants it a **lease**, a time-limited right to work on that job. The process renews the lease while it works. If it stops, the next process takes over the same active job from its saved checkpoint. Expiring a handler lease does not release capacity for a different job while provider work is pending.
 
 If the provider request timed out before the CC PDF Extractor Service saved the run ID, use the recorded submission key to check whether the provider started it. If the provider cannot tell, flag the job for investigation. Limit the work and execution time of each authenticated call. The existing OCR timer prevents overlapping calls and limits each request to 585 seconds. Increase the interval between provider status checks while a job is pending. A provider completion notification can trigger the same handler earlier. [Production OCR timer](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/k8s/prod/cc-prod-process-pdf-ocr-jobs.yml#L7)
 
@@ -97,7 +97,8 @@ If the provider request timed out before the CC PDF Extractor Service saved the 
 
 | Improvement | When to implement it |
 | --- | --- |
-| Independent workers | When queue delay or app resource use warrants it, run the same job handler in a separate CC worker deployment. Workers claim leased jobs from the existing queue. |
+| More concurrent jobs | Increase the shared limit when the 95th percentile (p95) of queue wait repeatedly exceeds the agreed wait target and the app has resource headroom. Until the team sets a target from pilot traffic, use a sustained queue wait longer than a typical extraction as a signal to investigate. Check sample size, provider request/token limits and the spend budget before raising the limit. |
+| Separate worker deployment | Move the same handler when extraction strains app CPU or memory, or slows web requests. Keep the same queue, leases and concurrency limit during the move. Choose either change first based on the measured bottleneck. |
 | Reuse across separate extraction requests | Consider this when repeated equivalent work costs enough to justify it. Match authorized scope, source version, request scope and context, adapter resources, model and settings. The pilot already saves each run and handles retries of the same submission. Core owns duplicate PDF uploads. |
 | Targeted automatic rereading | Test a bounded second pass when the one-pass result identifies a specific gap. Enable it only after measuring verified rows recovered, errors introduced and extra cost. See [repair triggers and stop rules](#later-quality-experiment-for-targeted-rereading). |
 
@@ -109,9 +110,29 @@ If the provider request timed out before the CC PDF Extractor Service saved the 
 | --- | --- |
 | Choose legacy or new PDF extraction | At routing rollout, the **GHGI module** evaluates its feature flag for a new eligible PDF import. It records the chosen route. In-flight imports finish on their recorded route. |
 | Change an extraction task or test a variation | The service team updates a typed adapter or provider settings and pins the versions used by each run. Benchmark owners can compare prompts or formats in an isolated test inventory. Production always applies evidence checks. |
-| Use a new provider or PDF-reading method | Implement and test the provider or reader behind the **CC PDF Extractor Service** interface. Adapt its output to the checked-result contract and evaluate it on the same cases. |
+| Change how a PDF is extracted | Implement `PdfDataExtractionMethod` for a different provider, direct PDF input, OCR, page images or a combination. Each method returns candidate data for the same CC verification and conversion stages. |
 
 For the same extraction task and public contract version, the **GHGI module** sends the same request and reads the same checked-result format when the service changes its internal approach. An incompatible change to the public fields or their meaning requires a new contract version. Raw model responses can differ between benchmark profiles.
+
+### Replaceable PDF data extraction method
+
+The adapter defines **what** to extract. The method owns **how** to get from the authorized PDF to candidate observations. For example, one method can send the original PDF directly to a provider. Another can run OCR, select page images and send them to a different model. Both return printed values, proposed classifications and available citations in the adapter's output shape. The runner saves the raw output, validates the candidates and records any missing evidence.
+
+```ts
+interface PdfDataExtractionMethod {
+  start(input: ExtractionMethodInput, submissionKey: string): Promise<ExtractionStep>;
+  resume(input: ExtractionMethodInput, checkpoint: MethodCheckpoint): Promise<ExtractionStep>;
+}
+
+type ExtractionStep =
+  | { state: "pending"; checkpoint: MethodCheckpoint }
+  | { state: "complete"; rawOutput: ArtifactRef; candidates: unknown }
+  | { state: "failed"; issue: ExtractionIssue; rawOutput?: ArtifactRef };
+```
+
+`ExtractionMethodInput` carries the authorized document version, requested scope, context and pinned adapter resources. A checkpoint identifies the last durable step and any provider job that can be resumed. For a multi-step method, save the planned submission before each paid call and checkpoint its outcome before starting the next step. Preserve raw artifacts from intermediate steps and link them to the run. The runner validates `candidates` against the adapter schema, then runs the independent evidence verifier and deterministic conversions. Adapters and the runner use no vendor SDKs.
+
+Configure one default method per CC deployment for the pilot. At submission, pin its ID and version, provider, model, settings and tool configuration on the run. In-flight jobs resume with their pinned configuration. Benchmarks can select another method without changing the deployment default or consumer API.
 
 ### Proposed repository layout
 
@@ -124,12 +145,12 @@ CityCatalyst/
     │   ├── service.ts                   # submitExtraction(request), run status and result lookup
     │   ├── registry.ts                  # Import adapters and resolve by consumer module and category
     │   ├── runner.ts                    # Run each stage and record its output
-    │   ├── contracts.ts                 # ExtractionAdapter, request and checked-result contracts
+    │   ├── contracts.ts                 # Adapter, extraction method, request and result types
     │   ├── store.ts                     # Persist job state and stage artifact references
     │   ├── verify-evidence.ts           # Check claims against source pages and regions
     │   ├── normalize.ts                 # Parse printed numbers and convert supported units
-    │   ├── providers/
-    │   │   └── openai-agents.ts         # Submit and resume hosted agent runs
+    │   ├── methods/
+    │   │   └── openai-agents.ts         # First method: hosted PDF tools, SDK calls and checkpoints
     │   └── adapters/
     │       ├── ghgi-inventory/
     │       │   ├── adapter.ts           # Typed definition with version, resources and checks
@@ -281,11 +302,11 @@ The prototype also accepts a second PDF describing a taxonomy. In that mode the 
 
 ## 3. Extraction, evidence verification and conversion
 
-The Python service on `mr/pdf-taxonomy-extraction` is a working reference for the hosted agent session, PDF tools and candidate-file contract. Production implements the runner and provider interface inside the TypeScript backend. Its first GHGI adapter also draws on the existing CC inventory extractor. The same provider can serve other adapters. [Python agent implementation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py) · [Existing CC inventory extraction](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/InventoryExtractionService.ts#L683)
+The Python service on `mr/pdf-taxonomy-extraction` is a working reference for the hosted agent session, PDF tools and candidate-file contract. Production implements the runner and `PdfDataExtractionMethod` inside the TypeScript backend. Its first GHGI adapter also draws on the existing CC inventory extractor. The same provider can serve other adapters. [Python agent implementation](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/dc595f6b93e5f2900c8b92516bd7df17610801b8/pdf-extraction/extractor/provider.py) · [Existing CC inventory extraction](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/f1fe3e896b7a92c2c0303dfe017285bc6a9b50f3/app/src/backend/InventoryExtractionService.ts#L683)
 
 ```mermaid
 flowchart TD
-    A["Runner · Load authorized PDF, adapter and context"] --> B["Provider · Read PDF and propose observations and classifications with evidence"]
+    A["Runner · Load authorized PDF, adapter and context"] --> B["Extraction method · Read PDF and return printed observations, classifications and citations"]
     B --> C["Runner · Save raw reply, validate output with the adapter schema and assign observation IDs"]
     C --> D{"Verifier · Which claims does the page evidence support?"}
     D -->|"Amount, unit and scale verified"| E["Normalizer · Parse and convert the amount"]
@@ -513,8 +534,8 @@ This example shows a finished job. `completed` describes execution. Individual o
 | Domain owners and CC PDF Extractor Service team | Add a versioned adapter when a consumer defines the required fields, evidence and test documents. A CRVA adapter could extract risk statements. A population adapter could serve both the CRVA module and the CNB module. The registry supports multiple adapters from day one. |
 | CRVA module | `CcraIngestPlugin` defines a draft and evidence checks. It is unregistered and has no store for approved records. Before integration, agree on adapter fields, review permissions and storage, and check results against the prototype. [Plugin registry](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/registry.ts#L7) · [CRVA draft-only plugin](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ingest/plugins/CcraIngestPlugin.ts#L150) |
 | Climate Advisor and Clima | When connecting chat, reuse Core catalog access. Authorize source reading separately from requesting a scoped extraction. For “what does page 89 say?”, use CC’s page tools. If the page has no prepared text, read or render the authorized original and report coverage. For “find the missing values on page 89”, request a linked extraction with the document version, page and requested fields. [Clima catalog tools](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/native_input_catalog_tools.py#L265) |
-| CNB module and Climate Advisor | CC prepares source files. Climate Advisor manages run inputs, source questions, chapter evidence and drafting. Request shared extraction for defined fields and retain citations with the accepted chapter inputs. [CNB upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/api/v1/concept-notes/%5BrunId%5D/uploads/route.ts) · [Existing CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py) |
-| FastCap module | Confirm its upload path, accepted fields, review rules and destination before connecting it. |
+| CNB module and Climate Advisor | CC prepares source files. Climate Advisor manages run inputs, source questions, chapter evidence and drafting. In follow-up with the CNB module owner, identify which PDF types and fields could use an adapter and how Climate Advisor would consume its citations. Chapter drafting stays with Climate Advisor. [CNB upload](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/api/v1/concept-notes/%5BrunId%5D/uploads/route.ts) · [Existing CNB source tool](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/service/app/tools/concept_note_source_tools.py) |
+| FastCap module | With the FastCap module owner, confirm PDF types, the current extraction path, requested fields and how results would be used before choosing an integration. Both consultations can proceed independently of the GHGI pilot. |
 
 For a correction, the **extractor request** carries the authorized source, pinned adapter, fields, page scope and case context. An example scope is `{"mode":"fields_in_pages","fields":["stationary_energy.buildings.emissions"],"physicalPages":[17,18]}`. Save the checked candidates as a linked run and preserve the previous result. A correction to an approved value also needs a **module review record** with the affected row IDs, proposed edits and target revision. The consumer module checks the reviewed revision and applies selected changes atomically. If a concurrent edit changed the target, refresh the comparison before approval. These review rules are owned by the consuming module. [Existing CC review checks](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/IngestRunner.ts#L957)
 
@@ -522,12 +543,14 @@ For a correction, the **extractor request** carries the authorized source, pinne
 
 When the CC PDF Extractor Service accepts a request, assign a **trace ID**. The service, its caller and any worker use that same ID in their logs so support can follow one request. Each stage logs when it starts and how it ends. Record the owner, attempt, elapsed time, outcome, input and output IDs, schema or rule version, and any error code. Record provider usage and estimated cost separately from the provider’s bill. Save approval decisions in the module’s audit history.
 
+Record when each job was queued, first started and finished. Measure queue wait separately from active duration, including provider wait, evidence verification and conversion. Report p50 (median) and p95 timings with job counts, queue depth, oldest waiting job, retries, failures, tokens and estimated cost. Compare these with app CPU, memory and web request latency when reviewing the concurrency limit.
+
 | Stage and owner | What the stage receives | What it returns or saves | What to log |
 | --- | --- | --- | --- |
 | Resolve source and choose route · CC Core and requesting module | Existing module import or shared document reference, caller permissions and destination | Authorized `documentId`, source version and selected route | Source ID, version, route and access outcome |
 | Select adapter and queue job · CC PDF Extractor Service | Authorized document reference, requesting module, categories, scope, context and submission key | `runId`, status and pinned adapter ID/version, or a rejection reason | Job and attempt IDs, matched module/category, component versions, scope, budget and whether CC reused a job |
 | Prepare page · CC app or its document worker | Source version, page set, preparation format | Artifact ID and coverage, or page-read issue | Pages requested and prepared, native or OCR method, page artifact reuse, latency, unreadable page count |
-| Extract candidate · CC PDF Extractor Service | Pinned adapter, job context, authorized PDF or page references | Candidate result reference with coverage, or provider/contract error | Model, provider run ID, token usage, pages inspected, elapsed time, attempt, result schema version |
+| Extract candidate · CC PDF Extractor Service | Pinned adapter, job context, authorized PDF or page references | Candidate result reference with coverage, or provider/contract error | Extraction method and version, provider, model, settings, tools, checkpoint or provider run ID, token usage, pages inspected, elapsed time, attempt and result schema version |
 | Verify evidence · CC PDF Extractor Service | Candidate references and independently obtained page artifacts | Verification outcomes, issues, or, in a later repair run, a revised candidate reference | Counts by evidence kind and issue code, rule version, repair round and stop reason |
 | Normalize and check consistency · CC PDF Extractor Service | Verified printed values, units, locale and adapter rules | Normalized values or conversion and consistency issues | Conversion rule IDs, counts, ambiguous locale or units, consistency outcome |
 | Map observations and prepare review · Consumer module backend | Saved extraction result, destination record and its revision | Versioned review draft or mapping issues | Result and draft IDs, number of additions or changes, open issues and destination revision |
@@ -649,7 +672,7 @@ A benchmark **run profile** is a versioned TypeScript definition under `scripts/
 
 | GHGI profile | What the model receives and returns | How CC processes the reply |
 | --- | --- | --- |
-| A · Plain table | Give the runner the same PDF and instructions David gave Claude Chat. For the named city and year, return one row per reported emissions source or subsector in a seven-column table, followed by the reported total, total type and reporting year. | David's fixed parser produces benchmark rows and totals. Score through the existing isolated import. |
+| A · Plain table | Use the original PDF, the **plain prompt**, city, year and shared output-format block from the CC-1341 baseline. For the named city and year, return one row per reported emissions source or subsector in a seven-column table, followed by the reported total, total type and reporting year. | Use David's fixed parser, then score through the existing isolated import. The exact input and scoring procedure are under “Details → How we measured it.” [Baseline prompt and method](https://app.notion.com/p/42beb557728b81499b55ebd61215eaa0) |
 | B · Equivalent JSON | Use the same PDF, task and context. Ask for JSON with the same seven fields, meanings, allowed blanks, units and three summary values. | Validate the JSON and convert it into the same benchmark rows and totals as A. Use the same import and scorer. |
 | C · Source observations | A short extraction request, pinned domain definitions and the provider JSON Schema derived from the GHGI adapter’s output schema. Return printed values, units, relevant context and citations. | The CC PDF Extractor Service verifies evidence, converts supported values and returns checked observations. The benchmark mapper sends rows and totals to the same isolated import and scorer. In production, the GHGI module maps observations when its review integration is enabled. |
 

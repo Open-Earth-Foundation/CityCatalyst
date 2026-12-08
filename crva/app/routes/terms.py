@@ -43,6 +43,15 @@ async def map_terms(
     ]
 
 
+@router.get("/crva/{crva_id}/terms", response_model=TermsSave)
+async def get_terms(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> TermsSave:
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    return store.terms.get(crva_id, TermsSave(mappings=[], confirmed=False))
+
+
 @router.put("/crva/{crva_id}/terms", response_model=TermsSave)
 async def save_terms(
     crva_id: str,

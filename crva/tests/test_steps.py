@@ -147,11 +147,68 @@ def test_priority_risks_rules(client, crva_id):
     assert r.status_code == 200 and r.json() == {"ids": ids}
 
 
+def test_levels_read_back_by_step(client, crva_id):
+    url = f"/crva/{crva_id}/levels"
+    assert client.get(url).json() == {}
+    assert client.get(url, params={"step": "b12"}).json() == {}
+    heat = {"value": "high", "naReason": None, "reason": "Hot", "confidence": "low"}
+    flood = {"value": "N/A", "naReason": "Not here", "reason": None, "confidence": None}
+    a1 = {"value": "low", "naReason": None, "reason": None, "confidence": None}
+    client.put(level_url(crva_id), json=heat)
+    client.put(level_url(crva_id, "b12.river_flood.likelihood"), json=flood)
+    client.put(level_url(crva_id, "b11.x.y"), json=a1)
+    b12 = {
+        "b12.extreme_heat.likelihood": heat,
+        "b12.river_flood.likelihood": flood,
+    }
+    assert client.get(url, params={"step": "b12"}).json() == b12
+    assert client.get(url, params={"step": "b11"}).json() == {"b11.x.y": a1}
+    assert client.get(url).json() == {**b12, "b11.x.y": a1}
+    assert client.get(url, params={"step": "z9"}).status_code == 422
+
+
+def test_key_and_priority_risks_read_back(client, crva_id):
+    key_url = f"/crva/{crva_id}/key-risks"
+    prio_url = f"/crva/{crva_id}/priority-risks"
+    assert client.get(key_url).json() == []
+    assert client.get(prio_url).json() == {"ids": []}
+    risks = [risk(i) for i in range(6)]
+    client.put(key_url, json=risks)
+    ids = ["r5", "r0", "r1", "r2", "r3"]
+    client.put(prio_url, json={"ids": ids})
+    assert client.get(key_url).json() == risks
+    assert client.get(prio_url).json() == {"ids": ids}
+
+
+def test_priority_risks_reject_duplicate_ids(client, crva_id):
+    client.put(f"/crva/{crva_id}/key-risks", json=[risk(i) for i in range(6)])
+    r = client.put(
+        f"/crva/{crva_id}/priority-risks", json={"ids": ["r0", "r1", "r2", "r3", "r3"]}
+    )
+    assert r.status_code == 422
+    assert client.get(f"/crva/{crva_id}/priority-risks").json() == {"ids": []}
+
+
+def test_replacing_key_risks_drops_stale_priority_ids(client, crva_id):
+    key_url = f"/crva/{crva_id}/key-risks"
+    prio_url = f"/crva/{crva_id}/priority-risks"
+    client.put(key_url, json=[risk(i) for i in range(6)])
+    client.put(prio_url, json={"ids": ["r0", "r1", "r2", "r3", "r4"]})
+    client.put(key_url, json=[risk(i) for i in (0, 1, 2, 5)])
+    assert client.get(prio_url).json() == {"ids": ["r0", "r1", "r2"]}
+    client.put(key_url, json=[])
+    assert client.get(prio_url).json() == {"ids": []}
+
+
 def test_ownership_auth_and_cascade(client, raw_client, crva_id):
     other = {"Authorization": "Bearer t", "X-City-Id": "city-2"}
     for method, path, kwargs in (
         ("get", "suggestions", {"params": {"step": "a1"}}),
         ("get", "answers", {"params": {"step": "a1"}}),
+        ("get", "levels", {}),
+        ("get", "key-risks", {}),
+        ("get", "priority-risks", {}),
+        ("get", "terms", {}),
         ("put", "key-risks", {"json": []}),
         ("put", "terms", {"json": {"mappings": [], "confirmed": True}}),
     ):

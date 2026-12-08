@@ -101,9 +101,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Key Risks */
+        get: operations["get_key_risks_crva__crva_id__key_risks_get"];
         /** Put Key Risks */
         put: operations["put_key_risks_crva__crva_id__key_risks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crva/{crva_id}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Levels */
+        get: operations["get_levels_crva__crva_id__levels_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -135,7 +153,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Priority Risks */
+        get: operations["get_priority_risks_crva__crva_id__priority_risks_get"];
         /** Put Priority Risks */
         put: operations["put_priority_risks_crva__crva_id__priority_risks_put"];
         post?: never;
@@ -220,7 +239,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Terms */
+        get: operations["get_terms_crva__crva_id__terms_get"];
         /** Save Terms */
         put: operations["save_terms_crva__crva_id__terms_put"];
         post?: never;
@@ -754,7 +774,7 @@ export interface components {
         };
         /**
          * PriorityRisks
-         * @description The ordered ids of the priority risks (at least 5).
+         * @description The ordered ids of the priority risks (at least 5, no repeats).
          */
         PriorityRisks: {
             /** Ids */
@@ -785,6 +805,14 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "failed";
+        };
+        /**
+         * SavedPriorityRisks
+         * @description The ordered ids of the saved priority risks (empty until saved).
+         */
+        SavedPriorityRisks: {
+            /** Ids */
+            ids: string[];
         };
         /** ScenarioItem */
         ScenarioItem: {
@@ -1380,6 +1408,41 @@ export interface operations {
             };
         };
     };
+    get_key_risks_crva__crva_id__key_risks_get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyRisk"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     put_key_risks_crva__crva_id__key_risks_put: {
         parameters: {
             query?: never;
@@ -1406,6 +1469,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyRisk"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_levels_crva__crva_id__levels_get: {
+        parameters: {
+            query?: {
+                step?: ("a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2") | null;
+            };
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["LevelSet"];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -1446,6 +1548,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LevelSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_priority_risks_crva__crva_id__priority_risks_get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedPriorityRisks"];
                 };
             };
             /** @description Validation Error */
@@ -1631,6 +1768,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_terms_crva__crva_id__terms_get: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermsSave"];
                 };
             };
             /** @description Validation Error */

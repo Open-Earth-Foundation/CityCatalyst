@@ -11,6 +11,7 @@ from app.contract.steps import (
     KeyRisk,
     LevelSet,
     PriorityRisks,
+    SavedPriorityRisks,
     Step,
     Suggestions,
 )
@@ -81,6 +82,19 @@ async def put_answers(
     return {k: v for k, v in stored.items() if k.startswith(f"{step}.")}
 
 
+@router.get("/crva/{crva_id}/levels", response_model=dict[str, LevelSet])
+async def get_levels(
+    crva_id: str,
+    step: Annotated[Step | None, Query()] = None,
+    city: str = Depends(city_id),
+    sc: Scenario = Depends(scenario),
+) -> dict:
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    stored = store.levels.get(crva_id, {})
+    return {k: v for k, v in stored.items() if step is None or k.startswith(f"{step}.")}
+
+
 @router.put("/crva/{crva_id}/levels/{key}", response_model=LevelSet)
 async def put_level(
     crva_id: str,
@@ -100,6 +114,15 @@ async def put_level(
     return body
 
 
+@router.get("/crva/{crva_id}/key-risks", response_model=list[KeyRisk])
+async def get_key_risks(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> list[KeyRisk]:
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    return store.risks.get(crva_id, {}).get("key", [])
+
+
 @router.put("/crva/{crva_id}/key-risks", response_model=list[KeyRisk])
 async def put_key_risks(
     crva_id: str,
@@ -109,8 +132,24 @@ async def put_key_risks(
 ) -> list[KeyRisk]:
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
-    store.risks.setdefault(crva_id, {})["key"] = body
+    risks = store.risks.setdefault(crva_id, {})
+    risks["key"] = body
+    priority = risks.get("priority")
+    if priority is not None:
+        kept = {r.id for r in body}
+        risks["priority"] = SavedPriorityRisks(
+            ids=[i for i in priority.ids if i in kept]
+        )
     return body
+
+
+@router.get("/crva/{crva_id}/priority-risks", response_model=SavedPriorityRisks)
+async def get_priority_risks(
+    crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
+) -> SavedPriorityRisks:
+    await simulate_latency(sc)
+    get_owned_crva(crva_id, city)
+    return store.risks.get(crva_id, {}).get("priority", SavedPriorityRisks(ids=[]))
 
 
 @router.put("/crva/{crva_id}/priority-risks", response_model=PriorityRisks)
@@ -123,6 +162,8 @@ async def put_priority_risks(
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
     risks = store.risks.setdefault(crva_id, {})
+    if len(set(body.ids)) != len(body.ids):
+        raise HTTPException(status_code=422, detail="Priority risk ids must be unique")
     known = {r.id for r in risks.get("key", [])}
     unknown = [i for i in body.ids if i not in known]
     if unknown:

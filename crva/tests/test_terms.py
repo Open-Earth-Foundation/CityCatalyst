@@ -48,3 +48,14 @@ def test_choose_rows_carry_ipcc_choices(client, crva_id):
             assert row["choices"] and set(row["choices"]) <= ipcc
         else:
             assert row["choices"] is None
+
+
+def test_terms_read_back(client, crva_id):
+    assert client.get(f"/crva/{crva_id}/terms").json() == {
+        "mappings": [],
+        "confirmed": False,
+    }
+    rows = client.post("/terms/map", json={"crvaId": crva_id}).json()
+    body = {"mappings": rows, "confirmed": True}
+    client.put(f"/crva/{crva_id}/terms", json=body)
+    assert client.get(f"/crva/{crva_id}/terms").json() == body

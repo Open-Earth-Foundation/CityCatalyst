@@ -82,8 +82,14 @@ class KeyRisk(ApiModel):
     expert_note: str | None = None
 
 
-class PriorityRisks(ApiModel):
-    """The ordered ids of the priority risks (at least 5)."""
+class SavedPriorityRisks(ApiModel):
+    """The ordered ids of the saved priority risks (empty until saved)."""
+
+    ids: list[str]
+
+
+class PriorityRisks(SavedPriorityRisks):
+    """The ordered ids of the priority risks (at least 5, no repeats)."""
 
     ids: list[str] = Field(min_length=5)
 

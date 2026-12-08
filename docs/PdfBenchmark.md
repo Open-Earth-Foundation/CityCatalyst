@@ -195,6 +195,8 @@ The vendor generators (Mistral annotations, Reducto Deep Extract, LlamaExtract A
 
 `app/scripts/ghgi-agentic-extraction/` makes such a rows folder from Mirco's agent pipeline on the held-out cases (CC-1370): a runner with a job ledger (no job is submitted twice), a cost cap, and `summary.ts`, which reads the scores of a held-out run without opening its rows. See its [README](../app/scripts/ghgi-agentic-extraction/README.md). Held-out run folders are not committed; the first run is reported in [`heldout-agent-baseline-2026-12-01.md`](./ingestion-accuracy-runs/heldout-agent-baseline-2026-12-01.md).
 
+`app/scripts/gpc-classify/` makes a new rows folder from an existing one: rows with no GPC reference get the reference a model reads from their saved evidence, checked in code, and the benchmark scores that folder unchanged (CC-1378). It also computes a value-only upper bound with no model call. See its [README](../app/scripts/gpc-classify/README.md); the first study is [`gpc-classify-rescore-2026-12.md`](./ingestion-accuracy-runs/gpc-classify-rescore-2026-12.md).
+
 ### Limits
 
 - The result depends on the pipeline's instructions and on a model that can change; the envelope `version` records what ran.

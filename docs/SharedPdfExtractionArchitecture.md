@@ -12,7 +12,7 @@ When a run completes, the service records a pending notification with `runId` an
 
 | When | What crosses the service boundary | Example payload |
 | --- | --- | --- |
-| A consumer module submits a request | Its request carries the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A submission key allows safe retries. | [GHGI module request](#extraction-request-payload) |
+| A consumer module submits a request | Its request carries the source `documentId` and version, the requesting module and destination, the categories to extract, the search scope and relevant context. A [submission key](#safe-submission-retries) allows safe retries. | [GHGI module request](#extraction-request-payload) |
 | The service accepts the request | It returns `202 Accepted` with the source reference and a list of queued jobs. Each job has a `runId`, its categories and the selected adapter version. | [Accepted response](#accepted-response-payload) |
 | A caller checks the run | It supplies the `runId`. When the job completes, the status response includes a `resultRef` for the saved result and a summary of any review needs. | [Completed run](#completed-run-payload) |
 | A caller retrieves the result | The checked result links each observation to its printed value, stable `observationId`, page and supporting [quote or region](#quotes-and-source-locations). It includes verification outcomes, any supported conversions, coverage and unresolved issues. The source version and adapter version identify how the result was produced. | [Checked result with evidence](#checked-result-payload) |
@@ -99,7 +99,7 @@ If the provider request timed out before the CC PDF Extractor Service saved the 
 | --- | --- |
 | More concurrent jobs | Increase the shared limit when the 95th percentile (p95) of queue wait repeatedly exceeds the agreed wait target and the app has resource headroom. Until the team sets a target from pilot traffic, use a sustained queue wait longer than a typical extraction as a signal to investigate. Check sample size, provider request/token limits and the spend budget before raising the limit. |
 | Separate worker deployment | Move the same handler when extraction strains app CPU or memory, or slows web requests. Keep the same queue, leases and concurrency limit during the move. Choose either change first based on the measured bottleneck. |
-| Reuse across separate extraction requests | Consider this when repeated equivalent work costs enough to justify it. Match authorized scope, source version, request scope and context, adapter resources, model and settings. The pilot already saves each run and handles retries of the same submission. Core owns duplicate PDF uploads. |
+| Reuse a previous extraction to save processing cost | Consider this when repeated equivalent work costs enough to justify it. Match authorized scope, source version, request scope and context, adapter resources, model and settings. The pilot already saves each run and handles retries of the same submission. Core owns duplicate PDF uploads. |
 | Targeted automatic rereading | Test a bounded second pass when the one-pass result identifies a specific gap. Enable it only after measuring verified rows recovered, errors introduced and extra cost. See [repair triggers and stop rules](#later-quality-experiment-for-targeted-rereading). |
 
 ## 2. Adapters and execution
@@ -244,7 +244,7 @@ Once Core has resolved the source, the consumer module calls `submitExtraction(r
   "contractVersion": "1",
   "requestingModule": "ghgi",
   "ingestItemId": "item_41",
-  "idempotencyKey": "item_41:initial:1",
+  "idempotencyKey": "02df9383-aeed-4523-86b8-33c085e01851",
   "source": { "documentId": "doc-123", "version": 1 },
   "requestedCategories": ["inventory_emissions"],
   "documentType": "inventory_report",
@@ -253,7 +253,7 @@ Once Core has resolved the source, the consumer module calls `submitExtraction(r
 }
 ```
 
-For each requested category, call `resolveAdapter(requestingModule, category)` and validate the context with the selected adapter’s schema. A single-purpose endpoint can supply a default category. When a route declares a document-type restriction, check it against the request metadata. If no enabled adapter matches, several match, or required context is missing, return the category and the reason before starting paid work. Keep routing keys separate from the authorization check.
+For a new submission, call `resolveAdapter(requestingModule, category)` for each requested category and validate the context with the selected adapter’s schema. A single-purpose endpoint can supply a default category. When a route declares a document-type restriction, check it against the request metadata. If no enabled adapter matches, several match, or required context is missing, return the category and the reason before starting paid work. Keep routing keys separate from the authorization check.
 
 For a request with several categories, validate all categories first. Group categories that use the same adapter and can share a search scope. Queue one job per group and return all job IDs together. The jobs share the original file and each has its own status, result and issues. Repeating the same submission returns the same jobs. Queued jobs and retries load their pinned adapter ID and version. If that version is unavailable, return a visible issue. For a correction, the service can reuse the earlier adapter version after checking the requested scope and permissions.
 
@@ -277,7 +277,21 @@ The endpoint returns immediately. The `runId` identifies the CC extraction job f
 
 **Document identity.** `documentId` is shared across authorized modules. Core supplies the source version and content hash used to identify the original. Pin that identity to each run and check it when reading the PDF and delivering the result. The submission key handles a repeated extraction request. Core handles a repeated file upload.
 
-**Safe retries.** Save the job and its destination before returning `202 Accepted`. The `idempotencyKey` identifies one submission within the caller’s scope. If a request times out and the caller sends it again with the same key and inputs, return the original job. Reject a reused key if the inputs differ. Before contacting the model provider, record the planned submission. Store the provider’s run ID when it responds.
+#### Safe submission retries
+
+The consumer module generates a UUID once for each deliberate submission. It saves the key and the complete request together before the first call. After a timeout or restart, it resends that saved request. The user never has to manage the key.
+
+| Request | CC PDF Extractor Service response |
+| --- | --- |
+| New key and valid request | In one PostgreSQL transaction, save the submission, its input fingerprint and all queued jobs. Return their run IDs. |
+| Same key and same inputs, including simultaneous retries | Return the original run IDs and their current statuses, even after a configuration change. A failed run keeps its status. Starting another attempt requires an explicit retry action. |
+| Same key and different inputs | Return HTTP `409 Conflict` with code `idempotency_key_reused`. Queue no work. The caller can inspect the original run if authorized. |
+
+For example, the GHGI module submits reporting year 2023 with key K1. If the response is lost, it resends 2023 with K1. If the user edits the year to 2024 and submits again, the module creates K2. Receiving 2024 with K1 signals a mismatch. CC cannot infer which year the user intended, so a client must never automatically replace a key after a conflict.
+
+Enforce uniqueness on the authorized Core access scope (for example, the city), the authenticated consumer module and the key. Check source and destination permissions on every call. The destination, including `ingestItemId` where present, belongs in the input fingerprint, along with the contract version, document ID and version, document type, categories, search scope and context. Use a stable representation so JSON property order and the order of a category set do not cause a conflict. A new PDF version requires a new submission key. A user session, trace ID or current provider setting does not change submission identity.
+
+Keep the key, fingerprint and run IDs while any job is active and for at least 90 days after the last job finishes, including failures. After that guarantee expires, look up the saved run IDs. If the caller never received them, reconcile the earlier submission before deliberately starting another. Automatic replay is safe only within the guarantee. Provider calls use their own recorded submission keys and checkpoints as described under [First app deployment](#first-app-deployment).
 
 **Run limits and context.** Apply the adapter’s limits for pages, time, model usage and repair attempts. An experiment may supply a known inventory total. Extract the reported values independently, then compare them with that total in code. Keep the source values if they disagree. [Existing document identity](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/IngestDocumentPoolService.ts#L115) · [Existing GPC reference data](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/util/GHGI/data/gpc-reference-table.json) · [Existing CRVA field definitions](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/plugins/ccra/draft-schema.ts#L7)
 
@@ -538,6 +552,14 @@ This example shows a finished job. `completed` describes execution. Individual o
 | FastCap module | With the FastCap module owner, confirm PDF types, the current extraction path, requested fields and how results would be used before choosing an integration. Both consultations can proceed independently of the GHGI pilot. |
 
 For a correction, the **extractor request** carries the authorized source, pinned adapter, fields, page scope and case context. An example scope is `{"mode":"fields_in_pages","fields":["stationary_energy.buildings.emissions"],"physicalPages":[17,18]}`. Save the checked candidates as a linked run and preserve the previous result. A correction to an approved value also needs a **module review record** with the affected row IDs, proposed edits and target revision. The consumer module checks the reviewed revision and applies selected changes atomically. If a concurrent edit changed the target, refresh the comparison before approval. These review rules are owned by the consuming module. [Existing CC review checks](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/src/backend/ingest/IngestRunner.ts#L957)
+
+### Follow-up: sharing approved values across modules
+
+The pilot ends when the authorized caller can retrieve checked observations and their evidence by run ID. The CC PDF Extractor Service stores that result with stable observation IDs and the source document version. The consumer module owns approval. Cross-module discovery and publication are separate follow-up work.
+
+Start that follow-up with **fully approved values only**. An authorized second module can reference the same approved record and its provenance when the definition, geography and source year fit its purpose. For example, a 2021 census count approved for a 2023 GHGI inventory is still a 2021 count. The CRVA module can use that record directly if a 2021 count is suitable. Each module can record its own use without copying the approved value or asking for the same fact to be approved twice.
+
+The approved record lives with the component responsible for that data. If the team uses `NativeInputCatalog` for discovery, it should point to that record after approval. The pilot requires no new catalog kind, catalog publication of checked observations or lookup across modules. [Existing file and committed-data catalog flow](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/68619c154a79b0d99487c3b765aad2b6f384deed/app/docs/IngestSpineModuleInteraction.md#L5-L8)
 
 ## 6. Logging, trace IDs and stage contracts
 

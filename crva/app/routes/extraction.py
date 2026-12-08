@@ -94,7 +94,8 @@ def build_run(run: dict) -> dict[str, Any]:
         coverage={
             "requested_scope": result["coverage"]["requestedScope"],
             "document_pages": result["coverage"]["documentPages"],
-            "pages_with_verified_evidence": sorted(
+            "model_reported_reviewed": result["coverage"]["documentPages"],
+            "pages_with_verified_evidence": len(
                 {e["page"] for e in result["evidence"] if e["id"] in verified_evidence}
             ),
         },

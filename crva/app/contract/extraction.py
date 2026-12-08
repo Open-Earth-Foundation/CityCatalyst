@@ -18,7 +18,8 @@ class RunCoverage(ApiModel):
 
     requested_scope: str
     document_pages: int
-    pages_with_verified_evidence: list[int]
+    model_reported_reviewed: int
+    pages_with_verified_evidence: int
 
 
 class ExtractionRun(ApiModel):

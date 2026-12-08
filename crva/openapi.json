@@ -952,12 +952,13 @@
             "title": "Documentpages",
             "type": "integer"
           },
+          "modelReportedReviewed": {
+            "title": "Modelreportedreviewed",
+            "type": "integer"
+          },
           "pagesWithVerifiedEvidence": {
-            "items": {
-              "type": "integer"
-            },
             "title": "Pageswithverifiedevidence",
-            "type": "array"
+            "type": "integer"
           },
           "requestedScope": {
             "title": "Requestedscope",
@@ -967,6 +968,7 @@
         "required": [
           "requestedScope",
           "documentPages",
+          "modelReportedReviewed",
           "pagesWithVerifiedEvidence"
         ],
         "title": "RunCoverage",

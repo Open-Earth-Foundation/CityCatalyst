@@ -24,7 +24,18 @@ def test_upload_then_poll_to_result(client, crva_id):
     assert run["counts"] == {"candidates": 19, "verified": 18, "needsReview": 1}
     assert run["coverage"]["requestedScope"] == "full_document"
     assert run["coverage"]["documentPages"] == 96
-    assert run["coverage"]["pagesWithVerifiedEvidence"]
+    assert run["coverage"]["modelReportedReviewed"] == 96
+    pages = {
+        e["page"]
+        for e in load_fixture("extraction")["evidence"]
+        if e["id"]
+        in {
+            o["claimEvidence"]["value"]
+            for o in load_fixture("extraction")["observations"]
+            if o["verification"]["status"] == "verified"
+        }
+    }
+    assert run["coverage"]["pagesWithVerifiedEvidence"] == len(pages) > 0
     result = client.get(f"/extraction-runs/{job['runId']}/result").json()
     assert result["contractVersion"] == "1"
     assert result["runId"] == job["runId"]

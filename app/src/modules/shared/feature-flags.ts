@@ -31,6 +31,8 @@ export enum FeatureFlags {
    * it on the dev deployment only.
    */
   HIAP_BR_DEMO = "HIAP_BR_DEMO",
+  /** Gates the CRVA proxy; backed by the mock service only for now. */
+  CRVA_SERVICE = "CRVA_SERVICE",
 }
 
 const QA_FLAGS_STORAGE_KEY = "qa_feature_flags";

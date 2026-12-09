@@ -149,8 +149,19 @@ const handler = apiHandler(async (req: NextRequest, { params, session }) => {
   );
 });
 
-export const GET = handler;
-export const POST = handler;
-export const PUT = handler;
-export const PATCH = handler;
-export const DELETE = handler;
+/** The context Next.js passes a catch-all route: `path` is a list of segments. */
+type CatchAllContext = { params: Promise<{ city: string; path: string[] }> };
+
+// apiHandler types params as Record<string, string>; Next.js checks the exported
+// handlers against the route's real params, so the cast lives here, once.
+const route = (req: NextRequest, context: CatchAllContext) =>
+  handler(
+    req,
+    context as unknown as { params: Promise<Record<string, string>> },
+  );
+
+export const GET = route;
+export const POST = route;
+export const PUT = route;
+export const PATCH = route;
+export const DELETE = route;

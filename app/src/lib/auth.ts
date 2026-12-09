@@ -52,7 +52,9 @@ function buildIdentityProvider(): OAuthConfig<IdentityIdToken> | null {
     clientSecret: config.clientSecret,
     authorization: { params: { scope: "openid read" } },
     idToken: true,
-    checks: ["pkce", "state"],
+    // pkce + state (OAuth CSRF) + nonce (OIDC ID Token binding). NextAuth only
+    // issues/verifies nonce when listed here (CC-1340).
+    checks: ["pkce", "state", "nonce"],
     client: { token_endpoint_auth_method: "client_secret_basic" },
     profile(profile) {
       return {

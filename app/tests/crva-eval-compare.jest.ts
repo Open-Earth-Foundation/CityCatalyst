@@ -219,6 +219,7 @@ describe("compareRows", () => {
     }));
 });
 
+// Two CLI spawns of up to 30 s each, as in the run-refs CLI tests.
 it("does not report the old score as a 3/3 result after recovering a third job", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "crva-compare-"));
   try {
@@ -240,7 +241,7 @@ it("does not report the old score as a 3/3 result after recovering a third job",
           "--dir",
           dir,
         ],
-        { encoding: "utf8", timeout: 10_000 },
+        { encoding: "utf8", timeout: 30_000 },
       );
     const writeRun = (completed: number) =>
       writeFile(
@@ -266,4 +267,4 @@ it("does not report the old score as a 3/3 result after recovering a third job",
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
+}, 70_000);

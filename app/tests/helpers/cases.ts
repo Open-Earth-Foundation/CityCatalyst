@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import { types } from "node:util";
 
 type CaseBody = () => void | Promise<void>;
 
@@ -15,11 +16,37 @@ export interface CasesOptions {
   reset?: CaseBody;
 }
 
+// Errors from Node built-ins (fs, child_process, fetch) come from outside
+// Jest's vm context, so `instanceof Error` misses them.
+function isError(error: unknown): error is Error {
+  return error instanceof Error || types.isNativeError(error);
+}
+
 function describeFailure(label: string, error: unknown): string {
-  if (error instanceof Error) {
+  if (isError(error)) {
     return `Case "${label}": ${error.stack ?? error.message}`;
   }
   return `Case "${label}": ${String(error)}`;
+}
+
+// Names the case on the original error, so Jest still shows its diff and
+// code frame. Some errors (ZodError, DOMException) have a getter-only
+// `message`; those are wrapped in a new error with the original as `cause`.
+function labelFailure(label: string, error: unknown): Error {
+  const description = describeFailure(label, error);
+  if (isError(error)) {
+    const message = `Case "${label}": ${error.message}`;
+    try {
+      error.message = message;
+      error.stack = description;
+      if (error.message === message) {
+        return error;
+      }
+    } catch {
+      // Fall through to the wrapper below.
+    }
+  }
+  return Object.assign(new Error(description), { cause: error });
 }
 
 /**
@@ -32,6 +59,10 @@ function describeFailure(label: string, error: unknown): string {
  * Mock calls are cleared before each later case, which is what `clearMocks`
  * in jest.config.ts does between tests. Anything else a `beforeEach` or
  * `afterEach` would do belongs in `options.reset`.
+ *
+ * Cases share the enclosing test's timeout. A case that never settles times
+ * out the whole test: Jest's timeout message names no case, and the later
+ * cases do not run.
  */
 export function cases(list: CaseEntries, options?: CasesOptions): Promise<void>;
 export function cases(
@@ -65,13 +96,7 @@ export async function cases(
 
   if (failures.length === 1) {
     const [{ label, error }] = failures;
-    if (error instanceof Error) {
-      // Keep the original error so Jest still shows its diff and code frame.
-      error.stack = describeFailure(label, error);
-      error.message = `Case "${label}": ${error.message}`;
-      throw error;
-    }
-    throw new Error(describeFailure(label, error));
+    throw labelFailure(label, error);
   }
 
   throw new Error(

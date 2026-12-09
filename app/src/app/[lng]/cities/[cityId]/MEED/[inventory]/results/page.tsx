@@ -47,7 +47,6 @@ import {
   useMeedReport,
   type MeedReportResult,
 } from "./report/useMeedReport";
-import { buildReportPdf } from "./report/meedReportPdf";
 import { actionName as catalogActionName } from "./components/actionCatalog";
 import { LegalStandingSection } from "./components/LegalStandingSection";
 import {
@@ -185,6 +184,12 @@ export default function Page(props: {
 
   const generateReport = useCallback(async () => {
     setReportError(null);
+    // jsPDF is only needed once the reports are back, so it loads while they
+    // are being generated instead of with the page. The no-op catch keeps an
+    // early return below from leaving a rejected import unhandled; the await
+    // further down still sees the rejection.
+    const reportPdf = import("./report/meedReportPdf");
+    reportPdf.catch(() => {});
     const targets = selectedIds.map((actionId) => ({
       actionId,
       actionName: catalogActionName(index, actionId, t),
@@ -246,6 +251,7 @@ export default function Page(props: {
     }
 
     const { documents } = result;
+    const { buildReportPdf } = await reportPdf;
     const pdf = await buildReportPdf(documents, {
       title: t("report-title"),
       cityName: inventory?.city?.name ?? "",

@@ -1,99 +1,56 @@
-"use client";
-import { use, useEffect } from "react";
+import { redirect } from "next/navigation";
+import { Auth } from "@/lib/auth";
+import { db } from "@/models";
+import { ProjectService } from "@/backend/ProjectsService";
+import { logger } from "@/services/logger";
+import PrivateHomeClient from "./PrivateHomeClient";
+import { getServerLandingPath } from "./root-landing";
 
-import HomePage from "@/components/GHGIHomePage/HomePage";
-import { NavigationBar } from "@/components/navigation-bar";
-import { Box } from "@chakra-ui/react";
-import { useRouter } from "next/navigation";
-import { api } from "@/services/api";
-import ProgressLoader from "@/components/ProgressLoader";
-import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
 
-export default function PrivateHome(props: {
+// Every login and every link to "/" lands here. Deciding on the server lets
+// most users get a redirect before any HTML, instead of loading, hydrating
+// and fetching on this page only to navigate again.
+async function findServerLandingPath(lng: string): Promise<string | null> {
+  try {
+    const session = await Auth.getServerSession();
+    if (!session?.user?.id) return null;
+
+    if (!db.initialized) {
+      await db.initialize();
+    }
+    const user = await db.models.User.findByPk(session.user.id, {
+      attributes: ["userId", "role"],
+    });
+    if (!user) return null;
+
+    // Only the count matters here, so skip the cities and inventories that
+    // fetchUserProjects loads. Multi-project users still render the client
+    // page, which fetches the full list.
+    const projectIds = await ProjectService.fetchUserProjectIds(user.userId);
+    return getServerLandingPath(lng, {
+      userRole: user.role,
+      projectCount: projectIds.length,
+    });
+  } catch (err) {
+    // The client page makes the same decision, so fall back to it.
+    logger.warn({ err }, "Server-side landing decision failed");
+    return null;
+  }
+}
+
+export default async function PrivateHome(props: {
   params: Promise<{ lng: string }>;
 }) {
-  const { lng } = use(props.params);
-  const router = useRouter();
-  const { organization } = useOrganizationContext();
+  const { lng } = await props.params;
 
-  // Get user info to check if they have default city/inventory
-  const {
-    data: userInfo,
-    isLoading: userInfoLoading,
-    isError,
-  } = api.useGetUserInfoQuery();
-
-  // Get the user's projects to decide between the Journey Navigator and the
-  // All Projects view for multi-project users
-  const { data: projects, isLoading: projectsLoading } =
-    api.useGetUserProjectsQuery({});
-
-  // Handle routing based on user's default city/inventory status
-  useEffect(() => {
-    if (userInfoLoading || projectsLoading) return; // Wait for user info and projects to load
-    // RTK Query reports isLoading: false for a not-yet-initiated query on the
-    // first render, before its fetch has actually been dispatched, so also
-    // wait for the projects data itself to arrive before deciding.
-    if (!projects) return;
-
-    // Don't redirect to onboarding if there was an API error (e.g., rate limiting)
-    // The user should stay on the current page and retry
-    if (isError) return;
-
-    if (projects.length > 1) {
-      // Match whichever organization is active in the sidebar org switcher
-      // (same source of truth as JNDrawer), falling back to the first
-      // project's organization if none is set yet.
-      const organizationId =
-        organization?.organizationId ??
-        projects.find((project) => project.organizationId)?.organizationId;
-      if (organizationId) {
-        router.replace(`/${lng}/organization/${organizationId}/project`);
-        return;
-      }
-    }
-
-    router.replace(`/${lng}/cities/`);
-  }, [
-    lng,
-    router,
-    userInfo,
-    userInfoLoading,
-    isError,
-    projects,
-    projectsLoading,
-    organization,
-  ]);
-
-  // Only render the (deprecated) fallback home page when there was an error
-  // fetching user info, so the user has something to retry from. In every
-  // other case a redirect is either pending or about to be dispatched by the
-  // effect above, so keep showing the loading state — otherwise this page
-  // briefly mounts, and its own onboarding-redirect effects race the
-  // redirect above.
-  if (!userInfoLoading && !projectsLoading && isError) {
-    return (
-      <Box
-        h="full"
-        display="flex"
-        flexDirection="column"
-        bg="background.backgroundLight"
-      >
-        <NavigationBar showMenu lng={lng} />
-        <HomePage lng={lng} isPublic={false} />
-      </Box>
-    );
+  const landingPath = await findServerLandingPath(lng);
+  if (landingPath) {
+    redirect(landingPath);
   }
 
-  return (
-    <Box
-      h="full"
-      display="flex"
-      flexDirection="column"
-      bg="background.backgroundLight"
-    >
-      <NavigationBar showMenu lng={lng} />
-      <ProgressLoader />
-    </Box>
-  );
+  return <PrivateHomeClient lng={lng} />;
 }

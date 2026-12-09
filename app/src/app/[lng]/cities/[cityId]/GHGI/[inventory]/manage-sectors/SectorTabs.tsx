@@ -96,10 +96,14 @@ const StickyActionBar: FC<{
       setVisible(true);
       return;
     }
+    let measured = false;
     const update = () => {
-      const items = contentRef.current
-        ? Array.from(contentRef.current.children)
-        : [];
+      const content = contentRef.current;
+      // The page can mount hidden (display:none) while the root access check
+      // runs. Its boxes are empty then, so wait until it is shown.
+      if (content && content.getClientRects().length === 0) return;
+      measured = true;
+      const items = content ? Array.from(content.children) : [];
       if (items.length === 0) return;
       const lastBottom = items[items.length - 1].getBoundingClientRect().bottom;
       setVisible(window.scrollY > 0 || lastBottom <= window.innerHeight);
@@ -107,9 +111,20 @@ const StickyActionBar: FC<{
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    // Showing the page fires neither scroll nor resize, so take the first
+    // measurement when the content gets a size.
+    const observer =
+      !measured && contentRef.current && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (!measured) update();
+            if (measured) observer?.disconnect();
+          })
+        : null;
+    if (observer && contentRef.current) observer.observe(contentRef.current);
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      observer?.disconnect();
     };
   }, [contentRef]);
 

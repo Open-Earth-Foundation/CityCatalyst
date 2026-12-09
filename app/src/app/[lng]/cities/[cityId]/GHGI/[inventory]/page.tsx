@@ -4,13 +4,15 @@ import { useParams, useRouter } from "next/navigation";
 import { api } from "@/services/api";
 import InventoryPage from "@/components/shared/InventoryPage";
 import ProgressLoader from "@/components/ProgressLoader";
+import { useGhgiInventoryHomePrefetch } from "@/hooks/use-page-prefetch";
 
 export default function CityInventoryPage() {
   const router = useRouter();
-  const { inventory, lng } = useParams();
+  const { inventory, lng, cityId } = useParams();
 
   const inventoryValue = Array.isArray(inventory) ? inventory[0] : inventory;
   const lngValue = Array.isArray(lng) ? lng[0] : lng;
+  const cityIdValue = Array.isArray(cityId) ? cityId[0] : cityId;
 
   // Get user info to check for default inventory
   const { data: userInfo, isLoading: userInfoLoading } =
@@ -22,6 +24,12 @@ export default function CityInventoryPage() {
     error: inventoryError,
     isLoading: inventoryLoading,
   } = api.useGetInventoryQuery(inventoryValue!, { skip: !inventoryValue });
+
+  useGhgiInventoryHomePrefetch({
+    lng: lngValue!,
+    cityId: cityIdValue,
+    inventoryId: inventoryValue,
+  });
 
   useEffect(() => {
     if (userInfoLoading || inventoryLoading) return;

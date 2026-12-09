@@ -5,6 +5,7 @@ import { useTranslation } from "@/i18n/client";
 import {
   useGetCityPopulationQuery,
   useGetHiapQuery,
+  useGetHiapStatusQuery,
   useGetInventoriesQuery,
 } from "@/services/api";
 import { ACTION_TYPES, LANGUAGES } from "@/util/types";
@@ -42,6 +43,19 @@ export default function HIAPInventoryPage(props: {
     isLoading: isInventoryLoading,
     error: inventoryError,
   } = api.useGetInventoryQuery(inventoryId!, { skip: !inventoryId });
+
+  // HiapTab asks for the open (mitigation) tab's status only after the
+  // inventory, city and inventories have loaded. Its inventory.inventoryId is
+  // the URL id, so subscribing here with the same arguments sends the request
+  // together with the inventory, and HiapTab gets a cache hit.
+  useGetHiapStatusQuery(
+    {
+      inventoryId: inventoryId ?? "",
+      lng: lng as LANGUAGES,
+      actionType: ACTION_TYPES.Mitigation,
+    },
+    { skip: !inventoryId },
+  );
 
   // getCityData
   const { data: city, isLoading: isCityLoading } = api.useGetCityQuery(cityId, {

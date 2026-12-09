@@ -98,10 +98,10 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
   const currentEmail = watch("email");
   const [check2FAStatus, { data: secondFactorEnabled }] =
     api.useLazyCheckSecondFactorAuthQuery();
-  const run2FAStatusCheck = async () => {
+  const run2FAStatusCheck = async (preferCacheValue = false) => {
     const isValidEmail = emailPattern.test(currentEmail);
     if (isValidEmail) {
-      return await check2FAStatus({ email: currentEmail })
+      return await check2FAStatus({ email: currentEmail }, preferCacheValue)
         .unwrap()
         .catch((error) => {
           console.log("2FA status check error:", error);
@@ -115,7 +115,9 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
       : error;
 
   const onSubmit: SubmitHandler<LoginInputs> = async (data) => {
-    const status = await run2FAStatusCheck();
+    // The email field's blur usually checked this address already; reuse that
+    // answer instead of another round trip before sign-in starts.
+    const status = await run2FAStatusCheck(true);
     if (status?.enabled && data.securityToken?.length < 6) {
       return;
     }
@@ -192,7 +194,7 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
             register={register}
             error={errors.email}
             t={t}
-            inputProps={{ onBlur: run2FAStatusCheck }}
+            inputProps={{ onBlur: () => run2FAStatusCheck() }}
           />
           <PasswordInput
             register={register}

@@ -2,7 +2,7 @@
 
 This is the contract between the CRVA front end ("Work with Clima", Plan > Risk Assessment) and whatever serves it. Today a mock in [`crva/`](../crva) serves every path from fixtures. Later each path moves to its real owner, with no front-end change.
 
-- Machine-readable contract: [`crva/openapi.json`](../crva/openapi.json), generated from the Pydantic models in `crva/app/contract/`.
+- Machine-readable contract: [`crva/openapi.json`](../crva/openapi.json), generated from the Pydantic models in `crva/app/contract/`. Request and response examples for the main shapes come from the Riverton fixtures (`crva/app/contract/examples.py`); a test checks each one against its model.
 - TypeScript types: `app/src/backend/crva/contract.ts`, generated from `openapi.json` (`npm run crva:types` in `app/`).
 - Run the mock, scenarios, fixtures: [`crva/README.md`](../crva/README.md).
 - Document and extraction shapes follow [PR #3504](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3504) (shared PDF extraction architecture, open and proposed). If that PR changes before it merges, this contract follows in a later PR. The result carries `contractVersion: "1"`.
@@ -270,9 +270,10 @@ Tatiana's answers on PR #3514 (8 Dec):
 ## Open questions
 
 - PR #3504: can its example result carry the per-field coverage states (`coverage.fields`) this contract uses? Naming is for Mirco.
-- A Climate Advisor capability for CRVA context, following the `internal/ca/capabilities/...` pattern. A separate ticket, needed by 23 Feb: one thread per CRVA step (`/api/v1/chat/threads` takes `crvaId` and `step`, and a step's thread can be found again); no write access for Clima in the MVP; Clima reads only this CRVA's documents, only when `aiConsent` is true, plus OEF data.
-- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. A CityCatalyst ticket, needed by 26 Jan. Owner to be named.
+- A Climate Advisor capability for CRVA context, following the `internal/ca/capabilities/...` pattern: CC-1414, needed by 23 Feb: one thread per CRVA step (`/api/v1/chat/threads` takes `crvaId` and `step`, and a step's thread can be found again); no write access for Clima in the MVP; Clima reads only this CRVA's documents, only when `aiConsent` is true, plus OEF data.
+- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. Needed by 26 Jan. Proposed as part of CC-1411 (RBAC), which targets March, so the dates do not match yet.
 - File types: the prototype accepts CSV, XLSX and PDF up to 20 MB; the mock accepts PDF only. The 50-document cap is also to confirm with product.
+- Sector impacts (C1.2, C2.2): the contract has one level per cell and one sub-sector per column. The prototype's "Critical & Social Infrastructure" column has no taxonomy id (the fixture maps it to `energy`), and each of its cells asks two levels. Which sectors and sub-sectors are columns, and is one level per cell enough?
 - Which CityCatalyst or Global API endpoint feeds the climate charts?
 - Does GCoM submission belong to the CRVA service or to the Report module? `POST /crva/{id}/submit` returns a made-up reference for now, so it can move.
 - Rating scales: the Guideline Requirements name separate probability, intensity, magnitude and degree scales, defined in the CRVA PRD. The contract has one six-step `levels` list, and calls probability `likelihood`.

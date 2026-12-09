@@ -12,7 +12,7 @@
 
 ## Contract changes
 
-A change to `app/contract/` or to any route's request or response must regenerate `openapi.json` and `app/src/backend/crva/contract.ts` in the same commit (commands in `README.md`). Update `docs/CrvaServiceContract.md` when endpoints, shapes or ownership change.
+A change to `app/contract/` or to any route's request or response must regenerate `openapi.json` and `app/src/backend/crva/contract.ts` in the same commit (commands in `README.md`). A changed shape that has an example in `app/contract/examples.py` updates that example too; `tests/test_examples.py` fails otherwise. Update `docs/CrvaServiceContract.md` when endpoints, shapes or ownership change.
 
 ## Mandatory after code changes
 

@@ -2,8 +2,9 @@
 
 from typing import Any, Literal, get_args
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
+from app.contract import examples
 from app.contract.base import ApiModel
 from app.contract.shared import Citation
 
@@ -45,6 +46,8 @@ class SuggestionItem(ApiModel):
 class Suggestions(ApiModel):
     """Every draft for one step."""
 
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.SUGGESTIONS]})
+
     step: Step
     items: list[SuggestionItem]
 
@@ -54,8 +57,10 @@ class Answer(ApiModel):
 
     `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
     `user` (the city wrote it). A draft or city value stays unconfirmed until the
-    user accepts or edits it; Generate needs the Core answers confirmed.
+    user accepts or edits it. Generate accepts unconfirmed answers; Submit needs the Core answers confirmed.
     """
+
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.ANSWER]})
 
     value: Any
     origin: Literal["aiDraft", "city", "user"]
@@ -91,6 +96,8 @@ class KeyRisk(ApiModel):
     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
     """
+
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.KEY_RISK]})
 
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -180,6 +187,8 @@ class TermLocation(ApiModel):
 class TermMapping(ApiModel):
     """A term found in the sources and the IPCC term it maps to."""
 
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.TERM_MAPPING]})
+
     term: str
     where: TermLocation
     ipcc_term: str | None
@@ -192,6 +201,10 @@ class TermMapping(ApiModel):
 
 class TermsMapRequest(ApiModel):
     """Body of POST /terms/map."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [examples.TERMS_MAP_REQUEST]}
+    )
 
     crva_id: str
 

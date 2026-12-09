@@ -513,7 +513,13 @@ export interface components {
          *
          *     `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
          *     `user` (the city wrote it). A draft or city value stays unconfirmed until the
-         *     user accepts or edits it; Generate needs the Core answers confirmed.
+         *     user accepts or edits it. Generate accepts unconfirmed answers; Submit needs the Core answers confirmed.
+         * @example {
+         *       "confirmed": false,
+         *       "edited": false,
+         *       "origin": "aiDraft",
+         *       "value": "Riverton lies on the Lowmoor estuary, with low-lying land along the river."
+         *     }
          */
         Answer: {
             /** Confirmed */
@@ -671,6 +677,12 @@ export interface components {
         /**
          * CrvaCreate
          * @description Body of POST /crva. The X-City-Id header wins over `cityId`.
+         * @example {
+         *       "aiConsent": true,
+         *       "cityId": "riverton",
+         *       "mode": "clima",
+         *       "title": "Riverton CRVA 2026"
+         *     }
          */
         CrvaCreate: {
             /** Aiconsent */
@@ -770,7 +782,48 @@ export interface components {
              */
             version: number;
         };
-        /** Document */
+        /**
+         * Document
+         * @example {
+         *       "checks": [
+         *         {
+         *           "kind": "year",
+         *           "message": "Older than 10 years; it may be out of date.",
+         *           "ok": false
+         *         },
+         *         {
+         *           "kind": "area",
+         *           "message": "Covers the city.",
+         *           "ok": true
+         *         },
+         *         {
+         *           "kind": "licence",
+         *           "message": "Can be shared.",
+         *           "ok": true
+         *         }
+         *       ],
+         *       "details": {
+         *         "area": "riverton_city",
+         *         "covers": [
+         *           4,
+         *           5,
+         *           6
+         *         ],
+         *         "language": "en",
+         *         "licence": "public",
+         *         "publisher": "City of Riverton",
+         *         "title": "Climate Action Plan 2020",
+         *         "year": 2020
+         *       },
+         *       "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *       "file": "climate_action_plan_2020.pdf",
+         *       "latestRun": {
+         *         "runId": "7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *         "status": "running"
+         *       },
+         *       "version": 1
+         *     }
+         */
         Document: {
             /** Checks */
             checks: components["schemas"]["DocumentCheck"][];
@@ -850,6 +903,82 @@ export interface components {
         /**
          * ExtractionResult
          * @description The checked extraction result for one run.
+         * @example {
+         *       "adapter": {
+         *         "id": "crva.risk_fields",
+         *         "version": "0.1.0"
+         *       },
+         *       "contractVersion": "1",
+         *       "coverage": {
+         *         "documentPages": 96,
+         *         "fields": [
+         *           {
+         *             "fieldId": "A1.1",
+         *             "state": "found"
+         *           },
+         *           {
+         *             "fieldId": "A1.2a",
+         *             "state": "not_found_in_scope"
+         *           },
+         *           {
+         *             "fieldId": "C1.2a",
+         *             "state": "ambiguous"
+         *           },
+         *           {
+         *             "fieldId": "E1.1a",
+         *             "state": "not_searched"
+         *           }
+         *         ],
+         *         "pagesRead": [
+         *           8,
+         *           24
+         *         ],
+         *         "requestedScope": "full_document",
+         *         "state": "assessed_in_scope"
+         *       },
+         *       "evidence": [
+         *         {
+         *           "id": "ev_1",
+         *           "page": 8,
+         *           "printedPageLabel": "8",
+         *           "quote": "This plan covers the City of Riverton within its official administrative boundary."
+         *         }
+         *       ],
+         *       "issues": [
+         *         {
+         *           "code": "quote_not_on_page",
+         *           "fieldId": "C1.2a",
+         *           "id": "i1",
+         *           "page": 24,
+         *           "quote": "Water pumping stations lose power within minutes of a grid failure."
+         *         }
+         *       ],
+         *       "lineage": {
+         *         "extractionModel": "gpt-5.6-luna",
+         *         "ocrModel": "mistral-ocr-latest"
+         *       },
+         *       "observations": [
+         *         {
+         *           "claimEvidence": {
+         *             "value": "ev_1"
+         *           },
+         *           "fieldId": "A1.1",
+         *           "observationId": "obs_1",
+         *           "printed": {
+         *             "value": "The plan covers the City of Riverton within its official administrative boundary."
+         *           },
+         *           "verification": {
+         *             "status": "verified"
+         *           }
+         *         }
+         *       ],
+         *       "qualityStatus": "needs_review",
+         *       "runId": "7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *       "source": {
+         *         "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *         "version": 1
+         *       }
+         *     }
          */
         ExtractionResult: {
             adapter: components["schemas"]["AdapterRef"];
@@ -875,6 +1004,31 @@ export interface components {
         /**
          * ExtractionRun
          * @description Progress of one extraction run; counts and coverage fill in once completed.
+         * @example {
+         *       "adapter": {
+         *         "id": "crva.risk_fields",
+         *         "version": "0.1.0"
+         *       },
+         *       "counts": {
+         *         "candidates": 14,
+         *         "needsReview": 1,
+         *         "verified": 13
+         *       },
+         *       "coverage": {
+         *         "documentPages": 96,
+         *         "modelReportedReviewed": 96,
+         *         "pagesWithVerifiedEvidence": 11,
+         *         "requestedScope": "full_document"
+         *       },
+         *       "resultRef": "extraction-result:7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *       "reviewRequired": true,
+         *       "runId": "7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *       "source": {
+         *         "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *         "version": 1
+         *       },
+         *       "status": "completed"
+         *     }
          */
         ExtractionRun: {
             adapter: components["schemas"]["AdapterRef"];
@@ -950,6 +1104,24 @@ export interface components {
          *
          *     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
          *     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
+         * @example {
+         *       "basisCells": [
+         *         "c11.river_flood.people_in_poverty.impact",
+         *         "c21.medium.river_flood.people_in_poverty.impact"
+         *       ],
+         *       "cascading": true,
+         *       "groupIds": [
+         *         "people_in_poverty"
+         *       ],
+         *       "hazardIds": [
+         *         "river_flood",
+         *         "pluvial_flood"
+         *       ],
+         *       "id": "flooding_informal_settlements",
+         *       "linkedRiskIds": [],
+         *       "name": "Flooding of homes in informal settlements",
+         *       "sectorIds": []
+         *     }
          */
         KeyRisk: {
             /**
@@ -1115,6 +1287,39 @@ export interface components {
         /**
          * SourceCoverage
          * @description The checklist, its count and the state of the validation run.
+         * @example {
+         *       "covered": 9,
+         *       "rows": [
+         *         {
+         *           "helper": "Noah Kim (Legal dpt.)",
+         *           "matchedDocs": [
+         *             "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c"
+         *           ],
+         *           "n": 4,
+         *           "name": "National climate framework: national adaptation plan, climate law, national risk method",
+         *           "notFoundIn": [],
+         *           "status": "covered",
+         *           "usualNames": [
+         *             "NDC",
+         *             "National Adaptation Plan (NAP)"
+         *           ]
+         *         },
+         *         {
+         *           "helper": "Statistics office",
+         *           "matchedDocs": [],
+         *           "n": 3,
+         *           "name": "Socio-economic data",
+         *           "notFoundIn": [],
+         *           "status": "pending",
+         *           "usualNames": [
+         *             "Census",
+         *             "Household survey"
+         *           ]
+         *         }
+         *       ],
+         *       "total": 13,
+         *       "validation": "completed"
+         *     }
          */
         SourceCoverage: {
             /** Covered */
@@ -1217,6 +1422,47 @@ export interface components {
         /**
          * Suggestions
          * @description Every draft for one step.
+         * @example {
+         *       "items": [
+         *         {
+         *           "citation": {
+         *             "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *             "documentVersion": 1,
+         *             "evidenceId": "ev_1",
+         *             "kind": "document",
+         *             "label": "CAP 2020 · p. 30–35",
+         *             "page": 30,
+         *             "pageEnd": 35,
+         *             "quote": "Heatwaves, river floods and surface flooding after heavy rain are the main hazards facing the city."
+         *           },
+         *           "key": "b12.riverton_city.hazards",
+         *           "kind": "listItem",
+         *           "noEvidence": false,
+         *           "value": "extreme_heat"
+         *         },
+         *         {
+         *           "citation": {
+         *             "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *             "documentVersion": 1,
+         *             "evidenceId": "ev_1",
+         *             "kind": "document",
+         *             "label": "CAP 2020 · p. 30–35",
+         *             "page": 31,
+         *             "quote": "Heatwaves, river floods and surface flooding after heavy rain are the main hazards facing the city."
+         *           },
+         *           "key": "b12.extreme_heat.description",
+         *           "kind": "field",
+         *           "noEvidence": false,
+         *           "value": "Heatwaves every summer since 2013, longer and hotter each decade."
+         *         },
+         *         {
+         *           "key": "b12.drought.description",
+         *           "kind": "field",
+         *           "noEvidence": true
+         *         }
+         *       ],
+         *       "step": "b12"
+         *     }
          */
         Suggestions: {
             /** Items */
@@ -1281,6 +1527,18 @@ export interface components {
         /**
          * TermMapping
          * @description A term found in the sources and the IPCC term it maps to.
+         * @example {
+         *       "choices": [
+         *         "hazard",
+         *         "risk"
+         *       ],
+         *       "kind": "riskConcept",
+         *       "status": "choose",
+         *       "term": "Amenaza",
+         *       "where": {
+         *         "page": 18
+         *       }
+         *     }
          */
         TermMapping: {
             /**
@@ -1304,6 +1562,9 @@ export interface components {
         /**
          * TermsMapRequest
          * @description Body of POST /terms/map.
+         * @example {
+         *       "crvaId": "b1d2f3a4-5c6e-4f7a-8b9c-0d1e2f3a4b5c"
+         *     }
          */
         TermsMapRequest: {
             /** Crvaid */
@@ -1322,6 +1583,64 @@ export interface components {
         /**
          * UploadAccepted
          * @description Body of the 202 returned by POST /crva/{id}/documents.
+         * @example {
+         *       "document": {
+         *         "checks": [
+         *           {
+         *             "kind": "year",
+         *             "message": "Older than 10 years; it may be out of date.",
+         *             "ok": false
+         *           },
+         *           {
+         *             "kind": "area",
+         *             "message": "Covers the city.",
+         *             "ok": true
+         *           },
+         *           {
+         *             "kind": "licence",
+         *             "message": "Can be shared.",
+         *             "ok": true
+         *           }
+         *         ],
+         *         "details": {
+         *           "area": "riverton_city",
+         *           "covers": [
+         *             4,
+         *             5,
+         *             6
+         *           ],
+         *           "language": "en",
+         *           "licence": "public",
+         *           "publisher": "City of Riverton",
+         *           "title": "Climate Action Plan 2020",
+         *           "year": 2020
+         *         },
+         *         "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *         "file": "climate_action_plan_2020.pdf",
+         *         "latestRun": {
+         *           "runId": "7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *           "status": "queued"
+         *         },
+         *         "version": 1
+         *       },
+         *       "jobs": [
+         *         {
+         *           "adapter": {
+         *             "id": "crva.risk_fields",
+         *             "version": "0.1.0"
+         *           },
+         *           "categories": [
+         *             "crva_risk_fields"
+         *           ],
+         *           "runId": "7c9e1f3a-2b4d-4c6e-8a0b-1d3f5a7c9e2b",
+         *           "status": "queued"
+         *         }
+         *       ],
+         *       "source": {
+         *         "documentId": "3f2b8c1e-5a7d-4e2b-9c1a-2d4e6f8a0b1c",
+         *         "version": 1
+         *       }
+         *     }
          */
         UploadAccepted: {
             document: components["schemas"]["Document"];

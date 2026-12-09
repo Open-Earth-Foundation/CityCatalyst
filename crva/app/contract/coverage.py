@@ -2,8 +2,9 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
+from app.contract import examples
 from app.contract.base import ApiModel
 
 CoverageStatus = Literal[
@@ -25,6 +26,10 @@ class CoverageRow(ApiModel):
 
 class SourceCoverage(ApiModel):
     """The checklist, its count and the state of the validation run."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [examples.SOURCE_COVERAGE]}
+    )
 
     rows: list[CoverageRow]
     covered: int

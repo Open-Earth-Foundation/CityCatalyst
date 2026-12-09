@@ -2,8 +2,9 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
+from app.contract import examples
 from app.contract.base import ApiModel
 from app.contract.shared import AdapterRef, SourceRef
 
@@ -40,6 +41,8 @@ class RunSummary(ApiModel):
 
 
 class Document(ApiModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.DOCUMENT]})
+
     document_id: str
     version: int
     file: str
@@ -59,6 +62,10 @@ class JobAccepted(ApiModel):
 
 class UploadAccepted(ApiModel):
     """Body of the 202 returned by POST /crva/{id}/documents."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [examples.UPLOAD_ACCEPTED]}
+    )
 
     document: Document
     source: SourceRef

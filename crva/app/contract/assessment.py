@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field
 
+from app.contract import examples
 from app.contract.base import ApiModel
 from app.contract.steps import Step
 
@@ -30,6 +31,8 @@ class Crva(ApiModel):
 
 class CrvaCreate(ApiModel):
     """Body of POST /crva. The X-City-Id header wins over `cityId`."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [examples.CRVA_CREATE]})
 
     city_id: str
     title: str = Field(min_length=1)

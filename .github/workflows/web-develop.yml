@@ -672,6 +672,7 @@ jobs:
             "GLOBAL_API_URL=https://ccglobal.openearth.dev" \
             "HIAP_API_URL=http://hiap-service-dev" \
             "HIAP_MEED_API_URL=http://hiap-meed-service-dev" \
+            "CRVA_API_URL=http://crva-mock-service-dev" \
             "NEXT_PUBLIC_OPENCLIMATE_API_URL=https://openclimate.openearth.dev" \
             "OPENCLIMATE_API_URL=https://openclimate.openearth.dev" \
             "NEXT_PUBLIC_CC_CCRA_REPLIT_URL=https://citycatalyst-ccra.replit.app" \

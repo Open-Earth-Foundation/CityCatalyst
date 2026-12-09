@@ -94,4 +94,4 @@ Point `CRVA_CONTRACT_BASE_URL` at the real service later to check it against the
 
 `.github/workflows/crva-develop.yml` runs Black and the tests on every PR that touches `crva/`. A push to `develop` also builds `crva/Dockerfile`, pushes `ghcr.io/open-earth-foundation/citycatalyst-crva-mock:dev` and applies `crva/k8s/` to the dev cluster. The service is `crva-mock-service-dev` (port 80), with one replica, since state lives in process memory. A restart clears it.
 
-The dev web app reaches it through `CRVA_API_URL=http://crva-mock-service-dev` in `k8s/cc-web-deploy.yml`, and `CRVA_SERVICE` is in its feature flags in `.github/workflows/web-develop.yml`. There is no test or production deploy.
+The dev web app reaches it through `CRVA_API_URL=http://crva-mock-service-dev` and the `CRVA_SERVICE` feature flag, both set in the `kubectl set env` step of `.github/workflows/web-develop.yml`. They are not in `k8s/cc-web-deploy.yml`, because the production workflow applies that manifest too. There is no test or production deploy.

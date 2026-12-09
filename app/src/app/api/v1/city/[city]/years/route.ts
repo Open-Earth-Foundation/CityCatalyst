@@ -1,11 +1,5 @@
 /**
  * @swagger
- * /api/v1/city/{city}/enabledModuleIds:
- * /api/v1/city/{city}/  type: array
- * /api/v1/city/{city}/  description: Module IDs enabled for this city project.
- * /api/v1/city/{city}/  items:
- * /api/v1/city/{city}/    type: string
- * /api/v1/city/{city}/    format: uuid
  * /api/v1/city/{city}/years:
  *   get:
  *     tags:
@@ -48,6 +42,12 @@
  *                         locode:
  *                           type: string
  *                           nullable: true
+ *                     enabledModuleIds:
+ *                       type: array
+ *                       description: Module IDs enabled for this city project.
+ *                       items:
+ *                         type: string
+ *                         format: uuid
  *                     years:
  *                       type: array
  *                       items:

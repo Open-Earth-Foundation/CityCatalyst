@@ -492,7 +492,7 @@
             ]
           },
           {
-            "text": "|  A | Add underground storage chamber | **$1,540,000** $1,078,000 - $2,695,000  |",
+            "text": "A | Add underground storage chamber | **$1,540,000** $1,078,000 - $2,695,000",
             "locators": [
               {
                 "page": 43
@@ -503,12 +503,222 @@
             "text": "Note: Total project cost accuracy range is -30% to +50%.",
             "locators": [
               {
+                "page": 33
+              },
+              {
+                "page": 40
+              },
+              {
                 "page": 43
               }
             ]
           }
         ],
         "requirements": [
+          {
+            "chapter_ref": "project_financing",
+            "priority": "mandatory"
+          }
+        ]
+      },
+      {
+        "id": "model-update-areas",
+        "statement": "The existing PCSWMM model was updated for areas identified by the city; these update areas included redevelopments, pond improvement projects, street and storm sewer projects, and areas of the city that had been part of stormwater evaluations since 2018.",
+        "evidence": [
+          {
+            "text": "Barr updated the existing PCSWMM model for areas identified by the city",
+            "locators": [
+              {
+                "page": 9
+              }
+            ]
+          },
+          {
+            "text": "These update areas included redevelopments, pond improvement projects, street and storm sewer projects, and areas of the city that had been part of stormwater evaluations since 2018",
+            "locators": [
+              {
+                "page": 9
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "project_analysis",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "mce100-precipitation",
+        "statement": "The MCE100-year 24-hour design storm has a precipitation depth of 10.20 inches, compared with 7.50 inches for the Atlas 14 100-year 24-hour storm.",
+        "evidence": [
+          {
+            "text": "Atlas 14 100-year | 24-hour | 7.50",
+            "locators": [
+              {
+                "page": 14
+              }
+            ]
+          },
+          {
+            "text": "MCE100-year | 24-hour | 10.20",
+            "locators": [
+              {
+                "page": 14
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "flood_damages",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "critical-infrastructure",
+        "statement": "For the prioritization, the city identified critical infrastructure as critical transportation routes, city infrastructure for specific utilities, emergency service locations, and schools.",
+        "evidence": [
+          {
+            "text": "Critical infrastructure for this analysis was identified by the city to include critical transportation routes, city infrastructure for specific utilities, emergency service locations, and schools",
+            "locators": [
+              {
+                "page": 22
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "flood_damages",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "flooding-frequency-scoring",
+        "statement": "The frequency-of-flooding criterion is weighted 25%, and structures flood-prone in the 2-year event receive its top score of 10.",
+        "evidence": [
+          {
+            "text": "No flooding of structure(s) during a 100-year event | 0 | 25%",
+            "locators": [
+              {
+                "page": 24
+              }
+            ]
+          },
+          {
+            "text": "Flood-prone structure(s) in 2-year event | 10",
+            "locators": [
+              {
+                "page": 24
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "project_analysis",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "svi-scoring",
+        "statement": "Social vulnerability is scored with the CDC/ATSDR Social Vulnerability Index, and a high level of vulnerability (the 75-100th SVI percentile) receives the top score of 10.",
+        "evidence": [
+          {
+            "text": "The database referenced to determine the social vulnerability index for this scoring is the Centers for Disease Control and Prevention/Agency for Toxic Substances and Disease Registry Social Vulnerability Index (SVI)",
+            "locators": [
+              {
+                "page": 26
+              }
+            ]
+          },
+          {
+            "text": "High level of vulnerability (SVI 75-100^{th} percentile) | 10",
+            "locators": [
+              {
+                "page": 26
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "project_analysis",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "flood-prone-structures-scoring",
+        "statement": "The number-of-flood-prone-structures criterion is weighted 40%, and more than 10 flood-prone residential structures or more than one high-density housing structure receive its top score of 10.",
+        "evidence": [
+          {
+            "text": "No flood-prone structures | 0 | 40%",
+            "locators": [
+              {
+                "page": 28
+              }
+            ]
+          },
+          {
+            "text": "Greater than 10 flood-prone residential structures OR greater than 1 high-density housing structure | 10",
+            "locators": [
+              {
+                "page": 28
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "project_analysis",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "wilson-box-culvert",
+        "statement": "In one Wilson Pond concept, the existing circular storm sewer pipe (2.5 to 4.5 feet in diameter) becomes a single 5-foot by 5-foot box culvert downstream of Wilson Pond to Highway 494.",
+        "evidence": [
+          {
+            "text": "The storm sewer pipe is currently circular with a diameter ranging from 2.5 feet to 4.5 feet. This flood mitigation concept represents a single box culvert with dimensions of 5 feet by 5 feet downstream of Wilson Pond to Highway 494",
+            "locators": [
+              {
+                "page": 36
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "project_activities",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "cost-exclusions",
+        "statement": "The concept cost estimates exclude base planning, engineering and design (PED), construction management (CM), permitting, and property or easement acquisition.",
+        "evidence": [
+          {
+            "text": "Costs associated with Base Planning Engineering and Design (PED), Construction Management (CM), Permitting, and Property or Easement acquisition are not included in the overall estimate for construction costs",
+            "locators": [
+              {
+                "page": 52
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "funding_breakout",
+            "priority": "desirable"
+          },
           {
             "chapter_ref": "project_financing",
             "priority": "mandatory"
@@ -682,6 +892,16 @@
           "project_financing"
         ],
         "extraction_fact": "woodlawn-cost-range"
+      },
+      {
+        "id": "cost-exclusions",
+        "statement": "The concept cost estimates exclude planning, engineering and design, construction management, permitting, and property or easement acquisition.",
+        "origin": "document",
+        "chapters": [
+          "funding_breakout",
+          "project_financing"
+        ],
+        "extraction_fact": "cost-exclusions"
       }
     ],
     "gaps": [
@@ -1137,9 +1357,9 @@
   "approval": {
     "status": "approved",
     "reviewer": "Piotr Nowakowski",
-    "reviewed_at": "2026-11-19",
+    "reviewed_at": "2026-12-09",
     "source_sha256": "4e8241d596199264b6206ca65097177991494a89114f440075024d58391a3977",
     "template_sha256": "19140e268b6e598577547e101657b407cf3b24d9c75d0bb226faa6123a43cbe5",
-    "requirements_sha256": "5b46f8e770411e1216d07e00d450dcad9cb67b51692babf21f73ca1f439fd5ed"
+    "requirements_sha256": "f1f7529536cbe5d883086a12f76f9fdc957ce0ebc0f6841846bccfd22956d4f4"
   }
 }

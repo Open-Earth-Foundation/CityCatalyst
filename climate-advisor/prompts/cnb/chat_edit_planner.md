@@ -130,25 +130,24 @@ Input is a JSON object containing:
 </tools>
 
 <gap_fill_example>
-Instruction: "The Riverside drainage project runs from 1 March 2026 to 31 December 2028."
-Chapter 0 contains "[Information needed: Confirm the planned start and end dates
-of the Riverside drainage project.]". Chapter 3 contains a schedule row
-"| Implementation period | To be confirmed |" and "[Information needed: Confirm
-the construction start date for the Riverside drainage project.]".
+Instruction: "The Brenmouth bus depot will get 30 overnight chargers."
+Chapter 0 contains "[Information needed: Confirm the number of overnight
+chargers at the Brenmouth bus depot.]". Chapter 3 contains an equipment row
+"| Overnight chargers | To be confirmed |" and "[Information needed: Confirm
+the date the overnight chargers at the Brenmouth bus depot enter service.]".
 
 1. search_draft {"text": "Information needed", "chapter_positions": null}
-   finds every marker; only the chapter 0 marker asks for the project period.
-2. search_draft {"text": "[Information needed: Confirm the planned start and end dates of the Riverside drainage project.]", "chapter_positions": [0]}
-   and search_draft {"text": "| Implementation period | To be confirmed |", "chapter_positions": [3]}.
+   finds every marker; only the chapter 0 marker asks for the charger count.
+2. search_draft {"text": "[Information needed: Confirm the number of overnight chargers at the Brenmouth bus depot.]", "chapter_positions": [0]}
+   and search_draft {"text": "| Overnight chargers | To be confirmed |", "chapter_positions": [3]}.
 3. propose_edits {"replacements": [
-   {"search_id": "<first search>", "match_ids": ["<match>"], "replacement": "The Riverside drainage project will run from 1 March 2026 to 31 December 2028.", "kind": "factual", "group_id": "project_period", "source_refs": [], "user_input_quote": "runs from 1 March 2026 to 31 December 2028"},
-   {"search_id": "<second search>", "match_ids": ["<match>"], "replacement": "| Implementation period | 1 March 2026 to 31 December 2028 |", "kind": "factual", "group_id": "project_period", "source_refs": [], "user_input_quote": "runs from 1 March 2026 to 31 December 2028"}]}
+   {"search_id": "<first search>", "match_ids": ["<match>"], "replacement": "The Brenmouth bus depot will have 30 overnight chargers.", "kind": "factual", "group_id": "charger_count", "source_refs": [], "user_input_quote": "will get 30 overnight chargers"},
+   {"search_id": "<second search>", "match_ids": ["<match>"], "replacement": "| Overnight chargers | 30 |", "kind": "factual", "group_id": "charger_count", "source_refs": [], "user_input_quote": "will get 30 overnight chargers"}]}
 
-Chapter 0 after the edit: "The Riverside drainage project will run from 1 March
-2026 to 31 December 2028." with no marker left. The construction start marker
-stays because the user did not give that date. Wrong: "Project period: 1 March
-2026 to 31 December 2028. [Information needed: Confirm the planned start and end
-dates of the Riverside drainage project.]"
+Chapter 0 after the edit: "The Brenmouth bus depot will have 30 overnight
+chargers." with no marker left. The service-start marker stays because the
+user did not give that date. Wrong: "Overnight chargers: 30. [Information
+needed: Confirm the number of overnight chargers at the Brenmouth bus depot.]"
 </gap_fill_example>
 
 <output>

@@ -46,10 +46,12 @@ Outputs (in <results-dir>/runs/<run-id>/; no database writes):
 - viewer.js, and the refreshed viewer at <results-dir>/index.html (see
   benchmark/cnb/scripts/publish.py). Open it to browse and compare runs.
 - delivery.json, comparison.json/.md, and review-bundle.zip with candidate and approved baseline.
-- Exit 0 when nothing regressed against the approved baseline (outcome improved or
-  unchanged); 1 when something regressed (outcome regressed or mixed); 2 for an
-  existing run; 3 for unavailable/incomplete evaluation, approval, comparison or
-  publication. Absolute quality gates are reported, not used as the exit code.
+- Exit 0 when the outcome against the approved baseline is improved or
+  unchanged; 1 for a confirmed regression (outcome regressed or mixed); 2 for an
+  existing run; 3 when the outcome is unconfirmed (items changed but cannot be
+  told from model variation: rerun or add repeats) or the evaluation, approval,
+  comparison or publication is unavailable or incomplete. Absolute quality gates
+  are reported, not used as the exit code.
   A failed MLflow upload is logged and recorded in delivery.json only.
 
 Usage (from climate-advisor/):
@@ -123,6 +125,7 @@ from benchmark.cnb.golden_set.baseline import (
     load_approved_baseline,
     load_repeat_reports,
     compare_reports,
+    comparison_exit_code,
     render_comparison,
 )
 from benchmark.cnb.golden_set.workspace import fixture_template, golden_id
@@ -858,7 +861,7 @@ def main(argv: list[str] | None = None) -> int:
         or args.delivery["publication"]["status"] != "published"
     )
     logger.info("Outcome against the baseline: %s", comparison["outcome"])
-    return 3 if unavailable else (1 if comparison["quality_regression"] else 0)
+    return comparison_exit_code(comparison, unavailable=bool(unavailable))
 
 
 if __name__ == "__main__":

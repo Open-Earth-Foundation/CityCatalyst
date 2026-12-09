@@ -44,5 +44,5 @@ Do not state pages, headings, or positions. The backend attaches locations.
 </output>
 
 <example_output>
-{"chapters":[{"chapter_ref":"financing","excerpts":[{"text":"The total programme cost is USD 26.5 million, of which the city contributes USD 7.9 million."}]}]}
+{"chapters":[{"chapter_ref":"costs_and_funding","excerpts":[{"text":"The depot conversion is estimated at EUR 4.2 million, of which the transit authority funds EUR 1.3 million."}]}]}
 </example_output>

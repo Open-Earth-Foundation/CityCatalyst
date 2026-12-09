@@ -9,9 +9,9 @@ are shown side by side with the reason they are not comparable.
 Inputs:
 - --baseline-run: run folder containing report.json and viewer.js (run A).
 - --candidate-run: run folder containing report.json and viewer.js (run B).
-- --baseline-repeat: another run of run A's configuration (repeatable). Their
-  spread is the noise range: changes inside it are "within noise", and items
-  whose verdict differs between the A runs are "flaky".
+- --baseline-repeat: another run of run A's configuration (repeatable). Items
+  whose verdict differs between the A runs are "flaky" and do not count, and
+  metrics inside the runs' spread are "within noise".
 - --output: review folder to create (default
   climate-advisor/output/cnb_compare/<baseline-id>__<candidate-id>); an existing
   folder is refused.
@@ -19,10 +19,11 @@ Inputs:
 Outputs (no model calls, network or database; the input runs are not modified):
 - <output>/index.html opening on the A → B comparison, with both runs under runs/.
 - <output>/comparison.json and comparison.md with per-fixture, per-stage results.
-- Exit 0 when nothing regressed (outcome improved or unchanged); 1 when
-  something regressed (regressed or mixed); 2 for invalid arguments; 3 when the
-  runs are not comparable or a judgment is unavailable (the side-by-side review
-  is still written).
+- Exit 0 for outcome improved or unchanged; 1 for a confirmed regression
+  (regressed or mixed); 2 for invalid arguments; 3 when the outcome is
+  unconfirmed (items changed but the sign test cannot tell it from model
+  variation: rerun or add repeats), the runs are not comparable or a judgment is
+  unavailable (the side-by-side review is still written).
 
 Usage (from climate-advisor/):
 - uv run python -m benchmark.cnb.scripts.compare \
@@ -39,6 +40,7 @@ from pathlib import Path
 
 from benchmark.cnb.golden_set.baseline import (
     compare_reports,
+    comparison_exit_code,
     incompatibility,
     render_comparison,
     repeat_problems,
@@ -76,7 +78,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Write the comparison and review site; exit 3 when scores are not comparable."""
+    """Write the comparison and review site; exit 3 when not comparable or unconfirmed."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
     args = parse_args(argv)
     baseline = json.loads((args.baseline_run / "report.json").read_text(encoding="utf-8"))
@@ -117,9 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     if reasons:
         logger.warning("Runs are not comparable: %s", selection["reason"])
     logger.info("Outcome: %s. Open %s", comparison["outcome"], index)
-    if reasons or comparison["evaluation_unavailable"]:
-        return 3
-    return 1 if comparison["quality_regression"] else 0
+    return comparison_exit_code(comparison, unavailable=bool(reasons))
 
 
 if __name__ == "__main__":

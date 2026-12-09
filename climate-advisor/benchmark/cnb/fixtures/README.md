@@ -64,13 +64,34 @@ The fixture preserves the printed amount and attributes the percentage to the ta
 
 - `approval`: review status, reviewer/date, and source/template/requirements
   fingerprints. Approved
-  records require an actual human review date. The revised fixtures are pending human
-  sign-off. Historical approvals belong to the archived run.
+  records require an actual human review date. Harbor Point is approved
+  (2026-11-19). Kraków and Richfield were approved again on 2026-12-09, after
+  facts were added on their previously unscored pages, two evidence locators
+  were widened to every page where their passage occurs, and one table-row
+  passage was trimmed of its pipes. Those edits changed their requirements
+  fingerprint, so the 2026-11-19 approval no longer covered them. Historical
+  approvals belong to the archived run.
 - `extraction`: facts defined once (stable ID, statement, exact evidence with
   allowed page or heading locators, with optional alternative sufficient evidence groups), explicit `requirements` entries containing
   `chapter_ref` and `priority` (`mandatory` or `desirable`), topics and the topic
   threshold. One judge expectation is emitted for every `<fact_id>::<chapter_ref>`
   pair. All mandatory pairs must be fully covered; there is no fractional pass gate.
+  In the two long documents, scored facts sit in every third of the usable
+  pages (all of Richfield; Kraków pages 1-17, because pages 18-30 are
+  row-by-row ditch and outfall registers and maps that no chapter needs), at
+  least four on Kraków's annex tables (pages 13-27) and at least nine on
+  Richfield's methods sections (pages 9-29). The facts after Kraków page 11 and
+  on Richfield pages 9-29 are desirable, apart from Richfield's
+  prioritization criteria, so an extractor that stops reading early loses
+  judge-scored `desirable_fact_coverage`; it does not fail a mandatory pair or
+  lower `pair_evidence_in_chapter`, which counts mandatory pairs only.
+  Evidence passages have no table pipes at either end and allow every page
+  where they occur. Do not use a standalone caption that a list of tables
+  repeats: the locator may match the list first. Three existing Richfield
+  passages still do (the Table 5-1, 5-5 and 5-7 captions, which the list of
+  tables on page 4 repeats) until their evidence groups are rewritten.
+  `service/tests/test_cnb_benchmark_golden_coverage.py` pins these rules and
+  skips those three captions.
 - `chapter_writing`: facts (origin `document`, `context_bundle`, or
   `application_context`; allowed chapters; optional `extraction_fact` link),
   expected gaps (information the application needs that no input supplies, with
@@ -98,6 +119,9 @@ invalidates prior approval. Pending or stale approvals prevent the fixture and
 run from passing as approved, while individual stage metrics and raw judgments
 remain inspectable. Source/candidate OCR differences do not replace reference
 truth: fresh OCR is checked as candidate input against the pinned source evidence.
+Calibration case approvals bind to these fingerprints too, so a fixture edit
+also makes that fixture's cases in `calibration/cases.json` stale until they
+are reviewed again.
 
 Mandatory counts refer to **chapter-fact pairs**, not unique source facts.
 `required_fact_coverage` reports the fully covered mandatory fraction, but every
@@ -301,7 +325,9 @@ even when another stage is unavailable.
    and page count in `golden.json`.
 2. Write extraction facts with exact evidence and valid locators, and topics.
    Define every receiving chapter and its mandatory/desirable priority explicitly.
-   Do not duplicate a fact to assign it to multiple chapters.
+   Do not duplicate a fact to assign it to multiple chapters. Spread facts across
+   the document. Keep each passage as short as proves the fact, without table
+   pipes at either end and without a caption that a list of tables repeats.
 3. Write `drafting_input.json` with chapter-owned `required_fields`, then
    chapter-writing facts (with `extraction_fact` links) and expected gaps.
 4. Run `--stage chapter_writing`, review the draft against the source, fix every

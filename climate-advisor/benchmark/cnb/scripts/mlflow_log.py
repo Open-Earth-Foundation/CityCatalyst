@@ -29,6 +29,7 @@ from typing import Any
 from dotenv import dotenv_values
 from mlflow.tracking import MlflowClient
 
+from benchmark.cnb.golden_set.baseline import OUTCOMES
 from benchmark.utils.mlflow_export import download_run, export_run_dir
 
 logger = logging.getLogger(__name__)
@@ -308,9 +309,7 @@ def log_run_dir(run_dir: Path, *, draft: bool = False) -> str | None:
         if comparison_path.is_file():
             comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
             outcome = comparison.get("outcome")
-            tags["comparison_outcome"] = outcome if isinstance(outcome, str) and outcome in {
-                "improved", "regressed", "unchanged", "mixed", "unavailable",
-            } else "unavailable"
+            tags["comparison_outcome"] = outcome if outcome in OUTCOMES else "unavailable"
             regression = comparison.get("quality_regression")
             tags["quality_regression"] = (str(regression).lower()
                                           if isinstance(regression, bool) else "unavailable")

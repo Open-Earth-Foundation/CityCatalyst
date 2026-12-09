@@ -134,8 +134,8 @@ def report(run_id, status, failures=()):
 
 
 @pytest.mark.parametrize(("before", "after", "failures", "outcome"), [
-    ("not_extracted", "misrouted", [], "improved"),
-    ("misrouted", "not_extracted", [], "regressed"),
+    ("not_extracted", "misrouted", [], "unconfirmed"),
+    ("misrouted", "not_extracted", [], "unconfirmed"),
     ("in_chapter", "in_chapter", ["invalid locator"], "regressed"),
 ])
 def test_comparison_tracks_routing_and_integrity(before, after, failures, outcome):
@@ -147,7 +147,7 @@ def test_missing_baseline_scope_and_changed_producer_repeats():
     repeat = report("repeat", "misrouted")
     assert not repeat_problems(base, repeat)
     candidate = report("new", "not_extracted")
-    assert compare_reports(candidate, base, [repeat])["outcome"] == "regressed"
+    assert compare_reports(candidate, base, [repeat])["outcome"] == "unconfirmed"
     repeat["models"] = {"reader": "changed"}
     assert repeat_problems(base, repeat)
     candidate["requested_stages"].append("verification")
@@ -182,7 +182,7 @@ def test_comparison_tracks_conflicts_without_judge_wording_or_excerpt_order():
     refs = [{"unit_id": "retained/finance/0/page-2", "quote": "A"},
             {"unit_id": "retained/finance/1/page-3", "quote": "B"}]
     judgment["contradictions"] = [{"reason": "Conflict", "output_refs": refs}]
-    assert compare_reports(candidate, base)["outcome"] == "regressed"
+    assert compare_reports(candidate, base)["outcome"] == "unconfirmed"
     previous = deepcopy(candidate)
     refs.reverse()
     refs[0]["unit_id"] = "retained/finance/0/page-3"
@@ -199,7 +199,7 @@ def test_claim_support_change_compares_regions_even_with_same_rate():
     candidate = deepcopy(base)
     shifted = candidate["fixtures"][0]["extraction"]["judgment"]["claims"]
     shifted[0]["verdict"], shifted[1]["verdict"] = "unsupported", "supported"
-    assert compare_reports(candidate, base)["outcome"] == "mixed"
+    assert compare_reports(candidate, base)["outcome"] == "unconfirmed"
 
 
 @pytest.mark.parametrize(("completed", "errors", "exit_code"), [

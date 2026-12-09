@@ -209,6 +209,18 @@
             "text": "Nakłady finansowe [PLN] | Jednostka realizująca | Horyzont czasowy",
             "locators": [
               {
+                "page": 5
+              },
+              {
+                "page": 6
+              },
+              {
+                "page": 7
+              },
+              {
+                "page": 8
+              },
+              {
                 "page": 9
               }
             ]
@@ -396,6 +408,226 @@
             "priority": "mandatory"
           }
         ]
+      },
+      {
+        "id": "drainage-system-problems",
+        "statement": "Problems of the city drainage system include local flooding caused by insufficient capacity, siltation or poor technical condition of ditches and channels.",
+        "evidence": [
+          {
+            "text": "występowanie lokalnych podtopień spowodowanych zbyt małą przepustowością, zamuleniem lub złym stanem technicznym rowów i kanałów",
+            "locators": [
+              {
+                "page": 3
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "uzasadnienie",
+            "priority": "mandatory"
+          }
+        ]
+      },
+      {
+        "id": "storm-sewer-inventory",
+        "statement": "Inventorying the piped storm sewer system at the level of detail needed for new modelling tools has an estimated outlay of PLN 6,500,000, implemented by KEGW by 2035.",
+        "evidence": [
+          {
+            "text": "Inwentaryzacja systemu kanalizacji opadowej (odcinki zarurowane) o stopniu szczegółowości niezbędnym dla wykorzystania nowych narzędzi modelowania | 6 500 000 | KEGW | do 2035",
+            "locators": [
+              {
+                "page": 7
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "zadania",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "kostrze-tyniec-drainage-concept",
+        "statement": "Implementing the investments of the drainage concept for the area including the Kostrze, Tyniec, Sidzina, Skotniki, Opatkowice, Bodzów, Pychowice, Zbydniowice and Wróblowice neighbourhoods has an estimated outlay of PLN 364,800,000, implemented by KEGW by 2035.",
+        "evidence": [
+          {
+            "text": "Realizacja inwestycji objętych koncepcją odwodnienia obszaru obejmującego m.in. teren osiedli Kostrze, Tyniec, Sidzina, Skotniki, Opatkowice, Bodzów, Pychowice, Zbydniowice, Wróblowice | 364 800 000 | KEGW | Do 2035",
+            "locators": [
+              {
+                "page": 8
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "zadania",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "risk-response",
+        "statement": "The planned response to the serious risks 1) to 6) is to counteract or limit them, and the moderate risk 7) is monitored.",
+        "evidence": [
+          {
+            "text": "ryzyko poważne: 1), 2), 3), 4), 5), 6) - status postępowania: przeciwdziałanie lub ograniczanie",
+            "locators": [
+              {
+                "page": 10
+              }
+            ]
+          },
+          {
+            "text": "ryzyko umiarkowane: 7) - status postępowania: monitorowanie",
+            "locators": [
+              {
+                "page": 10
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "ryzyka",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "coordinator-report",
+        "statement": "The plan coordinator prepares a report with information on planned, ongoing and completed actions in the reporting period.",
+        "evidence": [
+          {
+            "text": "Koordynator Planu sporządza sprawozdanie zawierające informacje o planowanych, realizowanych i zakończonych działaniach prowadzonych w okresie sprawozdawczym",
+            "locators": [
+              {
+                "page": 12
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "wskazniki",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "pzrp-investments-total",
+        "statement": "Flood risk management plan (PZRP) investments concerning Kraków for which the City of Kraków is not the investor have a total investment cost of PLN 1,984,952,155.",
+        "evidence": [
+          {
+            "text": "Inwestycje dotyczące Miasta Krakowa ujęte w Planie zarządzania ryzykiem powodziowym (PZRP), dla których inwestorem nie jest Gmina Miejska Kraków",
+            "locators": [
+              {
+                "page": 12
+              }
+            ]
+          },
+          {
+            "text": "Koszt inwestycji łącznie",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          },
+          {
+            "text": "1 984 952 155",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "budzet",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "pzrp-proposed-drwina-embankments",
+        "statement": "The tasks proposed for inclusion in the flood risk management plan (PZRP) include embankments on both banks of the Drwina Długa (a Serafa tributary) from the fence of the Płaszów wastewater treatment plant to ul. Półłanki, managed by PGW Wody Polskie.",
+        "evidence": [
+          {
+            "text": "Zadania proponowane do ujęcia w Planie zarządzania ryzykiem powodziowym",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          },
+          {
+            "text": "obustronne obwałowania rzeki Drwiny Długiej (dopływ Serafy) od ogrodzenia Oczyszczalni Ścieków Płaszów do ul. Półłanki | Drwina Długa | PGW Wody Polskie",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "uzasadnienie",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "rudawa-collector",
+        "statement": "The collectors listed for modernisation by KEGW include the Rudawa catchment collector, the discharge channel from Rondo Ofiar Katynia to its outlet into the Rudawa, by 2035.",
+        "evidence": [
+          {
+            "text": "Kolektory wskazane do prac modernizacyjnych (KEGW)",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          },
+          {
+            "text": "kolektor zlewni rzeki Rudawa | kanał zrzutowy z Ronda Ofiar Katynia do wylotu do rzeki Rudawy | KEGW | Do 2035",
+            "locators": [
+              {
+                "page": 15
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "zadania",
+            "priority": "desirable"
+          }
+        ]
+      },
+      {
+        "id": "drwina-collector-no-outlet",
+        "statement": "A 2000x2000 mm storm collector section was identified that has no outlet to the receiving water, the Drwina river, and ends in a manhole near the Drwina embankments.",
+        "evidence": [
+          {
+            "text": "zidentyfikowano odcinek kolektora deszczowego o wymiarach 2000x2000mm, który nie ma wylotu do odbiornika (rzeka Drwina). Kolektor zakończony jest studnią w rejonie wałów rzeki Drwiny",
+            "locators": [
+              {
+                "page": 16
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "chapter_ref": "uzasadnienie",
+            "priority": "desirable"
+          }
+        ]
       }
     ],
     "topics": [
@@ -545,6 +777,15 @@
           "wskazniki"
         ],
         "extraction_fact": "monitoring-indicator"
+      },
+      {
+        "id": "drainage-system-problems",
+        "statement": "Local flooding is caused by insufficient capacity, siltation or poor technical condition of ditches and channels.",
+        "origin": "document",
+        "chapters": [
+          "uzasadnienie"
+        ],
+        "extraction_fact": "drainage-system-problems"
       }
     ],
     "gaps": [
@@ -963,9 +1204,9 @@
   "approval": {
     "status": "approved",
     "reviewer": "Piotr Nowakowski",
-    "reviewed_at": "2026-11-19",
+    "reviewed_at": "2026-12-09",
     "source_sha256": "524d1a70bfaaca436e545998f315cb9f20f720b35e6d8abd02f04c217fee6c28",
     "template_sha256": "ff4acfabce5077cdb0bc6f7edf390a90c18a0d1f7fe9b5df73241044313f3d3a",
-    "requirements_sha256": "1df86410af4a1406ef4a7c3ec946a806f47497193d13402db6888b2850ebdeee"
+    "requirements_sha256": "7590f22d063cb60f9721c6a01fe16eb74d4f70ffbebc221dd00aeef273db6a24"
   }
 }

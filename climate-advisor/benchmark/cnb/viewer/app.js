@@ -1521,16 +1521,30 @@
   function reviewSummary() {
     if (!REVIEW) return "";
     const evidence = (id, row) => id ? `<a href="?run=${enc(id)}#/f/${enc(row.fixture_id)}/${enc(row.stage)}">${esc(id)}</a>` : "unavailable";
-    const tone = { improved: "good", unchanged: "", regressed: "bad", mixed: "bad", unavailable: "err" }[REVIEW.outcome] || "";
-    const items = (row, key, title) => row[key]?.length ? `<h4>${title}</h4><ul>${row[key].map((i) => `<li><code>${esc(i.id)}</code> ${esc(i.before)} → ${esc(i.after)}</li>`).join("")}</ul>` : "";
+    const tone = { improved: "ok", unchanged: "", regressed: "bad", mixed: "bad", unconfirmed: "err", unavailable: "err" }[REVIEW.outcome] || "";
+    const meaning = {
+      improved: "More units improved than chance explains.",
+      regressed: "More units regressed than chance explains, or a new integrity failure appeared.",
+      mixed: "A confirmed regression and a confirmed improvement.",
+      unconfirmed: "Items changed, or a flaky item left the baseline runs' range, but one comparison cannot tell this from model variation. Review the items, then rerun or add baseline repeats.",
+      unchanged: "No countable item changed.",
+    }[REVIEW.outcome] || "";
+    const p = (v) => (v == null ? "not tested" : v < 0.001 ? v.toExponential(1) : v.toFixed(3));
+    const test = (label, t) => `<tr><td>${esc(label)}</td><td>${t.regressed}</td><td>${t.improved}</td><td>${p(t.p_value)}</td><td>${p(t.p_adjusted)}</td><td>${t.regressed_items ?? t.regressed} / ${t.improved_items ?? t.improved}</td></tr>`;
+    const signTest = REVIEW.sign_test && REVIEW.outcome !== "unavailable"
+      ? `<table><thead><tr><th>Scope</th><th>Regressed units</th><th>Improved units</th><th>p</th><th>Adjusted p</th><th>Items down / up</th></tr></thead><tbody>${test("All stages", REVIEW.sign_test.overall)}${Object.entries(REVIEW.sign_test.stages || {}).map(([s, t]) => test(STAGES[s]?.label || s, t)).join("")}</tbody></table>
+        <p class="small muted">Exact sign test on changed units (the claim items of one output location, or the numbered alarms of one chapter, count as one unit), Holm-corrected; confirmed when adjusted p &lt; ${REVIEW.sign_test.alpha}. New integrity failures: ${REVIEW.new_hard_failures ?? 0}. Changed items whose output one run did not judge: ${REVIEW.unjudged_items ?? 0}. Metrics are context and do not decide the outcome.</p>`
+      : "";
+    const items = (row, key, title) => row[key]?.length ? `<h4>${title}</h4><ul>${row[key].map((i) => `<li><code>${esc(i.id)}</code> ${esc(i.before)} → ${esc(i.after)}${i.outside_range ? " (outside the baseline runs' range)" : ""}</li>`).join("")}</ul>` : "";
     return `<h2>Baseline review</h2><div class="callout ${tone}"><b>Outcome: ${esc(REVIEW.outcome || "unavailable")}</b> · baseline ${esc(REVIEW.baseline?.status || "unavailable")}: ${esc(REVIEW.baseline?.reason || "")}
-      <p>${REVIEW.noise_measured ? `Noise range from ${REVIEW.baseline_run_ids.length} baseline runs.` : "Noise not measured: one baseline run, so small changes may be model variation."}</p>
+      <p>${esc(meaning)} ${REVIEW.noise_measured ? `Noise measured: items that differ across ${REVIEW.baseline_run_ids.length} baseline runs are flaky and excluded.` : "Noise not measured: one baseline run."}</p>
+      ${signTest}
       <a href="comparison.md">Download review summary</a> · <a href="comparison.json">Comparison data</a></div>
-      ${(REVIEW.rows || []).map((row) => `<details class="card" style="margin-top:12px"><summary>${esc(row.fixture_id)} · ${esc(row.stage)} · ${row.regressed_items?.length || 0} regressed · ${row.improved_items?.length || 0} improved · ${row.flaky_items?.length || 0} flaky${row.evaluation_errors.length ? " · unavailable" : ""}</summary>
+      ${(REVIEW.rows || []).map((row) => `<details class="card" style="margin-top:12px"><summary>${esc(row.fixture_id)} · ${esc(row.stage)} · ${row.regressed_items?.length || 0} regressed · ${row.improved_items?.length || 0} improved · ${row.unjudged_items?.length || 0} not judged · ${row.flaky_items?.length || 0} flaky${row.evaluation_errors.length ? " · unavailable" : ""}</summary>
         <p>Baseline: ${evidence(REVIEW.baseline_run_ids?.[0], row)} · Candidate: ${evidence(REVIEW.candidate_run_id, row)}</p>
-        ${items(row, "regressed_items", "Regressed")}${items(row, "improved_items", "Improved")}${items(row, "flaky_items", "Flaky across baseline runs")}
+        ${items(row, "regressed_items", "Regressed")}${items(row, "improved_items", "Improved")}${items(row, "unjudged_items", "Not comparable: output not judged in one run")}${items(row, "flaky_items", "Flaky across baseline runs")}
         ${row.evaluation_errors.length ? `<h4>Evaluation unavailable</h4><ul>${row.evaluation_errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
-        <table><thead><tr><th>Metric</th><th>Baseline</th><th>Candidate</th><th>Change</th></tr></thead><tbody>${Object.entries(row.metrics || {}).filter(([, m]) => m.delta).map(([key, m]) => `<tr><td>${esc(key)}</td><td>${pct(m.baseline)}</td><td>${pct(m.candidate)}</td><td>${esc(m.status || "context")}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No metric changed.</td></tr>`}</tbody></table>
+        <table><thead><tr><th>Metric</th><th>Baseline</th><th>Candidate</th><th>Change</th></tr></thead><tbody>${Object.entries(row.metrics || {}).filter(([, m]) => m.delta || (m.status === "not_applicable" && m.baseline !== m.candidate)).map(([key, m]) => `<tr><td>${esc(key)}</td><td>${pct(m.baseline)}</td><td>${pct(m.candidate)}</td><td>${esc(m.status || "context")}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No metric changed.</td></tr>`}</tbody></table>
       </details>`).join("")}`;
   }
 
@@ -1576,7 +1590,7 @@
     const reviewed = REVIEW && REVIEW.baseline_run_ids?.[0] === A.run.id && REVIEW.candidate_run_id === B.run.id;
     const noise = reviewed
       ? (REVIEW.noise_measured ? `<p class="sub">Changes inside the spread of ${REVIEW.baseline_run_ids.length} baseline runs show as ≈ (within noise).</p>`
-        : `<p class="sub"><b>Noise not measured:</b> the baseline has one run, so small changes may be model variation. Add baseline repeats to confirm them.</p>`)
+        : `<p class="sub"><b>Noise not measured:</b> the baseline has one run, so small changes may be model variation. Metric changes are context; the review's sign test on items decides the outcome.</p>`)
       : `<p class="sub">These are raw metric differences. Open the review written by compare or evaluate for the baseline verdict and measured noise range.</p>`;
     return `<h2>Stage results, A → B</h2>${reasons.length ? "" : noise}
       ${reasons.length ? `<div class="callout bad" style="margin-bottom:14px"><b>Not comparable: ${esc(reasons.join("; "))}.</b>
@@ -1590,7 +1604,8 @@
             const va = a?.report?.metrics?.[key], vb = b?.report?.metrics?.[key];
             if (va == null && vb == null) return "";
             const status = reviewMetric(A, B, fid, s, key)?.status;
-            const change = reasons.length ? "" : status === "within_noise" ? `<span class="muted">≈ within noise</span>` : delta(key, va, vb);
+            const change = reasons.length ? "" : status === "within_noise" ? `<span class="muted">≈ within noise</span>`
+              : status === "not_applicable" ? `<span class="muted">n/a: no items</span>` : delta(key, va, vb);
             return `<div class="cellnote">${esc(name)}: ${pct(va)} → ${pct(vb)} ${change}</div>`;
           }).join("");
           return `<td>${badge(sa)} → ${badge(sb)}${metrics}</td>`;

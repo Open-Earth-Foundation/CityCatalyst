@@ -14,9 +14,9 @@ Rules:
   long enough to carry the fact with its subject, unit, and qualifier (for
   example the year, location, or "estimated")
 - keep quantitative statements whole: a total together with its subsets (for
-  example "X areas were evaluated, Y of them within the city"), every named site
-  or project in a list, and method qualifiers such as the design-storm return
-  period, duration, scenario, or what a model does not cover
+  example "X buildings were surveyed, Y of them already connected"), every named
+  site or project in a list, and method qualifiers such as the return period,
+  duration, scenario, or what a model does not cover
 - keep the subject of table values: when a table row or list item states a
   value, include its caption, column headers, or row label in the same excerpt
   when they are contiguous; otherwise also retain the caption or label line
@@ -29,7 +29,7 @@ Rules:
   excerpt may serve several chapters
 - before returning, check each retained excerpt against every chapter's
   requirements, not only the first one that fits: methods, model scope, data
-  sources, and counts of areas or projects often serve background, analysis,
+  sources, and counts of sites or assets often serve background, analysis,
   and project-description chapters at the same time
 - retain only substantive evidence: never a document title, cover-page line,
   table-of-contents entry, page header or footer, a heading that names no
@@ -65,5 +65,5 @@ excerpt by its text.
 </output>
 
 <example_output>
-{"sections":[{"excerpts":[{"text":"The total programme cost is USD 26.5 million, of which the city contributes USD 7.9 million.","chapter_refs":["financing","project_summary"]},{"text":"Flood depths were modelled for the 100-year, 24-hour storm; riverine flooding was not modelled.","chapter_refs":["background","risk_analysis"]}]},{"excerpts":[{"text":"Table 4. Estimated cost, Northside culvert upgrade","chapter_refs":["financing"]},{"text":"Construction** | USD 1,540,000","chapter_refs":["financing"]},{"text":"** Includes a 20% contingency.","chapter_refs":["financing"]}]},{"excerpts":[]}]}
+{"sections":[{"excerpts":[{"text":"The depot conversion is estimated at EUR 4.2 million, of which the transit authority funds EUR 1.3 million.","chapter_refs":["costs_and_funding","overview"]},{"text":"Emission savings were calculated for weekday timetables only; night services were not included.","chapter_refs":["baseline_emissions","technical_scope"]}]},{"excerpts":[{"text":"Table 2. Charging equipment, Kelmarsh bus depot","chapter_refs":["costs_and_funding"]},{"text":"Chargers** | EUR 860,000","chapter_refs":["costs_and_funding"]},{"text":"** Excludes grid connection fees.","chapter_refs":["costs_and_funding"]}]},{"excerpts":[]}]}
 </example_output>

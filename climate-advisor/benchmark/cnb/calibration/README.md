@@ -6,6 +6,9 @@ examples. Every missing candidate contains text, including a true fact routed to
 another chapter. The seventh family tests a source discrepancy in Richfield
 Table 5-7, including a silently recomputed upper bound. Two further candidates swap concept costs or turn a plan estimate into a grant request.
 Piotr Nowakowski reviewed the labels on 2026-11-19 against the revised fixtures.
+The 20 Kraków and Richfield cases were approved again on 2026-12-09, when new
+facts changed those fixtures' requirements fingerprint. Their candidates and
+labels did not change.
 A development family can be added separately, but all variants of a source fact
 must remain in one split.
 

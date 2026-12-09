@@ -43,11 +43,13 @@ resolved failures, and missing usage is not proof of zero spend.
 
 Exit codes answer "did my change make things worse than the baseline?":
 
-- `0`: nothing regressed (outcome `improved` or `unchanged`).
-- `1`: something regressed (outcome `regressed` or `mixed`).
+- `0`: outcome `improved` or `unchanged`.
+- `1`: a confirmed regression (outcome `regressed` or `mixed`).
 - `2`: the run ID already exists.
-- `3`: the evaluation, ground-truth approval, baseline comparison or publication
-  is unavailable.
+- `3`: outcome `unconfirmed` (items changed, but one comparison cannot tell the
+  change from model variation: rerun, or add baseline repeats), or the
+  evaluation, ground-truth approval, baseline comparison or publication is
+  unavailable. `unconfirmed` is not a failure; read the listed items.
 
 The absolute gates (thresholds, single failures) are still reported per stage,
 but they are not the exit code: the approved baseline itself fails some of them.
@@ -62,7 +64,7 @@ uv run python -m benchmark.cnb.scripts.compare --baseline-run benchmark/cnb/resu
 
 Any two run folders work, including one restored from MLflow. Add
 `--baseline-repeat <run>` (repeatable) for other runs of run A's configuration;
-they set the noise range. The command writes
+items whose verdicts differ between them are flaky and do not count. The command writes
 `output/cnb_compare/<run-a>__<run-b>/` with `comparison.md`, `comparison.json`
 and `index.html`, which opens on the A → B comparison. It uses the same exit codes
 as `evaluate`. Changes appear only when both runs used the same fixtures, golden
@@ -73,24 +75,105 @@ the reason, and the command exits `3`.
 
 The first line of `comparison.md`, the viewer's **Baseline review**, and the
 MLflow tag `comparison_outcome` give one outcome: `improved`, `regressed`,
-`mixed` (some of each), `unchanged` or `unavailable`. It is built from two kinds
-of evidence:
+`mixed`, `unconfirmed`, `unchanged` or `unavailable`.
 
-- **Items**: every expected fact, topic, gap, chapter, seeded defect, edit case
-  and extraction evidence row has a stable golden ID. An item **regressed** when
-  its verdict got worse (for example `covered` → `missing`), and **improved**
-  when it got better. The judge's wording never counts as a change.
-- **Metrics**: each rate knows its direction (for example, a lower false-alarm
-  rate is better). Pure counts are shown as context only.
+**Items decide; metrics are context.** Every expected fact, topic, gap,
+chapter, seeded defect, edit case and extraction evidence row has a stable
+golden ID. Failures the judge or the integrity checks observed are items too:
+claim-support and self-containment failures (grouped by source location and
+receiving chapter), cited contradictions (by their output locations), raised
+gaps the judge did not accept, verification false alarms (counted per chapter),
+clean-draft false alarms and integrity failures. An item **regressed** when its
+verdict got worse (for example `covered` → `missing`) and **improved** when it
+got better. The judge's wording never counts as a change. The rates are
+computed from the same verdicts, so letting them vote would count each change
+twice: metric deltas are shown with `better`, `worse`, `within_noise` or
+`same`, but they do not vote. Pure counts (`false_alarms`, `duplicate_findings`,
+`unsupported_changes`, `collateral_edits` and the like) have no direction at
+all. A rate whose denominator is zero in some run, or that exists in only one
+run, is `not_applicable`; for example `clean_false_alarm_rate` is 0.00 when
+the validator raised nothing on the clean draft.
 
-One run of each configuration cannot tell a change from model variation: two
-runs of the same code on 2026-11-09 and 2026-11-10 differed by 10–17 points on
-several metrics. The approved baseline therefore lists **repeats**, which are
-independent runs with the same producer revision, model and prompt settings, dependency lock, fixtures and stages. A candidate requesting a stage absent from the baseline gets an unavailable comparison. A metric inside the spread of the
-baseline runs is `within_noise`, and an item inside a varying baseline verdict range
-is `flaky`. Changes beyond every observed rank still count. Added or resolved integrity failures, cited contradictions and claim-support failures also affect the outcome. Claims are grouped by source location and receiving chapter. Contradictions use their cited output locations. Interrupted or incomplete reference runs make the comparison unavailable, including for standalone comparisons of unapproved runs. Neither counts as better or worse. Without repeats the report says
-"noise not measured", and every change counts. Treat a small change as
-unconfirmed until it holds in a second run.
+**The rule.** Count R regressed and I improved units over the whole scope, and
+again per stage. A unit is one item, except where one judgment or check yields
+several items that move together: the claim items of one output location
+(context, verdict, supplied verdict), the numbered false alarms of one chapter,
+the clean-draft false alarms, the contradictions citing one set of locations,
+and repeats of one integrity failure each form one unit, scored by the net
+direction of its items. Under "same quality" a changed unit is as likely to
+move down as up, so an exact two-sided sign test (binomial, p = 0.5) gives a
+p-value for each count. The pooled test and each stage with changes form one family,
+corrected with Holm at alpha = 0.05 (`ALPHA` in `golden_set/baseline.py`); a
+stage that holds every change repeats the pooled test and is not counted twice.
+
+- `regressed`: R > I with adjusted p < 0.05 overall or in some stage, or a new
+  integrity failure (a deterministic check such as a non-verbatim quote, an empty
+  chapter or an edit outside the request) that the baseline and every repeat
+  lacked, in a stage whose number of integrity failures rose above every
+  baseline run. The checks are deterministic, but what they check is model
+  output, so a rerun can produce one; they are rare (none in the 2026-10-14,
+  2026-11-10 and 2026-11-17 baselines) and are treated as decisive by policy. A
+  failure that only moved (for example the same invalid locator on another page)
+  does not raise the count and goes through the sign test like any other item.
+- `improved`: I > R with adjusted p < 0.05, and nothing regressed.
+- `mixed`: both confirmed, for example in different stages.
+- `unconfirmed`: items changed, but nothing is confirmed. It means "one run
+  cannot tell this from model variation", not "nothing changed". The items are
+  listed; rerun, or add baseline repeats, before drawing a conclusion.
+- `unchanged`: no countable item changed.
+- `unavailable`: no valid comparison (incompatible runs, a missing judgment,
+  an incomplete run, a stage absent from the baseline).
+
+`comparison.md` and `comparison.json` (`sign_test`) record R, I, the p-value and
+the adjusted p-value overall and per stage.
+
+**What is excluded.** With baseline repeats (independent runs with the same
+producer revision, model and prompt settings, dependency lock, fixtures and
+stages), an item whose verdict differs between the baseline runs is `flaky` and
+does not count, whatever the candidate did. If the candidate's verdict lies
+outside every baseline run's verdict, the item is listed as "outside the
+baseline runs' range" and makes the outcome at least `unconfirmed`. A baseline
+without repeats (`"repeats": []`) reports "noise not measured". The baseline in
+`baseline.json` (2026-11-17) has none, and it predates the current fixtures, so
+a comparison against it is `unavailable` until a new baseline is approved. A
+judge-reported failure counts only
+where both runs' judges looked: if one run's judgment has no claim for that
+output location (or no judgment for that edit case), the change is listed as
+not judged and does not count. Otherwise a judge that skipped a unit would turn
+the missing failure into an improvement. Because `report.json` does not list the
+units a producer emitted, a failure at an output location the other run never
+produced is also listed as not judged. Not-judged changes make the outcome at
+least `unconfirmed`. Clean-draft false alarms count only when every compared
+run measured the clean draft; otherwise they are listed as not judged. The
+comparison takes one candidate run; several candidate
+runs are not supported yet.
+
+**Limits.** The test needs several units moving the same way. Minimum net change
+(R − I) for a confirmed result, by number of changed units n, with one test,
+three tests and five tests in the family:
+
+| Changed units n | 1 test | 3 tests | 5 tests |
+| ---: | ---: | ---: | ---: |
+| 5 or fewer | never | never | never |
+| 6 | 6 | never | never |
+| 8 | 8 | 8 | 8 |
+| 10 | 8 | 10 | 10 |
+| 20 | 10 | 12 | 14 |
+| 40 | 14 | 16 | 18 |
+| 76 | 20 | 22 | 24 |
+
+So a real regression of one or two items (one fact is about 9–10 points of a
+fixture's `fact_evidence_retained`) cannot be confirmed from a single pair of
+runs. It shows as `unconfirmed` with the items listed, and a reviewer decides
+whether to look closer or rerun. The sign test assumes units are independent.
+Grouping the items one judgment yields removes the known couplings, but other
+correlation (for example one producer change shifting several facts in the
+same chapter) still makes p-values somewhat too small, so a borderline
+confirmation deserves a look at the items. Repeats do not make a small change
+confirmable; they remove items known to flip, so the remaining changes are more
+trustworthy. For scale: three runs of the same code (revision 052553950, PR
+#3430) retained Kraków facts 9, 10 and 9 of 10 and Richfield 11, 9 and 9 of 11,
+and all three pairwise comparisons were `mixed` under the old any-change rule.
 
 ### Reading extraction scores
 
@@ -161,7 +244,9 @@ To compare runs, select two parent runs in the experiment and click **Compare**:
   `<fixture>.<stage>.<metric>` is each fixture's score, next to the provenance
   params, cost and time.
 - The tags `baseline_run_id`, `comparison_outcome` and `quality_regression`
-  record the comparison against the approved baseline.
+  record the comparison against the approved baseline. `quality_regression` is
+  `true` only for a confirmed `regressed` or `mixed`; `unconfirmed` records
+  `false`.
 - Check that the `corpus_fingerprint` and `evaluator_fingerprint` params match
   before reading a difference.
 
@@ -213,7 +298,9 @@ It copies the run's durable files (report, outputs, `llm_config.json`,
 writes `baseline.json` with the report and artifact hashes, the fingerprints and
 the reviewer, and checks them with the evaluator's own baseline loader before
 writing anything. Add `--repeat <run>` for each extra run of the same commit,
-run with `evaluate --label baseline-repeat`. One independent repeat establishes an observed range across two runs. Commit each repeat beside the baseline. Commit everything in a
+run with `evaluate --label baseline-repeat`. Items that flip between the baseline
+and its repeats are then excluded from the decision, and metric changes inside
+the runs' spread show as `within_noise`. Commit each repeat beside the baseline. Commit everything in a
 PR; that review is the approval. A JSON field does not prove a review happened.
 
 The loader accepts a baseline only when the saved run matches its report and

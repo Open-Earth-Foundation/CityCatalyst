@@ -52,6 +52,8 @@ spec:
               value: "https://openclimate.openearth.dev"
             - name: CA_BASE_URL
               value: "http://climate-advisor-service-dev"
+            - name: CRVA_API_URL
+              value: "http://crva-mock-service-dev"
             - name: CDP_MODE
               value: test
             - name: CHAT_PROVIDER

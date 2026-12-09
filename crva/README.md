@@ -2,7 +2,7 @@
 
 A FastAPI mock of the CRVA (climate risk and vulnerability assessment) service contract. The front end for "Work with Clima" (Plan > Risk Assessment) codes against it today. The real service replaces it later, with no front-end change.
 
-It serves fixtures from memory. There is no database, no real extraction and no real auth. It runs locally only: no Docker image, manifests or CI.
+It serves fixtures from memory. There is no database, no real extraction and no real auth. It runs locally and on the dev cluster (see Deploy).
 
 The full contract (endpoints, ownership, shapes, open questions) is in [`docs/CrvaServiceContract.md`](../docs/CrvaServiceContract.md). The machine-readable form is [`openapi.json`](./openapi.json).
 
@@ -89,3 +89,9 @@ CRVA_CONTRACT_BASE_URL=http://127.0.0.1:8082 uv run pytest -m contract
 ```
 
 Point `CRVA_CONTRACT_BASE_URL` at the real service later to check it against the same contract. The app's proxy tests are `app/tests/api/crva-proxy.jest.ts` and `app/tests/crva-contract-types.jest.ts`.
+
+## Deploy
+
+`.github/workflows/crva-develop.yml` runs Black and the tests on every PR that touches `crva/`. A push to `develop` also builds `crva/Dockerfile`, pushes `ghcr.io/open-earth-foundation/citycatalyst-crva-mock:dev` and applies `crva/k8s/` to the dev cluster. The service is `crva-mock-service-dev` (port 80), with one replica, since state lives in process memory. A restart clears it.
+
+The dev web app reaches it through `CRVA_API_URL=http://crva-mock-service-dev` in `k8s/cc-web-deploy.yml`, and `CRVA_SERVICE` is in its feature flags in `.github/workflows/web-develop.yml`. There is no test or production deploy.

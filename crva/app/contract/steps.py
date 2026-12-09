@@ -91,7 +91,10 @@ class LevelSet(ApiModel):
 
 
 class KeyRisk(ApiModel):
-    """One or more hazards met with the sectors and groups they affect (E1).
+    """One hazard met with the sectors and groups it affects (E1).
+
+    A risk has exactly one hazard: two hazards on the same sector or group are
+    two key risks.
 
     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
@@ -101,7 +104,7 @@ class KeyRisk(ApiModel):
 
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
-    hazard_ids: list[str] = Field(min_length=1)
+    hazard_id: str = Field(min_length=1, description="Taxonomy hazard id.")
     sector_ids: list[str] = Field(
         default=[], description="Taxonomy sub-sector ids (A2.4)."
     )

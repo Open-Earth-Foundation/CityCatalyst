@@ -1100,7 +1100,10 @@ export interface components {
         };
         /**
          * KeyRisk
-         * @description One or more hazards met with the sectors and groups they affect (E1).
+         * @description One hazard met with the sectors and groups it affects (E1).
+         *
+         *     A risk has exactly one hazard: two hazards on the same sector or group are
+         *     two key risks.
          *
          *     The client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes
          *     comes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.
@@ -1113,13 +1116,10 @@ export interface components {
          *       "groupIds": [
          *         "people_in_poverty"
          *       ],
-         *       "hazardIds": [
-         *         "river_flood",
-         *         "pluvial_flood"
-         *       ],
+         *       "hazardId": "river_flood",
          *       "id": "flooding_informal_settlements",
          *       "linkedRiskIds": [],
-         *       "name": "Flooding of homes in informal settlements",
+         *       "name": "River flooding of homes in informal settlements",
          *       "sectorIds": []
          *     }
          */
@@ -1146,8 +1146,11 @@ export interface components {
              * @default []
              */
             groupIds: string[];
-            /** Hazardids */
-            hazardIds: string[];
+            /**
+             * Hazardid
+             * @description Taxonomy hazard id.
+             */
+            hazardId: string;
             /** Id */
             id: string;
             /**

@@ -1399,7 +1399,7 @@
         "type": "object"
       },
       "KeyRisk": {
-        "description": "One or more hazards met with the sectors and groups they affect (E1).\n\nThe client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes\ncomes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.",
+        "description": "One hazard met with the sectors and groups it affects (E1).\n\nA risk has exactly one hazard: two hazards on the same sector or group are\ntwo key risks.\n\nThe client chooses `id` (a slug unique in the CRVA; a key risk Clima proposes\ncomes with one). E1 and E2 answer and level keys use it: `e1.{id}.today`.",
         "examples": [
           {
             "basisCells": [
@@ -1410,13 +1410,10 @@
             "groupIds": [
               "people_in_poverty"
             ],
-            "hazardIds": [
-              "river_flood",
-              "pluvial_flood"
-            ],
+            "hazardId": "river_flood",
             "id": "flooding_informal_settlements",
             "linkedRiskIds": [],
-            "name": "Flooding of homes in informal settlements",
+            "name": "River flooding of homes in informal settlements",
             "sectorIds": []
           }
         ],
@@ -1456,13 +1453,11 @@
             "title": "Groupids",
             "type": "array"
           },
-          "hazardIds": {
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1,
-            "title": "Hazardids",
-            "type": "array"
+          "hazardId": {
+            "description": "Taxonomy hazard id.",
+            "minLength": 1,
+            "title": "Hazardid",
+            "type": "string"
           },
           "id": {
             "minLength": 1,
@@ -1496,7 +1491,7 @@
         "required": [
           "id",
           "name",
-          "hazardIds"
+          "hazardId"
         ],
         "title": "KeyRisk",
         "type": "object"

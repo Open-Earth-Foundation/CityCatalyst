@@ -212,8 +212,8 @@ ANSWER = {
 
 KEY_RISK = {
     "id": "flooding_informal_settlements",
-    "name": "Flooding of homes in informal settlements",
-    "hazardIds": ["river_flood", "pluvial_flood"],
+    "name": "River flooding of homes in informal settlements",
+    "hazardId": "river_flood",
     "sectorIds": [],
     "groupIds": ["people_in_poverty"],
     "basisCells": [

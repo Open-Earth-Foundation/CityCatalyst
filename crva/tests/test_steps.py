@@ -144,7 +144,7 @@ def risk(i):
     return {
         "id": f"r{i}",
         "name": f"Risk {i}",
-        "hazardIds": ["extreme_heat"],
+        "hazardId": "extreme_heat",
         "sectorIds": [],
         "groupIds": ["older_people"],
         "basisCells": [],
@@ -259,20 +259,23 @@ def test_ownership_auth_and_cascade(client, raw_client, crva_id):
         assert not any(crva_id in str(k) for k in getattr(store, name))
 
 
-def test_a_key_risk_can_have_several_hazards(client, crva_id):
+def test_two_hazards_on_one_group_are_two_key_risks(client, crva_id):
     url = f"/crva/{crva_id}/key-risks"
-    flood = {**risk(1), "hazardIds": ["river_flood", "pluvial_flood"]}
-    assert client.put(url, json=[flood]).json() == [flood]
+    river = {**risk(1), "hazardId": "river_flood"}
+    pluvial = {**risk(2), "hazardId": "pluvial_flood"}
+    assert client.put(url, json=[river, pluvial]).json() == [river, pluvial]
 
 
 @pytest.mark.parametrize(
     "risks",
     [
-        [{**risk(1), "hazardIds": []}],
-        [{**risk(1), "hazardIds": ["meteor"]}],
+        [{**risk(1), "hazardId": ""}],
+        [{k: v for k, v in risk(1).items() if k != "hazardId"}],
+        [{**risk(1), "hazardId": ["river_flood", "pluvial_flood"]}],
+        [{**risk(1), "hazardId": "meteor"}],
         [risk(1), risk(1)],
     ],
-    ids=["no-hazard", "unknown-hazard", "duplicate-id"],
+    ids=["empty-hazard", "no-hazard", "hazard-list", "unknown-hazard", "duplicate-id"],
 )
 def test_bad_key_risks_are_422(client, crva_id, risks):
     assert client.put(f"/crva/{crva_id}/key-risks", json=risks).status_code == 422

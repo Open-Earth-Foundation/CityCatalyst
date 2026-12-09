@@ -156,7 +156,7 @@ async def put_key_risks(
     await simulate_latency(sc)
     get_owned_crva(crva_id, city)
     check_unique_ids(body)
-    check_hazards(h for r in body for h in r.hazard_ids)
+    check_hazards(r.hazard_id for r in body)
     taxonomy = load_fixture("taxonomy")
     check_known(
         "sector",

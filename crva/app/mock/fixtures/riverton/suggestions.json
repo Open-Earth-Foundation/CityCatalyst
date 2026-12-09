@@ -3604,9 +3604,7 @@
       "value": {
         "id": "heat_illness_older_people",
         "name": "Heat illness among older people",
-        "hazardIds": [
-          "extreme_heat"
-        ],
+        "hazardId": "extreme_heat",
         "sectorIds": [],
         "groupIds": [
           "older_people"
@@ -3635,20 +3633,15 @@
       "kind": "listItem",
       "value": {
         "id": "flooding_informal_settlements",
-        "name": "Flooding of homes in informal settlements",
-        "hazardIds": [
-          "river_flood",
-          "pluvial_flood"
-        ],
+        "name": "River flooding of homes in informal settlements",
+        "hazardId": "river_flood",
         "sectorIds": [],
         "groupIds": [
           "people_in_poverty"
         ],
         "basisCells": [
           "c11.river_flood.people_in_poverty.impact",
-          "c11.pluvial_flood.people_in_poverty.impact",
-          "c21.medium.river_flood.people_in_poverty.impact",
-          "c21.medium.pluvial_flood.people_in_poverty.impact"
+          "c21.medium.river_flood.people_in_poverty.impact"
         ],
         "cascading": true,
         "linkedRiskIds": []
@@ -3671,9 +3664,7 @@
       "value": {
         "id": "power_cuts_heatwaves",
         "name": "Power cuts during heatwaves",
-        "hazardIds": [
-          "extreme_heat"
-        ],
+        "hazardId": "extreme_heat",
         "sectorIds": [
           "energy"
         ],
@@ -3703,9 +3694,7 @@
       "value": {
         "id": "lost_income_informal_workers",
         "name": "Lost income for informal workers in heatwaves",
-        "hazardIds": [
-          "extreme_heat"
-        ],
+        "hazardId": "extreme_heat",
         "sectorIds": [],
         "groupIds": [
           "informal_workers"
@@ -3735,9 +3724,7 @@
       "value": {
         "id": "heat_informal_settlements",
         "name": "Heat in informal settlements",
-        "hazardIds": [
-          "extreme_heat"
-        ],
+        "hazardId": "extreme_heat",
         "sectorIds": [],
         "groupIds": [
           "people_in_poverty"

@@ -488,29 +488,31 @@ export function ConceptNoteChatPanel({
             {t("concept-note-copilot")}
           </Text>
         </Box>
-        {threadId && <HStack
-          gap={1.5}
-          flexShrink={0}
-          whiteSpace="nowrap"
-          color={CONNECTION_BADGE[connection].color}
-          role="status"
-          aria-live="polite"
-          data-testid="concept-note-connection-status"
-          data-state={connection}
-        >
-          {connection === "connecting" || connection === "retrying" ? (
-            <Spinner size="xs" boxSize="9px" borderWidth="1.5px" />
-          ) : (
-            <Box
-              boxSize="7px"
-              borderRadius="full"
-              bg={CONNECTION_BADGE[connection].color}
-            />
-          )}
-          <Text fontSize="label.sm">
-            {t(CONNECTION_BADGE[connection].label)}
-          </Text>
-        </HStack>}
+        {threadId && (
+          <HStack
+            gap={1.5}
+            flexShrink={0}
+            whiteSpace="nowrap"
+            color={CONNECTION_BADGE[connection].color}
+            role="status"
+            aria-live="polite"
+            data-testid="concept-note-connection-status"
+            data-state={connection}
+          >
+            {connection === "connecting" || connection === "retrying" ? (
+              <Spinner size="xs" boxSize="9px" borderWidth="1.5px" />
+            ) : (
+              <Box
+                boxSize="7px"
+                borderRadius="full"
+                bg={CONNECTION_BADGE[connection].color}
+              />
+            )}
+            <Text fontSize="label.sm">
+              {t(CONNECTION_BADGE[connection].label)}
+            </Text>
+          </HStack>
+        )}
         <ChatThreadSwitcher
           controller={chatThreads}
           disabled={threadSwitchDisabled}
@@ -652,6 +654,11 @@ export function ConceptNoteChatPanel({
                         lng={lng}
                         disabled={chatDisabled}
                         answered={messageIndex < messages.length - 1}
+                        answer={
+                          messages[messageIndex + 1]?.role === "user"
+                            ? messages[messageIndex + 1].text
+                            : undefined
+                        }
                         onReply={async (answer) => {
                           if (chatDisabled) return;
                           followLatestRef.current = true;
@@ -825,8 +832,18 @@ export function ConceptNoteChatPanel({
           )}
           {!threadId && (
             <HStack mt={2} gap={2} flexWrap="wrap">
-              <Text fontSize="body.sm" color="content.secondary">{t("workspace-no-chat-yet")}</Text>
-              <Button type="button" size="sm" variant="outline" loading={chatThreads.busy} onClick={() => void chatThreads.startChat()}>{t("workspace-start-chat")}</Button>
+              <Text fontSize="body.sm" color="content.secondary">
+                {t("workspace-no-chat-yet")}
+              </Text>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                loading={chatThreads.busy}
+                onClick={() => void chatThreads.startChat()}
+              >
+                {t("workspace-start-chat")}
+              </Button>
             </HStack>
           )}
         </chakra.form>

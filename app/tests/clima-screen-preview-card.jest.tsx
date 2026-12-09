@@ -110,13 +110,17 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render(preview: ScreenPreview, onNavigate = jest.fn()) {
+async function render(
+  preview: ScreenPreview,
+  onNavigate = jest.fn(),
+  links: { id?: string; scope?: string; label: string; href: string }[] = [],
+) {
   await act(async () => {
     root.render(
       <ChakraProvider value={defaultSystem}>
         <ScreenPreviewCard
           preview={preview}
-          links={[]}
+          links={links}
           lng="en"
           t={t}
           onNavigate={onNavigate}
@@ -208,4 +212,23 @@ it("navigates directly to the real reports tab with a canonical destination titl
   expect(container.textContent).toContain("screen-inventory_results");
   await act(async () => button().click());
   expect(push).toHaveBeenCalledWith("/en/cities/la/GHGI/la-2023?tab=results");
+});
+
+it("names a visible link once and opens it from the whole row", async () => {
+  await render(
+    { screen: "visible_link", title: "Concept Note Builder", linkId: "l1" },
+    jest.fn(),
+    [
+      {
+        id: "l1",
+        scope: "Concept Note Builder",
+        label: "Launch",
+        href: "/en/cities/la/concept-notes",
+      },
+    ],
+  );
+  expect(container.textContent?.split("Concept Note Builder")).toHaveLength(2);
+  expect(container.textContent).toContain("screen-visible_link");
+  await act(async () => button().click());
+  expect(push).toHaveBeenCalledWith("/en/cities/la/concept-notes");
 });

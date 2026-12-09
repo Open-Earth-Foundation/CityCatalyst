@@ -186,6 +186,11 @@ export function ChatMessageList({
                         allowMultiple={m.allowMultiple}
                         disabled={Boolean(isGenerating)}
                         answered={!isLast}
+                        answer={
+                          messages[i + 1]?.role === "user"
+                            ? messages[i + 1].text
+                            : undefined
+                        }
                         lng={lng}
                         onReply={onReply}
                       />

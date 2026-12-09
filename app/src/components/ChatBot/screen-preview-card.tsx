@@ -1,21 +1,30 @@
 "use client";
 
-import { Box, HStack, Icon, Skeleton, Text, VStack } from "@chakra-ui/react";
+import {
+  Box,
+  chakra,
+  HStack,
+  Icon,
+  Skeleton,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
+import { useId, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { TFunction } from "i18next";
 import type { IconType } from "react-icons";
 import {
-  LuArrowUpRight,
+  LuArrowRight,
   LuBuilding2,
   LuChartColumn,
   LuFilePlus2,
   LuFileText,
   LuLayoutDashboard,
   LuLink,
+  LuLock,
   LuSettings,
 } from "react-icons/lu";
 
-import { ReviewButton as Button } from "@/components/ConceptNoteWorkspace/review-button";
 import { api } from "@/services/api";
 import {
   INVENTORY_NUMBER_SCREENS,
@@ -56,19 +65,20 @@ function InventoryNumbers({
   t: TFunction;
 }) {
   const { data, isLoading, isError } = api.useGetResultsQuery(inventoryId);
+  const sectorsId = useId();
 
   if (isLoading) {
     return (
       <VStack align="stretch" gap={2} data-testid="screen-preview-loading">
-        <Skeleton h="28px" w="40%" />
+        <Skeleton h="44px" borderRadius="8px" />
         <Skeleton h="12px" />
-        <Skeleton h="12px" />
+        <Skeleton h="12px" w="70%" />
       </VStack>
     );
   }
   if (isError || !data) {
     return (
-      <Text fontSize="body.sm" color="content.tertiary">
+      <Text fontSize="13px" lineHeight="20px" color="content.tertiary">
         {t("screen-preview-numbers-unavailable")}
       </Text>
     );
@@ -82,7 +92,7 @@ function InventoryNumbers({
 
   if (!total || total.isZero()) {
     return (
-      <Text fontSize="body.sm" color="content.tertiary">
+      <Text fontSize="13px" lineHeight="20px" color="content.tertiary">
         {t("screen-preview-no-emissions")}
       </Text>
     );
@@ -90,56 +100,93 @@ function InventoryNumbers({
 
   return (
     <VStack align="stretch" gap={3} data-testid="screen-preview-numbers">
-      <Box>
-        <Text fontSize="label.sm" color="content.tertiary">
+      <HStack
+        justify="space-between"
+        align="baseline"
+        gap={3}
+        px={3}
+        py={2}
+        borderRadius="8px"
+        bg="background.backgroundLight"
+      >
+        <Text fontSize="12px" lineHeight="16px" color="content.tertiary">
           {t("screen-preview-total")}
         </Text>
         <Text
           fontFamily="heading"
-          fontSize="headline.sm"
+          fontSize="20px"
+          lineHeight="28px"
           fontWeight="semibold"
           color="content.primary"
+          css={{ fontVariantNumeric: "tabular-nums" }}
         >
           {convertKgToTonnes(total, numberFormat)}
         </Text>
-      </Box>
+      </HStack>
       {sectors.length > 0 && (
-        <VStack
-          as="ul"
-          align="stretch"
-          gap={2}
-          listStyleType="none"
-          aria-label={t("screen-preview-sectors")}
-        >
-          {sectors.map((sector) => (
-            <Box as="li" key={sector.sectorName}>
-              <HStack justify="space-between" fontSize="body.sm" gap={3}>
-                <Text color="content.secondary" truncate>
-                  {sector.sectorName}
-                </Text>
-                <Text color="content.primary" flexShrink={0}>
-                  {convertKgToTonnes(sector.co2eq, numberFormat)}
-                  {" · "}
-                  {sector.percentage}%
-                </Text>
-              </HStack>
-              <Box
-                mt={1}
-                h="6px"
-                borderRadius="full"
-                bg="background.neutral"
-                overflow="hidden"
-              >
+        <Box>
+          <Text
+            id={sectorsId}
+            fontSize="12px"
+            lineHeight="16px"
+            fontWeight="semibold"
+            color="content.tertiary"
+            mb={2}
+          >
+            {t("screen-preview-sectors")}
+          </Text>
+          <VStack
+            as="ul"
+            align="stretch"
+            gap={2}
+            listStyleType="none"
+            m={0}
+            p={0}
+            aria-labelledby={sectorsId}
+          >
+            {sectors.map((sector) => (
+              <Box as="li" key={sector.sectorName}>
+                <HStack fontSize="13px" lineHeight="20px" gap={2}>
+                  <Text color="content.secondary" flex={1} minW={0} truncate>
+                    {sector.sectorName}
+                  </Text>
+                  <Text
+                    color="content.primary"
+                    fontWeight="semibold"
+                    flexShrink={0}
+                    css={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {convertKgToTonnes(sector.co2eq, numberFormat)}
+                  </Text>
+                  <Text
+                    color="content.tertiary"
+                    w="36px"
+                    textAlign="right"
+                    flexShrink={0}
+                    css={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {sector.percentage}%
+                  </Text>
+                </HStack>
                 <Box
-                  h="full"
-                  w={`${Math.min(100, Math.max(2, sector.percentage ?? 0))}%`}
-                  bg="interactive.secondary"
+                  mt={1}
+                  h="4px"
                   borderRadius="full"
-                />
+                  bg="background.neutral"
+                  overflow="hidden"
+                  aria-hidden
+                >
+                  <Box
+                    h="full"
+                    w={`${Math.min(100, Math.max(2, sector.percentage ?? 0))}%`}
+                    bg="interactive.secondary"
+                    borderRadius="full"
+                  />
+                </Box>
               </Box>
-            </Box>
-          ))}
-        </VStack>
+            ))}
+          </VStack>
+        </Box>
       )}
     </VStack>
   );
@@ -198,11 +245,14 @@ export function useScreenTarget(
     cities: allCities,
     links,
   });
-  const module = screenModule(preview.screen);
+  const screenModuleName = screenModule(preview.screen);
   const cityId = target.ok ? target.city?.cityId : undefined;
-  const needsAccess = !!module && !!cityId;
+  const needsAccess = !!screenModuleName && !!cityId;
   const access = api.useGetCityModuleAccessQuery(
-    { cityId: cityId ?? "", moduleId: module ? Modules[module].id : "" },
+    {
+      cityId: cityId ?? "",
+      moduleId: screenModuleName ? Modules[screenModuleName].id : "",
+    },
     { skip: !needsAccess, refetchOnMountOrArgChange: true },
   );
   if (isLoading || (needsAccess && access.isFetching)) {
@@ -228,6 +278,143 @@ interface ScreenPreviewCardProps {
   onNavigate?: () => void;
 }
 
+type RowVariant = "default" | "primary" | "disabled";
+
+const ROW_TILE: Record<RowVariant, { bg: string; color: string }> = {
+  default: { bg: "content.link/8", color: "content.link" },
+  primary: { bg: "base.light/16", color: "base.light" },
+  disabled: { bg: "background.neutral", color: "content.tertiary" },
+};
+
+/** Icon tile, one-line title, context line and trailing arrow; the whole row opens the screen. */
+function PreviewRow({
+  icon,
+  title,
+  context,
+  variant = "default",
+  label,
+  onOpen,
+}: {
+  icon: IconType;
+  title: string;
+  context?: ReactNode;
+  variant?: RowVariant;
+  label?: string;
+  onOpen?: () => void;
+}) {
+  const interactive = variant !== "disabled" && Boolean(onOpen);
+  const primary = variant === "primary";
+  const tile = ROW_TILE[variant];
+  const content = (
+    <>
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        boxSize="36px"
+        borderRadius="8px"
+        bg={tile.bg}
+        color={tile.color}
+        flexShrink={0}
+        aria-hidden
+      >
+        <Icon as={icon} boxSize="18px" />
+      </Box>
+      <Box flex={1} minW={0} textAlign="left">
+        <Text
+          fontFamily="heading"
+          fontSize="14px"
+          lineHeight="20px"
+          fontWeight="semibold"
+          color={primary ? "base.light" : "content.primary"}
+          truncate
+        >
+          {title}
+        </Text>
+        {context && (
+          <Text
+            fontSize="12px"
+            lineHeight="16px"
+            mt="2px"
+            color={
+              primary
+                ? "base.light/85"
+                : variant === "disabled"
+                  ? "content.secondary"
+                  : "content.tertiary"
+            }
+            truncate={variant === "default"}
+          >
+            {context}
+          </Text>
+        )}
+      </Box>
+      <Box
+        className="preview-row-arrow"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        boxSize="28px"
+        borderRadius="full"
+        flexShrink={0}
+        bg={primary ? "base.light/16" : "transparent"}
+        color={
+          primary
+            ? "base.light"
+            : variant === "disabled"
+              ? "content.tertiary"
+              : "content.link"
+        }
+        transition="transform 0.15s ease, background 0.15s ease, color 0.15s ease"
+        aria-hidden
+      >
+        <Icon as={variant === "disabled" ? LuLock : LuArrowRight} boxSize={4} />
+      </Box>
+    </>
+  );
+
+  const layout = {
+    display: "flex",
+    alignItems: primary || variant === "disabled" ? "flex-start" : "center",
+    gap: 3,
+    w: "full",
+    minH: "56px",
+    px: 3,
+    py: primary ? 3 : 2,
+  } as const;
+
+  if (!interactive) return <Box {...layout}>{content}</Box>;
+
+  return (
+    <chakra.button
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      {...layout}
+      bg={primary ? "content.link" : "transparent"}
+      border={0}
+      borderRadius="11px"
+      cursor="pointer"
+      transition="background 0.15s ease"
+      _hover={{
+        bg: primary ? "interactive.secondary/90" : "content.link/4",
+        "& .preview-row-arrow": {
+          bg: primary ? "base.light/24" : "content.link",
+          color: "base.light",
+          transform: "translateX(2px)",
+        },
+      }}
+      _focusVisible={{
+        outline: "2px solid",
+        outlineColor: "content.link",
+        outlineOffset: "2px",
+      }}
+    >
+      {content}
+    </chakra.button>
+  );
+}
+
 /** A tool-requested screen: what it will show, checked against the user's cities. */
 export function ScreenPreviewCard({
   preview,
@@ -240,124 +427,132 @@ export function ScreenPreviewCard({
   const { target, isLoading } = useScreenTarget(preview, lng, links);
   const { data: userInfo } = api.useGetUserInfoQuery();
 
-  const subtitle =
-    target?.ok && target.city
-      ? [target.city.name, target.year].filter(Boolean).join(" · ")
-      : null;
   const isNewNote = preview.screen === "new_concept_note";
   const title =
     preview.screen === "inventory_review" ||
     preview.screen === "inventory_results"
       ? t(`screen-${preview.screen}`)
       : preview.title;
+  const place =
+    target?.ok && target.city
+      ? [target.city.name, target.year].filter(Boolean).join(" · ")
+      : null;
+  // A visible link's scope is often its own title; never repeat the title.
+  const scope =
+    target?.ok && target.link?.scope && target.link.scope !== title
+      ? target.link.scope
+      : null;
+  const context = place ?? scope ?? t(`screen-${preview.screen}`);
+  const showInventoryNumbers =
+    target?.ok &&
+    Boolean(target.inventoryId) &&
+    INVENTORY_NUMBER_SCREENS.has(preview.screen);
+  const showYears =
+    target?.ok &&
+    preview.screen === "city_inventories" &&
+    Boolean(target.city?.inventories.length);
 
   const open = () => {
     if (!target?.ok) return;
     router.push(target.href);
     onNavigate?.();
   };
+  const label = t("screen-preview-open-label", {
+    title,
+    interpolation: { escapeValue: false },
+  });
+
+  const unavailable = !isLoading && !target?.ok;
+  const primary = Boolean(isNewNote && target?.ok);
 
   return (
     <Box
       border="1px solid"
-      borderColor="border.neutral"
-      borderRadius="rounded"
-      bg="base.light"
+      borderColor={
+        primary
+          ? "content.link"
+          : unavailable
+            ? "border.overlay"
+            : "border.neutral"
+      }
+      borderRadius="12px"
+      bg={unavailable ? "background.backgroundLight" : "base.light"}
       overflow="hidden"
       flexShrink={0}
+      transition="border-color 0.15s ease"
+      _hover={
+        unavailable || primary ? undefined : { borderColor: "content.link/40" }
+      }
       data-testid="clima-screen-preview"
     >
-      <HStack
-        gap={3}
-        px={4}
-        py={3}
-        borderBottom="1px solid"
-        borderColor="border.neutral"
-        bg="background.backgroundLight"
-      >
-        <Box
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          boxSize="32px"
-          borderRadius="md"
-          bg="content.link/8"
-          color="content.link"
-          flexShrink={0}
-        >
-          <Icon as={screenIcon(preview.screen)} boxSize={4} />
-        </Box>
-        <Box flex={1} minW={0}>
-          <Text
-            fontSize="body.md"
-            fontWeight="semibold"
-            color="content.primary"
-            truncate
-          >
-            {title}
-          </Text>
-          <Text fontSize="label.sm" color="content.tertiary" truncate>
-            {subtitle ??
-              ((target?.ok && target.link?.scope) ||
-                t(`screen-${preview.screen}`))}
-          </Text>
-        </Box>
-      </HStack>
-
-      <VStack align="stretch" gap={3} px={4} py={3}>
-        {isLoading ? (
-          <Skeleton h="16px" w="60%" />
-        ) : !target?.ok ? (
-          <Text fontSize="body.sm" color="content.tertiary">
-            {t(`screen-preview-${target?.reason ?? "unknown_city"}`)}
-          </Text>
-        ) : (
-          <>
-            {target.inventoryId &&
-              INVENTORY_NUMBER_SCREENS.has(preview.screen) && (
-                <InventoryNumbers
-                  inventoryId={target.inventoryId}
-                  numberFormat={userInfo?.numberFormat}
-                  t={t}
-                />
-              )}
-            {isNewNote && target.city && (
-              <Text fontSize="body.sm" color="content.secondary">
-                {t("screen-preview-new-concept-note", {
+      {isLoading ? (
+        <HStack gap={3} minH="56px" px={3} py={2}>
+          <Skeleton boxSize="36px" borderRadius="8px" flexShrink={0} />
+          <VStack align="stretch" gap={2} flex={1}>
+            <Skeleton h="12px" w="62%" />
+            <Skeleton h="12px" w="38%" />
+          </VStack>
+        </HStack>
+      ) : !target?.ok ? (
+        <PreviewRow
+          icon={screenIcon(preview.screen)}
+          title={title}
+          context={t(`screen-preview-${target?.reason ?? "unknown_city"}`)}
+          variant="disabled"
+        />
+      ) : primary ? (
+        <PreviewRow
+          icon={LuFilePlus2}
+          title={t("screen-preview-start-concept-note")}
+          context={
+            target.city
+              ? t("screen-preview-new-concept-note", {
                   city: target.city.name,
                   interpolation: { escapeValue: false },
-                })}
-              </Text>
-            )}
-            {preview.screen === "city_inventories" && target.city && (
-              <Text fontSize="body.sm" color="content.secondary">
-                {t("screen-preview-inventory-years", {
-                  years: target.city.inventories
-                    .map(({ year }) => year)
-                    .sort((a, b) => b - a)
-                    .join(", "),
-                })}
-              </Text>
-            )}
-            <HStack justify="flex-end">
-              <Button
-                size="sm"
-                variant={isNewNote ? "solid" : "outline"}
-                onClick={open}
-                aria-label={t("screen-preview-open-label", {
-                  title,
-                  interpolation: { escapeValue: false },
-                })}
-              >
-                {isNewNote
-                  ? t("screen-preview-start-concept-note")
-                  : t("screen-preview-open")}
-                <Icon as={isNewNote ? LuFilePlus2 : LuArrowUpRight} />
-              </Button>
-            </HStack>
-          </>
-        )}
-      </VStack>
+                })
+              : undefined
+          }
+          variant="primary"
+          label={label}
+          onOpen={open}
+        />
+      ) : (
+        <>
+          <PreviewRow
+            icon={screenIcon(preview.screen)}
+            title={title}
+            context={context}
+            label={label}
+            onOpen={open}
+          />
+          {showYears && target.city && (
+            <Text
+              px={3}
+              pb={3}
+              pl="60px"
+              fontSize="13px"
+              lineHeight="20px"
+              color="content.secondary"
+            >
+              {t("screen-preview-inventory-years", {
+                years: target.city.inventories
+                  .map(({ year }) => year)
+                  .sort((a, b) => b - a)
+                  .join(", "),
+              })}
+            </Text>
+          )}
+          {showInventoryNumbers && target.inventoryId && (
+            <Box px={3} pb={3}>
+              <InventoryNumbers
+                inventoryId={target.inventoryId}
+                numberFormat={userInfo?.numberFormat}
+                t={t}
+              />
+            </Box>
+          )}
+        </>
+      )}
     </Box>
   );
 }

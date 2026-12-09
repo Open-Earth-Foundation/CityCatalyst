@@ -45,6 +45,7 @@ async function render(
   disabled = false,
   answered = false,
   allowMultiple = false,
+  answer?: string,
 ) {
   await act(async () =>
     root.render(
@@ -54,6 +55,7 @@ async function render(
           allowMultiple={allowMultiple}
           disabled={disabled}
           answered={answered}
+          answer={answer}
           lng="en"
           onReply={reply}
         />
@@ -154,4 +156,16 @@ it("toggles independent selections, permits an additional answer, and submits on
   await act(async () => submit.click());
   expect(reply).toHaveBeenCalledTimes(1);
   expect(reply).toHaveBeenCalledWith("Budget; Scope; Separate sector");
+});
+
+it("keeps the sent choices marked on an answered question", async () => {
+  await render(false, true, true, "Budget; Scope; Separate sector");
+  const pressed = [
+    ...container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]"),
+  ].map((button) => [button.textContent, button.getAttribute("aria-pressed")]);
+  expect(pressed).toEqual([
+    ["Budget", "true"],
+    ["Partners", "false"],
+    ["Scope", "true"],
+  ]);
 });

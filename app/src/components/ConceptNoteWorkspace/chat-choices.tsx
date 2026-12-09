@@ -2,8 +2,17 @@
 
 import { useRef, useState } from "react";
 import { chakra, Flex, Icon, Input, Text, VStack } from "@chakra-ui/react";
-import { LuArrowRight, LuCheck } from "react-icons/lu";
+import { LuArrowRight, LuCheck, LuPencil } from "react-icons/lu";
 import { useTranslation } from "@/i18n/client";
+
+/** The choices a sent reply picked, so an answered question keeps its pill after a remount. */
+function chosenFrom(choices: string[], answer?: string) {
+  if (!answer) return [];
+  const parts = answer.split("; ");
+  return choices.filter(
+    (choice) => choice === answer || parts.includes(choice),
+  );
+}
 
 /** Suggested and custom replies stay inside the message that asked the question. */
 export function ChatChoices({
@@ -11,6 +20,7 @@ export function ChatChoices({
   allowMultiple = false,
   disabled,
   answered,
+  answer: sentAnswer,
   lng,
   onReply,
 }: {
@@ -18,6 +28,8 @@ export function ChatChoices({
   allowMultiple?: boolean;
   disabled: boolean;
   answered: boolean;
+  /** The user's reply to this question, when it has been answered. */
+  answer?: string;
   lng: string;
   onReply: (answer: string) => Promise<void>;
 }) {
@@ -30,6 +42,11 @@ export function ChatChoices({
   const answer = allowMultiple
     ? [...selected, custom.trim()].filter(Boolean).join("; ")
     : custom.trim();
+  const shown =
+    answered && selected.length === 0
+      ? chosenFrom(choices, sentAnswer)
+      : selected;
+  const count = selected.length + (custom.trim() ? 1 : 0);
 
   async function submit(reply: string) {
     if (locked || !reply || submitting.current) return;
@@ -46,94 +63,130 @@ export function ChatChoices({
   return (
     <VStack
       align="stretch"
-      gap={1}
+      gap={2}
       mt={3}
       data-testid="concept-note-chat-choices"
     >
       {allowMultiple && !answered && (
-        <Text fontSize="body.sm">{t("chat-choices-pick-several")}</Text>
+        <Text fontSize="13px" lineHeight="20px" color="content.tertiary">
+          {t("chat-choices-pick-several")}
+        </Text>
       )}
-      <VStack
-        align="stretch"
-        gap={0}
+      <Flex
+        wrap="wrap"
+        gap={2}
         role="group"
         aria-label={t("chat-choices-label")}
       >
-        {choices.map((choice, index) => (
-          <chakra.button
-            key={choice}
-            type="button"
-            disabled={locked}
-            aria-pressed={selected.includes(choice)}
-            onClick={() => {
-              if (allowMultiple) {
-                setSelected((previous) =>
-                  previous.includes(choice)
-                    ? previous.filter((item) => item !== choice)
-                    : [...previous, choice],
-                );
-              } else {
-                setSelected([choice]);
-                void submit(choice);
-              }
-            }}
-            display="flex"
-            alignItems="center"
-            gap={2.5}
-            minH="42px"
-            py={1}
-            pr={2}
-            textAlign="left"
-            fontSize="body.sm"
-            bg={selected.includes(choice) ? "content.link/6" : "transparent"}
-            border={0}
-            color={
-              selected.includes(choice) ? "content.link" : "content.primary"
-            }
-            fontWeight={selected.includes(choice) ? "semibold" : "normal"}
-            cursor={locked ? "default" : "pointer"}
-            borderRadius="sm"
-            _hover={
-              locked ? {} : { color: "content.link", bg: "content.link/6" }
-            }
-            _focusVisible={{
-              outline: "2px solid",
-              outlineColor: "content.link",
-              outlineOffset: "2px",
-            }}
-          >
-            <Text
-              as="span"
-              display="flex"
+        {choices.map((choice) => {
+          const isSelected = shown.includes(choice);
+          return (
+            <chakra.button
+              key={choice}
+              type="button"
+              disabled={locked}
+              aria-pressed={isSelected}
+              onClick={() => {
+                if (allowMultiple) {
+                  setSelected((previous) =>
+                    previous.includes(choice)
+                      ? previous.filter((item) => item !== choice)
+                      : [...previous, choice],
+                  );
+                } else {
+                  setSelected([choice]);
+                  void submit(choice);
+                }
+              }}
+              display="inline-flex"
               alignItems="center"
-              justifyContent="center"
-              flexShrink={0}
-              boxSize="24px"
-              borderRadius="sm"
-              bg={
-                selected.includes(choice) ? "content.link/12" : "content.link/8"
+              gap={1.5}
+              maxW="full"
+              minH="40px"
+              py={2}
+              pl={isSelected ? 3 : 4}
+              pr={4}
+              textAlign="left"
+              fontSize="14px"
+              lineHeight="20px"
+              borderRadius="20px"
+              border="1px solid"
+              borderColor={
+                isSelected
+                  ? "content.link"
+                  : answered
+                    ? "border.overlay"
+                    : "border.neutral"
               }
-              fontSize="body.sm"
-              fontWeight="medium"
-              aria-hidden="true"
+              bg={
+                isSelected
+                  ? "content.link/12"
+                  : answered
+                    ? "transparent"
+                    : "content.link/4"
+              }
+              color={
+                isSelected
+                  ? "content.link"
+                  : answered
+                    ? "content.tertiary"
+                    : "content.primary"
+              }
+              fontWeight={isSelected ? "semibold" : "normal"}
+              cursor={locked ? "default" : "pointer"}
+              transition="background 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+              _hover={
+                locked
+                  ? {}
+                  : {
+                      color: "content.link",
+                      borderColor: "content.link",
+                      bg: "content.link/8",
+                    }
+              }
+              _focusVisible={{
+                outline: "2px solid",
+                outlineColor: "content.link",
+                outlineOffset: "2px",
+              }}
             >
-              {String.fromCharCode(65 + index)}
-            </Text>
-            <Text as="span" overflowWrap="anywhere">
-              {choice}
-            </Text>
-            {selected.includes(choice) && (
-              <Icon as={LuCheck} boxSize={3.5} flexShrink={0} />
-            )}
-          </chakra.button>
-        ))}
-      </VStack>
+              {isSelected && (
+                <Icon as={LuCheck} boxSize={3.5} flexShrink={0} aria-hidden />
+              )}
+              <Text as="span" overflowWrap="anywhere">
+                {choice}
+              </Text>
+            </chakra.button>
+          );
+        })}
+      </Flex>
       {!answered && (
         <>
-          <Text fontSize="body.sm" mt={2}>
-            {t(allowMultiple ? "chat-choices-add-custom" : "chat-choices-or")}
-          </Text>
-          <Flex gap={2} align="center">
+          <Flex
+            gap={2}
+            align="center"
+            minH="44px"
+            py={1}
+            pl={4}
+            pr={1}
+            borderRadius="22px"
+            border="1px dashed"
+            borderColor="border.neutral"
+            bg="base.light"
+            transition="border-color 0.15s ease, box-shadow 0.15s ease"
+            _focusWithin={{
+              borderStyle: "solid",
+              borderColor: "content.link",
+              boxShadow: "0 0 0 3px {colors.content.link/12}",
+            }}
+          >
+            <Icon
+              as={LuPencil}
+              boxSize={3.5}
+              color="content.tertiary"
+              flexShrink={0}
+              aria-hidden
+            />
             <Input
               unstyled
               aria-label={t("chat-choices-custom")}
@@ -158,48 +211,100 @@ export function ChatChoices({
                 }
               }}
               border={0}
-              borderRadius="sm"
               bg="transparent"
               px={0}
               py={1}
-              minH="36px"
-              fontSize="body.sm"
+              minH="32px"
+              fontSize="14px"
+              lineHeight="20px"
+              color="content.primary"
               flex={1}
               minW={0}
-              _focusVisible={{
-                outline: "2px solid",
-                outlineColor: "content.link",
-                outlineOffset: "2px",
-              }}
+              _placeholder={{ color: "content.tertiary" }}
+              _focusVisible={{ outline: "none" }}
             />
-            <chakra.button
-              type="button"
-              aria-label={t(
-                allowMultiple ? "chat-choices-submit" : "chat-choices-send",
-              )}
-              disabled={locked || !answer}
-              onClick={() => void submit(answer)}
-              minW="40px"
-              minH="40px"
-              color="content.link"
-              bg="transparent"
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              borderRadius="sm"
-              _disabled={{ opacity: 0.4 }}
-              _focusVisible={{
-                outline: "2px solid",
-                outlineColor: "content.link",
-              }}
-            >
-              {allowMultiple ? (
-                t("chat-choices-submit")
-              ) : (
-                <Icon as={LuArrowRight} boxSize={5} />
-              )}
-            </chakra.button>
+            {!allowMultiple && (
+              <chakra.button
+                type="button"
+                aria-label={t("chat-choices-send")}
+                disabled={locked || !answer}
+                onClick={() => void submit(answer)}
+                boxSize="36px"
+                flexShrink={0}
+                borderRadius="full"
+                border={0}
+                bg="content.link"
+                color="base.light"
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                cursor="pointer"
+                _hover={{ bg: "interactive.secondary/90" }}
+                _disabled={{
+                  bg: "background.neutral",
+                  color: "content.tertiary",
+                  cursor: "default",
+                }}
+                _focusVisible={{
+                  outline: "2px solid",
+                  outlineColor: "content.link",
+                  outlineOffset: "2px",
+                }}
+              >
+                <Icon as={LuArrowRight} boxSize={4} />
+              </chakra.button>
+            )}
           </Flex>
+          {allowMultiple && (
+            <Flex justify="flex-end">
+              <chakra.button
+                type="button"
+                aria-label={t("chat-choices-submit")}
+                disabled={locked || !answer}
+                onClick={() => void submit(answer)}
+                display="inline-flex"
+                alignItems="center"
+                gap={2}
+                minH="40px"
+                px={4}
+                borderRadius="20px"
+                border={0}
+                bg="content.link"
+                color="base.light"
+                fontSize="14px"
+                fontWeight="semibold"
+                cursor="pointer"
+                _hover={{ bg: "interactive.secondary/90" }}
+                _disabled={{
+                  bg: "background.neutral",
+                  color: "content.tertiary",
+                  cursor: "default",
+                }}
+                _focusVisible={{
+                  outline: "2px solid",
+                  outlineColor: "content.link",
+                  outlineOffset: "2px",
+                }}
+              >
+                {t("chat-choices-submit")}
+                {count > 0 && (
+                  <Text
+                    as="span"
+                    minW="20px"
+                    h="20px"
+                    px={1.5}
+                    borderRadius="full"
+                    bg="base.light/20"
+                    fontSize="12px"
+                    lineHeight="20px"
+                    textAlign="center"
+                  >
+                    {count}
+                  </Text>
+                )}
+              </chakra.button>
+            </Flex>
+          )}
         </>
       )}
     </VStack>

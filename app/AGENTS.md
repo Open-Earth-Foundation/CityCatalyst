@@ -1,3 +1,9 @@
+# app: rules the checks do not catch
+
+- Roles nest: org admin > project admin > collaborator. A new permission goes to every higher role.
+- A webhook payload may only gain fields; any other change is a new event type.
+- A public API endpoint is removed only after a deprecation window with Deprecation and Sunset headers.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

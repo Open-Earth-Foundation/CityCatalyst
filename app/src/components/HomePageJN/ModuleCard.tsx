@@ -156,6 +156,7 @@ export function ModuleCard({
           alignItems="center"
         >
           <NextLink
+            data-clima-link-scope={getTranslationInLanguage(name)}
             href={resolvedUrl}
             onClick={handleModuleLaunch}
             target={"_blank"}

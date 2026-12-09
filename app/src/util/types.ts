@@ -46,6 +46,7 @@ import type { BoundingBox } from "@/util/geojson";
 import type { EditProposal } from "@/util/concept-note-edit-types";
 
 export interface CityAndYearsResponse {
+  enabledModuleIds?: string[];
   city: CityAttributes;
   years: CityYearData[];
 }

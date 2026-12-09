@@ -1,3 +1,4 @@
+import { numericChartHtml } from "./numeric-chart";
 import type {
   DocumentPointCitation,
   DocumentPointCommand,
@@ -55,11 +56,14 @@ export interface ConceptNoteChatMessage {
   text: string;
   visuals?: ConceptNoteChatVisual[];
   choices?: string[];
+  allowMultiple?: boolean;
   pointProposals?: ChatPointProposal[];
 }
 
 /** The same bounded tool contract is used by the stream and saved history. */
-export function readConceptNoteChoices(value: unknown): string[] | undefined {
+export function readConceptNoteChoices(
+  value: unknown,
+): Pick<ConceptNoteChatMessage, "choices" | "allowMultiple"> | undefined {
   if (!isRecord(value) || value.name !== "concept_note_ask_question") return;
   const options = value.options;
   if (
@@ -74,7 +78,10 @@ export function readConceptNoteChoices(value: unknown): string[] | undefined {
       options.length
   )
     return;
-  return options;
+  return {
+    choices: options,
+    ...(value.allow_multiple === true ? { allowMultiple: true } : {}),
+  };
 }
 
 export interface ConceptNoteReasoning {
@@ -131,14 +138,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function readConceptNoteVisual(
   value: unknown,
 ): ConceptNoteChatVisual | null {
-  if (
-    !isRecord(value) ||
-    typeof value.title !== "string" ||
-    typeof value.html !== "string" ||
-    !value.html
-  )
-    return null;
-  return { title: value.title, html: value.html };
+  if (!isRecord(value) || typeof value.title !== "string") return null;
+  const html = value.chart ? numericChartHtml(value.chart) : value.html;
+  return typeof html === "string" && html ? { title: value.title, html } : null;
 }
 
 /** A live render result keeps only the title; the HTML is in the call arguments. */
@@ -148,13 +150,13 @@ export function readConceptNoteToolVisual(
   if (
     result.action !== "concept_note.visual.render" ||
     result.success !== true ||
-    !isRecord(result.data) ||
-    !isRecord(result.arguments)
+    !isRecord(result.data)
   )
     return null;
   return readConceptNoteVisual({
     title: result.data.title,
-    html: result.arguments.html,
+    chart: result.data.chart,
+    html: isRecord(result.arguments) ? result.arguments.html : undefined,
   });
 }
 
@@ -187,12 +189,11 @@ export function readConceptNoteThreadMessages(
         text,
         ...(visuals.length > 0 ? { visuals } : {}),
         ...(role === "assistant" && message.choices
-          ? {
-              choices: readConceptNoteChoices({
-                name: "concept_note_ask_question",
-                options: message.choices,
-              }),
-            }
+          ? readConceptNoteChoices({
+              name: "concept_note_ask_question",
+              options: message.choices,
+              allow_multiple: message.allow_multiple,
+            })
           : {}),
       },
     ];

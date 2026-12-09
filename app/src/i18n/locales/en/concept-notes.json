@@ -1,6 +1,9 @@
 {
   "workspace-narrative-more-sections": "More sections ({{count}})",
   "workspace-narrative-partial-support": "Partial support",
+  "chat-choices-pick-several": "Select one or more answers.",
+  "chat-choices-add-custom": "Add your own answer (optional)",
+  "chat-choices-submit": "Send answers",
   "chat-choices-label": "Suggested answers",
   "chat-choices-or": "Or:",
   "chat-choices-custom": "Write your own answer…",

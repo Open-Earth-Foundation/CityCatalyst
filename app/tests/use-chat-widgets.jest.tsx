@@ -2,6 +2,7 @@
 
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   expect,
@@ -44,8 +45,8 @@ const getTurnContext = () => ({
   links,
 });
 
-function Harness() {
-  chat = useChat({ inventoryId: "inv", t, getTurnContext });
+function Harness({ userId }: { userId?: string }) {
+  chat = useChat({ userId, inventoryId: "inv", t, getTurnContext });
   return null;
 }
 
@@ -61,6 +62,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  sessionStorage.clear();
   startStream.mockReset().mockResolvedValue(undefined);
   createThread
     .mockReset()
@@ -158,4 +160,162 @@ it("answers a choice as the next user turn", async () => {
   const body = JSON.parse(String(startStream.mock.calls[1][1].body));
   expect(body.content).toBe("B");
   expect(chat.messages.filter((m) => m.role === "user")).toHaveLength(2);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  jest.restoreAllMocks();
+});
+
+it("retains a second draft when Enter is pressed before the current response finishes", async () => {
+  const submit = { preventDefault() {} } as React.FormEvent;
+  await act(async () => chat.setUserInput("My next question"));
+  await act(async () => chat.handleSubmit(submit));
+  expect(chat.userInput).toBe("My next question");
+  expect(startStream).toHaveBeenCalledTimes(1);
+  await act(async () => streamOptions.onComplete?.());
+  await act(async () => chat.handleSubmit(submit));
+  expect(chat.userInput).toBe("");
+  expect(JSON.parse(String(startStream.mock.calls[1][1].body)).content).toBe(
+    "My next question",
+  );
+});
+
+const savedHistory = {
+  thread_id: "saved-1",
+  messages: [
+    { message_id: "user-1", role: "user", text: "Which inventory?" },
+    {
+      message_id: "answer-1",
+      role: "assistant",
+      text: "Pick a year.",
+      choices: ["2022", "2024"],
+      visuals: [{ title: "Two baselines", html: "<p>Chart</p>" }],
+      screen_previews: [
+        {
+          kind: "screen_preview",
+          screen: "inventory",
+          city_id: "la",
+          inventory_id: "inv",
+          title: "LA",
+        },
+      ],
+    },
+  ],
+};
+
+it("rehydrates saved tools and continues the same user-scoped tab thread", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => savedHistory,
+  } as Response);
+  try {
+    sessionStorage.setItem("clima-chat:owner:thread", "saved-1");
+    await act(async () => root.render(<Harness key="owner" userId="owner" />));
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/v1/chat/threads/saved-1/messages",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+    expect(lastAssistant()).toMatchObject({
+      text: "Pick a year.",
+      choices: ["2022", "2024"],
+      visuals: [{ title: "Two baselines", html: "<p>Chart</p>" }],
+      screenPreviews: [
+        { screen: "inventory", title: "LA", inventoryId: "inv" },
+      ],
+    });
+    await act(async () => chat.replyToChoice("2024"));
+    expect(
+      JSON.parse(String(startStream.mock.calls.at(-1)?.[1].body)).threadId,
+    ).toBe("saved-1");
+
+    await act(async () => root.render(<Harness key="other" userId="other" />));
+    expect(chat.messages).toHaveLength(1);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    await act(async () => chat.handleSuggestionClick("New conversation"));
+    expect(sessionStorage.getItem("clima-chat:other:thread")).toBe("thread-1");
+    expect(sessionStorage.getItem("clima-chat:owner:thread")).toBe("saved-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+it("restores only same-origin links for the issuing user and thread", async () => {
+  const { readChatHistory, savePreviewLink } =
+    await import("@/components/ChatBot/chat-session");
+  const preview = {
+    screen: "visible_link",
+    title: "Inventory",
+    linkId: "captured-1",
+  } as const;
+  const link = {
+    id: preview.linkId,
+    href: "/en/cities/la/GHGI",
+    label: preview.title,
+  };
+  const history = {
+    messages: [
+      {
+        message_id: "link-reply",
+        role: "assistant",
+        text: "",
+        screen_previews: [
+          {
+            kind: "screen_preview",
+            screen: preview.screen,
+            title: preview.title,
+            link_id: preview.linkId,
+          },
+        ],
+      },
+    ],
+  };
+  savePreviewLink("user-1", "thread-1", preview, [link]);
+  expect(
+    readChatHistory(history, "user-1", "thread-1")[0].visibleLinks,
+  ).toEqual([link]);
+  expect(
+    readChatHistory(history, "user-2", "thread-1")[0].visibleLinks,
+  ).toEqual([]);
+  expect(
+    readChatHistory(history, "user-1", "thread-2")[0].visibleLinks,
+  ).toEqual([]);
+  savePreviewLink("user-1", "thread-1", preview, [
+    { ...link, href: "//example.org/page" },
+  ]);
+  expect(
+    readChatHistory(history, "user-1", "thread-1")[0].visibleLinks,
+  ).toEqual([]);
+});
+
+it("blocks a send while history is unavailable, retains the draft and allows retry", async () => {
+  const originalFetch = globalThis.fetch;
+  const get = jest
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => savedHistory,
+    } as Response);
+  globalThis.fetch = get;
+  try {
+    sessionStorage.setItem("clima-chat:owner:thread", "saved-1");
+    await act(async () => root.render(<Harness key="owner" userId="owner" />));
+    expect(chat.historyStatus).toBe("error");
+    await act(async () => chat.setUserInput("Draft"));
+    await act(async () =>
+      chat.handleSubmit({ preventDefault() {} } as React.FormEvent),
+    );
+    expect(chat.userInput).toBe("Draft");
+    expect(startStream).toHaveBeenCalledTimes(1);
+    await act(async () => chat.retryHistory());
+    expect(chat.historyStatus).toBe("ready");
+    expect(chat.userInput).toBe("Draft");
+    expect(lastAssistant().id).toBe("answer-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

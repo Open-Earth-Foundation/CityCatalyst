@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat, StringConstraints
 
 
 class ScreenPreview(BaseModel):
@@ -12,12 +12,36 @@ class ScreenPreview(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     city_id: UUID | None = None
     inventory_id: UUID | None = None
+    link_id: UUID | None = None
 
 
 class ThreadCreateResponse(BaseModel):
     thread_id: UUID
     inventory_id: Optional[str] = None
     context: Optional[Any] = None
+
+
+ChartText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ChartValue(BaseModel):
+    """One named numeric observation, including negative values and zero."""
+
+    label: ChartText
+    value: FiniteFloat
+
+
+class NumericChart(BaseModel):
+    """Values in a common unit, plotted against one shared axis in either chat."""
+
+    unit: ChartText
+    source: ChartText
+    values: list[ChartValue] = Field(min_length=1, max_length=40)
+
+
+class ThreadNumericVisual(BaseModel):
+    title: str
+    chart: NumericChart
 
 
 class ThreadMessageVisual(BaseModel):
@@ -31,8 +55,9 @@ class ThreadMessageResponse(BaseModel):
     text: str
     created_at: datetime
     # Successful interactive tool results stored with this message.
-    visuals: list[ThreadMessageVisual] = []
+    visuals: list[ThreadMessageVisual | ThreadNumericVisual] = []
     choices: list[str] | None = None
+    allow_multiple: bool = False
     screen_previews: list[ScreenPreview] = []
 
 

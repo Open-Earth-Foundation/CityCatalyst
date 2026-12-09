@@ -1,7 +1,12 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useMemo } from "react";
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { BsPlus } from "react-icons/bs";
 import Cookies from "js-cookie";
@@ -217,9 +222,27 @@ export default function HomePage({
 
   const { isFrozenCheck, organization } = useOrganizationContext();
 
-  const [selectedTab, setSelectedTab] = useState<string>(
-    "tab-emission-inventory-calculation-title",
-  );
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const tab = search.get("tab");
+  const selectedTab =
+    tab === "results"
+      ? "tab-emission-inventory-results-title"
+      : tab === "history"
+        ? "tab-emission-versions-title"
+        : "tab-emission-inventory-calculation-title";
+  function selectTab(value: string) {
+    const params = new URLSearchParams(search.toString());
+    if (value === "tab-emission-inventory-results-title")
+      params.set("tab", "results");
+    else if (value === "tab-emission-versions-title")
+      params.set("tab", "history");
+    else params.delete("tab");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }
 
   if (isUserInfoLoading) {
     return <ProgressLoader />;
@@ -294,7 +317,12 @@ export default function HomePage({
                     >
                       {t("inventories")}
                     </Text>
-                    <Box display="flex" flexWrap="wrap" alignItems="center" gap="16px">
+                    <Box
+                      display="flex"
+                      flexWrap="wrap"
+                      alignItems="center"
+                      gap="16px"
+                    >
                       <AddCollaboratorButton
                         lng={language}
                         organizationId={organization?.organizationId}
@@ -346,7 +374,7 @@ export default function HomePage({
                     variant="line"
                     lazyMount
                     value={selectedTab}
-                    onValueChange={(details) => setSelectedTab(details.value)}
+                    onValueChange={(details) => selectTab(details.value)}
                   >
                     <Tabs.List flexWrap="wrap">
                       {[
@@ -379,7 +407,9 @@ export default function HomePage({
                           lng={language}
                           inventory={inventory}
                           inventoryProgress={inventoryProgress}
-                          isInventoryProgressLoading={isInventoryProgressLoading}
+                          isInventoryProgressLoading={
+                            isInventoryProgressLoading
+                          }
                           numberFormat={userInfo?.numberFormat}
                         />
                       </Suspense>

@@ -648,6 +648,7 @@ export function ConceptNoteChatPanel({
                     {message.role === "assistant" && message.choices && (
                       <ChatChoices
                         choices={message.choices}
+                        allowMultiple={message.allowMultiple}
                         lng={lng}
                         disabled={chatDisabled}
                         answered={messageIndex < messages.length - 1}

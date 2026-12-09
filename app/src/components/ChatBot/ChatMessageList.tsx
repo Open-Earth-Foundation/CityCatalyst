@@ -183,6 +183,7 @@ export function ChatMessageList({
                     {m.choices && onReply && (
                       <ChatChoices
                         choices={m.choices}
+                        allowMultiple={m.allowMultiple}
                         disabled={Boolean(isGenerating)}
                         answered={!isLast}
                         lng={lng}

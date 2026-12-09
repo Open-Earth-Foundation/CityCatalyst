@@ -41,12 +41,17 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
 });
-async function render(disabled = false, answered = false) {
+async function render(
+  disabled = false,
+  answered = false,
+  allowMultiple = false,
+) {
   await act(async () =>
     root.render(
       <ChakraProvider value={defaultSystem}>
         <ChatChoices
           choices={["Budget", "Partners", "Scope"]}
+          allowMultiple={allowMultiple}
           disabled={disabled}
           answered={answered}
           lng="en"
@@ -124,4 +129,29 @@ it("locks previous questions and choices while a response is generating", async 
   await render(false, true);
   expect(option().disabled).toBe(true);
   expect(container.querySelector("input")).toBeNull();
+});
+
+it("toggles independent selections, permits an additional answer, and submits once", async () => {
+  await render(false, false, true);
+  const buttons = container.querySelectorAll<HTMLButtonElement>(
+    "button[aria-pressed]",
+  );
+  const submit = container.querySelector<HTMLButtonElement>(
+    '[aria-label="chat-choices-submit"]',
+  )!;
+  expect(submit.disabled).toBe(true);
+  await act(async () => {
+    buttons[0].click();
+    buttons[1].click();
+  });
+  expect(reply).not.toHaveBeenCalled();
+  await act(async () => {
+    buttons[1].click();
+    buttons[2].click();
+  });
+  expect(buttons[1].getAttribute("aria-pressed")).toBe("false");
+  await type("  Separate sector  ");
+  await act(async () => submit.click());
+  expect(reply).toHaveBeenCalledTimes(1);
+  expect(reply).toHaveBeenCalledWith("Budget; Scope; Separate sector");
 });

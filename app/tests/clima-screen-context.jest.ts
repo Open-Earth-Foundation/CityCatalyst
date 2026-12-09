@@ -54,7 +54,11 @@ describe("captureVisibleScreen", () => {
     expect(captured.visibleText).toContain("Total emissions 12.4 MtCO2e");
     expect(captured.visibleText).not.toMatch(/Clima said|secret|leaked/);
     expect(captured.links).toEqual([
-      { label: "Add data", href: "/en/cities/la/GHGI/la-2023/data" },
+      {
+        id: expect.any(String),
+        label: "Add data",
+        href: "/en/cities/la/GHGI/la-2023/data",
+      },
     ]);
   });
 
@@ -177,4 +181,46 @@ describe("resolveScreenTarget", () => {
       ),
     ).toEqual({ ok: false, reason: "unknown_link" });
   });
+});
+
+it("distinguishes identically labelled links by their turn IDs and module names", () => {
+  document.body.innerHTML = `<a href="/inventories" data-clima-link-scope="GHG Inventories">Launch</a>
+    <a href="/notes" data-clima-link-scope="Concept Note Builder">Launch</a>`;
+  const captured = captureVisibleScreen();
+  const context = buildScreenContext({
+    pathname: "/en/cities",
+    cities: [],
+    captured,
+  });
+  const [inventory, notes] = context.visible_links;
+  expect(notes.scope).toBe("Concept Note Builder");
+  expect(notes.id).not.toEqual(inventory.id);
+  const target = { screen: "visible_link" as const, title: "Launch" };
+  const params = { lng: "en", cities, links: captured.links };
+  expect(
+    resolveScreenTarget({ ...target, linkId: notes.id }, params),
+  ).toMatchObject({ ok: true, href: "/notes" });
+  expect(resolveScreenTarget(target, params)).toEqual({
+    ok: false,
+    reason: "unknown_link",
+  });
+  expect(resolveScreenTarget({ ...target, linkId: "stale" }, params).ok).toBe(
+    false,
+  );
+});
+
+it("advertises only the modules enabled for the user's cities", () => {
+  const captured = captureVisibleScreen();
+  const context = buildScreenContext({
+    pathname: "/en/cities/la",
+    captured,
+    cities: [{ ...cities[0], modules: ["GHGI", "CONCEPT_NOTE_BUILDER"] }],
+  });
+  expect(context.available_screens).toContain("inventory_results");
+  expect(context.available_screens).toContain("new_concept_note");
+  expect(context.available_screens).not.toContain("meed_finance");
+  expect(context.accessible_cities[0].available_modules).toEqual([
+    "GHGI",
+    "CONCEPT_NOTE_BUILDER",
+  ]);
 });

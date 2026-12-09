@@ -10,6 +10,7 @@ export interface Message {
   visuals?: ConceptNoteChatVisual[];
   /** Shared with the Concept Note chat: suggested answers. */
   choices?: string[];
+  allowMultiple?: boolean;
   screenPreviews?: ScreenPreview[];
   /** Links visible when the turn was sent; `visible_link` previews resolve here. */
   visibleLinks?: VisibleLink[];

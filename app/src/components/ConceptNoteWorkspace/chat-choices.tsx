@@ -8,24 +8,28 @@ import { useTranslation } from "@/i18n/client";
 /** Suggested and custom replies stay inside the message that asked the question. */
 export function ChatChoices({
   choices,
+  allowMultiple = false,
   disabled,
   answered,
   lng,
   onReply,
 }: {
   choices: string[];
+  allowMultiple?: boolean;
   disabled: boolean;
   answered: boolean;
   lng: string;
   onReply: (answer: string) => Promise<void>;
 }) {
   const { t } = useTranslation(lng, "concept-notes");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   const [custom, setCustom] = useState("");
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
   const locked = disabled || answered || sending;
-  const answer = custom.trim();
+  const answer = allowMultiple
+    ? [...selected, custom.trim()].filter(Boolean).join("; ")
+    : custom.trim();
 
   async function submit(reply: string) {
     if (locked || !reply || submitting.current) return;
@@ -46,6 +50,9 @@ export function ChatChoices({
       mt={3}
       data-testid="concept-note-chat-choices"
     >
+      {allowMultiple && !answered && (
+        <Text fontSize="body.sm">{t("chat-choices-pick-several")}</Text>
+      )}
       <VStack
         align="stretch"
         gap={0}
@@ -57,10 +64,18 @@ export function ChatChoices({
             key={choice}
             type="button"
             disabled={locked}
-            aria-pressed={selected === choice}
+            aria-pressed={selected.includes(choice)}
             onClick={() => {
-              setSelected(choice);
-              void submit(choice);
+              if (allowMultiple) {
+                setSelected((previous) =>
+                  previous.includes(choice)
+                    ? previous.filter((item) => item !== choice)
+                    : [...previous, choice],
+                );
+              } else {
+                setSelected([choice]);
+                void submit(choice);
+              }
             }}
             display="flex"
             alignItems="center"
@@ -70,10 +85,12 @@ export function ChatChoices({
             pr={2}
             textAlign="left"
             fontSize="body.sm"
-            bg={selected === choice ? "content.link/6" : "transparent"}
+            bg={selected.includes(choice) ? "content.link/6" : "transparent"}
             border={0}
-            color={selected === choice ? "content.link" : "content.primary"}
-            fontWeight={selected === choice ? "semibold" : "normal"}
+            color={
+              selected.includes(choice) ? "content.link" : "content.primary"
+            }
+            fontWeight={selected.includes(choice) ? "semibold" : "normal"}
             cursor={locked ? "default" : "pointer"}
             borderRadius="sm"
             _hover={
@@ -93,7 +110,9 @@ export function ChatChoices({
               flexShrink={0}
               boxSize="24px"
               borderRadius="sm"
-              bg={selected === choice ? "content.link/12" : "content.link/8"}
+              bg={
+                selected.includes(choice) ? "content.link/12" : "content.link/8"
+              }
               fontSize="body.sm"
               fontWeight="medium"
               aria-hidden="true"
@@ -103,7 +122,7 @@ export function ChatChoices({
             <Text as="span" overflowWrap="anywhere">
               {choice}
             </Text>
-            {selected === choice && (
+            {selected.includes(choice) && (
               <Icon as={LuCheck} boxSize={3.5} flexShrink={0} />
             )}
           </chakra.button>
@@ -112,7 +131,7 @@ export function ChatChoices({
       {!answered && (
         <>
           <Text fontSize="body.sm" mt={2}>
-            {t("chat-choices-or")}
+            {t(allowMultiple ? "chat-choices-add-custom" : "chat-choices-or")}
           </Text>
           <Flex gap={2} align="center">
             <Input
@@ -121,10 +140,12 @@ export function ChatChoices({
               placeholder={t("chat-choices-custom")}
               value={custom}
               disabled={locked}
-              onFocus={() => setSelected(null)}
+              onFocus={() => {
+                if (!allowMultiple) setSelected([]);
+              }}
               onChange={(event) => {
                 setCustom(event.target.value);
-                setSelected(null);
+                if (!allowMultiple) setSelected([]);
               }}
               onKeyDown={(event) => {
                 if (
@@ -153,7 +174,9 @@ export function ChatChoices({
             />
             <chakra.button
               type="button"
-              aria-label={t("chat-choices-send")}
+              aria-label={t(
+                allowMultiple ? "chat-choices-submit" : "chat-choices-send",
+              )}
               disabled={locked || !answer}
               onClick={() => void submit(answer)}
               minW="40px"
@@ -170,7 +193,11 @@ export function ChatChoices({
                 outlineColor: "content.link",
               }}
             >
-              <Icon as={LuArrowRight} boxSize={5} />
+              {allowMultiple ? (
+                t("chat-choices-submit")
+              ) : (
+                <Icon as={LuArrowRight} boxSize={5} />
+              )}
             </chakra.button>
           </Flex>
         </>

@@ -1,5 +1,11 @@
 /**
  * @swagger
+ * /api/v1/city/{city}/enabledModuleIds:
+ * /api/v1/city/{city}/  type: array
+ * /api/v1/city/{city}/  description: Module IDs enabled for this city project.
+ * /api/v1/city/{city}/  items:
+ * /api/v1/city/{city}/    type: string
+ * /api/v1/city/{city}/    format: uuid
  * /api/v1/city/{city}/years:
  *   get:
  *     tags:
@@ -63,6 +69,7 @@
 import { apiHandler } from "@/util/api";
 import { NextRequest, NextResponse } from "next/server";
 import createHttpError from "http-errors";
+import { ModuleService } from "@/backend/ModuleService";
 import { db } from "@/models";
 import UserService from "@/backend/UserService";
 
@@ -81,6 +88,9 @@ export const GET = apiHandler(
       throw new createHttpError.NotFound("City not found");
     }
 
+    const grants = await ModuleService.getEnabledModuleIdsByProject(
+      city.projectId ? [city.projectId] : [],
+    );
     return NextResponse.json({
       data: {
         city: {
@@ -93,6 +103,7 @@ export const GET = apiHandler(
           regionLocode: city.regionLocode,
           cityId: city.cityId,
         },
+        enabledModuleIds: grants.get(city.projectId ?? "") ?? [],
         years: city.inventories.map((inventory) => ({
           year: inventory.year,
           inventoryId: inventory.inventoryId,

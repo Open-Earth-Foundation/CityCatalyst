@@ -4,7 +4,7 @@ export interface ProjectModulesAttributes {
   id: string;
   projectId: string;
   moduleId: string;
-  expiresOn?: Date;
+  expiresOn?: Date | null;
 }
 
 export type ProjectModulesCreationAttributes = Optional<
@@ -19,7 +19,7 @@ export class ProjectModules
   declare public id: string;
   declare public projectId: string;
   declare public moduleId: string;
-  declare public expiresOn?: Date;
+  declare public expiresOn?: Date | null;
 
   static initModel(sequelize: Sequelize): typeof ProjectModules {
     ProjectModules.init(

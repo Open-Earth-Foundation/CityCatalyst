@@ -91,7 +91,7 @@ If a detail is not in the supplied data, leave it out instead of looking it up.
 
 <output>
 Return the overview as plain Markdown or, when useful choices are available,
-call `concept_note_ask_question` with `question: {message: string, options: string[]}`
+call `concept_note_ask_question` with `question: {message: string, options: string[], allow_multiple: boolean}`
 and put the overview in `message`. Use no preamble. Use short bold
 labels for the parts (for example **What I processed**), not Markdown
 headings. Use bullet lists for facts. Keep the message under 250 words.

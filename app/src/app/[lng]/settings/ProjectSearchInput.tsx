@@ -28,6 +28,7 @@ export default function ProjectSearchInput({
     >
       <Input
         type="search"
+        data-clima-filter={t("search-by-project")}
         placeholder={t("search-by-project")}
         borderRadius="minimal"
         borderWidth="1px"

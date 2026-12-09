@@ -28,7 +28,7 @@ export const useModuleAccess = ({
   useEffect(() => {
     if (!isLoading && !data?.hasAccess) {
       toaster.error({
-        title: t("not-found-description"),
+        title: t("page-not-found-description"),
       });
       const redirectPath = fallbackPath || `/${lng}`;
       router.push(redirectPath);

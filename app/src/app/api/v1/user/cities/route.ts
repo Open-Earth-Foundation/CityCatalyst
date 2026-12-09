@@ -34,6 +34,12 @@
  *                             type: string
  *                           locode:
  *                             type: string
+ *                       enabledModuleIds:
+ *                         type: array
+ *                         description: Module IDs enabled for this city project.
+ *                         items:
+ *                           type: string
+ *                           format: uuid
  *                       years:
  *                         type: array
  *                         items:
@@ -57,6 +63,7 @@
 import { apiHandler } from "@/util/api";
 import { NextRequest, NextResponse } from "next/server";
 import createHttpError from "http-errors";
+import { ModuleService } from "@/backend/ModuleService";
 import { db } from "@/models";
 
 export const GET = apiHandler(async (_req: NextRequest, context) => {
@@ -88,6 +95,9 @@ export const GET = apiHandler(async (_req: NextRequest, context) => {
     throw new createHttpError.NotFound("User not found");
   }
 
+  const grants = await ModuleService.getEnabledModuleIdsByProject(
+    user.cities.flatMap(({ projectId }) => (projectId ? [projectId] : [])),
+  );
   const data = user.cities.flatMap((city) => {
     return {
       city: {
@@ -100,6 +110,7 @@ export const GET = apiHandler(async (_req: NextRequest, context) => {
         regionLocode: city.regionLocode,
         cityId: city.cityId,
       },
+      enabledModuleIds: grants.get(city.projectId ?? "") ?? [],
       years: city.inventories.map((inventory) => ({
         year: inventory.year,
         inventoryId: inventory.inventoryId,

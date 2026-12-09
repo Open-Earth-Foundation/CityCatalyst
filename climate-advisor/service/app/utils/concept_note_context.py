@@ -11,6 +11,9 @@ from collections.abc import Callable
 from itertools import zip_longest
 from typing import Any
 
+from pydantic import ValidationError
+from app.models.responses import NumericChart
+
 
 def omit_context_identifiers(value: Any) -> Any:
     """Copy JSON data without identifier or fingerprint fields at any depth.
@@ -205,8 +208,8 @@ RENDER_VISUAL_TOOL_NAME = "concept_note_render_visual"
 VISUAL_RENDER_ACTION = "concept_note.visual.render"
 
 
-def rendered_visuals(tools_used: Any) -> list[dict[str, str]]:
-    """Return the title and HTML of each successful visual in stored tool calls.
+def rendered_visuals(tools_used: Any) -> list[dict[str, Any]]:
+    """Return the title and content of each successful visual in stored tool calls.
 
     The HTML is read from the call arguments, its only stored copy; earlier
     results also carried it in `data.html`.
@@ -222,17 +225,22 @@ def rendered_visuals(tools_used: Any) -> list[dict[str, str]]:
         if not isinstance(result, dict) or result.get("action") != VISUAL_RENDER_ACTION:
             continue
         data = result.get("data")
+        if result.get("success") is not True or not isinstance(data, dict):
+            continue
+        if not isinstance(data.get("title"), str):
+            continue
+        if "chart" in data:
+            try:
+                chart = NumericChart.model_validate(data["chart"])
+            except ValidationError:
+                continue
+            visuals.append({"title": data["title"], "chart": chart.model_dump()})
+            continue
         arguments = invocation.get("arguments")
         html = arguments.get("html") if isinstance(arguments, dict) else None
-        if not isinstance(html, str) and isinstance(data, dict):
+        if not isinstance(html, str):
             html = data.get("html")
-        if (
-            result.get("success") is True
-            and isinstance(data, dict)
-            and isinstance(data.get("title"), str)
-            and isinstance(html, str)
-            and html
-        ):
+        if isinstance(html, str) and html:
             visuals.append({"title": data["title"], "html": html})
     return visuals
 

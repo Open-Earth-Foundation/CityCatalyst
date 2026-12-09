@@ -233,8 +233,9 @@ export const api = createApi({
       getCitiesAndYears: builder.query<CityAndYearsResponse[], void>({
         query: () => "user/cities",
         transformResponse: (response: { data: CityAndYearsResponse[] }) =>
-          response.data.map(({ city, years }) => ({
+          response.data.map(({ city, years, enabledModuleIds }) => ({
             city,
+            enabledModuleIds,
             years: years.sort((a, b) => a.year - b.year),
           })),
         providesTags: ["CitiesAndInventories"],

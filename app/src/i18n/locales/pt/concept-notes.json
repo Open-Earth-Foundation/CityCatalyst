@@ -1,4 +1,7 @@
 {
+  "chat-choices-pick-several": "Selecione uma ou mais respostas.",
+  "chat-choices-add-custom": "Adicione sua própria resposta (opcional)",
+  "chat-choices-submit": "Enviar respostas",
   "workspace-narrative-more-sections": "Mais secções ({{count}})",
   "workspace-narrative-partial-support": "Apoio parcial",
   "wiring-eyebrow": "Construtor de Nota Conceitual · fiação local",

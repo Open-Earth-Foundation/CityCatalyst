@@ -225,6 +225,7 @@ it("restores valid choices but ignores malformed and user-supplied choices", () 
         role: "assistant",
         text: "Which?",
         choices: ["Budget", "Scope"],
+        allow_multiple: true,
       },
       {
         message_id: "2",
@@ -236,6 +237,7 @@ it("restores valid choices but ignores malformed and user-supplied choices", () 
     ],
   });
   expect(messages[0].choices).toEqual(["Budget", "Scope"]);
+  expect(messages[0].allowMultiple).toBe(true);
   expect(messages[1].choices).toBeUndefined();
   expect(messages[2].choices).toBeUndefined();
 });

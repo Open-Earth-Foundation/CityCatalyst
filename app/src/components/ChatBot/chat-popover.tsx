@@ -14,6 +14,7 @@ import { api } from "@/services/api";
 import { useAIButtonPosition } from "@/hooks/useAIButtonPosition";
 import { routeScreen } from "@/util/clima-screens";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { CHAT_SURFACE_ATTRIBUTE } from "./screen-context";
 
 const chatSurface = { [CHAT_SURFACE_ATTRIBUTE]: "" };
@@ -21,12 +22,12 @@ const chatSurface = { [CHAT_SURFACE_ATTRIBUTE]: "" };
 /** Width of the docked panel: part of the screen, so the page stays usable. */
 const PANEL_WIDTH = {
   base: "100vw",
-  md: "min(560px, calc(100vw - 48px))",
+  md: "44vw",
   lg: "clamp(560px, 42vw, 760px)",
 };
 const WIDE_PANEL_WIDTH = {
   base: "100vw",
-  md: "calc(100vw - 48px)",
+  md: "44vw",
   lg: "clamp(760px, 64vw, 1120px)",
 };
 
@@ -42,7 +43,14 @@ export default function ChatPopover({
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const launcherRef = useRef<HTMLButtonElement>(null);
+  const shouldFocusLauncher = useRef(false);
+  const mountLauncher = useCallback((button: HTMLButtonElement | null) => {
+    if (button && shouldFocusLauncher.current) {
+      shouldFocusLauncher.current = false;
+      button.focus({ preventScroll: true });
+    }
+  }, []);
+  const { data: session } = useSession();
   const { t } = useTranslation(language, "chat");
 
   // Disclaimer dialog state
@@ -84,8 +92,8 @@ export default function ChatPopover({
   }, [hasAcceptedDisclaimer]);
 
   const closeChat = useCallback(() => {
+    shouldFocusLauncher.current = true;
     setOpen(false);
-    launcherRef.current?.focus();
   }, []);
 
   const handleDisclaimerAccept = () => {
@@ -137,7 +145,7 @@ export default function ChatPopover({
       />
       {!open && (
         <Button
-          ref={launcherRef}
+          ref={mountLauncher}
           position="fixed"
           zIndex={1300}
           right={6}
@@ -190,7 +198,14 @@ export default function ChatPopover({
         boxShadow="0 24px 64px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08)"
         transition="width 200ms ease"
         onKeyDown={(event) => {
-          if (event.key === "Escape") closeChat();
+          if (
+            event.key === "Escape" &&
+            !event.defaultPrevented &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target)
+          ) {
+            closeChat();
+          }
         }}
         data-testid="clima-chat-panel"
         {...chatSurface}
@@ -232,7 +247,7 @@ export default function ChatPopover({
             variant="ghost"
             color="base.light"
             size="sm"
-            display={{ base: "none", md: "inline-flex" }}
+            display={{ base: "none", lg: "inline-flex" }}
             aria-label={wide ? t("panel-shrink") : t("panel-expand")}
             aria-pressed={wide}
             onClick={() => setWide((value) => !value)}
@@ -251,14 +266,18 @@ export default function ChatPopover({
             <Icon as={LuX} boxSize={5} />
           </IconButton>
         </HStack>
-        <ChatBot
-          inputRef={inputRef}
-          t={t}
-          lng={language}
-          inventoryId={effectiveInventoryId}
-          contextSuggestions={contextSuggestions}
-          onNavigate={handleNavigate}
-        />
+        {session?.user?.id && (
+          <ChatBot
+            key={session.user.id}
+            userId={session.user.id}
+            inputRef={inputRef}
+            t={t}
+            lng={language}
+            inventoryId={effectiveInventoryId}
+            contextSuggestions={contextSuggestions}
+            onNavigate={handleNavigate}
+          />
+        )}
       </Box>
     </>
   );

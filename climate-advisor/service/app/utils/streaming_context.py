@@ -176,7 +176,7 @@ def with_current_screen(
 
     fields = (
         "screen", "available_screens", "path", "title", "city_id", "inventory_id",
-        "visible_text", "headings", "visible_links", "accessible_cities",
+        "viewport", "active_filters", "visible_text", "headings", "visible_links", "accessible_cities",
     )
     snapshot = json.dumps({key: screen[key] for key in fields if key in screen}, ensure_ascii=False)
     if len(snapshot) > 24000:

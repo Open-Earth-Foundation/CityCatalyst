@@ -1,4 +1,7 @@
 {
+  "chat-choices-pick-several": "Sélectionnez une ou plusieurs réponses.",
+  "chat-choices-add-custom": "Ajoutez votre réponse (facultatif)",
+  "chat-choices-submit": "Envoyer les réponses",
   "workspace-narrative-more-sections": "Autres sections ({{count}})",
   "workspace-narrative-partial-support": "Justification partielle",
   "wiring-eyebrow": "Constructeur de Note Conceptuelle · câblage local",

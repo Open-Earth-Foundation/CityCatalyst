@@ -22,6 +22,7 @@ export function ChatInput({
   onSubmit,
   onStop,
   disabled,
+  isGenerating,
   placeholder,
   sendLabel,
   stopLabel,
@@ -55,7 +56,7 @@ export function ChatInput({
             outline: "none",
           }}
         />
-        {disabled ? (
+        {isGenerating ? (
           <IconButton
             onClick={onStop}
             colorScheme="red"

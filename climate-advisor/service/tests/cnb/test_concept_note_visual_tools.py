@@ -5,6 +5,7 @@ import json
 import pytest
 from agents.tool import ToolContext
 from app.tools.concept_note_visual_tools import concept_note_render_visual
+from app.utils.concept_note_context import rendered_visuals
 
 HTML = "<!doctype html><html><body><table><tr><td>1</td></tr></table></body></html>"
 
@@ -61,3 +62,26 @@ async def test_render_visual_rejects_oversize_html() -> None:
     assert result["error_code"] == "visual_html_too_large"
     assert result["data"] == {"html_chars": 200_001, "max_html_chars": 200_000}
     assert (await invoke("Chart", "x" * 200_000))["success"] is True
+
+
+async def test_numeric_chart_keeps_one_series_for_both_live_and_history() -> None:
+    chart = {
+        "unit": "tCO2e",
+        "source": "Sample",
+        "values": [{"label": str(n), "value": n} for n in [-3, 0, 4]],
+    }
+    arguments = {"title": "Net emissions", "html": None, "chart": chart}
+    payload = json.dumps(arguments)
+    context = ToolContext(
+        context=None, tool_call_id="chart",
+        tool_name=concept_note_render_visual.name, tool_arguments=payload,
+    )
+    result = json.loads(await concept_note_render_visual.on_invoke_tool(context, payload))
+    assert result["success"] is True
+    assert result["data"] == {"title": "Net emissions", "chart": chart}
+    invocation = {
+        "name": concept_note_render_visual.name,
+        "arguments": arguments,
+        "result_json": result,
+    }
+    assert rendered_visuals([invocation]) == [result["data"]]

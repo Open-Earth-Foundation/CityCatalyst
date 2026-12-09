@@ -32,9 +32,9 @@ Climate Advisor runs three chat modes through the same `/v1/messages` endpoint:
 
 1. General chat
    - Composes `prompts.core` with `prompts.chat`
-   - Uses the current turn's optional `context.screen_context` to explain visible page content.
-   - Offers in-app navigation through `preview_screen`, performs decimal arithmetic with `calculate`,
-     and shares interactive answer choices and sandboxed chat visuals with Concept Note Builder.
+   - Uses the current turn's optional `context.screen_context` to explain page content, with a separate unobscured viewport observation and explicitly shared search filters.
+   - Offers city-module-aware navigation through `preview_screen`. Inventory results open the read-only Results tab. Visible link previews use scoped IDs from the current turn. Performs decimal arithmetic with `calculate`,
+     and shares single- and multi-select questions and sandboxed visuals with Concept Note Builder. Numeric bar charts take a labeled series, unit and source. Both chat surfaces draw bars, ticks and zero on one common scale.
    - Always exposes `climate_vector_search`
    - Adds CityCatalyst inventory tools only when the request has token, user,
      and thread scope

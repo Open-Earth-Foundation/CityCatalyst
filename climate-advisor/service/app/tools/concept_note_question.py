@@ -23,6 +23,7 @@ class ConceptNoteQuestion(BaseModel):
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
     ]
+    allow_multiple: bool = False
     options: list[Answer] = Field(min_length=2, max_length=6)
 
     @field_validator("options")
@@ -34,8 +35,8 @@ class ConceptNoteQuestion(BaseModel):
         return values
 
 
-def saved_question_choices(tools: object) -> list[str] | None:
-    """Expose validated answer labels from history, never raw tool results."""
+def saved_question(tools: object) -> ConceptNoteQuestion | None:
+    """Recover the validated question for a stored assistant message."""
     if not isinstance(tools, list):
         return None
     for tool in reversed(tools):
@@ -45,7 +46,7 @@ def saved_question_choices(tools: object) -> list[str] | None:
         ):
             continue
         try:
-            return ConceptNoteQuestion.model_validate(tool.get("result_json")).options
+            return ConceptNoteQuestion.model_validate(tool.get("result_json"))
         except ValidationError:
             return None
     return None
@@ -58,7 +59,10 @@ async def concept_note_ask_question(question: ConceptNoteQuestion) -> str:
 
     message contains your concise user-facing explanation and ONE question as
     Markdown. options contains 2-6 contextual answer texts as plain text, without
-    letter prefixes or Markdown. The UI adds A/B/C labels and a free-text answer automatically.
+    letter prefixes or Markdown. Use allow_multiple=true when the user may
+    select several independent answers together. Offer each individual option
+    separately. For mutually exclusive answers use allow_multiple=false.
+    The UI adds A/B/C labels and a free-text answer automatically.
     Use when concrete choices make a clarification or next-step decision
     easier for the user, and always when the user asks for options or
     alternatives to choose from, such as rewrites; then each option holds one

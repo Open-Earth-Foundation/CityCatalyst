@@ -9,7 +9,7 @@ from agents.tool_context import ToolContext
 from app.tools.concept_note_question import (
     ConceptNoteQuestion,
     concept_note_ask_question,
-    saved_question_choices,
+    saved_question,
 )
 from app.utils.streaming_events import handle_tool_output
 from pydantic import ValidationError
@@ -45,6 +45,7 @@ async def test_invalid_tool_arguments_raise_instead_of_finishing_an_empty_reply(
 async def test_question_stream_persists_prose_and_only_exposes_validated_choices():
     question = {
         "message": "Where should we start?",
+        "allow_multiple": True,
         "options": ["Budget", "Partners", "Scope"],
     }
     handler = SimpleNamespace(
@@ -64,13 +65,15 @@ async def test_question_stream_persists_prose_and_only_exposes_validated_choices
     assert any(
         '"options"' in event and "event: tool_result" in event for event in events
     )
-    assert saved_question_choices(handler.tool_invocations) == question["options"]
+    assert saved_question(handler.tool_invocations).options == question["options"]
+    assert saved_question(handler.tool_invocations).allow_multiple is True
+    assert any('"allow_multiple": true' in event for event in events)
     assert (
-        saved_question_choices([{"name": "different_tool", "result_json": question}])
+        saved_question([{"name": "different_tool", "result_json": question}])
         is None
     )
     assert (
-        saved_question_choices(
+        saved_question(
             [{"name": "concept_note_ask_question", "result_json": {"options": ["x"]}}]
         )
         is None

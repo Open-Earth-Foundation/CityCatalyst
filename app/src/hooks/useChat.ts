@@ -19,6 +19,13 @@ import {
   type ScreenPreview,
 } from "@/util/clima-screens";
 import type { VisibleLink } from "@/components/ChatBot/screen-context";
+import {
+  readChatHistory,
+  readSessionItem,
+  savePreviewLink,
+  threadStorageKey,
+  writeSessionItem,
+} from "@/components/ChatBot/chat-session";
 import { TFunction } from "i18next";
 import { trackEvent } from "@/lib/analytics";
 
@@ -29,6 +36,7 @@ export interface ChatTurnContext {
 }
 
 interface UseChatProps {
+  userId?: string;
   inventoryId?: string;
   t: TFunction;
   /** Captures the current screen for each turn; called at send time. */
@@ -58,7 +66,7 @@ export function applyToolResult(
 ): Message {
   let next = message;
   const choices = readConceptNoteChoices(result);
-  if (choices) next = { ...next, choices };
+  if (choices) next = { ...next, ...choices };
   const visual = readConceptNoteToolVisual(result);
   if (
     visual &&
@@ -77,11 +85,28 @@ export function applyToolResult(
  * Clima chat hook — Climate Advisor only (no OpenAI Assistants fallback).
  * Shares the Concept Note chat's choices and visuals and adds screen previews.
  */
-export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
+export function useChat({
+  userId,
+  inventoryId,
+  t,
+  getTurnContext,
+}: UseChatProps) {
   const threadIdRef = useRef("");
+  const mounted = useRef(false);
+  const turnLinks = useRef<VisibleLink[]>([]);
+  // ChatBot is keyed by authenticated user, so each mount gets that user's tab pointer.
+  const [savedThread] = useState(() =>
+    userId ? readSessionItem(threadStorageKey(userId)) : null,
+  );
+  const [historyStatus, setHistoryStatus] = useState<
+    "loading" | "ready" | "error"
+  >(savedThread ? "loading" : "ready");
+  const [historyAttempt, setHistoryAttempt] = useState(0);
   const assistantIdRef = useRef<string | null>(null);
   const [userInput, setUserInput] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => [
+    { id: "initial", ...createInitialMessage(t) },
+  ]);
   const [inputDisabled, setInputDisabled] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [assistantStartedResponding, setAssistantStartedResponding] =
@@ -134,6 +159,12 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
     });
   };
 
+  const saveLink = (preview: ScreenPreview) => {
+    if (userId && threadIdRef.current) {
+      savePreviewLink(userId, threadIdRef.current, preview, turnLinks.current);
+    }
+  };
+
   const { startStream, stopStream } = useSSEStream({
     onMessage: (content: string) => {
       setAssistantStartedResponding(true);
@@ -143,11 +174,14 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
       }));
     },
     onToolResult: (result) => {
+      const preview = readScreenPreview(result);
+      if (preview) saveLink(preview);
       updateAssistant((message) => applyToolResult(message, result));
     },
     onDone: (data) => {
       const previews = readScreenPreviews(data.screen_previews);
       if (previews.length) {
+        previews.forEach(saveLink);
         updateAssistant((message) => addPreviews(message, previews));
       }
     },
@@ -165,13 +199,23 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
     },
   });
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopStream();
+    };
+  }, [stopStream]);
+
   const initializeThread = async () => {
     if (!threadIdRef.current) {
       const threadId = await chatService.initializeThread(async (data) => {
         const result = await createChatThread(data).unwrap();
         return { threadId: result.threadId };
       }, t);
+      if (!mounted.current) return;
       threadIdRef.current = threadId;
+      if (userId) writeSessionItem(threadStorageKey(userId), threadId);
     }
   };
 
@@ -180,6 +224,7 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
 
     try {
       await initializeThread();
+      if (!mounted.current) return;
 
       trackEvent("chat_message_sent", {
         inventory_id: inventoryId,
@@ -208,9 +253,11 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
 
   const startTurn = (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || assistantIdRef.current) return;
+    if (!trimmed || assistantIdRef.current || historyStatus !== "ready")
+      return false;
     // Capture before the reply renders, so the context is the user's screen.
     const turn = getTurnContext?.();
+    turnLinks.current = turn?.links ?? [];
     const assistantId = newId();
     assistantIdRef.current = assistantId;
     setMessages((prev) => [
@@ -226,13 +273,12 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
     setInputDisabled(true);
     setIsGenerating(true);
     void sendMessage(text, turn);
+    return true;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userInput.trim()) return;
-    startTurn(userInput);
-    setUserInput("");
+    if (startTurn(userInput)) setUserInput("");
   };
 
   const handleSuggestionClick = (message: string) => {
@@ -250,10 +296,49 @@ export function useChat({ inventoryId, t, getTurnContext }: UseChatProps) {
   };
 
   useEffect(() => {
-    setMessages([{ id: "initial", ...createInitialMessage(t) }]);
-  }, [t]);
+    if (!savedThread || !userId) return;
+    const controller = new AbortController();
+    const restore = async () => {
+      try {
+        const response = await fetch(
+          `/api/v1/chat/threads/${encodeURIComponent(savedThread)}/messages`,
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
+        if (controller.signal.aborted) return;
+        if ([403, 404, 422].includes(response.status)) {
+          writeSessionItem(threadStorageKey(userId), null);
+        } else {
+          if (!response.ok) throw new Error("Chat history unavailable");
+          const history = await response.json();
+          if (controller.signal.aborted) return;
+          if (
+            history?.thread_id !== savedThread ||
+            !Array.isArray(history.messages)
+          ) {
+            throw new Error("Invalid chat history");
+          }
+          const restored = readChatHistory(history, userId, savedThread);
+          threadIdRef.current = savedThread;
+          setMessages((initial) => [...initial.slice(0, 1), ...restored]);
+        }
+        setHistoryStatus("ready");
+      } catch {
+        if (!controller.signal.aborted) setHistoryStatus("error");
+      }
+    };
+    void restore();
+    return () => controller.abort();
+  }, [userId, savedThread, historyAttempt]);
 
   return {
+    historyStatus,
+    retryHistory: () => {
+      setHistoryStatus("loading");
+      setHistoryAttempt((n) => n + 1);
+    },
     userInput,
     setUserInput,
     messages,

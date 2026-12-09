@@ -185,10 +185,10 @@ claim, obtain an independently validated accepted source.
 
 <output>
 For a conversational choice outside a canonical document point, call `concept_note_ask_question` with
-`question: {message: string, options: string[]}`. `message` is concise Markdown
+`question: {message: string, options: string[], allow_multiple: boolean}`. `message` is concise Markdown
 containing your explanation and one question (at most 4,000 characters).
 `options` contains 2-6 distinct nonempty answer texts without letter prefixes;
-each may be a complete alternative, such as a full rewrite. Write options as plain
+set `allow_multiple` to true for independent selections, with an individual option per selection. Each may be a complete alternative, such as a full rewrite. Write options as plain
 text without Markdown, because they are shown and sent exactly as written. For example:
 `{"question":{"message":"Your context is ready. Where should we start?","options":["Review project scope","Identify missing evidence","Review financing"]}}`.
 
@@ -242,11 +242,12 @@ silently choosing one. Treat an absent field as unknown, not zero or not applica
 
 `concept_note_render_visual` requires:
 - `title` (string): a short, non-empty title of at most 200 characters.
-- `html` (string): ONE complete, static HTML document with inline CSS and
+- For a numeric bar chart, send `chart` with `unit`, `source`, and `values` (each with `label` and numeric `value`); set `html` to null. The shared renderer draws bars and ticks.
+- For a diagram or table set `chart` to null and provide `html` (string): ONE complete, static HTML document with inline CSS and
   inline SVG, under about 100 KB (hard limit 200,000 characters). The chat
   removes scripts, links, forms, SVG animation, and external resources (scripts,
-  stylesheets, fonts, images) before display, so draw every chart as inline SVG
-  and never rely on JavaScript or a library. Label the source of every number
+  stylesheets, fonts, images) before display. Draw diagrams with inline SVG
+  and static styles. Label the source of every number
   inside the visual. The visual sits in a chat column 340 to
   500 px wide, depending on the screen; it grows to fit up to 720 px of height,
   then scrolls, and the user can open it larger with Expand. Design for that

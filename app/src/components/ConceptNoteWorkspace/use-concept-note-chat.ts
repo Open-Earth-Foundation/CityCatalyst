@@ -167,7 +167,7 @@ export function useConceptNoteChat({
       if (choices && assistantId) {
         setMessages((current) =>
           current.map((message) =>
-            message.id === assistantId ? { ...message, choices } : message,
+            message.id === assistantId ? { ...message, ...choices } : message,
           ),
         );
       }

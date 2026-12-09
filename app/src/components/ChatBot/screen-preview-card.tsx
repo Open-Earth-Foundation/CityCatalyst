@@ -19,9 +19,11 @@ import { ReviewButton as Button } from "@/components/ConceptNoteWorkspace/review
 import { api } from "@/services/api";
 import {
   INVENTORY_NUMBER_SCREENS,
+  screenModule,
   type ClimaScreen,
   type ScreenPreview,
 } from "@/util/clima-screens";
+import { Modules } from "@/util/constants";
 import { convertKgToTonnes, toDecimal } from "@/util/helpers";
 
 import {
@@ -179,22 +181,43 @@ export function useScreenTarget(
 
   const isLoading =
     citiesLoading || (needsLookup && (inventoryLoading || cityLoading));
-  if (isLoading) return { target: null, isLoading };
   const allCities = cityYears
     ? [
         ...cities,
         ...accessibleCities([
           {
             city: cityYears.city,
+            enabledModuleIds: cityYears.enabledModuleIds,
             years: [...cityYears.years].sort((a, b) => a.year - b.year),
           },
         ]),
       ]
     : cities;
-  return {
-    target: resolveScreenTarget(preview, { lng, cities: allCities, links }),
-    isLoading: false,
-  };
+  const target = resolveScreenTarget(preview, {
+    lng,
+    cities: allCities,
+    links,
+  });
+  const module = screenModule(preview.screen);
+  const cityId = target.ok ? target.city?.cityId : undefined;
+  const needsAccess = !!module && !!cityId;
+  const access = api.useGetCityModuleAccessQuery(
+    { cityId: cityId ?? "", moduleId: module ? Modules[module].id : "" },
+    { skip: !needsAccess, refetchOnMountOrArgChange: true },
+  );
+  if (isLoading || (needsAccess && access.isFetching)) {
+    return { target: null, isLoading: true };
+  }
+  if (needsAccess && !access.currentData?.hasAccess) {
+    return {
+      target: {
+        ok: false,
+        reason: access.isError ? "module_unverified" : "module_unavailable",
+      },
+      isLoading: false,
+    };
+  }
+  return { target, isLoading: false };
 }
 
 interface ScreenPreviewCardProps {
@@ -222,6 +245,11 @@ export function ScreenPreviewCard({
       ? [target.city.name, target.year].filter(Boolean).join(" · ")
       : null;
   const isNewNote = preview.screen === "new_concept_note";
+  const title =
+    preview.screen === "inventory_review" ||
+    preview.screen === "inventory_results"
+      ? t(`screen-${preview.screen}`)
+      : preview.title;
 
   const open = () => {
     if (!target?.ok) return;
@@ -266,10 +294,12 @@ export function ScreenPreviewCard({
             color="content.primary"
             truncate
           >
-            {preview.title}
+            {title}
           </Text>
           <Text fontSize="label.sm" color="content.tertiary" truncate>
-            {subtitle ?? t(`screen-${preview.screen}`)}
+            {subtitle ??
+              ((target?.ok && target.link?.scope) ||
+                t(`screen-${preview.screen}`))}
           </Text>
         </Box>
       </HStack>
@@ -315,7 +345,7 @@ export function ScreenPreviewCard({
                 variant={isNewNote ? "solid" : "outline"}
                 onClick={open}
                 aria-label={t("screen-preview-open-label", {
-                  title: preview.title,
+                  title,
                   interpolation: { escapeValue: false },
                 })}
               >

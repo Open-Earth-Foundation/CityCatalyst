@@ -25,17 +25,27 @@ def saved_screen_previews(invocations: object) -> list[ScreenPreview]:
 
 @function_tool
 async def preview_screen(
-    screen: str, title: str, city_id: str | None, inventory_id: str | None
+    screen: str,
+    title: str,
+    city_id: str | None,
+    inventory_id: str | None,
+    link_id: str | None = None,
 ) -> str:
     """Offer an in-app destination preview. Use an available screen key from available_screens or visible_link.
 
-    Supply the exact link label as title for visible_link. For city or inventory
-    screens supply IDs from the current screen or authenticated inventory lookup.
+    For visible_link, copy the id from the matching visible_links item into link_id.
+    Use its label and scope to identify the destination. For inventory results,
+    use inventory_results. inventory_review opens the data-entry confirmation step.
+    For city or inventory screens use IDs from the current screen or inventory lookup.
     Pass null for irrelevant IDs. This opens no page and creates no records.
     """
     try:
         return ScreenPreview(
-            screen=screen, title=title, city_id=city_id, inventory_id=inventory_id
+            screen=screen,
+            title=title,
+            city_id=city_id,
+            inventory_id=inventory_id,
+            link_id=link_id,
         ).model_dump_json()
     except ValidationError:
         return json.dumps({"error": "Invalid screen, title or identifier."})

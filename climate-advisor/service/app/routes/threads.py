@@ -17,7 +17,7 @@ from app.models.responses import (
 from app.services.message_service import MessageService
 from app.services.thread_service import ThreadService
 from app.tools.workspace_tools import saved_screen_previews
-from app.tools.concept_note_question import saved_question_choices
+from app.tools.concept_note_question import saved_question
 from app.utils.citycatalyst_auth import (
     authenticate_write_request,
     normalize_write_context,
@@ -127,9 +127,10 @@ async def get_thread_messages(
         limit=limit,
     )
 
-    return ThreadMessagesResponse(
-        thread_id=thread.thread_id,
-        messages=[
+    history = []
+    for message in messages:
+        question = saved_question(message.tools_used)
+        history.append(
             ThreadMessageResponse(
                 message_id=message.message_id,
                 role=message.role.value,
@@ -137,9 +138,8 @@ async def get_thread_messages(
                 created_at=message.created_at,
                 visuals=rendered_visuals(message.tools_used),
                 screen_previews=saved_screen_previews(message.tools_used),
-                choices=saved_question_choices(message.tools_used),
+                choices=question.options if question else None,
+                allow_multiple=question.allow_multiple if question else False,
             )
-            for message in messages
-        ],
-    )
-
+        )
+    return ThreadMessagesResponse(thread_id=thread.thread_id, messages=history)

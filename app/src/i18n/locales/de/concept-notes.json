@@ -1,4 +1,7 @@
 {
+  "chat-choices-pick-several": "Wähle eine oder mehrere Antworten.",
+  "chat-choices-add-custom": "Eigene Antwort ergänzen (optional)",
+  "chat-choices-submit": "Antworten senden",
   "workspace-narrative-more-sections": "Weitere Abschnitte ({{count}})",
   "workspace-narrative-partial-support": "Teilweise belegt",
   "wiring-eyebrow": "Konzeptnotizen-Ersteller · lokale Verdrahtung",

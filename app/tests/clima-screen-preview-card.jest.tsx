@@ -18,11 +18,13 @@ type Query = { data?: unknown; isLoading: boolean; isError?: boolean };
 const queries: {
   cities: Query;
   results: Query;
+  access: { currentData?: { hasAccess: boolean }; isError?: boolean };
   cityYears: Query;
   inventory: Query;
 } = {
   cities: { isLoading: false },
   results: { isLoading: false },
+  access: {},
   cityYears: { isLoading: false },
   inventory: { isLoading: false },
 };
@@ -33,6 +35,7 @@ jest.unstable_mockModule("next/navigation", () => ({
 }));
 jest.unstable_mockModule("@/services/api", () => ({
   api: {
+    useGetCityModuleAccessQuery: () => queries.access,
     useGetCitiesAndYearsQuery: () => queries.cities,
     useGetUserInfoQuery: () => ({ data: { numberFormat: undefined } }),
     useGetResultsQuery: () => queries.results,
@@ -67,6 +70,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   push.mockReset();
+  queries.access = { currentData: { hasAccess: true } };
   queries.cities = {
     isLoading: false,
     data: [
@@ -181,4 +185,27 @@ it("offers no open action for a city the user cannot reach", async () => {
 
   expect(container.querySelector("button")).toBeNull();
   expect(container.textContent).toContain("screen-preview-unknown_city");
+});
+
+it("withholds the open action for a disabled city module", async () => {
+  queries.access = { currentData: { hasAccess: false } };
+  await render({
+    screen: "meed_finance",
+    title: "MEED Finance",
+    cityId: "la",
+    inventoryId: "la-2023",
+  });
+  expect(container.textContent).toContain("screen-preview-module_unavailable");
+  expect(container.querySelector("button")).toBeNull();
+});
+it("navigates directly to the real reports tab with a canonical destination title", async () => {
+  await render({
+    screen: "inventory_results",
+    title: "Custom model label",
+    cityId: "la",
+    inventoryId: "la-2023",
+  });
+  expect(container.textContent).toContain("screen-inventory_results");
+  await act(async () => button().click());
+  expect(push).toHaveBeenCalledWith("/en/cities/la/GHGI/la-2023?tab=results");
 });

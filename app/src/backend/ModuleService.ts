@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import { db } from "@/models";
 import { ModuleAccessService } from "./ModuleAccessService";
 import type { Module, ModuleAttributes } from "@/models/Module";
@@ -6,6 +7,29 @@ import type { ProjectModules } from "@/models/ProjectModules";
 type ProjectModulesWithModule = ProjectModules & { module: Module };
 
 export class ModuleService {
+  /** Read the active module IDs for a user's city projects in one query. */
+  public static async getEnabledModuleIdsByProject(projectIds: string[]) {
+    const idsByProject = new Map<string, string[]>();
+    if (!projectIds.length) return idsByProject;
+    const grants = await db.models.ProjectModules.findAll({
+      attributes: ["projectId", "moduleId"],
+      where: {
+        projectId: [...new Set(projectIds)],
+        [Op.or]: [
+          { expiresOn: { [Op.is]: null } },
+          { expiresOn: { [Op.gte]: new Date() } },
+        ],
+      },
+      raw: true,
+    });
+    for (const { projectId, moduleId } of grants) {
+      const ids = idsByProject.get(projectId) ?? [];
+      ids.push(moduleId);
+      idsByProject.set(projectId, ids);
+    }
+    return idsByProject;
+  }
+
   public static async getEnabledProjectModules(
     projectId: string,
   ): Promise<ModuleAttributes[]> {

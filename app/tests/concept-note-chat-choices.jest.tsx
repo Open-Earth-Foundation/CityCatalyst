@@ -169,3 +169,10 @@ it("keeps the sent choices marked on an answered question", async () => {
     ["Scope", "true"],
   ]);
 });
+
+it("marks a single-select pill only when the reply was exactly that choice", async () => {
+  await render(false, true, false, "Budget; but only for transport");
+  expect(
+    container.querySelectorAll('button[aria-pressed="true"]'),
+  ).toHaveLength(0);
+});

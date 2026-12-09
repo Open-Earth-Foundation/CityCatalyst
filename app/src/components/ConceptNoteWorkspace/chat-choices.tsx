@@ -5,13 +5,28 @@ import { chakra, Flex, Icon, Input, Text, VStack } from "@chakra-ui/react";
 import { LuArrowRight, LuCheck, LuPencil } from "react-icons/lu";
 import { useTranslation } from "@/i18n/client";
 
-/** The choices a sent reply picked, so an answered question keeps its pill after a remount. */
-function chosenFrom(choices: string[], answer?: string) {
+/**
+ * The choices a sent reply picked, so an answered question keeps its pills
+ * after a remount. Multiple answers are joined with "; ", and a choice may
+ * itself contain "; ", so longer choices are matched (and consumed) first.
+ */
+function chosenFrom(
+  choices: string[],
+  answer: string | undefined,
+  multiple: boolean,
+) {
   if (!answer) return [];
-  const parts = answer.split("; ");
-  return choices.filter(
-    (choice) => choice === answer || parts.includes(choice),
-  );
+  if (!multiple) return choices.filter((choice) => choice === answer);
+  let rest = `; ${answer}; `;
+  const picked = new Set<string>();
+  for (const choice of [...choices].sort((a, b) => b.length - a.length)) {
+    const segment = `; ${choice}; `;
+    const at = rest.indexOf(segment);
+    if (at === -1) continue;
+    picked.add(choice);
+    rest = `${rest.slice(0, at)}; ${rest.slice(at + segment.length)}`;
+  }
+  return choices.filter((choice) => picked.has(choice));
 }
 
 /** Suggested and custom replies stay inside the message that asked the question. */
@@ -44,7 +59,7 @@ export function ChatChoices({
     : custom.trim();
   const shown =
     answered && selected.length === 0
-      ? chosenFrom(choices, sentAnswer)
+      ? chosenFrom(choices, sentAnswer, allowMultiple)
       : selected;
   const count = selected.length + (custom.trim() ? 1 : 0);
 
@@ -239,7 +254,7 @@ export function ChatChoices({
                 alignItems="center"
                 justifyContent="center"
                 cursor="pointer"
-                _hover={{ bg: "interactive.secondary/90" }}
+                _hover={{ boxShadow: "inset 0 0 0 999px rgba(0, 0, 31, 0.14)" }}
                 _disabled={{
                   bg: "background.neutral",
                   color: "content.tertiary",
@@ -274,7 +289,7 @@ export function ChatChoices({
                 fontSize="14px"
                 fontWeight="semibold"
                 cursor="pointer"
-                _hover={{ bg: "interactive.secondary/90" }}
+                _hover={{ boxShadow: "inset 0 0 0 999px rgba(0, 0, 31, 0.14)" }}
                 _disabled={{
                   bg: "background.neutral",
                   color: "content.tertiary",

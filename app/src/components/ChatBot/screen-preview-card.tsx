@@ -292,14 +292,12 @@ function PreviewRow({
   title,
   context,
   variant = "default",
-  label,
   onOpen,
 }: {
   icon: IconType;
   title: string;
   context?: ReactNode;
   variant?: RowVariant;
-  label?: string;
   onOpen?: () => void;
 }) {
   const interactive = variant !== "disabled" && Boolean(onOpen);
@@ -327,7 +325,7 @@ function PreviewRow({
           lineHeight="20px"
           fontWeight="semibold"
           color={primary ? "base.light" : "content.primary"}
-          truncate
+          truncate={variant === "default"}
         >
           {title}
         </Text>
@@ -338,7 +336,7 @@ function PreviewRow({
             mt="2px"
             color={
               primary
-                ? "base.light/85"
+                ? "base.light"
                 : variant === "disabled"
                   ? "content.secondary"
                   : "content.tertiary"
@@ -389,7 +387,6 @@ function PreviewRow({
     <chakra.button
       type="button"
       onClick={onOpen}
-      aria-label={label}
       {...layout}
       bg={primary ? "content.link" : "transparent"}
       border={0}
@@ -397,7 +394,11 @@ function PreviewRow({
       cursor="pointer"
       transition="background 0.15s ease"
       _hover={{
-        bg: primary ? "interactive.secondary/90" : "content.link/4",
+        bg: primary ? "content.link" : "content.link/4",
+        // Darken the primary row so white text keeps its contrast on hover.
+        boxShadow: primary
+          ? "inset 0 0 0 999px rgba(0, 0, 31, 0.14)"
+          : undefined,
         "& .preview-row-arrow": {
           bg: primary ? "base.light/24" : "content.link",
           color: "base.light",
@@ -406,8 +407,8 @@ function PreviewRow({
       }}
       _focusVisible={{
         outline: "2px solid",
-        outlineColor: "content.link",
-        outlineOffset: "2px",
+        outlineColor: primary ? "base.light" : "content.link",
+        outlineOffset: "-3px",
       }}
     >
       {content}
@@ -457,10 +458,6 @@ export function ScreenPreviewCard({
     router.push(target.href);
     onNavigate?.();
   };
-  const label = t("screen-preview-open-label", {
-    title,
-    interpolation: { escapeValue: false },
-  });
 
   const unavailable = !isLoading && !target?.ok;
   const primary = Boolean(isNewNote && target?.ok);
@@ -513,7 +510,6 @@ export function ScreenPreviewCard({
               : undefined
           }
           variant="primary"
-          label={label}
           onOpen={open}
         />
       ) : (
@@ -522,7 +518,6 @@ export function ScreenPreviewCard({
             icon={screenIcon(preview.screen)}
             title={title}
             context={context}
-            label={label}
             onOpen={open}
           />
           {showYears && target.city && (

@@ -105,7 +105,7 @@ jest.unstable_mockModule("@/backend/GHGINativeInputCatalogService", () => ({
   syncPendingGHGIOcrArtifacts,
   withdrawGHGIImportCatalog,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 

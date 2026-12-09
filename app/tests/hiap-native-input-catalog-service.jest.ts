@@ -63,7 +63,7 @@ jest.mock("@/backend/NativeInputCatalogService", () => ({
   supersedeNativeInput,
   withdrawNativeInput,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
 }));
 

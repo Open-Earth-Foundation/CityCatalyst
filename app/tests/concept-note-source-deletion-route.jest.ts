@@ -14,7 +14,7 @@ jest.unstable_mockModule("@/lib/auth/access-token-validator", () => ({
   validatePAT: jest.fn(),
 }));
 jest.unstable_mockModule("@/lib/highlight", () => ({ H: null }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
 }));
 const { DELETE } =

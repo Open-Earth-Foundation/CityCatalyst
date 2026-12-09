@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import type { LLMClient, LLMCompleteOptions, LLMConfig } from "@/backend/llm";
+import type {
+  LLMClient,
+  LLMCompleteOptions,
+  LLMConfig,
+} from "@/modules/shared/llm";
 import type {
   CrvaDraftValue,
   CrvaFigure,

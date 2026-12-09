@@ -11,7 +11,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { cases } from "../helpers/cases";
 
-jest.unstable_mockModule("@/lib/email", () => ({
+jest.unstable_mockModule("@/modules/shared/mail", () => ({
   sendEmail: jest.fn(async () => undefined),
 }));
 const { POST: createUserInvites } =

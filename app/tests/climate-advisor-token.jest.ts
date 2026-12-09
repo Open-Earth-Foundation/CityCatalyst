@@ -11,7 +11,7 @@ import { issueClimateAdvisorUserToken } from "@/backend/climate-advisor-token";
 import { callConceptNoteApi } from "@/backend/concept-notes";
 import { callClimateAdvisor } from "@/backend/agentic/ghgi/stationary-energy/ca";
 import { createClimateAdvisorThread } from "@/backend/chat/climate-advisor";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { cases } from "./helpers/cases";
 
 const originalFetch = global.fetch;

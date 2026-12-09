@@ -4,8 +4,12 @@
  * Prompts ask for canonical sector/subsector names and GPC reference numbers when present in the document.
  */
 
-import { createLLMClient, LLMError, LLMErrorCode } from "@/backend/llm";
-import { logger } from "@/services/logger";
+import {
+  createLLMClient,
+  LLMError,
+  LLMErrorCode,
+} from "@/modules/shared/server";
+import { logger } from "@/modules/shared";
 import { EXTRACTION_RESPONSE_SCHEMA } from "@/backend/extraction-response-schema";
 import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
 import { resolveGpcRefNo } from "@/util/GHGI/gpc-ref-resolver";

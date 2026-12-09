@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { pdfExtractionModel } from "@/backend/ingestion-benchmark/model-config";
-import type { LLMFileConfig } from "@/backend/llm/types";
+import type { LLMFileConfig } from "@/modules/shared/llm/types";
 import { cases } from "../../helpers/cases";
 
 const file = (

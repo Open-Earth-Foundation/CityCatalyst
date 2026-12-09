@@ -13,7 +13,7 @@ import { splitOcrPages } from "@/backend/ingest/plugins/ccra/extract-crva-fields
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import type { IngestPluginContext } from "@/backend/ingest/plugin";
 import type { IngestItemRecord } from "@/backend/ingest/types";
-import type { LLMClient } from "@/backend/llm";
+import type { LLMClient } from "@/modules/shared/llm";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import { cases } from "../helpers/cases";
 

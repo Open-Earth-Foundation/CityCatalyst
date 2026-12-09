@@ -10,7 +10,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { cases } from "../helpers/cases";
 
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({ complete: jest.fn() }),
   LLMError: class LLMError extends Error {},
   LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },

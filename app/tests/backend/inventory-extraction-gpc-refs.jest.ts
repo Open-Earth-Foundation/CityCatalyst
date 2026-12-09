@@ -10,7 +10,7 @@ import { cases } from "../helpers/cases";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({ complete }),
   LLMError: class LLMError extends Error {
     code: string;

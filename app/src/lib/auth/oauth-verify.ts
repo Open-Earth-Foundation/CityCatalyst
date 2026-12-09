@@ -17,7 +17,7 @@
  */
 import createHttpError from "http-errors";
 import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from "jose";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   getOAuthAudience,
   getOAuthIssuer,

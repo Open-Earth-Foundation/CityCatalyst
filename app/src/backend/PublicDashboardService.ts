@@ -5,7 +5,7 @@ import type { InventoryAttributes } from "@/models/init-models";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { ModuleDashboardService } from "@/backend/ModuleDashboardService";
 import PopulationService from "@/backend/PopulationService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import type {
   CityDashboardResponse,
   GHGInventorySummary,

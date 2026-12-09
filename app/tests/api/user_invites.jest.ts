@@ -15,7 +15,9 @@ import { cases } from "../helpers/cases";
 const sendEmailMock = jest.fn(async () => {
   throw new Error("Invalid login: 535 Authentication failed");
 });
-jest.unstable_mockModule("@/lib/email", () => ({ sendEmail: sendEmailMock }));
+jest.unstable_mockModule("@/modules/shared/mail", () => ({
+  sendEmail: sendEmailMock,
+}));
 // Imported after the mock is registered so the route picks up the mocked module.
 const { POST: createUserInvites } =
   await import("@/app/api/v1/user/invites/route");

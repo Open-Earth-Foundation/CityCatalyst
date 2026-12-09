@@ -5,7 +5,7 @@ import { languages } from "@/i18n/settings";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { hiapApiWrapper } from "@/backend/hiap/HiapApiService";
 import { HIAction, LANGUAGES } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const generateRankingRequest = z.object({
   action: z.any(), // HIAction object - using z.any() for flexibility

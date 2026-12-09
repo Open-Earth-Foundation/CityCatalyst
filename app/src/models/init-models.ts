@@ -1,4 +1,4 @@
-import type { Sequelize } from "sequelize";
+﻿import type { Sequelize } from "sequelize";
 // The composition root for the package model registrations (CC-1312). It is
 // the only code outside a package allowed to import a package's models.ts.
 /* eslint-disable no-restricted-imports */
@@ -313,37 +313,6 @@ import {
 } from "./UnrankedActionSelection";
 
 import {
-  OAuthClient as _OAuthClient,
-  OAuthClientAttributes,
-  OAuthClientCreationAttributes,
-  OAuthClientOptionalAttributes,
-} from "./OAuthClient";
-import {
-  OAuthClientI18N as _OAuthClientI18N,
-  OAuthClientI18NAttributes,
-  OAuthClientI18NCreationAttributes,
-  OAuthClientI18NOptionalAttributes,
-} from "./OAuthClientI18N";
-
-import { OAuthClientAuthz as _OAuthClientAuthz } from "./OAuthClientAuthz";
-import {
-  OAuthClientAuthzAttributes,
-  OAuthClientAuthzCreationAttributes,
-  OAuthClientAuthzOptionalAttributes,
-} from "./OAuthClientAuthz";
-import {
-  AuthorizationCode as _AuthorizationCode,
-  AuthorizationCodeAttributes,
-  AuthorizationCodeCreationAttributes,
-  AuthorizationCodeOptionalAttributes,
-} from "./AuthorizationCode";
-import {
-  RefreshToken as _RefreshToken,
-  RefreshTokenAttributes,
-  RefreshTokenCreationAttributes,
-  RefreshTokenOptionalAttributes,
-} from "./RefreshToken";
-import {
   PersonalAccessToken as _PersonalAccessToken,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
@@ -425,11 +394,6 @@ export {
   _UnrankedActionSelection as UnrankedActionSelection,
   _Module as Module,
   _ProjectModules as ProjectModules,
-  _OAuthClient as OAuthClient,
-  _OAuthClientI18N as OAuthClientI18N,
-  _OAuthClientAuthz as OAuthClientAuthz,
-  _AuthorizationCode as AuthorizationCode,
-  _RefreshToken as RefreshToken,
   _PersonalAccessToken as PersonalAccessToken,
   _ConsentRecord as ConsentRecord,
   _RetentionActionLog as RetentionActionLog,
@@ -560,21 +524,6 @@ export type {
   ModuleCreationAttributes,
   ProjectModulesAttributes,
   ProjectModulesCreationAttributes,
-  OAuthClientAttributes,
-  OAuthClientCreationAttributes,
-  OAuthClientOptionalAttributes,
-  OAuthClientI18NAttributes,
-  OAuthClientI18NCreationAttributes,
-  OAuthClientI18NOptionalAttributes,
-  OAuthClientAuthzAttributes,
-  OAuthClientAuthzCreationAttributes,
-  OAuthClientAuthzOptionalAttributes,
-  AuthorizationCodeAttributes,
-  AuthorizationCodeCreationAttributes,
-  AuthorizationCodeOptionalAttributes,
-  RefreshTokenAttributes,
-  RefreshTokenCreationAttributes,
-  RefreshTokenOptionalAttributes,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
   PersonalAccessTokenOptionalAttributes,
@@ -670,11 +619,6 @@ export function initModels(sequelize: Sequelize) {
     UnrankedActionSelection: models.UnrankedActionSelectionModel,
     Module: models.Module,
     ProjectModules: models.ProjectModules,
-    OAuthClient: models.OAuthClient,
-    OAuthClientI18N: models.OAuthClientI18N,
-    OAuthClientAuthz: models.OAuthClientAuthz,
-    AuthorizationCode: models.AuthorizationCode,
-    RefreshToken: models.RefreshToken,
     PersonalAccessToken: models.PersonalAccessToken,
     ConsentRecord: models.ConsentRecord,
     RetentionActionLog: models.RetentionActionLog,

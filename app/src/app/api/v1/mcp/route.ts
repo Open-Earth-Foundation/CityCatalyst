@@ -55,7 +55,7 @@
  */
 import { apiHandler } from "@/util/api";
 import { NextRequest, NextResponse } from "next/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { ErrorCode, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { AppSession } from "@/lib/auth";
 

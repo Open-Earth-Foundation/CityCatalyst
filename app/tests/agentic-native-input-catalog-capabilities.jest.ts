@@ -10,9 +10,7 @@ import { cases } from "./helpers/cases";
 import createHttpError from "http-errors";
 
 import type { AppSession } from "@/lib/auth";
-import { Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
-import { expectStatusCode, mockRequest, setupTests } from "./helpers";
 
 const discoverNativeInputs = jest.fn();
 const readNativeInputCapability = jest.fn();
@@ -26,13 +24,18 @@ jest.unstable_mockModule(
     readNativeInputCapability,
   }),
 );
-jest.unstable_mockModule("@/util/feature-flags", () => ({
+jest.unstable_mockModule("@/modules/shared/feature-flags", () => ({
   FeatureFlags: {
     CA_SERVICE_INTEGRATION: "CA_SERVICE_INTEGRATION",
   },
   hasFeatureFlag,
   hasServerFeatureFlag,
 }));
+
+// Loaded after the mocks: @/lib/auth and ./helpers load "@/modules/shared",
+// which would link the real feature-flags module before the mock above.
+const { Auth } = await import("@/lib/auth");
+const { expectStatusCode, mockRequest, setupTests } = await import("./helpers");
 
 let discoverRoute: typeof import("@/app/api/v1/internal/ca/capabilities/native-inputs/discover/route").POST;
 let readRoute: typeof import("@/app/api/v1/internal/ca/capabilities/native-inputs/read/route").POST;

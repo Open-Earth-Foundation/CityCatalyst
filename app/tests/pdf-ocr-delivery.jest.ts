@@ -24,7 +24,7 @@ jest.unstable_mockModule("@/backend/PdfOcrService", () => ({
   getConceptNoteSourceFormat: getSourceFormat,
   isLegacyMarkdownOnlyPdfJob: isLegacyMarkdownOnlyPdfJobMock,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { warn: jest.fn() },
 }));
 

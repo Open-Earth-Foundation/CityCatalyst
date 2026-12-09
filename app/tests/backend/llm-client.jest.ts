@@ -7,14 +7,14 @@ import {
   jest,
 } from "@jest/globals";
 
-import { createLLMClient } from "@/backend/llm/client";
-import { resetLLMConfigCache } from "@/backend/llm/config";
-import { LLMError, LLMErrorCode } from "@/backend/llm/types";
+import { createLLMClient } from "@/modules/shared/llm/client";
+import { resetLLMConfigCache } from "@/modules/shared/llm/config";
+import { LLMError, LLMErrorCode } from "@/modules/shared/llm/types";
 import type {
   ILLMAdapter,
   LLMConfig,
   LLMCompleteResult,
-} from "@/backend/llm/types";
+} from "@/modules/shared/llm/types";
 import { cases } from "../helpers/cases";
 
 const config: LLMConfig = {

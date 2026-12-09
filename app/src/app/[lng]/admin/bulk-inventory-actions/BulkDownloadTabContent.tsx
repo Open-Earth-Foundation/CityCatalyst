@@ -14,7 +14,7 @@ import { TFunction } from "i18next";
 import React, { FC, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 interface BulkActionsTabContentProps {
   t: TFunction;

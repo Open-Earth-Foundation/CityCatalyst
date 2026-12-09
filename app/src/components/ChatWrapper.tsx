@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { hasOwnAssistant } from "@/util/clima-screens";
 import { isDashboardRoute, isPreAuthRoute } from "@/util/iframe-routes";
 
 // Pulls in the full ChatBot UI and its dependencies — load it lazily so
@@ -18,11 +19,8 @@ function isChatExcludedRoute(pathname: string) {
   return (
     isDashboardRoute(pathname) ||
     isPreAuthRoute(pathname) ||
-    pathname.includes("/draft/stationary-energy") ||
     /^\/[^/]+\/cities\/onboarding(\/|$)/.test(pathname) ||
-    // Concept Note workspaces have their own chat; the list keeps Clima so a
-    // "new concept note" preview can land there.
-    /(^|\/)concept-notes\/[^/]+/.test(pathname)
+    hasOwnAssistant(pathname)
   );
 }
 

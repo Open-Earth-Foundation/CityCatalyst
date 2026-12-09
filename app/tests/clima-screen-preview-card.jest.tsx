@@ -29,6 +29,12 @@ const queries: {
   inventory: { isLoading: false },
 };
 const skipped: Record<string, boolean> = {};
+const createThread = jest.fn((_body: { title: string }) => ({
+  unwrap: async () => ({ threadId: "thread-1" }),
+}));
+const startRun = jest.fn((_body: Record<string, unknown>) => ({
+  unwrap: async () => ({ run_id: "run-1" }),
+}));
 
 jest.unstable_mockModule("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -37,6 +43,9 @@ jest.unstable_mockModule("@/services/api", () => ({
   api: {
     useGetCityModuleAccessQuery: () => queries.access,
     useGetCitiesAndYearsQuery: () => queries.cities,
+    useGetCityQuery: () => ({ data: { projectId: "project-1" } }),
+    useCreateChatThreadMutation: () => [createThread],
+    useStartConceptNoteRunMutation: () => [startRun],
     useGetUserInfoQuery: () => ({ data: { numberFormat: undefined } }),
     useGetResultsQuery: () => queries.results,
     useGetInventoryQuery: (_id: string, options: { skip: boolean }) => {
@@ -158,14 +167,27 @@ it("previews the inventory's real totals and opens it", async () => {
   expect(onNavigate).toHaveBeenCalled();
 });
 
-it("starts a new concept note for the city", async () => {
-  await render({ screen: "new_concept_note", title: "New note", cityId: "la" });
+it("creates a new concept note and opens its workspace directly", async () => {
+  const onNavigate = await render({
+    screen: "new_concept_note",
+    title: "New note",
+    cityId: "la",
+  });
 
   expect(container.textContent).toContain(
     "screen-preview-new-concept-note:Los Angeles",
   );
   await act(async () => button().click());
-  expect(push).toHaveBeenCalledWith("/en/cities/la/concept-notes?new=1");
+  expect(startRun).toHaveBeenCalledWith(
+    expect.objectContaining({
+      cityId: "la",
+      initialUploads: [],
+      projectId: "project-1",
+      threadId: "thread-1",
+    }),
+  );
+  expect(push).toHaveBeenCalledWith("/en/cities/la/concept-notes/run-1");
+  expect(onNavigate).toHaveBeenCalledWith("/en/cities/la/concept-notes/run-1");
 });
 
 it("checks a city outside direct memberships with the city-years read", async () => {

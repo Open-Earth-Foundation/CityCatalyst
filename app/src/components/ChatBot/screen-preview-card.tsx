@@ -6,10 +6,11 @@ import {
   HStack,
   Icon,
   Skeleton,
+  Spinner,
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { TFunction } from "i18next";
 import type { IconType } from "react-icons";
@@ -25,6 +26,10 @@ import {
   LuSettings,
 } from "react-icons/lu";
 
+import {
+  defaultConceptNoteName,
+  useStartBlankConceptNote,
+} from "@/components/ConceptNoteDashboard/start-concept-note";
 import { api } from "@/services/api";
 import {
   INVENTORY_NUMBER_SCREENS,
@@ -275,7 +280,7 @@ interface ScreenPreviewCardProps {
   links: VisibleLink[];
   lng: string;
   t: TFunction;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }
 
 type RowVariant = "default" | "primary" | "disabled";
@@ -292,12 +297,15 @@ function PreviewRow({
   title,
   context,
   variant = "default",
+  busy = false,
   onOpen,
 }: {
   icon: IconType;
   title: string;
   context?: ReactNode;
   variant?: RowVariant;
+  /** Disables the row and swaps the arrow for a spinner while it works. */
+  busy?: boolean;
   onOpen?: () => void;
 }) {
   const interactive = variant !== "disabled" && Boolean(onOpen);
@@ -366,7 +374,14 @@ function PreviewRow({
         transition="transform 0.15s ease, background 0.15s ease, color 0.15s ease"
         aria-hidden
       >
-        <Icon as={variant === "disabled" ? LuLock : LuArrowRight} boxSize={4} />
+        {busy ? (
+          <Spinner size="xs" />
+        ) : (
+          <Icon
+            as={variant === "disabled" ? LuLock : LuArrowRight}
+            boxSize={4}
+          />
+        )}
       </Box>
     </>
   );
@@ -387,11 +402,13 @@ function PreviewRow({
     <chakra.button
       type="button"
       onClick={onOpen}
+      disabled={busy}
+      aria-busy={busy || undefined}
       {...layout}
       bg={primary ? "content.link" : "transparent"}
       border={0}
       borderRadius="11px"
-      cursor="pointer"
+      cursor={busy ? "progress" : "pointer"}
       transition="background 0.15s ease"
       _hover={{
         bg: primary ? "content.link" : "content.link/4",
@@ -453,10 +470,43 @@ export function ScreenPreviewCard({
     preview.screen === "city_inventories" &&
     Boolean(target.city?.inventories.length);
 
+  const startNote = useStartBlankConceptNote();
+  const { data: noteCity } = api.useGetCityQuery(
+    target?.ok && target.city ? target.city.cityId : "",
+    { skip: !isNewNote || !target?.ok || !target.city },
+  );
+  const [creating, setCreating] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
+  const creatingRef = useRef(false);
+
+  const go = (href: string) => {
+    onNavigate?.(href);
+    router.push(href);
+  };
   const open = () => {
     if (!target?.ok) return;
-    router.push(target.href);
-    onNavigate?.();
+    go(target.href);
+  };
+  // A new concept note is created here and opened straight in its workspace.
+  const createNote = async () => {
+    if (!target?.ok || !target.city || creatingRef.current) return;
+    const cityId = target.city.cityId;
+    creatingRef.current = true;
+    setCreating(true);
+    setCreateFailed(false);
+    try {
+      const runId = await startNote({
+        cityId,
+        name: defaultConceptNoteName(lng, t("screen-preview-untitled-note")),
+        projectId: noteCity?.projectId ?? null,
+      });
+      go(`/${lng}/cities/${cityId}/concept-notes/${runId}`);
+    } catch {
+      setCreateFailed(true);
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
   };
 
   const unavailable = !isLoading && !target?.ok;
@@ -502,15 +552,20 @@ export function ScreenPreviewCard({
           icon={LuFilePlus2}
           title={t("screen-preview-start-concept-note")}
           context={
-            target.city
-              ? t("screen-preview-new-concept-note", {
-                  city: target.city.name,
-                  interpolation: { escapeValue: false },
-                })
-              : undefined
+            creating
+              ? t("screen-preview-creating-note")
+              : createFailed
+                ? t("screen-preview-create-note-failed")
+                : target.city
+                  ? t("screen-preview-new-concept-note", {
+                      city: target.city.name,
+                      interpolation: { escapeValue: false },
+                    })
+                  : undefined
           }
           variant="primary"
-          onOpen={open}
+          busy={creating}
+          onOpen={target.city ? createNote : open}
         />
       ) : (
         <>

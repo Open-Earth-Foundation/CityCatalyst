@@ -12,7 +12,7 @@ import { AskAiIcon } from "../icons";
 import { Button } from "@/components/ui/button";
 import { api } from "@/services/api";
 import { useAIButtonPosition } from "@/hooks/useAIButtonPosition";
-import { routeScreen } from "@/util/clima-screens";
+import { hasOwnAssistant, routeScreen } from "@/util/clima-screens";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { CHAT_SURFACE_ATTRIBUTE } from "./screen-context";
@@ -127,9 +127,17 @@ export default function ChatPopover({
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // On phones the panel covers the page, so opening a screen closes it.
-  const handleNavigate = useCallback(() => {
-    if (!window.matchMedia("(min-width: 48em)").matches) setOpen(false);
+  // Opening a screen with its own assistant (a Concept Note workspace or the
+  // agentic Stationary Energy flow) hands over to it, so Clima closes. On
+  // phones the panel covers the page, so opening any screen closes it.
+  const handleNavigate = useCallback((href: string) => {
+    const { pathname } = new URL(href, window.location.href);
+    if (
+      hasOwnAssistant(pathname) ||
+      !window.matchMedia("(min-width: 48em)").matches
+    ) {
+      setOpen(false);
+    }
   }, []);
 
   // Use the new hook to position the AI button

@@ -26,7 +26,7 @@ export interface ChatBotProps {
   inventoryId?: string;
   contextSuggestions?: { preview: string; message: string }[] | null;
   /** Called after a preview opens another screen. */
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }
 
 /** Builds the per-turn context from the screen the user is looking at. */

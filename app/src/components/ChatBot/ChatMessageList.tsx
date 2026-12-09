@@ -64,7 +64,7 @@ interface ChatMessageListProps {
   lng: string;
   t: TFunction;
   onReply?: (answer: string) => Promise<void>;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }
 
 function AssistantAvatar() {

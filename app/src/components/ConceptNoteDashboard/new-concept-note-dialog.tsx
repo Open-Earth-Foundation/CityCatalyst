@@ -44,6 +44,7 @@ import {
   formatFileSize,
   validateConceptNoteSourceFile,
 } from "../ConceptNoteWiringHarness/utils";
+import { defaultConceptNoteName } from "./start-concept-note";
 
 interface NewConceptNoteDialogProps {
   retryRun?: ConceptNoteRun;
@@ -55,15 +56,6 @@ interface NewConceptNoteDialogProps {
   open: boolean;
   projectId?: string | null;
   projectName?: string | null;
-}
-
-function defaultConceptNoteName(locale: string, label: string): string {
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date());
-  return `${label} · ${date}`;
 }
 
 function fileIdentity(file: File): string {

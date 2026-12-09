@@ -90,6 +90,17 @@ export const SCREEN_DEFINITIONS = {
 
 export type ClimaScreen = keyof typeof SCREEN_DEFINITIONS;
 
+/**
+ * Concept Note workspaces and the Stationary Energy agentic flow have their
+ * own assistant, so Clima closes when it opens them and stays hidden there.
+ */
+export function hasOwnAssistant(pathname: string) {
+  return (
+    pathname.includes("/draft/stationary-energy") ||
+    /(^|\/)concept-notes\/[^/]+/.test(pathname)
+  );
+}
+
 export const CLIMA_SCREENS = Object.keys(SCREEN_DEFINITIONS) as ClimaScreen[];
 
 export function screenModule(screen: ClimaScreen) {

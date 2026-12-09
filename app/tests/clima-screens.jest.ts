@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import en from "@/i18n/locales/en/chat.json";
 import {
+  hasOwnAssistant,
   CLIMA_SCREENS,
   readScreenPreview,
   readScreenPreviews,
@@ -95,4 +96,13 @@ describe("screen preview contract", () => {
       CLIMA_SCREENS.filter((screen) => !labels[`screen-${screen}`]),
     ).toEqual([]);
   });
+});
+
+it("hands over to screens with their own assistant", () => {
+  expect(hasOwnAssistant("/en/cities/c/concept-notes/run-1")).toBe(true);
+  expect(
+    hasOwnAssistant("/en/cities/c/GHGI/i/draft/stationary-energy/review"),
+  ).toBe(true);
+  expect(hasOwnAssistant("/en/cities/c/concept-notes")).toBe(false);
+  expect(hasOwnAssistant("/en/cities/c/GHGI/i")).toBe(false);
 });

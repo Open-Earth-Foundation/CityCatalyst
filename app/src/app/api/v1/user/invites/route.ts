@@ -289,9 +289,11 @@ export const POST = apiHandler(async (req, { session }) => {
               : {}),
           }),
         );
-        const translatedSubject = EmailService.getTranslation(
-          invitingUser,
-          "invite-multiple.subject",
+        const translatedSubject = (
+          await EmailService.getTranslation(
+            invitingUser,
+            "invite-multiple.subject",
+          )
         ).subject;
 
         // Email is best-effort: invite URL is still returned for clipboard copy.

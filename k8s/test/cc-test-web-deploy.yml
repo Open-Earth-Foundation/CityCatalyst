@@ -57,7 +57,7 @@ spec:
               cpu: "1000m"
           livenessProbe:
             httpGet:
-              path: /api/v0/check/liveness
+              path: /api/v1/check/liveness/
               port: 3000
             timeoutSeconds: 5
             periodSeconds: 10
@@ -65,7 +65,7 @@ spec:
             initialDelaySeconds: 5
           readinessProbe:
             httpGet:
-              path: /api/v0/check/health
+              path: /api/v1/check/health/
               port: 3000
             timeoutSeconds: 5
             periodSeconds: 10
@@ -73,7 +73,7 @@ spec:
             initialDelaySeconds: 5
           startupProbe:
             httpGet:
-              path: /api/v0/check/liveness
+              path: /api/v1/check/liveness/
               port: 3000
             timeoutSeconds: 5
             failureThreshold: 60

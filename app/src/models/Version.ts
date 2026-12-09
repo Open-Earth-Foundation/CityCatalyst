@@ -157,6 +157,18 @@ export class Version
             unique: true,
             fields: [{ name: "version_id" }],
           },
+          {
+            name: "idx_version_inventory_id_entry_id_created",
+            fields: [
+              { name: "inventory_id" },
+              { name: "entry_id" },
+              { name: "created" },
+            ],
+          },
+          {
+            name: "idx_version_previous_version_id",
+            fields: [{ name: "previous_version_id" }],
+          },
         ],
       },
     );

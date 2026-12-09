@@ -95,6 +95,10 @@ export class DataSourceEmissionsFactor
               { name: "emissions_factor_id" },
             ],
           },
+          {
+            name: "idx_data_source_emissions_factor_emissions_factor_id",
+            fields: [{ name: "emissions_factor_id" }],
+          },
         ],
       },
     );

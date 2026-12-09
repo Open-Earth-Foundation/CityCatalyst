@@ -1,15 +1,15 @@
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
-import OpenAI from "openai";
 import { NextRequest, NextResponse } from "next/server";
+import type { APIError as OpenAIAPIError } from "openai";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { ForeignKeyConstraintError, ValidationError } from "sequelize";
 import { ZodError } from "zod";
 
 import "@/util/big_int_json";
-import {
-  IngestItemError,
-  ingestItemErrorStatus,
-} from "@/backend/ingest/types";
+import { IngestItemError, ingestItemErrorStatus } from "@/backend/ingest/types";
 import { isGrantActive } from "@/backend/oauth/grants";
 import { isPATToken, validatePAT } from "@/lib/auth/access-token-validator";
 import { getOAuthJwksUri } from "@/lib/auth/oauth-config";
@@ -552,10 +552,10 @@ export function apiHandler(
         session,
       };
 
-      result = await handler(req, context);
+      result = await compressJsonResponse(req, await handler(req, context));
     } catch (err) {
       error = err as Error;
-      result = errorHandler(err);
+      result = await errorHandler(err);
     }
 
     const record = {
@@ -580,7 +580,141 @@ export function apiHandler(
   };
 }
 
-function errorHandler(err: unknown) {
+// `next start` compresses pages but never route-handler responses: Next copies
+// their headers with appendHeader, which stores Content-Type as an array, and
+// the compression middleware only accepts a string. Nothing in front of the
+// pods compresses either, so JSON is gzipped here.
+const COMPRESSION_MIN_BYTES = 1024;
+// Measured in a 1-CPU container on real responses. Up to about 100 KB every
+// level takes 1-3 ms, so level 4 is used for its smaller output. A 5 MB
+// activity list takes 75 ms at level 4 and 23 ms at level 1, and the 17 MB
+// sector results 330 ms and 120 ms, for output 2-7% larger: large bodies use
+// level 1.
+const GZIP_LEVEL = 4;
+const GZIP_LEVEL_LARGE = 1;
+const LARGE_BODY_BYTES = 1024 * 1024;
+const gzipAsync = promisify(gzip);
+
+function acceptsGzip(acceptEncoding: string | null): boolean {
+  if (!acceptEncoding) {
+    return false;
+  }
+  let gzipQuality: number | undefined;
+  let wildcardQuality: number | undefined;
+  for (const entry of acceptEncoding.split(",")) {
+    const [rawName, ...params] = entry.split(";");
+    const name = rawName.trim().toLowerCase();
+    let quality = 1;
+    for (const param of params) {
+      const [key, value] = param.split("=");
+      if (key.trim().toLowerCase() === "q") {
+        const parsed = Number(value);
+        quality = Number.isFinite(parsed) ? parsed : 0;
+      }
+    }
+    if (name === "gzip" || name === "x-gzip") {
+      gzipQuality = Math.max(gzipQuality ?? 0, quality);
+    } else if (name === "*") {
+      wildcardQuality = quality;
+    }
+  }
+  return (gzipQuality ?? wildcardQuality ?? 0) > 0;
+}
+
+function isJsonContentType(contentType: string | null): boolean {
+  return contentType?.split(";")[0].trim().toLowerCase() === "application/json";
+}
+
+/**
+ * Gzips a successful JSON response when the client accepts gzip. Anything
+ * else, including event streams, files, errors, HEAD and bodies that are
+ * already encoded, is returned unchanged. JSON bodies are already fully in
+ * memory, so buffering them costs nothing extra, and zlib runs on the thread
+ * pool so a large body does not block the event loop while it compresses.
+ */
+export async function compressJsonResponse(
+  req: Request,
+  response: ApiResponse,
+): Promise<ApiResponse> {
+  if (
+    req.method === "HEAD" ||
+    response.status < 200 ||
+    response.status >= 300 ||
+    response.status === 204 ||
+    response.status === 206 ||
+    !response.body ||
+    response.bodyUsed ||
+    response.headers.has("Content-Encoding") ||
+    !isJsonContentType(response.headers.get("Content-Type")) ||
+    !acceptsGzip(req.headers.get("Accept-Encoding"))
+  ) {
+    return response;
+  }
+
+  const body = new Uint8Array(await response.arrayBuffer());
+  const headers = new Headers(response.headers);
+  const init = {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  };
+  if (body.byteLength < COMPRESSION_MIN_BYTES) {
+    return new Response(body, init);
+  }
+
+  const compressed = await gzipAsync(body, {
+    level: body.byteLength >= LARGE_BODY_BYTES ? GZIP_LEVEL_LARGE : GZIP_LEVEL,
+  });
+  headers.set("Content-Encoding", "gzip");
+  headers.set("Content-Length", String(compressed.byteLength));
+  headers.append("Vary", "Accept-Encoding");
+  return new Response(new Uint8Array(compressed), init);
+}
+
+function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) {
+    return false;
+  }
+  const opaque = etag.replace(/^W\//, "");
+  return ifNoneMatch
+    .split(",")
+    .map((candidate) => candidate.trim())
+    .some(
+      (candidate) =>
+        candidate === "*" || candidate.replace(/^W\//, "") === opaque,
+    );
+}
+
+/**
+ * A JSON response with a weak ETag, answered with 304 when the browser
+ * already has the same body. `no-cache` keeps the browser asking every time,
+ * so the data is never older than with no caching headers. Only the body
+ * transfer is saved.
+ */
+export function jsonWithEtag(req: Request, data: unknown): NextResponse {
+  const body = JSON.stringify(data);
+  const etag = `W/"${createHash("sha1").update(body).digest("base64url")}"`;
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  if (etagMatches(req.headers.get("If-None-Match"), etag)) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+  return new NextResponse(body, {
+    headers: { ...headers, "Content-Type": "application/json" },
+  });
+}
+
+// openai is loaded only to recognise its errors. Such an error can only exist
+// once a route has loaded the package itself, so the check imports it lazily
+// and only for errors shaped like one, keeping it out of every other route.
+async function asOpenAIApiError(err: unknown): Promise<OpenAIAPIError | null> {
+  if (!(err instanceof Error) || !("status" in err) || !("headers" in err)) {
+    return null;
+  }
+  const { APIError } = await import("openai");
+  return err instanceof APIError ? err : null;
+}
+
+async function errorHandler(err: unknown): Promise<NextResponse> {
   logger.error(err);
   if (err instanceof ManualInputValidationError) {
     return NextResponse.json(
@@ -653,10 +787,12 @@ function errorHandler(err: unknown) {
       },
       { status: 409 },
     );
-  } else if (err instanceof OpenAI.APIError) {
-    const { name, status, headers, message } = err;
-    return NextResponse.json({ name, status, headers, message }, { status });
   } else {
+    const openAIError = await asOpenAIApiError(err);
+    if (openAIError) {
+      const { name, status, headers, message } = openAIError;
+      return NextResponse.json({ name, status, headers, message }, { status });
+    }
     const errorMessage = err instanceof Error ? err.message : String(err);
     return NextResponse.json(
       { error: { message: "Internal server error", error: errorMessage } },

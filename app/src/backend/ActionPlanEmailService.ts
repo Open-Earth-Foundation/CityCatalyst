@@ -1,11 +1,13 @@
-import { render } from "react-email";
-import ActionPlanReadyTemplate from "@/lib/emails/ActionPlanReadyTemplate";
 import NotificationService from "@/backend/NotificationService";
 import { User } from "@/models/User";
 import { logger } from "@/services/logger";
-import i18next from "@/i18n/server";
 import { LANGUAGES } from "@/util/types";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";
+import { lazyImport } from "@/util/lazy-import";
+
+// HiapApiService imports this for every HIAP route and the HIAP cron, but an
+// email goes out only when an action plan finishes.
+const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));
 
 export interface SendActionPlanEmailInput {
   user: User;
@@ -35,6 +37,9 @@ export default class ActionPlanEmailService {
         },
         "Sending action plan ready email",
       );
+
+      const { i18next, render, ActionPlanReadyTemplate } =
+        await loadEmailRuntime();
 
       // Get translations for the email subject
       const t = i18next.getFixedT(language || LANGUAGES.en, "emails");

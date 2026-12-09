@@ -31,6 +31,9 @@ describe("User Invites API", () => {
 
   beforeAll(async () => {
     setupTests();
+    // The email code loads on first use. Loading it here keeps Jest's one-off
+    // compile of those modules out of the first sending test's time limit.
+    await import("@/backend/email-runtime");
     await db.initialize();
     await db.models.User.upsert({ userId: testUserID, name: "TEST_USER" });
 

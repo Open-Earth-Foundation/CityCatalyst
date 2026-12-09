@@ -2,31 +2,18 @@ import createHttpError from "http-errors";
 import type { User, UserAttributes } from "@/models/User";
 import { Organization } from "@/models/Organization";
 import jwt from "jsonwebtoken";
-import { sendEmail } from "@/lib/email";
-import { render } from "react-email";
-import InviteToOrganizationTemplate from "@/lib/emails/InviteToOrganizationTemplate";
 import { logger } from "@/services/logger";
-import ProjectCreatedNotificationTemplate from "@/lib/emails/ProjectCreatedNotificationTemplate";
 import { Project } from "@/models/Project";
-import ProjectDeletedNotificationTemplate from "@/lib/emails/ProjectDeletedNotificationTemplate";
-import CitySlotChangedNotificationTemplate from "@/lib/emails/CitySlotChangedNotification";
-import AccountFrozenNotificationTemplate from "@/lib/emails/AccountFrozenNotificationTemplate";
-import AccountUnFrozenNotificationTemplate from "@/lib/emails/AccountUnFrozenNotificationTemplate";
 import { City, CityAttributes } from "@/models/City";
-import RemoveUserFromMultipleCitiesTemplate from "@/lib/emails/RemoveUsersFromMultipleCities";
 import { ACTION_TYPES, LANGUAGES, OrganizationRole } from "@/util/types";
-import RoleUpdateNotificationTemplate from "@/lib/emails/RoleUpdateNotificationTemplate";
-import CitiesAddedToProjectNotificationTemplate from "@/lib/emails/CitiesAddedToProjectNotification";
-import i18next from "@/i18n/server";
-import InviteUserToMultipleCitiesTemplate from "@/lib/emails/InviteUserToMultipleCitiesTemplate";
-import AdminNotificationTemplate from "@/lib/emails/AdminNotificationTemplate";
-import AdminInviteAcceptedTemplate from "@/lib/emails/AdminInviteAcceptedTemplate";
-import ForgotPasswordTemplate from "@/lib/emails/ForgotPasswordTemplate";
-import InviteUserTemplate from "@/lib/emails/InviteUserTemplate";
-import confirmRegistrationTemplate from "@/lib/emails/confirmRegistrationTemplate";
 import { UserFileResponse } from "@/util/types";
-import HiapRankingReadyTemplate from "@/lib/emails/HiapRankingReadyTemplate";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";
+import { lazyImport } from "@/util/lazy-import";
+
+// UserService, HiapService and many routes import this service, but few
+// requests send an email, so the renderer, templates, SMTP client and email
+// locale bundles load on the first email.
+const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));
 
 interface EmailTranslation {
   subject: string;
@@ -34,11 +21,12 @@ interface EmailTranslation {
 }
 
 export default class EmailService {
-  static getTranslation(
+  static async getTranslation(
     user: { preferredLanguage?: LANGUAGES } | null,
     key: string,
-  ): EmailTranslation {
+  ): Promise<EmailTranslation> {
     const language = user?.preferredLanguage || LANGUAGES.en;
+    const { i18next } = await loadEmailRuntime();
 
     // Split the key to handle nested translations like "invite-organization.subject"
     const keyParts = key.split(".");
@@ -104,6 +92,8 @@ export default class EmailService {
     const url = `${host}/cities/onboarding?${params.toString()}`;
 
     try {
+      const { render, sendEmail, InviteToOrganizationTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         InviteToOrganizationTemplate({
           url,
@@ -112,9 +102,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "invite-organization.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "invite-organization.subject")
       ).subject;
 
       await sendEmail({
@@ -149,6 +138,8 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const { render, sendEmail, ProjectCreatedNotificationTemplate } =
+            await loadEmailRuntime();
           const html = await render(
             ProjectCreatedNotificationTemplate({
               url,
@@ -159,9 +150,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "project-created.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "project-created.subject")
           ).subject;
 
           await sendEmail({
@@ -192,6 +182,8 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const { render, sendEmail, ProjectDeletedNotificationTemplate } =
+            await loadEmailRuntime();
           const html = await render(
             ProjectDeletedNotificationTemplate({
               url,
@@ -202,9 +194,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "project-deleted.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "project-deleted.subject")
           ).subject;
 
           await sendEmail({
@@ -235,6 +226,8 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const { render, sendEmail, CitySlotChangedNotificationTemplate } =
+            await loadEmailRuntime();
           const html = await render(
             CitySlotChangedNotificationTemplate({
               url,
@@ -245,9 +238,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "city-slot-changed.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "city-slot-changed.subject")
           ).subject;
 
           await sendEmail({
@@ -274,6 +266,8 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const { render, sendEmail, AccountFrozenNotificationTemplate } =
+            await loadEmailRuntime();
           const html = await render(
             AccountFrozenNotificationTemplate({
               url,
@@ -282,9 +276,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "account-frozen.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "account-frozen.subject")
           ).subject;
 
           await sendEmail({
@@ -311,6 +304,8 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const { render, sendEmail, AccountUnFrozenNotificationTemplate } =
+            await loadEmailRuntime();
           const html = await render(
             AccountUnFrozenNotificationTemplate({
               url,
@@ -319,9 +314,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "account-unfrozen.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "account-unfrozen.subject")
           ).subject;
 
           await sendEmail({
@@ -354,6 +348,8 @@ export default class EmailService {
     const url = `${host}/login`;
 
     try {
+      const { render, sendEmail, RemoveUserFromMultipleCitiesTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         RemoveUserFromMultipleCitiesTemplate({
           url,
@@ -364,9 +360,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "remove-multiple-cities.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "remove-multiple-cities.subject")
       ).subject;
 
       await sendEmail({
@@ -401,6 +396,8 @@ export default class EmailService {
     const url = `${host}/login`;
 
     try {
+      const { render, sendEmail, RoleUpdateNotificationTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         RoleUpdateNotificationTemplate({
           url,
@@ -411,9 +408,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "role-update.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "role-update.subject")
       ).subject;
 
       await sendEmail({
@@ -452,6 +448,11 @@ export default class EmailService {
     await Promise.all(
       users.map(async (user) => {
         try {
+          const {
+            render,
+            sendEmail,
+            CitiesAddedToProjectNotificationTemplate,
+          } = await loadEmailRuntime();
           const html = await render(
             CitiesAddedToProjectNotificationTemplate({
               url,
@@ -469,9 +470,8 @@ export default class EmailService {
             }),
           );
 
-          const translatedSubject = this.getTranslation(
-            user,
-            "cities-added.subject",
+          const translatedSubject = (
+            await this.getTranslation(user, "cities-added.subject")
           ).subject;
 
           await sendEmail({
@@ -504,6 +504,8 @@ export default class EmailService {
     const url = `${host}/login`;
 
     try {
+      const { render, sendEmail, InviteUserToMultipleCitiesTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         InviteUserToMultipleCitiesTemplate({
           url,
@@ -514,9 +516,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "invite-multiple.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "invite-multiple.subject")
       ).subject;
 
       await sendEmail({
@@ -547,6 +548,8 @@ export default class EmailService {
     const url = `${host}/login`;
 
     try {
+      const { render, sendEmail, RemoveUserFromMultipleCitiesTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         RemoveUserFromMultipleCitiesTemplate({
           url,
@@ -557,9 +560,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "remove-multiple-cities.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "remove-multiple-cities.subject")
       ).subject;
       await sendEmail({
         to: email,
@@ -579,6 +581,8 @@ export default class EmailService {
     user: User | null;
   }) {
     try {
+      const { render, sendEmail, InviteToOrganizationTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         InviteToOrganizationTemplate({
           url,
@@ -587,9 +591,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "invite-organization.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "invite-organization.subject")
       ).subject;
 
       await sendEmail({
@@ -618,6 +621,8 @@ export default class EmailService {
     language?: string;
   }) {
     try {
+      const { render, sendEmail, AdminNotificationTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         AdminNotificationTemplate({
           user,
@@ -628,9 +633,11 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        { preferredLanguage: (language as LANGUAGES) || LANGUAGES.en },
-        "admin-notification.subject",
+      const translatedSubject = (
+        await this.getTranslation(
+          { preferredLanguage: (language as LANGUAGES) || LANGUAGES.en },
+          "admin-notification.subject",
+        )
       ).subject;
 
       await sendEmail({
@@ -660,6 +667,8 @@ export default class EmailService {
     const url = `${host}/reset-password?token=${token}`;
 
     try {
+      const { render, sendEmail, ForgotPasswordTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         ForgotPasswordTemplate({
           url,
@@ -667,9 +676,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "reset-password.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "reset-password.subject")
       ).subject;
 
       await sendEmail({
@@ -704,6 +712,8 @@ export default class EmailService {
     language?: string;
   }) {
     try {
+      const { render, sendEmail, InviteUserTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         InviteUserTemplate({
           url,
@@ -715,9 +725,11 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        { preferredLanguage: (language as LANGUAGES) || LANGUAGES.en },
-        "invite.subject",
+      const translatedSubject = (
+        await this.getTranslation(
+          { preferredLanguage: (language as LANGUAGES) || LANGUAGES.en },
+          "invite.subject",
+        )
       ).subject;
 
       await sendEmail({
@@ -743,6 +755,8 @@ export default class EmailService {
     const url = `${host}/confirm-registration?token=${token}`;
 
     try {
+      const { render, sendEmail, confirmRegistrationTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         confirmRegistrationTemplate({
           url,
@@ -751,9 +765,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "welcome.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "welcome.subject")
       ).subject;
 
       await sendEmail({
@@ -771,6 +784,8 @@ export default class EmailService {
     const url = `${host}/login`;
 
     try {
+      const { render, sendEmail, AdminInviteAcceptedTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         AdminInviteAcceptedTemplate({
           url,
@@ -779,9 +794,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "admin-invite-accepted.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "admin-invite-accepted.subject")
       ).subject;
 
       await sendEmail({
@@ -813,6 +827,8 @@ export default class EmailService {
     // Must be the city-scoped HIAP page — `/hiap/` is not a valid app route (CC-746).
     const url = buildHiapInventoryUrl(cityId, inventoryId, language);
     try {
+      const { render, sendEmail, HiapRankingReadyTemplate } =
+        await loadEmailRuntime();
       const html = await render(
         HiapRankingReadyTemplate({
           url,
@@ -821,9 +837,8 @@ export default class EmailService {
         }),
       );
 
-      const translatedSubject = this.getTranslation(
-        user,
-        "hiap-ranking-ready.subject",
+      const translatedSubject = (
+        await this.getTranslation(user, "hiap-ranking-ready.subject")
       ).subject;
 
       await sendEmail({

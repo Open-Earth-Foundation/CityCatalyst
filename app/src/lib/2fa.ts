@@ -1,8 +1,12 @@
 import type { User } from "@/models/User";
 import { logger } from "@/services/logger";
 import { generateSecret, generateURI, verify } from "otplib";
-import QRCode from "qrcode";
 import crypto from "node:crypto";
+import { lazyImport } from "@/util/lazy-import";
+
+// auth.ts imports this module, so it is in almost every route; the QR code
+// encoder is only needed during 2FA setup.
+const loadQRCode = lazyImport(() => import("qrcode"));
 
 export const recoveryTokenLength = 10;
 
@@ -21,6 +25,7 @@ export const generateTwoFactorSecret = (email: string) => {
 // Generate QR code as data URL
 export const generateQRCode = async (otpAuthUrl: string) => {
   try {
+    const { default: QRCode } = await loadQRCode();
     const qrCodeDataUrl = await QRCode.toDataURL(otpAuthUrl);
     return qrCodeDataUrl;
   } catch (error) {

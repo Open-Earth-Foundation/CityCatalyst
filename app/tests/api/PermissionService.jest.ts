@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from "@jest/globals";
+import { beforeAll, afterAll, describe, expect, it, jest } from "@jest/globals";
 import { db } from "@/models";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { UserRole } from "@/util/types";
@@ -597,6 +597,220 @@ describe("PermissionService", () => {
       );
 
       expect(result.resource).toBeUndefined();
+    });
+  });
+
+  // Pins every role outcome so query changes in the resolver and role checker
+  // cannot change who gets which role.
+  describe("role matrix", () => {
+    let privateInventoryId: string;
+    let publicInventoryId: string;
+    let otherOrgCollaboratorId: string;
+    let outsiderId: string;
+
+    beforeAll(async () => {
+      otherOrgCollaboratorId = randomUUID();
+      outsiderId = randomUUID();
+      await db.models.User.bulkCreate([
+        { userId: otherOrgCollaboratorId, name: "Other Org Collaborator" },
+        { userId: outsiderId, name: "Outsider" },
+      ]);
+      const otherCity = await db.models.City.findByPk(otherTestData.cityId);
+      await otherCity!.addUser(otherOrgCollaboratorId);
+
+      privateInventoryId = randomUUID();
+      publicInventoryId = randomUUID();
+      await db.models.Inventory.bulkCreate([
+        {
+          inventoryId: privateInventoryId,
+          inventoryName: "Matrix private",
+          year: 2022,
+          cityId: testData.cityId,
+        },
+        {
+          inventoryId: publicInventoryId,
+          inventoryName: "Matrix public",
+          year: 2021,
+          cityId: testData.cityId,
+          isPublic: true,
+        },
+      ]);
+    });
+
+    const roleOf = async (
+      userId: string | null,
+      context: Parameters<typeof PermissionService.checkAccess>[1],
+      role: Roles = Roles.User,
+    ) => {
+      const session = userId ? createSession(userId, role) : null;
+      try {
+        const access = await PermissionService.checkAccess(session, context, {
+          excludeResource: true,
+        });
+        return { role: access.userRole, organizationId: access.organizationId };
+      } catch (error) {
+        return { status: (error as { status?: number }).status };
+      }
+    };
+
+    it("private inventory", async () => {
+      const context = { inventoryId: privateInventoryId };
+      const org = testData.organizationId;
+      expect(await roleOf(systemAdminUserId, context, Roles.Admin)).toEqual({
+        role: UserRole.ORG_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(orgAdminUserId, context)).toEqual({
+        role: UserRole.ORG_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(projectAdminUserId, context)).toEqual({
+        role: UserRole.PROJECT_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(collaboratorUserId, context)).toEqual({
+        role: UserRole.COLLABORATOR,
+        organizationId: org,
+      });
+      expect(await roleOf(outsiderId, context)).toEqual({ status: 403 });
+      expect(await roleOf(otherOrgAdminUserId, context)).toEqual({
+        status: 403,
+      });
+      expect(await roleOf(null, context)).toEqual({ status: 401 });
+    });
+
+    // Pre-existing behaviour, kept on purpose: without a city in the context
+    // the collaborator check matches a CityUser row in any organization.
+    // Tightening it is an authorization change of its own.
+    it("collaborator of another organization's city on an inventory", async () => {
+      expect(
+        await roleOf(otherOrgCollaboratorId, {
+          inventoryId: privateInventoryId,
+        }),
+      ).toEqual({
+        role: UserRole.COLLABORATOR,
+        organizationId: testData.organizationId,
+      });
+    });
+
+    it("public inventory", async () => {
+      const context = { inventoryId: publicInventoryId };
+      const publicReader = {
+        role: UserRole.PUBLIC_READER,
+        organizationId: testData.organizationId,
+      };
+      expect(await roleOf(null, context)).toEqual(publicReader);
+      expect(await roleOf(outsiderId, context)).toEqual(publicReader);
+      // The public check runs before the role lookup for signed-in users.
+      expect(await roleOf(orgAdminUserId, context)).toEqual(publicReader);
+      expect(await roleOf(systemAdminUserId, context, Roles.Admin)).toEqual({
+        role: UserRole.ORG_ADMIN,
+        organizationId: testData.organizationId,
+      });
+    });
+
+    it("missing inventory", async () => {
+      const context = { inventoryId: randomUUID() };
+      expect(await roleOf(null, context)).toEqual({ status: 401 });
+      expect(await roleOf(collaboratorUserId, context)).toEqual({
+        status: 404,
+      });
+      expect(await roleOf(systemAdminUserId, context, Roles.Admin)).toEqual({
+        role: UserRole.ORG_ADMIN,
+        organizationId: "system",
+      });
+    });
+
+    it("city, project and mixed contexts", async () => {
+      const org = testData.organizationId;
+      const city = { cityId: testData.cityId };
+      expect(await roleOf(collaboratorUserId, city)).toEqual({
+        role: UserRole.COLLABORATOR,
+        organizationId: org,
+      });
+      expect(await roleOf(otherOrgCollaboratorId, city)).toEqual({
+        status: 403,
+      });
+      expect(await roleOf(null, city)).toEqual({ status: 401 });
+
+      const project = { projectId: testData.projectId };
+      expect(await roleOf(projectAdminUserId, project)).toEqual({
+        role: UserRole.PROJECT_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(collaboratorUserId, project)).toEqual({
+        role: UserRole.COLLABORATOR,
+        organizationId: org,
+      });
+      expect(await roleOf(outsiderId, project)).toEqual({ status: 403 });
+
+      const organization = { organizationId: org };
+      expect(await roleOf(orgAdminUserId, organization)).toEqual({
+        role: UserRole.ORG_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(projectAdminUserId, organization)).toEqual({
+        role: UserRole.PROJECT_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(outsiderId, organization)).toEqual({ status: 403 });
+
+      const cityAndProject = {
+        cityId: testData.cityId,
+        projectId: testData.projectId,
+      };
+      expect(await roleOf(projectAdminUserId, cityAndProject)).toEqual({
+        role: UserRole.PROJECT_ADMIN,
+        organizationId: org,
+      });
+      expect(await roleOf(collaboratorUserId, cityAndProject)).toEqual({
+        role: UserRole.COLLABORATOR,
+        organizationId: org,
+      });
+      expect(
+        await roleOf(collaboratorUserId, {
+          cityId: otherTestData.cityId,
+          projectId: testData.projectId,
+        }),
+      ).toEqual({ status: 403 });
+    });
+
+    it("keeps the inventory resource and its total", async () => {
+      const access = await PermissionService.canAccessInventory(
+        createSession(collaboratorUserId),
+        privateInventoryId,
+      );
+      const resource = access.resource as unknown as {
+        inventoryId: string;
+        totalEmissions: unknown;
+        city: { project: { organization: { organizationId: string } } };
+      };
+      expect(resource.inventoryId).toBe(privateInventoryId);
+      expect(resource.city.project.organization.organizationId).toBe(
+        testData.organizationId,
+      );
+      expect(resource).toHaveProperty("totalEmissions");
+    });
+
+    it("checks an inventory in few round trips", async () => {
+      const querySpy = jest.spyOn(db.sequelize!, "query");
+      try {
+        await PermissionService.canAccessInventory(
+          createSession(collaboratorUserId),
+          privateInventoryId,
+          { excludeResource: true },
+        );
+        // inventory facts, then one role query
+        expect(querySpy).toHaveBeenCalledTimes(2);
+
+        querySpy.mockClear();
+        await PermissionService.canAccessInventory(null, publicInventoryId, {
+          excludeResource: true,
+        });
+        expect(querySpy).toHaveBeenCalledTimes(1);
+      } finally {
+        querySpy.mockRestore();
+      }
     });
   });
 });

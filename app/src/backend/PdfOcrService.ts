@@ -23,16 +23,22 @@ import {
   getPdfOcrConfig,
   getPdfOcrRetryDelayMs,
 } from "@/backend/pdf-ocr-config";
-import { extractInventoryFromDocument } from "@/backend/InventoryExtractionService";
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
 import { logger } from "@/services/logger";
+import { lazyImport } from "@/util/lazy-import";
 import {
   syncGHGIImportedInventorySource,
   syncGHGIOcrArtifact,
   syncPendingGHGIOcrArtifacts,
   withdrawGHGIImportCatalog,
 } from "@/backend/GHGINativeInputCatalogService";
+
+// The OCR cron runs every minute and rarely has rows to extract, so the LLM
+// client stack loads only when an extraction job has been claimed.
+const loadInventoryExtraction = lazyImport(
+  () => import("@/backend/InventoryExtractionService"),
+);
 
 const INVENTORY_SOURCE_TYPE = "inventory_import" as const;
 const CONCEPT_NOTE_SOURCE_TYPE = "concept_note_upload" as const;
@@ -676,6 +682,17 @@ export async function extractInventoryRowsFromStoredMarkdown(
   ) {
     await releaseInventoryExtractionLease(job, owner);
     return;
+  }
+  // Load before the try so a module load failure is not recorded as a failed
+  // extraction: the lease is released and a later tick retries the job.
+  let extractInventoryFromDocument: Awaited<
+    ReturnType<typeof loadInventoryExtraction>
+  >["extractInventoryFromDocument"];
+  try {
+    ({ extractInventoryFromDocument } = await loadInventoryExtraction());
+  } catch (error) {
+    await releaseInventoryExtractionLease(job, owner);
+    throw error;
   }
   try {
     const inventory = await db.models.Inventory.findByPk(

@@ -134,9 +134,7 @@ export const GET = apiHandler(async (req, { session, params }) => {
     );
   }
 
-  // Use PermissionService for access check only
-  await PermissionService.canAccessInventory(session, inventoryId);
-
+  // getInventoryWithTotalEmissions runs the same canAccessInventory check.
   const inventory = await InventoryService.getInventoryWithTotalEmissions(
     inventoryId,
     session,

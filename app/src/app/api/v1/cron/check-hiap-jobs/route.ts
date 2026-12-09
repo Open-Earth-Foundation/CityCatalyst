@@ -6,12 +6,17 @@ import {
   ACTION_TYPES,
   LANGUAGES,
 } from "@/util/types";
-import { checkBulkActionRankingJob } from "@/backend/hiap/HiapService";
-import { BulkHiapPrioritizationService } from "@/backend/hiap/BulkHiapPrioritizationService";
 import { QueryTypes } from "sequelize";
-import { checkSingleActionRankingJob } from "@/backend/hiap/HiapService";
 import type { HighImpactActionRanking } from "@/models/HighImpactActionRanking";
 import type { Inventory } from "@/models/Inventory";
+import { lazyImport } from "@/util/lazy-import";
+
+// Most ticks find no PENDING or TO_DO rankings, so the HIAP services (S3,
+// results, email and the Global API client) load only when there is work.
+const loadHiapService = lazyImport(() => import("@/backend/hiap/HiapService"));
+const loadBulkHiapPrioritizationService = lazyImport(
+  () => import("@/backend/hiap/BulkHiapPrioritizationService"),
+);
 
 /**
  * Cron job endpoint to check HIAP job statuses and start next batches
@@ -118,6 +123,12 @@ export async function GET(req: NextRequest) {
 
     // Step 2: Check status for each unique jobId
     for (const job of pendingJobs) {
+      // Loaded outside the per-job try so a load failure fails the tick
+      // instead of marking the job's rankings as FAILURE.
+      const { checkBulkActionRankingJob, checkSingleActionRankingJob } =
+        await loadHiapService();
+      const { BulkHiapPrioritizationService } =
+        await loadBulkHiapPrioritizationService();
       try {
         const lang = job.langs[0] as LANGUAGES; // Get first language from array
 
@@ -262,6 +273,8 @@ export async function GET(req: NextRequest) {
 
       if (nextProject.length > 0) {
         const project = nextProject[0];
+        const { BulkHiapPrioritizationService } =
+          await loadBulkHiapPrioritizationService();
         try {
           const nextBatch = await BulkHiapPrioritizationService.startNextBatch(
             project.projectId,

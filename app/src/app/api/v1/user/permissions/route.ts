@@ -43,7 +43,7 @@
 import { apiHandler } from "@/util/api";
 import { NextResponse } from "next/server";
 import { PermissionService } from "@/backend/permissions/PermissionService";
-import { UserRole } from "@/util/types";
+import { Roles, UserRole } from "@/util/types";
 import { z } from "zod";
 import createHttpError from "http-errors";
 
@@ -81,7 +81,14 @@ export const GET = apiHandler(async (req, { session }) => {
 
   try {
     // Use PermissionService to get user's role in this context
-    const access = await PermissionService.checkAccess(session, context);
+    // Only role and organization are returned, so skip loading the resource.
+    // Admins keep the load: for them it is what turns a missing inventory
+    // into NO_ACCESS, since they bypass the membership lookup.
+    const access = await PermissionService.checkAccess(
+      session,
+      context,
+      session.user.role === Roles.Admin ? {} : { excludeResource: true },
+    );
 
     return NextResponse.json({
       data: {

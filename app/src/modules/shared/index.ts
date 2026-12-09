@@ -4,6 +4,15 @@
 
 export { logger } from "./logger";
 export { baseApi } from "./base-api";
+export {
+  EARLY_DATA_GLOBAL,
+  EARLY_DATA_MAX_AGE_MS,
+  earlyDataPaths,
+  earlyDataScript,
+  fetchWithEarlyData,
+  takeEarlyResponse,
+  type EarlyDataStore,
+} from "./early-data";
 export * from "./feature-flags";
 export {
   env,

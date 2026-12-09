@@ -2,6 +2,7 @@
 // Each package adds its endpoints with baseApi.injectEndpoints(); for now they
 // are all still in src/services/api.ts.
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { fetchWithEarlyData } from "./early-data";
 
 export const baseApi = createApi({
   reducerPath: "api",
@@ -61,6 +62,11 @@ export const baseApi = createApi({
     "ConceptNoteFundingCatalogue",
     "ConceptNoteFunderImport",
   ],
-  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+  baseQuery: fetchBaseQuery({
+    baseUrl: "/api/v1/",
+    credentials: "include",
+    // Uses the responses the inline script in <head> already asked for.
+    fetchFn: fetchWithEarlyData,
+  }),
   endpoints: () => ({}),
 });

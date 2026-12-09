@@ -1,5 +1,5 @@
 import { LANGUAGES, ACTION_TYPES } from "@/util/types";
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { logger } from "@/services/logger";
 import { db } from "@/models";
 import PopulationService from "../PopulationService";
@@ -30,14 +30,19 @@ import {
   syncHIAPRanking,
   syncHIAPSelections,
 } from "./HiapNativeInputCatalogService";
+import { lazyImport } from "@/util/lazy-import";
 
 const HIAP_API_URL = process.env.HIAP_API_URL || "http://hiap-service";
 logger.info(`Using HIAP API at ${HIAP_API_URL}`);
 
+// Only the selected-actions migration reads from S3, so the AWS SDK stays
+// out of memory for the HIAP routes and cron ticks that never reach it.
+const loadS3Sdk = lazyImport(() => import("@aws-sdk/client-s3"));
+
 const getClient = (() => {
   let client: S3Client | null = null;
 
-  return () => {
+  return async () => {
     if (client) return client;
 
     const region = process.env.AWS_REGION;
@@ -58,7 +63,8 @@ const getClient = (() => {
       throw new Error("Missing AWS credentials");
     }
 
-    client = new S3Client({
+    const { S3Client } = await loadS3Sdk();
+    client ??= new S3Client({
       region,
       credentials: {
         accessKeyId,
@@ -1418,7 +1424,8 @@ export const readSelectedActionsFile = async (
 ) => {
   try {
     const selectedActionsKey = getSelectedActionsFileName(locode, type);
-    const client = getClient();
+    const client = await getClient();
+    const { GetObjectCommand } = await loadS3Sdk();
 
     const command = new GetObjectCommand({
       Bucket: process.env.AWS_S3_BUCKET_ID,
@@ -1461,19 +1468,20 @@ export async function syncRankedActionSelectionsAcrossLanguages(
     attributes: ["actionId", "isSelected"],
   });
 
-  const selectedActionIds = [
-    ...new Set(
-      rows.filter((row) => row.isSelected).map((row) => row.actionId),
-    ),
-  ];
+  const selectedActionIdSet = new Set(
+    rows.filter((row) => row.isSelected).map((row) => row.actionId),
+  );
 
-  if (selectedActionIds.length === 0) {
-    await db.models.HighImpactActionRanked.update(
-      { isSelected: false },
-      { where: { hiaRankingId } },
-    );
+  // This runs on every HIAP read, so it only writes when a row has drifted;
+  // rewriting every row each time churned the table and its last_updated.
+  const hasDrift = rows.some(
+    (row) => Boolean(row.isSelected) !== selectedActionIdSet.has(row.actionId),
+  );
+  if (!hasDrift) {
     return;
   }
+
+  const selectedActionIds = [...selectedActionIdSet];
 
   await db.models.HighImpactActionRanked.update(
     { isSelected: true },
@@ -1481,6 +1489,7 @@ export async function syncRankedActionSelectionsAcrossLanguages(
       where: {
         hiaRankingId,
         actionId: { [Op.in]: selectedActionIds },
+        isSelected: { [Op.not]: true },
       },
     },
   );
@@ -1490,6 +1499,7 @@ export async function syncRankedActionSelectionsAcrossLanguages(
       where: {
         hiaRankingId,
         actionId: { [Op.notIn]: selectedActionIds },
+        isSelected: { [Op.not]: false },
       },
     },
   );

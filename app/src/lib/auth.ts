@@ -2,6 +2,7 @@ import { db } from "@/models";
 import { User } from "@/models/User";
 import bcrypt from "bcrypt";
 import { DefaultSession, getServerSession, NextAuthOptions } from "next-auth";
+import { cookies, headers } from "next/headers";
 import {
   CredentialInput,
   CredentialsConfig,
@@ -18,6 +19,7 @@ import {
 } from "./2fa";
 import { RateLimiter } from "@/util/rate-limiter";
 import { getIdentityServerConfig } from "./identity/config";
+import { getCachedSession } from "./auth/session-cache";
 import { ensureLocalUserFromOidc } from "./identity/user";
 
 const isPlaywrightTest = process.env.PLAYWRIGHT_TEST === "1";
@@ -64,7 +66,14 @@ export type AppSession = DefaultSession & {
 
 export class Auth {
   static async getServerSession(): Promise<AppSession | null> {
-    return await getServerSession(authOptions);
+    const [cookieStore, headerStore] = await Promise.all([
+      cookies(),
+      headers(),
+    ]);
+    return await getCachedSession<AppSession>(
+      { cookies: cookieStore.getAll(), headers: headerStore },
+      () => getServerSession(authOptions),
+    );
   }
 }
 

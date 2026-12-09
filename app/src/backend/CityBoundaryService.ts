@@ -1,4 +1,4 @@
-import { GLOBAL_API_URL } from "@/services/api";
+import { GLOBAL_API_URL } from "@/util/global-api-url";
 import { logger } from "@/services/logger";
 import createHttpError from "http-errors";
 import wellknown from "wellknown";

@@ -3,13 +3,88 @@ import { logger } from "@/services/logger";
 import { CityResponse, ProjectWithCities } from "@/util/types";
 import uniqBy from "lodash/uniqBy";
 
+// Only the City fields copied into the response below; the full row also
+// carries the boundary geometry.
+const CITY_RESPONSE_ATTRIBUTES = [
+  "cityId",
+  "name",
+  "country",
+  "countryLocode",
+  "region",
+  "regionLocode",
+  "locode",
+];
+
 export class ProjectService {
+  /**
+   * The ids of the projects fetchUserProjects would return, without loading
+   * their cities and inventories. For callers that only need the count.
+   */
+  public static async fetchUserProjectIds(userId: string): Promise<string[]> {
+    // One after another, like fetchUserProjects: one request holds one pooled
+    // connection at a time.
+    const projectAdmins = await db.models.ProjectAdmin.findAll({
+      where: { userId },
+      attributes: ["projectId"],
+      include: [
+        {
+          model: db.models.Project,
+          as: "project",
+          attributes: ["projectId"],
+          required: true,
+        },
+      ],
+    });
+    const organizationAdmins = await db.models.OrganizationAdmin.findAll({
+      where: { userId },
+      attributes: ["organizationId"],
+    });
+    const cityUsers = await db.models.CityUser.findAll({
+      where: { userId },
+      attributes: ["cityId"],
+      include: [
+        {
+          model: db.models.City,
+          as: "city",
+          attributes: ["cityId", "projectId"],
+          required: true,
+          include: [
+            {
+              model: db.models.Project,
+              as: "project",
+              attributes: ["projectId"],
+              required: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    const organizationIds = organizationAdmins.map(
+      (assoc) => assoc.organizationId,
+    );
+    const organizationProjects =
+      organizationIds.length > 0
+        ? await db.models.Project.findAll({
+            where: { organizationId: organizationIds },
+            attributes: ["projectId"],
+          })
+        : [];
+
+    return Array.from(
+      new Set([
+        ...projectAdmins.map((assoc) => assoc.project.projectId),
+        ...organizationProjects.map((project) => project.projectId),
+        ...cityUsers.map((assoc) => assoc.city.project.projectId),
+      ]),
+    );
+  }
+
   public static async fetchUserProjects(
     userId: string,
   ): Promise<ProjectWithCities[]> {
-    // perform access control
-    await db.models.User.findByPk(userId, {});
-
+    // The three memberships are read in sequence, not in parallel, so one
+    // request holds at most one pooled connection (the Sequelize pool is small).
     const projectAdminAssociations = await db.models.ProjectAdmin.findAll({
       where: {
         userId: userId,
@@ -22,6 +97,7 @@ export class ProjectService {
             {
               model: db.models.City,
               as: "cities",
+              attributes: CITY_RESPONSE_ATTRIBUTES,
               include: [
                 {
                   model: db.models.Inventory,
@@ -33,7 +109,6 @@ export class ProjectService {
         },
       ],
     });
-
     const organizationAdminAssociations =
       await db.models.OrganizationAdmin.findAll({
         where: {
@@ -51,6 +126,7 @@ export class ProjectService {
                   {
                     model: db.models.City,
                     as: "cities",
+                    attributes: CITY_RESPONSE_ATTRIBUTES,
                     include: [
                       {
                         model: db.models.Inventory,
@@ -64,7 +140,6 @@ export class ProjectService {
           },
         ],
       });
-
     const cityUserAssociations = await db.models.CityUser.findAll({
       where: {
         userId: userId,
@@ -73,6 +148,7 @@ export class ProjectService {
         {
           model: db.models.City,
           as: "city",
+          attributes: CITY_RESPONSE_ATTRIBUTES,
           include: [
             {
               model: db.models.Project,
@@ -106,7 +182,8 @@ export class ProjectService {
           cities: assoc.project.cities.map((city) => ({
             name: city.name as string,
             cityId: city.cityId as string,
-            inventories: city.inventories as unknown as CityResponse["inventories"],
+            inventories:
+              city.inventories as unknown as CityResponse["inventories"],
             country: city.country as string,
             countryLocode: city.countryLocode as string,
             region: city.region as string,
@@ -124,7 +201,8 @@ export class ProjectService {
           cities: project.cities.map((city) => ({
             name: city.name as string,
             cityId: city.cityId as string,
-            inventories: city.inventories as unknown as CityResponse["inventories"],
+            inventories:
+              city.inventories as unknown as CityResponse["inventories"],
             country: city.country as string,
             countryLocode: city.countryLocode as string,
             region: city.region as string,
@@ -153,7 +231,8 @@ export class ProjectService {
           const city = {
             name: cityUserAsocc.city.name as string,
             cityId: cityUserAsocc.city.cityId as string,
-            inventories: cityUserAsocc.city.inventories as unknown as CityResponse["inventories"],
+            inventories: cityUserAsocc.city
+              .inventories as unknown as CityResponse["inventories"],
             country: cityUserAsocc.city.country as string,
             countryLocode: cityUserAsocc.city.countryLocode as string,
             region: cityUserAsocc.city.region as string,

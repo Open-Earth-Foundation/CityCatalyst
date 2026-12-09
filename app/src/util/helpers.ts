@@ -3,6 +3,11 @@ import { HIAction } from "./types";
 import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { NumberFormatEnum } from "./enums";
 
+// Re-exported for existing callers. Code that is on every page (navigation,
+// layouts) imports them from "./params" directly, so that this module and
+// decimal.js stay out of the shared layout bundle.
+export { getParamValue, getParamValueRequired } from "./params";
+
 export function isFetchBaseQueryError(
   error: unknown,
 ): error is FetchBaseQueryError {
@@ -541,33 +546,6 @@ export const getTopPickActions = (actions: HIAction[]): HIAction[] => {
 
   // make sure selected actions always come first, but fall back to unselected highest-ranked actions
   return sortedSelectedActions.concat(sortedUnselectedActions).slice(0, 3);
-};
-
-/**
- * Safely extracts a parameter value from useParams(), handling both string and string[] types
- * @param param - The parameter value from useParams() (can be string | string[] | undefined)
- * @returns The parameter value as a string, or undefined if not available
- */
-export const getParamValue = (
-  param: string | string[] | undefined,
-): string | undefined => {
-  if (!param) return undefined;
-  return Array.isArray(param) ? param[0] : param;
-};
-
-/**
- * Safely extracts a parameter value from useParams() with type assertion to string
- * @param param - The parameter value from useParams() (can be string | string[] | undefined)
- * @returns The parameter value as a string, throws error if not available
- */
-export const getParamValueRequired = (
-  param: string | string[] | undefined,
-): string => {
-  const value = getParamValue(param);
-  if (!value) {
-    throw new Error(`Required parameter is missing or undefined`);
-  }
-  return value;
 };
 
 export const shortSectorNameToKebabCase = (sectorName: string) => {

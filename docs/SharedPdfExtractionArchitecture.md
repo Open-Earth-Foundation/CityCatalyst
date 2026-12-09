@@ -393,7 +393,7 @@ The legacy PDF reader accepts an empty unit as tonnes for older rows and does no
 
 If the unit itself is unclear, keep the printed amount and set `normalized` to `null`. Each operation uses the fields it depends on. The overall `needs_review` status tells the caller to inspect the field outcomes.
 
-The evidence outcome distinguishes `verified`, `needs_review`, and `failed`. Use issue codes such as `quote_not_on_page`, `number_not_in_quote`, `context_mismatch`, `ambiguous_number_format`, and `visual_review_required`. Track field coverage separately with states such as `found`, `not_found_in_scope`, `ambiguous`, and `not_searched`. A run can complete with review issues. A run with a provider, storage or contract failure gets a separate failure status.
+The evidence outcome distinguishes `verified`, `needs_review`, and `failed`. Use issue codes such as `quote_not_on_page`, `number_not_in_quote`, `context_mismatch`, `ambiguous_number_format`, and `visual_review_required`. Record one `coverage.fields` entry for each field requested from the adapter in this run. Use `found` when the extraction identifies a candidate, `ambiguous` when the source leaves competing readings unresolved, `not_found_in_scope` when the field was searched for and no evidence was found within the scope actually checked, and `not_searched` when the field was never checked. A missing observation alone does not establish that the field was searched. Keep candidates and their citations even when verification flags a claim for review. A run can complete with review issues. A run with a provider, storage or contract failure gets a separate failure status.
 
 ### How the GHGI adapter and GHGI module handle reported emissions
 
@@ -472,12 +472,19 @@ The Auckland example below uses the [quote and source location rules](#quotes-an
     { "id": "ev_header", "page": 46, "artifactId": "page46_v1", "region": "A1_column_headers", "fragments": ["Scope 1", "metric tonnes CO₂e"] },
     { "id": "ev_caption", "page": 46, "artifactId": "page46_v1", "region": "A1_caption", "quote": "for 2021" }
   ],
-  "coverage": { "scope": "Table A-1 residential Scope 1", "pagesRead": [46], "state": "assessed_in_scope" },
+  "coverage": {
+    "scope": "Table A-1 residential Scope 1",
+    "pagesRead": [46],
+    "fields": [{ "fieldId": "ghgi.emissions_cell", "state": "found" }],
+    "state": "assessed_in_scope"
+  },
   "issues": [{ "id": "i1", "code": "visual_review_required", "observationId": "obs_residential_scope1" }],
   "qualityStatus": "needs_review",
   "lineage": { "rawBatchRef": "batch_46_1", "verificationRef": "check_46_1" }
 }
 ```
+
+This run requested one field, `ghgi.emissions_cell`. Its coverage is `found` because the extractor located the cell. The observation still needs visual verification, so the result keeps its citations and leaves `normalized` empty. For a CRVA search limited to page 17, `not_found_in_scope` means “no evidence found on page 17.” Other pages may contain the requested information.
 
 Each citation refers to the document version named in the result. Include that document reference when returning an observation on its own or linking it to an approved record. OCR can support a number from a scanned table if CC can verify the printed cell and its headers. An estimate from an image annotation is ineligible for quantitative import. If the amount or unit needs visual review, keep the raw reading and leave the converted amount empty until the required fields are verified. [Source evidence requirements, CC-1128](https://linear.app/openearth/issue/CC-1128)
 

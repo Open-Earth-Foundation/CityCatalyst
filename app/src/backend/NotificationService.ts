@@ -1,17 +1,17 @@
 import { City } from "@/models/City";
 import { LANGUAGES, UserFileResponse } from "@/util/types";
 import type { Transporter } from "nodemailer";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { lazyImport } from "@/util/lazy-import";
 import EmailService from "./EmailService";
 
 // The SMTP client and the email renderer load on the first email, not when a
 // route that can send one starts.
 const loadSmtp = lazyImport(async () => {
-  // Sequential: @/lib/email imports nodemailer too, and Jest's ESM loader
+  // Sequential: @/modules/shared/server imports nodemailer too, and Jest's ESM loader
   // fails on concurrent imports of a shared module.
   const { createTransport } = await import("nodemailer");
-  const { smtpOptions } = await import("@/lib/email");
+  const { smtpOptions } = await import("@/modules/shared/server");
   return { createTransport, smtpOptions };
 });
 const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));

@@ -52,7 +52,6 @@ describe("membership lookups", () => {
       {
         userId: collaboratorId,
         name: "Collaborator",
-        passwordHash: "not-a-real-hash",
       },
       { userId: orgAdminId, name: "Org admin" },
       { userId: projectAdminId, name: "Project admin" },

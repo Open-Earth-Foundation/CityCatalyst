@@ -23,7 +23,7 @@ import { parseArgs } from "node:util";
 
 import CalculationService from "@/backend/CalculationService";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 async function main() {
   const projectDir = process.cwd();

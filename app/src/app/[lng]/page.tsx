@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Auth } from "@/lib/auth";
 import { db } from "@/models";
 import { ProjectService } from "@/backend/ProjectsService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import PrivateHomeClient from "./PrivateHomeClient";
 import { getServerLandingPath } from "./root-landing";
 

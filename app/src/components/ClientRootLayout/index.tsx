@@ -5,7 +5,7 @@ import { api, useGetUserAccessStatusQuery } from "@/services/api";
 import { usePathname } from "next/navigation";
 import ProgressLoader from "@/components/ProgressLoader";
 import NoAccess from "@/components/NoAccess";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { isAccessDenied } from "./access-gate";
 import "./nextauth-trailing-slash";
 

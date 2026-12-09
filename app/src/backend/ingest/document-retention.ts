@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import { db } from "@/models";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   cutoffDate,
   readRetentionConfig,

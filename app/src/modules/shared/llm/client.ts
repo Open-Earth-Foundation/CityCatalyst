@@ -37,7 +37,7 @@ function getAdapter(provider: string): ILLMAdapter {
     return { complete: openaiComplete };
   }
   throw new LLMError(
-    `Unsupported LLM provider: ${provider}. Add an adapter in backend/llm/ and register here.`,
+    `Unsupported LLM provider: ${provider}. Add an adapter in modules/shared/llm/ and register here.`,
     LLMErrorCode.CONFIG,
   );
 }

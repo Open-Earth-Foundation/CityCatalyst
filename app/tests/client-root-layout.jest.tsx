@@ -43,7 +43,7 @@ jest.unstable_mockModule("@/services/api", () => ({
 jest.unstable_mockModule("next/navigation", () => ({
   usePathname: () => pathname,
 }));
-jest.unstable_mockModule("@/util/feature-flags", () => ({
+jest.unstable_mockModule("@/modules/shared", () => ({
   FeatureFlags: { ENTERPRISE_MODE: "ENTERPRISE_MODE" },
   hasFeatureFlag: () => true,
 }));

@@ -39,7 +39,7 @@ import {
   useGetHiapStatusQuery,
   useUpdateHiapSelectionMutation,
 } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { HighImpactActionRankingStatus } from "@/util/types";
 import ClimateActionsEmptyState from "./ClimateActionsEmptyState";
 import ActionPlanSection from "./ActionPlanSection";

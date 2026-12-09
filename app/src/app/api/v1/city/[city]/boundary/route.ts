@@ -20,7 +20,7 @@
  *       500:
  *         description: Failed to fetch boundary.
  */
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 import { NextResponse } from "next/server";
 import CityBoundaryService from "@/backend/CityBoundaryService";

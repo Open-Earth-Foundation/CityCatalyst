@@ -34,10 +34,10 @@ jest.mock("@/models", () => ({
     },
   },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), error: jest.fn() },
 }));
-jest.mock("@/services/logger", () => ({
+jest.mock("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), error: jest.fn() },
 }));
 jest.unstable_mockModule("@/backend/hiap/HiapService", () => {

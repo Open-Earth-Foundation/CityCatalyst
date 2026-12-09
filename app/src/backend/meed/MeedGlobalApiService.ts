@@ -1,5 +1,5 @@
 import { GLOBAL_API_URL } from "@/util/global-api-url";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /**
  * Server-side reader for the Global API endpoints the MEED+ module consumes.

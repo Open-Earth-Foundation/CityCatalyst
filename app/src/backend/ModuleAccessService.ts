@@ -1,6 +1,6 @@
 import { db } from "@/models";
 import type { ProjectModulesAttributes } from "@/models/ProjectModules";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export class ModuleAccessService {
   public static async hasModuleAccess(

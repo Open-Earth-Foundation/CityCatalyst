@@ -17,10 +17,7 @@ import {
 import i18next from "i18next";
 import { signOut, useSession } from "next-auth/react";
 import Image from "next/image";
-import {
-  buildIdentityEndSessionUrl,
-  isIdentityLoginEnabledClient,
-} from "@/lib/identity/config";
+import { buildIdentityEndSessionUrl } from "@/lib/identity/config";
 
 import { CircleFlag } from "react-circle-flags";
 import { FiSettings } from "react-icons/fi";
@@ -59,7 +56,7 @@ import { getCityHomePath } from "@/util/routes";
 import { useRouteParams } from "@/hooks/useRouteParams";
 import { useCitySwitchNavigation } from "@/hooks/useCitySwitchNavigation";
 import { getParamValue } from "@/util/params";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import { getActiveModuleSegment } from "@/util/module-navigation";
 
 const loadJNDrawer = () => import("./HomePage/JNDrawer");
@@ -275,15 +272,12 @@ export function NavigationBar({
           ? `${window.location.origin}${loginPath}`
           : loginPath;
 
-      if (isIdentityLoginEnabledClient()) {
-        const endSessionUrl = buildIdentityEndSessionUrl(postLogout);
-        await signOut({ redirect: false });
-        if (endSessionUrl) {
-          window.location.href = endSessionUrl;
-          return;
-        }
+      const endSessionUrl = buildIdentityEndSessionUrl(postLogout);
+      await signOut({ redirect: false });
+      if (endSessionUrl) {
+        window.location.href = endSessionUrl;
+        return;
       }
-
       signOut({ callbackUrl: "/auth/login", redirect: true });
     });
   }

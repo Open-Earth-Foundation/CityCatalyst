@@ -23,4 +23,7 @@ export {
 export * from "./errors/custom-invite-error";
 export * from "./errors/manual-input-error";
 export * from "./errors/organization-error";
+export { fallbackLng, languages, defaultNS, getOptions } from "./i18n/settings";
+export { getTranslationFromDict } from "./i18n/dict";
 export * from "./types";
+export { namespacesForPath } from "./i18n/preload";

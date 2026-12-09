@@ -1,6 +1,6 @@
 import type { S3Client } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { lazyImport } from "@/util/lazy-import";
 
 // Reuses the shared file-upload bucket already provisioned across envs

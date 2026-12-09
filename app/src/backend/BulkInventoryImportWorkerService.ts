@@ -2,7 +2,7 @@ import { Op, QueryTypes } from "sequelize";
 import { db } from "@/models";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import { BulkInventoryImportJobService } from "@/backend/BulkInventoryImportJobService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { lazyImport } from "@/util/lazy-import";
 import {
   BulkInventoryImportItemStatus,

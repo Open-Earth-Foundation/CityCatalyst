@@ -15,7 +15,7 @@ import { Publisher } from "@/models/Publisher";
 import { Scope } from "@/models/Scope";
 import { SubCategory } from "@/models/SubCategory";
 import { Sector } from "@/models/Sector";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { findClosestYear, PopulationEntry } from "@/util/helpers";
 import { PopulationAttributes } from "@/models/Population";
 import { maxPopulationYearDifference } from "@/util/constants";

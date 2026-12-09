@@ -3,8 +3,7 @@
 // email, so react-email, nodemailer, the templates and the email locale
 // bundles stay out of memory in routes and cron ticks that never send one.
 export { render } from "react-email";
-export { sendEmail } from "@/lib/email";
-export { default as i18next } from "@/i18n/server";
+export { sendEmail, serverI18n as i18next } from "@/modules/shared/server";
 export { default as AccountFrozenNotificationTemplate } from "@/lib/emails/AccountFrozenNotificationTemplate";
 export { default as AccountUnFrozenNotificationTemplate } from "@/lib/emails/AccountUnFrozenNotificationTemplate";
 export { default as ActionPlanReadyTemplate } from "@/lib/emails/ActionPlanReadyTemplate";

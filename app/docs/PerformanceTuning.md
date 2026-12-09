@@ -4,6 +4,12 @@ What was changed to make the web app faster and lighter, what each change is wor
 was tried and dropped, and how to measure it again. Goals of the work: 50% faster and 33%
 less server memory, without removing or changing a feature.
 
+The results below describe the pre-merge build against `94eb1b2df`. After merging
+`develop`, login uses OpenEarth Identity, local password/2FA code is removed, and
+translation preloading lives in `modules/shared/i18n/client.ts`. The benchmark now
+mints a local fixture session; the historical form-login timings do not describe the
+Identity login flow. Performance measurements have not been repeated after the merge.
+
 ## Results
 
 Images built with the Dockerfile from `develop` (94eb1b2df) and from this branch, measured

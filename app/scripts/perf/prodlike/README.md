@@ -44,6 +44,12 @@ Results and working files go to `$PERF_HOME` (default `~/.cache/citycatalyst-per
    docker build --target release -t cc-web:new app       # from the branch
    ```
 
+Authenticated runs mint a local NextAuth fixture session with the generated secret in
+`$PERF_HOME/web.env`, matching the offline E2E approach. They do not call the removed
+credentials endpoint or measure the external Identity login flow. Session minting accepts
+only localhost addresses; keep the stack's HTTPS `NEXTAUTH_URL` setting even when timing
+API calls over its plain HTTP port.
+
 ## Measuring
 
 ```bash

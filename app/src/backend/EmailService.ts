@@ -2,7 +2,7 @@ import createHttpError from "http-errors";
 import type { User, UserAttributes } from "@/models/User";
 import { Organization } from "@/models/Organization";
 import jwt from "jsonwebtoken";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { Project } from "@/models/Project";
 import { City, CityAttributes } from "@/models/City";
 import { ACTION_TYPES, LANGUAGES, OrganizationRole } from "@/util/types";

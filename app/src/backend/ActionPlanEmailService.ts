@@ -1,6 +1,6 @@
 import NotificationService from "@/backend/NotificationService";
 import { User } from "@/models/User";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { LANGUAGES } from "@/util/types";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";
 import { lazyImport } from "@/util/lazy-import";

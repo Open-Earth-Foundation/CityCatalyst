@@ -78,7 +78,6 @@ export function associateTenancyModels(
     ProjectInvite,
     ProjectModules,
     Module,
-    OAuthClientAuthz,
     PersonalAccessToken,
     ConsentRecord,
   } = models;
@@ -250,13 +249,6 @@ export function associateTenancyModels(
   Module.hasMany(ProjectModules, {
     as: "projectModules",
     foreignKey: "module_id",
-  });
-  OAuthClientAuthz.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    targetKey: "userId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
   });
   // PersonalAccessToken associations
   PersonalAccessToken.belongsTo(User, {

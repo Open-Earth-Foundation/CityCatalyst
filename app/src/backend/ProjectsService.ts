@@ -1,5 +1,5 @@
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { CityResponse, ProjectWithCities } from "@/util/types";
 import uniqBy from "lodash/uniqBy";
 

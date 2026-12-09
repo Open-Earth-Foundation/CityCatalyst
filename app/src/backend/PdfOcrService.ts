@@ -25,7 +25,7 @@ import {
 } from "@/backend/pdf-ocr-config";
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { lazyImport } from "@/util/lazy-import";
 import {
   syncGHGIImportedInventorySource,

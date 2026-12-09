@@ -5,7 +5,7 @@ import type { User } from "@/models/User";
 // and SMTP client on first use; these tests check that the mocks registered
 // here still reach those lazily loaded modules and that the output is unchanged.
 const sendEmailMock = jest.fn<(data: unknown) => Promise<void>>();
-jest.unstable_mockModule("@/lib/email", () => ({
+jest.unstable_mockModule("@/modules/shared/mail", () => ({
   sendEmail: sendEmailMock,
   smtpOptions: { host: "smtp.test" },
 }));

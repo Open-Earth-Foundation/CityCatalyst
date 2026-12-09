@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/models";
 import type { WebhookSubscription } from "@/models/WebhookSubscription";
 import type { WebhookEnvelope } from "@/models/WebhookDelivery";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   decryptWebhookSecret,
   encryptWebhookSecret,

@@ -2,6 +2,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { encode } from "next-auth/jwt";
+import { parse } from "dotenv";
 
 export const PERF_HOME =
   process.env.PERF_HOME ?? path.join(os.homedir(), ".cache/citycatalyst-perf2");
@@ -39,43 +41,33 @@ export const fill = (template) =>
     return known[key];
   });
 
-/** Signs the fixture user in through NextAuth credentials. Returns the cookie jar. */
+/** Mints a fixture session using the isolated stack's secret, as the E2E suite does.
+ * Identity owns login now; the offline benchmark measures authenticated page loads,
+ * not the external Identity login flow. Never read a deployment's session secret.
+ */
 export async function login(baseUrl) {
-  const jar = new Map();
-  const absorb = (response) => {
-    for (const line of response.headers.getSetCookie()) {
-      const [pair] = line.split(";");
-      const index = pair.indexOf("=");
-      jar.set(pair.slice(0, index).trim(), pair.slice(index + 1));
-    }
-  };
-  const header = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-
-  const csrfResponse = await fetch(`${baseUrl}/api/auth/csrf/`);
-  absorb(csrfResponse);
-  const { csrfToken } = await csrfResponse.json();
-  const response = await fetch(`${baseUrl}/api/auth/callback/credentials/`, {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      cookie: header(),
-    },
-    body: new URLSearchParams({
-      csrfToken,
-      email: fixtures().login.email,
-      password: fixtures().login.password,
-      callbackUrl: `${baseUrl}/en/`,
-      json: "true",
-    }),
-  });
-  absorb(response);
-  if (![...jar.keys()].some((name) => name.includes("session-token"))) {
-    throw new Error(
-      `Login failed: HTTP ${response.status} ${await response.text()}`,
-    );
+  const { hostname } = new URL(baseUrl);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    throw new Error("Benchmark sessions are only supported on localhost");
   }
-  return { jar, header: header() };
+  const { NEXTAUTH_SECRET: secret } = parse(
+    fs.readFileSync(path.join(PERF_HOME, "web.env"), "utf8"),
+  );
+  if (!secret)
+    throw new Error("Run stack.sh env to create the benchmark session secret");
+  const token = await encode({
+    secret,
+    maxAge: 24 * 60 * 60,
+    token: {
+      sub: fixtures().userId,
+      name: "ZZ Perf User",
+      email: fixtures().login.email,
+      role: "user",
+    },
+  });
+  // The stack uses HTTPS NEXTAUTH_URL even for plain-HTTP API measurements.
+  const jar = new Map([["__Secure-next-auth.session-token", token]]);
+  return { jar, header: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") };
 }
 
 export function storageState(baseUrl, jar) {

@@ -11,3 +11,4 @@ What the checks cannot catch:
 - A feature ships with tests, and a bug fix with a regression test. When a test exposes a real mismatch, fix the code; never relax the assertion.
 - Do not start anything that spends money or touches shared systems (live LLM benchmarks, load tests, staging or production data) without the user's approval.
 - Never log or commit secrets, tokens or credentials.
+- In `app/`, add or change translation keys in `src/i18n/locales/en` only. The `web-translate` workflow fills in the other locales after merge.

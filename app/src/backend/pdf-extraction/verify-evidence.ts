@@ -72,6 +72,10 @@ const NUMBER_RUN =
  * `isLabelToken`), only that token is skipped and matching resumes after it,
  * so "Scope1 850.2" yields "850.2". Any other glued label could hide a
  * space-grouped number ("Total1 200" is 1 200), so its run is not restarted.
+ *
+ * The scope digit is a label also when a space separates it from the word
+ * ("Scope 1 850.2" yields "850.2", never "1 850.2" or "1"). A run right after
+ * `.` or `,` is the tail of something else (".5"), not a number.
  */
 const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
 const GAS_FORMULA_PREFIX: Record<string, string> = {
@@ -91,11 +95,20 @@ function isLabelToken(before: string, token: string, after: string): boolean {
   return gas !== "N" || after.startsWith("O");
 }
 
+const SPACED_SCOPE_LABEL = /(?<!\p{L})scope\s+$/iu;
+
 function rawRuns(text: string): Run[] {
   const runs: Run[] = [];
   const re = new RegExp(NUMBER_RUN.source, "g");
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const before = text.slice(0, m.index);
+    if (SPACED_SCOPE_LABEL.test(before) && /^[123](?!\d)/.test(m[0])) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
+    if (/[.,]$/.test(before) && !/\p{L}[.,]$/u.test(before.slice(-2))) {
+      continue;
+    }
     if (!/\p{L}[.,]?$/u.test(before.slice(-2))) {
       runs.push({ text: m[0], start: m.index, end: m.index + m[0].length });
       continue;
@@ -150,9 +163,10 @@ function numberOutcome(
   text: string,
   method: FieldOutcome["method"],
 ): FieldOutcome {
+  // OCR emphasis and soft hyphens may sit between the number and a bracket.
   const enclosed = (r: Run) =>
-    text.slice(0, r.start).trimEnd().endsWith("(") &&
-    text.slice(r.end).trimStart().startsWith(")");
+    text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "").endsWith("(") &&
+    text.slice(r.end).replace(/^[\s*\u00ad]+/u, "").startsWith(")");
   if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
   return runs.length > 0
     ? review("visual_review_required")

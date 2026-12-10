@@ -846,3 +846,52 @@ describe("verifyObservations, number glued to a label", () => {
     expect(status(text, claim)).not.toBe("verified");
   });
 });
+
+describe("verifyObservations, spaced scope label and marks (R23)", () => {
+  const value = (text: string, claim: string) =>
+    verifyObservations(
+      obs({ value: claim, scope: null, unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    )[0].fields.value;
+
+  it.each([
+    ["Commercial Scope 1 850.2 tCO2e", "850.2"],
+    ["Scope 2 800 tCO2e in total", "800"],
+    ["Residential SCOPE 3 410.8 tCO2e", "410.8"],
+    ["Emissions Scope 1\n200 tCO2e", "200"],
+  ])("starts the number after a spaced scope label: %j", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it.each([
+    ["Commercial Scope 1 850.2 tCO2e", "1 850.2"],
+    ["Scope 1 emissions total: 1,200 tCO2e", "1"],
+    ["Scope 2 800 tCO2e in total", "2 800"],
+    ["Share of total (.5) per cent", "5"],
+    ["Share of total 0,.5 per cent", "5"],
+  ])("does not verify %j claim %s", (text, claim) => {
+    expect(value(text, claim)?.status).not.toBe("verified");
+  });
+
+  it.each([
+    ["Removals (**196,407**) tCO2e"],
+    ["Removals ( **196,407** ) tCO2e"],
+    ["Removals **(196,407)** tCO2e"],
+    ["Removals (\u00ad196,407\u00ad) tCO2e"],
+  ])("sends a parenthesized number to review through marks: %j", (text) => {
+    expect(value(text, "196,407")).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("agrees with containsWholeNumber", () => {
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "850.2")).toBe(true);
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1 850.2")).toBe(false);
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1")).toBe(false);
+  });
+});

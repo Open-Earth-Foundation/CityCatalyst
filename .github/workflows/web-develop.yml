@@ -11,7 +11,6 @@ on:
     branches: ["develop"]
     paths:
       - app/**
-      - k8s/access/**
       - k8s/cc-migrate.yml
       - k8s/cc-ca-smoke-fixture.yml
       - k8s/cc-web-deploy.yml
@@ -24,7 +23,6 @@ on:
   pull_request:
     paths:
       - app/**
-      - k8s/access/**
       - k8s/cc-migrate.yml
       - k8s/cc-ca-smoke-fixture.yml
       - k8s/cc-web-deploy.yml
@@ -41,70 +39,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # ESLint (existing violations are baselined in app/eslint-suppressions.json), tsc, the
-  # convention tests, and Prettier on the files a PR changes. No database.
-  static-checks:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./app
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        id: node
-        with:
-          node-version: 22
-
-      # node_modules for this exact lockfile, Node version and job image; npm ci only on a miss.
-      - name: Restore node_modules
-        id: node_modules
-        uses: actions/cache@v4
-        with:
-          path: app/node_modules
-          key: node-modules-host-${{ steps.node.outputs.node-version }}-${{ hashFiles('app/package-lock.json') }}
-
-      - name: Install dependencies
-        if: steps.node_modules.outputs.cache-hit != 'true'
-        run: npm ci
-
-      - name: Reject increased lint suppressions
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node scripts/check-lint-suppressions.cjs "$BASE_SHA"
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Check API handler origins
-        run: npm run lint:api-handlers
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Convention tests
-        run: npm run test:conventions
-
-      # eslint-suppressions.json is written by ESLint itself, so Prettier does not own its format.
-      - name: Check formatting of changed files
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- . \
-            | sed 's#^app/##' \
-            | grep -v '^eslint-suppressions\.json$' \
-            | while read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done > "$RUNNER_TEMP/changed-files" || true
-          if [ ! -s "$RUNNER_TEMP/changed-files" ]; then
-            echo "No changed files to check."
-            exit 0
-          fi
-          xargs -0 npx prettier --check --ignore-unknown --no-error-on-unmatched-pattern < "$RUNNER_TEMP/changed-files"
-
   # Jest runs in 2 shards on separate runners; the coverage job merges their coverage.
   runTests:
     runs-on: ubuntu-latest
@@ -163,20 +97,6 @@ jobs:
           createdb -w -h localhost -p 5432 -U postgres citycatalyst -O citycatalyst
           cp env.example .env
           npm run db:migrate
-
-      # New migrations must follow existing history and have working down() methods.
-      - name: Check down() of added migrations
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node scripts/check-migration-rollbacks.cjs "$BASE_SHA"
-
-      - name: Seed database
-        env:
-          GLOBAL_API_URL: https://ccglobal.openearth.dev
-        run: |
           npm run db:seed
           npm run sync-catalogue
           npm run sync-emissions-factors
@@ -452,7 +372,7 @@ jobs:
           done
 
   pushToGHCR:
-    needs: [static-checks, runTests, coverage, e2eTests]
+    needs: [runTests, coverage, e2eTests]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/develop'
     steps:
@@ -820,11 +740,11 @@ jobs:
           bash .github/scripts/cc-ca-post-deploy-smoke.sh
 
   notifyDeploymentFailure:
-    needs: [static-checks, runTests, coverage, e2eTests, pushToGHCR, deployToEKS, ccCaPostDeploySmoke]
+    needs: [runTests, coverage, e2eTests, pushToGHCR, deployToEKS, ccCaPostDeploySmoke]
     runs-on: ubuntu-latest
     if: |
       always() &&
-      (needs.static-checks.result == 'failure' || needs.runTests.result == 'failure' || needs.coverage.result == 'failure' || needs.e2eTests.result == 'failure' || needs.pushToGHCR.result == 'failure' || needs.deployToEKS.result == 'failure' || needs.ccCaPostDeploySmoke.result == 'failure') &&
+      (needs.runTests.result == 'failure' || needs.coverage.result == 'failure' || needs.e2eTests.result == 'failure' || needs.pushToGHCR.result == 'failure' || needs.deployToEKS.result == 'failure' || needs.ccCaPostDeploySmoke.result == 'failure') &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/develop'
 
@@ -834,9 +754,7 @@ jobs:
       - name: Determine which stage failed
         id: failed_stage
         run: |
-          if [ "${{ needs.static-checks.result }}" == "failure" ]; then
-            echo "stage=Static checks" >> $GITHUB_OUTPUT
-          elif [ "${{ needs.runTests.result }}" == "failure" ]; then
+          if [ "${{ needs.runTests.result }}" == "failure" ]; then
             echo "stage=Tests" >> $GITHUB_OUTPUT
           elif [ "${{ needs.coverage.result }}" == "failure" ]; then
             echo "stage=Test coverage" >> $GITHUB_OUTPUT

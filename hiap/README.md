@@ -53,6 +53,8 @@ Lint ratchet, from the repository root:
 python tools/ruff_ratchet.py hiap
 ```
 
+Agents also run `uv run pytest tests/unit/agent_conventions.py` from this service directory, and the base-comparison checks in the root `AGENTS.md`. The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.
+
 ## Deployment
 
 - `.github/workflows/hiap-develop.yml` deploys to dev on a push to `develop` that touches `hiap/`.

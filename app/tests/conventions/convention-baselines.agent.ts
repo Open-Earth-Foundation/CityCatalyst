@@ -11,7 +11,7 @@ const { checkInlineBaselines } = createRequire(import.meta.url)(
   ) => string[];
 };
 
-const FILE = "app/tests/conventions/example.jest.ts";
+const FILE = "app/tests/conventions/example.agent.ts";
 const BASE = 'const EXAMPLE_BASELINE = ["old", "remaining"];';
 
 it("rejects baseline growth and replacement while allowing entries to be removed", () => {

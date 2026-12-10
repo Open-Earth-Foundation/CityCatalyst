@@ -167,7 +167,7 @@ class InlineBaselineTests(unittest.TestCase):
             root = Path(directory)
             service = root / "service"
             service.mkdir()
-            (service / "test_conventions.py").write_text(current, encoding="utf-8")
+            (service / "agent_conventions.py").write_text(current, encoding="utf-8")
             with (
                 patch.object(
                     ratchet.subprocess, "check_output", return_value=str(root)

@@ -5,7 +5,7 @@ import ts from "typescript";
 
 import { APP_ROOT, expectConvention, violationMap } from "./helpers";
 
-const TEST_FILE = "tests/conventions/api-routes.jest.ts";
+const TEST_FILE = "tests/conventions/api-routes.agent.ts";
 const { findApiRoutes, getRuntimeRouteMethods } = createRequire(
   import.meta.url,
 )("../../scripts/check-api-handlers.cjs") as {

@@ -68,6 +68,8 @@ python tools/ruff_ratchet.py climate-advisor
 The CNB migration tests skip unless `CNB_TEST_DATABASE_URL` points at a
 PostgreSQL database.
 
+Agents also run `uv run pytest --import-mode=importlib service/tests/agent_conventions.py benchmark/cnb/tests/agent_conventions.py` from this service directory, and the base-comparison checks in the root `AGENTS.md`. The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.
+
 ## Deployment
 
 - `.github/workflows/climate-advisor-develop.yml`: tests on pull requests to

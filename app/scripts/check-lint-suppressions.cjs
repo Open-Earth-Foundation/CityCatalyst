@@ -106,7 +106,7 @@ function checkBaselines(baseRevision) {
     ),
   );
   for (const name of readdirSync(path.join(root, conventionDir)).sort()) {
-    if (!name.endsWith(".jest.ts")) continue;
+    if (!name.endsWith(".agent.ts")) continue;
     const file = `${conventionDir}/${name}`;
     const previous = historicalFiles.has(file)
       ? git("show", `${base}:${file}`)

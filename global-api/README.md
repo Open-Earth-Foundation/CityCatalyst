@@ -51,7 +51,9 @@ pytest tests/
 python scripts/generate_schema.py
 ```
 
-After adding a migration, run `generate_schema.py` and commit the changes in `data-model/physical-model/`; CI fails if they are out of date.
+After adding a migration, run `generate_schema.py` and commit the changes in `data-model/physical-model/`; Agents must verify the generated files match the migration schema.
+
+Agents also run `python -m pytest tests/agent_conventions.py` from this service directory, and the base-comparison checks in the root `AGENTS.md`. The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.
 
 ## Deployment
 

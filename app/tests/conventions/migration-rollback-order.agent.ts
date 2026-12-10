@@ -5,7 +5,7 @@ const { rollbackOrder } = createRequire(import.meta.url)(
   "../../scripts/check-migration-rollbacks.cjs",
 ) as { rollbackOrder: (added: string[], existing: string[]) => string[] };
 
-describe("CI migration rollback selection", () => {
+describe("Agent migration rollback selection", () => {
   it("rejects a migration interleaved with already released history", () => {
     expect(() =>
       rollbackOrder(

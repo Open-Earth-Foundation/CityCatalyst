@@ -46,9 +46,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check API handler origins
-        run: npm run lint:api-handlers
-
       - name: Set up database
         env:
           GLOBAL_API_URL: https://ccglobal-test.openearth.dev

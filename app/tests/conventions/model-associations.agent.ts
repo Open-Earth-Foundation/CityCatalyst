@@ -8,7 +8,7 @@ import {
   violationMap,
 } from "./helpers";
 
-const TEST_FILE = "tests/conventions/model-associations.jest.ts";
+const TEST_FILE = "tests/conventions/model-associations.agent.ts";
 const INIT_MODELS = "src/models/init-models.ts";
 
 const registrations = [INIT_MODELS, ...listFiles("src/modules/*/models.ts")];

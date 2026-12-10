@@ -9,7 +9,7 @@ refreshed, so fixed violations cannot come back.
 Inputs:
   service_dir       directory holding ruff.toml and ruff-baseline.json
   --update          rewrite ruff-baseline.json from the current state
-  --base REV        also reject JSON and test_conventions.py *_BASELINE growth
+  --base REV        also reject JSON and agent_conventions.py *_BASELINE growth
                     relative to a Git revision
   --allow-initial-baseline  allow a first baseline when REV has none
   RUFF_VERSION      env var overriding the pinned ruff version
@@ -33,7 +33,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-# One pinned version for every service, so local runs and CI agree.
+# One pinned version for every service, so agent runs agree across environments.
 PINNED_RUFF_VERSION = "0.17.6"
 BASELINE_FILE_NAME = "ruff-baseline.json"
 
@@ -212,7 +212,7 @@ def check_inline_baseline_growth(
             ["git", "rev-parse", "--show-toplevel"], text=True
         ).strip()
     )
-    for path in sorted(service_dir.rglob("test_conventions.py")):
+    for path in sorted(service_dir.rglob("agent_conventions.py")):
         # Installed dependencies are not repository-owned convention tests.
         if any(part in {".venv", "node_modules"} for part in path.parts):
             continue

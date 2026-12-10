@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expectConvention, listFiles, readFile, violationMap } from "./helpers";
 
-const TEST_FILE = "tests/conventions/dependencies.jest.ts";
+const TEST_FILE = "tests/conventions/dependencies.agent.ts";
 const AGENTS_SDK = "@openai/agents";
 
 const DEPENDENCY_FIELDS = [

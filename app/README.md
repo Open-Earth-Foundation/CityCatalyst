@@ -81,11 +81,14 @@ docker run -p 3000:3000 ghcr.io/open-earth-foundation/citycatalyst
 ## Tests and checks
 
 ```bash
-npm run check        # ESLint, tsc and convention tests
+npm run check        # Agent-invoked lint, API, tsc and opt-in convention rules
+npm run check:baselines -- <base>  # Target branch merge base
 npm run api:test     # Jest
 npx playwright install --with-deps
 npm run e2e:test     # Playwright
 ```
+
+Convention suites use `*.agent.ts` and run explicitly through `npm run test:conventions`. They are not part of ordinary Jest discovery. Agents must follow the invocation rules in the root `AGENTS.md`.
 
 ## Deployment
 

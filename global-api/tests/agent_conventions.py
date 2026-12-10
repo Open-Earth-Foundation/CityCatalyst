@@ -66,7 +66,7 @@ def test_route_modules_have_no_endpoint_suffix():
     stale = _stale(ENDPOINT_SUFFIX_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from ENDPOINT_SUFFIX_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )
 
 
@@ -171,7 +171,7 @@ def test_route_path_segments_are_kebab_case():
     stale = _stale(NON_KEBAB_PATH_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from NON_KEBAB_PATH_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )
 
 
@@ -197,7 +197,7 @@ def test_path_and_query_parameter_names_are_snake_case():
     stale = _stale(NON_SNAKE_PARAM_PATH_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from NON_SNAKE_PARAM_PATH_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )
 
 
@@ -380,7 +380,7 @@ def test_migrations_use_timezone_aware_timestamps():
     stale = _stale(NAIVE_DATETIME_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from NAIVE_DATETIME_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )
 
 
@@ -406,7 +406,7 @@ def test_new_modelled_tables_carry_timestamps_and_release_id():
     stale = _stale(MODELLED_TABLE_COLUMNS_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from MODELLED_TABLE_COLUMNS_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )
 
 
@@ -428,5 +428,5 @@ def test_modelled_tables_have_no_region_name_column():
     stale = _stale(REGION_NAME_BASELINE, violating)
     assert not stale, (
         f"{stale} no longer violate; remove them from REGION_NAME_BASELINE "
-        "in tests/test_conventions.py."
+        "in tests/agent_conventions.py."
     )

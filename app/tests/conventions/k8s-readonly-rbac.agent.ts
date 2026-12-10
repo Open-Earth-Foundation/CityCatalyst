@@ -9,7 +9,7 @@ import {
   violationMap,
 } from "./helpers";
 
-const TEST_FILE = "tests/conventions/k8s-readonly-rbac.jest.ts";
+const TEST_FILE = "tests/conventions/k8s-readonly-rbac.agent.ts";
 const READ_VERBS = new Set(["get", "list", "watch"]);
 const FORBIDDEN_RESOURCES = new Set([
   "secrets",

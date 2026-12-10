@@ -2,13 +2,13 @@ import { describe, it } from "@jest/globals";
 
 import { expectConvention, listFiles, readFile, violationMap } from "./helpers";
 
-const TEST_FILE = "tests/conventions/test-file-names.jest.ts";
+const TEST_FILE = "tests/conventions/test-file-names.agent.ts";
 
 describe("test file naming", () => {
-  it("names Jest tests *.jest.ts(x); no *.test/*.spec files under tests/ or src/", () => {
+  it("names ordinary Jest tests *.jest.ts(x); no *.test/*.spec files under tests/ or src/", () => {
     expectConvention({
       rule: "jest-file-suffix",
-      fix: "Jest only runs files named *.jest.ts or *.jest.tsx (see testMatch in jest.config.ts), so rename the file; Playwright specs belong in e2e/ as *.spec.ts.",
+      fix: "Ordinary Jest runs files named *.jest.ts or *.jest.tsx (see testMatch in jest.config.ts); opt-in agent checks use *.agent.ts via test:conventions. Rename ordinary tests accordingly; Playwright specs belong in e2e/ as *.spec.ts.",
       violations: violationMap(
         [...listFiles("tests/**/*"), ...listFiles("src/**/*")].filter((f) =>
           /\.(test|spec)\.[cm]?[jt]sx?$/.test(f),

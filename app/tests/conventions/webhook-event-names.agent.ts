@@ -4,7 +4,7 @@ import { WEBHOOK_EVENT_TYPES } from "@/backend/webhooks/events";
 
 import { expectConvention, violationMap } from "./helpers";
 
-const TEST_FILE = "tests/conventions/webhook-event-names.jest.ts";
+const TEST_FILE = "tests/conventions/webhook-event-names.agent.ts";
 
 // Past-tense verbs that do not end in "ed"; extend when a real event needs one.
 const IRREGULAR_PAST_TENSE = new Set([

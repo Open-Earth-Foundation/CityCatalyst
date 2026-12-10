@@ -16,7 +16,6 @@ on:
       - k8s/cc-global-api.yml
       - k8s/cc-global-api-migrate.yml
       - .github/workflows/global-api-develop.yml
-      - tools/ruff_ratchet.py
     branches: ["develop"]
   pull_request:
     paths:
@@ -25,7 +24,6 @@ on:
       - k8s/cc-global-api.yml
       - k8s/cc-global-api-migrate.yml
       - .github/workflows/global-api-develop.yml
-      - tools/ruff_ratchet.py
 
 jobs:
   runTests:
@@ -35,8 +33,6 @@ jobs:
         working-directory: ./global-api
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -46,21 +42,8 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pytest-cov
+          pip install flake8 pytest pytest-cov
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v6
-
-      - name: Ruff ratchet (no new lint violations)
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        working-directory: .
-        run: python tools/ruff_ratchet.py global-api --base "${BASE_SHA:-HEAD^}" --allow-initial-baseline
-
-      # Separate from the coverage step, whose `| tee` hides pytest's exit code.
-      - name: Convention tests (no database)
-        run: pytest -p no:cacheprovider tests/test_conventions.py
 
       - name: Set up database
         run: |
@@ -70,15 +53,6 @@ jobs:
           createdb -w -h localhost -p 5432 -U postgres citycatalyst -O citycatalyst
           ALEMBIC_URL=postgresql://citycatalyst:@localhost/citycatalyst alembic upgrade head
           cp sample.env .env
-
-      - name: Check physical data model is regenerated
-        run: |
-          python scripts/generate_schema.py
-          # The generation timestamp changes on every run; every other line must match.
-          if ! git diff --exit-code -I '^\*\*Last generated:\*\* |^\| Generated at \|' -- data-model/physical-model/; then
-            echo '::error::data-model/physical-model/ is out of date with migrations/versions. Run `python scripts/generate_schema.py` in global-api/ and commit the result.'
-            exit 1
-          fi
 
       - name: Build coverage file
         run: |

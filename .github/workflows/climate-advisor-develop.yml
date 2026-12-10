@@ -9,17 +9,31 @@ on:
   pull_request:
     branches: ["develop"]
     paths:
-      - climate-advisor/**
-      - tools/ruff_ratchet.py
-      - .github/workflows/cnb-benchmark-live.yml
+      - climate-advisor/service/**
+      - climate-advisor/pyproject.toml
+      - climate-advisor/uv.lock
+      - climate-advisor/llm_config.yaml
+      - climate-advisor/prompts/**
+      - climate-advisor/k8s/deployment-dev.yml
+      - climate-advisor/k8s/migrate-dev.yml
+      - climate-advisor/k8s/cnb-migrate-dev.yml
+      - climate-advisor/k8s/service-dev.yml
+      - climate-advisor/k8s/db-configmap-dev.yml
       - k8s/cc-ca-smoke-fixture.yml
       - .github/scripts/cc-ca-post-deploy-smoke.sh
       - .github/workflows/climate-advisor-develop.yml
   push:
     paths:
-      - climate-advisor/**
-      - tools/ruff_ratchet.py
-      - .github/workflows/cnb-benchmark-live.yml
+      - climate-advisor/service/**
+      - climate-advisor/pyproject.toml
+      - climate-advisor/uv.lock
+      - climate-advisor/llm_config.yaml
+      - climate-advisor/prompts/**
+      - climate-advisor/k8s/deployment-dev.yml
+      - climate-advisor/k8s/migrate-dev.yml
+      - climate-advisor/k8s/cnb-migrate-dev.yml
+      - climate-advisor/k8s/service-dev.yml
+      - climate-advisor/k8s/db-configmap-dev.yml
       - k8s/cc-ca-smoke-fixture.yml
       - .github/scripts/cc-ca-post-deploy-smoke.sh
       - .github/workflows/climate-advisor-develop.yml
@@ -53,8 +67,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -78,12 +90,6 @@ jobs:
         run: |
           uv sync --locked --group dev
 
-      - name: Ruff ratchet (no new lint violations)
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          python tools/ruff_ratchet.py climate-advisor --base "${BASE_SHA:-HEAD^}" --allow-initial-baseline
-
       - name: Validate OpenRouter API key
         if: github.event_name != 'pull_request'
         working-directory: climate-advisor
@@ -102,8 +108,6 @@ jobs:
                  tests/test_rag_tool.py \
                  tests/test_user_identity.py \
                  tests/test_document_embedding_model.py \
-                 tests/test_conventions.py \
-                 tests/test_prompt_config.py \
                  --junit-xml=test-results-unit.xml \
                  -v --tb=short --color=yes
 

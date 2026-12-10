@@ -14,7 +14,7 @@ from pathlib import Path
 
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = SERVICE_ROOT / "app"
-TEST_FILE = "tests/unit/test_conventions.py"
+TEST_FILE = "tests/unit/agent_conventions.py"
 
 
 def _relative(path: Path) -> str:

@@ -10,7 +10,7 @@
     "lint": "eslint . --concurrency auto",
     "lint:api-handlers": "node scripts/check-api-handlers.cjs",
     "typecheck": "tsc --noEmit",
-    "test:conventions": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/conventions --coverage=false",
+    "test:conventions": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --testMatch \"**/tests/**/*.agent.ts\" --coverage=false",
     "check": "npm run lint && npm run lint:api-handlers && npm run typecheck && npm run test:conventions",
     "test": "npm run jest & npm run e2e:test",
     "api:test": "npm run jest",
@@ -56,7 +56,8 @@
     "bulk:create-inventories": "tsx scripts/create-bulk-inventories.ts",
     "bulk:connect-inventories": "tsx scripts/connect-bulk-inventories.ts",
     "openapi:build": "tsx scripts/build-swagger-doc.ts",
-    "openapi:lint": "spectral lint public/openapi-spec.json"
+    "openapi:lint": "spectral lint public/openapi-spec.json",
+    "check:baselines": "node scripts/check-lint-suppressions.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1092.0",

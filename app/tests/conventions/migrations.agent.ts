@@ -8,7 +8,7 @@ import {
   violationMap,
 } from "./helpers";
 
-const TEST_FILE = "tests/conventions/migrations.jest.ts";
+const TEST_FILE = "tests/conventions/migrations.agent.ts";
 
 const migrationFiles = listFiles("migrations/*").filter(
   (f) => !f.endsWith("/.gitkeep"),
@@ -96,7 +96,7 @@ describe("migration conventions (app/migrations)", () => {
   it("exports up and a non-empty down from every migration", () => {
     expectConvention({
       rule: "migration-up-down",
-      fix: "Export `async up(queryInterface, Sequelize)` and an `async down(queryInterface, Sequelize)` that reverts it. New migrations must be reversible: CI runs down() and up() for every added migration. Preserve data needed for rollback instead of using an empty or throwing down().",
+      fix: "Export `async up(queryInterface, Sequelize)` and an `async down(queryInterface, Sequelize)` that reverts it. New migrations must be reversible: After committing new migrations, agents must run `node scripts/check-migration-rollbacks.cjs <base>` against an isolated test database to verify down() and up(). Preserve data needed for rollback instead of using an empty or throwing down().",
       violations: violationMap(
         migrations.flatMap(({ name, code }): [string, string][] => {
           const up = migrationMember(code, "up");

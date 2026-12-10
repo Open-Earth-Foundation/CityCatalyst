@@ -13,6 +13,7 @@ import {
   jest,
 } from "@jest/globals";
 import { db } from "@/models";
+import type { ActionPlan } from "@/models/ActionPlan";
 import { randomUUID } from "node:crypto";
 import { setupTests } from "../helpers";
 import { cases } from "../helpers/cases";
@@ -194,7 +195,7 @@ describe("Action Plan Generation", () => {
   let inventoryId: string;
   let rankingId: string;
   let rankedActionId: string;
-  let originalFetch: typeof globalThis.fetch;
+  const originalFetch = globalThis.fetch;
   let mockFetch: jest.Mock;
 
   beforeAll(async () => {
@@ -245,7 +246,6 @@ describe("Action Plan Generation", () => {
   });
 
   const installMocks = () => {
-    originalFetch = globalThis.fetch;
     // Type assertion needed: jest.fn() with fetch signature doesn't match jest.Mock's UnknownFunction
     mockFetch = createMockFetch() as unknown as jest.Mock;
     globalThis.fetch = mockFetch as typeof fetch;
@@ -264,7 +264,7 @@ describe("Action Plan Generation", () => {
     globalThis.fetch = originalFetch;
 
     await db.models.ActionPlan.destroy({
-      where: { actionId: "test-action-123" },
+      where: { cityId: testData.cityId, actionId: "test-action-123" },
     });
     await db.models.HighImpactActionRanked.destroy({
       where: { id: rankedActionId },
@@ -286,7 +286,7 @@ describe("Action Plan Generation", () => {
           {
             "calls HIAP API in correct order: start, check_progress, get_plan":
               async () => {
-                await hiapApiWrapper.startActionPlanJob({
+                const result = await hiapApiWrapper.startActionPlanJob({
                   action: makeMockAction(rankedActionId, rankingId),
                   cityId: testData.cityId,
                   cityLocode: "XX APT",
@@ -294,6 +294,15 @@ describe("Action Plan Generation", () => {
                   inventoryId,
                   createdBy: testData.userId,
                 });
+
+                expect(result).toMatchObject({
+                  actionName: "Solar Rooftop",
+                  timestamp: expect.any(String),
+                });
+                expect(result.plan).toBeTruthy();
+                expect(JSON.parse(result.plan).metadata.actionId).toBe(
+                  "test-action-123",
+                );
 
                 expect(mockFetch).toHaveBeenCalledTimes(3);
 
@@ -334,7 +343,7 @@ describe("Action Plan Generation", () => {
               jest
                 .spyOn(ActionPlanService, "upsertActionPlan")
                 .mockResolvedValueOnce({
-                  actionPlan: { id: randomUUID() } as any,
+                  actionPlan: { id: randomUUID() } as ActionPlan,
                   created: false,
                 });
 
@@ -365,6 +374,11 @@ describe("Action Plan Generation", () => {
             },
 
             "saves action plan to database": async () => {
+              // Do not let a plan saved by an earlier case satisfy this assertion.
+              await db.models.ActionPlan.destroy({
+                where: { cityId: testData.cityId, actionId: "test-action-123" },
+              });
+
               await hiapApiWrapper.startActionPlanJob({
                 action: makeMockAction(rankedActionId, rankingId),
                 cityId: testData.cityId,
@@ -375,7 +389,11 @@ describe("Action Plan Generation", () => {
               });
 
               const saved = await db.models.ActionPlan.findOne({
-                where: { actionId: "test-action-123", language: "en" },
+                where: {
+                  cityId: testData.cityId,
+                  actionId: "test-action-123",
+                  language: "en",
+                },
               });
               expect(saved).toBeTruthy();
               expect(saved?.cityName).toBe("Test City");
@@ -386,7 +404,11 @@ describe("Action Plan Generation", () => {
             "sends email when plan is newly created and createdBy is set":
               async () => {
                 await db.models.ActionPlan.destroy({
-                  where: { actionId: "test-action-123", language: "en" },
+                  where: {
+                    cityId: testData.cityId,
+                    actionId: "test-action-123",
+                    language: "en",
+                  },
                 });
 
                 await hiapApiWrapper.startActionPlanJob({
@@ -433,6 +455,28 @@ describe("Action Plan Generation", () => {
                     inventoryId,
                   }),
                 ).rejects.toThrow(/Failed to start plan generation/);
+
+                globalThis.fetch = mockFetch as typeof fetch;
+              },
+
+            "throws when start_plan_creation returns invalid JSON":
+              async () => {
+                globalThis.fetch = createMockFetch({
+                  startPlanCreation: {
+                    status: 202,
+                    body: "not valid json {{{",
+                  },
+                }) as typeof fetch;
+
+                await expect(
+                  hiapApiWrapper.startActionPlanJob({
+                    action: makeMockAction(rankedActionId, rankingId),
+                    cityId: testData.cityId,
+                    cityLocode: "XX APT",
+                    lng: LANGUAGES.en,
+                    inventoryId,
+                  }),
+                ).rejects.toThrow(/Invalid JSON response/);
 
                 globalThis.fetch = mockFetch as typeof fetch;
               },

@@ -11,6 +11,8 @@ import {
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
+import fs from "node:fs";
+import path from "node:path";
 import { NextRequest } from "next/server";
 
 import { POST as postAllowedCapabilities } from "@/app/api/v1/internal/ca/capabilities/allowed-capabilities/route";
@@ -749,5 +751,50 @@ describe("internal CA service auth contract", () => {
       rows: notationCommitBody.rows as unknown[],
       userId: USER_ID,
     });
+  });
+
+  it("keeps every internal CA route that requires request users in the auth matrix", () => {
+    const routesRoot = path.join(
+      process.cwd(),
+      "src/app/api/v1/internal/ca/capabilities",
+    );
+    const coveredRoutes = new Set([
+      "allowed-capabilities",
+      "ghgi/stationary-energy/commit-accepted",
+      "ghgi/stationary-energy/commit-notation-keys",
+      "ghgi/stationary-energy/list-notation-keys",
+      "ghgi/stationary-energy/load-context",
+      "native-inputs/discover",
+      "native-inputs/read",
+    ]);
+
+    function collectRouteFiles(directory: string): string[] {
+      return fs
+        .readdirSync(directory, { withFileTypes: true })
+        .flatMap((entry) => {
+          const entryPath = path.join(directory, entry.name);
+          if (entry.isDirectory()) {
+            return collectRouteFiles(entryPath);
+          }
+          return entry.name === "route.ts" ? [entryPath] : [];
+        });
+    }
+
+    const requestUserRoutes = collectRouteFiles(routesRoot)
+      .filter((routeFile) =>
+        fs.readFileSync(routeFile, "utf-8").includes("requireRequestUser"),
+      )
+      .map((routeFile) =>
+        path
+          .relative(routesRoot, path.dirname(routeFile))
+          .replaceAll(path.sep, "/"),
+      );
+
+    for (const route of coveredRoutes) {
+      expect(requestUserRoutes).toContain(route);
+    }
+    expect(
+      requestUserRoutes.filter((route) => !coveredRoutes.has(route)),
+    ).toEqual([]);
   });
 });

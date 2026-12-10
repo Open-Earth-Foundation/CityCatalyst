@@ -15,9 +15,13 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import { savedResponseName } from "@/backend/pdf-extraction/methods/replay";
 import type { SavedResponse } from "@/backend/pdf-extraction/methods/replay";
+import { buildPageText } from "@/backend/pdf-extraction/page-text";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
-import type { SourceRef } from "@/backend/pdf-extraction/contracts";
+import type {
+  CandidateOutput,
+  SourceRef,
+} from "@/backend/pdf-extraction/contracts";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
 const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
@@ -73,6 +77,268 @@ function run(
 
 const clone = (saved: SavedResponse): SavedResponse =>
   JSON.parse(JSON.stringify(saved));
+
+describe("checked evidence for a single observation", () => {
+  const header = "Scope 1 (tCO2e)";
+  const rowLabel = "Residential buildings";
+  type Observation = CandidateOutput["observations"][number];
+  type Evidence = CandidateOutput["evidence"][number];
+
+  function check(
+    markdown: string,
+    valueEvidence: Evidence,
+    printed: Partial<Observation["printed"]>,
+    claimEvidence: Observation["claimEvidence"],
+    otherEvidence: Evidence[] = [],
+  ) {
+    const data: CandidateOutput = {
+      observations: [
+        {
+          fieldId: "row_1",
+          printed: {
+            value: "1.25",
+            unit: "tCO2e",
+            scope: "Scope 1",
+            year: null,
+            rowLabel: null,
+            reference: null,
+            ...printed,
+          },
+          claimEvidence: { value: valueEvidence.id, ...claimEvidence },
+          componentOf: null,
+        },
+      ],
+      evidence: [valueEvidence, ...otherEvidence],
+      pagesReviewed: [1],
+    };
+    const pages = buildPageText([{ page: 1, markdown }], {
+      documentPages: 1,
+      producer: "test",
+    });
+    return run({ ...sampleResponse, envelope: { data } }, pages)
+      .observations[0];
+  }
+
+  function table(
+    cell: string,
+    printed: Partial<Observation["printed"]> = {},
+    claimEvidence: Observation["claimEvidence"] = {
+      scope: "cell",
+      unit: "cell",
+    },
+    otherEvidence: Evidence[] = [],
+  ) {
+    const text = [
+      "| Sector | " + header + " | Scope 2 (tCO2e) |",
+      "| --- | --- | --- |",
+      "| " + rowLabel + " | " + cell + " | 8.75 |",
+      "| Commercial buildings | 33.5 | 100 |",
+    ].join("\n");
+    return check(
+      text,
+      {
+        id: "cell",
+        page: 1,
+        kind: "table",
+        quote: cell,
+        locator: { rowLabel, columnHeader: header },
+      },
+      printed,
+      claimEvidence,
+      otherEvidence,
+    );
+  }
+
+  it.each(["1.25E-03", "1.25e+03", "1.25e−03"])(
+    "does not verify a mantissa quoted from %s",
+    (cell) => {
+      const observation = table(cell);
+      expect(observation.verification.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it("sends a fully quoted scientific-notation amount to review", () => {
+    const observation = table("1.25E-03", { value: "1.25E-03" });
+    expect(observation.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "ambiguous_number_format",
+    });
+    expect(observation.normalized).toBeNull();
+  });
+
+  it.each([
+    ["missing", undefined, []],
+    ["unknown", "unit", []],
+    [
+      "different column",
+      "unit",
+      [
+        {
+          id: "unit",
+          page: 1,
+          kind: "table",
+          quote: "8.75",
+          locator: { rowLabel, columnHeader: "Scope 2 (tCO2e)" },
+        },
+      ],
+    ],
+    [
+      "different row",
+      "unit",
+      [
+        {
+          id: "unit",
+          page: 1,
+          kind: "table",
+          quote: "33.5",
+          locator: { rowLabel: "Commercial buildings", columnHeader: header },
+        },
+      ],
+    ],
+    [
+      "different page",
+      "unit",
+      [
+        {
+          id: "unit",
+          page: 2,
+          kind: "table",
+          quote: "1.25",
+          locator: { rowLabel, columnHeader: header },
+        },
+      ],
+    ],
+    ["text", "unit", [{ id: "unit", page: 1, kind: "text", quote: header }]],
+    [
+      "duplicated ID",
+      "unit",
+      [
+        { id: "unit", page: 1, kind: "table", quote: "8.75" },
+        { id: "unit", page: 1, kind: "table", quote: header },
+      ],
+    ],
+  ] satisfies [string, string | undefined, Evidence[]][])(
+    "sends a table unit with %s evidence to review",
+    (_case, unit, otherEvidence) => {
+      const observation = table(
+        "1.25",
+        {},
+        { scope: "cell", ...(unit ? { unit } : {}) },
+        otherEvidence,
+      );
+      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it("keeps the evidence IDs for a verified table header and row label", () => {
+    const observation = table(
+      "1.25",
+      { rowLabel },
+      {
+        scope: "header",
+        unit: "header",
+        rowLabel: "row",
+      },
+      [
+        {
+          id: "header",
+          page: 1,
+          kind: "table",
+          quote: header,
+          locator: { columnHeader: header },
+        },
+        {
+          id: "row",
+          page: 1,
+          kind: "table",
+          quote: rowLabel,
+          locator: { rowLabel, columnHeader: "Sector" },
+        },
+      ],
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.claimEvidence).toEqual({
+      value: "cell",
+      scope: "header",
+      unit: "header",
+      rowLabel: "row",
+    });
+  });
+
+  it.each([
+    "1.25 kt CO2e",
+    "1.25 tCO2e per capita",
+    "1.25 tCO2e x1000",
+    "1.25 MWh",
+  ])("does not inherit tCO2e from the header for %s", (cell) => {
+    const observation = table(cell);
+    expect(observation.verification.fields.unit?.status).not.toBe("verified");
+    expect(observation.normalized).toBeNull();
+  });
+
+  it.each([
+    ["1.25", "1.25", "1.25"],
+    ["1.25 tCO2e", "1.25", "1.25"],
+    ["−1.250,50 tonnes CO₂e", "−1.250,50", "-1250.5"],
+  ])("inherits a compatible table unit for %s", (cell, value, normalized) => {
+    const observation = table(cell, { value });
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.claimEvidence.unit).toBe("cell");
+    expect(observation.normalized?.value).toBe(normalized);
+  });
+
+  function prose(quote: string, value = "2022") {
+    return check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value, year: "2022" },
+      { scope: "sentence", unit: "sentence", year: "sentence" },
+    );
+  }
+
+  it.each(["2022", "-2022", "2022.5"])(
+    "does not use the emission amount %s to verify the reporting year",
+    (value) => {
+      const observation = prose(
+        "Scope 1 emissions were " + value + " tCO2e",
+        value,
+      );
+      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.normalized?.value).toBe(value);
+    },
+  );
+
+  it.each([
+    "In 2022, Scope 1 emissions were 2022 tCO2e.",
+    "Scope 1 emissions were 2022 tCO2e in 2022.",
+  ])("verifies distinct occurrences for value and year in %s", (quote) => {
+    const observation = prose(quote);
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("2022");
+  });
+
+  it.each([
+    "Scope 1 emissions were 2022 tCO2e, and removals were 2022 tCO2e.",
+    "Scope 1 emissions were 2022 tCO2e, and removals were 2022 kg CO2e.",
+  ])("does not assign a reporting year to a second amount in %s", (quote) => {
+    expect(prose(quote).verification.fields.year?.status).toBe("needs_review");
+  });
+
+  it("verifies a reporting year that differs from the decimal amount", () => {
+    const observation = prose(
+      "Scope 1 emissions were 2022.5 tCO2e in 2022.",
+      "2022.5",
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("2022.5");
+  });
+});
 
 describe("pipeline", () => {
   it("never copies the signed source URL into the result", () => {

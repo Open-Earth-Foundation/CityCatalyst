@@ -34,10 +34,12 @@ type ContextField = Exclude<ClaimField, "value">;
 interface Claim {
   field: ContextField;
   claim: string;
-  evidenceId: string | undefined;
+  evidence: Evidence | undefined;
   /** Every non-null printed context text of the observation. */
   contextTexts: string[];
   value: string;
+  year: string | null;
+  unit: string | null;
 }
 interface Run {
   text: string;
@@ -59,9 +61,11 @@ const SEVERITY: Record<FieldStatus, number> = {
 // A sign, digits, groups joined by a space before exactly three digits (so
 // "Scope1 1200" stays two numbers), then groups joined by `.` or `,`. A space
 // after a `.` or `,` ends the run, so "196,407 196,407" is two numbers. Line
-// breaks never join groups.
+// breaks never join groups. Keep a scientific exponent attached even though
+// normalization does not support scientific notation.
 const NUMBER_RUN =
-  /[-\u2212]?\d+(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))*(?:[.,]\d+)*/g;
+  /[-\u2212]?\d+(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))*(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/g;
+const EXPONENT = /[eE][-+\u2212]?\d+$/;
 
 /**
  * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
@@ -163,6 +167,8 @@ function numberOutcome(
   text: string,
   method: FieldOutcome["method"],
 ): FieldOutcome {
+  if (runs.some((r) => EXPONENT.test(r.text)))
+    return review("ambiguous_number_format");
   // OCR emphasis and soft hyphens may sit between the number and a bracket.
   const enclosed = (r: Run) => {
     const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
@@ -179,8 +185,7 @@ const standalone = (text: string, start: number, end: number) =>
   !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
   !/[\p{L}\p{N}]/u.test(text.charAt(end));
 
-/** Start of each occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
-function occurrences(text: string, target: string): number[] {
+function quoteStarts(text: string, target: string): number[] {
   const found: number[] = [];
   if (target === "") return found;
   for (
@@ -188,9 +193,24 @@ function occurrences(text: string, target: string): number[] {
     i !== -1;
     i = text.indexOf(target, i + 1)
   ) {
-    if (standalone(text, i, i + target.length)) found.push(i);
+    found.push(i);
   }
   return found;
+}
+
+/** Start of each occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
+function occurrences(text: string, target: string): number[] {
+  return quoteStarts(text, target).filter((i) =>
+    standalone(text, i, i + target.length),
+  );
+}
+
+function contextStarts(text: string, target: string): number[] {
+  if (!/^\d+$/.test(target)) return occurrences(text, target);
+  // A year such as 2022 does not occur in the measured amount "2022.5".
+  return numberRuns(text)
+    .filter((r) => r.text === target && standalone(text, r.start, r.end))
+    .map((r) => r.start);
 }
 
 const occurs = (haystack: string, needle: string, tm: TextMatch) =>
@@ -213,7 +233,7 @@ function hasOtherNumber(
   for (const target of targets.sort((a, b) => b.length - a.length)) {
     let kept = "";
     let end = 0;
-    for (const i of occurrences(text, target)) {
+    for (const i of contextStarts(text, target)) {
       if (i < end) continue; // overlaps the previous occurrence
       kept += `${text.slice(end, i)} `;
       end = i + target.length;
@@ -249,6 +269,25 @@ function tableCells(page: PageText, quote: string, tm: TextMatch): Cell[] {
   return cells;
 }
 
+function matchesLocator(
+  ev: Evidence,
+  { table, row, col }: Cell,
+  tm: TextMatch,
+) {
+  const matches = (expected: string | undefined, actual: string) =>
+    expected === undefined || tm.normalize(expected) === tm.normalize(actual);
+  return (
+    matches(ev.locator?.rowLabel, table.rows[row][0]) &&
+    matches(ev.locator?.columnHeader, table.headers[col])
+  );
+}
+
+function locatedCells(page: PageText, ev: Evidence, tm: TextMatch): Cell[] {
+  return tableCells(page, ev.quote, tm).filter((cell) =>
+    matchesLocator(ev, cell, tm),
+  );
+}
+
 function verifyValue(
   ev: Evidence | undefined,
   page: PageText | undefined,
@@ -272,9 +311,7 @@ function verifyValue(
   const text = raw ? page.text : tm.normalize(page.text);
   const quote = raw ? ev.quote : tm.normalize(ev.quote);
   if (!text.includes(quote)) return fail("quote_not_on_page");
-  const starts: number[] = [];
-  for (let i = text.indexOf(quote); i !== -1; i = text.indexOf(quote, i + 1))
-    starts.push(i);
+  const starts = quoteStarts(text, quote);
   // Runs are read from the raw page, where line breaks and soft hyphens still
   // split numbers, and must lie inside a quote occurrence, so a quote that cuts
   // into a number ("1,200" out of "-1,200" or "1,200.75") does not count. On
@@ -293,30 +330,49 @@ function verifyValue(
 }
 
 function verifyTableContext(
-  { field, claim, contextTexts }: Claim,
+  { field, claim, contextTexts, evidence, value }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
 ): FieldOutcome {
-  const same = (a: string, b: string) => tm.normalize(a) === tm.normalize(b);
-  const cells = tableCells(page, ev.quote, tm).filter(
-    ({ table, row, col }) =>
-      (ev.locator?.rowLabel === undefined ||
-        same(table.rows[row][0], ev.locator.rowLabel)) &&
-      (ev.locator?.columnHeader === undefined ||
-        same(table.headers[col], ev.locator.columnHeader)),
-  );
+  if (evidence?.kind !== "table" || evidence.page !== ev.page)
+    return review("visual_review_required");
+  const cells = locatedCells(page, ev, tm);
   if (cells.length !== 1) return review("visual_review_required");
   const { table, row, col } = cells[0];
 
+  const quote = tm.normalize(evidence.quote);
+  const citedCells =
+    evidence === ev
+      ? cells
+      : quote === tm.normalize(ev.quote)
+        ? locatedCells(page, evidence, tm)
+        : [];
+  const sharesValueCell =
+    citedCells.length === 1 &&
+    citedCells[0].table === table &&
+    citedCells[0].row === row &&
+    citedCells[0].col === col;
+  const cites = (fragment: string, column: number) =>
+    sharesValueCell ||
+    (quote !== "" &&
+      quote === tm.normalize(fragment) &&
+      matchesLocator(evidence, { table, row, col: column }, tm));
+
   if (field === "rowLabel" || field === "reference") {
-    return occurs(table.rows[row][0], claim, tm)
+    const label = table.rows[row][0];
+    return cites(label, 0) && occurs(label, claim, tm)
       ? { status: "verified", method: "row_label" }
       : review("visual_review_required");
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
   const claimed = canonicalUnit(claim);
+  const cellText = tm.normalize(table.rows[row][col]);
+  const bare = BARE_NUMBER.test(cellText);
+  // A cell can override its header with its own unit, rate or multiplier.
+  if (field === "unit" && !bare && !cellHasUnit(cellText, value, claimed, tm))
+    return review("visual_review_required");
   // A header that prints a CO2e unit vouches for the claim only when its unit
   // reads as the claimed one: "tonnes CO2e" also occurs in "thousand tonnes CO2e".
   const unitReadable = (h: string) =>
@@ -342,14 +398,13 @@ function verifyTableContext(
         .replace(/[*_[\]]/g, "")
         .replace(/\s+/g, " ")
         .trim(),
-    ) && BARE_NUMBER.test(table.rows[row][col].replace(/\*/g, "").trim());
-  const tied = (
-    field === "unit"
-      ? [...new Set([own, ...(borrows ? [table.headers[0]] : [])])].filter(
-          unitReadable,
-        )
-      : [own]
-  ).filter(inHeader);
+    ) && bare;
+  const columns = [col];
+  if (field === "unit" && borrows && col !== 0) columns.push(0);
+  const tied = columns
+    .filter((i) => cites(table.headers[i], i))
+    .map((i) => table.headers[i])
+    .filter((h) => inHeader(h) && (field !== "unit" || unitReadable(h)));
   // "tCO2e per capita" is a rate, not an amount in tCO2e.
   if (field === "unit" && tied.some((h) => isRate(h, claim, tm)))
     return review("visual_review_required");
@@ -371,6 +426,20 @@ const CO2E = /CO[2\u2082][\s-]?e/i;
 const BORROWING_HEADER = /^(?:scope ?[1-3]|total|(?:19|20)\d{2}|)$/i;
 // Digits with an optional sign, grouping and decimal mark: "-1,200.5", "1 200".
 const BARE_NUMBER = /^[-+\u2212]?\d(?:[\d.,\s\u00a0\u2009\u202f]*\d)?$/u;
+
+function cellHasUnit(
+  cell: string,
+  value: string,
+  claimed: CanonicalUnit | null,
+  tm: TextMatch,
+): boolean {
+  const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
+  if (!amount || !claimed) return false;
+  const suffix = cell.slice(amount.end).trim();
+  const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
+  return canonicalUnit(wrapped?.[1] ?? wrapped?.[2] ?? suffix) === claimed;
+}
+
 // "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
 // "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
 const MULTIPLIER =
@@ -414,6 +483,51 @@ function isRate(text: string, unit: string, tm: TextMatch): boolean {
   return occurrences(t, u).some((i) => RATE.test(t.slice(i + u.length)));
 }
 
+function inlineUnitEnd(quote: string, amount: Run, unit: string) {
+  const tail = quote.slice(amount.end).trimStart();
+  return tail.startsWith(unit)
+    ? quote.length - tail.length + unit.length
+    : undefined;
+}
+
+function absoluteUnitTail(after: string): boolean {
+  return (
+    !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(after) && !SCALED.test(after)
+  );
+}
+
+/**
+ * When a year and value print the same digits, choose a year only if exactly
+ * one of the two occurrences carries the amount's unit. Check past the quote
+ * in case the other occurrence also begins a CO2e measurement.
+ */
+function separateYearRun(
+  quote: string,
+  pageText: string,
+  { value, year, unit }: Claim,
+  tm: TextMatch,
+): Run | undefined {
+  if (!year || !unit || tm.normalize(year) !== tm.normalize(value)) return;
+  const runs = valueRuns(quote, value, tm);
+  if (runs.length !== 2) return;
+  const normalizedUnit = tm.normalize(unit);
+  if (!normalizedUnit) return;
+  const measurable = runs.filter((run) => {
+    const end = inlineUnitEnd(quote, run, normalizedUnit);
+    return end !== undefined && absoluteUnitTail(quote.slice(end));
+  });
+  if (measurable.length !== 1) return;
+  const other = runs.find((run) => run !== measurable[0]);
+  if (!other || !standalone(quote, other.start, other.end)) return;
+
+  const text = tm.normalize(pageText);
+  const starts = quoteStarts(text, quote);
+  const otherUnit = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
+  if (starts.some((start) => otherUnit.test(text.slice(start + other.end))))
+    return;
+  return other;
+}
+
 /**
  * Whether the unit is printed in the quote right after the value, with only
  * whitespace between, and not as a rate. Anything between them may scale the
@@ -423,57 +537,70 @@ function isRate(text: string, unit: string, tm: TextMatch): boolean {
  * stops at "1.2 tCO2e" may hide "per capita" or "(thousands)".
  */
 function unitFollowsValue(
-  quote: string,
+  normalizedQuote: string,
   pageText: string,
   value: string,
   unit: string,
+  yearRun: Run | undefined,
   tm: TextMatch,
 ): boolean {
-  const q = tm.normalize(quote);
   const u = tm.normalize(unit);
   const text = tm.normalize(pageText);
-  if (u === "" || q === "") return false;
+  if (u === "" || normalizedQuote === "") return false;
   // Offsets in the quote where the unit ends, one per value run.
-  const unitEnds = valueRuns(q, value, tm).map((r) => {
-    const start = r.end + (/^\s*/.exec(q.slice(r.end))?.[0].length ?? 0);
-    return q.startsWith(u, start) ? start + u.length : -1;
-  });
-  const starts: number[] = [];
-  for (let i = text.indexOf(q); i !== -1; i = text.indexOf(q, i + 1))
-    starts.push(i);
+  const unitEnds = valueRuns(normalizedQuote, value, tm)
+    .filter((run) => run.start !== yearRun?.start)
+    .map((run) => inlineUnitEnd(normalizedQuote, run, u));
+  const starts = quoteStarts(text, normalizedQuote);
   return (
     unitEnds.length > 0 &&
     starts.length > 0 &&
     unitEnds.every(
       (end) =>
-        end !== -1 &&
-        starts.every((s) => {
-          const after = text.slice(s + end);
-          return (
-            !/^[\p{L}\p{N}]/u.test(after) &&
-            !RATE.test(after) &&
-            !SCALED.test(after)
-          );
-        }),
+        end !== undefined &&
+        starts.every((s) => absoluteUnitTail(text.slice(s + end))),
     )
+  );
+}
+
+function yearOutsideValue(
+  quote: string,
+  { claim, value }: Claim,
+  yearRun: Run | undefined,
+  tm: TextMatch,
+): boolean {
+  const year = tm.normalize(claim);
+  const amounts = valueRuns(quote, value, tm).filter(
+    (run) => run.start !== yearRun?.start,
+  );
+  return contextStarts(quote, year).some((start) =>
+    amounts.every(
+      (run) => start >= run.end || start + year.length <= run.start,
+    ),
   );
 }
 
 function verifyContext(
   c: Claim,
-  valueEvidenceId: string,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
+  if (c.evidence !== ev) return review("visual_review_required");
   const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
+  const quote = tm.normalize(ev.quote);
+  const yearRun =
+    c.field === "year" || c.field === "unit"
+      ? separateYearRun(quote, page.text, c, tm)
+      : undefined;
   const inQuote =
     c.field === "unit"
-      ? unitFollowsValue(ev.quote, page.text, c.value, c.claim, tm)
-      : occurs(ev.quote, c.claim, tm);
-  return c.evidenceId === valueEvidenceId &&
-    inQuote &&
+      ? unitFollowsValue(quote, page.text, c.value, c.claim, yearRun, tm)
+      : c.field === "year"
+        ? yearOutsideValue(quote, c, yearRun, tm)
+        : occurs(ev.quote, c.claim, tm);
+  return inQuote &&
     !(checksNumbers && hasOtherNumber(ev.quote, c.contextTexts, c.value, tm))
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");
@@ -486,7 +613,11 @@ export function verifyObservations(
   pages: Map<number, PageText>,
   textMatch: TextMatch,
 ): ObservationVerification[] {
-  const evidence = new Map(output.evidence.map((ev) => [ev.id, ev]));
+  const evidence = new Map<string, Evidence | undefined>();
+  for (const ev of output.evidence) {
+    // A duplicated ID does not identify a single record in the checked result.
+    evidence.set(ev.id, evidence.has(ev.id) ? undefined : ev);
+  }
   let issueCount = 0;
 
   return output.observations.map((obs, index) => {
@@ -515,16 +646,17 @@ export function verifyObservations(
       // Context is only tied to a value that is on the page; without one,
       // nothing on the page can confirm it.
       fields[field] =
-        valueVerified && ev && page && valueEvidenceId
+        valueVerified && ev && page
           ? verifyContext(
               {
                 field,
                 claim,
-                evidenceId: obs.claimEvidence[field],
+                evidence: evidence.get(obs.claimEvidence[field] ?? ""),
                 contextTexts,
                 value: obs.printed.value,
+                year: obs.printed.year,
+                unit: obs.printed.unit,
               },
-              valueEvidenceId,
               ev,
               page,
               textMatch,

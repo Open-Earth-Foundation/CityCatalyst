@@ -164,7 +164,7 @@ const applySourcesRequest = z.object({
  *       - sources
  *     operationId: postDatasourceInventoryid
  *     summary: Apply selected data sources to an inventory and persist values.
- *     description: "Downloads and applies the specified data sources to the inventory (creating/updating inventory values). Requires edit access to the inventory. Returns '{' data: { successful[], failed[], invalid[], issues{}, removedSources[] } '}'."
+ *     description: "Downloads and applies the specified data sources to the inventory (creating/updating inventory values). Uses the inventory access check, which also permits public inventory readers. Returns '{' data: { successful[], failed[], invalid[], issues{}, removedSources[] } '}'."
  *     parameters:
  *       - in: path
  *         name: inventoryId

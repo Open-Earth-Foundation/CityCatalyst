@@ -1099,3 +1099,19 @@ describe("unsupported scope (R25)", () => {
     },
   );
 });
+
+describe("a quote that names a second scope", () => {
+  it("does not verify Scope 1 for a value printed after Scope 1 and Scope 2", () => {
+    const text = "Scope 1 and Scope 2 emissions were 800 tCO2e";
+    const [v] = verifyObservations(
+      obs({ value: "800", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});

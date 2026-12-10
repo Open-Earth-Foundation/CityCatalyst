@@ -25,6 +25,7 @@ export function createGhgiAdapter(deps: {
     outputSchema: candidateOutputSchema,
     prompt: "prompt.md",
     additionalPrompts: [],
+    fieldId: "ghgi.emissions_cell",
     targetUnit: "t_CO2e",
     checks: [
       checkComparableTotals,

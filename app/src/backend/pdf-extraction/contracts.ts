@@ -216,6 +216,8 @@ export interface ExtractionAdapter<Ctx = unknown> {
   /** Paths relative to `resourceDir`. */
   prompt: string;
   additionalPrompts: string[];
+  /** The field every observation of this adapter fills. */
+  fieldId: string;
   targetUnit: "t_CO2e";
   checks: Array<(observations: CheckedObservation[]) => Issue[]>;
 }

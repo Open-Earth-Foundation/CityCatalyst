@@ -180,6 +180,14 @@ describe("pipeline", () => {
     expect(ids).toEqual(ids.map((_, i) => `i${i + 1}`));
   });
 
+  it("takes the field ID from the adapter, not the candidate", () => {
+    const result = run(sampleResponse);
+    expect(result.observations.length).toBeGreaterThan(0);
+    for (const o of result.observations) {
+      expect(o.fieldId).toBe("ghgi.emissions_cell");
+    }
+  });
+
   it("copies componentOf from the candidate", () => {
     const saved = clone(sampleResponse);
     (

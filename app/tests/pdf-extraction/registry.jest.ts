@@ -68,6 +68,12 @@ describe("adapter registration", () => {
     ]);
   });
 
+  it("reports an adapter with an empty field ID", () => {
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fieldId: "" })).toEqual([
+      expect.stringContaining("fieldId"),
+    ]);
+  });
+
   it("hashes the prompt resources", () => {
     expect(loadAdapterPrompt(ghgiAdapter).resourceHashes["prompt.md"]).toMatch(
       /^[0-9a-f]{64}$/,

@@ -67,6 +67,9 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   if (adapter.matches.length === 0) {
     problems.push(`${adapter.id}: matches is empty`);
   }
+  if (!adapter.fieldId) {
+    problems.push(`${adapter.id}: fieldId is empty`);
+  }
   return problems;
 }
 

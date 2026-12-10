@@ -162,8 +162,8 @@ export function buildCheckedResult(input: {
     }
     return {
       observationId: parsed.observationIds[index],
-      // The adapter defines no field id; the model's value is kept as printed.
-      fieldId: c.fieldId,
+      // The adapter owns the field ID; the model does not set it reliably.
+      fieldId: input.adapter.fieldId,
       printed: c.printed,
       claimEvidence: c.claimEvidence,
       componentOf: c.componentOf,

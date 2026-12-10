@@ -1,0 +1,284 @@
+import { describe, expect, it } from "@jest/globals";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  buildCheckedResult,
+  convertObservations,
+  parseCandidates,
+  summarize,
+} from "@/backend/pdf-extraction/pipeline";
+import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
+import {
+  ccTextMatch,
+  ghgiAdapter,
+  pageTextFromOcrResult,
+} from "@/backend/pdf-extraction/host/citycatalyst";
+import { savedResponseName } from "@/backend/pdf-extraction/methods/replay";
+import type { SavedResponse } from "@/backend/pdf-extraction/methods/replay";
+import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
+import type { MistralOcrResult } from "@/backend/MistralOcrService";
+
+const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
+const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
+const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+
+const sampleOcr = read(
+  path.join(FIXTURES, "sample-ocr.json"),
+) as MistralOcrResult;
+const sampleResponse = read(
+  path.join(
+    process.cwd(),
+    "src/backend/pdf-extraction/methods/replay/responses",
+    savedResponseName(HASH, "ghgi.report_rows", "1.0.0"),
+  ),
+) as SavedResponse;
+const unresolvedScopeResponse = read(
+  path.join(FIXTURES, "sample-response.unresolved-scope.synthetic.json"),
+) as SavedResponse;
+
+const pageText = pageTextFromOcrResult(sampleOcr);
+const lineage = {
+  rawOutputRef: "extraction:run-1:1",
+  verificationRef: "verification:run-1:1",
+  conversionRef: "conversion:run-1:1",
+};
+
+function run(
+  saved: SavedResponse,
+  pt: PageTextResult = pageText,
+  hint?: "en-US" | "de-DE",
+) {
+  const parsed = parseCandidates(ghgiAdapter, saved.envelope.data);
+  const verification = verifyObservations(parsed.output, pt.pages, ccTextMatch);
+  const conversion = convertObservations(
+    parsed,
+    verification,
+    pt.pages,
+    ghgiAdapter,
+    hint,
+  );
+  return buildCheckedResult({
+    runId: "run-1",
+    source: { documentId: "doc-1", version: 1 },
+    adapter: ghgiAdapter,
+    parsed,
+    verification,
+    conversion,
+    pageText: pt,
+    lineage,
+  });
+}
+
+const clone = (saved: SavedResponse): SavedResponse =>
+  JSON.parse(JSON.stringify(saved));
+
+describe("pipeline", () => {
+  it("returns the Residential value verified, with evidence, normalized to tonnes", () => {
+    const result = run(sampleResponse);
+    const residential = result.observations.find((o) =>
+      o.printed.rowLabel?.includes("Residential"),
+    )!;
+    expect(residential.verification.fields.value?.status).toBe("verified");
+    expect(residential.normalized).toEqual({
+      value: "1200.5",
+      unit: "t_CO2e",
+      rule: "identity@1",
+    });
+    const evidence = result.evidence.find(
+      (e) => e.id === residential.claimEvidence.value,
+    )!;
+    expect(evidence).toMatchObject({
+      documentId: "doc-1",
+      version: 1,
+      page: 1,
+    });
+  });
+
+  it("keeps the amount and reports scope_unresolved for the unresolved-scope variant", () => {
+    const result = run(unresolvedScopeResponse);
+    const commercial = result.observations.find((o) =>
+      o.printed.rowLabel?.includes("Commercial"),
+    )!;
+    expect(commercial.verification.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "scope_unresolved",
+    });
+    expect(commercial.normalized?.value).toBe("850.2");
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "scope_unresolved",
+          observationId: commercial.observationId,
+          field: "scope",
+        }),
+      ]),
+    );
+    expect(result.qualityStatus).toBe("needs_review");
+  });
+
+  it("assigns the same observation IDs on every run of the same response", () => {
+    expect(
+      run(sampleResponse).observations.map((o) => o.observationId),
+    ).toEqual(run(sampleResponse).observations.map((o) => o.observationId));
+    expect(run(sampleResponse).observations[0].observationId).toBe("obs_1");
+  });
+
+  it("returns every candidate, including a failed one", () => {
+    const saved = clone(sampleResponse);
+    const data = saved.envelope.data as {
+      observations: Array<{ printed: { value: string } }>;
+    };
+    data.observations[0].printed.value = "9999.5";
+    const result = run(saved);
+    expect(result.observations).toHaveLength(data.observations.length);
+    expect(result.observations[0].normalized).toBeNull();
+    expect(result.observations[0].parsed).toBeNull();
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "number_not_in_quote",
+          observationId: "obs_1",
+        }),
+      ]),
+    );
+  });
+
+  it("completes with zero observations for an empty candidate list", () => {
+    const saved = clone(sampleResponse);
+    saved.envelope.data = {
+      observations: [],
+      evidence: [],
+      pagesReviewed: [1],
+    };
+    const result = run(saved);
+    expect(result.observations).toEqual([]);
+    expect(result.qualityStatus).toBe("verified");
+    expect(result.coverage.pagesWithVerifiedEvidence).toBe(0);
+  });
+
+  it("throws invalid_model_output when the candidates do not match the adapter schema", () => {
+    expect(() => parseCandidates(ghgiAdapter, { rows: [] })).toThrow(
+      expect.objectContaining({ code: "invalid_model_output" }),
+    );
+  });
+
+  it("summarizes counts", () =>
+    expect(summarize(run(unresolvedScopeResponse))).toMatchObject({
+      reviewRequired: true,
+      counts: { needsReview: 1 },
+    }));
+
+  it("counts distinct pages cited by a verified value", () => {
+    expect(run(sampleResponse).coverage).toMatchObject({
+      pagesWithVerifiedEvidence: 1,
+      documentPages: 1,
+    });
+  });
+
+  it("renumbers issue IDs i1..in", () => {
+    const ids = run(unresolvedScopeResponse).issues.map((i) => i.id);
+    expect(ids).toEqual(ids.map((_, i) => `i${i + 1}`));
+  });
+
+  it("copies componentOf from the candidate", () => {
+    const saved = clone(sampleResponse);
+    (
+      saved.envelope.data as {
+        observations: Array<{ componentOf: number | null }>;
+      }
+    ).observations[1].componentOf = 0;
+    const result = run(saved);
+    expect(result.observations.map((o) => o.componentOf)).toEqual([
+      null,
+      0,
+      null,
+      null,
+    ]);
+  });
+
+  it("gives unsupported_unit for a verified unit that is not a CO2e unit, without throwing", () => {
+    const saved = clone(sampleResponse);
+    const data = saved.envelope.data as {
+      observations: Array<{ printed: { unit: string } }>;
+      evidence: Array<{ id: string; quote: string }>;
+    };
+    data.observations[0].printed.unit = "tCO2";
+    data.evidence[0].quote = data.evidence[0].quote.replace("tCO2e", "tCO2");
+    const pt = {
+      ...pageText,
+      pages: new Map(
+        [...pageText.pages].map(([n, p]) => [
+          n,
+          { ...p, text: p.text.replace("1200.5 tCO2e", "1200.5 tCO2") },
+        ]),
+      ),
+    };
+    const result = run(saved, pt);
+    const first = result.observations[0];
+    expect(first.normalized).toBeNull();
+    expect(first.verification.status).not.toBe("verified");
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "unsupported_unit",
+          observationId: "obs_1",
+        }),
+      ]),
+    );
+  });
+
+  it("does not let a section number in the page text flip a de-DE value to en-US", () => {
+    const text = "Residential buildings Scope1 1.200,5 tCO2e\n## 2.1 Overview";
+    const saved: SavedResponse = {
+      ...sampleResponse,
+      envelope: {
+        data: {
+          observations: [
+            {
+              fieldId: "row_1",
+              printed: {
+                value: "1.200,5",
+                unit: "tCO2e",
+                scope: "Scope1",
+                year: null,
+                rowLabel: "Residential buildings",
+                reference: null,
+              },
+              claimEvidence: {
+                value: "e1",
+                unit: "e1",
+                scope: "e1",
+                rowLabel: "e1",
+              },
+              componentOf: null,
+            },
+          ],
+          evidence: [
+            {
+              id: "e1",
+              page: 1,
+              printedPageLabel: null,
+              kind: "text",
+              quote: "Residential buildings Scope1 1.200,5 tCO2e",
+            },
+          ],
+          pagesReviewed: [1],
+        },
+      },
+    };
+    const pt: PageTextResult = {
+      pages: new Map([[1, { page: 1, text, tables: [] }]]),
+      documentPages: 1,
+      producer: "test",
+    };
+    const result = run(saved, pt);
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
+    expect(result.observations[0].parsed).toMatchObject({
+      value: "1200.5",
+      numberFormat: "de-DE",
+    });
+    expect(result.observations[0].normalized?.value).toBe("1200.5");
+  });
+});

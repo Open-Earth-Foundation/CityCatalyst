@@ -1,0 +1,27 @@
+name: Check CityCatalyst and Climate Advisor deployment wiring
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/web-*.yml"
+      - ".github/workflows/climate-advisor-*.yml"
+      - ".github/workflows/cc-ca-deployment-contract.yml"
+      - ".github/scripts/test_cc_ca_deployment.py"
+      - "k8s/**/*web-deploy.yml"
+      - "k8s/cc-web-deploy.yml"
+      - "climate-advisor/k8s/deployment-*.yml"
+      - "climate-advisor/k8s/service-*.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.3
+      - run: python .github/scripts/test_cc_ca_deployment.py

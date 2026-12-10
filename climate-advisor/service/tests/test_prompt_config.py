@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 from app.config.settings import PromptsConfig, _load_llm_config
@@ -39,19 +40,22 @@ def test_prompt_include_directive_resolves_relative_tools_fragment(tmp_path) -> 
 def test_configured_prompt_files_use_required_schema_blocks() -> None:
     """Every prompt configured in PromptsConfig uses the required blocks."""
     prompts = _load_llm_config().prompts
+    tags = ("role", "task", "input", "output")
+    expected = [tag for name in tags for tag in (name, f"/{name}")]
 
     for prompt_name in PromptsConfig.model_fields:
         prompt_path = getattr(prompts, prompt_name)
         assert prompt_path is not None, f"{prompt_name} has no configured path"
         prompt_text = (CA_ROOT / prompt_path).read_text(encoding="utf-8")
 
-        for tag_name in ("role", "task", "input", "output"):
-            assert f"<{tag_name}>" in prompt_text, (
-                f"{prompt_name} prompt must define <{tag_name}>"
-            )
-            assert f"</{tag_name}>" in prompt_text, (
-                f"{prompt_name} prompt must define </{tag_name}>"
-            )
+        blocks = re.findall(
+            r"^\s*<(/?(?:role|task|input|output))>\s*$",
+            prompt_text,
+            re.MULTILINE,
+        )
+        assert blocks == expected, (
+            f"{prompt_name} must contain each required prompt block in order"
+        )
 
 
 def _prompts_loaded_with_tools() -> dict[str, str]:

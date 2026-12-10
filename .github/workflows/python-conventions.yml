@@ -1,0 +1,45 @@
+name: Python service contracts
+
+on:
+  pull_request:
+    paths:
+      - ".env"
+      - "**/.env"
+      - "climate-advisor/service/app/**/*.py"
+      - "hiap/app/**/*.py"
+      - "hiap-meed/app/**/*.py"
+      - "hiap-brazilv3/**"
+      - ".github/scripts/check-python-conventions.py"
+      - ".github/ruff-conventions.toml"
+      - ".github/workflows/python-conventions.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Reject tracked .env files
+        run: |
+          if [[ -n "$(git ls-files -- '.env' ':(glob)**/.env')" ]]; then
+            echo 'Remove tracked .env files from the change.'
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ruff==0.17.6
+      - run: python .github/scripts/check-python-conventions.py "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  brazil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --locked --python 3.12 pytest
+        working-directory: hiap-brazilv3

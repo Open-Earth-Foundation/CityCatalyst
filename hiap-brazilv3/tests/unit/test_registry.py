@@ -2,6 +2,7 @@
 
 import ast
 from dataclasses import replace
+from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -56,19 +57,6 @@ def test_resolve_missing_modality_reports_modality(monkeypatch: pytest.MonkeyPat
     assert details["supportedModalities"] == ["mitigation"]
 
 
-@pytest.mark.unit
-def test_regions_do_not_import_methodologies() -> None:
-    """Region code must not import methodology code (layering rule; the registry joins them)."""
-    regions_dir = Path(__file__).parents[2] / "app" / "regions"
-    offenders = [
-        str(path)
-        for path in regions_dir.rglob("*.py")
-        if "app.methodologies" in path.read_text(encoding="utf-8")
-    ]
-
-    assert offenders == []
-
-
 APP_DIR = Path(__file__).parents[2] / "app"
 
 # Who may import each part of `app/` besides itself. `app/registry.py` is the
@@ -90,12 +78,14 @@ def _module_name(path: Path) -> str:
 def _imported_modules(path: Path) -> set[str]:
     """Return every `app.*` module a file imports, including `from app import x`."""
     imported: set[str] = set()
+    package = ".".join(path.parent.relative_to(APP_DIR.parent).parts)
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
             imported.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imported.add(node.module)
-            imported.update(f"{node.module}.{alias.name}" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), package)
+            imported.add(module)
+            imported.update(f"{module}.{alias.name}" for alias in node.names)
     return {name for name in imported if name == "app" or name.startswith("app.")}
 
 

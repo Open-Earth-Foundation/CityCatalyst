@@ -13,7 +13,7 @@ import type {
 } from "./contracts";
 import { CLAIM_FIELDS } from "./contracts";
 import { canonicalUnit, type CanonicalUnit } from "./normalize";
-import type { PageText, ParsedTable } from "./page-text";
+import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 
 export const VERIFY_RULE_VERSION = "1";
 
@@ -140,9 +140,13 @@ function numberRuns(text: string): Run[] {
     rawIndex.push(i);
   }
   const whole = new Set(
-    rawRuns(stripped).map((r) => `${rawIndex[r.start]}:${r.text}`),
+    rawRuns(maskCompoundScopes(stripped)).map(
+      (r) => `${rawIndex[r.start]}:${r.text}`,
+    ),
   );
-  return rawRuns(text).filter((r) => whole.has(`${r.start}:${r.text}`));
+  return rawRuns(maskCompoundScopes(text)).filter((r) =>
+    whole.has(`${r.start}:${r.text}`),
+  );
 }
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
@@ -161,8 +165,12 @@ function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
 }
 
 const LIMIT_PREFIX =
-  /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);|(?<![\p{L}\p{N}])(?:between|below|above|less than|more than|no more than|up to|at least|at most|approximately|about))\s*$/iu;
+  /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);|(?<![\p{L}\p{N}])(?:between|below|above|over|under|exceeded|surpassed|less than|more than|greater than|up to|at least|at most|approximately|about))\s*$/iu;
 const RANGE_JOIN = /^[\p{Zs}\t]*(?:[-–—−±]|to)[\p{Zs}\t]*$/iu;
+const REPEATED_UNIT_JOIN =
+  /^([\p{L}\p{Zs}₂2-]+?)(?:[\p{Zs}\t]+to|[\p{Zs}\t]*[-–—−])[\p{Zs}\t]*$/iu;
+const DIRECT_EMISSIONS_UNIT =
+  /^\s*([\p{L}]+(?:\s+[\p{L}]+){0,2}\s*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)(?![\p{L}\p{N}])/iu;
 const BETWEEN_JOIN =
   /^(?:\s*[\p{L}\s]*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)?\s+and\s+$/iu;
 const BETWEEN_PREFIX = /(?<![\p{L}\p{N}])between\s*$/iu;
@@ -172,13 +180,22 @@ function qualifiedNumber(text: string, neighbors: Run[], run: Run): boolean {
   if (LIMIT_PREFIX.test(before)) return true;
   const range = (left: Run, right: Run) => {
     const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
+    const unit = REPEATED_UNIT_JOIN.exec(gap)?.[1];
+    const leftPrefix = text.slice(0, left.start).replace(/[*\u00ad]/g, "");
+    const leftIsPeriod =
+      /^\d{4}$/.test(left.text) &&
+      (YEAR_LABEL.test(leftPrefix) || YEAR_PREPOSITION.test(leftPrefix)) &&
+      !AMOUNT_UNIT.test(text.slice(left.end));
     return (
-      RANGE_JOIN.test(gap) ||
-      (gap === "" && /^[-\u2212]/u.test(right.text)) ||
-      (BETWEEN_JOIN.test(gap) &&
-        BETWEEN_PREFIX.test(
-          text.slice(0, left.start).replace(/[*\u00ad]/g, ""),
-        ))
+      !leftIsPeriod &&
+      (RANGE_JOIN.test(gap) ||
+        (unit !== undefined &&
+          canonicalUnit(unit) !== null &&
+          canonicalUnit(
+            DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
+          ) !== null) ||
+        (gap === "" && /^[-\u2212]/u.test(right.text)) ||
+        (BETWEEN_JOIN.test(gap) && BETWEEN_PREFIX.test(leftPrefix)))
     );
   };
   const i = neighbors.findIndex((candidate) => candidate.start === run.start);
@@ -261,7 +278,7 @@ function hasOtherNumber(
   allowedValue: string | null,
   tm: TextMatch,
 ): boolean {
-  let text = tm.normalize(haystack);
+  let text = maskCompoundScopes(tm.normalize(haystack));
   const targets = contextTexts.map((t) => tm.normalize(t));
   for (const target of targets.sort((a, b) => b.length - a.length)) {
     let kept = "";
@@ -324,6 +341,7 @@ function locatedCells(page: PageText, ev: Evidence, tm: TextMatch): Cell[] {
 function verifyValue(
   ev: Evidence | undefined,
   page: PageText | undefined,
+  prose: string | undefined,
   value: string,
   tm: TextMatch,
 ): FieldOutcome {
@@ -340,10 +358,14 @@ function verifyValue(
   }
   if (tm.normalize(ev.quote).length < tm.minQuoteChars)
     return fail("quote_too_short");
-  const raw = page.text.includes(ev.quote);
-  const text = raw ? page.text : tm.normalize(page.text);
+  const source = prose ?? page.text;
+  const raw = source.includes(ev.quote);
+  const text = raw ? source : tm.normalize(source);
   const quote = raw ? ev.quote : tm.normalize(ev.quote);
-  if (!text.includes(quote)) return fail("quote_not_on_page");
+  if (!text.includes(quote))
+    return source !== page.text && tm.normalize(page.text).includes(quote)
+      ? review("visual_review_required")
+      : fail("quote_not_on_page");
   const starts = quoteStarts(text, quote);
   // Runs are read from the raw page, where line breaks and soft hyphens still
   // split numbers, and must lie inside a quote occurrence, so a quote that cuts
@@ -351,8 +373,8 @@ function verifyValue(
   // the normalized path each run is mapped to its normalized offset; the "x"
   // keeps normalize from trimming at the cut.
   const at = (i: number) =>
-    raw ? i : tm.normalize(`${page.text.slice(0, i)}x`).length - 1;
-  const runs = valueRuns(page.text, value, tm)
+    raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
+  const runs = valueRuns(source, value, tm)
     .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
     .filter(
       (r) =>
@@ -400,7 +422,7 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
-  if (field === "scope" && COMBINED_SCOPE.test(tm.normalize(own)))
+  if (field === "scope" && tm.normalize(own).search(COMBINED_SCOPE) >= 0)
     return review("visual_review_required");
   if (field === "unit") {
     const claimed = canonicalUnit(claim);
@@ -523,7 +545,7 @@ function inspectUnitHeader(header: string) {
 }
 
 const RATE =
-  /^(?:[/⁄∕]|per(?![\p{L}\p{N}])|[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
+  /^(?:[/⁄∕]|per(?![\p{L}\p{N}])|(?:[·⋅∙×*]\s*)?[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
 const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // A multiplier printed right after the unit, bare or in brackets:
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
@@ -559,6 +581,8 @@ const LABELED_YEAR =
   /^(?:FY|CY|(?:\p{L}+\s+)?year|reporting period)\s*:?\s*\d{4}$/iu;
 const PUBLICATION_YEAR =
   /(?<![\p{L}\p{N}])(?:(?:published|released|issued|printed)(?:\s+online)?\s+(?:in|on)(?:\s+(?:the\s+)?year)?|(?:publication|copyright|edition)(?:\s+year)?\s*:?)\s*$/iu;
+const PUBLICATION_SUBJECT =
+  /^\s*,?\s*(?:[\p{L}-]+\s+){0,6}(?:published|released|issued|printed|produced)\s+(?:[\p{L}-]+\s+){0,6}(?:inventory|report|publication|edition)\b/iu;
 const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
 
 /** Classify date occurrences without treating report metadata as an inventory period. */
@@ -585,11 +609,19 @@ function proseDates(
       surrounding.some(({ after }) => AMOUNT_UNIT.test(after))
     )
       return [];
-    const publication = surrounding.every(({ before }) =>
-      PUBLICATION_YEAR.test(before),
-    );
+    const publicationDate = ({
+      before,
+      after,
+    }: {
+      before: string;
+      after: string;
+    }) =>
+      PUBLICATION_YEAR.test(before) ||
+      ((YEAR_PREPOSITION.test(before) || SENTENCE_START.test(before)) &&
+        PUBLICATION_SUBJECT.test(after));
+    const publication = surrounding.every(publicationDate);
     const inventory = surrounding.every(({ before, after }) => {
-      if (PUBLICATION_YEAR.test(before)) return false;
+      if (publicationDate({ before, after })) return false;
       const leadsEmissions =
         EMISSIONS_SUBJECT.test(after) ||
         SCOPE_AMOUNT_SUBJECT.test(after) ||
@@ -650,6 +682,7 @@ function verifyContext(
   c: Claim,
   ev: Evidence,
   page: PageText,
+  prose: string | undefined,
   tm: TextMatch,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
@@ -657,9 +690,9 @@ function verifyContext(
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return review("visual_review_required");
   const quote = tm.normalize(ev.quote);
-  if (c.field === "scope" && COMBINED_SCOPE.test(quote))
+  if (c.field === "scope" && quote.search(COMBINED_SCOPE) >= 0)
     return review("visual_review_required");
-  const text = tm.normalize(page.text);
+  const text = tm.normalize(prose ?? page.text);
   const starts = quoteStarts(text, quote);
   if (starts.length === 0) return review("visual_review_required");
   const fragment = tm.normalize(cited.quote);
@@ -704,6 +737,8 @@ function verifyContext(
   );
   const period = periods.length === 1 ? periods[0] : undefined;
   const claim = tm.normalize(c.claim);
+  const compoundScopes =
+    c.field === "scope" ? [...text.matchAll(COMBINED_SCOPE)] : [];
   const inQuote =
     c.field === "unit"
       ? unitFollowsValue(text, starts, amounts, claim, cites)
@@ -714,9 +749,17 @@ function verifyContext(
         : occurrences(quote, claim).some(
             (start) =>
               cites(start, start + claim.length) &&
-              starts.every((q) =>
-                standalone(text, q + start, q + start + claim.length),
-              ),
+              starts.every((q) => {
+                const from = q + start;
+                const to = from + claim.length;
+                return (
+                  standalone(text, from, to) &&
+                  !compoundScopes.some(
+                    (scope) =>
+                      from < scope.index + scope[0].length && to > scope.index,
+                  )
+                );
+              }),
           );
   // Mask only known dates. Another measurement can match the year digits.
   let guardText = c.field === "unit" ? fragment : quote;
@@ -741,7 +784,11 @@ function verifyContext(
 
 const SCOPE = /^scope\s?[1-3]$/i;
 const COMBINED_SCOPE =
-  /(?<![\p{L}\p{N}])scope\s*[123]\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])scope\s*[123](?:\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}]))+/giu;
+
+function maskCompoundScopes(text: string): string {
+  return text.replace(COMBINED_SCOPE, (scope) => " ".repeat(scope.length));
+}
 
 export function verifyObservations(
   output: CandidateOutput,
@@ -749,6 +796,7 @@ export function verifyObservations(
   textMatch: TextMatch,
 ): ObservationVerification[] {
   const evidence = new Map<string, Evidence | undefined>();
+  const prosePages = new Map<number, string>();
   for (const ev of output.evidence) {
     // A duplicated ID does not identify a single record in the checked result.
     evidence.set(ev.id, evidence.has(ev.id) ? undefined : ev);
@@ -761,8 +809,11 @@ export function verifyObservations(
     const ev =
       valueEvidenceId === undefined ? undefined : evidence.get(valueEvidenceId);
     const page = ev ? pages.get(ev.page) : undefined;
+    if (ev?.kind === "text" && page && !prosePages.has(ev.page))
+      prosePages.set(ev.page, proseFromPage(page));
+    const prose = ev ? prosePages.get(ev.page) : undefined;
     const fields: Partial<Record<ClaimField, FieldOutcome>> = {
-      value: verifyValue(ev, page, obs.printed.value, textMatch),
+      value: verifyValue(ev, page, prose, obs.printed.value, textMatch),
     };
     const valueVerified = fields.value?.status === "verified";
     const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
@@ -793,6 +844,7 @@ export function verifyObservations(
               },
               ev,
               page,
+              prose,
               textMatch,
             )
           : review("visual_review_required");

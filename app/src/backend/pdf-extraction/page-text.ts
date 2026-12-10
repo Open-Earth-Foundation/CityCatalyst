@@ -75,6 +75,16 @@ export function parseMarkdownTables(
   return tables;
 }
 
+/** Leave a boundary where a recognized table interrupts the page's prose. */
+export function proseFromPage(page: PageText): string {
+  if (page.tables.length === 0) return page.text;
+  return page.text.replace(
+    /^(?:[^\S\r\n]*\|[^\r\n]*(?:\r?\n|$))+/gm,
+    (block) =>
+      parseMarkdownTables(block, page.page).length > 0 ? "\uFFFC\n" : block,
+  );
+}
+
 export function buildPageText(
   pages: Array<{ page: number; markdown: string }>,
   meta: { documentPages: number; producer: string },

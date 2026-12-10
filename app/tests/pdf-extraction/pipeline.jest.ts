@@ -715,6 +715,136 @@ describe("checked evidence for a single observation", () => {
       expect(checked.normalized?.value).toBe("1.25");
     },
   );
+
+  it("does not verify a single scope when the citation clips a compound label", () => {
+    const quote = "Emissions were 1.25 tCO2e across Scope 1";
+    const observation = check(
+      quote + "+2.",
+      { id: "sentence", page: 1, kind: "text", quote },
+      {},
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(observation.verification.fields.scope?.status).toBe("needs_review");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("retains the amount and unit when a compound scope is unresolved", () => {
+    const quote = "Scope 1+2 emissions were 1.25 tCO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { scope: null },
+      { unit: "sentence" },
+    );
+    expect(observation.verification.fields.scope?.issue).toBe(
+      "scope_unresolved",
+    );
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("does not normalize a digit drawn from a compound scope label", () => {
+    const quote = "Emissions for Scope 1+2 tCO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "2", scope: null },
+      { unit: "sentence" },
+    );
+    expect(observation.normalized).toBeNull();
+  });
+
+  it.each(["·capita⁻¹", "⋅person^-1"])(
+    "recognizes a denominator joined with a mathematical separator (%s)",
+    (suffix) => {
+      const quote = "Scope 1 emissions were 1.25 tCO2e";
+      const observation = check(
+        quote + suffix,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(observation.normalized).toBeNull();
+      expect(
+        table(
+          "1.25",
+          {},
+          { scope: "cell", unit: "cell" },
+          [],
+          "Scope 1 (tCO2e" + suffix + ")",
+        ).normalized,
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    "exceeded ",
+    "was over ",
+    "were 0.75 tCO2e to ",
+    "were 0.75 tCO2e–",
+  ])(
+    "sends a value preceded by %s to review even when the quote starts at the number",
+    (before) => {
+      const quote = "1.25 tCO2e.";
+      const observation = check(
+        "Scope 1 emissions " + before + quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { unit: "sentence" },
+      );
+      expect(observation.verification.fields.value?.status).toBe(
+        "needs_review",
+      );
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it("does not turn the reporting year of a preceding amount into a range endpoint", () => {
+    const quote = "to 1.25 tCO2e in 2022.";
+    const observation = check(
+      "Scope 1 emissions fell from 1.50 tCO2e in 2020 " + quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { year: "2022", scope: null },
+      { unit: "sentence", year: "sentence" },
+    );
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it.each([false, true])(
+    "requires a real prose occurrence for text evidence repeated in a table (%s)",
+    (hasProse) => {
+      const quote = "1.25 tCO2e | Scope 1 reported separately";
+      const lines = [
+        "| Category | Scope 2 (kt CO2e) | Notes |",
+        "| --- | --- | --- |",
+        "| Buildings | " + quote + " |",
+        ...(hasProse ? ["", "The narrative said " + quote + "."] : []),
+      ];
+      const observation = check(
+        lines.join("\n"),
+        {
+          id: "sentence",
+          page: 1,
+          kind: "text",
+          quote: hasProse ? quote.replace(" | ", "   | ") : quote,
+        },
+        {},
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(observation.verification.status).toBe(
+        hasProse ? "verified" : "needs_review",
+      );
+      expect(observation.normalized?.value).toBe(hasProse ? "1.25" : undefined);
+    },
+  );
+
+  it("keeps an introductory publication date separate from its inventory's measurements", () => {
+    const observation = prose(
+      "In 2022, the city published its inventory, which put Scope 1 emissions at 1.25 tCO2e.",
+      "1.25",
+    );
+    expect(observation.verification.fields.year?.status).toBe("needs_review");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
 });
 
 describe("pipeline", () => {

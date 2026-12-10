@@ -64,17 +64,37 @@ const NUMBER_RUN =
   /[-\u2212]?\d+(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))*(?:[.,]\d+)*/g;
 
 /**
- * Whole-number runs of a text. A run glued to a preceding letter, directly or
- * through `.`/`,` ("CO2", "CH4", "I.1"), is part of a name, not a number. A
- * following letter is allowed: OCR prints "1,200tCO2e".
+ * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
+ * "CH4", "I.1"), is part of a name, not a number. A following letter is
+ * allowed: OCR prints "1,200tCO2e".
  */
-function numberRuns(text: string): Run[] {
+function rawRuns(text: string): Run[] {
   return [...text.matchAll(NUMBER_RUN)]
     .map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }))
     .filter(
       (r) =>
         !/\p{L}[.,]?$/u.test(text.slice(Math.max(0, r.start - 2), r.start)),
     );
+}
+
+/**
+ * Whole-number runs of a text. OCR `*` markers and soft hyphens split a number
+ * in the raw text ("-**1,200**", "1\u00ad200") but vanish when the text is
+ * normalized, so a run counts only if it is also a whole run, at the same
+ * place, once they are removed. Whitespace is kept: a line break still splits.
+ */
+function numberRuns(text: string): Run[] {
+  let stripped = "";
+  const rawIndex: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "*" || text[i] === "\u00ad") continue;
+    stripped += text[i];
+    rawIndex.push(i);
+  }
+  const whole = new Set(
+    rawRuns(stripped).map((r) => `${rawIndex[r.start]}:${r.text}`),
+  );
+  return rawRuns(text).filter((r) => whole.has(`${r.start}:${r.text}`));
 }
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
@@ -258,6 +278,12 @@ function verifyTableContext(
       ? fail("context_mismatch")
       : review("visual_review_required");
   }
+  // A multiplier scales the unit even where no CO2e is printed ("Scope 1 ('000)").
+  if (
+    field === "unit" &&
+    [own, table.headers[0]].some((h) => MULTIPLIER.test(h))
+  )
+    return review("visual_review_required");
   // A unit may also head the row-label column; other data columns say nothing
   // about this cell.
   const tied = (
@@ -280,7 +306,10 @@ function verifyTableContext(
 }
 
 const CO2E = /CO[2\u2082][\s-]?e/i;
-const MULTIPLIER = /^(?:thousands?|millions?|billions?|'000|k|Gg|Mg)$/i;
+// "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
+// "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
+const MULTIPLIER =
+  /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|k|Gg|Mg|['\u2019]0{3}s?|\d*000s|x\s?1,?000)(?![\p{L}\p{N}])/iu;
 
 /**
  * Emissions units a header prints, e.g. "kt CO2e" in "Scope 1 (kt CO2e)". None
@@ -288,7 +317,7 @@ const MULTIPLIER = /^(?:thousands?|millions?|billions?|'000|k|Gg|Mg)$/i;
  * the unit would read 1000 times too small.
  */
 function headerUnits(header: string): CanonicalUnit[] {
-  if (header.split(/[\s()[\]/,;:]+/).some((w) => MULTIPLIER.test(w))) return [];
+  if (MULTIPLIER.test(header)) return [];
   const units: CanonicalUnit[] = [];
   for (const m of header.matchAll(
     /CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?/gi,

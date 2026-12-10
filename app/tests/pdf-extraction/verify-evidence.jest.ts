@@ -256,6 +256,45 @@ describe("verifyObservations, value", () => {
     },
   );
 
+  // Normalizing removes * and soft hyphens, which can glue a raw fragment to
+  // the rest of its number; the fragment must not verify on either path.
+  it.each([
+    ["Removals:\n-**1,200** tCO2e", "Removals: -1,200 tCO2e", "1,200"],
+    ["Total: 1,**200** tCO2e", "Total: 1,200 tCO2e", "200"],
+    ["Total: 1,200.**75** tCO2e", "Total: 1,200.75 tCO2e", "1,200"],
+    ["Removals: -\u00ad1,200 tCO2e", "Removals: -1,200 tCO2e", "1,200"],
+    ["Total: 1\u00ad200 tCO2e", "Total: 1200 tCO2e", "200"],
+    ["Total: 1 *200 tCO2e", "Total: 1 200 tCO2e", "200"],
+    ["Residential tCO**2**e total", "Residential tCO2e total", "2"],
+    ["Removals: -**1,200** tCO2e", "Removals: -**1,200** tCO2e", "1,200"],
+  ])(
+    "does not verify a fragment glued by removed marks in %j",
+    (text, quote, value) => {
+      const [v] = verifyObservations(
+        obs({ value, quote }),
+        pageMap({ page: 1, text, tables: [] }),
+        ccTextMatch,
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
+
+  it("still splits numbers at a line break", () => {
+    const text = "Emissions Scope 1\n200 tCO2e";
+    const [v] = verifyObservations(
+      obs({ value: "200", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
   it("sends a number in spaced parentheses to review", () => {
     const text = "Removals ( 196,407 ) tCO2e";
     const [v] = verifyObservations(
@@ -691,6 +730,34 @@ describe("table context", () => {
       });
     },
   );
+
+  it.each([
+    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
+    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
+    [["Sector", "Scope 1 (000s tCO2e)"]],
+    [["Sector", "Scope 1 (1000s tCO2e)"]],
+    [["Sector", "Scope 1 (x1000 tCO2e)"]],
+    [["Sector (tCO2e)", "Scope 1 ('000)"]],
+    [["Sector (tCO2e)", "Scope 1 (thousand)"]],
+    [["Sector (tCO2e)", "Scope 1 (in thousands)"]],
+    [["Sector ('000)", "Scope 1 (tCO2e)"]],
+  ])("does not verify tCO2e under a multiplier in %j", (headers) => {
+    const table = {
+      id: "p46_t1",
+      headers,
+      rows: [["I.1 Residential buildings", "196,407"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [table] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
 
   it("records quote_not_on_page when the table quote equals no cell", () => {
     const [v] = verifyObservations(

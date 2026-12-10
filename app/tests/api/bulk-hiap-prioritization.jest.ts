@@ -48,11 +48,6 @@ type BulkHiapPrioritizationServiceTestAccess = {
     languages: LANGUAGES[],
     batchNumber: number,
   ) => Promise<{ taskId: string }>;
-  markBatchRankingsAsFailed: (
-    batchCities: CityInventoryData[],
-    actionType: ACTION_TYPES,
-    errorMessage: string,
-  ) => Promise<void>;
 };
 
 const BulkHiapPrioritizationServiceInternal =
@@ -663,48 +658,6 @@ describe("Bulk HIAP Prioritization API", () => {
           );
 
         expect(cities.length).toBe(0);
-      });
-    });
-
-    describe("markBatchRankingsAsFailed", () => {
-      it("updates ranking status and stores error message", async () => {
-        // Create a test ranking
-        const ranking = await db.models.HighImpactActionRanking.create({
-          id: randomUUID(),
-          inventoryId: inventoryIds[0],
-          locode: "XX-TST-1",
-          type: ACTION_TYPES.Mitigation,
-          langs: [LANGUAGES.en],
-          status: HighImpactActionRankingStatus.PENDING,
-          userId: testData.userId,
-        });
-
-        const citiesData = [
-          {
-            cityId: cityIds[0],
-            inventoryId: inventoryIds[0],
-            locode: "XX-TST-1",
-            cityName: "Test City 1",
-          },
-        ];
-
-        const errorMessage = "Test error: API timeout";
-
-        await BulkHiapPrioritizationServiceInternal.markBatchRankingsAsFailed(
-          citiesData,
-          ACTION_TYPES.Mitigation,
-          errorMessage,
-        );
-
-        // Verify the ranking was updated
-        const updatedRanking = await db.models.HighImpactActionRanking.findByPk(
-          ranking.id,
-        );
-
-        expect(updatedRanking?.status).toBe(
-          HighImpactActionRankingStatus.FAILURE,
-        );
-        expect(updatedRanking?.errorMessage).toBe(errorMessage);
       });
     });
 
@@ -1434,7 +1387,6 @@ describe("Bulk HIAP Prioritization API", () => {
                 expect(body.data.totalCities).toBeGreaterThan(0);
 
                 // Note: Background processing would handle the actual failure asynchronously
-                // The markBatchRankingsAsFailed service method would store the error message
               },
 
             "stores error message when job status check returns failed":

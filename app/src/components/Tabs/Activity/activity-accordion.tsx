@@ -150,7 +150,6 @@ const ActivityAccordion: FC<ActivityAccordionProps> = ({
     };
   }, [activityData, methodology, referenceNumber]);
 
-
   // if there is no groupBy, return the activityData as is a regular table.
   const renderTable = (
     list: ActivityValue[],

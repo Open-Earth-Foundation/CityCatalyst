@@ -332,13 +332,11 @@ async function performCalculationTest(
       throw error;
     }
 
-
     let totalCO2eKg = 0;
     if (calculationResult.totalCO2e) {
       // Handle Decimal objects
       totalCO2eKg = parseFloat(calculationResult.totalCO2e.toString());
     }
-
 
     // Convert to tonnes for comparison
     const calculatedCO2eTonnes = totalCO2eKg / 1000;

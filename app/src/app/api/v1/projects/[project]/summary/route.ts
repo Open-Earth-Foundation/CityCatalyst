@@ -74,7 +74,8 @@ export const GET = apiHandler(async (req, { params }) => {
 
   const inventories = project.cities.flatMap((city) => city.inventories);
 
-  // TODO [ON-2429]: Save total emissions for inventory every time activity data is modified
+  // TODO [ON-2429]: Save total emissions for inventory every time activity data
+  // is modified, then sum Inventory.totalEmissions instead of this raw query
   const rawQuery = `
     SELECT SUM(co2eq)
     FROM "InventoryValue"
@@ -89,7 +90,6 @@ export const GET = apiHandler(async (req, { params }) => {
     raw: true,
   })) as unknown as { sum: number }[];
 
-  // TODO [ON-2429]: enable this over the raw query above
   const latestUsedCityPopulations = await Promise.all(
     project.cities.map(async (city) => {
       if (city.inventories.length === 0) {

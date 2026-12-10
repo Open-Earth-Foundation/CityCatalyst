@@ -54,7 +54,6 @@ interface FormulaInputDataSourceMapping {
   formula_input_id: string;
 }
 
-
 async function fetchFormulaData(baseUrl: string) {
   logger.info("Fetching formula input data from global API...");
   

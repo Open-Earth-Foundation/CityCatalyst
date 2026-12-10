@@ -21,7 +21,7 @@ module.exports = {
       ON DELETE CASCADE ON UPDATE CASCADE;
     `);
 
-    // 2. Add CASCADE constraints for ProjectInvite table
+    // 2. ProjectInvite constraints are intentionally left unchanged by this migration
 
     // 3. Add CASCADE constraints for CityInvite table
     await queryInterface.sequelize.query(`

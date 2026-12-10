@@ -48,7 +48,13 @@ import VersionHistoryService from "@/backend/VersionHistoryService";
  *                     description: Inventory value removed by this request.
  *                 deleted:
  *                   type: boolean
- *                   description: False if no matching inventory values remained.
+ *                   description: False when the inventory had no values from this data source (already disconnected), so nothing was deleted.
+ *       401:
+ *         description: Unauthorized - authentication required.
+ *       403:
+ *         description: Access denied to the inventory.
+ *       404:
+ *         description: Inventory not found.
  */
 export const DELETE = apiHandler(async (_req, { params, session }) => {
   await PermissionService.canEditInventory(session, params.inventoryId);

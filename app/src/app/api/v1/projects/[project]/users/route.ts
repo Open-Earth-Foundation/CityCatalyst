@@ -6,7 +6,7 @@
  *       - projects
  *     operationId: getProjectUsers
  *     summary: List users who belong to a project (admin only).
- *     description: Returns all users who have access to the specified project. Requires a signed‑in session with admin or organization admin privileges for the project's organization. Response is an array of membership and invitation records.
+ *     description: Returns all users who have access to the specified project. Requires a signed‑in session with admin or organization admin privileges for the project's organization. Response is an array of user objects with their roles and join timestamps.
  *     parameters:
  *       - in: path
  *         name: project
@@ -25,27 +25,28 @@
  *               items:
  *                 type: object
  *                 properties:
+ *                   userId:
+ *                     type: string
+ *                     format: uuid
+ *                     description: Unique identifier for the user
  *                   email:
  *                     type: string
  *                     format: email
- *                   name:
- *                     type: string
- *                     nullable: true
+ *                     description: User's email address
  *                   role:
  *                     type: string
- *                     enum: [org_admin, collaborator]
- *                   status:
+ *                     enum: ['Admin', 'User', 'Viewer']
+ *                     description: User's role within the project
+ *                   joinedAt:
  *                     type: string
- *                     enum: [pending, accepted, canceled, expired]
- *                   cityId:
- *                     type: string
- *                     format: uuid
+ *                     format: date-time
+ *                     description: Timestamp when user joined the project
  *                   twoFactorEnabled:
  *                     type: boolean
  *                     description: If two factor authorization is enabled for security
  *                 description: User object with project membership details
- *       401:
- *         description: Unauthorized - user lacks admin privileges for the project.
+ *       403:
+ *         description: Access denied - user lacks admin privileges for the project.
  *       404:
  *         description: Project not found.
  *   delete:

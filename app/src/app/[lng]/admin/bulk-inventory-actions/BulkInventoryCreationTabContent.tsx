@@ -88,7 +88,6 @@ const BulkInventoryCreationTabContent: FC<BulkActionsTabContentProps> = ({
   const [createBulkInventories, { isLoading, isError }] =
     api.useCreateBulkInventoriesMutation();
 
-
   const { data: projectsList } = api.useGetUserProjectsQuery({});
 
   const [

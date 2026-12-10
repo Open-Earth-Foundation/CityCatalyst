@@ -11,7 +11,6 @@ import {
   withdrawHIAPActionPlanCatalog,
 } from "./HiapNativeInputCatalogService";
 
-
 export interface CreateActionPlanInput {
   actionId: string;
   highImpactActionRankedId?: string;

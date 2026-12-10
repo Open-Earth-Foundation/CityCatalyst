@@ -31,7 +31,7 @@
  *                       description: Total country emissions in tonnes CO2eq
  *                     yearUsed:
  *                       type: number
- *                       description: Year used for the lookup, or the inventory year on a cache hit
+ *                       description: Year of the emissions data used
  *                     dataSource:
  *                       type: string
  *                       description: Source of the emissions data (e.g., UNFCCC)

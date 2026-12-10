@@ -68,7 +68,6 @@ module.exports = {
         "subcategory_id",
         transaction,
       );
-
     });
   },
 

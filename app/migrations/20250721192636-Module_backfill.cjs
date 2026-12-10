@@ -6,6 +6,5 @@ module.exports = {
     // Disabled, now handled by Module seeder
   },
 
-  async down() {
-  },
+  async down() {},
 };

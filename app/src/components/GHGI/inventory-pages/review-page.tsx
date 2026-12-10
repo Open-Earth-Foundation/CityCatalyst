@@ -395,7 +395,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show sector data*/}
-
               </Box>
               {transportation[0]?.files.length && (
                 <Box display="flex" flexDirection="column" gap="24px">
@@ -540,7 +539,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show sector data*/}
-
               </Box>
               {waterAndWasteWater[0]?.files.length && (
                 <Box display="flex" flexDirection="column" gap="24px">

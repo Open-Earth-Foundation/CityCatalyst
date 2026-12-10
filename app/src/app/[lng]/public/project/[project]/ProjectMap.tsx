@@ -66,7 +66,6 @@ function getBoundingBoxCenter(
   ]);
 }
 
-
 export interface CityMetadata {
   id: string;
   name: string;

@@ -234,7 +234,6 @@ async function inventoryXLS(
         // TODO calculate total gas amounts from activity
       }
 
-      // TODO calculate
       row.getCell("AD").value = inventoryValue.dataSource?.dataQuality
         ?.slice(0, 1)
         .toUpperCase();

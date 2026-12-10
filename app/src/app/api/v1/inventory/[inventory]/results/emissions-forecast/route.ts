@@ -6,8 +6,8 @@
  *       - inventory
  *       - results
  *     operationId: getInventoryResultsEmissionsForecast
- *     summary: Get emissions forecast for an inventory.
- *     description: Returns annual projections by sector and the growth rates used, when available. Requires read access to the inventory.
+ *     summary: Get emissions forecast with confidence metrics for an inventory.
+ *     description: Generates and returns emissions forecast data for the specified inventory using advanced forecasting models. Includes yearly predictions with confidence levels and methodology information. Requires a signed‑in user with read access to the inventory. Response is wrapped in '{' data '}'.
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -28,30 +28,29 @@
  *                   type: object
  *                   properties:
  *                     forecast:
- *                       type: object
- *                       nullable: true
- *                       description: Map of years to sector reference numbers and projected CO2e values.
- *                       additionalProperties:
+ *                       type: array
+ *                       items:
  *                         type: object
- *                         additionalProperties:
- *                           type: string
- *                     cluster:
- *                       type: object
- *                       nullable: true
- *                       properties:
- *                         id:
- *                           type: integer
- *                         description:
- *                           type: object
- *                           additionalProperties:
- *                             type: string
- *                     growthRates:
- *                       type: object
- *                       nullable: true
- *                       additionalProperties:
- *                         type: object
- *                         additionalProperties:
- *                           type: number
+ *                         properties:
+ *                           year:
+ *                             type: integer
+ *                             description: Forecast year
+ *                           emissions:
+ *                             type: number
+ *                             description: Predicted CO2 equivalent emissions for the year
+ *                           confidence:
+ *                             type: number
+ *                             minimum: 0
+ *                             maximum: 1
+ *                             description: Confidence level of the forecast (0-1, where 1 is highest confidence)
+ *                     methodology:
+ *                       type: string
+ *                       description: Forecasting methodology used
+ *                     lastUpdated:
+ *                       type: string
+ *                       format: date-time
+ *                       description: Timestamp of when forecast was generated
+ *                   description: Emissions forecast data with methodology and confidence metrics
  *       401:
  *         description: Unauthorized - user lacks access to the inventory.
  *       404:

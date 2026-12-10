@@ -186,8 +186,7 @@ export const OrganizationHero: React.FC<OrganizationHeroProps> = ({
             </Flex>
           </Flex>
         </Flex>
-        <Box mt={-50}>
-        </Box>
+        <Box mt={-50}></Box>
       </Flex>
     </Box>
   );

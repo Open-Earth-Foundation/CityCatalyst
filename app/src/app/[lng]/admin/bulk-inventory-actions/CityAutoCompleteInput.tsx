@@ -33,7 +33,6 @@ const CityAutocompleteInput: React.FC<CityAutocompleteInputProps> = ({
   const [showDropdown, setShowDropdown] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-
   const { data: citiesData, isLoading: isCityLoading } = useGetOCCityQuery(
     inputValue,
     {

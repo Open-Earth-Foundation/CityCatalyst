@@ -1258,3 +1258,61 @@ describe("a column header with its own unit (R31)", () => {
     });
   });
 });
+
+describe("a multiplier right after the unit (R32)", () => {
+  const prose = (text: string, quote: string) =>
+    verifyObservations(
+      obs({ value: "1,200", unit: "tCO2e", quote }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    [
+      "Residential 1,200 tCO2e (thousands)",
+      "Residential 1,200 tCO2e (thousands)",
+    ],
+    ["Residential 1,200 tCO2e (thousands)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e ('000) in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e (000s) in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e [in thousands]", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e thousand in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e (millions)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e \u2019000 in Scope 1", "Residential 1,200 tCO2e"],
+  ])("sends the unit to review for %j quoted as %j", (text, quote) => {
+    const v = prose(text, quote);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    [["Sector", "Scope 1 (tCO2e) (thousands)"]],
+    [["Sector", "Scope 1 tCO2e ('000)"]],
+    [["Sector (tCO2e) (000s)", "Scope 1"]],
+  ])("sends a header multiplier after the unit to review: %j", (headers) => {
+    const [v] = verifyObservations(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        quote: "1,200",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: headers[1] },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [{ id: "p46_t1", headers, rows: [["Residential", "1,200"]] }],
+      }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});

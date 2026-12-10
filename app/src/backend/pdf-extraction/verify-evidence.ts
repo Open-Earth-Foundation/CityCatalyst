@@ -394,6 +394,12 @@ function headerUnits(header: string): CanonicalUnit[] {
 }
 
 const RATE = /^\s*(?:\/|per(?![\p{L}\p{N}]))/iu;
+// A multiplier printed right after the unit, bare or in brackets:
+// "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
+const SCALED = new RegExp(
+  `^\\s*[([]?\\s*(?:in\\s+)?${MULTIPLIER.source}`,
+  MULTIPLIER.flags,
+);
 
 /** Whether the unit is printed as a rate: "tCO2e per capita", "tCO2e/yr". */
 function isRate(text: string, unit: string, tm: TextMatch): boolean {
@@ -405,9 +411,10 @@ function isRate(text: string, unit: string, tm: TextMatch): boolean {
 /**
  * Whether the unit is printed in the quote right after the value, with only
  * whitespace between, and not as a rate. Anything between them may scale the
- * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e. What follows the
- * unit is read from the page, past the end of the quote, at every place the
- * quote is printed: a quote that stops at "1.2 tCO2e" may hide "per capita".
+ * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e, and neither is
+ * "1.2 tonnes CO2e (millions)". What follows the unit is read from the page,
+ * past the end of the quote, at every place the quote is printed: a quote that
+ * stops at "1.2 tCO2e" may hide "per capita" or "(thousands)".
  */
 function unitFollowsValue(
   quote: string,
@@ -436,7 +443,11 @@ function unitFollowsValue(
         end !== -1 &&
         starts.every((s) => {
           const after = text.slice(s + end);
-          return !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(after);
+          return (
+            !/^[\p{L}\p{N}]/u.test(after) &&
+            !RATE.test(after) &&
+            !SCALED.test(after)
+          );
         }),
     )
   );

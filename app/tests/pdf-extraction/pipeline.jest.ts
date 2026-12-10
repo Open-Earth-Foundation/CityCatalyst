@@ -341,10 +341,23 @@ describe("checked evidence for a single observation", () => {
   });
 
   it.each([
+    "In 2022 total Scope 1 emissions were 1.25 tCO2e.",
+    "2022 Scope 1 emissions totaled 1.25 tCO2e.",
+  ])(
+    "verifies an introductory reporting year without a comma in %s",
+    (quote) => {
+      const observation = prose(quote, "1.25");
+      expect(observation.verification.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
+
+  it.each([
     "Scope 1 emissions were 1.25 tCO2e and removals were 2022 kg CO2e.",
     "Scope 1 emissions were 1.25 tCO2e in 2022 kg CO2e.",
     "Scope 1 emissions were 1.25 tCO2e in 2022 and removals were 2022 kg CO2e.",
     "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
+    "Scope 1 emissions were 1.25 tCO2e for 2022 Scope 1 facilities.",
   ])(
     "keeps a second quantity visible even when it spells the claimed year in %s",
     (quote) => {
@@ -472,6 +485,105 @@ describe("checked evidence for a single observation", () => {
     );
     expect(observation.verification.fields.unit?.status).toBe("needs_review");
     expect(observation.normalized).toBeNull();
+  });
+
+  it.each([
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "Scope 1 emissions were 1.25 tCO2e",
+      "",
+      "verified",
+    ],
+    [
+      "Scope 1 emissions were 1.25",
+      "1.25 tCO2e",
+      " tCO2e in 2022.",
+      "verified",
+    ],
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "Removals were 1.25 tCO2e.",
+      " Removals were 1.25 tCO2e.",
+      "needs_review",
+    ],
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "1.25 tCO2e",
+      " Removals were 1.25 tCO2e.",
+      "needs_review",
+    ],
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "Scope 1 emissions were 1.25 kt CO2e",
+      "",
+      "needs_review",
+    ],
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "Scope 1 emissions were 1.25",
+      "",
+      "needs_review",
+    ],
+    [
+      "Scope 1 emissions were 1.25 tCO2e",
+      "1.25 tCO2e",
+      " (per capita).",
+      "needs_review",
+    ],
+  ])(
+    "checks the location and support of an independent unit quote %s / %s",
+    (valueQuote, unitQuote, after, status) => {
+      const observation = check(
+        valueQuote + after,
+        { id: "sentence", page: 1, kind: "text", quote: valueQuote },
+        {},
+        { unit: "unit", scope: "sentence" },
+        [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
+      );
+      expect(observation.verification.fields.unit?.status).toBe(status);
+      expect(observation.normalized?.value).toBe(
+        status === "verified" ? "1.25" : undefined,
+      );
+    },
+  );
+
+  it("preserves an independently proven amount when the claimed year is unverified", () => {
+    const unitQuote = "Scope 1 emissions were 1.25 tCO2e";
+    const quote = unitQuote + " and removals were 2022 kg CO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { year: "2022" },
+      { unit: "unit", scope: "sentence", year: "sentence" },
+      [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
+    );
+    expect(observation.verification.fields.year?.status).toBe("needs_review");
+    expect(observation.verification.fields.unit?.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("verifies scope and year from independent fragments inside the value quote", () => {
+    const quote = "Scope 1 emissions were 1.25 tCO2e in 2022.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { year: "2022" },
+      { unit: "sentence", scope: "scope", year: "year" },
+      [
+        {
+          id: "scope",
+          page: 1,
+          kind: "text",
+          quote: "Scope 1 emissions were 1.25",
+        },
+        { id: "year", page: 1, kind: "text", quote: "1.25 tCO2e in 2022." },
+      ],
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.claimEvidence).toMatchObject({
+      scope: "scope",
+      year: "year",
+    });
   });
 });
 

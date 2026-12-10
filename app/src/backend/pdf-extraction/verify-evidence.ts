@@ -492,8 +492,8 @@ const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
 const SCALED = new RegExp(`^(?:in\\s+)?${MULTIPLIER.source}`, MULTIPLIER.flags);
 
-function inlineUnitEnd(quote: string, amount: Run, unit: string) {
-  const tail = quote.slice(amount.end).trimStart();
+function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
+  const tail = quote.slice(amountEnd).trimStart();
   return tail.startsWith(unit)
     ? quote.length - tail.length + unit.length
     : undefined;
@@ -509,7 +509,12 @@ function absoluteUnitTail(after: string): boolean {
 const YEAR_LABEL =
   /(?<![\p{L}\p{N}])(?:year|reporting period|FY|CY)\s*[:([]?\s*$/iu;
 const YEAR_PREPOSITION = /(?<![\p{L}\p{N}])(?:in|for|during)\s*[(]?\s*$/iu;
-const YEAR_END = /^\s*(?:$|[.,;:)\]]|scope\s*[123]\b)/iu;
+const YEAR_END = /^\s*(?:$|[.,;:)\]])/u;
+const EMISSIONS_SUBJECT =
+  /^\s+(?:the\s+)?(?:total\s+)?(?:scope\s*[123]\s+)?(?:(?:GHG|greenhouse gas)\s+)?emissions\b/iu;
+const SCOPE_AMOUNT_SUBJECT =
+  /^\s+(?:the\s+)?(?:total\s+)?scope\s*[123]\s+(?:[\p{L}-]+\s+)?(?:was|totalled|totaled|amounted to)\s+[-\u2212]?\d/iu;
+const SENTENCE_START = /(?:^|[.!?]\s+)\s*$/u;
 const LABELED_YEAR =
   /^(?:FY|CY|(?:\p{L}+\s+)?year|reporting period)\s*:?\s*\d{4}$/iu;
 const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
@@ -533,10 +538,14 @@ function prosePeriod(
       quotes.every((q) => {
         const before = pageText.slice(0, q + start);
         const after = pageText.slice(q + end);
+        const leadsEmissions =
+          EMISSIONS_SUBJECT.test(after) || SCOPE_AMOUNT_SUBJECT.test(after);
         const dated =
           labeled ||
           YEAR_LABEL.test(before) ||
-          (YEAR_PREPOSITION.test(before) && YEAR_END.test(after));
+          (YEAR_PREPOSITION.test(before) &&
+            (YEAR_END.test(after) || leadsEmissions)) ||
+          (SENTENCE_START.test(before) && leadsEmissions);
         return dated && pageStarts.has(q + start) && !AMOUNT_UNIT.test(after);
       })
     );
@@ -554,24 +563,23 @@ function prosePeriod(
  * stops at "1.2 tCO2e" may hide "per capita" or "(thousands)".
  */
 function unitFollowsValue(
-  normalizedQuote: string,
   page: string,
+  valueQuoteStarts: number[],
   amounts: Run[],
   unit: string,
-  tm: TextMatch,
+  cites: (start: number, end: number) => boolean,
 ): boolean {
-  const u = tm.normalize(unit);
-  if (u === "" || normalizedQuote === "") return false;
-  // Offsets in the quote where the unit ends, one per value run.
-  const unitEnds = amounts.map((run) => inlineUnitEnd(normalizedQuote, run, u));
-  const starts = quoteStarts(page, normalizedQuote);
   return (
-    unitEnds.length > 0 &&
-    starts.length > 0 &&
-    unitEnds.every(
-      (end) =>
-        end !== undefined &&
-        starts.every((s) => absoluteUnitTail(page.slice(s + end))),
+    unit !== "" &&
+    valueQuoteStarts.every((start) =>
+      amounts.every((run) => {
+        const end = inlineUnitEnd(page, start + run.end, unit);
+        return (
+          end !== undefined &&
+          cites(end - start - unit.length, end - start) &&
+          absoluteUnitTail(page.slice(end))
+        );
+      }),
     )
   );
 }
@@ -584,31 +592,60 @@ function verifyContext(
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
   const cited = c.evidence;
-  if (
-    cited?.kind !== "text" ||
-    cited.page !== ev.page ||
-    cited.quote !== ev.quote
-  )
+  if (cited?.kind !== "text" || cited.page !== ev.page)
     return review("visual_review_required");
   const quote = tm.normalize(ev.quote);
   const text = tm.normalize(page.text);
-  if (cited !== ev && quoteStarts(text, quote).length !== 1)
-    return review("visual_review_required");
+  const starts = quoteStarts(text, quote);
+  if (starts.length === 0) return review("visual_review_required");
+  const fragment = tm.normalize(cited.quote);
+  let offset = 0;
+  if (cited !== ev) {
+    // Independent citations must identify one overlapping occurrence on the page.
+    const citedStarts = quoteStarts(text, fragment);
+    if (
+      starts.length !== 1 ||
+      citedStarts.length !== 1 ||
+      fragment.length < tm.minQuoteChars
+    )
+      return review("visual_review_required");
+    offset = citedStarts[0] - starts[0];
+    if (offset >= quote.length || offset + fragment.length <= 0)
+      return review("visual_review_required");
+  }
+  const cites = (start: number, end: number) =>
+    offset <= start && end <= offset + fragment.length;
   const period = prosePeriod(quote, text, c.year, tm);
   const amounts = valueRuns(quote, c.value, tm).filter(
     (run) => !period || run.end <= period.start || run.start >= period.end,
   );
+  const claim = tm.normalize(c.claim);
   const inQuote =
     c.field === "unit"
-      ? unitFollowsValue(quote, text, amounts, c.claim, tm)
+      ? unitFollowsValue(text, starts, amounts, claim, cites)
       : c.field === "year"
-        ? period !== undefined && amounts.length === 1
-        : occurs(ev.quote, c.claim, tm);
+        ? period !== undefined &&
+          amounts.length === 1 &&
+          cites(period.start, period.end)
+        : occurrences(quote, claim).some(
+            (start) =>
+              cites(start, start + claim.length) &&
+              starts.every((q) =>
+                standalone(text, q + start, q + start + claim.length),
+              ),
+          );
   // Only the period occurrence may be masked. Other measurements might
   // contain the same digits as the year the model reported.
-  const withoutPeriod = period
-    ? quote.slice(0, period.start) + " " + quote.slice(period.end)
-    : quote;
+  const guardText = c.field === "unit" ? fragment : quote;
+  const guardOffset = c.field === "unit" ? offset : 0;
+  const withoutPeriod =
+    period &&
+    guardOffset <= period.start &&
+    period.end <= guardOffset + guardText.length
+      ? guardText.slice(0, period.start - guardOffset) +
+        " " +
+        guardText.slice(period.end - guardOffset)
+      : guardText;
   const contextTexts = c.contextTexts.filter((t) => t !== c.year);
   const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
   return inQuote &&

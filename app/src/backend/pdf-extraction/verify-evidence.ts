@@ -445,6 +445,8 @@ function verifyContext(
     : review("visual_review_required");
 }
 
+const SCOPE = /^scope\s?[1-3]$/i;
+
 export function verifyObservations(
   output: CandidateOutput,
   pages: Map<number, PageText>,
@@ -470,10 +472,12 @@ export function verifyObservations(
     for (const field of CLAIM_FIELDS) {
       if (field === "value") continue;
       const claim = obs.printed[field];
-      if (claim === null) {
-        if (field === "scope") fields.scope = review("scope_unresolved");
+      // Only Scope 1, 2 or 3 is a scope; "Scope 1+2" or "Other" is unresolved.
+      if (field === "scope" && (claim === null || !SCOPE.test(claim.trim()))) {
+        fields.scope = review("scope_unresolved");
         continue;
       }
+      if (claim === null) continue;
       // Context is only tied to a value that is on the page; without one,
       // nothing on the page can confirm it.
       fields[field] =

@@ -1060,3 +1060,42 @@ describe("table unit from the row-label header (R24)", () => {
     expect(v.status).not.toBe("verified");
   });
 });
+
+describe("unsupported scope (R25)", () => {
+  it.each([
+    ["Scope 1+2", "Scope 1+2 emissions: 1,200 tCO2e"],
+    ["Other", "Other emissions: 1,200 tCO2e here"],
+    ["Scope 4", "Scope 4 emissions: 1,200 tCO2e"],
+    ["1", "Scope 1 emissions: 1,200 tCO2e"],
+  ])("gives scope_unresolved for scope %j", (scope, text) => {
+    const [v] = verifyObservations(
+      obs({ value: "1,200", scope, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "scope_unresolved",
+    });
+    expect(v.status).toBe("needs_review");
+    expect(v.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "scope_unresolved", field: "scope" }),
+      ]),
+    );
+  });
+
+  it.each([["Scope 1"], ["scope1"], [" SCOPE 3 "]])(
+    "accepts the scope %j",
+    (scope) => {
+      const text = `Residential ${scope.trim()} 1,200 tCO2e`;
+      const [v] = verifyObservations(
+        obs({ value: "1,200", scope, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+        ccTextMatch,
+      );
+      expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
+    },
+  );
+});

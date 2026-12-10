@@ -585,6 +585,136 @@ describe("checked evidence for a single observation", () => {
       year: "year",
     });
   });
+
+  it.each([
+    [
+      "Scope 1 emissions were between 0.75 and ",
+      "Scope 1 emissions were between 0.75 and 1.25 tCO2e in 2022.",
+    ],
+    ["Scope 1 emissions were < ", "1.25 tCO2e in 2022."],
+    ["Scope 1 emissions were at least ", "1.25 tCO2e in 2022."],
+    ["Scope 1 emissions were 0.75–", "1.25 tCO2e in 2022."],
+  ])("keeps a bound unconverted when cited after %s", (before, valueQuote) => {
+    const unitQuote = "1.25 tCO2e in 2022.";
+    const observation = check(
+      before + unitQuote,
+      { id: "sentence", page: 1, kind: "text", quote: valueQuote },
+      { year: "2022" },
+      { scope: "sentence", unit: "unit", year: "sentence" },
+      [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
+    );
+    expect(observation.verification.fields.value?.status).toBe("needs_review");
+    expect(observation.normalized).toBeNull();
+  });
+
+  it("does not convert a quoted upper bound or a range endpoint in a table", () => {
+    const bound = prose("Scope 1 emissions were <1.25 tCO2e in 2022.", "1.25");
+    expect(bound.verification.fields.value?.status).toBe("needs_review");
+    expect(bound.normalized).toBeNull();
+    const interval = table("1.25–1.50");
+    expect(interval.verification.fields.value?.status).toBe("needs_review");
+    expect(interval.normalized).toBeNull();
+  });
+
+  it.each(["person⁻¹", "person^-1", "person−1"])(
+    "does not convert inverse-denominator units written %s",
+    (suffix) => {
+      const quote = "Scope 1 emissions were 1.25 tCO2e";
+      const observation = check(
+        quote + " " + suffix,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+      expect(
+        table(
+          "1.25",
+          {},
+          { scope: "cell", unit: "cell" },
+          [],
+          "Scope 1 (tCO2e " + suffix + ")",
+        ).normalized,
+      ).toBeNull();
+    },
+  );
+
+  it.each(["published in 2022", "published in the year 2022"])(
+    "preserves the exact amount without treating %s as an inventory year",
+    (publication) => {
+      const observation = prose(
+        "Scope 1 emissions were 1.25 tCO2e according to the report " +
+          publication +
+          ".",
+        "1.25",
+      );
+      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
+
+  it("uses the inventory year when the publication year has the same digits", () => {
+    const observation = prose(
+      "In 2022, Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
+      "1.25",
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("verifies a leading inventory year cited in an overlapping fragment", () => {
+    const emissions = "Scope 1 emissions were 1.25 tCO2e.";
+    const sentence = "In 2022, " + emissions;
+    const observation = check(
+      sentence,
+      { id: "measurement", page: 1, kind: "text", quote: emissions },
+      { year: "2022" },
+      { scope: "measurement", unit: "measurement", year: "year" },
+      [{ id: "year", page: 1, kind: "text", quote: sentence }],
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("verifies a period introducing a city emissions statement", () => {
+    const observation = prose(
+      "In 2022 the city reported Scope 1 emissions of 1.25 tCO2e.",
+      "1.25",
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("does not take a year from another sentence of an overlapping quote", () => {
+    const emissions = "Scope 1 emissions were 1.25 tCO2e.";
+    const sentence = "The council voted in 2022. " + emissions;
+    const observation = check(
+      sentence,
+      { id: "measurement", page: 1, kind: "text", quote: emissions },
+      { year: "2022" },
+      { scope: "measurement", unit: "measurement", year: "year" },
+      [{ id: "year", page: 1, kind: "text", quote: sentence }],
+    );
+    expect(observation.verification.fields.year?.status).toBe("needs_review");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it.each(["Scope 1 + Scope2", "Scope1 and Scope2"])(
+    "does not verify an individual scope for %s",
+    (scope) => {
+      const candidate = scope.startsWith("Scope1") ? "Scope1" : "Scope 1";
+      const quote = scope + " emissions were 1.25 tCO2e.";
+      const checked = check(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { scope: candidate },
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(checked.verification.fields.scope?.status).toBe("needs_review");
+      expect(checked.normalized?.value).toBe("1.25");
+    },
+  );
 });
 
 describe("pipeline", () => {

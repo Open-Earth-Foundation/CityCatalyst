@@ -160,6 +160,35 @@ function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
   return numberRuns(text).filter((r) => tm.normalize(r.text) === target);
 }
 
+const LIMIT_PREFIX =
+  /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);|(?<![\p{L}\p{N}])(?:between|below|above|less than|more than|no more than|up to|at least|at most|approximately|about))\s*$/iu;
+const RANGE_JOIN = /^[\p{Zs}\t]*(?:[-–—−±]|to)[\p{Zs}\t]*$/iu;
+const BETWEEN_JOIN =
+  /^(?:\s*[\p{L}\s]*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)?\s+and\s+$/iu;
+const BETWEEN_PREFIX = /(?<![\p{L}\p{N}])between\s*$/iu;
+
+function qualifiedNumber(text: string, neighbors: Run[], run: Run): boolean {
+  const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
+  if (LIMIT_PREFIX.test(before)) return true;
+  const range = (left: Run, right: Run) => {
+    const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
+    return (
+      RANGE_JOIN.test(gap) ||
+      (gap === "" && /^[-\u2212]/u.test(right.text)) ||
+      (BETWEEN_JOIN.test(gap) &&
+        BETWEEN_PREFIX.test(
+          text.slice(0, left.start).replace(/[*\u00ad]/g, ""),
+        ))
+    );
+  };
+  const i = neighbors.findIndex((candidate) => candidate.start === run.start);
+  if (i < 0) return false;
+  return (
+    (i > 0 && range(neighbors[i - 1], run)) ||
+    (i + 1 < neighbors.length && range(run, neighbors[i + 1]))
+  );
+}
+
 /** Verified only by a bare run: "(196,407)" may be a negative in accounting notation. */
 function numberOutcome(
   runs: Run[],
@@ -168,6 +197,11 @@ function numberOutcome(
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return review("ambiguous_number_format");
+  if (runs.length > 0) {
+    const neighbors = numberRuns(text);
+    if (runs.some((r) => qualifiedNumber(text, neighbors, r)))
+      return review("visual_review_required");
+  }
   // OCR emphasis and soft hyphens may sit between the number and a bracket.
   const enclosed = (r: Run) => {
     const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
@@ -366,6 +400,8 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
+  if (field === "scope" && COMBINED_SCOPE.test(tm.normalize(own)))
+    return review("visual_review_required");
   if (field === "unit") {
     const claimed = canonicalUnit(claim);
     const cellText = tm.normalize(table.rows[row][col]);
@@ -486,7 +522,8 @@ function inspectUnitHeader(header: string) {
   return { units, scaled, qualified: scaled || qualifiedUnit };
 }
 
-const RATE = /^(?:[/⁄∕]|per(?![\p{L}\p{N}]))/iu;
+const RATE =
+  /^(?:[/⁄∕]|per(?![\p{L}\p{N}])|[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
 const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // A multiplier printed right after the unit, bare or in brackets:
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
@@ -514,44 +551,69 @@ const EMISSIONS_SUBJECT =
   /^\s+(?:the\s+)?(?:total\s+)?(?:scope\s*[123]\s+)?(?:(?:GHG|greenhouse gas)\s+)?emissions\b/iu;
 const SCOPE_AMOUNT_SUBJECT =
   /^\s+(?:the\s+)?(?:total\s+)?scope\s*[123]\s+(?:[\p{L}-]+\s+)?(?:was|totalled|totaled|amounted to)\s+[-\u2212]?\d/iu;
+const REPORTING_SUBJECT =
+  /^\s+(?:[\p{L}-]+\s+){1,6}(?:reported|recorded|estimated)\s+(?:total\s+)?(?:scope\s*[123]\s+)?(?:(?:GHG|greenhouse gas)\s+)?emissions\b/iu;
 const SENTENCE_START = /(?:^|[.!?]\s+)\s*$/u;
+const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+/u;
 const LABELED_YEAR =
   /^(?:FY|CY|(?:\p{L}+\s+)?year|reporting period)\s*:?\s*\d{4}$/iu;
+const PUBLICATION_YEAR =
+  /(?<![\p{L}\p{N}])(?:(?:published|released|issued|printed)(?:\s+online)?\s+(?:in|on)(?:\s+(?:the\s+)?year)?|(?:publication|copyright|edition)(?:\s+year)?\s*:?)\s*$/iu;
 const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
 
-/** Find the explicitly dated period, checking the page beyond the quote. */
-function prosePeriod(
+/** Classify date occurrences without treating report metadata as an inventory period. */
+function proseDates(
   quote: string,
   pageText: string,
   year: string | null,
   tm: TextMatch,
-): Run | undefined {
+): Array<Run & { publication: boolean }> {
   const target = year === null ? "" : tm.normalize(year);
   const labeled = LABELED_YEAR.test(target);
-  if (!labeled && !/^\d{4}$/.test(target)) return;
+  if (!labeled && !/^\d{4}$/.test(target)) return [];
   const pageStarts = new Set(contextStarts(pageText, target));
   const quotes = quoteStarts(pageText, quote);
-  const periods = contextStarts(quote, target).filter((start) => {
+  if (quotes.length === 0) return [];
+  return contextStarts(quote, target).flatMap((start) => {
     const end = start + target.length;
-    return (
-      quotes.length > 0 &&
-      quotes.every((q) => {
-        const before = pageText.slice(0, q + start);
-        const after = pageText.slice(q + end);
-        const leadsEmissions =
-          EMISSIONS_SUBJECT.test(after) || SCOPE_AMOUNT_SUBJECT.test(after);
-        const dated =
-          labeled ||
-          YEAR_LABEL.test(before) ||
-          (YEAR_PREPOSITION.test(before) &&
-            (YEAR_END.test(after) || leadsEmissions)) ||
-          (SENTENCE_START.test(before) && leadsEmissions);
-        return dated && pageStarts.has(q + start) && !AMOUNT_UNIT.test(after);
-      })
+    const surrounding = quotes.map((q) => ({
+      before: pageText.slice(0, q + start),
+      after: pageText.slice(q + end),
+    }));
+    if (
+      quotes.some((q) => !pageStarts.has(q + start)) ||
+      surrounding.some(({ after }) => AMOUNT_UNIT.test(after))
+    )
+      return [];
+    const publication = surrounding.every(({ before }) =>
+      PUBLICATION_YEAR.test(before),
     );
+    const inventory = surrounding.every(({ before, after }) => {
+      if (PUBLICATION_YEAR.test(before)) return false;
+      const leadsEmissions =
+        EMISSIONS_SUBJECT.test(after) ||
+        SCOPE_AMOUNT_SUBJECT.test(after) ||
+        REPORTING_SUBJECT.test(after);
+      return (
+        labeled ||
+        YEAR_LABEL.test(before) ||
+        (YEAR_PREPOSITION.test(before) &&
+          (YEAR_END.test(after) || leadsEmissions)) ||
+        (SENTENCE_START.test(before) && leadsEmissions)
+      );
+    });
+    return publication || inventory
+      ? [{ text: target, start, end, publication }]
+      : [];
   });
-  if (periods.length === 1)
-    return { text: target, start: periods[0], end: periods[0] + target.length };
+}
+
+function sameProseClause(text: string, start: number, date: Run, amount: Run) {
+  return !CLAUSE_BREAK.test(
+    date.end <= amount.start
+      ? text.slice(start + date.end, start + amount.start)
+      : text.slice(start + amount.end, start + date.start),
+  );
 }
 
 /**
@@ -595,6 +657,8 @@ function verifyContext(
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return review("visual_review_required");
   const quote = tm.normalize(ev.quote);
+  if (c.field === "scope" && COMBINED_SCOPE.test(quote))
+    return review("visual_review_required");
   const text = tm.normalize(page.text);
   const starts = quoteStarts(text, quote);
   if (starts.length === 0) return review("visual_review_required");
@@ -615,10 +679,30 @@ function verifyContext(
   }
   const cites = (start: number, end: number) =>
     offset <= start && end <= offset + fragment.length;
-  const period = prosePeriod(quote, text, c.year, tm);
-  const amounts = valueRuns(quote, c.value, tm).filter(
-    (run) => !period || run.end <= period.start || run.start >= period.end,
+  const dateOffset = Math.min(0, offset);
+  const dateQuote =
+    cited === ev
+      ? quote
+      : text.slice(
+          starts[0] + dateOffset,
+          starts[0] + Math.max(quote.length, offset + fragment.length),
+        );
+  const dates = proseDates(dateQuote, text, c.year, tm).map((date) => ({
+    ...date,
+    start: date.start + dateOffset,
+    end: date.end + dateOffset,
+  }));
+  const amounts = valueRuns(quote, c.value, tm).filter((run) =>
+    dates.every((date) => run.end <= date.start || run.start >= date.end),
   );
+  const periods = dates.filter(
+    (date) =>
+      !date.publication &&
+      amounts.some((amount) =>
+        starts.every((start) => sameProseClause(text, start, date, amount)),
+      ),
+  );
+  const period = periods.length === 1 ? periods[0] : undefined;
   const claim = tm.normalize(c.claim);
   const inQuote =
     c.field === "unit"
@@ -634,28 +718,30 @@ function verifyContext(
                 standalone(text, q + start, q + start + claim.length),
               ),
           );
-  // Only the period occurrence may be masked. Other measurements might
-  // contain the same digits as the year the model reported.
-  const guardText = c.field === "unit" ? fragment : quote;
+  // Mask only known dates. Another measurement can match the year digits.
+  let guardText = c.field === "unit" ? fragment : quote;
   const guardOffset = c.field === "unit" ? offset : 0;
-  const withoutPeriod =
-    period &&
-    guardOffset <= period.start &&
-    period.end <= guardOffset + guardText.length
-      ? guardText.slice(0, period.start - guardOffset) +
-        " " +
-        guardText.slice(period.end - guardOffset)
-      : guardText;
+  for (const date of [...periods, ...dates.filter((d) => d.publication)]) {
+    const start = date.start - guardOffset;
+    const end = date.end - guardOffset;
+    if (0 <= start && end <= guardText.length)
+      guardText =
+        guardText.slice(0, start) +
+        " ".repeat(end - start) +
+        guardText.slice(end);
+  }
   const contextTexts = c.contextTexts.filter((t) => t !== c.year);
   const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
   return inQuote &&
     amounts.length > 0 &&
-    !(checksNumbers && hasOtherNumber(withoutPeriod, contextTexts, c.value, tm))
+    !(checksNumbers && hasOtherNumber(guardText, contextTexts, c.value, tm))
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");
 }
 
 const SCOPE = /^scope\s?[1-3]$/i;
+const COMBINED_SCOPE =
+  /(?<![\p{L}\p{N}])scope\s*[123]\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}])/iu;
 
 export function verifyObservations(
   output: CandidateOutput,

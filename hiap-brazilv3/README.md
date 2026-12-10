@@ -32,6 +32,6 @@ uv run pytest                                  # in hiap-brazilv3
 python tools/ruff_ratchet.py hiap-brazilv3     # from the repo root
 ```
 
-## CI and deployment
+## Deployment
 
-`.github/workflows/hiap-brazilv3-develop.yml` runs both checks on pushes and pull requests to `develop`. The service has no deployment yet.
+The service has no deployment yet.

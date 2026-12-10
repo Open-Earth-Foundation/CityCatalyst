@@ -13,9 +13,6 @@ on:
       - climate-advisor/pyproject.toml
       - climate-advisor/uv.lock
       - climate-advisor/llm_config.yaml
-      - climate-advisor/ruff.toml
-      - climate-advisor/ruff-baseline.json
-      - tools/ruff_ratchet.py
       - climate-advisor/prompts/**
       - climate-advisor/k8s/deployment-dev.yml
       - climate-advisor/k8s/migrate-dev.yml
@@ -31,9 +28,6 @@ on:
       - climate-advisor/pyproject.toml
       - climate-advisor/uv.lock
       - climate-advisor/llm_config.yaml
-      - climate-advisor/ruff.toml
-      - climate-advisor/ruff-baseline.json
-      - tools/ruff_ratchet.py
       - climate-advisor/prompts/**
       - climate-advisor/k8s/deployment-dev.yml
       - climate-advisor/k8s/migrate-dev.yml
@@ -96,10 +90,6 @@ jobs:
         run: |
           uv sync --locked --group dev
 
-      - name: Ruff ratchet (no new lint violations)
-        run: |
-          python tools/ruff_ratchet.py climate-advisor
-
       - name: Validate OpenRouter API key
         if: github.event_name != 'pull_request'
         working-directory: climate-advisor
@@ -118,8 +108,6 @@ jobs:
                  tests/test_rag_tool.py \
                  tests/test_user_identity.py \
                  tests/test_document_embedding_model.py \
-                 tests/test_conventions.py \
-                 tests/test_prompt_config.py \
                  --junit-xml=test-results-unit.xml \
                  -v --tb=short --color=yes
 

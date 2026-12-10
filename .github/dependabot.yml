@@ -33,13 +33,6 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
-  # ── HIAP Brazil v3 (uv)
-  - package-ecosystem: "uv"
-    directory: "/hiap-brazilv3"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
   # ── Climate Advisor (uv)
   - package-ecosystem: "uv"
     directory: "/climate-advisor"

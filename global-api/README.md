@@ -51,7 +51,7 @@ pytest tests/
 python scripts/generate_schema.py
 ```
 
-After adding a migration, run `generate_schema.py` and commit the changes in `data-model/physical-model/`; CI fails if they are out of date.
+After adding a migration, run `generate_schema.py` and commit the changes in `data-model/physical-model/`.
 
 ## Deployment
 

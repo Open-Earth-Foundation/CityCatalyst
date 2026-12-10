@@ -27,9 +27,14 @@ export function savedResponseName(
   return `${contentHash}.${adapterId}@${adapterVersion}.json`;
 }
 
+const CONTENT_HASH = /^[0-9a-f]{64}$/;
+const SAFE_NAME_PART = /^[a-z0-9._-]+$/i;
+
 async function loadFromDisk(name: string): Promise<string | null> {
+  const file = path.resolve(RESPONSES_DIR, name);
+  if (path.dirname(file) !== path.resolve(RESPONSES_DIR)) return null;
   try {
-    return await readFile(path.join(RESPONSES_DIR, name), "utf8");
+    return await readFile(file, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -54,6 +59,20 @@ export function createReplayMethod(
   load: (name: string) => Promise<string | null> = loadFromDisk,
 ): PdfDataExtractionMethod {
   async function run(input: ExtractionMethodInput): Promise<ExtractionStep> {
+    // The key becomes a file name: nothing in it may leave the responses folder.
+    if (
+      !CONTENT_HASH.test(input.contentHash) ||
+      !SAFE_NAME_PART.test(input.adapter.id) ||
+      !SAFE_NAME_PART.test(input.adapter.version)
+    ) {
+      return {
+        state: "failed",
+        issue: {
+          code: "no_saved_response",
+          message: "No saved response: invalid content hash or adapter key",
+        },
+      };
+    }
     const name = savedResponseName(
       input.contentHash,
       input.adapter.id,

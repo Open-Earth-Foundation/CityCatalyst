@@ -23,7 +23,11 @@ export function estimateCost(
   },
   table: Record<string, ModelPrice> = PRICE_TABLE,
 ): UsageRecord {
-  const price = usage.model === null ? undefined : table[usage.model];
+  // hasOwn: a model named "constructor" must not find Object.prototype.
+  const price =
+    usage.model !== null && Object.hasOwn(table, usage.model)
+      ? table[usage.model]
+      : undefined;
   const estimatedCostUsd = price
     ? new Decimal(usage.promptTokens)
         .times(price.inputPerMTok)

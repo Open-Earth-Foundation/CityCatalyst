@@ -111,6 +111,28 @@ describe("replay method", () => {
     );
   });
 
+  it.each([
+    [{ adapter: { id: "../../secrets", version: "1.0.0" } }],
+    [{ adapter: { id: "ghgi.report_rows", version: "1.0.0/../../x" } }],
+    [{ adapter: { id: "ghgi\\..\\x", version: "1.0.0" } }],
+    [{ contentHash: "../" + "0".repeat(61) }],
+    [{ contentHash: "A".repeat(64) }],
+  ])(
+    "refuses an unsafe saved-response key without reading: %j",
+    async (override) => {
+      const names: string[] = [];
+      const step = await createReplayMethod(async (n) => {
+        names.push(n);
+        return JSON.stringify(saved);
+      }).start({ ...input, ...override }, "key-1");
+      expect(step).toEqual({
+        state: "failed",
+        issue: { code: "no_saved_response", message: expect.any(String) },
+      });
+      expect(names).toEqual([]);
+    },
+  );
+
   it("builds the file name from hash and adapter", () =>
     expect(savedResponseName("abc", "ghgi.report_rows", "1.0.0")).toBe(
       "abc.ghgi.report_rows@1.0.0.json",
@@ -144,6 +166,15 @@ describe("estimateCost", () => {
     expect(
       estimateCost({ model: "nope", promptTokens: 10, completionTokens: 5 }),
     ).toMatchObject({ estimatedCostUsd: null });
+  });
+
+  it("returns a null cost for a model named like an Object prototype key", () => {
+    for (const model of ["constructor", "toString", "__proto__"]) {
+      expect(
+        estimateCost({ model, promptTokens: 10, completionTokens: 5 })
+          .estimatedCostUsd,
+      ).toBeNull();
+    }
   });
 
   it("prices a known model to 6 decimal places", () => {

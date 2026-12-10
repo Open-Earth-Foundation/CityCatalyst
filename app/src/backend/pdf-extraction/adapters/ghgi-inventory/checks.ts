@@ -50,6 +50,9 @@ export function checkComparableTotals(
         reportedTotal: reportedTotal.toString(),
         componentSum: componentSum.toString(),
         difference: reportedTotal.minus(componentSum).toString(),
+        componentIds: components
+          .map((c) => c.observation.observationId)
+          .join(","),
       },
     });
   }

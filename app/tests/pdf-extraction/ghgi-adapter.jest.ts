@@ -49,7 +49,12 @@ describe("checkComparableTotals", () => {
       expect.objectContaining({
         code: "total_mismatch",
         observationId: "obs_1",
-        detail: { reportedTotal: "100", componentSum: "95", difference: "5" },
+        detail: {
+          reportedTotal: "100",
+          componentSum: "95",
+          difference: "5",
+          componentIds: "obs_2,obs_3,obs_4",
+        },
       }),
     ]);
   });
@@ -120,7 +125,12 @@ describe("checkComparableTotals", () => {
       expect.objectContaining({
         code: "total_mismatch",
         observationId: "obs_3",
-        detail: { reportedTotal: "50", componentSum: "45", difference: "5" },
+        detail: {
+          reportedTotal: "50",
+          componentSum: "45",
+          difference: "5",
+          componentIds: "obs_4",
+        },
       }),
     ]);
   });

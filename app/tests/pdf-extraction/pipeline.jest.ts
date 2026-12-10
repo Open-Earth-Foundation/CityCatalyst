@@ -15,7 +15,6 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import { savedResponseName } from "@/backend/pdf-extraction/methods/replay";
 import type { SavedResponse } from "@/backend/pdf-extraction/methods/replay";
-import { buildPageText } from "@/backend/pdf-extraction/page-text";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type {
@@ -111,9 +110,9 @@ describe("checked evidence for a single observation", () => {
       evidence: [valueEvidence, ...otherEvidence],
       pagesReviewed: [1],
     };
-    const pages = buildPageText([{ page: 1, markdown }], {
-      documentPages: 1,
-      producer: "test",
+    const pages = pageTextFromOcrResult({
+      ...sampleOcr,
+      markdown: "<!-- page: 1 -->\n" + markdown,
     });
     return run({ ...sampleResponse, envelope: { data } }, pages)
       .observations[0];
@@ -809,14 +808,25 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe("1.25");
   });
 
-  it.each([false, true])(
-    "requires a real prose occurrence for text evidence repeated in a table (%s)",
-    (hasProse) => {
+  it.each([
+    { outerPipes: true, shortRow: false, hasProse: false },
+    { outerPipes: true, shortRow: false, hasProse: true },
+    { outerPipes: true, shortRow: true, hasProse: false },
+    { outerPipes: false, shortRow: false, hasProse: false },
+    { outerPipes: false, shortRow: true, hasProse: false },
+    { outerPipes: false, shortRow: true, hasProse: true },
+  ])(
+    "requires a prose occurrence for text evidence (outer pipes $outerPipes, short row $shortRow, prose $hasProse)",
+    ({ outerPipes, shortRow, hasProse }) => {
       const quote = "1.25 tCO2e | Scope 1 reported separately";
+      const tableLines = [
+        "Category | Scope 2 (kt CO2e) | Notes",
+        "--- | --- | ---",
+        "Buildings | " + quote,
+        ...(shortRow ? ["Waste | 2.50"] : []),
+      ].map((line) => (outerPipes ? "| " + line + " |" : line));
       const lines = [
-        "| Category | Scope 2 (kt CO2e) | Notes |",
-        "| --- | --- | --- |",
-        "| Buildings | " + quote + " |",
+        ...tableLines,
         ...(hasProse ? ["", "The narrative said " + quote + "."] : []),
       ];
       const observation = check(
@@ -834,6 +844,34 @@ describe("checked evidence for a single observation", () => {
         hasProse ? "verified" : "needs_review",
       );
       expect(observation.normalized?.value).toBe(hasProse ? "1.25" : undefined);
+    },
+  );
+
+  it.each([false, true])(
+    "verifies a cell in an OCR table without outer pipes only when every row aligns (short row %s)",
+    (shortRow) => {
+      const markdown = [
+        "Category | Scope 1 (tCO2e) | Notes",
+        "--- | --- | ---",
+        "Buildings | 1.25 | Stationary energy",
+        shortRow ? "Waste | 2.50" : "Waste | 2.50 | Solid waste",
+      ].join("\n");
+      const observation = check(
+        markdown,
+        {
+          id: "cell",
+          page: 1,
+          kind: "table",
+          quote: "1.25",
+          locator: { rowLabel: "Buildings", columnHeader: "Scope 1 (tCO2e)" },
+        },
+        {},
+        { unit: "cell", scope: "cell" },
+      );
+      expect(observation.verification.status).toBe(
+        shortRow ? "needs_review" : "verified",
+      );
+      expect(observation.normalized?.value).toBe(shortRow ? undefined : "1.25");
     },
   );
 

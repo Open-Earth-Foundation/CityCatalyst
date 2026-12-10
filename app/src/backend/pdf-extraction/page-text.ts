@@ -25,64 +25,89 @@ export interface PageTextSource {
 }
 
 const SEPARATOR_CELL = /^:?-{1,}:?$/;
-
-function isTableLine(line: string): boolean {
-  return line.trim().startsWith("|");
-}
+const CELL_PIPE = /(?<!\\)\|/;
 
 /** Splits one pipe row into trimmed cells, honouring `\|` escapes. */
 function splitRow(line: string): string[] {
   let body = line.trim();
   if (body.startsWith("|")) body = body.slice(1);
   if (body.endsWith("|") && !body.endsWith("\\|")) body = body.slice(0, -1);
-  return body
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.replace(/\\\|/g, "|").trim());
+  return body.split(CELL_PIPE).map((cell) => cell.replace(/\\\|/g, "|").trim());
 }
 
 function isSeparator(cells: string[]): boolean {
   return cells.length > 0 && cells.every((c) => SEPARATOR_CELL.test(c));
 }
 
+interface TableBlock {
+  start: number;
+  end: number;
+  headers: string[];
+  separatorColumns: number;
+  rows: string[][];
+}
+
+/** Find table boundaries even when OCR drops cells from some of the rows. */
+function findTableBlocks(lines: string[]): TableBlock[] {
+  const blocks: TableBlock[] = [];
+  let i = 0;
+  while (i + 1 < lines.length) {
+    const separator = lines[i + 1];
+    if (!CELL_PIPE.test(lines[i]) || !CELL_PIPE.test(separator)) {
+      i += 1;
+      continue;
+    }
+    const columns = splitRow(separator);
+    if (!isSeparator(columns)) {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    const headers = splitRow(lines[i]);
+    const rows: string[][] = [];
+    i += 2;
+    while (i < lines.length && CELL_PIPE.test(lines[i])) {
+      rows.push(splitRow(lines[i]));
+      i += 1;
+    }
+    blocks.push({
+      start,
+      end: i,
+      headers,
+      separatorColumns: columns.length,
+      rows,
+    });
+  }
+  return blocks;
+}
+
 /**
- * Parses GitHub-style pipe tables. A table whose rows do not all have the
- * header's cell count is dropped, since its cells cannot be trusted by column.
+ * Parse tables whose delimiter and data rows agree with the header width.
+ * The block can exist even when its cells cannot be trusted by column.
  */
 export function parseMarkdownTables(
   pageMarkdown: string,
   page: number,
 ): ParsedTable[] {
-  const lines = pageMarkdown.split(/\r?\n/);
-  const tables: ParsedTable[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    if (!isTableLine(lines[i])) {
-      i += 1;
-      continue;
-    }
-    const block: string[] = [];
-    while (i < lines.length && isTableLine(lines[i])) {
-      block.push(lines[i]);
-      i += 1;
-    }
-    if (block.length < 2) continue;
-    const headers = splitRow(block[0]);
-    if (!isSeparator(splitRow(block[1]))) continue;
-    const rows = block.slice(2).map(splitRow);
-    if (rows.some((row) => row.length !== headers.length)) continue;
-    tables.push({ id: `p${page}_t${tables.length + 1}`, headers, rows });
-  }
-  return tables;
+  return findTableBlocks(pageMarkdown.split("\n"))
+    .filter(
+      ({ headers, separatorColumns, rows }) =>
+        headers.length === separatorColumns &&
+        rows.every((row) => row.length === headers.length),
+    )
+    .map(({ headers, rows }, index) => ({
+      id: `p${page}_t${index + 1}`,
+      headers,
+      rows,
+    }));
 }
 
 /** Leave a boundary where a recognized table interrupts the page's prose. */
 export function proseFromPage(page: PageText): string {
-  if (page.tables.length === 0) return page.text;
-  return page.text.replace(
-    /^(?:[^\S\r\n]*\|[^\r\n]*(?:\r?\n|$))+/gm,
-    (block) =>
-      parseMarkdownTables(block, page.page).length > 0 ? "\uFFFC\n" : block,
-  );
+  const lines = page.text.split("\n");
+  for (const { start, end } of findTableBlocks(lines))
+    lines.fill("\uFFFC", start, end);
+  return lines.join("\n");
 }
 
 export function buildPageText(

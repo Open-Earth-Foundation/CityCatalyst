@@ -1,22 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
+import { describe, it, expect, beforeAll } from "@jest/globals";
 import { parse } from "csv-parse";
 import fs from "fs";
 import path from "path";
 import { db } from "@/models";
 import CalculationService from "@/backend/CalculationService";
-import {
-  InventoryTypeEnum,
-  GlobalWarmingPotentialTypeEnum,
-} from "@/util/enums";
 import { randomUUID } from "crypto";
-import * as dotenv from "dotenv";
 import { TransportTestData, TestResult } from "@/data/transport-test-types";
 import transportSampleData from "@/data/transport-test-sample-data.json";
-import {
-  City,
-  EmissionsFactorAttributes,
-  Inventory,
-} from "@/models/init-models";
+import { EmissionsFactorAttributes, Inventory } from "@/models/init-models";
+import { useValidationInventory } from "./helpers/validationInventory";
 
 // Test configuration constants
 const SAMPLE_SIZE = 29; // Test 20 random samples (adjust based on available data)
@@ -24,54 +16,15 @@ const TOLERANCE = 0.01; // ±0.01 tonnes CO2e tolerance
 
 describe("Transport Emission Factor Validation Tests", () => {
   let testData: TransportTestData[] = [];
-  let testInventory: Inventory;
-  let testCity: City;
+  const ctx = useValidationInventory(
+    "Test Inventory for Transport EF Validation",
+  );
 
   beforeAll(async () => {
-    // Load environment configuration
-    dotenv.config();
-
-    await db.initialize();
-
-    // Create test city and inventory
-    testCity = await db.models.City.create({
-      cityId: randomUUID(),
-      locode: "TEST",
-    });
-
-    testInventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      inventoryName: "Test Inventory for Transport EF Validation",
-      cityId: testCity.cityId,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      // CSV expected CO2e totals were computed with AR5 GWPs (CH4=28, N2O=265).
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar5,
-      year: 2023,
-    });
-
     // Load CSV test data
     testData = await loadTransportTestData();
 
     console.log(`\n📊 Loaded ${testData.length} transport test data points`);
-  });
-
-  afterAll(async () => {
-    try {
-      // Cleanup test data
-      if (testInventory) {
-        await db.models.Inventory.destroy({
-          where: { inventoryId: testInventory.inventoryId },
-        });
-      }
-      if (testCity) {
-        await db.models.City.destroy({ where: { cityId: testCity.cityId } });
-      }
-      if (db.sequelize) {
-        await db.sequelize.close();
-      }
-    } catch (error) {
-      console.error("Cleanup error:", error);
-    }
   });
 
   it("should validate transport emission factor calculations against manual test data", async () => {
@@ -91,7 +44,7 @@ describe("Transport Emission Factor Validation Tests", () => {
 
       const result = await performTransportCalculationTest(
         testData,
-        testInventory,
+        ctx.inventory,
       );
       results.push(result);
 
@@ -179,37 +132,20 @@ function fuelSalesActivityFieldIds(methodologyId: string): {
   fuelType: string;
   vehicleType: string;
 } {
-  const normalized = normalizeFuelSalesMethodologyId(methodologyId);
-  const byMethodology: Record<string, { fuelType: string; vehicleType: string }> =
-    {
-      "fuel-sales-on-road-transport-methodology": {
-        fuelType: "on-road-transport-fuel-type",
-        vehicleType: "on-road-transport-vehicle-type",
-      },
-      "fuel-sales-railways-methodology": {
-        fuelType: "railways-fuel-type",
-        vehicleType: "railways-vehicle-type",
-      },
-      "fuel-sales-waterborne-navigation-methodology": {
-        fuelType: "waterborne-navigation-fuel-type",
-        vehicleType: "waterborne-navigation-vehicle-type",
-      },
-      "fuel-sales-aviation-methodology": {
-        fuelType: "aviation-fuel-type",
-        vehicleType: "aviation-vehicle-type",
-      },
-      "fuel-sales-off-road-transport-methodology": {
-        fuelType: "off-road-transport-fuel-type",
-        vehicleType: "off-road-transport-vehicle-type",
-      },
-    };
-
-  return (
-    byMethodology[normalized] ?? {
-      fuelType: "on-road-transport-fuel-type",
-      vehicleType: "on-road-transport-vehicle-type",
-    }
-  );
+  const prefixes: Record<string, string> = {
+    "fuel-sales-on-road-transport-methodology": "on-road-transport",
+    "fuel-sales-railways-methodology": "railways",
+    "fuel-sales-waterborne-navigation-methodology": "waterborne-navigation",
+    "fuel-sales-aviation-methodology": "aviation",
+    "fuel-sales-off-road-transport-methodology": "off-road-transport",
+  };
+  const prefix =
+    prefixes[normalizeFuelSalesMethodologyId(methodologyId)] ??
+    "on-road-transport";
+  return {
+    fuelType: `${prefix}-fuel-type`,
+    vehicleType: `${prefix}-vehicle-type`,
+  };
 }
 
 async function loadTransportTestData(): Promise<TransportTestData[]> {
@@ -238,11 +174,8 @@ async function loadTransportTestData(): Promise<TransportTestData[]> {
         // Skip rows with no emission factors or empty data
         if (
           !row["CO2 Global API"] ||
-          row["CO2 Global API"] === "" ||
           !row["Test fuel value"] ||
-          row["Test fuel value"] === "" ||
-          !row["Final emissions CO2e (prod) (tonnes)"] ||
-          row["Final emissions CO2e (prod) (tonnes)"] === ""
+          !row["Final emissions CO2e (prod) (tonnes)"]
         ) {
           return;
         }
@@ -310,19 +243,14 @@ async function performTransportCalculationTest(
 ): Promise<TestResult> {
   try {
     // Query emission factors
-    const { emissionFactors, queryErrors } =
+    const { emissionFactors } =
       await createTransportEmissionFactorsFromGlobalAPI(testData);
     const availableFactors = Object.keys(emissionFactors);
 
     if (availableFactors.length === 0) {
-      const errorMsg =
-        queryErrors.length > 0
-          ? `No emission factors found. Errors: ${queryErrors.join("; ")}`
-          : "No emission factors found";
-
       return {
         success: false,
-        error: errorMsg,
+        error: "No emission factors found",
         testData: formatTransportTestData(testData),
         expected: testData.expected_co2e_tonnes,
         tolerance: TOLERANCE,
@@ -403,12 +331,6 @@ async function performTransportCalculationTest(
       throw error;
     }
 
-    // Debug: Log the actual calculation result structure
-    console.log(
-      `   🔍 CalculationService result:`,
-      JSON.stringify(calculationResult, null, 2),
-    );
-
     // Extract totalCO2e from the result
     let totalCO2eKg = 0;
     if (calculationResult.totalCO2e) {
@@ -470,46 +392,26 @@ async function createTransportEmissionFactorsFromGlobalAPI(
   );
 
   // Create emission factor objects using Global API values from CSV
-  if (testData.co2_global_api > 0) {
-    emissionFactors["CO2"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.co2_global_api,
-      gas: "CO2",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
-    console.log(
-      `   ✅ Created CO2 factor: ${testData.co2_global_api} ${testData.units_in_global_api}`,
-    );
+  for (const [gas, value] of [
+    ["CO2", testData.co2_global_api],
+    ["CH4", testData.ch4_global_api],
+    ["N2O", testData.n2o_global_api],
+  ] as const) {
+    if (value > 0) {
+      emissionFactors[gas] = {
+        id: randomUUID(),
+        emissionsPerActivity: value,
+        gas,
+        units: testData.units_in_global_api,
+        region: "world",
+      };
+      console.log(
+        `   ✅ Created ${gas} factor: ${value} ${testData.units_in_global_api}`,
+      );
+    }
   }
 
-  if (testData.ch4_global_api > 0) {
-    emissionFactors["CH4"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.ch4_global_api,
-      gas: "CH4",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
-    console.log(
-      `   ✅ Created CH4 factor: ${testData.ch4_global_api} ${testData.units_in_global_api}`,
-    );
-  }
-
-  if (testData.n2o_global_api > 0) {
-    emissionFactors["N2O"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.n2o_global_api,
-      gas: "N2O",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
-    console.log(
-      `   ✅ Created N2O factor: ${testData.n2o_global_api} ${testData.units_in_global_api}`,
-    );
-  }
-
-  return { emissionFactors, queryErrors: [] };
+  return { emissionFactors };
 }
 
 function formatTransportTestData(testData: TransportTestData) {

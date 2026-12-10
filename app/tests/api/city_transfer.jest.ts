@@ -7,7 +7,6 @@ import {
   setupTests,
   testUserID,
 } from "../helpers";
-import { cases } from "../helpers/cases";
 import { db } from "@/models";
 import {
   CreateOrganizationRequest,
@@ -79,14 +78,8 @@ describe("City Transfer API", () => {
     Auth.getServerSession = prevGetServerSession;
   });
 
-  it("should transfer cities to a different project", async () => {
-    const project2 = await db.models.Project.create({
-      ...projectData2,
-      organizationId: organization.organizationId,
-      projectId: randomUUID(),
-    });
-
-    const city = await db.models.City.create({
+  const createCity = () =>
+    db.models.City.create({
       locode: "XX_CITY",
       name: "Test City -City Transfer API test",
       country: "Test Country",
@@ -95,6 +88,9 @@ describe("City Transfer API", () => {
       cityId: randomUUID(),
       projectId: project1.projectId,
     });
+
+  it("should transfer cities to a different project", async () => {
+    const city = await createCity();
 
     expect(city.projectId).toBe(project1.projectId);
 
@@ -112,62 +108,37 @@ describe("City Transfer API", () => {
     expect(updatedCity?.projectId).toBe(project2.projectId);
   });
 
-  it(
-    "should reject unknown cities and non-admin users",
-    () =>
-      cases({
-        "should throw an error if city is not found": async () => {
-          const validCity = await db.models.City.create({
-            locode: "XX_CITY",
-            name: "Test City -City Transfer API test",
-            country: "Test Country",
-            region: "Test Region",
-            area: 1337,
-            cityId: randomUUID(),
-            projectId: project1.projectId,
-          });
+  it("should throw an error if city is not found", async () => {
+    const validCity = await createCity();
 
-          const invalidCityId = randomUUID();
-          const req = mockRequest({
-            cityIds: [validCity.cityId, invalidCityId],
-            projectId: project2.projectId,
-          });
+    const invalidCityId = randomUUID();
+    const req = mockRequest({
+      cityIds: [validCity.cityId, invalidCityId],
+      projectId: project2.projectId,
+    });
 
-          const res = await transferCity(req, emptyParams);
-          await expectStatusCode(res, 404);
-          const data = await res.json();
-          expect(data.error).toEqual({
-            message: "Cities not found for IDs: " + invalidCityId,
-          });
-        },
+    const res = await transferCity(req, emptyParams);
+    await expectStatusCode(res, 404);
+    const data = await res.json();
+    expect(data.error).toEqual({
+      message: "Cities not found for IDs: " + invalidCityId,
+    });
+  }, 60000);
 
-        //
-        "should throw an error if user is not an admin": async () => {
-          Auth.getServerSession = jest.fn(() =>
-            Promise.resolve(mockUserSession),
-          );
+  //
+  it("should throw an error if user is not an admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
 
-          const city = await db.models.City.create({
-            locode: "XX_CITY",
-            name: "Test City -City Transfer API test",
-            country: "Test Country",
-            region: "Test Region",
-            area: 1337,
-            cityId: randomUUID(),
-            projectId: project1.projectId,
-          });
+    const city = await createCity();
 
-          const req = mockRequest({
-            cityIds: [city.cityId],
-            projectId: project2.projectId,
-          });
+    const req = mockRequest({
+      cityIds: [city.cityId],
+      projectId: project2.projectId,
+    });
 
-          const res = await transferCity(req, emptyParams);
-          await expectStatusCode(res, 403);
-          const data = await res.json();
-          expect(data.error).toEqual({ message: "Forbidden" });
-        },
-      }),
-    60000,
-  );
+    const res = await transferCity(req, emptyParams);
+    await expectStatusCode(res, 403);
+    const data = await res.json();
+    expect(data.error).toEqual({ message: "Forbidden" });
+  }, 60000);
 });

@@ -8,7 +8,6 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { readFileSync } from "node:fs";
-import { cases } from "../helpers/cases";
 
 type Row = Record<string, unknown>;
 type Answers = Record<string, { rows: Row[] }[]>;
@@ -89,60 +88,49 @@ describe("CC-1161 Masterton 2021/22 replay", () => {
     });
   });
 
-  it("edited answers: imports the net total or warns about the missing removals", () =>
-    cases({
-      "a. with the V.2 rows on page 16 it imports the net total, without a warning":
-        async () => {
-          const { summary, notes } = await importWith(fixPage15);
-          expect(Math.round(summary.importedSum)).toBe(NET + 2);
-          expect(summary.selectedPages).toContain(16);
-          expect(summary.orphanRemovals ?? []).toEqual([]);
-          expect(notes.removalsWarning).toBeNull();
-          expect(notes.reconciledPages).toEqual(summary.selectedPages);
-        },
-      "b. with page 16 reduced to the -811,512 subtotal it warns about the orphan total":
-        async () => {
-          const { summary, notes } = await importWith(
-            fixPage15,
-            (page, rows) =>
-              page === "16"
-                ? rows.filter((row) => row.totalCO2e === REMOVALS)
-                : rows,
-          );
-          expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
-          expect(summary.selectedPages).not.toContain(16);
-          expect(notes.removalsWarning).toEqual({
-            kind: "orphan",
-            removals: REMOVALS,
-            net: NET,
-          });
-          expect(notes.reconciledPages).toEqual([]);
-        },
-      "c. with forestry gone from every page it warns that the rows reach only the gross":
-        async () => {
-          const { summary, notes } = await importWith(
-            fixPage15,
-            (_page, rows) => rows.filter((row) => !isForestry(row)),
-          );
-          expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
-          expect(
-            reconciliationTargets(summary.reportedTotals, summary.targetYear)
-              .net,
-          ).toContain(NET);
-          expect(notes.removalsWarning).toEqual({
-            kind: "gross-only",
-            net: NET,
-          });
-          expect(notes.reconciledPages).toEqual([]);
-        },
-      "c'. with only page 16 gone the summary page still reports forestry: orphan":
-        async () => {
-          const { summary, notes } = await importWith(
-            fixPage15,
-            (page, rows) => (page === "16" ? [] : rows),
-          );
-          expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
-          expect(notes.removalsWarning?.kind).toBe("orphan");
-        },
-    }));
+  it("a. with the V.2 rows on page 16 it imports the net total, without a warning", async () => {
+    const { summary, notes } = await importWith(fixPage15);
+    expect(Math.round(summary.importedSum)).toBe(NET + 2);
+    expect(summary.selectedPages).toContain(16);
+    expect(summary.orphanRemovals ?? []).toEqual([]);
+    expect(notes.removalsWarning).toBeNull();
+    expect(notes.reconciledPages).toEqual(summary.selectedPages);
+  });
+
+  it("b. with page 16 reduced to the -811,512 subtotal it warns about the orphan total", async () => {
+    const { summary, notes } = await importWith(fixPage15, (page, rows) =>
+      page === "16" ? rows.filter((row) => row.totalCO2e === REMOVALS) : rows,
+    );
+    expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
+    expect(summary.selectedPages).not.toContain(16);
+    expect(notes.removalsWarning).toEqual({
+      kind: "orphan",
+      removals: REMOVALS,
+      net: NET,
+    });
+    expect(notes.reconciledPages).toEqual([]);
+  });
+
+  it("c. with forestry gone from every page it warns that the rows reach only the gross", async () => {
+    const { summary, notes } = await importWith(fixPage15, (_page, rows) =>
+      rows.filter((row) => !isForestry(row)),
+    );
+    expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
+    expect(
+      reconciliationTargets(summary.reportedTotals, summary.targetYear).net,
+    ).toContain(NET);
+    expect(notes.removalsWarning).toEqual({
+      kind: "gross-only",
+      net: NET,
+    });
+    expect(notes.reconciledPages).toEqual([]);
+  });
+
+  it("c'. with only page 16 gone the summary page still reports forestry: orphan", async () => {
+    const { summary, notes } = await importWith(fixPage15, (page, rows) =>
+      page === "16" ? [] : rows,
+    );
+    expect(Math.round(summary.importedSum)).toBe(GROSS + 2);
+    expect(notes.removalsWarning?.kind).toBe("orphan");
+  });
 });

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
-import { cases } from "./helpers/cases";
 
 const warn = jest.fn();
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
@@ -35,7 +34,7 @@ function waitForAbort(_url: unknown, init?: RequestInit): Promise<Response> {
   });
 }
 
-function setUp() {
+beforeEach(() => {
   jest.useFakeTimers();
   jest.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
     const controller = new AbortController();
@@ -48,31 +47,19 @@ function setUp() {
   process.env.CA_BASE_URL = "http://ca.example";
   fetchMock.mockReset();
   global.fetch = fetchMock;
-}
+});
 
-function tearDown() {
+afterEach(() => {
   global.fetch = originalFetch;
   if (originalBaseUrl === undefined) delete process.env.CA_BASE_URL;
   else process.env.CA_BASE_URL = originalBaseUrl;
   jest.useRealTimers();
   jest.restoreAllMocks();
-}
+});
 
-/** Gives each case of a merged test the state a separate test starts from. */
-const freshState = {
-  reset: () => {
-    tearDown();
-    setUp();
-  },
-};
-
-beforeEach(setUp);
-
-afterEach(tearDown);
-
-it("retries GET and HEAD after a transport error", () =>
-  cases(
-    (["GET", "HEAD"] as const).map((method) => [
+for (const [label, caseBody] of (["GET", "HEAD"] as const).map(
+  (method) =>
+    [
       `retries ${method} after a transport error`,
       async () => {
         const response = new Response(null, { status: 200 });
@@ -86,13 +73,15 @@ it("retries GET and HEAD after a transport error", () =>
         await expect(result).resolves.toBe(response);
         expect(fetchMock).toHaveBeenCalledTimes(2);
       },
-    ]),
-    freshState,
-  ));
+    ] as const,
+))
+  it(label, caseBody);
 
-it("keeps writes and SSE single-shot and forwards their signal as-is", () =>
-  cases(
-    (["POST", "PATCH", "DELETE", "PUT", "SSE"] as const).map((kind) => [
+for (const [label, caseBody] of (
+  ["POST", "PATCH", "DELETE", "PUT", "SSE"] as const
+).map(
+  (kind) =>
+    [
       `keeps ${kind} single-shot and forwards its signal as-is`,
       async () => {
         const signal = new AbortController().signal;
@@ -112,9 +101,9 @@ it("keeps writes and SSE single-shot and forwards their signal as-is", () =>
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
       },
-    ]),
-    freshState,
-  ));
+    ] as const,
+))
+  it(label, caseBody);
 
 it("aborts a timed out read before retrying", async () => {
   const response = Response.json({ ok: true });
@@ -134,59 +123,50 @@ it("aborts a timed out read before retrying", async () => {
   expect(fetchMock.mock.calls[1][1]?.signal?.aborted).toBe(false);
 });
 
-it("exhausts three read attempts and reports the last failure", () =>
-  cases(
-    [
-      [
-        "exhausts three transport attempts and preserves the last error",
-        async () => {
-          const finalError = resetError("UND_ERR_SOCKET");
-          fetchMock
-            .mockRejectedValueOnce(resetError("ECONNREFUSED"))
-            .mockRejectedValueOnce(resetError())
-            .mockRejectedValueOnce(finalError);
-          const failure = expect(
-            callClimateAdvisorChat(request),
-          ).rejects.toMatchObject({
-            statusCode: 502,
-            cause: finalError,
-          });
-          await jest.advanceTimersByTimeAsync(799);
-          expect(fetchMock).toHaveBeenCalledTimes(2);
-          await jest.advanceTimersByTimeAsync(1);
-          await failure;
-          expect(fetchMock).toHaveBeenCalledTimes(3);
-          expect(warn.mock.lastCall?.[0]).toMatchObject({
-            cause_code: "UND_ERR_SOCKET",
-          });
-          expect(JSON.stringify(warn.mock.calls)).not.toContain("private");
-        },
-      ],
-      [
-        "exhausts stalled attempts within the overall budget",
-        async () => {
-          fetchMock.mockImplementation(waitForAbort);
-          const failure = expect(
-            callClimateAdvisorChat(request),
-          ).rejects.toMatchObject({
-            statusCode: 502,
-            cause: { name: "TimeoutError" },
-          });
-          await jest.advanceTimersByTimeAsync(16_000);
-          await failure;
-          expect(fetchMock).toHaveBeenCalledTimes(3);
-          expect(
-            fetchMock.mock.calls.every(([, init]) => init?.signal?.aborted),
-          ).toBe(true);
-        },
-      ],
-    ],
-    freshState,
-  ));
+it("exhausts three transport attempts and preserves the last error", async () => {
+  const finalError = resetError("UND_ERR_SOCKET");
+  fetchMock
+    .mockRejectedValueOnce(resetError("ECONNREFUSED"))
+    .mockRejectedValueOnce(resetError())
+    .mockRejectedValueOnce(finalError);
+  const failure = expect(callClimateAdvisorChat(request)).rejects.toMatchObject(
+    {
+      statusCode: 502,
+      cause: finalError,
+    },
+  );
+  await jest.advanceTimersByTimeAsync(799);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await jest.advanceTimersByTimeAsync(1);
+  await failure;
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(warn.mock.lastCall?.[0]).toMatchObject({
+    cause_code: "UND_ERR_SOCKET",
+  });
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("private");
+});
 
-it("does not retry a caller abort", () =>
-  cases(
-    (["already aborted", "fetch", "backoff"] as const).map((when) => [
+it("exhausts stalled attempts within the overall budget", async () => {
+  fetchMock.mockImplementation(waitForAbort);
+  const failure = expect(callClimateAdvisorChat(request)).rejects.toMatchObject(
+    {
+      statusCode: 502,
+      cause: { name: "TimeoutError" },
+    },
+  );
+  await jest.advanceTimersByTimeAsync(16_000);
+  await failure;
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(fetchMock.mock.calls.every(([, init]) => init?.signal?.aborted)).toBe(
+    true,
+  );
+});
+
+for (const [label, caseBody] of (
+  ["already aborted", "fetch", "backoff"] as const
+).map(
+  (when) =>
+    [
       `does not retry a caller abort during ${when}`,
       async () => {
         const controller = new AbortController();
@@ -206,9 +186,9 @@ it("does not retry a caller abort", () =>
         );
         expect(warn).toHaveBeenCalledTimes(1);
       },
-    ]),
-    freshState,
-  ));
+    ] as const,
+))
+  it(label, caseBody);
 
 it("returns upstream status and body after one attempt", async () => {
   const response = Response.json({ detail: "Unavailable" }, { status: 503 });

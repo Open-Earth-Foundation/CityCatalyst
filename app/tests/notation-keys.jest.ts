@@ -10,7 +10,6 @@ import {
   toNotationKeyLabelKey,
   toShort,
 } from "@/util/notation-keys";
-import { cases } from "./helpers/cases";
 
 describe("notation-keys", () => {
   describe("toCanonical", () => {
@@ -36,28 +35,24 @@ describe("notation-keys", () => {
       ["Confidential Information", "confidential-information"],
     ] as const;
 
-    it("maps known spellings and returns null for unknown input", () =>
-      cases([
-        ...canonicalCases.map(
-          ([input, expected]) =>
-            [
-              `maps ${input} → ${expected}`,
-              () => {
-                expect(toCanonical(input)).toBe(expected);
-              },
-            ] as const,
-        ),
+    for (const [caseLabel, body] of canonicalCases.map(
+      ([input, expected]) =>
         [
-          "returns null for unknown or empty input",
+          `maps ${input} → ${expected}`,
           () => {
-            expect(toCanonical(null)).toBeNull();
-            expect(toCanonical(undefined)).toBeNull();
-            expect(toCanonical("")).toBeNull();
-            expect(toCanonical("unknown")).toBeNull();
-            expect(toCanonical("presented-elsewhere")).toBeNull();
+            expect(toCanonical(input)).toBe(expected);
           },
         ] as const,
-      ]));
+    ))
+      it(caseLabel, body);
+
+    it("returns null for unknown or empty input", () => {
+      expect(toCanonical(null)).toBeNull();
+      expect(toCanonical(undefined)).toBeNull();
+      expect(toCanonical("")).toBeNull();
+      expect(toCanonical("unknown")).toBeNull();
+      expect(toCanonical("presented-elsewhere")).toBeNull();
+    });
   });
 
   describe("toShort", () => {

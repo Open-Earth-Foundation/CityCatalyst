@@ -4,7 +4,6 @@ import { MemoryIngestStore } from "@/backend/ingest/MemoryIngestStore";
 import { MemoryIngestDocumentPool } from "@/backend/ingest/document-pool";
 import { TestIngestPlugin } from "@/backend/ingest/plugins/TestIngestPlugin";
 import { IngestItemError } from "@/backend/ingest/types";
-import { cases } from "../helpers/cases";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 
@@ -61,71 +60,62 @@ describe("Ingest from existing document (CC-957)", () => {
     expect(extracts.every((row) => row.kind === "ingest_extract")).toBe(true);
   });
 
-  it(
-    "refuses withdrawn, superseded, run-scoped and missing documents",
-    () =>
-      cases({
-        "refuses withdrawn and superseded documents": async () => {
-          const { documentPool, runner, documentId } =
-            await storeCityDocument();
-          const document = documentPool.documents.get(documentId);
-          if (!document) throw new Error("missing document");
+  it("refuses withdrawn and superseded documents", async () => {
+    const { documentPool, runner, documentId } = await storeCityDocument();
+    const document = documentPool.documents.get(documentId);
+    if (!document) throw new Error("missing document");
 
-          documentPool.documents.set(documentId, {
-            ...document,
-            availability: "withdrawn",
-          });
-          await expect(
-            runner.enqueueFromDocument({
-              moduleId: "ccra",
-              documentId,
-              scope: { cityId: CITY_ID },
-            }),
-          ).rejects.toMatchObject({ code: "document_withdrawn" });
-
-          documentPool.documents.set(documentId, {
-            ...document,
-            availability: "superseded",
-          });
-          await expect(
-            runner.enqueueFromDocument({
-              moduleId: "ccra",
-              documentId,
-              scope: { cityId: CITY_ID },
-            }),
-          ).rejects.toMatchObject({ code: "document_superseded" });
-        },
-
-        "refuses run-scoped concept-note attachments": async () => {
-          const { documentPool, runner, documentId } =
-            await storeCityDocument();
-          const document = documentPool.documents.get(documentId);
-          if (!document) throw new Error("missing document");
-          documentPool.documents.set(documentId, {
-            ...document,
-            visibility: "run",
-          });
-
-          await expect(
-            runner.enqueueFromDocument({
-              moduleId: "ghgi",
-              documentId,
-              scope: { cityId: CITY_ID },
-            }),
-          ).rejects.toMatchObject({ code: "document_unavailable" });
-        },
-
-        "fails closed when the document id is missing": async () => {
-          const { runner } = harness();
-          await expect(
-            runner.enqueueFromDocument({
-              moduleId: "test",
-              documentId: "00000000-0000-0000-0000-000000000000",
-              scope: { cityId: CITY_ID },
-            }),
-          ).rejects.toBeInstanceOf(IngestItemError);
-        },
+    documentPool.documents.set(documentId, {
+      ...document,
+      availability: "withdrawn",
+    });
+    await expect(
+      runner.enqueueFromDocument({
+        moduleId: "ccra",
+        documentId,
+        scope: { cityId: CITY_ID },
       }),
-    45000,
-  );
+    ).rejects.toMatchObject({ code: "document_withdrawn" });
+
+    documentPool.documents.set(documentId, {
+      ...document,
+      availability: "superseded",
+    });
+    await expect(
+      runner.enqueueFromDocument({
+        moduleId: "ccra",
+        documentId,
+        scope: { cityId: CITY_ID },
+      }),
+    ).rejects.toMatchObject({ code: "document_superseded" });
+  }, 45000);
+
+  it("refuses run-scoped concept-note attachments", async () => {
+    const { documentPool, runner, documentId } = await storeCityDocument();
+    const document = documentPool.documents.get(documentId);
+    if (!document) throw new Error("missing document");
+    documentPool.documents.set(documentId, {
+      ...document,
+      visibility: "run",
+    });
+
+    await expect(
+      runner.enqueueFromDocument({
+        moduleId: "ghgi",
+        documentId,
+        scope: { cityId: CITY_ID },
+      }),
+    ).rejects.toMatchObject({ code: "document_unavailable" });
+  }, 45000);
+
+  it("fails closed when the document id is missing", async () => {
+    const { runner } = harness();
+    await expect(
+      runner.enqueueFromDocument({
+        moduleId: "test",
+        documentId: "00000000-0000-0000-0000-000000000000",
+        scope: { cityId: CITY_ID },
+      }),
+    ).rejects.toBeInstanceOf(IngestItemError);
+  }, 45000);
 });

@@ -6,7 +6,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const chapterId = "22222222-2222-4222-8222-222222222222";
@@ -39,7 +38,7 @@ beforeAll(async () => {
 });
 
 describe("Concept Note chapter-validation proxy", () => {
-  function resetUpstream() {
+  beforeEach(() => {
     jest.clearAllMocks();
     loadRunCity.mockResolvedValue(cityId);
     canAccessCity.mockResolvedValue(undefined);
@@ -50,61 +49,50 @@ describe("Concept Note chapter-validation proxy", () => {
       chapter_id: chapterId,
       status: "needs_review",
     });
-  }
-  beforeEach(resetUpstream);
+  });
 
-  it("authorizes and forwards the validation request", () =>
-    cases(
+  it("authorizes the city and forwards the explicit validation request", async () => {
+    const requestId = "cc-validation-request";
+    const response = await validationHandler(
+      new Request("http://localhost", {
+        method: "POST",
+        headers: { "x-request-id": requestId },
+      }),
       {
-        "authorizes the city and forwards the explicit validation request":
-          async () => {
-            const requestId = "cc-validation-request";
-            const response = await validationHandler(
-              new Request("http://localhost", {
-                method: "POST",
-                headers: { "x-request-id": requestId },
-              }),
-              {
-                session: { user: { id: "owner-user" } },
-                params: { chapterId, runId },
-              },
-            );
-
-            expect(response.status).toBe(200);
-            expect(await response.json()).toEqual({
-              chapter_id: chapterId,
-              status: "needs_review",
-            });
-            expect(loadRunCity).toHaveBeenCalledWith({
-              runId,
-              userId: "owner-user",
-              requestId,
-            });
-            expect(canAccessCity).toHaveBeenCalledWith(
-              expect.anything(),
-              cityId,
-              {
-                includeResource: false,
-              },
-            );
-            expect(callConceptNoteApi).toHaveBeenCalledWith({
-              path: `/v1/concept-notes/${runId}/chapters/${chapterId}/validation`,
-              method: "POST",
-              userId: "owner-user",
-              requestId,
-              searchParams: { user_id: "owner-user" },
-            });
-          },
-        "requires an authenticated session": async () => {
-          await expect(
-            validationHandler(new Request("http://localhost"), {
-              session: null,
-              params: { chapterId, runId },
-            }),
-          ).rejects.toMatchObject({ statusCode: 401 });
-          expect(callConceptNoteApi).not.toHaveBeenCalled();
-        },
+        session: { user: { id: "owner-user" } },
+        params: { chapterId, runId },
       },
-      { reset: resetUpstream },
-    ));
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      chapter_id: chapterId,
+      status: "needs_review",
+    });
+    expect(loadRunCity).toHaveBeenCalledWith({
+      runId,
+      userId: "owner-user",
+      requestId,
+    });
+    expect(canAccessCity).toHaveBeenCalledWith(expect.anything(), cityId, {
+      includeResource: false,
+    });
+    expect(callConceptNoteApi).toHaveBeenCalledWith({
+      path: `/v1/concept-notes/${runId}/chapters/${chapterId}/validation`,
+      method: "POST",
+      userId: "owner-user",
+      requestId,
+      searchParams: { user_id: "owner-user" },
+    });
+  });
+
+  it("requires an authenticated session", async () => {
+    await expect(
+      validationHandler(new Request("http://localhost"), {
+        session: null,
+        params: { chapterId, runId },
+      }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
 });

@@ -36,10 +36,7 @@ import { Sector } from "@/models/Sector";
 import { SubCategory } from "@/models/SubCategory";
 import { SubSector } from "@/models/SubSector";
 import { cdpEmissionsRows } from "@/util/cdp-emissions-crosswalk";
-import {
-  GlobalWarmingPotentialTypeEnum,
-  InventoryTypeEnum,
-} from "@/util/enums";
+import { InventoryTypeEnum } from "@/util/enums";
 import {
   expectStatusCode,
   mockRequest,
@@ -50,6 +47,7 @@ import {
 import { cases } from "../helpers/cases";
 import {
   cleanupTestData,
+  createImportInventory,
   createTestData,
   type TestData,
 } from "../helpers/testDataCreationHelper";
@@ -70,16 +68,13 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
   const inventoryIds: string[] = [];
 
   async function newInventory(isPublic = false): Promise<Inventory> {
-    const inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: testData.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2022,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC_PLUS,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-      isPublic,
-    });
+    const inventory = await createImportInventory(
+      testData.cityId,
+      `${PREFIX}inventory`,
+      2022,
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+      { isPublic },
+    );
     inventoryIds.push(inventory.inventoryId);
     return inventory;
   }
@@ -191,7 +186,7 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
       "flags the references left out of totals on create and on update",
       () =>
         cases([
-          ...EXCLUDED.map(
+          ...[...EXCLUDED, "I.4.4"].map(
             (ref) =>
               [
                 `flags ${ref} on create`,
@@ -222,16 +217,6 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
                 },
               ] as const,
           ),
-
-          [
-            "keeps flagging I.4.4",
-            async () => {
-              const { inventoryId } = await newInventory();
-              const value = await addValue(inventoryId, "I.4.4", 10n);
-              await value.reload();
-              expect(value.omitFromTotal).toBe(true);
-            },
-          ],
         ]),
       165000,
     );

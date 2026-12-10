@@ -7,25 +7,11 @@ import { TestIngestPlugin } from "@/backend/ingest/plugins/TestIngestPlugin";
 import { GhgiIngestPlugin } from "@/backend/ingest/plugins/GhgiIngestPlugin";
 import type { ECRFImportResult } from "@/backend/ECRFImportService";
 import type { ValidationResult } from "@/backend/FileValidatorService";
-import { cases } from "../helpers/cases";
+import { ReviewPlugin } from "../helpers/review-plugin";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const INVENTORY_ID = "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa";
 const USER_A = "11111111-1111-1111-1111-111111111111";
-
-class ReviewPlugin extends TestIngestPlugin {
-  commitCount = 0;
-  approvalPolicy(): "review" {
-    return "review";
-  }
-  async commit(
-    ctx: Parameters<TestIngestPlugin["commit"]>[0],
-    adapted: unknown,
-  ) {
-    this.commitCount += 1;
-    return super.commit(ctx, adapted);
-  }
-}
 
 function ecrfValidation(): ValidationResult {
   return {
@@ -96,59 +82,49 @@ describe("ingest agent capabilities (CC-993)", () => {
     expect(started.items[0]?.status).toBe("completed");
   });
 
-  it(
-    "holds a review-policy job at awaiting_review and commits once on confirm",
-    () =>
-      cases({
-        "returns awaiting-review status without buffers or S3 keys":
-          async () => {
-            const plugin = new ReviewPlugin();
-            const { agent } = agentHarness(plugin);
-            const started = await agent.start({
-              moduleId: "test",
-              plugin,
-              userId: USER_A,
-              scope: { cityId: CITY_ID, inventoryId: INVENTORY_ID },
-              files: [
-                { name: "notes.csv", buffer: Buffer.from("hello city\n") },
-              ],
-            });
+  it("returns awaiting-review status without buffers or S3 keys", async () => {
+    const plugin = new ReviewPlugin();
+    const { agent } = agentHarness(plugin);
+    const started = await agent.start({
+      moduleId: "test",
+      plugin,
+      userId: USER_A,
+      scope: { cityId: CITY_ID, inventoryId: INVENTORY_ID },
+      files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
+    });
 
-            expect(started.job.status).toBe("awaiting_review");
-            expect(started.items[0]?.status).toBe("awaiting_review");
-            expect(started.items[0]?.reviewSummary).toEqual({
-              text: "hello city\n",
-            });
-            expect(plugin.commitCount).toBe(0);
-            expect(started.items[0]).not.toHaveProperty("buffer");
-            expect(JSON.stringify(started)).not.toMatch(/BEGIN PRIVATE KEY/);
-          },
+    expect(started.job.status).toBe("awaiting_review");
+    expect(started.items[0]?.status).toBe("awaiting_review");
+    expect(started.items[0]?.reviewSummary).toEqual({
+      text: "hello city\n",
+    });
+    expect(plugin.commitCount).toBe(0);
+    expect(started.items[0]).not.toHaveProperty("buffer");
+    expect(JSON.stringify(started)).not.toMatch(/BEGIN PRIVATE KEY/);
+  }, 30000);
 
-        "confirms once through the plugin commit": async () => {
-          const plugin = new ReviewPlugin();
-          const { agent } = agentHarness(plugin);
-          const started = await agent.start({
-            moduleId: "test",
-            plugin,
-            userId: USER_A,
-            scope: { cityId: CITY_ID, inventoryId: INVENTORY_ID },
-            files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
-          });
-          const item = started.items[0];
-          if (!item) throw new Error("missing item");
+  it("confirms once through the plugin commit", async () => {
+    const plugin = new ReviewPlugin();
+    const { agent } = agentHarness(plugin);
+    const started = await agent.start({
+      moduleId: "test",
+      plugin,
+      userId: USER_A,
+      scope: { cityId: CITY_ID, inventoryId: INVENTORY_ID },
+      files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
+    });
+    const item = started.items[0];
+    if (!item) throw new Error("missing item");
 
-          const confirmed = await agent.confirm({
-            itemId: item.id,
-            userId: USER_A,
-            reviewDraftVersion: item.reviewDraftVersion ?? 1,
-            plugin,
-          });
+    const confirmed = await agent.confirm({
+      itemId: item.id,
+      userId: USER_A,
+      reviewDraftVersion: item.reviewDraftVersion ?? 1,
+      plugin,
+    });
 
-          expect(plugin.commitCount).toBe(1);
-          expect(confirmed.job.status).toBe("completed");
-          expect(confirmed.items[0]?.status).toBe("completed");
-        },
-      }),
-    30000,
-  );
+    expect(plugin.commitCount).toBe(1);
+    expect(confirmed.job.status).toBe("completed");
+    expect(confirmed.items[0]?.status).toBe("completed");
+  }, 30000);
 });

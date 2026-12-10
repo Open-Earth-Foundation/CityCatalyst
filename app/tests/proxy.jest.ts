@@ -1,6 +1,5 @@
 import { describe, expect, it, jest, beforeEach } from "@jest/globals";
 import type { NextRequestWithAuth } from "next-auth/middleware";
-import { cases } from "./helpers/cases";
 
 // `after()` needs a real Next.js request-context store, which doesn't exist
 // under Jest — run the callback immediately instead so trackServerPageView
@@ -86,82 +85,74 @@ function buildRequest({
 }
 
 describe("proxy middleware server-side page-view tracking", () => {
-  const stubAuthAndRedirect = () => {
+  beforeEach(() => {
     mockedWithAuth.mockResolvedValue(NextResponse.next());
     mockedMaybeRedirect.mockResolvedValue(null);
-  };
+  });
 
-  beforeEach(stubAuthAndRedirect);
+  it("tracks a real navigation to a locale-prefixed page", async () => {
+    const req = buildRequest({
+      pathname: "/en/cities/city-1",
+      cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
+    });
 
-  it("tracks only real GET navigations that withAuth lets through", () =>
-    cases(
-      {
-        "tracks a real navigation to a locale-prefixed page": async () => {
-          const req = buildRequest({
-            pathname: "/en/cities/city-1",
-            cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
-          });
+    await proxy(req);
 
-          await proxy(req);
+    expect(mockedTrackServerPageView).toHaveBeenCalledWith({
+      pathname: "/en/cities/city-1",
+      consentCookie: "true",
+      subjectKey: "subject-123",
+    });
+  });
 
-          expect(mockedTrackServerPageView).toHaveBeenCalledWith({
-            pathname: "/en/cities/city-1",
-            consentCookie: "true",
-            subjectKey: "subject-123",
-          });
-        },
-        "does not track a router prefetch request": async () => {
-          const req = buildRequest({
-            pathname: "/en/cities/city-1",
-            cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
-            prefetch: true,
-          });
+  it("does not track a router prefetch request", async () => {
+    const req = buildRequest({
+      pathname: "/en/cities/city-1",
+      cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
+      prefetch: true,
+    });
 
-          await proxy(req);
+    await proxy(req);
 
-          expect(mockedTrackServerPageView).not.toHaveBeenCalled();
-        },
-        "does not track non-GET requests": async () => {
-          const req = buildRequest({
-            pathname: "/en/cities/city-1",
-            method: "POST",
-            cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
-          });
+    expect(mockedTrackServerPageView).not.toHaveBeenCalled();
+  });
 
-          await proxy(req);
+  it("does not track non-GET requests", async () => {
+    const req = buildRequest({
+      pathname: "/en/cities/city-1",
+      method: "POST",
+      cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
+    });
 
-          expect(mockedTrackServerPageView).not.toHaveBeenCalled();
-        },
-        "passes through missing consent cookies as undefined": async () => {
-          const req = buildRequest({ pathname: "/en/cities/city-1" });
+    await proxy(req);
 
-          await proxy(req);
+    expect(mockedTrackServerPageView).not.toHaveBeenCalled();
+  });
 
-          expect(mockedTrackServerPageView).toHaveBeenCalledWith({
-            pathname: "/en/cities/city-1",
-            consentCookie: undefined,
-            subjectKey: undefined,
-          });
-        },
-        "does not track a request withAuth redirects (e.g. to login)":
-          async () => {
-            mockedWithAuth.mockResolvedValue(
-              NextResponse.redirect(
-                new URL("http://localhost:3000/en/auth/login"),
-              ),
-            );
+  it("passes through missing consent cookies as undefined", async () => {
+    const req = buildRequest({ pathname: "/en/cities/city-1" });
 
-            const req = buildRequest({
-              pathname: "/en/cities/city-1",
-              cookie:
-                "cc_analytics_consent=true; cc_consent_subject=subject-123",
-            });
+    await proxy(req);
 
-            await proxy(req);
+    expect(mockedTrackServerPageView).toHaveBeenCalledWith({
+      pathname: "/en/cities/city-1",
+      consentCookie: undefined,
+      subjectKey: undefined,
+    });
+  });
 
-            expect(mockedTrackServerPageView).not.toHaveBeenCalled();
-          },
-      },
-      { reset: stubAuthAndRedirect },
-    ));
+  it("does not track a request withAuth redirects (e.g. to login)", async () => {
+    mockedWithAuth.mockResolvedValue(
+      NextResponse.redirect(new URL("http://localhost:3000/en/auth/login")),
+    );
+
+    const req = buildRequest({
+      pathname: "/en/cities/city-1",
+      cookie: "cc_analytics_consent=true; cc_consent_subject=subject-123",
+    });
+
+    await proxy(req);
+
+    expect(mockedTrackServerPageView).not.toHaveBeenCalled();
+  });
 });

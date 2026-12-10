@@ -8,7 +8,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 
 const catalogModel = {
   create: jest.fn(),
@@ -93,7 +92,7 @@ function makeImportedFile(overrides: Record<string, unknown> = {}) {
 
 describe("GHGI NativeInputCatalog adapter", () => {
   /** Also run between the cases of a merged test, so each starts like a separate test. */
-  function resetModels() {
+  beforeEach(() => {
     catalogModel.create.mockReset();
     catalogModel.findAll.mockReset();
     catalogModel.findOne.mockReset();
@@ -107,182 +106,137 @@ describe("GHGI NativeInputCatalog adapter", () => {
     catalogModel.update.mockResolvedValue([0]);
     importedFileModel.findByPk.mockResolvedValue(null);
     pdfOcrJobModel.findAll.mockResolvedValue([]);
-  }
+  });
 
-  beforeEach(resetModels);
+  it("registers the uploaded source as a separate immutable pointer", async () => {
+    await registerGHGIImportedInventorySource(
+      makeImportedFile(),
+      "source-sha256",
+    );
 
-  it("registers the source file, structured inventory and OCR artifact as catalog entries", () =>
-    cases(
-      [
-        [
-          "registers the uploaded source as a separate immutable pointer",
-          async () => {
-            catalogModel.findOne.mockResolvedValue(null);
-            catalogModel.create.mockResolvedValue({ id: "catalog-source" });
+    expect(catalogModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "inventory_source_file",
+        owningModule: "ghgi",
+        sourceType: "imported_inventory_file",
+        sourceId: "44444444-4444-4444-8444-444444444444",
+        contentDigest: "source-sha256",
+        markdownReady: false,
+        inventoryId: ids.inventoryId,
+        cityId: ids.cityId,
+      }),
+      expect.anything(),
+    );
+  });
 
-            await registerGHGIImportedInventorySource(
-              makeImportedFile(),
-              "source-sha256",
-            );
+  it("only registers the structured inventory after completion", async () => {
+    await expect(
+      registerGHGIInventory(makeImportedFile({ importStatus: "importing" })),
+    ).rejects.toThrow("Only completed GHGI imports");
 
-            expect(catalogModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({
-                kind: "inventory_source_file",
-                owningModule: "ghgi",
-                sourceType: "imported_inventory_file",
-                sourceId: "44444444-4444-4444-8444-444444444444",
-                contentDigest: "source-sha256",
-                markdownReady: false,
-                inventoryId: ids.inventoryId,
-                cityId: ids.cityId,
-              }),
-              expect.anything(),
-            );
-          },
-        ],
-        [
-          "only registers the structured inventory after completion",
-          async () => {
-            await expect(
-              registerGHGIInventory(
-                makeImportedFile({ importStatus: "importing" }),
-              ),
-            ).rejects.toThrow("Only completed GHGI imports");
+    await registerGHGIInventory(makeImportedFile());
 
-            catalogModel.findOne.mockResolvedValue(null);
-            catalogModel.create.mockResolvedValue({ id: "catalog-inventory" });
-            await registerGHGIInventory(makeImportedFile());
+    expect(catalogModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "inventory_import",
+        sourceType: "inventory",
+        sourceId: ids.inventoryId,
+        markdownReady: null,
+      }),
+      expect.anything(),
+    );
+  });
 
-            expect(catalogModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({
-                kind: "inventory_import",
-                sourceType: "inventory",
-                sourceId: ids.inventoryId,
-                markdownReady: null,
-              }),
-              expect.anything(),
-            );
-          },
-        ],
-        [
-          "uses the PdfOcrJob id and result provenance for readable Markdown",
-          async () => {
-            importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
-            catalogModel.findOne.mockResolvedValue(null);
-            catalogModel.create.mockResolvedValue({ id: "catalog-ocr" });
+  it("uses the PdfOcrJob id and result provenance for readable Markdown", async () => {
+    importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
 
-            await registerGHGIOcrArtifact({
-              id: "55555555-5555-4555-8555-555555555555",
-              sourceType: "inventory_import",
-              sourceId: "44444444-4444-4444-8444-444444444444",
-              status: "succeeded",
-              resultS3Key:
-                "pdf-ocr/results/inventory_import/file/1/combined_markdown.md",
-              resultSha256: "ocr-sha256",
-              pageCount: 12,
-              resultSizeBytes: 1234,
-              model: "mistral-ocr-latest",
-            } as never);
+    await registerGHGIOcrArtifact({
+      id: "55555555-5555-4555-8555-555555555555",
+      sourceType: "inventory_import",
+      sourceId: "44444444-4444-4444-8444-444444444444",
+      status: "succeeded",
+      resultS3Key:
+        "pdf-ocr/results/inventory_import/file/1/combined_markdown.md",
+      resultSha256: "ocr-sha256",
+      pageCount: 12,
+      resultSizeBytes: 1234,
+      model: "mistral-ocr-latest",
+    } as never);
 
-            expect(catalogModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({
-                kind: "inventory_ocr",
-                sourceType: "pdf_ocr_job",
-                sourceId: "55555555-5555-4555-8555-555555555555",
-                contentDigest: "ocr-sha256",
-                markdownReady: true,
-                labels: expect.objectContaining({ pageCount: 12 }),
-              }),
-              expect.anything(),
-            );
-          },
-        ],
-      ],
-      { reset: resetModels },
-    ));
+    expect(catalogModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "inventory_ocr",
+        sourceType: "pdf_ocr_job",
+        sourceId: "55555555-5555-4555-8555-555555555555",
+        contentDigest: "ocr-sha256",
+        markdownReady: true,
+        labels: expect.objectContaining({ pageCount: 12 }),
+      }),
+      expect.anything(),
+    );
+  });
 
-  it("syncs pending sources and OCR artifacts across retries", () =>
-    cases(
-      [
-        [
-          "preserves the source digest when the first catalog write fails",
-          async () => {
-            const importedFile = makeImportedFile({
-              contentDigest: null,
-              data: Buffer.from("source-file"),
-            });
-            const expectedDigest = createHash("sha256")
-              .update("source-file")
-              .digest("hex");
-            resolveImportedFileBuffer.mockResolvedValue(
-              Buffer.from("source-file"),
-            );
-            catalogModel.findOne.mockResolvedValue(null);
-            catalogModel.create.mockRejectedValueOnce(
-              new Error("temporary failure"),
-            );
+  it("preserves the source digest when the first catalog write fails", async () => {
+    const importedFile = makeImportedFile({
+      contentDigest: null,
+      data: Buffer.from("source-file"),
+    });
+    const expectedDigest = createHash("sha256")
+      .update("source-file")
+      .digest("hex");
+    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("source-file"));
+    catalogModel.create.mockRejectedValueOnce(new Error("temporary failure"));
 
-            await expect(
-              syncGHGIImportedInventorySource(importedFile),
-            ).resolves.toBeNull();
+    await expect(
+      syncGHGIImportedInventorySource(importedFile),
+    ).resolves.toBeNull();
 
-            catalogModel.create.mockResolvedValue({ id: "catalog-source" });
-            await expect(
-              syncGHGIImportedInventorySource(importedFile),
-            ).resolves.toEqual(expect.objectContaining({ created: true }));
+    await expect(
+      syncGHGIImportedInventorySource(importedFile),
+    ).resolves.toEqual(expect.objectContaining({ created: true }));
 
-            expect(importedFile.update).toHaveBeenCalledWith({
-              contentDigest: expectedDigest,
-            });
-            expect(catalogModel.create).toHaveBeenLastCalledWith(
-              expect.objectContaining({ contentDigest: expectedDigest }),
-              expect.anything(),
-            );
-          },
-        ],
-        [
-          "skips registered OCR jobs before applying the retry limit",
-          async () => {
-            const oldJob = {
-              id: "ocr-old",
-              sourceType: "inventory_import",
-              sourceId: "44444444-4444-4444-8444-444444444444",
-              status: "succeeded",
-              resultS3Key: "old.md",
-              resultSha256: "old-sha256",
-              pageCount: 1,
-            };
-            const newerJob = {
-              ...oldJob,
-              id: "ocr-new",
-              resultS3Key: "new.md",
-              resultSha256: "new-sha256",
-            };
-            catalogModel.findAll.mockResolvedValue([{ sourceId: oldJob.id }]);
-            pdfOcrJobModel.findAll
-              .mockResolvedValueOnce([oldJob])
-              .mockResolvedValueOnce([newerJob]);
-            importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
-            catalogModel.findOne.mockResolvedValue(null);
-            catalogModel.create.mockResolvedValue({ id: "catalog-ocr" });
+    expect(importedFile.update).toHaveBeenCalledWith({
+      contentDigest: expectedDigest,
+    });
+    expect(catalogModel.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contentDigest: expectedDigest }),
+      expect.anything(),
+    );
+  });
 
-            await expect(syncPendingGHGIOcrArtifacts(1)).resolves.toHaveLength(
-              1,
-            );
+  it("skips registered OCR jobs before applying the retry limit", async () => {
+    const oldJob = {
+      id: "ocr-old",
+      sourceType: "inventory_import",
+      sourceId: "44444444-4444-4444-8444-444444444444",
+      status: "succeeded",
+      resultS3Key: "old.md",
+      resultSha256: "old-sha256",
+      pageCount: 1,
+    };
+    const newerJob = {
+      ...oldJob,
+      id: "ocr-new",
+      resultS3Key: "new.md",
+      resultSha256: "new-sha256",
+    };
+    catalogModel.findAll.mockResolvedValue([{ sourceId: oldJob.id }]);
+    pdfOcrJobModel.findAll
+      .mockResolvedValueOnce([oldJob])
+      .mockResolvedValueOnce([newerJob]);
+    importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
 
-            expect(catalogModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({
-                sourceId: newerJob.id,
-                contentDigest: newerJob.resultSha256,
-              }),
-              expect.anything(),
-            );
-            expect(pdfOcrJobModel.findAll).toHaveBeenCalledTimes(2);
-          },
-        ],
-      ],
-      { reset: resetModels },
-    ));
+    await expect(syncPendingGHGIOcrArtifacts(1)).resolves.toHaveLength(1);
+
+    expect(catalogModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceId: newerJob.id,
+        contentDigest: newerJob.resultSha256,
+      }),
+      expect.anything(),
+    );
+    expect(pdfOcrJobModel.findAll).toHaveBeenCalledTimes(2);
+  });
 
   it("withdraws active GHGI catalog entries before inventory deletion", async () => {
     catalogModel.update.mockResolvedValue([2]);

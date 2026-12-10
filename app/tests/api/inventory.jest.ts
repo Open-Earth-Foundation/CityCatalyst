@@ -43,7 +43,6 @@ import {
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
 import { cdpEmissionsRows } from "@/util/cdp-emissions-crosswalk";
-import { cases } from "../helpers/cases";
 
 jest.useFakeTimers();
 
@@ -196,7 +195,31 @@ describe("Inventory API", () => {
     });
   });
 
-  async function recreateInventory() {
+  const setSession = (session: AppSession) => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(session));
+  };
+
+  async function expectInventoryFound(session: AppSession) {
+    setSession(session);
+    const res = await findInventory(mockRequest(), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    const { data } = await res.json();
+    expect(data.inventoryName).toEqual(inventory.inventoryName);
+    expect(data.year).toEqual(inventory.year);
+    expectToBeLooselyEqual(data.totalEmissions, 79735);
+  }
+
+  async function expectMissingInventory(session: AppSession) {
+    setSession(session);
+    const res = await findInventory(mockRequest(invalidInventory), {
+      params: Promise.resolve({ inventory: randomUUID() }),
+    });
+    await expectStatusCode(res, 404);
+  }
+
+  beforeEach(async () => {
     await db.models.Inventory.destroy({ where: { inventoryName } });
     inventory = await db.models.Inventory.create({
       inventoryId: randomUUID(),
@@ -227,9 +250,7 @@ describe("Inventory API", () => {
       countryPopulation: 10000,
       regionPopulation: 5000,
     });
-  }
-
-  beforeEach(recreateInventory);
+  });
 
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
@@ -247,262 +268,174 @@ describe("Inventory API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
+  it("should create an inventory as org admin", async () => {
+    setSession(orgAdminSession);
+
+    await db.models.Inventory.destroy({
+      where: { inventoryName },
+    });
+    const req = mockRequest(inventoryData);
+    const res = await createInventory(req, {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await db.models.Population.create({
+      cityId: city.cityId!,
+      year: 2020,
+      population: 1000,
+    });
+    await expectStatusCode(res, 200);
+    const { data } = await res.json();
+    expect(data.inventoryName).toEqual(inventory.inventoryName);
+    expect(data.year).toEqual(inventory.year);
+    expect(data.totalEmissions).toEqual(inventory.totalEmissions);
+  }, 120_000);
+
+  it("should reject inventory creation as collaborator", async () => {
+    setSession(collaboratorSession);
+
+    const req = mockRequest(inventoryData);
+    const res = await createInventory(req, {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(res, 403);
+    const { error } = await res.json();
+    expect(error.message).toEqual(
+      "You do not have permission to create inventories in this city",
+    );
+  }, 120_000);
+
+  it("should apply BASIC+ when reusing an existing city year", async () => {
+    setSession(orgAdminSession);
+    const year = 3010;
+    await db.models.Inventory.destroy({
+      where: { cityId: city.cityId, year },
+    });
+    const basicBody = {
+      ...inventoryData,
+      year,
+      inventoryName: "REUSE_YEAR_BASIC",
+      inventoryType: InventoryTypeEnum.GPC_BASIC,
+    };
+    const first = await createInventory(mockRequest(basicBody), {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(first, 200);
+
+    const plusBody = {
+      ...basicBody,
+      inventoryName: "REUSE_YEAR_BASIC_PLUS",
+      inventoryType: InventoryTypeEnum.GPC_BASIC_PLUS,
+    };
+    const second = await createInventory(mockRequest(plusBody), {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(second, 200);
+    const { data } = await second.json();
+    expect(data.inventoryType).toEqual(InventoryTypeEnum.GPC_BASIC_PLUS);
+    expect(data.inventoryName).toEqual("REUSE_YEAR_BASIC_PLUS");
+
+    await db.models.Inventory.destroy({
+      where: { cityId: city.cityId, year },
+    });
+  }, 120_000);
+
+  it("should not create an inventory with invalid data", async () => {
+    const req = mockRequest(invalidInventory);
+    const res = await createInventory(req, {
+      params: Promise.resolve({ city: locode }),
+    });
+    await expectStatusCode(res, 400);
+    const {
+      error: { issues },
+    } = await res.json();
+    expect(issues.length).toEqual(5);
+  }, 120_000);
+
   it(
-    "should create inventories only for org admins sending valid data",
-    () =>
-      cases(
-        {
-          "should create an inventory as org admin": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(orgAdminSession),
-            );
-
-            await db.models.Inventory.destroy({
-              where: { inventoryName },
-            });
-            const req = mockRequest(inventoryData);
-            const res = await createInventory(req, {
-              params: Promise.resolve({ city: city.cityId }),
-            });
-            await db.models.Population.create({
-              cityId: city.cityId!,
-              year: 2020,
-              population: 1000,
-            });
-            await expectStatusCode(res, 200);
-            const { data } = await res.json();
-            expect(data.inventoryName).toEqual(inventory.inventoryName);
-            expect(data.year).toEqual(inventory.year);
-            expect(data.totalEmissions).toEqual(inventory.totalEmissions);
-          },
-          "should reject inventory creation as collaborator": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(collaboratorSession),
-            );
-
-            const req = mockRequest(inventoryData);
-            const res = await createInventory(req, {
-              params: Promise.resolve({ city: city.cityId }),
-            });
-            await expectStatusCode(res, 403);
-            const { error } = await res.json();
-            expect(error.message).toEqual(
-              "You do not have permission to create inventories in this city",
-            );
-          },
-          "should apply BASIC+ when reusing an existing city year":
-            async () => {
-              Auth.getServerSession = jest.fn(() =>
-                Promise.resolve(orgAdminSession),
-              );
-              const year = 3010;
-              await db.models.Inventory.destroy({
-                where: { cityId: city.cityId, year },
-              });
-              const basicBody = {
-                ...inventoryData,
-                year,
-                inventoryName: "REUSE_YEAR_BASIC",
-                inventoryType: InventoryTypeEnum.GPC_BASIC,
-              };
-              const first = await createInventory(mockRequest(basicBody), {
-                params: Promise.resolve({ city: city.cityId }),
-              });
-              await expectStatusCode(first, 200);
-
-              const plusBody = {
-                ...basicBody,
-                inventoryName: "REUSE_YEAR_BASIC_PLUS",
-                inventoryType: InventoryTypeEnum.GPC_BASIC_PLUS,
-              };
-              const second = await createInventory(mockRequest(plusBody), {
-                params: Promise.resolve({ city: city.cityId }),
-              });
-              await expectStatusCode(second, 200);
-              const { data } = await second.json();
-              expect(data.inventoryType).toEqual(
-                InventoryTypeEnum.GPC_BASIC_PLUS,
-              );
-              expect(data.inventoryName).toEqual("REUSE_YEAR_BASIC_PLUS");
-
-              await db.models.Inventory.destroy({
-                where: { cityId: city.cityId, year },
-              });
-            },
-          "should not create an inventory with invalid data": async () => {
-            const req = mockRequest(invalidInventory);
-            const res = await createInventory(req, {
-              params: Promise.resolve({ city: locode }),
-            });
-            await expectStatusCode(res, 400);
-            const {
-              error: { issues },
-            } = await res.json();
-            expect(issues.length).toEqual(5);
-          },
-        },
-        { reset: recreateInventory },
-      ),
+    "should find an inventory as org admin",
+    () => expectInventoryFound(orgAdminSession),
     120_000,
   );
 
   it(
-    "should find an existing inventory for org admins and collaborators",
-    () =>
-      cases(
-        {
-          "should find an inventory as org admin": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(orgAdminSession),
-            );
-
-            const req = mockRequest();
-            const res = await findInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 200);
-            const { data } = await res.json();
-            expect(data.inventoryName).toEqual(inventory.inventoryName);
-            expect(data.year).toEqual(inventory.year);
-            const totalSumOfActivityValues = 79735;
-            expectToBeLooselyEqual(
-              data.totalEmissions,
-              totalSumOfActivityValues,
-            );
-          },
-          "should find an inventory as collaborator": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(collaboratorSession),
-            );
-
-            const req = mockRequest();
-            const res = await findInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 200);
-            const { data } = await res.json();
-            expect(data.inventoryName).toEqual(inventory.inventoryName);
-            expect(data.year).toEqual(inventory.year);
-            const totalSumOfActivityValues = 79735;
-            expectToBeLooselyEqual(
-              data.totalEmissions,
-              totalSumOfActivityValues,
-            );
-          },
-          "should not find non-existing inventories as org admin": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(orgAdminSession),
-            );
-
-            const req = mockRequest(invalidInventory);
-            const res = await findInventory(req, {
-              params: Promise.resolve({ inventory: randomUUID() }),
-            });
-            await expectStatusCode(res, 404);
-          },
-          "should return 404 for non-existing inventories as collaborator":
-            async () => {
-              Auth.getServerSession = jest.fn(() =>
-                Promise.resolve(collaboratorSession),
-              );
-
-              const req = mockRequest(invalidInventory);
-              const res = await findInventory(req, {
-                params: Promise.resolve({ inventory: randomUUID() }),
-              });
-              await expectStatusCode(res, 404);
-            },
-        },
-        { reset: recreateInventory },
-      ),
+    "should find an inventory as collaborator",
+    () => expectInventoryFound(collaboratorSession),
     120_000,
   );
 
   it(
-    "should update an inventory only with valid data",
-    () =>
-      cases(
-        {
-          "should update an inventory": async () => {
-            const req = mockRequest(inventoryData2);
-            const res = await updateInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 200);
-            const { data } = await res.json();
-            expect(data.inventoryName).toEqual(inventoryData2.inventoryName);
-            expect(data.year).toEqual(inventoryData2.year);
-            expect(data.totalEmissions).toEqual(inventoryData2.totalEmissions);
-          },
-          "should not update an inventory with invalid data": async () => {
-            const req = mockRequest(invalidInventory);
-            const res = await updateInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 400);
-            const {
-              error: { issues },
-            } = await res.json();
-            expect(issues.length).toEqual(1);
-          },
-        },
-        { reset: recreateInventory },
-      ),
-    60_000,
+    "should not find non-existing inventories as org admin",
+    () => expectMissingInventory(orgAdminSession),
+    120_000,
   );
 
   it(
-    "should delete an existing inventory only for org admins",
-    () =>
-      cases(
-        {
-          "should delete an inventory as org admin": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(orgAdminSession),
-            );
-
-            const req = mockRequest();
-            const res = await deleteInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 200);
-            const { data, deleted } = await res.json();
-            expect(deleted).toEqual(true);
-            expect(data.inventoryName).toEqual(inventory.inventoryName);
-            expect(data.year).toEqual(inventory.year);
-          },
-          "should reject inventory deletion as collaborator": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(collaboratorSession),
-            );
-
-            const req = mockRequest();
-            const res = await deleteInventory(req, {
-              params: Promise.resolve({ inventory: inventory.inventoryId }),
-            });
-            await expectStatusCode(res, 403);
-            const { error } = await res.json();
-            expect(error.message).toEqual(
-              "You do not have permission to delete this inventory",
-            );
-          },
-          "should not delete a non-existing inventory as org admin":
-            async () => {
-              Auth.getServerSession = jest.fn(() =>
-                Promise.resolve(orgAdminSession),
-              );
-
-              const req = mockRequest();
-              const res = await deleteInventory(req, {
-                params: Promise.resolve({ inventory: randomUUID() }),
-              });
-              await expectStatusCode(res, 404);
-            },
-        },
-        { reset: recreateInventory },
-      ),
-    90_000,
+    "should return 404 for non-existing inventories as collaborator",
+    () => expectMissingInventory(collaboratorSession),
+    120_000,
   );
+
+  it("should update an inventory", async () => {
+    const req = mockRequest(inventoryData2);
+    const res = await updateInventory(req, {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    const { data } = await res.json();
+    expect(data.inventoryName).toEqual(inventoryData2.inventoryName);
+    expect(data.year).toEqual(inventoryData2.year);
+    expect(data.totalEmissions).toEqual(inventoryData2.totalEmissions);
+  }, 60_000);
+
+  it("should not update an inventory with invalid data", async () => {
+    const req = mockRequest(invalidInventory);
+    const res = await updateInventory(req, {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 400);
+    const {
+      error: { issues },
+    } = await res.json();
+    expect(issues.length).toEqual(1);
+  }, 60_000);
+
+  it("should delete an inventory as org admin", async () => {
+    setSession(orgAdminSession);
+
+    const req = mockRequest();
+    const res = await deleteInventory(req, {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    const { data, deleted } = await res.json();
+    expect(deleted).toEqual(true);
+    expect(data.inventoryName).toEqual(inventory.inventoryName);
+    expect(data.year).toEqual(inventory.year);
+  }, 90_000);
+
+  it("should reject inventory deletion as collaborator", async () => {
+    setSession(collaboratorSession);
+
+    const req = mockRequest();
+    const res = await deleteInventory(req, {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 403);
+    const { error } = await res.json();
+    expect(error.message).toEqual(
+      "You do not have permission to delete this inventory",
+    );
+  }, 90_000);
+
+  it("should not delete a non-existing inventory as org admin", async () => {
+    setSession(orgAdminSession);
+
+    const req = mockRequest();
+    const res = await deleteInventory(req, {
+      params: Promise.resolve({ inventory: randomUUID() }),
+    });
+    await expectStatusCode(res, 404);
+  }, 90_000);
 
   it("should submit an inventory to the CDP API (mocked)", async () => {
     // Avoid live CDP calls — CI/local often lack a valid CDP_API_KEY.
@@ -596,36 +529,23 @@ describe("Inventory API", () => {
   // TODO: set up a default inventory for the test user, then check that
   // GET with inventory "default" returns 200
 
-  it(
-    "should reject inventory IDs that are malformed or unknown",
-    () =>
-      cases(
-        {
-          "should return 400 for a non-UUID string in inventory ID":
-            async () => {
-              const req = mockRequest();
-              const res = await findInventory(req, {
-                params: Promise.resolve({ inventory: "not-an-inventory-id" }),
-              });
-              await expectStatusCode(res, 400);
-            },
-          "should return 404 for a uuid string in that doesn't exist as org admin":
-            async () => {
-              Auth.getServerSession = jest.fn(() =>
-                Promise.resolve(orgAdminSession),
-              );
+  it("should return 400 for a non-UUID string in inventory ID", async () => {
+    const req = mockRequest();
+    const res = await findInventory(req, {
+      params: Promise.resolve({ inventory: "not-an-inventory-id" }),
+    });
+    await expectStatusCode(res, 400);
+  }, 60_000);
 
-              const req = mockRequest();
-              const res = await findInventory(req, {
-                params: Promise.resolve({
-                  inventory: "D8802AA9-F9DA-460F-86FE-F45F7D8D23F9",
-                }),
-              });
-              await expectStatusCode(res, 404);
-            },
-        },
-        { reset: recreateInventory },
-      ),
-    60_000,
-  );
+  it("should return 404 for a uuid string in that doesn't exist as org admin", async () => {
+    setSession(orgAdminSession);
+
+    const req = mockRequest();
+    const res = await findInventory(req, {
+      params: Promise.resolve({
+        inventory: "D8802AA9-F9DA-460F-86FE-F45F7D8D23F9",
+      }),
+    });
+    await expectStatusCode(res, 404);
+  }, 60_000);
 });

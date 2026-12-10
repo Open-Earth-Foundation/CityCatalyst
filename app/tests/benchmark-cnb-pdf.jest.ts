@@ -6,7 +6,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -25,7 +24,7 @@ describe("pinned PDF benchmark converter", () => {
     "https://storage.example/source.pdf?signature=private-value";
   const previousEnv = { ...process.env };
 
-  async function setUp() {
+  beforeEach(async () => {
     directory = await mkdtemp(path.join(os.tmpdir(), "cnb-pdf-benchmark-"));
     await writeFile(path.join(directory, "input.pdf"), pdf);
     process.env.MISTRAL_API_KEY = "private-provider-key";
@@ -54,9 +53,9 @@ describe("pinned PDF benchmark converter", () => {
         { status: 200 },
       ),
     );
-  }
+  });
 
-  async function tearDown() {
+  afterEach(async () => {
     jest.restoreAllMocks();
     for (const key of [
       "MISTRAL_API_KEY",
@@ -68,17 +67,7 @@ describe("pinned PDF benchmark converter", () => {
       else process.env[key] = previousEnv[key];
     }
     await rm(directory, { recursive: true, force: true });
-  }
-
-  /** Gives each case of a merged test the state a separate test starts from. */
-  async function resetState() {
-    await tearDown();
-    await setUp();
-  }
-
-  beforeEach(setUp);
-
-  afterEach(tearDown);
+  });
 
   const options = () => ({
     pdf: path.join(directory, "input.pdf"),
@@ -87,203 +76,148 @@ describe("pinned PDF benchmark converter", () => {
     timeoutMs: 1234,
   });
 
-  it(
-    "converts the pinned PDF and reports sanitized provenance",
-    () =>
-      cases(
-        [
-          [
-            "uses production visual-context settings, pins bytes and removes its temporary object",
-            async () => {
-              const report = await runPdfConversion(options());
-              expect(report.status).toBe("completed");
-              expect(report.requested_model).toBe("requested-ocr");
-              expect(report.returned_model).toBe("returned-ocr");
-              expect(report.cleanup).toBe("completed");
-              expect(report.cost).toEqual({ status: "unavailable", usd: null });
-              const request = JSON.parse(
-                jest.mocked(global.fetch).mock.calls[0][1]!.body as string,
-              );
-              expect(request).toEqual(
-                buildMistralOcrRequest(
-                  signedUrl,
-                  "requested-ocr",
-                  "visual_context",
-                ),
-              );
-              const settings = { ...request };
-              delete settings.document;
-              expect(report.request_settings).toEqual(settings);
-              const [key, uploadedBytes, contentType, signal] = jest.mocked(
-                InventoryFileStorageService.putFile,
-              ).mock.calls[0];
-              expect(key).toMatch(
-                /^benchmark\/cnb\/temporary\/[0-9a-f-]+\/source\.pdf$/,
-              );
-              expect(uploadedBytes).toEqual(pdf);
-              expect(contentType).toBe("application/pdf");
-              expect(signal).toBeInstanceOf(AbortSignal);
-              expect(
-                InventoryFileStorageService.deleteFile,
-              ).toHaveBeenCalledWith(key, expect.any(AbortSignal));
-              for (const filename of [
-                "conversion.json",
-                "structured.json",
-                "source.md",
-              ]) {
-                const content = await readFile(
-                  path.join(options().outputDir, filename),
-                  "utf8",
-                );
-                expect(content).not.toContain("private-value");
-                expect(content).not.toContain("private-provider-key");
-              }
-            },
-          ],
-          [
-            "records missing returned model as unknown instead of the requested alias",
-            async () => {
-              jest.mocked(global.fetch).mockResolvedValue(
-                new Response(
-                  JSON.stringify({
-                    pages: [
-                      {
-                        index: 0,
-                        markdown: "Source",
-                        dimensions: { width: 100, height: 100 },
-                        blocks: [],
-                      },
-                    ],
-                  }),
-                ),
-              );
-              expect(
-                (await runPdfConversion(options())).returned_model,
-              ).toBeNull();
-            },
-          ],
-          [
-            "redacts sensitive echoes from returned model provenance too",
-            async () => {
-              jest.mocked(global.fetch).mockResolvedValue(
-                new Response(
-                  JSON.stringify({
-                    model: `${signedUrl} private-provider-key`,
-                    pages: [
-                      {
-                        index: 0,
-                        markdown: "Source",
-                        dimensions: { width: 100, height: 100 },
-                        blocks: [],
-                      },
-                    ],
-                  }),
-                ),
-              );
-              const report = await runPdfConversion(options());
-              expect(report.status).toBe("completed");
-              expect(report.returned_model).toBe("[redacted] [redacted]");
-              expect(JSON.stringify(report)).not.toMatch(
-                /private-value|private-provider-key/,
-              );
-            },
-          ],
+  const ocrResponse = (extra: Record<string, unknown> = {}) =>
+    new Response(
+      JSON.stringify({
+        ...extra,
+        pages: [
+          {
+            index: 0,
+            markdown: "Source",
+            dimensions: { width: 100, height: 100 },
+            blocks: [],
+          },
         ],
-        { reset: resetState },
-      ),
-    60000,
-  );
+      }),
+    );
 
-  it(
-    "fails safely on changed bytes, stage failures, failed cleanup and an existing conversion",
-    () =>
-      cases(
-        [
-          [
-            "rejects changed pinned bytes before uploading or calling OCR",
-            async () => {
-              const report = await runPdfConversion({
-                ...options(),
-                expectedSha256: "0".repeat(64),
-              });
-              expect(report.error?.code).toBe("pdf_digest_mismatch");
-              expect(report.cleanup).toBe("not_needed");
-              expect(
-                InventoryFileStorageService.putFile,
-              ).not.toHaveBeenCalled();
-              expect(global.fetch).not.toHaveBeenCalled();
-            },
-          ],
-          ...["provider", "upload", "signing"].map(
-            (stage) =>
-              [
-                `cleans up after ${stage} failure without retaining raw errors`,
-                async () => {
-                  const error = new Error(
-                    `failure ${signedUrl} private-provider-key`,
-                  );
-                  if (stage === "provider")
-                    jest.mocked(global.fetch).mockRejectedValue(error);
-                  if (stage === "upload")
-                    jest
-                      .mocked(InventoryFileStorageService.putFile)
-                      .mockRejectedValue(error);
-                  if (stage === "signing")
-                    jest
-                      .mocked(
-                        InventoryFileStorageService.createSignedDownloadUrl,
-                      )
-                      .mockRejectedValue(error);
-                  const report = await runPdfConversion(options());
-                  expect(report.status).toBe("failed");
-                  expect(report.cleanup).toBe("completed");
-                  expect(
-                    InventoryFileStorageService.deleteFile,
-                  ).toHaveBeenCalledTimes(1);
-                  expect(JSON.stringify(report)).not.toMatch(
-                    /private-value|private-provider-key/,
-                  );
-                  expect(
-                    JSON.parse(
-                      await readFile(
-                        path.join(options().outputDir, "conversion.json"),
-                        "utf8",
-                      ),
-                    ),
-                  ).toEqual(report);
-                },
-              ] as const,
-          ),
-          [
-            "surfaces failed cleanup and preserves the provider failure",
-            async () => {
-              jest
-                .mocked(global.fetch)
-                .mockRejectedValue(new Error("provider unavailable"));
-              jest
-                .mocked(InventoryFileStorageService.deleteFile)
-                .mockRejectedValue(new Error("cleanup unavailable"));
-              const report = await runPdfConversion(options());
-              expect(report).toMatchObject({
-                status: "failed",
-                cleanup: "failed",
-                error: { code: "mistral_network_error" },
-              });
-            },
-          ],
-          [
-            "refuses to overwrite a completed conversion",
-            async () => {
-              await runPdfConversion(options());
-              await expect(runPdfConversion(options())).rejects.toThrow();
-              expect(InventoryFileStorageService.putFile).toHaveBeenCalledTimes(
-                1,
-              );
-            },
-          ],
-        ],
-        { reset: resetState },
-      ),
-    90000,
-  );
+  it("uses production visual-context settings, pins bytes and removes its temporary object", async () => {
+    const report = await runPdfConversion(options());
+    expect(report.status).toBe("completed");
+    expect(report.requested_model).toBe("requested-ocr");
+    expect(report.returned_model).toBe("returned-ocr");
+    expect(report.cleanup).toBe("completed");
+    expect(report.cost).toEqual({ status: "unavailable", usd: null });
+    const request = JSON.parse(
+      jest.mocked(global.fetch).mock.calls[0][1]!.body as string,
+    );
+    expect(request).toEqual(
+      buildMistralOcrRequest(signedUrl, "requested-ocr", "visual_context"),
+    );
+    const settings = { ...request };
+    delete settings.document;
+    expect(report.request_settings).toEqual(settings);
+    const [key, uploadedBytes, contentType, signal] = jest.mocked(
+      InventoryFileStorageService.putFile,
+    ).mock.calls[0];
+    expect(key).toMatch(/^benchmark\/cnb\/temporary\/[0-9a-f-]+\/source\.pdf$/);
+    expect(uploadedBytes).toEqual(pdf);
+    expect(contentType).toBe("application/pdf");
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(InventoryFileStorageService.deleteFile).toHaveBeenCalledWith(
+      key,
+      expect.any(AbortSignal),
+    );
+    for (const filename of [
+      "conversion.json",
+      "structured.json",
+      "source.md",
+    ]) {
+      const content = await readFile(
+        path.join(options().outputDir, filename),
+        "utf8",
+      );
+      expect(content).not.toContain("private-value");
+      expect(content).not.toContain("private-provider-key");
+    }
+  }, 60000);
+
+  it("records missing returned model as unknown instead of the requested alias", async () => {
+    jest.mocked(global.fetch).mockResolvedValue(ocrResponse());
+    expect((await runPdfConversion(options())).returned_model).toBeNull();
+  }, 60000);
+
+  it("redacts sensitive echoes from returned model provenance too", async () => {
+    jest
+      .mocked(global.fetch)
+      .mockResolvedValue(
+        ocrResponse({ model: `${signedUrl} private-provider-key` }),
+      );
+    const report = await runPdfConversion(options());
+    expect(report.status).toBe("completed");
+    expect(report.returned_model).toBe("[redacted] [redacted]");
+    expect(JSON.stringify(report)).not.toMatch(
+      /private-value|private-provider-key/,
+    );
+  }, 60000);
+
+  it("rejects changed pinned bytes before uploading or calling OCR", async () => {
+    const report = await runPdfConversion({
+      ...options(),
+      expectedSha256: "0".repeat(64),
+    });
+    expect(report.error?.code).toBe("pdf_digest_mismatch");
+    expect(report.cleanup).toBe("not_needed");
+    expect(InventoryFileStorageService.putFile).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  }, 90000);
+
+  for (const [label, caseBody] of ["provider", "upload", "signing"].map(
+    (stage) =>
+      [
+        `cleans up after ${stage} failure without retaining raw errors`,
+        async () => {
+          const error = new Error(`failure ${signedUrl} private-provider-key`);
+          if (stage === "provider")
+            jest.mocked(global.fetch).mockRejectedValue(error);
+          if (stage === "upload")
+            jest
+              .mocked(InventoryFileStorageService.putFile)
+              .mockRejectedValue(error);
+          if (stage === "signing")
+            jest
+              .mocked(InventoryFileStorageService.createSignedDownloadUrl)
+              .mockRejectedValue(error);
+          const report = await runPdfConversion(options());
+          expect(report.status).toBe("failed");
+          expect(report.cleanup).toBe("completed");
+          expect(InventoryFileStorageService.deleteFile).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(JSON.stringify(report)).not.toMatch(
+            /private-value|private-provider-key/,
+          );
+          expect(
+            JSON.parse(
+              await readFile(
+                path.join(options().outputDir, "conversion.json"),
+                "utf8",
+              ),
+            ),
+          ).toEqual(report);
+        },
+      ] as const,
+  ))
+    it(label, caseBody, 90000);
+
+  it("surfaces failed cleanup and preserves the provider failure", async () => {
+    jest
+      .mocked(global.fetch)
+      .mockRejectedValue(new Error("provider unavailable"));
+    jest
+      .mocked(InventoryFileStorageService.deleteFile)
+      .mockRejectedValue(new Error("cleanup unavailable"));
+    const report = await runPdfConversion(options());
+    expect(report).toMatchObject({
+      status: "failed",
+      cleanup: "failed",
+      error: { code: "mistral_network_error" },
+    });
+  }, 90000);
+
+  it("refuses to overwrite a completed conversion", async () => {
+    await runPdfConversion(options());
+    await expect(runPdfConversion(options())).rejects.toThrow();
+    expect(InventoryFileStorageService.putFile).toHaveBeenCalledTimes(1);
+  }, 90000);
 });

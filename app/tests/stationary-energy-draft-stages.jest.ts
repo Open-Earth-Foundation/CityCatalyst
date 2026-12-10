@@ -8,7 +8,10 @@ import {
   deriveDraftStage,
   pendingDecisionReviewProposals,
 } from "@/components/StationaryEnergyDraft/flow";
-import { draftFixture } from "./fixtures/stationary-energy-draft";
+import {
+  draftFixture,
+  leaveDraftDecision,
+} from "./fixtures/stationary-energy-draft";
 
 describe("stationary energy draft stages", () => {
   it("derives stages from draft and explicit review progress", () => {
@@ -105,20 +108,8 @@ describe("stationary energy draft stages", () => {
   it("hides save when nothing committable remains after review", () => {
     const draft = draftFixture();
     const decisionState = buildInitialDecisionState(draft);
-    decisionState["proposal-ready"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
-    decisionState["proposal-conflict"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
+    decisionState["proposal-ready"] = leaveDraftDecision();
+    decisionState["proposal-conflict"] = leaveDraftDecision();
 
     expect(
       canSaveDraft({

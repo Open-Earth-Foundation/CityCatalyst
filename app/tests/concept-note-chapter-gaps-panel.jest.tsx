@@ -45,31 +45,28 @@ const chapter: ConceptNoteDraftChapter = {
   confirmed_revision_number: null,
 };
 
-it("builds the chapter's open gap rows", () =>
-  cases({
-    "lists only open gaps and falls back to marker messages": () => {
-      expect(chapterGapRows(chapter).map((row) => row.id)).toEqual(["a", "b"]);
-      const fallback = chapterGapRows({
-        ...chapter,
-        gaps: [],
-        body_markdown: "[Information needed: Provide the opening date.]",
-      });
-      expect(fallback).toHaveLength(1);
-      expect(fallback[0]?.question).toBe("Provide the opening date.");
-      expect(fallback[0]?.severity).toBe("critical");
-    },
-    "matches source passages, keeps unanchored gaps, and does not resurrect resolved ones":
-      () => {
-        const markdown =
-          "### Costs\n\nCosts pending.\n\n[Information needed: Question b?]\n\n[Information needed: Question c?]\n\n### Timing\n\n[Information needed: New question?]";
-        const rows = chapterGapRows({ ...chapter, body_markdown: markdown });
-        expect(rows.map((row) => row.id)).toEqual(["b", "marker-2", "a"]);
-        expect(rows[0]?.title).toBe("Costs");
-        expect(rows[1]?.title).toBe("Timing");
-        expect(rows.some((row) => row.id === "c")).toBe(false);
-        expect(rows[0]?.severity).toBe("noncritical");
-      },
-  }));
+it("lists only open gaps and falls back to marker messages", () => {
+  expect(chapterGapRows(chapter).map((row) => row.id)).toEqual(["a", "b"]);
+  const fallback = chapterGapRows({
+    ...chapter,
+    gaps: [],
+    body_markdown: "[Information needed: Provide the opening date.]",
+  });
+  expect(fallback).toHaveLength(1);
+  expect(fallback[0]?.question).toBe("Provide the opening date.");
+  expect(fallback[0]?.severity).toBe("critical");
+});
+
+it("matches source passages, keeps unanchored gaps, and does not resurrect resolved ones", () => {
+  const markdown =
+    "### Costs\n\nCosts pending.\n\n[Information needed: Question b?]\n\n[Information needed: Question c?]\n\n### Timing\n\n[Information needed: New question?]";
+  const rows = chapterGapRows({ ...chapter, body_markdown: markdown });
+  expect(rows.map((row) => row.id)).toEqual(["b", "marker-2", "a"]);
+  expect(rows[0]?.title).toBe("Costs");
+  expect(rows[1]?.title).toBe("Timing");
+  expect(rows.some((row) => row.id === "c")).toBe(false);
+  expect(rows[0]?.severity).toBe("noncritical");
+});
 
 it("attaches a standalone marker to its actual passage without changing the text", async () => {
   await act(async () =>

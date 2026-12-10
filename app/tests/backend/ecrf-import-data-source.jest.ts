@@ -11,11 +11,11 @@ import { db } from "@/models";
 import { City } from "@/models/City";
 import { Inventory } from "@/models/Inventory";
 import { FILE_IMPORT_SOURCE_TYPE } from "@/util/constants";
-import {
-  GlobalWarmingPotentialTypeEnum,
-  InventoryTypeEnum,
-} from "@/util/enums";
 import type { ECRFImportResult } from "@/backend/ECRFImportService";
+import {
+  clearInventoryValues as clearInventory,
+  createImportInventory,
+} from "../helpers/testDataCreationHelper";
 
 const PREFIX = "XX_CC1136_";
 const SOURCE_NAME = `${PREFIX}MEED-CL-2022-${randomUUID().slice(0, 8)}`;
@@ -46,22 +46,6 @@ function importResult(totalCO2e: number): ECRFImportResult {
     validRowCount: 1,
     rowsSkippedEmptyEmissions: 0,
   };
-}
-
-async function clearInventory(inventoryId: string): Promise<void> {
-  const values = await db.models.InventoryValue.findAll({
-    where: { inventoryId },
-  });
-  const valueIds = values.map((value) => value.id);
-  if (valueIds.length > 0) {
-    await db.models.GasValue.destroy({
-      where: { inventoryValueId: valueIds },
-    });
-    await db.models.ActivityValue.destroy({
-      where: { inventoryValueId: valueIds },
-    });
-  }
-  await db.models.InventoryValue.destroy({ where: { inventoryId } });
 }
 
 describe("InventoryImportService data source column", () => {
@@ -96,15 +80,7 @@ describe("InventoryImportService data source column", () => {
     });
     for (const year of [2022, 2023]) {
       inventories.push(
-        await db.models.Inventory.create({
-          inventoryId: randomUUID(),
-          cityId: city.cityId,
-          inventoryName: `${PREFIX}${year}`,
-          year,
-          totalEmissions: 0,
-          inventoryType: InventoryTypeEnum.GPC_BASIC,
-          globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-        }),
+        await createImportInventory(city.cityId, `${PREFIX}${year}`, year),
       );
     }
   });
@@ -134,7 +110,10 @@ describe("InventoryImportService data source column", () => {
     expect(summary.importedRows).toBe(1);
 
     const inventoryValue = await db.models.InventoryValue.findOne({
-      where: { inventoryId: inventory.inventoryId, gpcReferenceNumber: "I.1.1" },
+      where: {
+        inventoryId: inventory.inventoryId,
+        gpcReferenceNumber: "I.1.1",
+      },
     });
     // Linking the InventoryValue would turn it into read-only third-party data
     expect(inventoryValue?.datasourceId ?? null).toBeNull();

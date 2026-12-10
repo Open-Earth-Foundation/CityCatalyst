@@ -62,6 +62,7 @@ import {
 } from "../helpers";
 import {
   cleanupTestData,
+  createImportInventory,
   createTestData,
   type TestData,
 } from "../helpers/testDataCreationHelper";
@@ -83,6 +84,19 @@ const WASTE_SUBSECTORS: Record<string, string> = {
   "III.3": "Incineration and Open Burning",
   "III.4": "Wastewater Treatment and Discharge",
 };
+
+const legacyRows = () => [
+  {
+    year: 2022,
+    sector: "Stationary Energy",
+    subsector: "Residential buildings",
+    category: null,
+    gpcRefNo: "I.1.1",
+    scope: "1",
+    refSource: "document",
+    totalCO2e: 6300,
+  },
+];
 
 function extractedRow(ref: string) {
   const isOther = ref === "VI.1";
@@ -119,15 +133,12 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
   async function newInventory(
     inventoryType = InventoryTypeEnum.GPC_BASIC,
   ): Promise<Inventory> {
-    const inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2022,
-      totalEmissions: 0,
+    const inventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}inventory`,
+      2022,
       inventoryType,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    );
     inventoryIds.push(inventory.inventoryId);
     return inventory;
   }
@@ -882,20 +893,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       ({
         id: "legacy-final-pair",
         fileType: "pdf",
-        mappingConfiguration: {
-          rows: [
-            {
-              year: 2022,
-              sector: "Stationary Energy",
-              subsector: "Residential buildings",
-              category: null,
-              gpcRefNo: "I.1.1",
-              scope: "1",
-              refSource: "document",
-              totalCO2e: 6300,
-            },
-          ],
-        },
+        mappingConfiguration: { rows: legacyRows() },
         validationResults: {},
       }) as unknown as Parameters<typeof buildImportResult>[0];
 
@@ -1413,10 +1411,14 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       let inventoryId: string;
       const params = () =>
         Promise.resolve({ city: testData.cityId, inventory: inventoryId });
-      const approve = (mappingOverrides?: Record<string, unknown>) =>
-        approveImport(mockRequest({ importedFileId, mappingOverrides }), {
-          params: params(),
-        });
+      const approve = (
+        mappingOverrides?: Record<string, unknown>,
+        fileId = importedFileId,
+      ) =>
+        approveImport(
+          mockRequest({ importedFileId: fileId, mappingOverrides }),
+          { params: params() },
+        );
       const tokenFor = async (id: string) => {
         const file = await db.models.ImportedInventoryFile.findByPk(id);
         return (await buildImportResult(file!)).importResult.rows[0].review
@@ -1434,6 +1436,34 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           "background inventory catalog synchronization did not finish",
         );
       };
+      const waitForStatus = async (id: string) => {
+        for (let i = 0; i < 100; i++) {
+          const file = await db.models.ImportedInventoryFile.findByPk(id);
+          if (
+            file?.importStatus === ImportStatusEnum.COMPLETED ||
+            file?.importStatus === ImportStatusEnum.FAILED
+          )
+            return file;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw new Error("import worker did not finish");
+      };
+      const createCsvImport = (id: string, fileName: string, csv: string) =>
+        db.models.ImportedInventoryFile.create({
+          id,
+          userId: testUserID,
+          cityId: testData.cityId,
+          inventoryId,
+          fileName,
+          originalFileName: fileName,
+          fileType: "csv",
+          fileSize: Buffer.byteLength(csv),
+          data: Buffer.from(csv),
+          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
+          validationResults: {
+            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+          },
+        });
 
       beforeAll(async () => {
         setupTests();
@@ -1524,32 +1554,14 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     fileSize: 1,
                     data: Buffer.from("x"),
                     importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    mappingConfiguration: {
-                      rows: [
-                        {
-                          year: 2022,
-                          sector: "Stationary Energy",
-                          subsector: "Residential buildings",
-                          category: null,
-                          gpcRefNo: "I.1.1",
-                          scope: "1",
-                          refSource: "document",
-                          totalCO2e: 6300,
-                        },
-                      ],
-                    },
+                    mappingConfiguration: { rows: legacyRows() },
                     rowCount: 1,
                     validationResults: { errors: [], warnings: [] },
                   });
                   try {
-                    const response = await approveImport(
-                      mockRequest({
-                        importedFileId: legacyId,
-                        mappingOverrides: {
-                          "0": { gpcRefNo: "I.4.3", scope: "1" },
-                        },
-                      }),
-                      { params: params() },
+                    const response = await approve(
+                      { "0": { gpcRefNo: "I.4.3", scope: "1" } },
+                      legacyId,
                     );
                     await expectStatusCode(response, 409);
                     const file =
@@ -1578,26 +1590,9 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                 const csvId = randomUUID();
                 const csv =
                   "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
-                await db.models.ImportedInventoryFile.create({
-                  id: csvId,
-                  userId: testUserID,
-                  cityId: testData.cityId,
-                  inventoryId,
-                  fileName: "review.csv",
-                  originalFileName: "review.csv",
-                  fileType: "csv",
-                  fileSize: Buffer.byteLength(csv),
-                  data: Buffer.from(csv),
-                  importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                  validationResults: {
-                    detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                  },
-                });
+                await createCsvImport(csvId, "review.csv", csv);
                 try {
-                  const response = await approveImport(
-                    mockRequest({ importedFileId: csvId }),
-                    { params: params() },
-                  );
+                  const response = await approve(undefined, csvId);
                   await expectStatusCode(response, 409);
                 } finally {
                   await db.models.ImportedInventoryFile.destroy({
@@ -1619,28 +1614,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
               "starts only one import for simultaneous approvals": async () => {
                 const csvId = randomUUID();
                 const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-                await db.models.ImportedInventoryFile.create({
-                  id: csvId,
-                  userId: testUserID,
-                  cityId: testData.cityId,
-                  inventoryId,
-                  fileName: "concurrent.csv",
-                  originalFileName: "concurrent.csv",
-                  fileType: "csv",
-                  fileSize: Buffer.byteLength(csv),
-                  data: Buffer.from(csv),
-                  importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                  validationResults: {
-                    detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                  },
-                });
+                await createCsvImport(csvId, "concurrent.csv", csv);
                 try {
                   const responses = await Promise.all(
-                    [1, 2].map(() =>
-                      approveImport(mockRequest({ importedFileId: csvId }), {
-                        params: params(),
-                      }),
-                    ),
+                    [1, 2].map(() => approve(undefined, csvId)),
                   );
                   expect(
                     responses.filter((response) => response.status === 202),
@@ -1648,26 +1625,13 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                   expect(
                     responses.filter((response) => response.status !== 202),
                   ).toHaveLength(1);
-                  let status: ImportStatusEnum | undefined;
-                  for (let i = 0; i < 100; i++) {
-                    status = (
-                      await db.models.ImportedInventoryFile.findByPk(csvId)
-                    )?.importStatus;
-                    if (
-                      status === ImportStatusEnum.COMPLETED ||
-                      status === ImportStatusEnum.FAILED
-                    )
-                      break;
-                    await new Promise((resolve) => setTimeout(resolve, 100));
-                  }
-                  expect(status).toBe(ImportStatusEnum.COMPLETED);
+                  expect((await waitForStatus(csvId)).importStatus).toBe(
+                    ImportStatusEnum.COMPLETED,
+                  );
                   await waitForCatalog(csvId);
                 } finally {
                   await db.models.ImportedInventoryFile.destroy({
                     where: { id: csvId },
-                  });
-                  await db.models.InventoryValue.destroy({
-                    where: { inventoryId },
                   });
                 }
               },
@@ -1676,32 +1640,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                   const ids = [randomUUID(), randomUUID()];
                   const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
                   for (const id of ids)
-                    await db.models.ImportedInventoryFile.create({
-                      id,
-                      userId: testUserID,
-                      cityId: testData.cityId,
-                      inventoryId,
-                      fileName: "concurrent.csv",
-                      originalFileName: "concurrent.csv",
-                      fileType: "csv",
-                      fileSize: Buffer.byteLength(csv),
-                      data: Buffer.from(csv),
-                      importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                      validationResults: {
-                        detectedColumns: {
-                          gpcRefNo: 0,
-                          scope: 1,
-                          totalCO2e: 2,
-                        },
-                      },
-                    });
+                    await createCsvImport(id, "concurrent.csv", csv);
                   try {
                     const responses = await Promise.all(
-                      ids.map((id) =>
-                        approveImport(mockRequest({ importedFileId: id }), {
-                          params: params(),
-                        }),
-                      ),
+                      ids.map((id) => approve(undefined, id)),
                     );
                     const accepted = responses
                       .map((r, i) => (r.status === 202 ? ids[i] : null))
@@ -1711,9 +1653,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                   } finally {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id: ids },
-                    });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
                     });
                   }
                 },
@@ -1753,9 +1692,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                           "bulk-concurrency-test.csv",
                         ],
                       },
-                    });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
                     });
                   }
                 },
@@ -1811,9 +1747,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                         originalFileName: "bulk-failure-test.csv",
                       },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
               "rolls back a failed import and requires review after a new upload":
@@ -1837,48 +1770,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     },
                   });
                   const createFile = (id: string) =>
-                    db.models.ImportedInventoryFile.create({
-                      id,
-                      userId: testUserID,
-                      cityId: testData.cityId,
-                      inventoryId,
-                      fileName: "retry.csv",
-                      originalFileName: "retry.csv",
-                      fileType: "csv",
-                      fileSize: Buffer.byteLength(csv),
-                      data: Buffer.from(csv),
-                      importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                      validationResults: {
-                        detectedColumns: {
-                          gpcRefNo: 0,
-                          scope: 1,
-                          totalCO2e: 2,
-                        },
-                      },
-                    });
-                  const submit = (
-                    id: string,
-                    mappingOverrides?: Record<string, unknown>,
-                  ) =>
-                    approveImport(
-                      mockRequest({ importedFileId: id, mappingOverrides }),
-                      {
-                        params: params(),
-                      },
-                    );
-                  const waitForStatus = async (id: string) => {
-                    for (let i = 0; i < 100; i++) {
-                      const file =
-                        await db.models.ImportedInventoryFile.findByPk(id);
-                      if (
-                        file?.importStatus === ImportStatusEnum.COMPLETED ||
-                        file?.importStatus === ImportStatusEnum.FAILED
-                      )
-                        return file;
-                      await new Promise((resolve) => setTimeout(resolve, 100));
-                    }
-                    throw new Error("import worker did not finish");
-                  };
+                    createCsvImport(id, "retry.csv", csv);
                   await createFile(failedId);
                   await db.sequelize!.query(`
           CREATE FUNCTION cc1201_test_reject_completion() RETURNS trigger AS $$
@@ -1893,7 +1785,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         `);
                   try {
                     await expectStatusCode(
-                      await submit(failedId, await decisionFor(failedId)),
+                      await approve(await decisionFor(failedId), failedId),
                       202,
                     );
                     const failed = await waitForStatus(failedId);
@@ -1905,9 +1797,12 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                       }),
                     ).toBe(0);
                     await createFile(retryId);
-                    await expectStatusCode(await submit(retryId), 409);
                     await expectStatusCode(
-                      await submit(retryId, await decisionFor(retryId)),
+                      await approve(undefined, retryId),
+                      409,
+                    );
+                    await expectStatusCode(
+                      await approve(await decisionFor(retryId), retryId),
                       202,
                     );
                     const completed = await waitForStatus(retryId);
@@ -1923,9 +1818,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id: [failedId, retryId] },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
               "rolls back all rows and history when one valid row fails to save":
@@ -1933,21 +1825,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                   const csvId = randomUUID();
                   const csv =
                     "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\nIII.4.2,3,42\n";
-                  await db.models.ImportedInventoryFile.create({
-                    id: csvId,
-                    userId: testUserID,
-                    cityId: testData.cityId,
-                    inventoryId,
-                    fileName: "row-failure.csv",
-                    originalFileName: "row-failure.csv",
-                    fileType: "csv",
-                    fileSize: Buffer.byteLength(csv),
-                    data: Buffer.from(csv),
-                    importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    validationResults: {
-                      detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                    },
-                  });
+                  await createCsvImport(csvId, "row-failure.csv", csv);
                   await db.sequelize!.query(`
           CREATE FUNCTION cc1201_test_reject_row() RETURNS trigger AS $$
           BEGIN
@@ -1975,27 +1853,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                       },
                     };
                     await expectStatusCode(
-                      await approveImport(
-                        mockRequest({
-                          importedFileId: csvId,
-                          mappingOverrides,
-                        }),
-                        { params: params() },
-                      ),
+                      await approve(mappingOverrides, csvId),
                       202,
                     );
-                    let file =
-                      await db.models.ImportedInventoryFile.findByPk(csvId);
-                    for (
-                      let i = 0;
-                      i < 100 &&
-                      file?.importStatus === ImportStatusEnum.IMPORTING;
-                      i++
-                    ) {
-                      await new Promise((resolve) => setTimeout(resolve, 100));
-                      file =
-                        await db.models.ImportedInventoryFile.findByPk(csvId);
-                    }
+                    const file = await waitForStatus(csvId);
                     expect(file?.importStatus).toBe(ImportStatusEnum.FAILED);
                     expect(file?.reviewHistory).toBeNull();
                     expect(
@@ -2009,9 +1870,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     );
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id: csvId },
-                    });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
                     });
                   }
                 },
@@ -2060,41 +1918,24 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                           built.rows[0].scopeId,
                         );
                         expect(savedScope?.scopeName).toBe("1");
-                        const response = await approveImport(
-                          mockRequest({
-                            importedFileId: id,
-                            mappingOverrides: {
-                              rowDecisions: {
-                                "0": {
-                                  reviewDecision: "keep",
-                                  decisionFileId: id,
-                                  decisionToken:
-                                    built.rows[0].review?.decisionToken,
-                                  decisionRef: "III.4.3",
-                                  decisionScope: sourceScope,
-                                  decisionValue: 6300,
-                                },
+                        const response = await approve(
+                          {
+                            rowDecisions: {
+                              "0": {
+                                reviewDecision: "keep",
+                                decisionFileId: id,
+                                decisionToken:
+                                  built.rows[0].review?.decisionToken,
+                                decisionRef: "III.4.3",
+                                decisionScope: sourceScope,
+                                decisionValue: 6300,
                               },
                             },
-                          }),
-                          { params: params() },
+                          },
+                          id,
                         );
                         await expectStatusCode(response, 202);
-                        let completed =
-                          await db.models.ImportedInventoryFile.findByPk(id);
-                        for (
-                          let i = 0;
-                          i < 100 &&
-                          completed?.importStatus ===
-                            ImportStatusEnum.IMPORTING;
-                          i++
-                        ) {
-                          await new Promise((resolve) =>
-                            setTimeout(resolve, 100),
-                          );
-                          completed =
-                            await db.models.ImportedInventoryFile.findByPk(id);
-                        }
+                        const completed = await waitForStatus(id);
                         expect(completed?.importStatus).toBe(
                           ImportStatusEnum.COMPLETED,
                         );
@@ -2108,12 +1949,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                           completed?.reviewHistory,
                         );
                         await expectStatusCode(
-                          await approveImport(
-                            mockRequest({ importedFileId: id }),
-                            {
-                              params: params(),
-                            },
-                          ),
+                          await approve(undefined, id),
                           400,
                         );
                         expect(
@@ -2135,9 +1971,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                         await db.models.ImportedInventoryFile.destroy({
                           where: { id },
                         });
-                        await db.models.InventoryValue.destroy({
-                          where: { inventoryId },
-                        });
                       }
                     },
                   ] as const,
@@ -2148,55 +1981,27 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                   const csvId = randomUUID();
                   const csv =
                     "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
-                  await db.models.ImportedInventoryFile.create({
-                    id: csvId,
-                    userId: testUserID,
-                    cityId: testData.cityId,
-                    inventoryId,
-                    fileName: "corrected.csv",
-                    originalFileName: "corrected.csv",
-                    fileType: "csv",
-                    fileSize: Buffer.byteLength(csv),
-                    data: Buffer.from(csv),
-                    importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    validationResults: {
-                      detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                    },
-                  });
+                  await createCsvImport(csvId, "corrected.csv", csv);
                   try {
-                    const response = await approveImport(
-                      mockRequest({
-                        importedFileId: csvId,
-                        mappingOverrides: {
-                          columnMappings: {},
-                          rowDecisions: {
-                            "0": {
-                              reviewDecision: "correct-scope",
-                              decisionFileId: csvId,
-                              decisionToken: await tokenFor(csvId),
-                              scope: "1",
-                              decisionRef: "III.4.3",
-                              decisionScope: "Scope 3",
-                              decisionValue: 6300,
-                            },
+                    const response = await approve(
+                      {
+                        columnMappings: {},
+                        rowDecisions: {
+                          "0": {
+                            reviewDecision: "correct-scope",
+                            decisionFileId: csvId,
+                            decisionToken: await tokenFor(csvId),
+                            scope: "1",
+                            decisionRef: "III.4.3",
+                            decisionScope: "Scope 3",
+                            decisionValue: 6300,
                           },
                         },
-                      }),
-                      { params: params() },
+                      },
+                      csvId,
                     );
                     await expectStatusCode(response, 202);
-                    let file =
-                      await db.models.ImportedInventoryFile.findByPk(csvId);
-                    for (
-                      let i = 0;
-                      i < 100 &&
-                      file?.importStatus === ImportStatusEnum.IMPORTING;
-                      i++
-                    ) {
-                      await new Promise((resolve) => setTimeout(resolve, 100));
-                      file =
-                        await db.models.ImportedInventoryFile.findByPk(csvId);
-                    }
+                    const file = await waitForStatus(csvId);
                     expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
                     await waitForCatalog(csvId);
                     expect(file?.reviewHistory?.rows).toEqual(
@@ -2218,9 +2023,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id: csvId },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
               ] as const,
@@ -2239,21 +2041,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                 async () => {
                   const id = randomUUID();
                   const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-                  await db.models.ImportedInventoryFile.create({
-                    id,
-                    userId: testUserID,
-                    cityId: testData.cityId,
-                    inventoryId,
-                    fileName: "snapshot.csv",
-                    originalFileName: "snapshot.csv",
-                    fileType: "csv",
-                    fileSize: csv.length,
-                    data: Buffer.from(csv),
-                    importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    validationResults: {
-                      detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                    },
-                  });
+                  await createCsvImport(id, "snapshot.csv", csv);
                   await db.sequelize!
                     .query(`CREATE FUNCTION cc1201_change_source() RETURNS trigger AS $$ BEGIN
           IF NEW.id = '${id}'::uuid AND NEW.import_status = 'importing' THEN
@@ -2261,23 +2049,8 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
           CREATE TRIGGER cc1201_change_source BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_change_source();`);
                   try {
-                    await expectStatusCode(
-                      await approveImport(mockRequest({ importedFileId: id }), {
-                        params: params(),
-                      }),
-                      202,
-                    );
-                    let file =
-                      await db.models.ImportedInventoryFile.findByPk(id);
-                    for (
-                      let i = 0;
-                      i < 100 &&
-                      file?.importStatus === ImportStatusEnum.IMPORTING;
-                      i++
-                    ) {
-                      await new Promise((resolve) => setTimeout(resolve, 100));
-                      file = await db.models.ImportedInventoryFile.findByPk(id);
-                    }
+                    await expectStatusCode(await approve(undefined, id), 202);
+                    const file = await waitForStatus(id);
                     expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
                     const values = await db.models.InventoryValue.findAll({
                       where: { inventoryId },
@@ -2293,30 +2066,13 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
               "rolls back a stale worker without failing the active attempt":
                 async () => {
                   const id = randomUUID();
                   const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-                  await db.models.ImportedInventoryFile.create({
-                    id,
-                    userId: testUserID,
-                    cityId: testData.cityId,
-                    inventoryId,
-                    fileName: "stale.csv",
-                    originalFileName: "stale.csv",
-                    fileType: "csv",
-                    fileSize: csv.length,
-                    data: Buffer.from(csv),
-                    importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    validationResults: {
-                      detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                    },
-                  });
+                  await createCsvImport(id, "stale.csv", csv);
                   await db.sequelize!
                     .query(`CREATE FUNCTION cc1201_stale_claim() RETURNS trigger AS $$ BEGIN
           IF NEW.id = '${id}'::uuid AND OLD.import_status = 'waiting_for_approval' AND NEW.import_status = 'importing' THEN
@@ -2324,12 +2080,7 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
           CREATE TRIGGER cc1201_stale_claim BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_stale_claim();`);
                   try {
-                    await expectStatusCode(
-                      await approveImport(mockRequest({ importedFileId: id }), {
-                        params: params(),
-                      }),
-                      202,
-                    );
+                    await expectStatusCode(await approve(undefined, id), 202);
                     await new Promise((resolve) => setTimeout(resolve, 1000));
                     const file =
                       await db.models.ImportedInventoryFile.findByPk(id);
@@ -2347,40 +2098,18 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
               "keeps a committed import completed when a follow-up fails":
                 async () => {
                   const id = randomUUID();
                   const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-                  await db.models.ImportedInventoryFile.create({
-                    id,
-                    userId: testUserID,
-                    cityId: testData.cityId,
-                    inventoryId,
-                    fileName: "followup.csv",
-                    originalFileName: "followup.csv",
-                    fileType: "csv",
-                    fileSize: csv.length,
-                    data: Buffer.from(csv),
-                    importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-                    validationResults: {
-                      detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-                    },
-                  });
+                  await createCsvImport(id, "followup.csv", csv);
                   const reload = jest
                     .spyOn(db.models.ImportedInventoryFile.prototype, "reload")
                     .mockRejectedValueOnce(new Error("follow-up failed"));
                   try {
-                    await expectStatusCode(
-                      await approveImport(mockRequest({ importedFileId: id }), {
-                        params: params(),
-                      }),
-                      202,
-                    );
+                    await expectStatusCode(await approve(undefined, id), 202);
                     let file =
                       await db.models.ImportedInventoryFile.findByPk(id);
                     for (
@@ -2407,9 +2136,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
                     await db.models.ImportedInventoryFile.destroy({
                       where: { id },
                     });
-                    await db.models.InventoryValue.destroy({
-                      where: { inventoryId },
-                    });
                   }
                 },
             },
@@ -2432,19 +2158,9 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         );
         // The route returns before importing. Wait for the worker before
         // afterAll removes the inventory it is writing to.
-        let status: ImportStatusEnum | undefined;
-        for (let i = 0; i < 100; i++) {
-          status = (
-            await db.models.ImportedInventoryFile.findByPk(importedFileId)
-          )?.importStatus;
-          if (
-            status === ImportStatusEnum.COMPLETED ||
-            status === ImportStatusEnum.FAILED
-          )
-            break;
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        expect(status).toBe(ImportStatusEnum.COMPLETED);
+        expect((await waitForStatus(importedFileId)).importStatus).toBe(
+          ImportStatusEnum.COMPLETED,
+        );
         await waitForCatalog(importedFileId);
       });
     });

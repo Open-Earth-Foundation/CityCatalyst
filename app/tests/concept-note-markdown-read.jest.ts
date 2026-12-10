@@ -8,8 +8,6 @@ import {
 } from "@jest/globals";
 import { createHash } from "node:crypto";
 
-import { cases } from "./helpers/cases";
-
 const requireServiceRequest = jest.fn();
 const getJob = jest.fn<() => Promise<Record<string, unknown> | null>>();
 const getSourceFormat = jest.fn<() => "pdf" | "markdown">();
@@ -44,7 +42,7 @@ beforeAll(async () => {
 });
 
 describe("authenticated Concept Note Markdown read", () => {
-  const resetMocks = () => {
+  beforeEach(() => {
     jest.clearAllMocks();
     getJob.mockResolvedValue({
       status: "succeeded",
@@ -55,79 +53,69 @@ describe("authenticated Concept Note Markdown read", () => {
     getSourceFormat.mockReturnValue("pdf");
     isLegacyMarkdownOnlyPdfJob.mockReturnValue(false);
     getFileBuffer.mockResolvedValue(markdown);
-  };
-  beforeEach(resetMocks);
+  });
 
-  it("streams PDF and direct Markdown with metadata headers", () =>
-    cases(
-      {
-        "streams PDF-derived Markdown with immutable metadata headers":
-          async () => {
-            const request = new Request("http://localhost");
-            const response = await readHandler(request, {
-              session: { user: { id: "owner-user" } },
-              params: { uploadId },
-            });
+  it("streams PDF-derived Markdown with immutable metadata headers", async () => {
+    const request = new Request("http://localhost");
+    const response = await readHandler(request, {
+      session: { user: { id: "owner-user" } },
+      params: { uploadId },
+    });
 
-            expect(requireServiceRequest).toHaveBeenCalledWith(request);
-            expect(response.headers.get("X-Markdown-S3-Key")).toBe("result.md");
-            expect(response.headers.get("X-Markdown-SHA256")).toBe(sha256);
-            expect(response.headers.get("X-Source-Format")).toBe("pdf");
-            expect(response.headers.get("X-Page-Count")).toBe("1");
-            expect(await response.text()).toContain("# Plan");
-          },
-        "streams direct Markdown without a page-count header": async () => {
-          getJob.mockResolvedValueOnce({
-            status: "succeeded",
-            resultS3Key: "result.md",
-            resultSha256: sha256,
-            pageCount: null,
-          });
-          getSourceFormat.mockReturnValueOnce("markdown");
+    expect(requireServiceRequest).toHaveBeenCalledWith(request);
+    expect(response.headers.get("X-Markdown-S3-Key")).toBe("result.md");
+    expect(response.headers.get("X-Markdown-SHA256")).toBe(sha256);
+    expect(response.headers.get("X-Source-Format")).toBe("pdf");
+    expect(response.headers.get("X-Page-Count")).toBe("1");
+    expect(await response.text()).toContain("# Plan");
+  });
 
-          const response = await readHandler(new Request("http://localhost"), {
-            session: { user: { id: "owner-user" } },
-            params: { uploadId },
-          });
+  it("streams direct Markdown without a page-count header", async () => {
+    getJob.mockResolvedValueOnce({
+      status: "succeeded",
+      resultS3Key: "result.md",
+      resultSha256: sha256,
+      pageCount: null,
+    });
+    getSourceFormat.mockReturnValueOnce("markdown");
 
-          expect(response.headers.get("X-Source-Format")).toBe("markdown");
-          expect(response.headers.get("X-Page-Count")).toBeNull();
-          expect(await response.text()).toBe("# Plan");
-        },
-        "attests the narrow pre-structured PDF state in the authenticated read":
-          async () => {
-            const legacyJob = {
-              status: "succeeded",
-              sourceType: "concept_note_upload",
-              model: "mistral-ocr-latest",
-              annotationMode: "none",
-              resultS3Key: "result.md",
-              resultSha256: sha256,
-              pageCount: 1,
-              structuredS3Key: null,
-              structuredSha256: null,
-              structuredSizeBytes: null,
-              structuredSchemaVersion: null,
-            };
-            getJob.mockResolvedValueOnce(legacyJob);
-            isLegacyMarkdownOnlyPdfJob.mockReturnValueOnce(true);
+    const response = await readHandler(new Request("http://localhost"), {
+      session: { user: { id: "owner-user" } },
+      params: { uploadId },
+    });
 
-            const response = await readHandler(
-              new Request("http://localhost"),
-              {
-                session: { user: { id: "owner-user" } },
-                params: { uploadId },
-              },
-            );
+    expect(response.headers.get("X-Source-Format")).toBe("markdown");
+    expect(response.headers.get("X-Page-Count")).toBeNull();
+    expect(await response.text()).toBe("# Plan");
+  });
 
-            expect(isLegacyMarkdownOnlyPdfJob).toHaveBeenCalledWith(legacyJob);
-            expect(response.headers.get("X-CC-Legacy-Pdf-Delivery")).toBe(
-              "pre-structured-pdf-v1",
-            );
-          },
-      },
-      { reset: resetMocks },
-    ));
+  it("attests the narrow pre-structured PDF state in the authenticated read", async () => {
+    const legacyJob = {
+      status: "succeeded",
+      sourceType: "concept_note_upload",
+      model: "mistral-ocr-latest",
+      annotationMode: "none",
+      resultS3Key: "result.md",
+      resultSha256: sha256,
+      pageCount: 1,
+      structuredS3Key: null,
+      structuredSha256: null,
+      structuredSizeBytes: null,
+      structuredSchemaVersion: null,
+    };
+    getJob.mockResolvedValueOnce(legacyJob);
+    isLegacyMarkdownOnlyPdfJob.mockReturnValueOnce(true);
+
+    const response = await readHandler(new Request("http://localhost"), {
+      session: { user: { id: "owner-user" } },
+      params: { uploadId },
+    });
+
+    expect(isLegacyMarkdownOnlyPdfJob).toHaveBeenCalledWith(legacyJob);
+    expect(response.headers.get("X-CC-Legacy-Pdf-Delivery")).toBe(
+      "pre-structured-pdf-v1",
+    );
+  });
 
   it("rejects missing user auth and a changed stored digest", async () => {
     await expect(

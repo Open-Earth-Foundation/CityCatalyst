@@ -75,43 +75,66 @@ const restoreMocks = () => {
 
 afterEach(restoreMocks);
 
+function reviewed(
+  ref: string,
+  review: Record<string, unknown>,
+  fields: Partial<ECRFRowData> = {},
+): ECRFRowData {
+  return row(0, {
+    gpcRefNo: ref,
+    totalCO2e: 1710,
+    review: {
+      sector: "Stationary Energy",
+      subsector: "Energy generation",
+      category: null,
+      scope: null,
+      refSource: "inferred",
+      directionEvidence: null,
+      directionEvidenceFound: null,
+      page: 1,
+      source: null,
+      decision: null,
+      suggestedRefNo: ref,
+      ...review,
+    } as ECRFRowData["review"],
+    ...fields,
+  });
+}
+
+function reviewResult(rows: ECRFRowData[]): ECRFImportResult {
+  return { ...importResult(rows), requiresReferenceReview: true };
+}
+
 describe("importRowSkipReason", () => {
-  it("imports rows with a value or a known notation key and skips the rest", () =>
-    cases(
-      {
-        "imports rows with emissions, even when a notation key is also present":
-          () => {
-            expect(importRowSkipReason(row(0, { totalCO2e: 12 }))).toBeNull();
-            expect(importRowSkipReason(row(0, { co2: 3, ch4: 1 }))).toBeNull();
-            expect(importRowSkipReason(row(0, { totalCO2e: -4 }))).toBeNull();
-            expect(
-              importRowSkipReason(row(0, { totalCO2e: 5, notationKey: "XX" })),
-            ).toBeNull();
-          },
+  it("imports rows with emissions, even when a notation key is also present", () => {
+    expect(importRowSkipReason(row(0, { totalCO2e: 12 }))).toBeNull();
+    expect(importRowSkipReason(row(0, { co2: 3, ch4: 1 }))).toBeNull();
+    expect(importRowSkipReason(row(0, { totalCO2e: -4 }))).toBeNull();
+    expect(
+      importRowSkipReason(row(0, { totalCO2e: 5, notationKey: "XX" })),
+    ).toBeNull();
+  });
 
-        "imports rows with a known notation key": () => {
-          expect(importRowSkipReason(row(0, { notationKey: "IE" }))).toBeNull();
-          expect(importRowSkipReason(row(0, { notationKey: "no" }))).toBeNull();
-          expect(
-            importRowSkipReason(row(0, { notationKey: "Not Occuring" })),
-          ).toBeNull();
-          expect(
-            importRowSkipReason(row(0, { notationKey: "Not Estimated" })),
-          ).toBeNull();
-        },
+  it("imports rows with a known notation key", () => {
+    expect(importRowSkipReason(row(0, { notationKey: "IE" }))).toBeNull();
+    expect(importRowSkipReason(row(0, { notationKey: "no" }))).toBeNull();
+    expect(
+      importRowSkipReason(row(0, { notationKey: "Not Occuring" })),
+    ).toBeNull();
+    expect(
+      importRowSkipReason(row(0, { notationKey: "Not Estimated" })),
+    ).toBeNull();
+  });
 
-        "skips rows with an unknown notation key or no data at all": () => {
-          expect(importRowSkipReason(row(0, { notationKey: "XX" }))).toBe(
-            "unknown-notation-key",
-          );
-          expect(importRowSkipReason(row(0, { totalCO2e: 0 }))).toBe(
-            "no-value-or-notation-key",
-          );
-          expect(importRowSkipReason(row(0))).toBe("no-value-or-notation-key");
-        },
-      },
-      { reset: restoreMocks },
-    ));
+  it("skips rows with an unknown notation key or no data at all", () => {
+    expect(importRowSkipReason(row(0, { notationKey: "XX" }))).toBe(
+      "unknown-notation-key",
+    );
+    expect(importRowSkipReason(row(0, { totalCO2e: 0 }))).toBe(
+      "no-value-or-notation-key",
+    );
+    expect(importRowSkipReason(row(0))).toBe("no-value-or-notation-key");
+  });
 });
 
 describe("shouldSkipInferredNotationOverwrite", () => {
@@ -127,143 +150,131 @@ describe("shouldSkipInferredNotationOverwrite", () => {
 });
 
 describe("previewImportRows", () => {
-  it(
-    "lists skipped, not-counted and at-risk rows with their file row number",
-    () =>
-      cases(
-        {
-          "explains every skipped and not-counted row in file order":
-            async () => {
-              jest
-                .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-                .mockResolvedValue(STRUCTURE);
+  it("explains every skipped and not-counted row in file order", async () => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
 
-              const preview = await previewImportRows(
-                importResult([
-                  row(0, { totalCO2e: 10 }),
-                  row(1, { gpcRefNo: "I.1.3", totalCO2e: 2 }),
-                  row(2, {
-                    gpcRefNo: "",
-                    issue: "missing-gpc-reference",
-                    errors: ["No GPC reference number found"],
-                  }),
-                  row(3, {
-                    gpcRefNo: "",
-                    sourceLabel: "Energy / Mystery",
-                    issue: "gpc-reference-unresolved",
-                    errors: ["Could not resolve"],
-                  }),
-                  row(4, {
-                    gpcRefNo: "I.9.9",
-                    issue: "gpc-reference-unknown",
-                    errors: ["not found"],
-                  }),
-                  row(5, { notationKey: "XX" }),
-                  row(6),
-                  row(7, { errors: ["legacy error without a code"] }),
-                ]),
-                InventoryTypeEnum.GPC_BASIC,
-              );
+    const preview = await previewImportRows(
+      importResult([
+        row(0, { totalCO2e: 10 }),
+        row(1, { gpcRefNo: "I.1.3", totalCO2e: 2 }),
+        row(2, {
+          gpcRefNo: "",
+          issue: "missing-gpc-reference",
+          errors: ["No GPC reference number found"],
+        }),
+        row(3, {
+          gpcRefNo: "",
+          sourceLabel: "Energy / Mystery",
+          issue: "gpc-reference-unresolved",
+          errors: ["Could not resolve"],
+        }),
+        row(4, {
+          gpcRefNo: "I.9.9",
+          issue: "gpc-reference-unknown",
+          errors: ["not found"],
+        }),
+        row(5, { notationKey: "XX" }),
+        row(6),
+        row(7, { errors: ["legacy error without a code"] }),
+      ]),
+      InventoryTypeEnum.GPC_BASIC,
+    );
 
-              expect(preview).toMatchObject({
-                totalRows: 8,
-                importedRows: 2,
-                skippedRows: 6,
-                skippedByIssue: {
-                  "missing-gpc-reference": 1,
-                  "gpc-reference-unresolved": 1,
-                  "gpc-reference-unknown": 1,
-                  "unknown-notation-key": 1,
-                  "no-value-or-notation-key": 1,
-                  "invalid-row": 1,
-                },
-              });
-              expect(
-                preview.rows.map(({ rowNumber, gpcRefNo, status, issue }) => [
-                  rowNumber,
-                  gpcRefNo,
-                  status,
-                  issue,
-                ]),
-              ).toEqual([
-                [3, "I.1.3", "not-counted", "outside-inventory-type"],
-                [4, null, "skipped", "missing-gpc-reference"],
-                [5, null, "skipped", "gpc-reference-unresolved"],
-                [6, "I.9.9", "skipped", "gpc-reference-unknown"],
-                [7, "I.1.1", "skipped", "unknown-notation-key"],
-                [8, "I.1.1", "skipped", "no-value-or-notation-key"],
-                [9, "I.1.1", "skipped", "invalid-row"],
-              ]);
-              expect(preview.rows[2].sourceLabel).toBe("Energy / Mystery");
-              expect(preview.rows[4].notationKey).toBe("XX");
-            },
+    expect(preview).toMatchObject({
+      totalRows: 8,
+      importedRows: 2,
+      skippedRows: 6,
+      skippedByIssue: {
+        "missing-gpc-reference": 1,
+        "gpc-reference-unresolved": 1,
+        "gpc-reference-unknown": 1,
+        "unknown-notation-key": 1,
+        "no-value-or-notation-key": 1,
+        "invalid-row": 1,
+      },
+    });
+    expect(
+      preview.rows.map(({ rowNumber, gpcRefNo, status, issue }) => [
+        rowNumber,
+        gpcRefNo,
+        status,
+        issue,
+      ]),
+    ).toEqual([
+      [3, "I.1.3", "not-counted", "outside-inventory-type"],
+      [4, null, "skipped", "missing-gpc-reference"],
+      [5, null, "skipped", "gpc-reference-unresolved"],
+      [6, "I.9.9", "skipped", "gpc-reference-unknown"],
+      [7, "I.1.1", "skipped", "unknown-notation-key"],
+      [8, "I.1.1", "skipped", "no-value-or-notation-key"],
+      [9, "I.1.1", "skipped", "invalid-row"],
+    ]);
+    expect(preview.rows[2].sourceLabel).toBe("Energy / Mystery");
+    expect(preview.rows[4].notationKey).toBe("XX");
+  }, 60000);
 
-          "counts every imported row for GPC BASIC+": async () => {
-            jest
-              .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-              .mockResolvedValue(STRUCTURE);
+  it("counts every imported row for GPC BASIC+", async () => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
 
-            const preview = await previewImportRows(
-              importResult([row(0, { gpcRefNo: "I.1.3", totalCO2e: 2 })]),
-              InventoryTypeEnum.GPC_BASIC_PLUS,
-            );
+    const preview = await previewImportRows(
+      importResult([row(0, { gpcRefNo: "I.1.3", totalCO2e: 2 })]),
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+    );
 
-            expect(preview).toMatchObject({ importedRows: 1, rows: [] });
-          },
+    expect(preview).toMatchObject({ importedRows: 1, rows: [] });
+  }, 60000);
 
-          // CC-1311: GPC Table 2.1, BASIC needs the scope split, so the user sees it.
-          "flags an imported subsector row not split by scope": async () => {
-            jest
-              .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-              .mockResolvedValue(STRUCTURE);
+  // CC-1311: GPC Table 2.1, BASIC needs the scope split, so the user sees it.
+  it("flags an imported subsector row not split by scope", async () => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
 
-            const preview = await previewImportRows(
-              importResult([
-                row(0, {
-                  gpcRefNo: "I.1",
-                  subcategoryId: null,
-                  scopeId: "",
-                  totalCO2e: 500,
-                }),
-                row(1, {
-                  gpcRefNo: "IV.1",
-                  sectorId: "sector-IV",
-                  subsectorId: "subsector-IV.1",
-                  subcategoryId: null,
-                  totalCO2e: 50,
-                }),
-              ]),
-              InventoryTypeEnum.GPC_BASIC_PLUS,
-            );
+    const preview = await previewImportRows(
+      importResult([
+        row(0, {
+          gpcRefNo: "I.1",
+          subcategoryId: null,
+          scopeId: "",
+          totalCO2e: 500,
+        }),
+        row(1, {
+          gpcRefNo: "IV.1",
+          sectorId: "sector-IV",
+          subsectorId: "subsector-IV.1",
+          subcategoryId: null,
+          totalCO2e: 50,
+        }),
+      ]),
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+    );
 
-            expect(preview.importedRows).toBe(2);
-            expect(
-              preview.rows.map(({ gpcRefNo, status, issue }) => [
-                gpcRefNo,
-                status,
-                issue,
-              ]),
-            ).toEqual([["I.1", "imported", "gpc-subsector-total-at-risk"]]);
-          },
+    expect(preview.importedRows).toBe(2);
+    expect(
+      preview.rows.map(({ gpcRefNo, status, issue }) => [
+        gpcRefNo,
+        status,
+        issue,
+      ]),
+    ).toEqual([["I.1", "imported", "gpc-subsector-total-at-risk"]]);
+  }, 60000);
 
-          "falls back to Excel row index+2 when there is no file row number":
-            async () => {
-              jest
-                .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-                .mockResolvedValue(STRUCTURE);
+  it("falls back to Excel row index+2 when there is no file row number", async () => {
+    jest
+      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+      .mockResolvedValue(STRUCTURE);
 
-              const preview = await previewImportRows(
-                importResult([row(4, { sourceRowNumber: undefined })]),
-                InventoryTypeEnum.GPC_BASIC,
-              );
+    const preview = await previewImportRows(
+      importResult([row(4, { sourceRowNumber: undefined })]),
+      InventoryTypeEnum.GPC_BASIC,
+    );
 
-              expect(preview.rows[0].rowNumber).toBe(6);
-            },
-        },
-        { reset: restoreMocks },
-      ),
-    60000,
-  );
+    expect(preview.rows[0].rowNumber).toBe(6);
+  }, 60000);
 });
 
 describe("ECRFImportService.fromExtractedRows empty rows", () => {
@@ -844,36 +855,6 @@ describe("ECRFImportService.processECRFFile", () => {
 });
 
 describe("excluded reference needs a decision (Net 1)", () => {
-  function reviewed(
-    ref: string,
-    review: Record<string, unknown>,
-    fields: Partial<ECRFRowData> = {},
-  ): ECRFRowData {
-    return row(0, {
-      gpcRefNo: ref,
-      totalCO2e: 1710,
-      review: {
-        sector: "Stationary Energy",
-        subsector: "Energy generation",
-        category: null,
-        scope: null,
-        refSource: "inferred",
-        directionEvidence: null,
-        directionEvidenceFound: null,
-        page: 1,
-        source: null,
-        decision: null,
-        suggestedRefNo: ref,
-        ...review,
-      } as ECRFRowData["review"],
-      ...fields,
-    });
-  }
-
-  function reviewResult(rows: ECRFRowData[]): ECRFImportResult {
-    return { ...importResult(rows), requiresReferenceReview: true };
-  }
-
   const mockStructure = () => {
     jest
       .spyOn(InventoryProgressService, "getSortedInventoryStructure")
@@ -1137,25 +1118,11 @@ describe("scope notes", () => {
     review: Record<string, unknown>,
     fields: Partial<ECRFRowData> = {},
   ): ECRFRowData {
-    return row(0, {
-      gpcRefNo: ref,
-      totalCO2e: 100,
-      review: {
-        sector: "Stationary Energy",
-        subsector: "Residential buildings",
-        category: null,
-        scope: null,
-        refSource: "document",
-        directionEvidence: null,
-        directionEvidenceFound: null,
-        page: 1,
-        source: null,
-        decision: null,
-        suggestedRefNo: ref,
-        ...review,
-      } as ECRFRowData["review"],
-      ...fields,
-    });
+    return reviewed(
+      ref,
+      { subsector: "Residential buildings", refSource: "document", ...review },
+      { totalCO2e: 100, ...fields },
+    );
   }
 
   async function notes(rows: ECRFRowData[]) {
@@ -1168,183 +1135,151 @@ describe("scope notes", () => {
     );
   }
 
-  it(
-    "notes a scope taken from the reference and warns when there is none",
-    () =>
-      cases(
+  it("lists a row with no stated scope as inferred from the reference", async () => {
+    const result = await notes([noted("I.1.1", { finalScope: "1" })]);
+    expect(result.scopeWarnings).toEqual([]);
+    expect(result.inferredScopeRows?.[0]).toMatchObject({
+      scopeOrigin: "reference",
+      scope: "1",
+      originalScope: null,
+    });
+  }, 90000);
+
+  it("uses the taxonomy scope for waste: III.1.2 is scope 3, III.1.3 is scope 1", async () => {
+    const result = await notes([
+      noted("III.1.2", { finalScope: "3" }),
+      noted("III.1.3", { finalScope: "1" }, { rowIndex: 1 }),
+    ]);
+    expect(result.scopeWarnings).toEqual([]);
+    expect(result.inferredScopeRows).toMatchObject([
+      { gpcRefNo: "III.1.2", scope: "3", scopeOrigin: "reference" },
+      { gpcRefNo: "III.1.3", scope: "1", scopeOrigin: "reference" },
+    ]);
+  }, 90000);
+
+  it("gives a notation-key row with a total of 0 no value", async () => {
+    const result = await notes([
+      noted("I.1.1", { finalScope: "1" }, { totalCO2e: 0, notationKey: "NO" }),
+    ]);
+    expect(result.inferredScopeRows?.[0]).toMatchObject({
+      gpcRefNo: "I.1.1",
+      value: null,
+    });
+  }, 90000);
+
+  it("lists I.4.4 as an information note, not a warning, even when finalScope is 1", async () => {
+    const result = await notes([
+      noted("I.4.4", {
+        finalScope: "1",
+        activityClass: "grid_supply",
+      }),
+    ]);
+    expect(result.scopeWarnings).toEqual([]);
+    expect(result.inferredScopeRows?.[0]).toMatchObject({
+      scopeOrigin: "not-applicable",
+      gpcRefNo: "I.4.4",
+      scope: null,
+    });
+  }, 90000);
+
+  it("warns on an unknown reference", async () => {
+    const result = await notes([noted("I.9.9", { finalScope: null })]);
+    expect(result.scopeWarnings?.[0].scopeOrigin).toBe("none");
+    expect(result.inferredScopeRows).toEqual([]);
+  }, 90000);
+
+  it("warns when finalScope does not match the reference scope", async () => {
+    const result = await notes([noted("I.1.1", { finalScope: "2" })]);
+    expect(result.scopeWarnings?.[0].scopeOrigin).toBe("none");
+  }, 90000);
+
+  it("keeps an unrecognized stated scope as originalScope", async () => {
+    const result = await notes([
+      noted("I.1.1", { scope: "Scope 1+2", finalScope: "1" }),
+    ]);
+    expect(result.inferredScopeRows?.[0]).toMatchObject({
+      scopeOrigin: "reference",
+      originalScope: "Scope 1+2",
+    });
+  }, 90000);
+
+  it("lists activity-type inference with origin activity-type", async () => {
+    const result = await notes([
+      noted("I.1.2", { scopeSource: "inferred", scope: "2" }),
+    ]);
+    expect(result.inferredScopeRows?.[0].scopeOrigin).toBe("activity-type");
+  }, 90000);
+
+  it("leaves document scopes out of both lists", async () => {
+    const result = await notes([
+      noted("I.1.2", { scope: "2", finalScope: "2" }),
+    ]);
+    expect(result.scopeWarnings).toEqual([]);
+    expect(result.inferredScopeRows).toEqual([]);
+  }, 90000);
+
+  it("fills the row content", async () => {
+    const result = await notes([
+      noted(
+        "I.1.1",
         {
-          "lists a row with no stated scope as inferred from the reference":
-            async () => {
-              const result = await notes([noted("I.1.1", { finalScope: "1" })]);
-              expect(result.scopeWarnings).toEqual([]);
-              expect(result.inferredScopeRows?.[0]).toMatchObject({
-                scopeOrigin: "reference",
-                scope: "1",
-                originalScope: null,
-              });
-            },
-
-          "uses the taxonomy scope for waste: III.1.2 is scope 3, III.1.3 is scope 1":
-            async () => {
-              const result = await notes([
-                noted("III.1.2", { finalScope: "3" }),
-                noted("III.1.3", { finalScope: "1" }, { rowIndex: 1 }),
-              ]);
-              expect(result.scopeWarnings).toEqual([]);
-              expect(result.inferredScopeRows).toMatchObject([
-                { gpcRefNo: "III.1.2", scope: "3", scopeOrigin: "reference" },
-                { gpcRefNo: "III.1.3", scope: "1", scopeOrigin: "reference" },
-              ]);
-            },
-
-          "gives a notation-key row with a total of 0 no value": async () => {
-            const result = await notes([
-              noted(
-                "I.1.1",
-                { finalScope: "1" },
-                { totalCO2e: 0, notationKey: "NO" },
-              ),
-            ]);
-            expect(result.inferredScopeRows?.[0]).toMatchObject({
-              gpcRefNo: "I.1.1",
-              value: null,
-            });
-          },
-
-          "lists I.4.4 as an information note, not a warning, even when finalScope is 1":
-            async () => {
-              const result = await notes([
-                noted("I.4.4", {
-                  finalScope: "1",
-                  activityClass: "grid_supply",
-                }),
-              ]);
-              expect(result.scopeWarnings).toEqual([]);
-              expect(result.inferredScopeRows?.[0]).toMatchObject({
-                scopeOrigin: "not-applicable",
-                gpcRefNo: "I.4.4",
-                scope: null,
-              });
-            },
-
-          "warns on an unknown reference": async () => {
-            const result = await notes([noted("I.9.9", { finalScope: null })]);
-            expect(result.scopeWarnings?.[0].scopeOrigin).toBe("none");
-            expect(result.inferredScopeRows).toEqual([]);
-          },
-
-          "warns when finalScope does not match the reference scope":
-            async () => {
-              const result = await notes([noted("I.1.1", { finalScope: "2" })]);
-              expect(result.scopeWarnings?.[0].scopeOrigin).toBe("none");
-            },
+          category: "Electricity – Residential",
+          finalScope: "1",
+          page: 4,
         },
-        { reset: restoreMocks },
+        { totalCO2e: 16119 },
       ),
-    90000,
-  );
+      noted(
+        "I.1.1",
+        { category: null, activityType: "Diesel", finalScope: "1" },
+        { rowIndex: 1 },
+      ),
+    ]);
+    expect(result.inferredScopeRows).toMatchObject([
+      {
+        page: 4,
+        text: "Electricity – Residential",
+        value: 16119,
+        sector: "Stationary Energy",
+        subsector: "Residential buildings",
+      },
+      { text: "Diesel" },
+    ]);
+  }, 90000);
 
-  it(
-    "fills scope notes from the stated scope, the activity type and the row content",
-    () =>
-      cases(
+  it("omits rows without review data and rows pending a decision", async () => {
+    const result = await notes([
+      row(0, { totalCO2e: 5 }),
+      noted(
+        "I.4.4",
         {
-          "keeps an unrecognized stated scope as originalScope": async () => {
-            const result = await notes([
-              noted("I.1.1", { scope: "Scope 1+2", finalScope: "1" }),
-            ]);
-            expect(result.inferredScopeRows?.[0]).toMatchObject({
-              scopeOrigin: "reference",
-              originalScope: "Scope 1+2",
-            });
-          },
-
-          "lists activity-type inference with origin activity-type":
-            async () => {
-              const result = await notes([
-                noted("I.1.2", { scopeSource: "inferred", scope: "2" }),
-              ]);
-              expect(result.inferredScopeRows?.[0].scopeOrigin).toBe(
-                "activity-type",
-              );
-            },
-
-          "leaves document scopes out of both lists": async () => {
-            const result = await notes([
-              noted("I.1.2", { scope: "2", finalScope: "2" }),
-            ]);
-            expect(result.scopeWarnings).toEqual([]);
-            expect(result.inferredScopeRows).toEqual([]);
-          },
-
-          "fills the row content": async () => {
-            const result = await notes([
-              noted(
-                "I.1.1",
-                {
-                  category: "Electricity – Residential",
-                  finalScope: "1",
-                  page: 4,
-                },
-                { totalCO2e: 16119 },
-              ),
-              noted(
-                "I.1.1",
-                { category: null, activityType: "Diesel", finalScope: "1" },
-                { rowIndex: 1 },
-              ),
-            ]);
-            expect(result.inferredScopeRows).toMatchObject([
-              {
-                page: 4,
-                text: "Electricity – Residential",
-                value: 16119,
-                sector: "Stationary Energy",
-                subsector: "Residential buildings",
-              },
-              { text: "Diesel" },
-            ]);
-          },
-
-          "omits rows without review data and rows pending a decision":
-            async () => {
-              const result = await notes([
-                row(0, { totalCO2e: 5 }),
-                noted(
-                  "I.4.4",
-                  {
-                    activityClass: "other",
-                    refSource: "inferred",
-                    scope: "2",
-                    scopeSource: "inferred",
-                  },
-                  { rowIndex: 1 },
-                ),
-              ]);
-              expect(result.pendingRows).toBe(1);
-              expect(result.scopeWarnings).toEqual([]);
-              expect(result.inferredScopeRows).toEqual([]);
-            },
-
-          "carries activityType and scopeOrigin on a review row": async () => {
-            const result = await notes([
-              noted("I.4.4", {
-                activityClass: "other",
-                refSource: "inferred",
-                activityType: "Grid",
-                scope: "2",
-              }),
-            ]);
-            expect(result.reviewRows[0]).toMatchObject({
-              activityType: "Grid",
-              scopeOrigin: "document",
-            });
-          },
+          activityClass: "other",
+          refSource: "inferred",
+          scope: "2",
+          scopeSource: "inferred",
         },
-        { reset: restoreMocks },
+        { rowIndex: 1 },
       ),
-    90000,
-  );
+    ]);
+    expect(result.pendingRows).toBe(1);
+    expect(result.scopeWarnings).toEqual([]);
+    expect(result.inferredScopeRows).toEqual([]);
+  }, 90000);
+
+  it("carries activityType and scopeOrigin on a review row", async () => {
+    const result = await notes([
+      noted("I.4.4", {
+        activityClass: "other",
+        refSource: "inferred",
+        activityType: "Grid",
+        scope: "2",
+      }),
+    ]);
+    expect(result.reviewRows[0]).toMatchObject({
+      activityType: "Grid",
+      scopeOrigin: "document",
+    });
+  }, 90000);
 });
 
 describe("decisions on held rows (applyReviewedRows)", () => {
@@ -1364,29 +1299,14 @@ describe("decisions on held rows (applyReviewedRows)", () => {
     ref: string,
     review: Record<string, unknown>,
   ): ECRFImportResult {
-    const rows = [
-      row(0, {
-        gpcRefNo: ref,
-        totalCO2e: 1710,
-        review: {
-          sector: "Stationary Energy",
-          subsector: "Energy generation",
-          category: null,
-          scope: "1",
-          refSource: "inferred",
-          directionEvidence: null,
-          directionEvidenceFound: null,
-          page: 1,
-          source: null,
-          decision: null,
-          suggestedRefNo: ref,
-          decisionToken: "tok",
-          activityClass: null,
-          ...review,
-        } as ECRFRowData["review"],
+    return reviewResult([
+      reviewed(ref, {
+        scope: "1",
+        decisionToken: "tok",
+        activityClass: null,
+        ...review,
       }),
-    ];
-    return { ...importResult(rows), requiresReferenceReview: true };
+    ]);
   }
 
   const decide = (extra: Record<string, unknown>) => ({
@@ -1400,7 +1320,7 @@ describe("decisions on held rows (applyReviewedRows)", () => {
     },
   });
 
-  const mockLookups = () => {
+  beforeEach(() => {
     jest.spyOn(ECRFImportService, "lookupGPCReference").mockImplementation(
       async (ref: string) =>
         ({
@@ -1423,89 +1343,71 @@ describe("decisions on held rows (applyReviewedRows)", () => {
         const id = Object.keys(SCOPE_IDS).find((k) => SCOPE_IDS[k] === name);
         return { scopeId: id, scopeName: name } as never;
       });
-  };
+  });
 
-  beforeEach(mockLookups);
+  it("is pending until decided", () => {
+    expect(findPendingRows(held("I.4.4", {}))).toHaveLength(1);
+  }, 90000);
 
-  it(
-    "keeps a held row pending until a keep, skip or valid reclassify decision",
-    () =>
-      cases(
-        [
-          [
-            "is pending until decided",
-            () => {
-              expect(findPendingRows(held("I.4.4", {}))).toHaveLength(1);
-            },
-          ],
-          ...["keep", "skip"].map(
-            (kind) =>
-              [
-                `clears a held row on ${kind}`,
-                async () => {
-                  const result = held("I.4.4", {});
-                  await applyReviewedRows(
-                    result,
-                    decide({ reviewDecision: kind }),
-                    "file",
-                  );
-                  expect(findPendingRows(result)).toHaveLength(0);
-                },
-              ] as const,
-          ),
-          ...[
-            ["I.6.3", "3"],
-            ["I.6.2", "2"],
-          ].map(
-            ([ref, scope]) =>
-              [
-                `reclassifies to ${ref} with the target scope`,
-                async () => {
-                  const result = held("I.4.4", {});
-                  await applyReviewedRows(
-                    result,
-                    decide({ reviewDecision: "reclassify", gpcRefNo: ref }),
-                    "file",
-                  );
-                  expect(findPendingRows(result)).toHaveLength(0);
-                  expect(result.rows[0].gpcRefNo).toBe(ref);
-                  expect(result.rows[0].review?.finalScope).toBe(scope);
-                  expect(result.rows[0].scopeId).toBe(`scope-${scope}`);
-                },
-              ] as const,
-          ),
-          [
-            "still rejects a reclassify on a reference-conflict row whose scope mismatches",
-            async () => {
-              // I.1.1 is scope 1; the document states scope 2, so this is a conflict.
-              const result = held("I.1.1", {
-                scope: "2",
-                refSource: "document",
-              });
-              await applyReviewedRows(
-                result,
-                decide({
-                  decisionRef: "I.1.1",
-                  decisionScope: "2",
-                  reviewDecision: "reclassify",
-                  gpcRefNo: "I.6.3",
-                }),
-                "file",
-              );
-              expect(result.rows[0].gpcRefNo).toBe("I.1.1");
-              expect(findPendingRows(result)).toHaveLength(1);
-            },
-          ],
-        ],
-        {
-          reset: () => {
-            restoreMocks();
-            mockLookups();
-          },
+  for (const [caseLabel, body] of ["keep", "skip"].map(
+    (kind) =>
+      [
+        `clears a held row on ${kind}`,
+        async () => {
+          const result = held("I.4.4", {});
+          await applyReviewedRows(
+            result,
+            decide({ reviewDecision: kind }),
+            "file",
+          );
+          expect(findPendingRows(result)).toHaveLength(0);
         },
-      ),
-    90000,
-  );
+      ] as const,
+  ))
+    it(caseLabel, body, 90000);
+
+  for (const [caseLabel, body] of [
+    ["I.6.3", "3"],
+    ["I.6.2", "2"],
+  ].map(
+    ([ref, scope]) =>
+      [
+        `reclassifies to ${ref} with the target scope`,
+        async () => {
+          const result = held("I.4.4", {});
+          await applyReviewedRows(
+            result,
+            decide({ reviewDecision: "reclassify", gpcRefNo: ref }),
+            "file",
+          );
+          expect(findPendingRows(result)).toHaveLength(0);
+          expect(result.rows[0].gpcRefNo).toBe(ref);
+          expect(result.rows[0].review?.finalScope).toBe(scope);
+          expect(result.rows[0].scopeId).toBe(`scope-${scope}`);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body, 90000);
+
+  it("still rejects a reclassify on a reference-conflict row whose scope mismatches", async () => {
+    // I.1.1 is scope 1; the document states scope 2, so this is a conflict.
+    const result = held("I.1.1", {
+      scope: "2",
+      refSource: "document",
+    });
+    await applyReviewedRows(
+      result,
+      decide({
+        decisionRef: "I.1.1",
+        decisionScope: "2",
+        reviewDecision: "reclassify",
+        gpcRefNo: "I.6.3",
+      }),
+      "file",
+    );
+    expect(result.rows[0].gpcRefNo).toBe("I.1.1");
+    expect(findPendingRows(result)).toHaveLength(1);
+  }, 90000);
 });
 
 // CC-1311, GPC Box 4.1 p. 40: an unsplit subsector total may hide parts the
@@ -1515,27 +1417,17 @@ describe("unsplit subsector total at risk", () => {
     ref: string,
     review: Record<string, unknown> = {},
   ): ECRFRowData {
-    return row(0, {
-      gpcRefNo: ref,
-      subcategoryId: null,
-      scopeId: "",
-      totalCO2e: 500,
-      review: {
+    return reviewed(
+      ref,
+      {
         sector: null,
         subsector: null,
         category: "Residential buildings",
-        scope: null,
-        refSource: "inferred",
-        directionEvidence: null,
-        directionEvidenceFound: null,
-        page: 1,
-        source: null,
-        decision: null,
-        suggestedRefNo: ref,
         decisionToken: "tok",
         ...review,
-      } as ECRFRowData["review"],
-    });
+      },
+      { subcategoryId: null, scopeId: "", totalCO2e: 500 },
+    );
   }
   const result = (rows: ECRFRowData[]): ECRFImportResult => ({
     ...importResult(rows),

@@ -367,7 +367,7 @@ with an empty env from the Docker build.
   - `mockRequestFormData(formData)` — for file uploads
   - `expectStatusCode(response, code)` — assertion with helpful error messages
   - `testUserID`, `testCityID`, `testUserData` — fixtures
-- Several checks of the same unit go in one test, as labelled cases (`tests/helpers/cases.ts`):
+- Write separate `it()` tests by default. Use labelled cases (`tests/helpers/cases.ts`) only for checks generated from a table or where the cases share expensive setup:
   - `cases({ "label": () => { ... }, ... }, { reset })` runs every case, even after one fails, and the error names each failing case
   - It clears mock calls before each case after the first. Put the file's `afterEach` work, then its `beforeEach` work, in `reset`
   - Fold a table into cases with `cases(rows.map((row) => [label, () => { ... }]))` instead of `it.each`

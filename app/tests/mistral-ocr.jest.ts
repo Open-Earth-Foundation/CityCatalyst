@@ -5,39 +5,30 @@ import {
   MistralOcrError,
 } from "@/backend/MistralOcrService";
 import { getPdfOcrRetryDelayMs } from "@/backend/pdf-ocr-config";
-import { cases } from "./helpers/cases";
 
 describe("Mistral OCR Markdown conversion", () => {
-  function restoreMocksAndEnv() {
+  afterEach(() => {
     jest.restoreAllMocks();
     delete process.env.MISTRAL_API_KEY;
-  }
+  });
 
-  afterEach(restoreMocksAndEnv);
+  const page = (fields: Record<string, unknown>) => ({
+    dimensions: { width: 100, height: 100 },
+    blocks: [],
+    ...fields,
+  });
 
   it("orders pages, preserves blank pages and inline tables, and marks pages", () => {
     const result = mergeMistralPages(
       {
         model: "mistral-ocr-2505",
         pages: [
-          {
+          page({
             index: 2,
             markdown: "| Value | tCO2e |\n|---|---:|\n| Fuel | 12.50 |",
-            dimensions: { width: 100, height: 100 },
-            blocks: [],
-          },
-          {
-            index: 0,
-            markdown: "# Inventory\nNarrative",
-            dimensions: { width: 100, height: 100 },
-            blocks: [],
-          },
-          {
-            index: 1,
-            markdown: "",
-            dimensions: { width: 100, height: 100 },
-            blocks: [],
-          },
+          }),
+          page({ index: 0, markdown: "# Inventory\nNarrative" }),
+          page({ index: 1, markdown: "" }),
         ],
       },
       "mistral-ocr-latest",
@@ -53,348 +44,318 @@ describe("Mistral OCR Markdown conversion", () => {
 
   const grantFooter =
     "This project has received funding from the EU (grant 101036519)";
-  const page = (fields: Record<string, unknown>) => ({
-    dimensions: { width: 100, height: 100 },
-    blocks: [],
-    ...fields,
-  });
 
-  it("inserts separated tables in the body, header and footer for every annotation mode", () =>
-    cases([
-      ...(["none", "visual_context"] as const).map(
-        (annotationMode) =>
-          [
-            `inserts separated page-local tables for annotation mode ${annotationMode}`,
-            () => {
-              const response = {
-                model: "mistral-ocr-2505",
-                pages: [
-                  {
-                    index: 0,
-                    markdown:
-                      "Before\n\n[tbl-0.md](tbl-0.md)\n\nBetween\n\n[tbl-1.md](tbl-1.md)",
-                    dimensions: { width: 100, height: 100 },
-                    blocks: [],
-                    tables: [
-                      {
-                        id: "tbl-0",
-                        content:
-                          "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |",
-                      },
-                      {
-                        id: "tbl-1",
-                        content:
-                          "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |",
-                      },
-                    ],
-                  },
-                  {
-                    index: 1,
-                    markdown: "[Source](https://example.org/source.pdf)",
-                    dimensions: { width: 100, height: 100 },
-                    blocks: [],
-                  },
-                ],
-              };
-
-              const result = mergeMistralPages(
-                response,
-                "model",
-                annotationMode,
-              );
-
-              expect(result.markdown).toBe(
-                "<!-- page: 1 -->\nBefore\n\n" +
-                  "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |" +
-                  "\n\nBetween\n\n" +
-                  "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |" +
-                  "\n\n<!-- page: 2 -->\n[Source](https://example.org/source.pdf)",
-              );
-              expect(result.structured.provider.payload).toEqual(response);
-              expect(result.structured.document.pages[0].tables).toEqual([
-                expect.objectContaining({
-                  table_id: "tbl-0",
-                  content: "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |",
-                }),
-                expect.objectContaining({
-                  table_id: "tbl-1",
-                  content: "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |",
-                }),
-              ]);
-            },
-          ] as const,
-      ),
-      ...(["none", "visual_context"] as const).map(
-        (annotationMode) =>
-          [
-            `resolves separated tables around header and footer in mode ${annotationMode}`,
-            () => {
-              const result = mergeMistralPages(
-                {
-                  pages: [
-                    page({
-                      index: 0,
-                      header: "[tbl-0.md](tbl-0.md)",
-                      markdown: "Body\n\n[tbl-1.md](tbl-1.md)",
-                      footer: "Footer\n\n[tbl-2.md](tbl-2.md)",
-                      tables: [
-                        { id: "tbl-0", content: "| H |\n|---|\n| 1 |" },
-                        { id: "tbl-1", content: "| B |\n|---|\n| 2 |" },
-                        { id: "tbl-2", content: "| F |\n|---|\n| 3 |" },
-                      ],
-                    }),
-                  ],
-                },
-                "model",
-                annotationMode,
-              );
-
-              expect(result.markdown).toBe(
-                "<!-- page: 1 -->\n| H |\n|---|\n| 1 |\n\nBody\n\n| B |\n|---|\n| 2 |\n\n" +
-                  "Footer\n\n| F |\n|---|\n| 3 |",
-              );
-            },
-          ] as const,
-      ),
-    ]));
-
-  it("places the header and footer around the body of every page", () =>
-    cases([
+  for (const [label, caseBody] of (["none", "visual_context"] as const).map(
+    (annotationMode) =>
       [
-        "orders page marker, header, body with tables, and footer on every page",
+        `inserts separated page-local tables for annotation mode ${annotationMode}`,
         () => {
           const response = {
             model: "mistral-ocr-2505",
             pages: [
               page({
                 index: 0,
-                header: "Action Plan | City of Kraków",
-                markdown: "Intro\n\n[tbl-0.md](tbl-0.md)",
-                footer: grantFooter,
+                markdown:
+                  "Before\n\n[tbl-0.md](tbl-0.md)\n\nBetween\n\n[tbl-1.md](tbl-1.md)",
                 tables: [
                   {
                     id: "tbl-0",
                     content: "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |",
                   },
+                  {
+                    id: "tbl-1",
+                    content: "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |",
+                  },
                 ],
               }),
               page({
                 index: 1,
-                header: "Action Plan | City of Kraków",
-                markdown: "Second page",
-                footer: "2",
+                markdown: "[Source](https://example.org/source.pdf)",
               }),
             ],
           };
 
-          const result = mergeMistralPages(response, "model");
+          const result = mergeMistralPages(response, "model", annotationMode);
 
           expect(result.markdown).toBe(
-            "<!-- page: 1 -->\nAction Plan | City of Kraków\n\n" +
-              "Intro\n\n| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |\n\n" +
-              `${grantFooter}\n\n` +
-              "<!-- page: 2 -->\nAction Plan | City of Kraków\n\nSecond page\n\n2",
+            "<!-- page: 1 -->\nBefore\n\n" +
+              "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |" +
+              "\n\nBetween\n\n" +
+              "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |" +
+              "\n\n<!-- page: 2 -->\n[Source](https://example.org/source.pdf)",
           );
-          expect(
-            result.structured.document.pages.map((p) => [p.header, p.footer]),
-          ).toEqual([
-            ["Action Plan | City of Kraków", grantFooter],
-            ["Action Plan | City of Kraków", "2"],
+          expect(result.structured.provider.payload).toEqual(response);
+          expect(result.structured.document.pages[0].tables).toEqual([
+            expect.objectContaining({
+              table_id: "tbl-0",
+              content: "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |",
+            }),
+            expect.objectContaining({
+              table_id: "tbl-1",
+              content: "| Year | tCO2e |\n|---|---:|\n| 2024 | 8.25 |",
+            }),
           ]);
         },
-      ],
-      ...[
-        { name: "header only", fields: { header: "H" }, body: "H\n\nBody" },
-        { name: "footer only", fields: { footer: "F" }, body: "Body\n\nF" },
-        {
-          name: "null fields",
-          fields: { header: null, footer: null },
-          body: "Body",
-        },
-        { name: "absent fields", fields: {}, body: "Body" },
-        {
-          name: "blank strings",
-          fields: { header: " \n", footer: "  " },
-          body: "Body",
-        },
-      ].map(
-        ({ name, fields, body }) =>
-          [
-            `handles ${name}`,
-            () => {
-              const result = mergeMistralPages(
-                { pages: [page({ index: 0, markdown: "Body", ...fields })] },
-                "model",
-              );
+      ] as const,
+  ))
+    it(label, caseBody);
 
-              expect(result.markdown).toBe(`<!-- page: 1 -->\n${body}`);
-            },
-          ] as const,
-      ),
+  for (const [label, caseBody] of (["none", "visual_context"] as const).map(
+    (annotationMode) =>
       [
-        "accepts a document whose only text is a footer",
+        `resolves separated tables around header and footer in mode ${annotationMode}`,
         () => {
           const result = mergeMistralPages(
-            { pages: [page({ index: 0, markdown: "", footer: grantFooter })] },
+            {
+              pages: [
+                page({
+                  index: 0,
+                  header: "[tbl-0.md](tbl-0.md)",
+                  markdown: "Body\n\n[tbl-1.md](tbl-1.md)",
+                  footer: "Footer\n\n[tbl-2.md](tbl-2.md)",
+                  tables: [
+                    { id: "tbl-0", content: "| H |\n|---|\n| 1 |" },
+                    { id: "tbl-1", content: "| B |\n|---|\n| 2 |" },
+                    { id: "tbl-2", content: "| F |\n|---|\n| 3 |" },
+                  ],
+                }),
+              ],
+            },
+            "model",
+            annotationMode,
+          );
+
+          expect(result.markdown).toBe(
+            "<!-- page: 1 -->\n| H |\n|---|\n| 1 |\n\nBody\n\n| B |\n|---|\n| 2 |\n\n" +
+              "Footer\n\n| F |\n|---|\n| 3 |",
+          );
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
+
+  it("orders page marker, header, body with tables, and footer on every page", () => {
+    const response = {
+      model: "mistral-ocr-2505",
+      pages: [
+        page({
+          index: 0,
+          header: "Action Plan | City of Kraków",
+          markdown: "Intro\n\n[tbl-0.md](tbl-0.md)",
+          footer: grantFooter,
+          tables: [
+            {
+              id: "tbl-0",
+              content: "| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |",
+            },
+          ],
+        }),
+        page({
+          index: 1,
+          header: "Action Plan | City of Kraków",
+          markdown: "Second page",
+          footer: "2",
+        }),
+      ],
+    };
+
+    const result = mergeMistralPages(response, "model");
+
+    expect(result.markdown).toBe(
+      "<!-- page: 1 -->\nAction Plan | City of Kraków\n\n" +
+        "Intro\n\n| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |\n\n" +
+        `${grantFooter}\n\n` +
+        "<!-- page: 2 -->\nAction Plan | City of Kraków\n\nSecond page\n\n2",
+    );
+    expect(
+      result.structured.document.pages.map((p) => [p.header, p.footer]),
+    ).toEqual([
+      ["Action Plan | City of Kraków", grantFooter],
+      ["Action Plan | City of Kraków", "2"],
+    ]);
+  });
+
+  for (const [label, caseBody] of [
+    { name: "header only", fields: { header: "H" }, body: "H\n\nBody" },
+    { name: "footer only", fields: { footer: "F" }, body: "Body\n\nF" },
+    {
+      name: "null fields",
+      fields: { header: null, footer: null },
+      body: "Body",
+    },
+    { name: "absent fields", fields: {}, body: "Body" },
+    {
+      name: "blank strings",
+      fields: { header: " \n", footer: "  " },
+      body: "Body",
+    },
+  ].map(
+    ({ name, fields, body }) =>
+      [
+        `handles ${name}`,
+        () => {
+          const result = mergeMistralPages(
+            { pages: [page({ index: 0, markdown: "Body", ...fields })] },
             "model",
           );
 
-          expect(result.markdown).toBe(`<!-- page: 1 -->\n${grantFooter}`);
+          expect(result.markdown).toBe(`<!-- page: 1 -->\n${body}`);
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
+
+  it("accepts a document whose only text is a footer", () => {
+    const result = mergeMistralPages(
+      { pages: [page({ index: 0, markdown: "", footer: grantFooter })] },
+      "model",
+    );
+
+    expect(result.markdown).toBe(`<!-- page: 1 -->\n${grantFooter}`);
+  });
+
+  it("still rejects an unplaced table when a header and footer are present", () => {
+    expect(() =>
+      mergeMistralPages(
+        {
+          pages: [
+            page({
+              index: 0,
+              header: "H",
+              markdown: "Body",
+              footer: "F",
+              tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
+            }),
+          ],
+        },
+        "model",
+      ),
+    ).toThrow(expect.objectContaining({ code: "unplaced_table" }));
+  });
+
+  for (const [label, caseBody] of [
+    {
+      name: "missing table",
+      pages: [{ index: 0, markdown: "[tbl-0.md](tbl-0.md)", tables: [] }],
+      code: "missing_table_reference",
+    },
+    {
+      name: "cross-page table",
+      pages: [
+        { index: 0, markdown: "[tbl-0.md](tbl-0.md)" },
+        {
+          index: 1,
+          markdown: "table",
+          tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
         },
       ],
-    ]));
-
-  it("rejects table references it cannot place", () =>
-    cases([
+      code: "cross_page_table_reference",
+    },
+    {
+      name: "duplicate table ID on multiple pages",
+      pages: [
+        {
+          index: 0,
+          markdown: "[tbl-0.md](tbl-0.md)",
+          tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
+        },
+        {
+          index: 1,
+          markdown: "[tbl-0.md](tbl-0.md)",
+          tables: [{ id: "tbl-0", content: "| B |\n|---|" }],
+        },
+      ],
+      code: "invalid_table_reference",
+    },
+    {
+      name: "duplicate placeholder",
+      pages: [
+        {
+          index: 0,
+          markdown: "[tbl-0.md](tbl-0.md)\n[tbl-0.md](tbl-0.md)",
+          tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
+        },
+      ],
+      code: "invalid_table_reference",
+    },
+    {
+      name: "contentless table",
+      pages: [
+        {
+          index: 0,
+          markdown: "[tbl-0.md](tbl-0.md)",
+          tables: [{ id: "tbl-0", content: " \n " }],
+        },
+      ],
+      code: "invalid_table_reference",
+    },
+    {
+      name: "unplaced table",
+      pages: [
+        {
+          index: 0,
+          markdown: "Narrative",
+          tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
+        },
+      ],
+      code: "unplaced_table",
+    },
+  ].map(
+    ({ name, pages, code }) =>
       [
-        "still rejects an unplaced table when a header and footer are present",
+        `rejects ${name} references`,
+        () => {
+          const payload = { pages: pages.map(page) };
+
+          expect(() => mergeMistralPages(payload, "model")).toThrow(
+            expect.objectContaining({ code, retryable: true }),
+          );
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
+
+  for (const [label, caseBody] of [
+    { header: 5 },
+    { footer: { text: "x" } },
+  ].map(
+    (fields) =>
+      [
+        `rejects a non-string header or footer as malformed_response: ${JSON.stringify(fields)}`,
         () => {
           expect(() =>
             mergeMistralPages(
-              {
-                pages: [
-                  page({
-                    index: 0,
-                    header: "H",
-                    markdown: "Body",
-                    footer: "F",
-                    tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
-                  }),
-                ],
-              },
+              { pages: [page({ index: 0, markdown: "Body", ...fields })] },
               "model",
             ),
-          ).toThrow(expect.objectContaining({ code: "unplaced_table" }));
+          ).toThrow(expect.objectContaining({ code: "malformed_response" }));
         },
+      ] as const,
+  ))
+    it(label, caseBody);
+
+  for (const [label, caseBody] of [
+    { pages: [] },
+    { pages: [{ index: 0, markdown: "" }] },
+    { pages: [{ index: 1, markdown: "content" }] },
+    {
+      pages: [
+        { index: 0, markdown: "a" },
+        { index: 0, markdown: "b" },
       ],
-      ...[
-        {
-          name: "missing table",
-          pages: [{ index: 0, markdown: "[tbl-0.md](tbl-0.md)", tables: [] }],
-          code: "missing_table_reference",
+    },
+  ].map(
+    (payload) =>
+      [
+        `rejects malformed or entirely empty results: ${JSON.stringify(payload)}`,
+        () => {
+          expect(() => mergeMistralPages(payload, "model")).toThrow(
+            MistralOcrError,
+          );
         },
-        {
-          name: "cross-page table",
-          pages: [
-            { index: 0, markdown: "[tbl-0.md](tbl-0.md)" },
-            {
-              index: 1,
-              markdown: "table",
-              tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
-            },
-          ],
-          code: "cross_page_table_reference",
-        },
-        {
-          name: "duplicate table ID on multiple pages",
-          pages: [
-            {
-              index: 0,
-              markdown: "[tbl-0.md](tbl-0.md)",
-              tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
-            },
-            {
-              index: 1,
-              markdown: "[tbl-0.md](tbl-0.md)",
-              tables: [{ id: "tbl-0", content: "| B |\n|---|" }],
-            },
-          ],
-          code: "invalid_table_reference",
-        },
-        {
-          name: "duplicate placeholder",
-          pages: [
-            {
-              index: 0,
-              markdown: "[tbl-0.md](tbl-0.md)\n[tbl-0.md](tbl-0.md)",
-              tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
-            },
-          ],
-          code: "invalid_table_reference",
-        },
-        {
-          name: "contentless table",
-          pages: [
-            {
-              index: 0,
-              markdown: "[tbl-0.md](tbl-0.md)",
-              tables: [{ id: "tbl-0", content: " \n " }],
-            },
-          ],
-          code: "invalid_table_reference",
-        },
-        {
-          name: "unplaced table",
-          pages: [
-            {
-              index: 0,
-              markdown: "Narrative",
-              tables: [{ id: "tbl-0", content: "| A |\n|---|" }],
-            },
-          ],
-          code: "unplaced_table",
-        },
-      ].map(
-        ({ name, pages, code }) =>
-          [
-            `rejects ${name} references`,
-            () => {
-              const payload = {
-                pages: pages.map((page) => ({
-                  dimensions: { width: 100, height: 100 },
-                  blocks: [],
-                  ...page,
-                })),
-              };
-
-              expect(() => mergeMistralPages(payload, "model")).toThrow(
-                expect.objectContaining({ code, retryable: true }),
-              );
-            },
-          ] as const,
-      ),
-    ]));
-
-  it("rejects malformed pages and entirely empty results", () =>
-    cases([
-      ...[{ header: 5 }, { footer: { text: "x" } }].map(
-        (fields) =>
-          [
-            `rejects a non-string header or footer as malformed_response: ${JSON.stringify(fields)}`,
-            () => {
-              expect(() =>
-                mergeMistralPages(
-                  { pages: [page({ index: 0, markdown: "Body", ...fields })] },
-                  "model",
-                ),
-              ).toThrow(
-                expect.objectContaining({ code: "malformed_response" }),
-              );
-            },
-          ] as const,
-      ),
-      ...[
-        { pages: [] },
-        { pages: [{ index: 0, markdown: "" }] },
-        { pages: [{ index: 1, markdown: "content" }] },
-        {
-          pages: [
-            { index: 0, markdown: "a" },
-            { index: 0, markdown: "b" },
-          ],
-        },
-      ].map(
-        (payload) =>
-          [
-            `rejects malformed or entirely empty results: ${JSON.stringify(payload)}`,
-            () => {
-              expect(() => mergeMistralPages(payload, "model")).toThrow(
-                MistralOcrError,
-              );
-            },
-          ] as const,
-      ),
-    ]));
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("requests structural OCR fields and keeps annotation off by default", async () => {
     process.env.MISTRAL_API_KEY = "secret";
@@ -429,9 +390,9 @@ describe("Mistral OCR Markdown conversion", () => {
     expect(JSON.stringify(request)).not.toContain('image_base64":true');
   });
 
-  it("classifies HTTP 429, 500 and 503 as retryable", () =>
-    cases(
-      [429, 500, 503].map((status) => [
+  for (const [label, caseBody] of [429, 500, 503].map(
+    (status) =>
+      [
         `classifies HTTP ${status} as retryable`,
         async () => {
           process.env.MISTRAL_API_KEY = "secret";
@@ -444,9 +405,9 @@ describe("Mistral OCR Markdown conversion", () => {
             retryable: true,
           });
         },
-      ]),
-      { reset: restoreMocksAndEnv },
-    ));
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("retries transient failures three total attempts after 60 seconds and 5 minutes", () => {
     expect(getPdfOcrRetryDelayMs(1, true)).toBe(60_000);

@@ -1,95 +1,46 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import { cases } from "./helpers/cases";
+import {
+  OFFLINE_OPENAI_ENV,
+  openAiFetchStub,
+  runTsx,
+  withTempDir,
+} from "./helpers/crva-cli";
 
 // A fixed literal: no value is interpolated into the stub's source text.
 const STUB_FETCH =
   'globalThis.fetch = async () => Response.json({ ready: true, model: "gpt-6.1-sol", reasoning_effort: "medium" });';
 
-function runAgentic(...args: string[]) {
-  return spawnSync(
-    process.execPath,
-    [
-      "--import",
-      "tsx",
-      "--import",
-      `data:text/javascript,${encodeURIComponent(STUB_FETCH)}`,
-      "scripts/crva-agentic-extraction/run-agentic.ts",
-      ...args,
-    ],
-    { encoding: "utf8", timeout: 30_000 },
-  );
-}
+const runAgentic = (...args: string[]) =>
+  runTsx("scripts/crva-agentic-extraction/run-agentic.ts", args, {
+    preload: STUB_FETCH,
+  });
 
-function runRefs(...args: string[]) {
-  return spawnSync(
-    process.execPath,
-    [
-      "--import",
-      "tsx",
-      "--import",
-      `data:text/javascript,${encodeURIComponent(STUB_FETCH)}`,
-      "scripts/crva-agentic-extraction/run-agentic-refs.ts",
-      ...args,
-    ],
-    { encoding: "utf8", timeout: 30_000 },
-  );
-}
+const runRefs = (...args: string[]) =>
+  runTsx("scripts/crva-agentic-extraction/run-agentic-refs.ts", args, {
+    preload: STUB_FETCH,
+  });
 
 // A fixed literal: the offline transport answers the reference mapping call.
-const STUB_REFERENCE_LLM = `
-  import { createRequire } from "node:module";
-  import { pathToFileURL } from "node:url";
-  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"items":[{"index":0,"author":"Example Office","title":"A coast survey","year":2021}]}' } }] });
-  const require = createRequire(process.cwd() + "/package.json");
-  require("openai/shims/web");
-  const webShim = require.resolve("openai/shims/web");
-  await import(pathToFileURL(webShim.replace(/\.js$/, ".mjs")).href);
-`;
+const STUB_REFERENCE_LLM = openAiFetchStub(
+  `Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"items":[{"index":0,"author":"Example Office","title":"A coast survey","year":2021}]}' } }] })`,
+);
 
-function runRefsWithReferenceLlm(...args: string[]) {
-  return spawnSync(
-    process.execPath,
-    [
-      "--import",
-      "tsx",
-      "--import",
-      `data:text/javascript,${encodeURIComponent(STUB_REFERENCE_LLM)}`,
-      "scripts/crva-agentic-extraction/run-agentic-refs.ts",
-      ...args,
-    ],
-    {
-      encoding: "utf8",
-      timeout: 30_000,
-      env: {
-        ...process.env,
-        LLM_PROVIDER: "openai",
-        LLM_CONFIG_PATH: path.resolve("llm_config.yaml"),
-        LLM_BASE_URL: "http://127.0.0.1:1/v1",
-        OPENAI_API_KEY: "stub-for-offline-tests",
-      },
-    },
-  );
-}
+const runRefsWithReferenceLlm = (...args: string[]) =>
+  runTsx("scripts/crva-agentic-extraction/run-agentic-refs.ts", args, {
+    preload: STUB_REFERENCE_LLM,
+    env: OFFLINE_OPENAI_ENV,
+  });
 
 const QUOTE = "The coastline defines the boundary of the city.";
 
 async function recoveryFixture(
   test: (dir: string, args: string[]) => Promise<void>,
 ) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "crva-recovery-"));
-  try {
+  await withTempDir("crva-recovery-", async (dir) => {
     const ocr = path.join(dir, "ocr");
     await mkdir(ocr);
     await writeFile(
@@ -115,13 +66,15 @@ async function recoveryFixture(
       "--results-dir",
       dir,
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
 }
 
 async function save(dir: string, name: string, data: unknown) {
   await writeFile(path.join(dir, name), JSON.stringify(data));
+}
+
+async function readJson(dir: string, name: string) {
+  return JSON.parse(await readFile(path.join(dir, name), "utf8"));
 }
 
 async function originalInputs(dir: string) {
@@ -251,9 +204,7 @@ describe("run-agentic-refs CLI", () => {
               const result = runRefs(...args);
               expect(result.stderr).toContain("Missing results: single-2");
               expect(result.status).toBe(0);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats).toMatchObject({
                 status: "ok",
                 extractionJobs: { completed: 2, expected: 3 },
@@ -267,9 +218,7 @@ describe("run-agentic-refs CLI", () => {
                 group: "single-2",
                 status: "missing",
               });
-              const part3 = JSON.parse(
-                await readFile(path.join(dir, "part-3.json"), "utf8"),
-              );
+              const part3 = await readJson(dir, "part-3.json");
               expect(part3.stats.run).toBe(3);
             });
           },
@@ -286,9 +235,7 @@ describe("run-agentic-refs CLI", () => {
               });
               const result = runRefs(...args);
               expect(result.status).toBe(1);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats.extractionJobs).toEqual({
                 completed: 1,
                 expected: 3,
@@ -323,9 +270,7 @@ describe("run-agentic-refs CLI", () => {
                   const result = runRefs(...args);
                   expect(result.status).toBe(1);
                   expect(result.stderr).toMatch(/single-2: .*job_first/);
-                  const run = JSON.parse(
-                    await readFile(path.join(dir, "run-1.json"), "utf8"),
-                  );
+                  const run = await readJson(dir, "run-1.json");
                   expect(run.stats.extractionJobs).toEqual({
                     completed: 1,
                     expected: 3,
@@ -353,9 +298,7 @@ describe("run-agentic-refs CLI", () => {
               );
               expect(result.stderr).not.toContain("Missing results");
               expect(result.status).toBe(0);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats).toMatchObject({
                 status: "ok",
                 extractionJobs: { completed: 2, expected: 3 },
@@ -384,9 +327,7 @@ describe("run-agentic-refs CLI", () => {
               const result = runRefs(...args);
               expect(result.status).toBe(0);
               expect(result.stderr).toContain("Ignoring invalid run-1.json");
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats.extractionJobs).toEqual({
                 completed: 3,
                 expected: 3,
@@ -408,9 +349,7 @@ describe("run-agentic-refs CLI", () => {
 
               const result = runRefs(...args);
               expect(result.status).toBe(1);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run).toMatchObject({
                 stats: {
                   status: "failed",
@@ -457,9 +396,7 @@ describe("run-agentic-refs CLI", () => {
                   const result = runRefs(...args);
                   expect(result.status).toBe(1);
                   expect(result.stderr).toContain("references.json is missing");
-                  const run = JSON.parse(
-                    await readFile(path.join(dir, "run-1.json"), "utf8"),
-                  );
+                  const run = await readJson(dir, "run-1.json");
                   expect(run).toMatchObject({
                     stats: { status: "failed" },
                     bundle: null,
@@ -469,9 +406,7 @@ describe("run-agentic-refs CLI", () => {
                     expect(job.status).toBe("completed");
                   }
                   if (mode !== "groups") {
-                    const part = JSON.parse(
-                      await readFile(path.join(dir, "part-1.json"), "utf8"),
-                    );
+                    const part = await readJson(dir, "part-1.json");
                     expect(part).toMatchObject({
                       stats: { status: "failed" },
                       bundle: null,
@@ -517,9 +452,7 @@ Example Office. (2021). A coast survey.`,
                 "--rerun-references",
               );
               expect(result.status).toBe(0);
-              const references = JSON.parse(
-                await readFile(path.join(dir, "references.json"), "utf8"),
-              );
+              const references = await readJson(dir, "references.json");
               expect(references.references).toEqual([
                 {
                   author: "Example Office",
@@ -527,9 +460,7 @@ Example Office. (2021). A coast survey.`,
                   year: 2021,
                 },
               ]);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats.status).toBe("ok");
               expect(run.agentic.referencesMissing).toBe(false);
             });
@@ -550,9 +481,7 @@ Example Office. (2021). A coast survey.`,
               const result = runRefs(...args);
               expect(result.status).toBe(0);
               expect(result.stderr).toBe("");
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.agentic.referencesMissing).toBe(false);
             });
           },
@@ -580,9 +509,7 @@ Example Office. (2021). A coast survey.`,
               const result = runRefs(...args);
               expect(result.stderr).toBe("");
               expect(result.status).toBe(0);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.agentic.referenceMode).toBe("replace");
               expect(run.bundle.values).toHaveLength(1);
               const conflict = runRefs(...args, "--combine", "vote");
@@ -612,9 +539,7 @@ Example Office. (2021). A coast survey.`,
               });
               const result = runRefs(...args);
               expect(result.status).toBe(0);
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.agentic.plan.combine).toBe("union");
               expect(run.agentic.referenceMode).toBe("replace");
             });
@@ -645,17 +570,13 @@ Example Office. (2021). A coast survey.`,
                 "union",
               );
               expect(result.status).toBe(0);
-              const plan = JSON.parse(
-                await readFile(path.join(dir, "run-plan.json"), "utf8"),
-              );
+              const plan = await readJson(dir, "run-plan.json");
               expect(plan).toEqual({
                 ...savedPlan,
                 referencePass: false,
                 inputs: await originalInputs(dir),
               });
-              const run = JSON.parse(
-                await readFile(path.join(dir, "run-1.json"), "utf8"),
-              );
+              const run = await readJson(dir, "run-1.json");
               expect(run.stats.extractionJobs).toEqual({
                 completed: 3,
                 expected: 3,

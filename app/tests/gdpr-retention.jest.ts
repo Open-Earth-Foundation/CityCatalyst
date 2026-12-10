@@ -6,7 +6,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 import { Op } from "sequelize";
 
 const userUpdate = jest.fn(async () => undefined);
@@ -70,7 +69,7 @@ beforeAll(async () => {
 
 describe("retention job", () => {
   /** Also run between the cases of a merged test, so each starts like a separate test. */
-  function resetState() {
+  beforeEach(() => {
     jest.clearAllMocks();
     delete process.env.GDPR_RETENTION_DRY_RUN;
     process.env.GDPR_RETENTION_ENABLED = "true";
@@ -79,84 +78,65 @@ describe("retention job", () => {
     emptyFindAll.mockResolvedValue([]);
     tokenFindAll.mockResolvedValue([token]);
     transaction.mockImplementation(async (work) => work({}));
-  }
+  });
 
-  beforeEach(resetState);
+  it("skips every policy when retention is not enabled", async () => {
+    delete process.env.GDPR_RETENTION_ENABLED;
+    const result = await enforceRetentionPolicies(
+      new Date("2026-09-28T03:15:00.000Z"),
+    );
 
-  it("enforces the retention policies only when enabled and not in a dry run", () =>
-    cases(
-      [
-        [
-          "skips every policy when retention is not enabled",
-          async () => {
-            delete process.env.GDPR_RETENTION_ENABLED;
-            const result = await enforceRetentionPolicies(
-              new Date("2026-09-28T03:15:00.000Z"),
-            );
+    expect(result.enabled).toBe(false);
+    expect(userFindAll).not.toHaveBeenCalled();
+    expect(userUpdate).not.toHaveBeenCalled();
+    expect(inviteDestroy).not.toHaveBeenCalled();
+    expect(tokenDestroy).not.toHaveBeenCalled();
+    expect(logCreate).not.toHaveBeenCalled();
+  });
 
-            expect(result.enabled).toBe(false);
-            expect(userFindAll).not.toHaveBeenCalled();
-            expect(userUpdate).not.toHaveBeenCalled();
-            expect(inviteDestroy).not.toHaveBeenCalled();
-            expect(tokenDestroy).not.toHaveBeenCalled();
-            expect(logCreate).not.toHaveBeenCalled();
-          },
-        ],
-        [
-          "only selects accounts that have not already been anonymized",
-          async () => {
-            await enforceRetentionPolicies(
-              new Date("2026-09-28T03:15:00.000Z"),
-            );
-            const where = userFindAll.mock.calls[0][0].where as {
-              anonymizedAt: Record<symbol, unknown>;
-            };
-            expect(where.anonymizedAt[Op.is]).toBeNull();
-          },
-        ],
-        [
-          "anonymizes, deletes the stale invite, and revokes the token",
-          async () => {
-            const result = await enforceRetentionPolicies(
-              new Date("2026-09-28T03:15:00.000Z"),
-            );
+  it("only selects accounts that have not already been anonymized", async () => {
+    await enforceRetentionPolicies(new Date("2026-09-28T03:15:00.000Z"));
+    const where = userFindAll.mock.calls[0][0].where as {
+      anonymizedAt: Record<symbol, unknown>;
+    };
+    expect(where.anonymizedAt[Op.is]).toBeNull();
+  });
 
-            expect(userUpdate).toHaveBeenCalled();
-            expect(inviteDestroy).toHaveBeenCalled();
-            expect(tokenDestroy).toHaveBeenCalled();
-            expect(logCreate).toHaveBeenCalledTimes(3);
-            expect(result.dryRun).toBe(false);
-            expect(result.inactiveAccountAnonymize).toEqual({
-              matched: 1,
-              applied: 1,
-              failed: 0,
-            });
-            expect(result.staleInviteDelete.applied).toBe(1);
-            expect(result.unusedTokenRevoke.applied).toBe(1);
-          },
-        ],
-        [
-          "logs a dry run and leaves the rows unchanged",
-          async () => {
-            process.env.GDPR_RETENTION_DRY_RUN = "true";
-            const result = await enforceRetentionPolicies(
-              new Date("2026-09-28T03:15:00.000Z"),
-            );
+  it("anonymizes, deletes the stale invite, and revokes the token", async () => {
+    const result = await enforceRetentionPolicies(
+      new Date("2026-09-28T03:15:00.000Z"),
+    );
 
-            expect(result.dryRun).toBe(true);
-            expect(userUpdate).not.toHaveBeenCalled();
-            expect(inviteDestroy).not.toHaveBeenCalled();
-            expect(tokenDestroy).not.toHaveBeenCalled();
-            expect(logCreate).toHaveBeenCalledWith(
-              expect.objectContaining({
-                dryRun: true,
-                action: "anonymize_user",
-              }),
-              expect.anything(),
-            );
-          },
-        ],
-      ],
-      { reset: resetState },
-    ));
+    expect(userUpdate).toHaveBeenCalled();
+    expect(inviteDestroy).toHaveBeenCalled();
+    expect(tokenDestroy).toHaveBeenCalled();
+    expect(logCreate).toHaveBeenCalledTimes(3);
+    expect(result.dryRun).toBe(false);
+    expect(result.inactiveAccountAnonymize).toEqual({
+      matched: 1,
+      applied: 1,
+      failed: 0,
+    });
+    expect(result.staleInviteDelete.applied).toBe(1);
+    expect(result.unusedTokenRevoke.applied).toBe(1);
+  });
+
+  it("logs a dry run and leaves the rows unchanged", async () => {
+    process.env.GDPR_RETENTION_DRY_RUN = "true";
+    const result = await enforceRetentionPolicies(
+      new Date("2026-09-28T03:15:00.000Z"),
+    );
+
+    expect(result.dryRun).toBe(true);
+    expect(userUpdate).not.toHaveBeenCalled();
+    expect(inviteDestroy).not.toHaveBeenCalled();
+    expect(tokenDestroy).not.toHaveBeenCalled();
+    expect(logCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dryRun: true,
+        action: "anonymize_user",
+      }),
+      expect.anything(),
+    );
+  });
 });

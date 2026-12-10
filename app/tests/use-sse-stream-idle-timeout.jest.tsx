@@ -1,36 +1,21 @@
 /** @jest-environment jsdom */
 
-import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
+import { expect, it, jest } from "@jest/globals";
 import { ReadableStream } from "node:stream/web";
-import { TextDecoder, TextEncoder } from "node:util";
-import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  STREAM_STALLED_CODE,
-  useSSEStream,
-  type SSEStreamController,
-} from "@/hooks/useSSEStream";
+import { TextEncoder } from "node:util";
+import { act } from "react";
+import { STREAM_STALLED_CODE } from "@/hooks/useSSEStream";
+import { setupSSEHarness } from "./helpers/sse-harness";
 
 const IDLE_TIMEOUT_MS = 60;
-const originalFetch = globalThis.fetch;
-const originalTextDecoder = globalThis.TextDecoder;
 const onError = jest.fn();
 const onComplete = jest.fn();
 const encoder = new TextEncoder();
-let controller: SSEStreamController;
-let root: Root;
-
-function Harness() {
-  const stream = useSSEStream({
-    onError,
-    onComplete,
-    idleTimeoutMs: IDLE_TIMEOUT_MS,
-  });
-  useEffect(() => {
-    controller = stream;
-  }, [stream]);
-  return null;
-}
+const sse = setupSSEHarness({
+  onError,
+  onComplete,
+  idleTimeoutMs: IDLE_TIMEOUT_MS,
+});
 
 // A fetch whose body follows the request's abort signal, like the browser's.
 function mockStreamingFetch(
@@ -52,34 +37,12 @@ function mockStreamingFetch(
   }) as unknown as typeof fetch;
 }
 
-beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  Object.defineProperty(globalThis, "TextDecoder", {
-    configurable: true,
-    value: TextDecoder,
-  });
-  onError.mockClear();
-  onComplete.mockClear();
-  root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Harness />));
-});
-
-afterEach(async () => {
-  await act(async () => root.unmount());
-  globalThis.fetch = originalFetch;
-  Object.defineProperty(globalThis, "TextDecoder", {
-    configurable: true,
-    value: originalTextDecoder,
-  });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
-
 it("cancels a silent stream and reports it as stalled, not as a user cancel", async () => {
   mockStreamingFetch((send) => send(": keep-alive\n\n"));
 
   await act(async () => {
     await expect(
-      controller.startStream("/api/v1/chat/messages"),
+      sse.controller.startStream("/api/v1/chat/messages"),
     ).rejects.toMatchObject({ name: "StreamStalledError" });
   });
 
@@ -106,7 +69,7 @@ it("treats heartbeats as activity so a slow answer is not cut off", async () => 
     }, IDLE_TIMEOUT_MS / 2);
   });
 
-  await act(async () => controller.startStream("/api/v1/chat/messages"));
+  await act(async () => sse.controller.startStream("/api/v1/chat/messages"));
 
   expect(onError).not.toHaveBeenCalled();
   expect(onComplete).toHaveBeenCalledTimes(1);
@@ -119,7 +82,7 @@ it("passes the error code and stream state from an SSE error event", async () =>
     close();
   });
 
-  await act(async () => controller.startStream("/api/v1/chat/messages"));
+  await act(async () => sse.controller.startStream("/api/v1/chat/messages"));
 
   expect(onError).toHaveBeenCalledTimes(1);
   expect(onError).toHaveBeenCalledWith("Boom", "provider_error", {

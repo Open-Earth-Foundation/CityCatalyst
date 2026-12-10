@@ -7,6 +7,19 @@ const utilPath = resolve(process.cwd(), "seeders/util/util.cjs");
 
 type QueryOptions = { transaction?: unknown };
 
+const { bulkUpsert } = loadCjs(utilPath) as {
+  bulkUpsert: (
+    queryInterface: unknown,
+    tableName: string,
+    entries: Record<string, unknown>[],
+    idColumnName: string,
+    transaction: unknown,
+    debug?: boolean,
+    insertTimestampsOnCreate?: boolean,
+    protectColumn?: string | null,
+  ) => Promise<void>;
+};
+
 function makeQueryInterface(rows: Record<string, unknown>[]) {
   const bulkInsertCalls: unknown[] = [];
   const bulkUpdateCalls: unknown[] = [];
@@ -55,19 +68,6 @@ function makeQueryInterface(rows: Record<string, unknown>[]) {
 
 describe("bulkUpsert protectColumn", () => {
   it("skips updating rows where the protect column is true", async () => {
-    const { bulkUpsert } = loadCjs(utilPath) as {
-      bulkUpsert: (
-        queryInterface: unknown,
-        tableName: string,
-        entries: Record<string, unknown>[],
-        idColumnName: string,
-        transaction: unknown,
-        debug?: boolean,
-        insertTimestampsOnCreate?: boolean,
-        protectColumn?: string | null,
-      ) => Promise<void>;
-    };
-
     const { queryInterface, bulkUpdateCalls, bulkInsertCalls } =
       makeQueryInterface([
         { id: "protected-1", is_manually_edited: true },
@@ -101,16 +101,6 @@ describe("bulkUpsert protectColumn", () => {
   });
 
   it("updates every existing row when no protect column is given", async () => {
-    const { bulkUpsert } = loadCjs(utilPath) as {
-      bulkUpsert: (
-        queryInterface: unknown,
-        tableName: string,
-        entries: Record<string, unknown>[],
-        idColumnName: string,
-        transaction: unknown,
-      ) => Promise<void>;
-    };
-
     const { queryInterface, bulkUpdateCalls } = makeQueryInterface([
       { id: "row-1", is_manually_edited: true },
     ]);

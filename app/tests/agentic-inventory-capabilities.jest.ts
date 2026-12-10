@@ -8,7 +8,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 import createHttpError from "http-errors";
 import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
@@ -184,7 +183,7 @@ describe("GHGI inventory internal CA capability routes", () => {
     await createNotEstimatedValue(inventory.inventoryId);
   });
 
-  function setUpRouteState() {
+  beforeEach(() => {
     setupTests();
     jest.spyOn(Auth, "getServerSession").mockResolvedValue({
       user: { ...testUserData, id: capabilityUserId },
@@ -192,15 +191,7 @@ describe("GHGI inventory internal CA capability routes", () => {
     } as AppSession);
     process.env.CC_SERVICE_API_KEY = serviceKey;
     process.env.NEXT_PUBLIC_FEATURE_FLAGS = "CA_SERVICE_INTEGRATION";
-  }
-
-  /** Gives each case of a merged test the state a separate test starts from. */
-  function resetRouteState() {
-    jest.restoreAllMocks();
-    setUpRouteState();
-  }
-
-  beforeEach(setUpRouteState);
+  });
 
   afterEach(() => {
     jest.restoreAllMocks();
@@ -246,433 +237,306 @@ describe("GHGI inventory internal CA capability routes", () => {
     }
   });
 
-  it(
-    "lists the inventories the user can access, with the project breakdown",
-    () =>
-      cases(
-        [
-          [
-            "lists accessible inventories with no filters",
-            async () => {
-              const res = await listAccessibleRoute(listAccessibleRequest(), {
-                params: Promise.resolve({}),
-              });
+  it("lists accessible inventories with no filters", async () => {
+    const payload = await listAccessible();
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
+    expect(payload.action).toBe(INVENTORY_LIST_ACCESSIBLE_CAPABILITY);
+    expect(payload.success).toBe(true);
+    expect(payload.data.access_scope).toBe("projects");
+    expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
+    expect(payload.data.total_inventories).toBeGreaterThanOrEqual(2);
+    expect(payload.data.by_project).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          organization_id: testData.organizationId,
+          organization_name: "Test Organization",
+          project_id: testData.projectId,
+          project_name: "Test Project",
+          total_cities: expect.any(Number),
+          total_inventories: expect.any(Number),
+        }),
+      ]),
+    );
+    expect(payload.data.cities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          city_id: city.cityId,
+          name: "New York",
+          country: "United States of America",
+          project_id: testData.projectId,
+          project_name: "Test Project",
+          organization_id: testData.organizationId,
+          organization_name: "Test Organization",
+          inventories: expect.arrayContaining([
+            expect.objectContaining({
+              inventory_id: inventory.inventoryId,
+              year: 2024,
+              updated_at: expect.any(String),
+            }),
+            expect.objectContaining({
+              inventory_id: priorYearInventory.inventoryId,
+              year: 2023,
+            }),
+          ]),
+        }),
+      ]),
+    );
+  }, 90000);
 
-              expect(payload.action).toBe(INVENTORY_LIST_ACCESSIBLE_CAPABILITY);
-              expect(payload.success).toBe(true);
-              expect(payload.data.access_scope).toBe("projects");
-              expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
-              expect(payload.data.total_inventories).toBeGreaterThanOrEqual(2);
-              expect(payload.data.by_project).toEqual(
-                expect.arrayContaining([
-                  expect.objectContaining({
-                    organization_id: testData.organizationId,
-                    organization_name: "Test Organization",
-                    project_id: testData.projectId,
-                    project_name: "Test Project",
-                    total_cities: expect.any(Number),
-                    total_inventories: expect.any(Number),
-                  }),
-                ]),
-              );
-              expect(payload.data.cities).toEqual(
-                expect.arrayContaining([
-                  expect.objectContaining({
-                    city_id: city.cityId,
-                    name: "New York",
-                    country: "United States of America",
-                    project_id: testData.projectId,
-                    project_name: "Test Project",
-                    organization_id: testData.organizationId,
-                    organization_name: "Test Organization",
-                    inventories: expect.arrayContaining([
-                      expect.objectContaining({
-                        inventory_id: inventory.inventoryId,
-                        year: 2024,
-                        updated_at: expect.any(String),
-                      }),
-                      expect.objectContaining({
-                        inventory_id: priorYearInventory.inventoryId,
-                        year: 2023,
-                      }),
-                    ]),
-                  }),
-                ]),
-              );
-            },
-          ],
-          [
-            "includes organization/project breakdown for project-admin cities",
-            async () => {
-              const res = await listAccessibleRoute(listAccessibleRequest(), {
-                params: Promise.resolve({}),
-              });
+  it("includes organization/project breakdown for project-admin cities", async () => {
+    const payload = await listAccessible();
+    const matchingCity = payload.data.cities.find(
+      (candidate: { city_id: string }) =>
+        candidate.city_id === projectAdminOnlyCity.cityId,
+    );
+    const projectBreakdown = payload.data.by_project.find(
+      (entry: { project_id: string | null }) =>
+        entry.project_id === testData.projectId,
+    );
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const matchingCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === projectAdminOnlyCity.cityId,
-              );
-              const projectBreakdown = payload.data.by_project.find(
-                (entry: { project_id: string | null }) =>
-                  entry.project_id === testData.projectId,
-              );
+    expect(matchingCity).toEqual(
+      expect.objectContaining({
+        city_id: projectAdminOnlyCity.cityId,
+        project_id: testData.projectId,
+        project_name: "Test Project",
+        organization_id: testData.organizationId,
+        organization_name: "Test Organization",
+      }),
+    );
+    expect(projectBreakdown).toEqual(
+      expect.objectContaining({
+        project_id: testData.projectId,
+        organization_id: testData.organizationId,
+        total_cities: expect.any(Number),
+        total_inventories: expect.any(Number),
+      }),
+    );
+    expect(projectBreakdown.total_cities).toBeGreaterThanOrEqual(2);
+    expect(projectBreakdown.total_inventories).toBeGreaterThanOrEqual(3);
+  }, 90000);
 
-              expect(matchingCity).toEqual(
-                expect.objectContaining({
-                  city_id: projectAdminOnlyCity.cityId,
-                  project_id: testData.projectId,
-                  project_name: "Test Project",
-                  organization_id: testData.organizationId,
-                  organization_name: "Test Organization",
-                }),
-              );
-              expect(projectBreakdown).toEqual(
-                expect.objectContaining({
-                  project_id: testData.projectId,
-                  organization_id: testData.organizationId,
-                  total_cities: expect.any(Number),
-                  total_inventories: expect.any(Number),
-                }),
-              );
-              expect(projectBreakdown.total_cities).toBeGreaterThanOrEqual(2);
-              expect(projectBreakdown.total_inventories).toBeGreaterThanOrEqual(
-                3,
-              );
-            },
-          ],
-          [
-            "lists project-admin inventories without direct city membership",
-            async () => {
-              const directAssignmentCount = await db.models.CityUser.count({
-                where: {
-                  cityId: projectAdminOnlyCity.cityId,
-                  userId: capabilityUserId,
-                },
-              });
+  it("lists project-admin inventories without direct city membership", async () => {
+    const directAssignmentCount = await db.models.CityUser.count({
+      where: {
+        cityId: projectAdminOnlyCity.cityId,
+        userId: capabilityUserId,
+      },
+    });
 
-              const res = await listAccessibleRoute(listAccessibleRequest(), {
-                params: Promise.resolve({}),
-              });
+    const payload = await listAccessible();
+    const matchingCity = payload.data.cities.find(
+      (candidate: { city_id: string }) =>
+        candidate.city_id === projectAdminOnlyCity.cityId,
+    );
+    const siblingProjectCity = payload.data.cities.find(
+      (candidate: { city_id: string }) =>
+        candidate.city_id === siblingProjectCityId,
+    );
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const matchingCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === projectAdminOnlyCity.cityId,
-              );
-              const siblingProjectCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === siblingProjectCityId,
-              );
+    expect(directAssignmentCount).toBe(0);
+    expect(matchingCity).toEqual(
+      expect.objectContaining({
+        city_id: projectAdminOnlyCity.cityId,
+        name: "Project Admin Only City",
+        inventories: expect.arrayContaining([
+          expect.objectContaining({
+            inventory_id: projectAdminOnlyInventory.inventoryId,
+            year: 2024,
+          }),
+        ]),
+      }),
+    );
+    expect(siblingProjectCity).toBeUndefined();
+  }, 90000);
 
-              expect(directAssignmentCount).toBe(0);
-              expect(matchingCity).toEqual(
-                expect.objectContaining({
-                  city_id: projectAdminOnlyCity.cityId,
-                  name: "Project Admin Only City",
-                  inventories: expect.arrayContaining([
-                    expect.objectContaining({
-                      inventory_id: projectAdminOnlyInventory.inventoryId,
-                      year: 2024,
-                    }),
-                  ]),
-                }),
-              );
-              expect(siblingProjectCity).toBeUndefined();
-            },
-          ],
-          [
-            "filters listed inventories through the permission service",
-            async () => {
-              const originalCanAccessInventory =
-                PermissionService.canAccessInventory.bind(PermissionService);
-              const accessSpy = jest
-                .spyOn(PermissionService, "canAccessInventory")
-                .mockImplementation(
-                  async (targetSession, targetInventoryId, options) => {
-                    if (targetInventoryId === priorYearInventory.inventoryId) {
-                      throw new createHttpError.Forbidden(
-                        "Access denied to inventory",
-                      );
-                    }
-                    return originalCanAccessInventory(
-                      targetSession,
-                      targetInventoryId,
-                      options,
-                    );
-                  },
-                );
+  it("filters listed inventories through the permission service", async () => {
+    const originalCanAccessInventory =
+      PermissionService.canAccessInventory.bind(PermissionService);
+    const accessSpy = jest
+      .spyOn(PermissionService, "canAccessInventory")
+      .mockImplementation(async (targetSession, targetInventoryId, options) => {
+        if (targetInventoryId === priorYearInventory.inventoryId) {
+          throw new createHttpError.Forbidden("Access denied to inventory");
+        }
+        return originalCanAccessInventory(
+          targetSession,
+          targetInventoryId,
+          options,
+        );
+      });
 
-              const res = await listAccessibleRoute(
-                listAccessibleRequest({ include_all_city_years: true }),
-                { params: Promise.resolve({}) },
-              );
+    const payload = await listAccessible({
+      include_all_city_years: true,
+    });
+    const matchingCity = payload.data.cities.find(
+      (candidate: { city_id: string }) => candidate.city_id === city.cityId,
+    );
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const matchingCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === city.cityId,
-              );
-
-              expect(accessSpy).toHaveBeenCalledWith(
-                expect.anything(),
-                inventory.inventoryId,
-                { includeResource: false },
-              );
-              expect(accessSpy).toHaveBeenCalledWith(
-                expect.anything(),
-                priorYearInventory.inventoryId,
-                { includeResource: false },
-              );
-              expect(matchingCity.inventories).toEqual([
-                expect.objectContaining({
-                  inventory_id: inventory.inventoryId,
-                }),
-              ]);
-              expect(
-                matchingCity.inventories.some(
-                  (candidate: { inventory_id: string }) =>
-                    candidate.inventory_id === priorYearInventory.inventoryId,
-                ),
-              ).toBe(false);
-
-              // by_project must match the permission-filtered city list.
-              const projectCities = payload.data.cities.filter(
-                (candidate: { project_id: string | null }) =>
-                  candidate.project_id === testData.projectId,
-              );
-              const projectBreakdown = payload.data.by_project.find(
-                (entry: { project_id: string | null }) =>
-                  entry.project_id === testData.projectId,
-              );
-              expect(projectBreakdown).toEqual(
-                expect.objectContaining({
-                  project_id: testData.projectId,
-                  total_cities: projectCities.length,
-                  total_inventories: projectCities.reduce(
-                    (sum: number, candidate: { inventories: unknown[] }) =>
-                      sum + candidate.inventories.length,
-                    0,
-                  ),
-                }),
-              );
-            },
-          ],
-        ],
-        { reset: resetRouteState },
+    expect(accessSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      inventory.inventoryId,
+      { includeResource: false },
+    );
+    expect(accessSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      priorYearInventory.inventoryId,
+      { includeResource: false },
+    );
+    expect(matchingCity.inventories).toEqual([
+      expect.objectContaining({
+        inventory_id: inventory.inventoryId,
+      }),
+    ]);
+    expect(
+      matchingCity.inventories.some(
+        (candidate: { inventory_id: string }) =>
+          candidate.inventory_id === priorYearInventory.inventoryId,
       ),
-    90000,
-  );
+    ).toBe(false);
 
-  it(
-    "filters accessible inventories by city and year",
-    () =>
-      cases(
-        [
-          [
-            "treats null list filters as omitted filters",
-            async () => {
-              const res = await listAccessibleRoute(
-                listAccessibleRequest({
-                  city_query: null,
-                  year: null,
-                  include_all_city_years: false,
-                }),
-                { params: Promise.resolve({}) },
-              );
+    // by_project must match the permission-filtered city list.
+    const projectCities = payload.data.cities.filter(
+      (candidate: { project_id: string | null }) =>
+        candidate.project_id === testData.projectId,
+    );
+    const projectBreakdown = payload.data.by_project.find(
+      (entry: { project_id: string | null }) =>
+        entry.project_id === testData.projectId,
+    );
+    expect(projectBreakdown).toEqual(
+      expect.objectContaining({
+        project_id: testData.projectId,
+        total_cities: projectCities.length,
+        total_inventories: projectCities.reduce(
+          (sum: number, candidate: { inventories: unknown[] }) =>
+            sum + candidate.inventories.length,
+          0,
+        ),
+      }),
+    );
+  }, 90000);
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
+  it("treats null list filters as omitted filters", async () => {
+    const payload = await listAccessible({
+      city_query: null,
+      year: null,
+      include_all_city_years: false,
+    });
 
-              expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
-              expect(payload.data.filters).toEqual({
-                city_id: null,
-                city_query: null,
-                year: null,
-                include_all_city_years: false,
-              });
-            },
-          ],
-          [
-            "filters inventories by exact city id",
-            async () => {
-              const res = await listAccessibleRoute(
-                listAccessibleRequest({
-                  city_id: city.cityId,
-                  include_all_city_years: true,
-                }),
-                { params: Promise.resolve({}) },
-              );
+    expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
+    expect(payload.data.filters).toEqual({
+      city_id: null,
+      city_query: null,
+      year: null,
+      include_all_city_years: false,
+    });
+  }, 90000);
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
+  it("filters inventories by exact city id", async () => {
+    const payload = await listAccessible({
+      city_id: city.cityId,
+      include_all_city_years: true,
+    });
 
-              expect(payload.data.cities).toHaveLength(1);
-              expect(payload.data.cities[0].city_id).toBe(city.cityId);
-              expect(payload.data.filters.city_id).toBe(city.cityId);
-            },
-          ],
-          [
-            "filters accessible inventories by city and year",
-            async () => {
-              const res = await listAccessibleRoute(
-                listAccessibleRequest({ city_query: "york", year: 2024 }),
-                { params: Promise.resolve({}) },
-              );
+    expect(payload.data.cities).toHaveLength(1);
+    expect(payload.data.cities[0].city_id).toBe(city.cityId);
+    expect(payload.data.filters.city_id).toBe(city.cityId);
+  }, 90000);
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const matchingCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === city.cityId,
-              );
+  it("filters accessible inventories by city and year", async () => {
+    const payload = await listAccessible({
+      city_query: "york",
+      year: 2024,
+    });
+    const matchingCity = payload.data.cities.find(
+      (candidate: { city_id: string }) => candidate.city_id === city.cityId,
+    );
 
-              expect(matchingCity.inventories).toEqual([
-                expect.objectContaining({
-                  inventory_id: inventory.inventoryId,
-                  year: 2024,
-                }),
-              ]);
-              expect(payload.data.filters).toEqual({
-                city_id: null,
-                city_query: "york",
-                year: 2024,
-                include_all_city_years: false,
-              });
-            },
-          ],
-          [
-            "returns all matching city years when requested",
-            async () => {
-              const res = await listAccessibleRoute(
-                listAccessibleRequest({
-                  city_query: "new york",
-                  year: 2024,
-                  include_all_city_years: true,
-                }),
-                { params: Promise.resolve({}) },
-              );
+    expect(matchingCity.inventories).toEqual([
+      expect.objectContaining({
+        inventory_id: inventory.inventoryId,
+        year: 2024,
+      }),
+    ]);
+    expect(payload.data.filters).toEqual({
+      city_id: null,
+      city_query: "york",
+      year: 2024,
+      include_all_city_years: false,
+    });
+  }, 90000);
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const matchingCity = payload.data.cities.find(
-                (candidate: { city_id: string }) =>
-                  candidate.city_id === city.cityId,
-              );
+  it("returns all matching city years when requested", async () => {
+    const payload = await listAccessible({
+      city_query: "new york",
+      year: 2024,
+      include_all_city_years: true,
+    });
+    const matchingCity = payload.data.cities.find(
+      (candidate: { city_id: string }) => candidate.city_id === city.cityId,
+    );
 
-              expect(
-                matchingCity.inventories.map(
-                  ({ year }: { year: number }) => year,
-                ),
-              ).toEqual([2024, 2023]);
-              expect(payload.data.filters).toEqual({
-                city_id: null,
-                city_query: "new york",
-                year: 2024,
-                include_all_city_years: true,
-              });
-            },
-          ],
-        ],
-        { reset: resetRouteState },
-      ),
-    90000,
-  );
+    expect(
+      matchingCity.inventories.map(({ year }: { year: number }) => year),
+    ).toEqual([2024, 2023]);
+    expect(payload.data.filters).toEqual({
+      city_id: null,
+      city_query: "new york",
+      year: 2024,
+      include_all_city_years: true,
+    });
+  }, 90000);
 
-  it(
-    "returns the status overview for a readable inventory in the stated city",
-    () =>
-      cases(
-        [
-          [
-            "returns compact whole-inventory status counts",
-            async () => {
-              const res = await statusOverviewRoute(
-                capabilityRequest(city.cityId),
-                {
-                  params: Promise.resolve({}),
-                },
-              );
+  it("returns compact whole-inventory status counts", async () => {
+    const res = await statusOverviewRoute(capabilityRequest(city.cityId), {
+      params: Promise.resolve({}),
+    });
 
-              await expectStatusCode(res, 200);
-              const payload = await res.json();
-              const stationaryEnergy = payload.data.by_sector.find(
-                (sector: { reference: string }) => sector.reference === "I",
-              );
-              const transportation = payload.data.by_sector.find(
-                (sector: { reference: string }) => sector.reference === "II",
-              );
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
+    const stationaryEnergy = payload.data.by_sector.find(
+      (sector: { reference: string }) => sector.reference === "I",
+    );
+    const transportation = payload.data.by_sector.find(
+      (sector: { reference: string }) => sector.reference === "II",
+    );
 
-              expect(payload.action).toBe(INVENTORY_STATUS_OVERVIEW_CAPABILITY);
-              expect(payload.success).toBe(true);
-              expect(payload.data.city).toBe(
-                "New York, United States of America",
-              );
-              expect(payload.data.inventory).toEqual({
-                year: 2024,
-                type: "gpc_basic",
-                gwp: "ar6",
-              });
-              expect(payload.data.completion.required).toBeGreaterThan(0);
-              expect(payload.data.completion.filled).toBeGreaterThan(0);
-              expect(stationaryEnergy.data_state.third_party).toBe(1);
-              expect(
-                transportation.data_state.manual_or_uploaded,
-              ).toBeGreaterThan(0);
-              expect(JSON.stringify(payload)).not.toContain(
-                inventory.inventoryId,
-              );
-              expect(JSON.stringify(payload)).not.toContain(city.cityId);
-            },
-          ],
-          [
-            "rejects mismatched city and inventory scope",
-            async () => {
-              const res = await statusOverviewRoute(
-                capabilityRequest(randomUUID()),
-                {
-                  params: Promise.resolve({}),
-                },
-              );
+    expect(payload.action).toBe(INVENTORY_STATUS_OVERVIEW_CAPABILITY);
+    expect(payload.success).toBe(true);
+    expect(payload.data.city).toBe("New York, United States of America");
+    expect(payload.data.inventory).toEqual({
+      year: 2024,
+      type: "gpc_basic",
+      gwp: "ar6",
+    });
+    expect(payload.data.completion.required).toBeGreaterThan(0);
+    expect(payload.data.completion.filled).toBeGreaterThan(0);
+    expect(stationaryEnergy.data_state.third_party).toBe(1);
+    expect(transportation.data_state.manual_or_uploaded).toBeGreaterThan(0);
+    expect(JSON.stringify(payload)).not.toContain(inventory.inventoryId);
+    expect(JSON.stringify(payload)).not.toContain(city.cityId);
+  }, 60000);
 
-              await expectStatusCode(res, 400);
-            },
-          ],
-          [
-            "uses read access permission only",
-            async () => {
-              const accessSpy = jest.spyOn(
-                PermissionService,
-                "canAccessInventory",
-              );
-              const editSpy = jest.spyOn(PermissionService, "canEditInventory");
+  it("rejects mismatched city and inventory scope", async () => {
+    const res = await statusOverviewRoute(capabilityRequest(randomUUID()), {
+      params: Promise.resolve({}),
+    });
 
-              const res = await statusOverviewRoute(
-                capabilityRequest(city.cityId),
-                {
-                  params: Promise.resolve({}),
-                },
-              );
+    await expectStatusCode(res, 400);
+  }, 60000);
 
-              await expectStatusCode(res, 200);
-              expect(accessSpy).toHaveBeenCalledWith(
-                expect.anything(),
-                inventoryId,
-              );
-              expect(editSpy).not.toHaveBeenCalled();
-            },
-          ],
-        ],
-        { reset: resetRouteState },
-      ),
-    60000,
-  );
+  it("uses read access permission only", async () => {
+    const accessSpy = jest.spyOn(PermissionService, "canAccessInventory");
+    const editSpy = jest.spyOn(PermissionService, "canEditInventory");
+
+    const res = await statusOverviewRoute(capabilityRequest(city.cityId), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 200);
+    expect(accessSpy).toHaveBeenCalledWith(expect.anything(), inventoryId);
+    expect(editSpy).not.toHaveBeenCalled();
+  }, 60000);
 
   it("returns sector shares, top emitters, and source summary", async () => {
     const res = await emissionsContextRoute(capabilityRequest(city.cityId), {
@@ -738,6 +602,14 @@ function listAccessibleRequest(overrides: Record<string, unknown> = {}) {
     undefined,
     serviceHeaders,
   );
+}
+
+async function listAccessible(overrides: Record<string, unknown> = {}) {
+  const res = await listAccessibleRoute(listAccessibleRequest(overrides), {
+    params: Promise.resolve({}),
+  });
+  await expectStatusCode(res, 200);
+  return res.json();
 }
 
 async function createNotEstimatedValue(

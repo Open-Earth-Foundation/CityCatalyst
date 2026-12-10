@@ -1,16 +1,8 @@
 /** @jest-environment jsdom */
 
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { beforeEach, expect, it, jest } from "@jest/globals";
 import { ChakraProvider } from "@chakra-ui/react";
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import translations from "@/i18n/locales/en/concept-notes.json";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type {
@@ -18,7 +10,7 @@ import type {
   EditProposal,
 } from "@/util/concept-note-edit-types";
 import type { ConceptNoteDraftChapter } from "@/util/types";
-import { cases } from "./helpers/cases";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 const observeWorkspace = jest.fn();
 jest.unstable_mockModule(
@@ -126,8 +118,9 @@ const { DocumentReviewToolbar, DocumentReviewFeedback, selectReviewProposal } =
   await import("@/components/ConceptNoteWorkspace/document-review");
 let controller: ReturnType<typeof useConceptNoteEdits>;
 let review: ReturnType<typeof useInlineReviewDecisions>;
-let root: Root;
 let container: HTMLDivElement;
+setupDomShims();
+const view = setupTestRoot(appTheme);
 
 function Harness({ runId = "run-1" }: { runId?: string }) {
   const edits = useConceptNoteEdits({ runId, onApplied });
@@ -158,16 +151,7 @@ function Harness({ runId = "run-1" }: { runId?: string }) {
   );
 }
 
-beforeAll(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
-  globalThis.ResizeObserver = class {
-    disconnect() {}
-    observe() {}
-    unobserve() {}
-  };
-});
-async function setUp() {
+beforeEach(async () => {
   proposals = [proposal];
   collectionFailed = false;
   initiateCollection.mockClear();
@@ -191,24 +175,10 @@ async function setUp() {
     .mockResolvedValue({ ...proposal, status: "rejected" });
   onApplied.mockReset().mockResolvedValue();
   refresh.mockReset().mockResolvedValue();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root.render(<Harness />));
-}
-async function tearDown() {
-  await act(async () => root.unmount());
-  container.remove();
-}
-beforeEach(setUp);
-afterEach(tearDown);
+  container = view.container;
+  await act(async () => view.root.render(<Harness />));
+});
 // Each merged case starts from a fresh mount, as a separate test would.
-const remount = {
-  reset: async () => {
-    await tearDown();
-    await setUp();
-  },
-};
 async function click(label: string) {
   const button = [...container.querySelectorAll("button")].find(
     (b) => b.textContent === label,
@@ -218,227 +188,167 @@ async function click(label: string) {
   await act(async () => button!.click());
 }
 
-it(
-  "loads, observes and shows proposals from the edit collection",
-  () =>
-    cases(
-      {
-        "recovers an errored collection before showing a successful chat proposal":
-          async () => {
-            proposals = undefined as never;
-            collectionFailed = true;
-            await act(async () => root.render(<Harness />));
-            expect(observeWorkspace).toHaveBeenCalledWith(
-              expect.objectContaining({ observeEdits: true }),
-            );
-            await act(async () =>
-              controller.loadProposal(proposal.proposal_id),
-            );
-            expect(initiateCollection).toHaveBeenCalledWith("run-1", {
-              subscribe: false,
-              forceRefetch: true,
-            });
-            expect(proposals).toEqual([proposal]);
-          },
-        "merges chat results without refetching an already loaded collection":
-          async () => {
-            await act(async () =>
-              controller.loadProposal(proposal.proposal_id),
-            );
-            expect(initiateCollection).not.toHaveBeenCalled();
-            expect(proposals).toEqual([proposal]);
-          },
-        "keeps protected-match exclusions in the review details, not the toolbar":
-          async () => {
-            proposals = [
-              {
-                ...proposal,
-                notices: [{ code: "protected_markers", count: 55 }],
-              },
-            ];
-            await act(async () => root.render(<Harness />));
-            const exclusion = () =>
-              document.querySelector(
-                '[data-testid="concept-note-edit-exclusion"]',
-              );
-            expect(exclusion()).toBeNull();
+it("recovers an errored collection before showing a successful chat proposal", async () => {
+  proposals = undefined as never;
+  collectionFailed = true;
+  await act(async () => view.root.render(<Harness />));
+  expect(observeWorkspace).toHaveBeenCalledWith(
+    expect.objectContaining({ observeEdits: true }),
+  );
+  await act(async () => controller.loadProposal(proposal.proposal_id));
+  expect(initiateCollection).toHaveBeenCalledWith("run-1", {
+    subscribe: false,
+    forceRefetch: true,
+  });
+  expect(proposals).toEqual([proposal]);
+}, 60_000);
 
-            await act(async () => {
-              container
-                .querySelector<HTMLButtonElement>(
-                  '[data-testid="concept-note-edit-options"]',
-                )!
-                .click();
-            });
-            expect(exclusion()?.textContent).toContain("55");
-            expect(exclusion()?.textContent).toContain("preserved");
-          },
-        "observes a processing proposal after reload and stops once it is proposed":
-          async () => {
-            proposals = [{ ...proposal, status: "processing" }];
-            await act(async () => root.render(<Harness />));
-            expect(observeWorkspace).toHaveBeenLastCalledWith(
-              expect.objectContaining({ observeEdits: true }),
-            );
-            proposals = [proposal];
-            await act(async () => root.render(<Harness />));
-            expect(observeWorkspace).toHaveBeenLastCalledWith(
-              expect.objectContaining({ observeEdits: false }),
-            );
-          },
-      },
-      remount,
-    ),
-  60_000,
-);
+it("merges chat results without refetching an already loaded collection", async () => {
+  await act(async () => controller.loadProposal(proposal.proposal_id));
+  expect(initiateCollection).not.toHaveBeenCalled();
+  expect(proposals).toEqual([proposal]);
+}, 60_000);
 
-it(
-  "submits bulk decisions according to the individual choices",
-  () =>
-    cases(
-      {
-        "accepts remaining changes without applying a manually rejected change":
-          async () => {
-            await act(async () =>
-              review.decide(proposal, [ids[0]], "rejected"),
-            );
-            await act(async () =>
-              review.decide(proposal, [ids[1]], "accepted"),
-            );
-            expect(applyRequest).not.toHaveBeenCalled();
-            await click("Accept remaining");
-            expect(
-              applyRequest.mock.calls[0][0].body.selected_change_ids,
-            ).toEqual([ids[1], ids[2]]);
-            expect(rejectRequest).not.toHaveBeenCalled();
-            expect(review.decisions).toEqual({});
-          },
-        "rejects remaining changes while saving manually accepted changes":
-          async () => {
-            await act(async () =>
-              review.decide(proposal, [ids[0]], "accepted"),
-            );
-            await click("Reject remaining");
-            expect(
-              applyRequest.mock.calls[0][0].body.selected_change_ids,
-            ).toEqual([ids[0]]);
-            expect(rejectRequest).not.toHaveBeenCalled();
-          },
-        "rejects the proposal if every change is rejected": async () => {
-          await act(async () => review.decide(proposal, [ids[0]], "rejected"));
-          await click("Reject remaining");
-          expect(rejectRequest).toHaveBeenCalledTimes(1);
-          expect(applyRequest).not.toHaveBeenCalled();
-        },
-        "still accepts all when no individual decision has been made":
-          async () => {
-            await click("Accept all");
-            expect(
-              applyRequest.mock.calls[0][0].body.selected_change_ids,
-            ).toBeUndefined();
-            expect(onApplied).toHaveBeenCalledWith([chapterId]);
-          },
-      },
-      remount,
-    ),
-  60_000,
-);
+it("keeps protected-match exclusions in the review details, not the toolbar", async () => {
+  proposals = [
+    {
+      ...proposal,
+      notices: [{ code: "protected_markers", count: 55 }],
+    },
+  ];
+  await act(async () => view.root.render(<Harness />));
+  const exclusion = () =>
+    document.querySelector('[data-testid="concept-note-edit-exclusion"]');
+  expect(exclusion()).toBeNull();
 
-it(
-  "keeps decisions and permits retry after a failed submission",
-  () =>
-    cases(
-      {
-        "preserves choices and the idempotency key after a failed bulk submission":
-          async () => {
-            applyRequest.mockRejectedValueOnce(new Error("Offline"));
-            await act(async () =>
-              review.decide(proposal, [ids[0]], "rejected"),
-            );
-            await click("Accept remaining");
-            expect(review.decisions).toEqual({
-              [ids[0]]: "rejected",
-              [ids[1]]: "accepted",
-              [ids[2]]: "accepted",
-            });
-            expect(
-              container.querySelector(
-                '[data-testid="concept-note-document-edit-error"] [role="alert"]',
-              )?.textContent,
-            ).toContain("edit request could not finish");
-            await click("Accept remaining");
-            expect(applyRequest.mock.calls[1][0].body).toEqual(
-              applyRequest.mock.calls[0][0].body,
-            );
-          },
-        "shows rejection failures beside the document controls and permits retry":
-          async () => {
-            rejectRequest.mockRejectedValueOnce(new Error("Offline"));
-            await click("Reject all");
-            expect(
-              container.querySelector(
-                '[data-testid="concept-note-document-edit-error"] [role="alert"]',
-              ),
-            ).not.toBeNull();
-            await click("Reject remaining");
-            expect(rejectRequest).toHaveBeenCalledTimes(2);
-          },
-        "retains decisions when the final inline submission fails":
-          async () => {
-            applyRequest.mockRejectedValueOnce(new Error("Offline"));
-            await act(async () =>
-              review.decide(proposal, [ids[0]], "accepted"),
-            );
-            await act(async () =>
-              review.decide(proposal, [ids[1], ids[2]], "rejected"),
-            );
-            expect(review.decisions[ids[0]]).toBe("accepted");
-            await click("Reject remaining");
-            expect(
-              applyRequest.mock.calls[1][0].body.selected_change_ids,
-            ).toEqual([ids[0]]);
-          },
-      },
-      remount,
-    ),
-  45_000,
-);
+  await act(async () => {
+    container
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="concept-note-edit-options"]',
+      )!
+      .click();
+  });
+  expect(exclusion()?.textContent).toContain("55");
+  expect(exclusion()?.textContent).toContain("preserved");
+}, 60_000);
 
-it(
-  "scopes draft recovery after apply to its run",
-  () =>
-    cases(
-      {
-        "keeps draft recovery visible after apply, across failed reloads and proposal refreshes":
-          async () => {
-            onApplied
-              .mockRejectedValueOnce(new Error("Draft offline"))
-              .mockRejectedValueOnce(new Error("Still offline"));
-            await click("Accept all");
-            expect(selectReviewProposal(controller.proposals)).toBeUndefined();
-            expect(
-              container.querySelector('[role="alert"]')?.textContent,
-            ).toContain("Your changes were saved");
-            await act(async () => controller.refresh());
-            expect(controller.needsDraftReload).toBe(true);
-            await click("Reload draft");
-            expect(controller.needsDraftReload).toBe(true);
-            await click("Reload draft");
-            expect(controller.needsDraftReload).toBe(false);
-            expect(container.querySelector('[role="alert"]')).toBeNull();
-            expect(applyRequest).toHaveBeenCalledTimes(1);
-            expect(onApplied).toHaveBeenCalledTimes(3);
-          },
-        "does not show a previous run's draft recovery in another run":
-          async () => {
-            onApplied.mockRejectedValueOnce(new Error("Draft offline"));
-            await click("Accept all");
-            await act(async () => root.render(<Harness runId="run-2" />));
-            expect(controller.needsDraftReload).toBe(false);
-            expect(container.querySelector('[role="alert"]')).toBeNull();
-          },
-      },
-      remount,
+it("observes a processing proposal after reload and stops once it is proposed", async () => {
+  proposals = [{ ...proposal, status: "processing" }];
+  await act(async () => view.root.render(<Harness />));
+  expect(observeWorkspace).toHaveBeenLastCalledWith(
+    expect.objectContaining({ observeEdits: true }),
+  );
+  proposals = [proposal];
+  await act(async () => view.root.render(<Harness />));
+  expect(observeWorkspace).toHaveBeenLastCalledWith(
+    expect.objectContaining({ observeEdits: false }),
+  );
+}, 60_000);
+
+it("accepts remaining changes without applying a manually rejected change", async () => {
+  await act(async () => review.decide(proposal, [ids[0]], "rejected"));
+  await act(async () => review.decide(proposal, [ids[1]], "accepted"));
+  expect(applyRequest).not.toHaveBeenCalled();
+  await click("Accept remaining");
+  expect(applyRequest.mock.calls[0][0].body.selected_change_ids).toEqual([
+    ids[1],
+    ids[2],
+  ]);
+  expect(rejectRequest).not.toHaveBeenCalled();
+  expect(review.decisions).toEqual({});
+}, 60_000);
+
+it("rejects remaining changes while saving manually accepted changes", async () => {
+  await act(async () => review.decide(proposal, [ids[0]], "accepted"));
+  await click("Reject remaining");
+  expect(applyRequest.mock.calls[0][0].body.selected_change_ids).toEqual([
+    ids[0],
+  ]);
+  expect(rejectRequest).not.toHaveBeenCalled();
+}, 60_000);
+
+it("rejects the proposal if every change is rejected", async () => {
+  await act(async () => review.decide(proposal, [ids[0]], "rejected"));
+  await click("Reject remaining");
+  expect(rejectRequest).toHaveBeenCalledTimes(1);
+  expect(applyRequest).not.toHaveBeenCalled();
+}, 60_000);
+
+it("still accepts all when no individual decision has been made", async () => {
+  await click("Accept all");
+  expect(
+    applyRequest.mock.calls[0][0].body.selected_change_ids,
+  ).toBeUndefined();
+  expect(onApplied).toHaveBeenCalledWith([chapterId]);
+}, 60_000);
+
+it("preserves choices and the idempotency key after a failed bulk submission", async () => {
+  applyRequest.mockRejectedValueOnce(new Error("Offline"));
+  await act(async () => review.decide(proposal, [ids[0]], "rejected"));
+  await click("Accept remaining");
+  expect(review.decisions).toEqual({
+    [ids[0]]: "rejected",
+    [ids[1]]: "accepted",
+    [ids[2]]: "accepted",
+  });
+  expect(
+    container.querySelector(
+      '[data-testid="concept-note-document-edit-error"] [role="alert"]',
+    )?.textContent,
+  ).toContain("edit request could not finish");
+  await click("Accept remaining");
+  expect(applyRequest.mock.calls[1][0].body).toEqual(
+    applyRequest.mock.calls[0][0].body,
+  );
+}, 45_000);
+
+it("shows rejection failures beside the document controls and permits retry", async () => {
+  rejectRequest.mockRejectedValueOnce(new Error("Offline"));
+  await click("Reject all");
+  expect(
+    container.querySelector(
+      '[data-testid="concept-note-document-edit-error"] [role="alert"]',
     ),
-  30_000,
-);
+  ).not.toBeNull();
+  await click("Reject remaining");
+  expect(rejectRequest).toHaveBeenCalledTimes(2);
+}, 45_000);
+
+it("retains decisions when the final inline submission fails", async () => {
+  applyRequest.mockRejectedValueOnce(new Error("Offline"));
+  await act(async () => review.decide(proposal, [ids[0]], "accepted"));
+  await act(async () => review.decide(proposal, [ids[1], ids[2]], "rejected"));
+  expect(review.decisions[ids[0]]).toBe("accepted");
+  await click("Reject remaining");
+  expect(applyRequest.mock.calls[1][0].body.selected_change_ids).toEqual([
+    ids[0],
+  ]);
+}, 45_000);
+
+it("keeps draft recovery visible after apply, across failed reloads and proposal refreshes", async () => {
+  onApplied
+    .mockRejectedValueOnce(new Error("Draft offline"))
+    .mockRejectedValueOnce(new Error("Still offline"));
+  await click("Accept all");
+  expect(selectReviewProposal(controller.proposals)).toBeUndefined();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Your changes were saved",
+  );
+  await act(async () => controller.refresh());
+  expect(controller.needsDraftReload).toBe(true);
+  await click("Reload draft");
+  expect(controller.needsDraftReload).toBe(true);
+  await click("Reload draft");
+  expect(controller.needsDraftReload).toBe(false);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(applyRequest).toHaveBeenCalledTimes(1);
+  expect(onApplied).toHaveBeenCalledTimes(3);
+}, 30_000);
+
+it("does not show a previous run's draft recovery in another run", async () => {
+  onApplied.mockRejectedValueOnce(new Error("Draft offline"));
+  await click("Accept all");
+  await act(async () => view.root.render(<Harness runId="run-2" />));
+  expect(controller.needsDraftReload).toBe(false);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+}, 30_000);

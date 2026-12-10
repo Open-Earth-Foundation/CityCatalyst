@@ -1,34 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import os from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
-
-const MIB = 1024 * 1024;
-
-// A JPEG of random bytes: pdf-lib embeds JPEG data as is, without decoding
-// or compressing it, so the page is roughly `bytes` large and cheap to build.
-function randomJpeg(bytes: number): Buffer {
-  const startOfFrame = [0xff, 0xc0, 0x00, 0x11, 8, 0x01, 0x00, 0x02, 0x00, 3];
-  const components = [1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0];
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8, ...startOfFrame, ...components]),
-    randomBytes(bytes),
-    Buffer.from([0xff, 0xd9]),
-  ]);
-}
-
-async function buildPdf(pageBytes: number[]): Promise<Buffer> {
-  const doc = await PDFDocument.create();
-  for (const bytes of pageBytes) {
-    const page = doc.addPage([200, 200]);
-    const image = await doc.embedJpg(randomJpeg(bytes));
-    page.drawImage(image, { x: 0, y: 0, width: 200, height: 200 });
-  }
-  return Buffer.from(await doc.save());
-}
-
 import type { MistralOcrResult } from "../src/backend/MistralOcrService";
 import {
   ocrPdf,
@@ -36,6 +9,8 @@ import {
   writeOcrCache,
 } from "../scripts/crva-eval/ocr-cache";
 import { cases } from "./helpers/cases";
+import { buildPdf, MIB } from "./helpers/crva-pdf";
+import { withTempDir } from "./helpers/crva-cli";
 
 // Stub OCR: page n of a part reads "local n", except the last page of each part,
 // which has no text. Every part has one figure on its local page 1.
@@ -92,31 +67,25 @@ describe("ocr cache", () => {
               maxPartBytes: 3.5 * MIB,
               ocr: stubOcr,
             });
-            const dir = await mkdtemp(path.join(os.tmpdir(), "ocr-cache-"));
-            try {
+            await withTempDir("ocr-cache-", async (dir) => {
               await writeOcrCache(dir, cache);
               expect(
                 await readFile(path.join(dir, "page-007.md"), "utf8"),
               ).toBe(cache.pages.get(7));
               expect(await readOcrCache(dir)).toEqual(cache);
-            } finally {
-              await rm(dir, { recursive: true, force: true });
-            }
+            });
           },
         "writes an empty file for a page without text": async () => {
           const pdf = await buildPdf([10_000, 10_000]);
           const cache = await ocrPdf(pdf, "doc.pdf", { ocr: stubOcr });
           expect(cache.pages.get(2)).toBe("");
-          const dir = await mkdtemp(path.join(os.tmpdir(), "ocr-cache-"));
-          try {
+          await withTempDir("ocr-cache-", async (dir) => {
             await writeOcrCache(dir, cache);
             expect(await readFile(path.join(dir, "page-002.md"), "utf8")).toBe(
               "",
             );
             expect((await readOcrCache(dir)).pages.get(2)).toBe("");
-          } finally {
-            await rm(dir, { recursive: true, force: true });
-          }
+          });
         },
       }),
     135_000,

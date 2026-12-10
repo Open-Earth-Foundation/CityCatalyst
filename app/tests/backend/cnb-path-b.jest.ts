@@ -9,7 +9,6 @@ import {
   isWithdrawnBytesDue,
 } from "@/backend/ingest/document-retention";
 import type { RegisterNativeInputInput } from "@/backend/NativeInputCatalogService";
-import { cases } from "../helpers/cases";
 
 const CITY_ID = "33333333-3333-4333-8333-333333333333";
 const UPLOAD_ID = "44444444-4444-4444-8444-444444444444";
@@ -36,6 +35,26 @@ function registry() {
     },
     pool: undefined as MemoryIngestDocumentPool | undefined,
   };
+}
+
+async function registerNotes() {
+  const pool = new MemoryIngestDocumentPool();
+  const catalogs = registry();
+  catalogs.pool = pool;
+  const registered = await registerCnbUploadOnPool(
+    pool,
+    {
+      uploadId: UPLOAD_ID,
+      cityId: CITY_ID,
+      userId: "owner-user",
+      filename: "notes.md",
+      contentHash: "c".repeat(64),
+      buffer: Buffer.from("# notes"),
+      markdownReady: true,
+    },
+    catalogs,
+  );
+  return { pool, registered };
 }
 
 describe("CNB Path B registration", () => {
@@ -70,204 +89,147 @@ describe("CNB Path B registration", () => {
     expect(() => assertDocumentReusable(document!)).toThrow(/city document/);
   });
 
-  it("handles a retried upload id and a re-upload after withdraw", () =>
-    cases({
-      "does not create a second catalog row when the same upload id is retried":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const catalogs = registry();
-          catalogs.pool = pool;
-          const input = {
-            uploadId: UPLOAD_ID,
-            cityId: CITY_ID,
-            userId: "owner-user",
-            filename: "plan.pdf",
-            contentHash: "b".repeat(64),
-            buffer: Buffer.from("%PDF-1.7"),
-            markdownReady: false,
-          };
-          const first = await registerCnbUploadOnPool(pool, input, catalogs);
-          const second = await registerCnbUploadOnPool(pool, input, catalogs);
-          expect(second.created).toBe(false);
-          expect(second.catalogId).toBe(first.catalogId);
-          expect(catalogs.catalogs.size).toBe(1);
-          expect(second.documentId).toBe(first.documentId);
-        },
-      "repairs a missing document catalog link when the same upload id is retried":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const catalogs = registry();
-          catalogs.pool = pool;
-          let links = 0;
-          const originalLink = catalogs.linkCatalog.bind(catalogs);
-          catalogs.linkCatalog = async (documentId, catalogId) => {
-            links += 1;
-            if (links === 1) return;
-            await originalLink(documentId, catalogId);
-          };
-          const input = {
-            uploadId: UPLOAD_ID,
-            cityId: CITY_ID,
-            userId: "owner-user",
-            filename: "plan.pdf",
-            contentHash: "e".repeat(64),
-            buffer: Buffer.from("%PDF-1.7"),
-            markdownReady: false,
-          };
-          const first = await registerCnbUploadOnPool(pool, input, catalogs);
-          expect(
-            (await pool.get(first.documentId))?.catalogId ?? null,
-          ).toBeNull();
-          const second = await registerCnbUploadOnPool(pool, input, catalogs);
-          expect(second.catalogId).toBe(first.catalogId);
-          expect((await pool.get(second.documentId))?.catalogId).toBe(
-            first.catalogId,
-          );
-        },
-      "stores a new document when the same bytes are uploaded after withdraw":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const catalogs = registry();
-          catalogs.pool = pool;
-          const bytes = {
-            cityId: CITY_ID,
-            userId: "owner-user",
-            filename: "plan.pdf",
-            contentHash: "f".repeat(64),
-            buffer: Buffer.from("%PDF-1.7"),
-            markdownReady: false,
-          };
-          const first = await registerCnbUploadOnPool(
-            pool,
-            { ...bytes, uploadId: UPLOAD_ID },
-            catalogs,
-          );
-          await pool.withdraw(first.documentId);
-          const second = await registerCnbUploadOnPool(
-            pool,
-            {
-              ...bytes,
-              uploadId: "55555555-5555-4555-8555-555555555555",
-            },
-            catalogs,
-          );
-          expect(second.documentId).not.toBe(first.documentId);
-          expect((await pool.get(second.documentId))?.availability).toBe(
-            "active",
-          );
-          expect((await pool.get(first.documentId))?.availability).toBe(
-            "withdrawn",
-          );
-        },
-    }));
+  it("does not create a second catalog row when the same upload id is retried", async () => {
+    const pool = new MemoryIngestDocumentPool();
+    const catalogs = registry();
+    catalogs.pool = pool;
+    const input = {
+      uploadId: UPLOAD_ID,
+      cityId: CITY_ID,
+      userId: "owner-user",
+      filename: "plan.pdf",
+      contentHash: "b".repeat(64),
+      buffer: Buffer.from("%PDF-1.7"),
+      markdownReady: false,
+    };
+    const first = await registerCnbUploadOnPool(pool, input, catalogs);
+    const second = await registerCnbUploadOnPool(pool, input, catalogs);
+    expect(second.created).toBe(false);
+    expect(second.catalogId).toBe(first.catalogId);
+    expect(catalogs.catalogs.size).toBe(1);
+    expect(second.documentId).toBe(first.documentId);
+  });
 
-  it("promotes an attachment to a city document", () =>
-    cases({
-      "repairs catalog visibility when promote is retried after a partial update":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const catalogs = registry();
-          catalogs.pool = pool;
-          const registered = await registerCnbUploadOnPool(
-            pool,
-            {
-              uploadId: UPLOAD_ID,
-              cityId: CITY_ID,
-              userId: "owner-user",
-              filename: "notes.md",
-              contentHash: "c".repeat(64),
-              buffer: Buffer.from("# notes"),
-              markdownReady: true,
-            },
-            catalogs,
-          );
-          await pool.publishPathB((await pool.get(registered.documentId))!);
-          pool.documents.set(registered.documentId, {
-            ...(await pool.get(registered.documentId))!,
-            visibility: "city",
-          });
-          const pathB = pool.catalogByDocumentId.get(registered.documentId)!;
-          pool.catalogByDocumentId.set(registered.documentId, {
-            ...pathB,
-            labels: { ...(pathB.labels ?? {}), visibility: "run" },
-          });
-          expect(
-            pool.catalogByDocumentId.get(registered.documentId)?.labels
-              ?.visibility,
-          ).toBe("run");
-          const promoted = await pool.promoteToCity(registered.documentId);
-          expect(promoted.visibility).toBe("city");
-          expect(
-            pool.catalogByDocumentId.get(registered.documentId)?.labels
-              ?.visibility,
-          ).toBe("city");
-        },
-      "promotes a concept-note attachment to a city document other modules can reuse":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const catalogs = registry();
-          catalogs.pool = pool;
-          const registered = await registerCnbUploadOnPool(
-            pool,
-            {
-              uploadId: UPLOAD_ID,
-              cityId: CITY_ID,
-              userId: "owner-user",
-              filename: "notes.md",
-              contentHash: "c".repeat(64),
-              buffer: Buffer.from("# notes"),
-              markdownReady: true,
-            },
-            catalogs,
-          );
-          const promoted = await pool.promoteToCity(registered.documentId);
-          expect(promoted.visibility).toBe("city");
-          expect(() => assertDocumentReusable(promoted)).not.toThrow();
-        },
-    }));
+  it("repairs a missing document catalog link when the same upload id is retried", async () => {
+    const pool = new MemoryIngestDocumentPool();
+    const catalogs = registry();
+    catalogs.pool = pool;
+    let links = 0;
+    const originalLink = catalogs.linkCatalog.bind(catalogs);
+    catalogs.linkCatalog = async (documentId, catalogId) => {
+      links += 1;
+      if (links === 1) return;
+      await originalLink(documentId, catalogId);
+    };
+    const input = {
+      uploadId: UPLOAD_ID,
+      cityId: CITY_ID,
+      userId: "owner-user",
+      filename: "plan.pdf",
+      contentHash: "e".repeat(64),
+      buffer: Buffer.from("%PDF-1.7"),
+      markdownReady: false,
+    };
+    const first = await registerCnbUploadOnPool(pool, input, catalogs);
+    expect((await pool.get(first.documentId))?.catalogId ?? null).toBeNull();
+    const second = await registerCnbUploadOnPool(pool, input, catalogs);
+    expect(second.catalogId).toBe(first.catalogId);
+    expect((await pool.get(second.documentId))?.catalogId).toBe(
+      first.catalogId,
+    );
+  });
+
+  it("stores a new document when the same bytes are uploaded after withdraw", async () => {
+    const pool = new MemoryIngestDocumentPool();
+    const catalogs = registry();
+    catalogs.pool = pool;
+    const bytes = {
+      cityId: CITY_ID,
+      userId: "owner-user",
+      filename: "plan.pdf",
+      contentHash: "f".repeat(64),
+      buffer: Buffer.from("%PDF-1.7"),
+      markdownReady: false,
+    };
+    const first = await registerCnbUploadOnPool(
+      pool,
+      { ...bytes, uploadId: UPLOAD_ID },
+      catalogs,
+    );
+    await pool.withdraw(first.documentId);
+    const second = await registerCnbUploadOnPool(
+      pool,
+      {
+        ...bytes,
+        uploadId: "55555555-5555-4555-8555-555555555555",
+      },
+      catalogs,
+    );
+    expect(second.documentId).not.toBe(first.documentId);
+    expect((await pool.get(second.documentId))?.availability).toBe("active");
+    expect((await pool.get(first.documentId))?.availability).toBe("withdrawn");
+  });
+
+  it("repairs catalog visibility when promote is retried after a partial update", async () => {
+    const { pool, registered } = await registerNotes();
+    await pool.publishPathB((await pool.get(registered.documentId))!);
+    pool.documents.set(registered.documentId, {
+      ...(await pool.get(registered.documentId))!,
+      visibility: "city",
+    });
+    const pathB = pool.catalogByDocumentId.get(registered.documentId)!;
+    pool.catalogByDocumentId.set(registered.documentId, {
+      ...pathB,
+      labels: { ...(pathB.labels ?? {}), visibility: "run" },
+    });
+    expect(
+      pool.catalogByDocumentId.get(registered.documentId)?.labels?.visibility,
+    ).toBe("run");
+    const promoted = await pool.promoteToCity(registered.documentId);
+    expect(promoted.visibility).toBe("city");
+    expect(
+      pool.catalogByDocumentId.get(registered.documentId)?.labels?.visibility,
+    ).toBe("city");
+  });
+
+  it("promotes a concept-note attachment to a city document other modules can reuse", async () => {
+    const { pool, registered } = await registerNotes();
+    const promoted = await pool.promoteToCity(registered.documentId);
+    expect(promoted.visibility).toBe("city");
+    expect(() => assertDocumentReusable(promoted)).not.toThrow();
+  });
 });
 
 describe("withdrawn document byte clock", () => {
-  it("runs the retention clock from the first withdraw", () =>
-    cases({
-      "purges only after the retention window, and only once": () => {
-        const now = new Date("2026-11-05T00:00:00.000Z");
-        const recent = new Date("2026-11-04T00:00:00.000Z");
-        const old = new Date("2025-11-04T00:00:00.000Z");
-        expect(isWithdrawnBytesDue({ withdrawnAt: recent }, now, 365)).toBe(
-          false,
-        );
-        expect(isWithdrawnBytesDue({ withdrawnAt: old }, now, 365)).toBe(true);
-        expect(
-          isWithdrawnBytesDue(
-            { withdrawnAt: old, bytesPurgedAt: now },
-            now,
-            365,
-          ),
-        ).toBe(false);
-        expect(isWithdrawnBytesDue({ withdrawnAt: null }, now, 365)).toBe(
-          false,
-        );
-      },
-      "starts the retention clock on the first withdraw and does not move it":
-        async () => {
-          const pool = new MemoryIngestDocumentPool();
-          const { document } = await pool.store({
-            contentHash: "d".repeat(64),
-            originalFileName: "plan.pdf",
-            buffer: Buffer.from("%PDF"),
-            scope: { cityId: CITY_ID },
-            visibility: "city",
-          });
-          const withdrawn = await pool.withdraw(document.id);
-          const again = await pool.withdraw(document.id);
-          expect(withdrawn.withdrawnAt).toBeInstanceOf(Date);
-          expect(again.withdrawnAt?.toISOString()).toBe(
-            withdrawn.withdrawnAt?.toISOString(),
-          );
-          expect(withdrawn.bytesPurgedAt ?? null).toBeNull();
-        },
-    }));
+  it("purges only after the retention window, and only once", () => {
+    const now = new Date("2026-11-05T00:00:00.000Z");
+    const recent = new Date("2026-11-04T00:00:00.000Z");
+    const old = new Date("2025-11-04T00:00:00.000Z");
+    expect(isWithdrawnBytesDue({ withdrawnAt: recent }, now, 365)).toBe(false);
+    expect(isWithdrawnBytesDue({ withdrawnAt: old }, now, 365)).toBe(true);
+    expect(
+      isWithdrawnBytesDue({ withdrawnAt: old, bytesPurgedAt: now }, now, 365),
+    ).toBe(false);
+    expect(isWithdrawnBytesDue({ withdrawnAt: null }, now, 365)).toBe(false);
+  });
+
+  it("starts the retention clock on the first withdraw and does not move it", async () => {
+    const pool = new MemoryIngestDocumentPool();
+    const { document } = await pool.store({
+      contentHash: "d".repeat(64),
+      originalFileName: "plan.pdf",
+      buffer: Buffer.from("%PDF"),
+      scope: { cityId: CITY_ID },
+      visibility: "city",
+    });
+    const withdrawn = await pool.withdraw(document.id);
+    const again = await pool.withdraw(document.id);
+    expect(withdrawn.withdrawnAt).toBeInstanceOf(Date);
+    expect(again.withdrawnAt?.toISOString()).toBe(
+      withdrawn.withdrawnAt?.toISOString(),
+    );
+    expect(withdrawn.bytesPurgedAt ?? null).toBeNull();
+  });
 
   it("does not treat Climate Advisor prefixes as pool-owned objects", () => {
     expect(

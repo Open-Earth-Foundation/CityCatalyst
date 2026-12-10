@@ -12,7 +12,6 @@ import {
   GlobalWarmingPotentialTypeEnum,
   InventoryTypeEnum,
 } from "@/util/enums";
-import { cases } from "../helpers/cases";
 
 // Test Data
 const inventoryId = "dab66377-a4fc-46d2-9782-5a87282d39fa";
@@ -81,37 +80,31 @@ describe("User API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it(
-    "should update a user only with valid data",
-    () =>
-      cases({
-        "should update a user": async () => {
-          const req = mockRequest(userUpdate);
-          const res = await updateUser(req, emptyParams);
-          await expectStatusCode(res, 200);
-          const data = await res.json();
-          expect(data.success).toBeTruthy();
-          const user = await db.models.User.findOne({
-            where: { userId: userData.userId },
-          });
-          expect(user).not.toBeNull();
-          expect(user!.defaultInventoryId).toBe(inventoryId);
-          expect(user!.defaultCityId).toBe(cityId);
-        },
-        "should not update a user with invalid data": async () => {
-          const req = mockRequest(invalidUserUpdate);
-          const res = await updateUser(req, emptyParams);
-          await expectStatusCode(res, 400);
-          const user = await db.models.User.findOne({
-            where: { userId: userData.userId },
-          });
-          expect(user).not.toBeNull();
-          expect(user!.defaultInventoryId).not.toBe(
-            invalidUserUpdate.defaultInventoryId,
-          );
-          expect(user!.defaultCityId).not.toBe(invalidUserUpdate.defaultCityId);
-        },
-      }),
-    30_000,
-  );
+  it("should update a user", async () => {
+    const req = mockRequest(userUpdate);
+    const res = await updateUser(req, emptyParams);
+    await expectStatusCode(res, 200);
+    const data = await res.json();
+    expect(data.success).toBeTruthy();
+    const user = await db.models.User.findOne({
+      where: { userId: userData.userId },
+    });
+    expect(user).not.toBeNull();
+    expect(user!.defaultInventoryId).toBe(inventoryId);
+    expect(user!.defaultCityId).toBe(cityId);
+  }, 30_000);
+
+  it("should not update a user with invalid data", async () => {
+    const req = mockRequest(invalidUserUpdate);
+    const res = await updateUser(req, emptyParams);
+    await expectStatusCode(res, 400);
+    const user = await db.models.User.findOne({
+      where: { userId: userData.userId },
+    });
+    expect(user).not.toBeNull();
+    expect(user!.defaultInventoryId).not.toBe(
+      invalidUserUpdate.defaultInventoryId,
+    );
+    expect(user!.defaultCityId).not.toBe(invalidUserUpdate.defaultCityId);
+  }, 30_000);
 });

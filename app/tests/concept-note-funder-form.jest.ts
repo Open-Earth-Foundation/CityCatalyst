@@ -15,7 +15,6 @@ import {
 } from "@/components/ConceptNoteWorkspace/funder-form";
 import type { ConceptNoteFunderImport } from "@/util/types";
 import { funderDraft as draft } from "./fixtures/concept-note-funder-draft";
-import { cases } from "./helpers/cases";
 
 const source: ConceptNoteFunderImport = {
   import_id: "import-1",
@@ -43,81 +42,72 @@ describe("funder form", () => {
     expect(validateFunderForm(formFromDraft(draft))).toEqual({});
   });
 
-  it("accepts empty and localized award amounts", () =>
-    cases([
+  it("accepts empty and localized awards", () => {
+    const form = formFromDraft(draft);
+    form.opportunity.min_award = "150 000,50";
+    form.opportunity.max_award = "600 000.50";
+    expect(validateFunderForm(form)).toEqual({});
+    expect(parseAward("")).toBeNull();
+  });
+
+  for (const [label, body] of [
+    "150 000,50",
+    "150\u00a0000,50",
+    "150\u202f000.50",
+    "150000.50",
+  ].map(
+    (amount) =>
       [
-        "accepts empty and localized awards",
+        `submits the exact award amount for ${amount}`,
         () => {
           const form = formFromDraft(draft);
-          form.opportunity.min_award = "150 000,50";
-          form.opportunity.max_award = "600 000.50";
+          form.opportunity.min_award = amount;
           expect(validateFunderForm(form)).toEqual({});
-          expect(parseAward("")).toBeNull();
+          expect(formToCreateRequest(form, null).opportunity.min_award).toBe(
+            150000.5,
+          );
         },
-      ],
-      ...["150 000,50", "150\u00a0000,50", "150\u202f000.50", "150000.50"].map(
-        (amount) =>
-          [
-            `submits the exact award amount for ${amount}`,
-            () => {
-              const form = formFromDraft(draft);
-              form.opportunity.min_award = amount;
-              expect(validateFunderForm(form)).toEqual({});
-              expect(
-                formToCreateRequest(form, null).opportunity.min_award,
-              ).toBe(150000.5);
-            },
-          ] as const,
-      ),
-    ]));
+      ] as const,
+  ))
+    it(label, body);
 
-  it("rejects invalid fields", () =>
-    cases(
-      (
-        [
-          ...[
-            "abc",
-            "-5",
-            "150,000",
-            "150,000.50",
-            "150.000,50",
-            "1 2",
-            "1,234",
-            "1.234",
-            "9".repeat(400),
-            "9999999999999999.99",
-          ].map(
-            (amount) =>
-              [
-                "opportunity",
-                "min_award",
-                amount,
-                "funder-error-award",
-              ] as const,
-          ),
-          ["opportunity", "max_award", "100", "funder-error-award-range"],
-          [
-            "opportunity",
-            "max_award",
-            "10000000000000000",
-            "funder-error-award-limit",
-          ],
-          [
-            "chapters",
-            "description",
-            "x".repeat(4001),
-            "funder-error-length-4000",
-          ],
-          [
-            "chapters",
-            "title",
-            "Summary\nBudget",
-            "funder-error-chapter-title-line",
-          ],
-          ["root", "chapters", 101, "funder-error-chapter-limit"],
-          ["funder", "name", "x".repeat(256), "funder-error-length-255"],
-        ] as const
-      ).map(([section, field, value, error]) => [
+  for (const [label, body] of (
+    [
+      ...[
+        "abc",
+        "-5",
+        "150,000",
+        "150,000.50",
+        "150.000,50",
+        "1 2",
+        "1,234",
+        "1.234",
+        "9".repeat(400),
+        "9999999999999999.99",
+      ].map(
+        (amount) =>
+          ["opportunity", "min_award", amount, "funder-error-award"] as const,
+      ),
+      ["opportunity", "max_award", "100", "funder-error-award-range"],
+      [
+        "opportunity",
+        "max_award",
+        "10000000000000000",
+        "funder-error-award-limit",
+      ],
+      ["chapters", "description", "x".repeat(4001), "funder-error-length-4000"],
+      [
+        "chapters",
+        "title",
+        "Summary\nBudget",
+        "funder-error-chapter-title-line",
+      ],
+      ["root", "chapters", 101, "funder-error-chapter-limit"],
+      ["funder", "name", "x".repeat(256), "funder-error-length-255"],
+    ] as const
+  ).map(
+    ([section, field, value, error]) =>
+      [
         `rejects invalid ${section}.${field} (${String(value).slice(0, 40)})`,
         () => {
           const form = formFromDraft(draft);
@@ -139,8 +129,9 @@ describe("funder form", () => {
                 : `${section}.${field}`;
           expect(validateFunderForm(form)[key]).toBe(error);
         },
-      ]),
-    ));
+      ] as const,
+  ))
+    it(label, body);
   it("builds the create request, keeping unedited import values", () => {
     const form = formFromDraft(draft);
     form.opportunity.currency = " ";
@@ -186,46 +177,43 @@ describe("funder errors", () => {
 });
 
 describe("own template", () => {
-  it("validates, loads and round-trips a template form", () =>
-    cases({
-      "needs only a template name and titled chapters": () => {
-        const form = emptyTemplateForm();
-        expect(validateTemplateForm(form)).toEqual({
-          "template.template_name": "funder-error-template-name",
-          [`chapter.${form.chapters[0]!.id}.title`]:
-            "funder-error-chapter-title",
-        });
-        expect(
-          validateTemplateForm({ ...form, chapters: [] })["template.chapters"],
-        ).toBe("funder-error-chapters");
-      },
-      "edits a saved template with its chapter details": () => {
-        const fields = templateFieldsFromContext({
-          id: "own",
-          name: "City concept note",
-          output_format: null,
-          chapter_schema: [
-            {
-              chapter_ref: "summary",
-              title: "Summary",
-              required_fields: ["total_budget"],
-            },
-          ],
+  it("needs only a template name and titled chapters", () => {
+    const form = emptyTemplateForm();
+    expect(validateTemplateForm(form)).toEqual({
+      "template.template_name": "funder-error-template-name",
+      [`chapter.${form.chapters[0]!.id}.title`]: "funder-error-chapter-title",
+    });
+    expect(
+      validateTemplateForm({ ...form, chapters: [] })["template.chapters"],
+    ).toBe("funder-error-chapters");
+  });
+
+  it("edits a saved template with its chapter details", () => {
+    const fields = templateFieldsFromContext({
+      id: "own",
+      name: "City concept note",
+      output_format: null,
+      chapter_schema: [
+        {
+          chapter_ref: "summary",
+          title: "Summary",
           required_fields: ["total_budget"],
-        });
-        expect(fields.chapter_schema).toEqual([
-          {
-            chapter_ref: "summary",
-            title: "Summary",
-            description: null,
-            required: false,
-            required_fields: ["total_budget"],
-          },
-        ]);
-        // A saved template survives a round trip through the form.
-        expect(
-          ownTemplateRequest(templateFormFrom(fields), null).template,
-        ).toEqual(fields);
+        },
+      ],
+      required_fields: ["total_budget"],
+    });
+    expect(fields.chapter_schema).toEqual([
+      {
+        chapter_ref: "summary",
+        title: "Summary",
+        description: null,
+        required: false,
+        required_fields: ["total_budget"],
       },
-    }));
+    ]);
+    // A saved template survives a round trip through the form.
+    expect(ownTemplateRequest(templateFormFrom(fields), null).template).toEqual(
+      fields,
+    );
+  });
 });

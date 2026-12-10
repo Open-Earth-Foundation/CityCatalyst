@@ -13,7 +13,13 @@ const query = jest.fn();
 const backfillMissingHIAPRankings = jest.fn();
 const backfillMissingHIAPActionPlans = jest.fn();
 
-jest.unstable_mockModule("@/models", () => ({
+// The route is imported dynamically, so register each mock for ESM and CJS.
+const mockModule = (path: string, factory: () => unknown) => {
+  jest.unstable_mockModule(path, factory);
+  jest.mock(path, factory);
+};
+
+mockModule("@/models", () => ({
   db: {
     initialized: true,
     sequelize: { query },
@@ -22,46 +28,17 @@ jest.unstable_mockModule("@/models", () => ({
     },
   },
 }));
-jest.mock("@/models", () => ({
-  db: {
-    initialized: true,
-    sequelize: { query },
-    models: {
-      HighImpactActionRanking: { update: jest.fn(), findOne: jest.fn() },
-    },
-  },
-}));
-jest.unstable_mockModule("@/modules/shared/logger", () => ({
+mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), error: jest.fn() },
 }));
-jest.mock("@/modules/shared/logger", () => ({
-  logger: { info: jest.fn(), error: jest.fn() },
-}));
-jest.unstable_mockModule("@/backend/hiap/HiapService", () => ({
+mockModule("@/backend/hiap/HiapService", () => ({
   checkBulkActionRankingJob: jest.fn(),
   checkSingleActionRankingJob: jest.fn(),
 }));
-jest.mock("@/backend/hiap/HiapService", () => ({
-  checkBulkActionRankingJob: jest.fn(),
-  checkSingleActionRankingJob: jest.fn(),
-}));
-jest.unstable_mockModule(
-  "@/backend/hiap/BulkHiapPrioritizationService",
-  () => ({
-    BulkHiapPrioritizationService: { startNextBatch: jest.fn() },
-  }),
-);
-jest.mock("@/backend/hiap/BulkHiapPrioritizationService", () => ({
+mockModule("@/backend/hiap/BulkHiapPrioritizationService", () => ({
   BulkHiapPrioritizationService: { startNextBatch: jest.fn() },
 }));
-jest.unstable_mockModule(
-  "@/backend/hiap/HiapNativeInputCatalogService",
-  () => ({
-    backfillMissingHIAPRankings,
-    backfillMissingHIAPActionPlans,
-  }),
-);
-jest.mock("@/backend/hiap/HiapNativeInputCatalogService", () => ({
+mockModule("@/backend/hiap/HiapNativeInputCatalogService", () => ({
   backfillMissingHIAPRankings,
   backfillMissingHIAPActionPlans,
 }));

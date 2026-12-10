@@ -3,7 +3,6 @@ import createHttpError from "http-errors";
 import { NextRequest } from "next/server";
 import type { AppSession } from "@/lib/auth";
 import { Roles } from "@/util/types";
-import { cases } from "./helpers/cases";
 
 const runId = "11111111-1111-4111-8111-111111111111";
 const cityId = "22222222-2222-4222-8222-222222222222";
@@ -101,28 +100,17 @@ const applyBody = {
   idempotency_key: key,
 };
 const confirmBody = { expected_revision: 2, idempotency_key: key };
+const route = (
+  name: string,
+  handler: typeof structure.GET,
+  method: string,
+  suffix: string,
+  body?: unknown,
+) => ({ name, handler, method, suffix, body });
 const routes = [
-  {
-    name: "structure-read",
-    handler: structure.GET,
-    method: "GET",
-    suffix: "/structure",
-    body: undefined,
-  },
-  {
-    name: "structure-save",
-    handler: structure.PUT,
-    method: "PUT",
-    suffix: "/structure",
-    body: structureBody,
-  },
-  {
-    name: "list",
-    handler: collection.GET,
-    method: "GET",
-    suffix: "/edit-proposals",
-    body: undefined,
-  },
+  route("structure-read", structure.GET, "GET", "/structure"),
+  route("structure-save", structure.PUT, "PUT", "/structure", structureBody),
+  route("list", collection.GET, "GET", "/edit-proposals"),
   {
     name: "propose",
     handler: collection.POST,
@@ -139,27 +127,15 @@ const routes = [
       },
     },
   },
-  {
-    name: "read",
-    handler: read.GET,
-    method: "GET",
-    suffix: `/edit-proposals/${targetId}`,
-    body: undefined,
-  },
-  {
-    name: "apply",
-    handler: apply.POST,
-    method: "POST",
-    suffix: `/edit-proposals/${targetId}/apply`,
-    body: applyBody,
-  },
-  {
-    name: "reject",
-    handler: reject.POST,
-    method: "POST",
-    suffix: `/edit-proposals/${targetId}/reject`,
-    body: undefined,
-  },
+  route("read", read.GET, "GET", `/edit-proposals/${targetId}`),
+  route(
+    "apply",
+    apply.POST,
+    "POST",
+    `/edit-proposals/${targetId}/apply`,
+    applyBody,
+  ),
+  route("reject", reject.POST, "POST", `/edit-proposals/${targetId}/reject`),
   {
     name: "refine",
     handler: refine.POST,
@@ -176,27 +152,21 @@ const routes = [
       },
     },
   },
-  {
-    name: "confirm",
-    handler: confirm.POST,
-    method: "POST",
-    suffix: `/chapters/${targetId}/confirm`,
-    body: confirmBody,
-  },
-  {
-    name: "gap-answers",
-    handler: gapAnswers.POST,
-    method: "POST",
-    suffix: `/gaps/${targetId}/answers`,
-    body: gapAnswersBody,
-  },
-  {
-    name: "start-chat",
-    handler: startChat.POST,
-    method: "POST",
-    suffix: "/chat/threads",
-    body: undefined,
-  },
+  route(
+    "confirm",
+    confirm.POST,
+    "POST",
+    `/chapters/${targetId}/confirm`,
+    confirmBody,
+  ),
+  route(
+    "gap-answers",
+    gapAnswers.POST,
+    "POST",
+    `/gaps/${targetId}/answers`,
+    gapAnswersBody,
+  ),
+  route("start-chat", startChat.POST, "POST", "/chat/threads"),
 ];
 type Route = (typeof routes)[number];
 class RouteRequest extends NextRequest {
@@ -251,16 +221,15 @@ function resetMocks() {
     Response.json({ run_id: runId, city_id: cityId }),
   );
 }
-const reset = { reset: resetMocks };
 const routeNamed = (name: string) =>
   routes.find((route) => route.name === name)!;
 
 beforeEach(resetMocks);
 
 describe("route boundary", () => {
-  test("every route returns 401 before any upstream call for an unauthenticated request", () =>
-    cases(
-      routes.map((route) => [
+  for (const [label, caseBody] of routes.map(
+    (route) =>
+      [
         `${route.name} route boundary returns 401 before any upstream call for an unauthenticated request`,
         async () => {
           getSession.mockResolvedValue(null);
@@ -268,12 +237,12 @@ describe("route boundary", () => {
           expect(upstream).not.toHaveBeenCalled();
           expect(issueToken).not.toHaveBeenCalled();
         },
-      ]),
-      reset,
-    ));
-  test("every route returns 400 for an invalid run UUID before any upstream call", () =>
-    cases(
-      routes.map((route) => [
+      ] as const,
+  ))
+    test(label, caseBody);
+  for (const [label, caseBody] of routes.map(
+    (route) =>
+      [
         `${route.name} route boundary returns 400 for an invalid run UUID before any upstream call`,
         async () => {
           expect(
@@ -281,12 +250,12 @@ describe("route boundary", () => {
           ).toBe(400);
           expect(upstream).not.toHaveBeenCalled();
         },
-      ]),
-      reset,
-    ));
-  test("every route returns 403 without forwarding the requested operation when city access is denied", () =>
-    cases(
-      routes.map((route) => [
+      ] as const,
+  ))
+    test(label, caseBody);
+  for (const [label, caseBody] of routes.map(
+    (route) =>
+      [
         `${route.name} route boundary returns 403 without forwarding the requested operation when city access is denied`,
         async () => {
           canAccessCity.mockRejectedValueOnce(
@@ -306,12 +275,12 @@ describe("route boundary", () => {
           if (route.name === "start-chat")
             expect(upstream).not.toHaveBeenCalled();
         },
-      ]),
-      reset,
-    ));
-  test("every route forwards validated input using the authenticated user and request ID", () =>
-    cases(
-      routes.map((route) => [
+      ] as const,
+  ))
+    test(label, caseBody);
+  for (const [label, caseBody] of routes.map(
+    (route) =>
+      [
         `${route.name} route boundary forwards validated input using the authenticated user and request ID`,
         async () => {
           const response = await request(route, {
@@ -335,25 +304,20 @@ describe("route boundary", () => {
             upstream.mock.invocationCallOrder.at(-1)!,
           );
         },
-      ]),
-      reset,
-    ));
+      ] as const,
+  ))
+    test(label, caseBody);
 });
 
-test("target-scoped routes reject an invalid target UUID", () =>
-  cases(
-    routes
-      .filter((route) =>
-        [
-          "read",
-          "apply",
-          "reject",
-          "refine",
-          "confirm",
-          "gap-answers",
-        ].includes(route.name),
-      )
-      .map((route) => [
+for (const [label, caseBody] of routes
+  .filter((route) =>
+    ["read", "apply", "reject", "refine", "confirm", "gap-answers"].includes(
+      route.name,
+    ),
+  )
+  .map(
+    (route) =>
+      [
         `${route.name} rejects an invalid target UUID`,
         async () => {
           expect(
@@ -365,61 +329,61 @@ test("target-scoped routes reject an invalid target UUID", () =>
           ).toBe(400);
           expect(upstream).not.toHaveBeenCalled();
         },
-      ]),
-    reset,
-  ));
+      ] as const,
+  ))
+  test(label, caseBody);
 
-test("body routes reject invalid bodies", () =>
-  cases(
-    (
-      [
-        ["apply", {}],
-        ["apply", { ...applyBody, idempotency_key: "bad" }],
+for (const [label, caseBody] of (
+  [
+    ["apply", {}],
+    ["apply", { ...applyBody, idempotency_key: "bad" }],
 
-        ["apply", { ...applyBody, expected_revisions: { [targetId]: 0 } }],
-        ["apply", { ...applyBody, selected_change_ids: [] }],
-        ["apply", { ...applyBody, selected_change_ids: [key, key] }],
-        ["apply", { ...applyBody, selected_change_ids: ["bad"] }],
-        ["apply", { ...applyBody, user_id: "attacker" }],
-        ["propose", { ...proposalBody, instruction: " " }],
-        ["refine", { ...proposalBody, instruction: " " }],
-        ["refine", { ...proposalBody, scope: { kind: "all" } }],
-        ["refine", { ...proposalBody, refines_proposal_id: "bad" }],
-        ["refine", { ...proposalBody, user_id: "attacker" }],
-        ["confirm", { ...confirmBody, expected_revision: 0 }],
-        ["confirm", { ...confirmBody, expected_revision: 1.5 }],
-        ["confirm", { ...confirmBody, idempotency_key: "bad" }],
-        ["gap-answers", { answers: "x" }],
-        ["gap-answers", { ...gapAnswersBody, gap_version: 0 }],
-        ["gap-answers", { ...gapAnswersBody, user_id: "attacker" }],
-      ] as const
-    ).map(([name, body]) => [
+    ["apply", { ...applyBody, expected_revisions: { [targetId]: 0 } }],
+    ["apply", { ...applyBody, selected_change_ids: [] }],
+    ["apply", { ...applyBody, selected_change_ids: [key, key] }],
+    ["apply", { ...applyBody, selected_change_ids: ["bad"] }],
+    ["apply", { ...applyBody, user_id: "attacker" }],
+    ["propose", { ...proposalBody, instruction: " " }],
+    ["refine", { ...proposalBody, instruction: " " }],
+    ["refine", { ...proposalBody, scope: { kind: "all" } }],
+    ["refine", { ...proposalBody, refines_proposal_id: "bad" }],
+    ["refine", { ...proposalBody, user_id: "attacker" }],
+    ["confirm", { ...confirmBody, expected_revision: 0 }],
+    ["confirm", { ...confirmBody, expected_revision: 1.5 }],
+    ["confirm", { ...confirmBody, idempotency_key: "bad" }],
+    ["gap-answers", { answers: "x" }],
+    ["gap-answers", { ...gapAnswersBody, gap_version: 0 }],
+    ["gap-answers", { ...gapAnswersBody, user_id: "attacker" }],
+  ] as const
+).map(
+  ([name, body]) =>
+    [
       `${name} rejects invalid body ${JSON.stringify(body)}`,
       async () => {
         expect((await request(routeNamed(name), { body })).status).toBe(400);
         expect(upstream).not.toHaveBeenCalled();
       },
-    ]),
-    reset,
-  ));
+    ] as const,
+))
+  test(label, caseBody);
 
-test("body routes reject malformed JSON", () =>
-  cases(
-    routes
-      .filter((route) => route.body)
-      .map((route) => [
+for (const [label, caseBody] of routes
+  .filter((route) => route.body)
+  .map(
+    (route) =>
+      [
         `${route.name} rejects malformed JSON`,
         async () => {
           expect((await request(route, { rawBody: "{" })).status).toBe(400);
           expect(upstream).not.toHaveBeenCalled();
         },
-      ]),
-    reset,
-  ));
+      ] as const,
+  ))
+  test(label, caseBody);
 
-test("run-scoped routes authorize the run's actual city despite a forged city query", () =>
-  cases(
-    ["apply", "refine", "confirm"].map((name) => [
+for (const [label, caseBody] of ["apply", "refine", "confirm"].map(
+  (name) =>
+    [
       `${name} authorizes the run's actual city despite a forged city query`,
       async () => {
         canAccessCity.mockRejectedValueOnce(
@@ -433,13 +397,13 @@ test("run-scoped routes authorize the run's actual city despite a forged city qu
           includeResource: false,
         });
       },
-    ]),
-    reset,
-  ));
+    ] as const,
+))
+  test(label, caseBody);
 
-test("run-scoped routes stop if the authenticated run lookup returns 404", () =>
-  cases(
-    ["apply", "refine", "confirm"].map((name) => [
+for (const [label, caseBody] of ["apply", "refine", "confirm"].map(
+  (name) =>
+    [
       `${name} stops if the authenticated run lookup returns 404`,
       async () => {
         upstream.mockResolvedValueOnce(
@@ -449,13 +413,18 @@ test("run-scoped routes stop if the authenticated run lookup returns 404", () =>
         expect(upstream).toHaveBeenCalledTimes(1);
         expect(canAccessCity).not.toHaveBeenCalled();
       },
-    ]),
-    reset,
-  ));
+    ] as const,
+))
+  test(label, caseBody);
 
-test("routes preserve upstream error status, code and detail for the client", () =>
-  cases(
-    ["apply", "refine", "confirm", "start-chat"].map((name) => [
+for (const [label, caseBody] of [
+  "apply",
+  "refine",
+  "confirm",
+  "start-chat",
+].map(
+  (name) =>
+    [
       `${name} preserves upstream error status, code and detail for the client`,
       async () => {
         const payload = { code: "stale_base", detail: "The draft has changed" };
@@ -472,33 +441,30 @@ test("routes preserve upstream error status, code and detail for the client", ()
           "stale_base",
         );
       },
-    ]),
-    reset,
-  ));
+    ] as const,
+))
+  test(label, caseBody);
 
-test("starting a chat rejects a missing or invalid city", () =>
-  cases(
-    {
-      ...Object.fromEntries(
-        ["", "city_id=bad"].map((query) => [
-          `starting a chat rejects missing/invalid city query ${query}`,
-          async () => {
-            expect((await request(routes.at(-1)!, { query })).status).toBe(400);
-            expect(upstream).not.toHaveBeenCalled();
-          },
-        ]),
-      ),
-      "starting a chat rejects a successful response for a different city":
-        async () => {
-          upstream.mockResolvedValueOnce(Response.json({ city_id: otherCity }));
-          const response = await request(routes.at(-1)!);
-          // The API wrapper masks non-public upstream failures as 500.
-          expect(response.status).toBe(500);
-          expect(await response.json()).not.toHaveProperty("city_id");
-        },
-    },
-    reset,
-  ));
+for (const [label, caseBody] of Object.entries(
+  Object.fromEntries(
+    ["", "city_id=bad"].map((query) => [
+      `starting a chat rejects missing/invalid city query ${query}`,
+      async () => {
+        expect((await request(routes.at(-1)!, { query })).status).toBe(400);
+        expect(upstream).not.toHaveBeenCalled();
+      },
+    ]),
+  ),
+))
+  test(label, caseBody);
+
+test("starting a chat rejects a successful response for a different city", async () => {
+  upstream.mockResolvedValueOnce(Response.json({ city_id: otherCity }));
+  const response = await request(routes.at(-1)!);
+  // The API wrapper masks non-public upstream failures as 500.
+  expect(response.status).toBe(500);
+  expect(await response.json()).not.toHaveProperty("city_id");
+});
 
 test("structural acceptance permits the empty content revision vector", async () => {
   expect(
@@ -509,20 +475,20 @@ test("structural acceptance permits the empty content revision vector", async ()
     ).status,
   ).toBe(200);
 });
-test("structure rejects invalid snapshots", () =>
-  cases(
+for (const [label, caseBody] of [
+  { ...structureBody, chapters: [] },
+  { ...structureBody, expected_fingerprint: "invalid" },
+  {
+    ...structureBody,
+    chapters: [structureBody.chapters[0], structureBody.chapters[0]],
+  },
+  {
+    ...structureBody,
+    chapters: [{ ...structureBody.chapters[0], title: " " }],
+  },
+].map(
+  (body, index) =>
     [
-      { ...structureBody, chapters: [] },
-      { ...structureBody, expected_fingerprint: "invalid" },
-      {
-        ...structureBody,
-        chapters: [structureBody.chapters[0], structureBody.chapters[0]],
-      },
-      {
-        ...structureBody,
-        chapters: [{ ...structureBody.chapters[0], title: " " }],
-      },
-    ].map((body, index) => [
       `structure rejects invalid snapshots (row ${index})`,
       async () => {
         expect(
@@ -530,6 +496,6 @@ test("structure rejects invalid snapshots", () =>
         ).toBe(400);
         expect(upstream).not.toHaveBeenCalled();
       },
-    ]),
-    reset,
-  ));
+    ] as const,
+))
+  test(label, caseBody);

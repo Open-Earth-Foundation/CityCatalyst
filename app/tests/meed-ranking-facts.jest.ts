@@ -5,7 +5,6 @@ import {
   scoreContributions,
 } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts";
 import type { MeedPrioritizeCityResult } from "@/util/types/meed";
-import { cases } from "./helpers/cases";
 
 const WEIGHTS = { impact: 0.55, alignment: 0.22, feasibility: 0.23 };
 
@@ -45,31 +44,31 @@ function ranking(
 }
 
 describe("legalFunnel", () => {
-  it("derives the legal funnel from the ranking counts", () =>
-    cases({
-      "returns null without a ranking": () => {
-        expect(legalFunnel(null, 102)).toBeNull();
-      },
-      "prefers the response counts": () => {
-        expect(
-          legalFunnel(ranking({ total_actions: 102, valid_actions: 83 }), 999),
-        ).toEqual({ assessed: 102, passed: 83, ranked: 20 });
-      },
-      "derives passed from the legal discards when valid_actions is absent":
-        () => {
-          expect(legalFunnel(ranking({ discarded_legal: 19 }), 102)).toEqual({
-            assessed: 102,
-            passed: 83,
-            ranked: 20,
-          });
-        },
-      "returns null when neither count is reported": () => {
-        expect(legalFunnel(ranking({}), 102)).toBeNull();
-      },
-      "never reports fewer passed than ranked": () => {
-        expect(
-          legalFunnel(ranking({ discarded_legal: 90 }, 20), 102)?.passed,
-        ).toBe(20);
-      },
-    }));
+  it("returns null without a ranking", () => {
+    expect(legalFunnel(null, 102)).toBeNull();
+  });
+
+  it("prefers the response counts", () => {
+    expect(
+      legalFunnel(ranking({ total_actions: 102, valid_actions: 83 }), 999),
+    ).toEqual({ assessed: 102, passed: 83, ranked: 20 });
+  });
+
+  it("derives passed from the legal discards when valid_actions is absent", () => {
+    expect(legalFunnel(ranking({ discarded_legal: 19 }), 102)).toEqual({
+      assessed: 102,
+      passed: 83,
+      ranked: 20,
+    });
+  });
+
+  it("returns null when neither count is reported", () => {
+    expect(legalFunnel(ranking({}), 102)).toBeNull();
+  });
+
+  it("never reports fewer passed than ranked", () => {
+    expect(legalFunnel(ranking({ discarded_legal: 90 }, 20), 102)?.passed).toBe(
+      20,
+    );
+  });
 });

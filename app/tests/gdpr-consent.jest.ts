@@ -6,7 +6,6 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { cases } from "./helpers/cases";
 
 interface StoredConsent {
   consentRecordId: string;
@@ -51,98 +50,75 @@ beforeAll(async () => {
 
 describe("consent ledger", () => {
   /** Also run between the cases of a merged test, so each starts like a separate test. */
-  function resetLedger() {
+  beforeEach(() => {
     stored.length = 0;
     create.mockClear();
     update.mockClear();
     findAll.mockClear();
-  }
+  });
 
-  beforeEach(resetLedger);
+  it("appends a grant and a later withdrawal as the current status", async () => {
+    const base = {
+      userId: "user-1",
+      subjectKey: null,
+      consentType: "analytics",
+      source: "cookie_banner",
+      userAgent: null,
+      ipAddress: null,
+    } as const;
+    await recordConsent({ ...base, granted: true });
+    await recordConsent({ ...base, granted: false });
 
-  it("records consent as an append-only ledger linked to the user", () =>
-    cases(
-      [
-        [
-          "appends a grant and a later withdrawal as the current status",
-          async () => {
-            await recordConsent({
-              userId: "user-1",
-              subjectKey: null,
-              consentType: "analytics",
-              granted: true,
-              source: "cookie_banner",
-              userAgent: null,
-              ipAddress: null,
-            });
-            await recordConsent({
-              userId: "user-1",
-              subjectKey: null,
-              consentType: "analytics",
-              granted: false,
-              source: "cookie_banner",
-              userAgent: null,
-              ipAddress: null,
-            });
+    const history = await listConsentForUser("user-1");
+    expect(history.records).toHaveLength(2);
+    expect(history.records[0].status).toBe("withdrawn");
+    expect(history.current.analytics).toMatchObject({
+      status: "withdrawn",
+      policyVersion: "2026-09-28",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
 
-            const history = await listConsentForUser("user-1");
-            expect(history.records).toHaveLength(2);
-            expect(history.records[0].status).toBe("withdrawn");
-            expect(history.current.analytics).toMatchObject({
-              status: "withdrawn",
-              policyVersion: "2026-09-28",
-            });
-            expect(update).not.toHaveBeenCalled();
-          },
-        ],
-        [
-          "links earlier anonymous rows when the same browser signs in",
-          async () => {
-            await recordConsent({
-              userId: "user-1",
-              subjectKey: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-              consentType: "analytics",
-              granted: true,
-              source: "cookie_banner",
-              userAgent: "Jest",
-              ipAddress: "203.0.113.5",
-            });
+  it("links earlier anonymous rows when the same browser signs in", async () => {
+    await recordConsent({
+      userId: "user-1",
+      subjectKey: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      consentType: "analytics",
+      granted: true,
+      source: "cookie_banner",
+      userAgent: "Jest",
+      ipAddress: "203.0.113.5",
+    });
 
-            expect(update).toHaveBeenCalledWith(
-              { userId: "user-1" },
-              {
-                where: {
-                  subjectKey: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                  userId: expect.anything(),
-                },
-              },
-            );
-            expect(create).toHaveBeenCalledWith(
-              expect.objectContaining({
-                status: "granted",
-                policyVersion: "2026-09-28",
-                source: "cookie_banner",
-              }),
-            );
-          },
-        ],
-        [
-          "rejects a record with no user and no subject key",
-          async () => {
-            await expect(
-              recordConsent({
-                userId: null,
-                subjectKey: null,
-                consentType: "marketing",
-                granted: true,
-                source: "api",
-                userAgent: null,
-                ipAddress: null,
-              }),
-            ).rejects.toThrow(/subjectKey/);
-          },
-        ],
-      ],
-      { reset: resetLedger },
-    ));
+    expect(update).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      {
+        where: {
+          subjectKey: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          userId: expect.anything(),
+        },
+      },
+    );
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "granted",
+        policyVersion: "2026-09-28",
+        source: "cookie_banner",
+      }),
+    );
+  });
+
+  it("rejects a record with no user and no subject key", async () => {
+    await expect(
+      recordConsent({
+        userId: null,
+        subjectKey: null,
+        consentType: "marketing",
+        granted: true,
+        source: "api",
+        userAgent: null,
+        ipAddress: null,
+      }),
+    ).rejects.toThrow(/subjectKey/);
+  });
 });

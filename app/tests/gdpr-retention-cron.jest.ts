@@ -7,7 +7,6 @@ import {
   jest,
 } from "@jest/globals";
 import { NextRequest } from "next/server";
-import { cases } from "./helpers/cases";
 
 const enforceRetentionPolicies = jest.fn<() => Promise<{ runId: string }>>();
 const purgeWithdrawnDocumentBytes =
@@ -39,18 +38,16 @@ beforeAll(async () => {
 
 describe("retention cron authentication", () => {
   /** Also run between the cases of a merged test, so each starts like a separate test. */
-  function resetState() {
+  beforeEach(() => {
     jest.clearAllMocks();
     process.env.CC_CRON_JOB_API_KEY = "cron-secret";
     enforceRetentionPolicies.mockResolvedValue({ runId: "run-1" });
     purgeWithdrawnDocumentBytes.mockResolvedValue(emptyBytePurge);
-  }
+  });
 
-  beforeEach(resetState);
-
-  it("rejects a missing or wrong cron secret", () =>
-    cases(
-      [undefined, "Bearer wrong"].map((authorization) => [
+  for (const [label, body] of [undefined, "Bearer wrong"].map(
+    (authorization) =>
+      [
         `rejects ${authorization}`,
         async () => {
           const request = new NextRequest(
@@ -64,9 +61,9 @@ describe("retention cron authentication", () => {
           expect(enforceRetentionPolicies).not.toHaveBeenCalled();
           expect(purgeWithdrawnDocumentBytes).not.toHaveBeenCalled();
         },
-      ]),
-      { reset: resetState },
-    ));
+      ] as const,
+  ))
+    it(label, body);
 
   it("runs retention for a valid secret", async () => {
     const request = new NextRequest(

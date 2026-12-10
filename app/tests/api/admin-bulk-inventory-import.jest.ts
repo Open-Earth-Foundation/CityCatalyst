@@ -24,7 +24,6 @@ import {
 import { BulkInventoryImportEnqueueService } from "@/backend/BulkInventoryImportEnqueueService";
 import { createBulkInventoryImportZip } from "@/backend/BulkInventoryImportZip";
 import UserService from "@/backend/UserService";
-import { cases } from "../helpers/cases";
 
 const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 const adminSession = {
@@ -163,56 +162,39 @@ describe("Admin bulk inventory import job API", () => {
     expect(filteredBody.data.counts.total).toBe(2);
   });
 
-  it(
-    "rejects non-admin sessions and unknown jobs",
-    () =>
-      cases({
-        "rejects non-admin sessions": () => {
-          expect(() => UserService.ensureIsAdmin(userSession as never)).toThrow(
-            expect.objectContaining({ statusCode: 401 }),
-          );
-        },
+  it("rejects non-admin sessions", () => {
+    expect(() => UserService.ensureIsAdmin(userSession as never)).toThrow(
+      expect.objectContaining({ statusCode: 401 }),
+    );
+  }, 30000);
 
-        "returns 404 for an unknown job": async () => {
-          await expect(
-            getJobAsAdmin("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
-          ).rejects.toMatchObject({ statusCode: 404 });
-        },
-      }),
-    30000,
-  );
+  it("returns 404 for an unknown job", async () => {
+    await expect(
+      getJobAsAdmin("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  }, 30000);
 
   it("enqueues a 3-file zip without writing activity rows", async () => {
     const alphaName = `${PREFIX}Alpha`;
     const betaName = `${PREFIX}Beta`;
-    const alpha = await db.models.City.create({
-      cityId: randomUUID(),
-      name: alphaName,
-      projectId: DEFAULT_PROJECT_ID,
-    });
-    const beta = await db.models.City.create({
-      cityId: randomUUID(),
-      name: betaName,
-      projectId: DEFAULT_PROJECT_ID,
-    });
-    createdCityIds.push(alpha.cityId, beta.cityId);
-
-    await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: alpha.cityId,
-      inventoryName: `${alphaName} 2023`,
-      year: 2023,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
-    await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: beta.cityId,
-      inventoryName: `${betaName} 2023`,
-      year: 2023,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    const seedCity = async (name: string) => {
+      const city = await db.models.City.create({
+        cityId: randomUUID(),
+        name,
+        projectId: DEFAULT_PROJECT_ID,
+      });
+      createdCityIds.push(city.cityId);
+      await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        cityId: city.cityId,
+        inventoryName: `${name} 2023`,
+        year: 2023,
+        inventoryType: InventoryTypeEnum.GPC_BASIC,
+        globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
+      });
+    };
+    await seedCity(alphaName);
+    await seedCity(betaName);
 
     const zip = await createBulkInventoryImportZip({
       [`${alphaName}_CRFFormat_2023_20260917.csv`]: "sector,value\nI,1\n",

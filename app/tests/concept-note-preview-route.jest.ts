@@ -8,8 +8,6 @@ import {
 } from "@jest/globals";
 import createHttpError from "http-errors";
 
-import { cases } from "./helpers/cases";
-
 const viewerId = "teammate";
 const cityId = "11111111-1111-4111-8111-111111111111";
 const projectId = "33333333-3333-4333-8333-333333333333";
@@ -50,72 +48,62 @@ beforeAll(async () => {
 });
 
 describe("Concept Note collaborator preview route", () => {
-  const resetMocks = () => {
+  beforeEach(() => {
     jest.clearAllMocks();
     canAccessCity.mockResolvedValue({ resource: { projectId } });
     hasModuleAccess.mockResolvedValue(true);
-  };
-  beforeEach(resetMocks);
+  });
 
-  it("reads the note only for city members with the module active", () =>
-    cases(
-      {
-        "reads the note for a city member with the module active": async () => {
-          callConceptNoteApi.mockResolvedValueOnce(
-            Response.json({ run_id: runId, city_id: cityId, proposals: [] }),
-          );
+  it("reads the note for a city member with the module active", async () => {
+    callConceptNoteApi.mockResolvedValueOnce(
+      Response.json({ run_id: runId, city_id: cityId, proposals: [] }),
+    );
 
-          const response = await preview(request(), context as never);
+    const response = await preview(request(), context as never);
 
-          expect(response.status).toBe(200);
-          expect(canAccessCity).toHaveBeenCalledWith(context.session, cityId);
-          expect(hasModuleAccess).toHaveBeenCalledWith(projectId, cnbModuleId);
-          expect(callConceptNoteApi).toHaveBeenCalledWith({
-            path: `/v1/concept-notes/${runId}/preview`,
-            userId: viewerId,
-            requestId: "req-1",
-            searchParams: { user_id: viewerId, city_id: cityId },
-          });
-        },
-        "hides the note when the Concept Note module is not active":
-          async () => {
-            hasModuleAccess.mockResolvedValueOnce(false);
+    expect(response.status).toBe(200);
+    expect(canAccessCity).toHaveBeenCalledWith(context.session, cityId);
+    expect(hasModuleAccess).toHaveBeenCalledWith(projectId, cnbModuleId);
+    expect(callConceptNoteApi).toHaveBeenCalledWith({
+      path: `/v1/concept-notes/${runId}/preview`,
+      userId: viewerId,
+      requestId: "req-1",
+      searchParams: { user_id: viewerId, city_id: cityId },
+    });
+  });
 
-            await expect(
-              preview(request(), context as never),
-            ).rejects.toMatchObject({
-              status: 404,
-            });
-            expect(callConceptNoteApi).not.toHaveBeenCalled();
-          },
-        "refuses a user without access to the city": async () => {
-          canAccessCity.mockRejectedValueOnce(new createHttpError.Forbidden());
+  it("hides the note when the Concept Note module is not active", async () => {
+    hasModuleAccess.mockResolvedValueOnce(false);
 
-          await expect(
-            preview(request(), context as never),
-          ).rejects.toMatchObject({
-            status: 403,
-          });
-          expect(hasModuleAccess).not.toHaveBeenCalled();
-          expect(callConceptNoteApi).not.toHaveBeenCalled();
-        },
-        "passes on not found for a note in another city or after revoked access":
-          async () => {
-            callConceptNoteApi.mockResolvedValueOnce(
-              Response.json(
-                { detail: "Concept Note run not found", internal: "x" },
-                { status: 404 },
-              ),
-            );
+    await expect(preview(request(), context as never)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
 
-            const response = await preview(request(), context as never);
+  it("refuses a user without access to the city", async () => {
+    canAccessCity.mockRejectedValueOnce(new createHttpError.Forbidden());
 
-            expect(response.status).toBe(404);
-            expect(await response.json()).toEqual({
-              detail: "Concept Note run not found",
-            });
-          },
-      },
-      { reset: resetMocks },
-    ));
+    await expect(preview(request(), context as never)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(hasModuleAccess).not.toHaveBeenCalled();
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("passes on not found for a note in another city or after revoked access", async () => {
+    callConceptNoteApi.mockResolvedValueOnce(
+      Response.json(
+        { detail: "Concept Note run not found", internal: "x" },
+        { status: 404 },
+      ),
+    );
+
+    const response = await preview(request(), context as never);
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      detail: "Concept Note run not found",
+    });
+  });
 });

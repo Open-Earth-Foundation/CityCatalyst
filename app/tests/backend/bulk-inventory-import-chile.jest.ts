@@ -5,7 +5,12 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import env from "@next/env";
 import { db } from "@/models";
-import { Roles } from "@/util/types";
+import {
+  testUserID,
+  seedImportUser,
+  cleanupImportJobs,
+  cleanupImportCities,
+} from "../helpers/bulkInventoryImportFixtures";
 import { BulkInventoryImportItemStatus } from "@/util/enums";
 import { DEFAULT_PROJECT_ID } from "@/util/constants";
 import { BulkInventoryImportEnqueueService } from "@/backend/BulkInventoryImportEnqueueService";
@@ -13,8 +18,6 @@ import { createBulkInventoryImportZip } from "@/backend/BulkInventoryImportZip";
 import OpenClimateService from "@/backend/OpenClimateService";
 import CityBoundaryService from "@/backend/CityBoundaryService";
 import { MeedGlobalApiService } from "@/backend/meed/MeedGlobalApiService";
-
-const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 
 function chileCsv(): string {
   return [
@@ -31,12 +34,7 @@ describe("Bulk inventory import Chile INE cities", () => {
   beforeAll(async () => {
     env.loadEnvConfig(process.cwd());
     await db.initialize();
-    await db.models.User.upsert({
-      userId: testUserID,
-      name: "Test User",
-      email: "test@example.com",
-      role: Roles.Admin,
-    });
+    await seedImportUser();
 
     jest.spyOn(OpenClimateService, "searchCities").mockResolvedValue([] as never);
     jest
@@ -62,29 +60,8 @@ describe("Bulk inventory import Chile INE cities", () => {
   });
 
   afterAll(async () => {
-    if (jobIds.length) {
-      await db.models.BulkInventoryImportJob.destroy({
-        where: { id: jobIds },
-      });
-    }
-    if (createdCityIds.length) {
-      await db.models.Population.destroy({
-        where: { cityId: createdCityIds },
-      });
-      await db.models.CityUser.destroy({
-        where: { cityId: createdCityIds },
-      });
-      const inventories = await db.models.Inventory.findAll({
-        where: { cityId: createdCityIds },
-      });
-      const inventoryIds = inventories.map((inv) => inv.inventoryId);
-      if (inventoryIds.length) {
-        await db.models.Inventory.destroy({
-          where: { inventoryId: inventoryIds },
-        });
-      }
-      await db.models.City.destroy({ where: { cityId: createdCityIds } });
-    }
+    await cleanupImportJobs(jobIds);
+    await cleanupImportCities(createdCityIds);
     jest.restoreAllMocks();
     if (db.sequelize) await db.sequelize.close();
   });

@@ -1,8 +1,6 @@
 import { afterAll, beforeEach, expect, jest, test } from "@jest/globals";
 import { NextRequest } from "next/server";
 
-import { cases } from "./helpers/cases";
-
 const cleanup = jest.fn<(ids: string[]) => Promise<void>>();
 jest.unstable_mockModule("@/backend/ConceptNoteDeletionService", () => ({
   deleteConceptNoteSources: cleanup,
@@ -21,12 +19,11 @@ const { DELETE } =
   await import("@/app/api/v1/internal/ca/concept-note-sources/route");
 const previousKey = process.env.CC_SERVICE_API_KEY;
 const upload = "11111111-1111-4111-8111-111111111111";
-const resetState = () => {
+beforeEach(() => {
   cleanup.mockReset();
   cleanup.mockResolvedValue();
   process.env.CC_SERVICE_API_KEY = "test-cnb-key";
-};
-beforeEach(resetState);
+});
 afterAll(() => {
   if (previousKey === undefined) delete process.env.CC_SERVICE_API_KEY;
   else process.env.CC_SERVICE_API_KEY = previousKey;
@@ -48,39 +45,28 @@ async function request(ids: string[], key?: string) {
     { params: Promise.resolve({}) },
   );
 }
-test("rejects unauthenticated requests and arbitrary paths without cleanup", () =>
-  cases(
+for (const [label, caseBody] of [undefined, "wrong-key"].map(
+  (key) =>
     [
-      ...[undefined, "wrong-key"].map(
-        (key) =>
-          [
-            `rejects missing or invalid service authentication (${key})`,
-            async () => {
-              expect((await request([upload], key)).status).toBe(401);
-              expect(cleanup).not.toHaveBeenCalled();
-            },
-          ] as const,
-      ),
-      [
-        "fails closed if service authentication is not configured",
-        async () => {
-          delete process.env.CC_SERVICE_API_KEY;
-          expect((await request([upload], "test-cnb-key")).status).toBe(401);
-          expect(cleanup).not.toHaveBeenCalled();
-        },
-      ],
-      [
-        "rejects arbitrary paths even from the service",
-        async () => {
-          expect(
-            (await request(["../../imports"], "test-cnb-key")).status,
-          ).toBe(400);
-          expect(cleanup).not.toHaveBeenCalled();
-        },
-      ],
-    ],
-    { reset: resetState },
-  ));
+      `rejects missing or invalid service authentication (${key})`,
+      async () => {
+        expect((await request([upload], key)).status).toBe(401);
+        expect(cleanup).not.toHaveBeenCalled();
+      },
+    ] as const,
+))
+  test(label, caseBody);
+
+test("fails closed if service authentication is not configured", async () => {
+  delete process.env.CC_SERVICE_API_KEY;
+  expect((await request([upload], "test-cnb-key")).status).toBe(401);
+  expect(cleanup).not.toHaveBeenCalled();
+});
+
+test("rejects arbitrary paths even from the service", async () => {
+  expect((await request(["../../imports"], "test-cnb-key")).status).toBe(400);
+  expect(cleanup).not.toHaveBeenCalled();
+});
 test("deduplicates authenticated upload identities", async () => {
   expect((await request([upload, upload], "test-cnb-key")).status).toBe(204);
   expect(cleanup).toHaveBeenCalledWith([upload]);

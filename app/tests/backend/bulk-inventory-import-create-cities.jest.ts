@@ -6,7 +6,17 @@ import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { randomUUID } from "node:crypto";
 import env from "@next/env";
 import { db } from "@/models";
-import { Roles } from "@/util/types";
+import {
+  testUserID,
+  lettersFromUuid,
+  ecrfCsv as ecrfCsvFor,
+  seedImportUser,
+  seedImportCatalog,
+  cleanupImportCatalog,
+  cleanupImportJobs,
+  cleanupImportCities,
+  type ImportCatalog,
+} from "../helpers/bulkInventoryImportFixtures";
 import {
   BulkInventoryImportItemStatus,
   GlobalWarmingPotentialTypeEnum,
@@ -20,36 +30,16 @@ import OpenClimateService from "@/backend/OpenClimateService";
 import CityBoundaryService from "@/backend/CityBoundaryService";
 import { formatStoredLocode } from "@/backend/BulkInventoryImportMatcher";
 
-const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 const PREFIX = `XX_IMP007_${randomUUID().slice(0, 8)}`;
 const GPC_REF = `${PREFIX}.1.1`;
 
-function lettersFromUuid(count: number): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const hex = randomUUID().replace(/-/g, "");
-  let out = "";
-  for (let i = 0; i < count; i++) {
-    out += alphabet[parseInt(hex[i * 2] ?? "0", 16) % alphabet.length];
-  }
-  return out;
-}
-
-function ecrfCsv(totalCO2e: number): string {
-  return [
-    "GPC ref. no.,CRF - Sector,CRF - Sub-sector,Scope,GHGs (metric tonnes CO2e) - Total CO2e",
-    `${GPC_REF},Stationary Energy,Residential Buildings,1,${totalCO2e}`,
-    "",
-  ].join("\n");
-}
+const ecrfCsv = (total: number) => ecrfCsvFor(GPC_REF, total);
 
 describe("Bulk inventory import createMissingCities", () => {
   const createdCityIds: string[] = [];
   const createdProjectIds: string[] = [];
   const jobIds: string[] = [];
-  let sectorId: string;
-  let subsectorId: string;
-  let subcategoryId: string;
-  let createdScopeId: string | null = null;
+  const catalog: ImportCatalog = {};
   const locodeToken = lettersFromUuid(3);
   const locode = formatStoredLocode(`XX-${locodeToken}`);
   const nameOnlyCity = `${PREFIX}_Ghost`;
@@ -57,12 +47,7 @@ describe("Bulk inventory import createMissingCities", () => {
   beforeAll(async () => {
     env.loadEnvConfig(process.cwd());
     await db.initialize();
-    await db.models.User.upsert({
-      userId: testUserID,
-      name: "Test User",
-      email: "test@example.com",
-      role: Roles.Admin,
-    });
+    await seedImportUser();
 
     jest
       .spyOn(OpenClimateService, "getCityName")
@@ -77,117 +62,18 @@ describe("Bulk inventory import createMissingCities", () => {
       .spyOn(CityBoundaryService, "getCityBoundary")
       .mockRejectedValue(new Error("skip") as never);
 
-    let scope = await db.models.Scope.findOne({ where: { scopeName: "1" } });
-    if (!scope) {
-      scope = await db.models.Scope.create({
-        scopeId: randomUUID(),
-        scopeName: "1",
-      });
-      createdScopeId = scope.scopeId;
-    }
-
-    const sector = await db.models.Sector.create({
-      sectorId: randomUUID(),
-      sectorName: `${PREFIX} AFOLU`,
-    });
-    sectorId = sector.sectorId;
-    const subsector = await db.models.SubSector.create({
-      subsectorId: randomUUID(),
-      sectorId: sector.sectorId,
-      subsectorName: `${PREFIX} land`,
-      scopeId: scope.scopeId,
-    });
-    subsectorId = subsector.subsectorId;
-    const subcategory = await db.models.SubCategory.create({
-      subcategoryId: randomUUID(),
-      subsectorId: subsector.subsectorId,
-      subcategoryName: `${PREFIX} land remaining`,
-      referenceNumber: GPC_REF,
-      scopeId: scope.scopeId,
-    });
-    subcategoryId = subcategory.subcategoryId;
+    await seedImportCatalog(catalog, PREFIX, GPC_REF);
   });
 
   afterAll(async () => {
-    if (jobIds.length) {
-      await db.models.BulkInventoryImportJob.destroy({
-        where: { id: jobIds },
-      });
-    }
-    if (createdCityIds.length) {
-      // City delete SET NULLs IngestJob.city_id and trips IngestJob_scope_check.
-      await db.models.IngestItem.destroy({
-        where: { targetCityId: createdCityIds },
-      });
-      await db.models.IngestDocument.destroy({
-        where: { cityId: createdCityIds },
-      });
-      await db.models.IngestJob.destroy({
-        where: { cityId: createdCityIds },
-      });
-      await db.models.Population.destroy({
-        where: { cityId: createdCityIds },
-      });
-      await db.models.CityUser.destroy({
-        where: { cityId: createdCityIds },
-      });
-      const inventories = await db.models.Inventory.findAll({
-        where: { cityId: createdCityIds },
-      });
-      const inventoryIds = inventories.map((inv) => inv.inventoryId);
-      if (inventoryIds.length) {
-        await db.models.ImportedInventoryFile.destroy({
-          where: { inventoryId: inventoryIds },
-        });
-        const values = await db.models.InventoryValue.findAll({
-          where: { inventoryId: inventoryIds },
-        });
-        const valueIds = values.map((value) => value.id);
-        if (valueIds.length) {
-          const activities = await db.models.ActivityValue.findAll({
-            where: { inventoryValueId: valueIds },
-          });
-          const activityIds = activities.map((activity) => activity.id);
-          if (activityIds.length) {
-            await db.models.GasValue.destroy({
-              where: { activityValueId: activityIds },
-            });
-          }
-          await db.models.GasValue.destroy({
-            where: { inventoryValueId: valueIds },
-          });
-          await db.models.ActivityValue.destroy({
-            where: { inventoryValueId: valueIds },
-          });
-          await db.models.InventoryValue.destroy({
-            where: { inventoryId: inventoryIds },
-          });
-        }
-        await db.models.Inventory.destroy({
-          where: { inventoryId: inventoryIds },
-        });
-      }
-      await db.models.City.destroy({ where: { cityId: createdCityIds } });
-    }
+    await cleanupImportJobs(jobIds);
+    await cleanupImportCities(createdCityIds);
     if (createdProjectIds.length) {
       await db.models.Project.destroy({
         where: { projectId: createdProjectIds },
       });
     }
-    if (subcategoryId) {
-      await db.models.SubCategory.destroy({
-        where: { subcategoryId },
-      });
-    }
-    if (subsectorId) {
-      await db.models.SubSector.destroy({ where: { subsectorId } });
-    }
-    if (sectorId) {
-      await db.models.Sector.destroy({ where: { sectorId } });
-    }
-    if (createdScopeId) {
-      await db.models.Scope.destroy({ where: { scopeId: createdScopeId } });
-    }
+    await cleanupImportCatalog(catalog);
     jest.restoreAllMocks();
     if (db.sequelize) await db.sequelize.close();
   });

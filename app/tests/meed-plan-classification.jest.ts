@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Op } from "sequelize";
 
-import { cases } from "./helpers/cases";
-
 process.env.HIAP_MEED_API_URL = "https://meed.example";
 
 const reportModel = {
@@ -23,21 +21,15 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
-  logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
-}));
-jest.mock("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 jest.unstable_mockModule("@/backend/PopulationService", () => ({
   default: {},
 }));
-jest.mock("@/backend/PopulationService", () => ({ default: {} }));
 jest.unstable_mockModule("@/backend/InventoryService", () => ({
   InventoryService: {},
 }));
-jest.mock("@/backend/InventoryService", () => ({ InventoryService: {} }));
 jest.unstable_mockModule(
   "@/backend/meed/MeedNativeInputCatalogService",
   () => ({
@@ -45,10 +37,6 @@ jest.unstable_mockModule(
     registerMEEDOutputPlan,
   }),
 );
-jest.mock("@/backend/meed/MeedNativeInputCatalogService", () => ({
-  registerMEEDRanking: jest.fn(),
-  registerMEEDOutputPlan,
-}));
 
 const MeedApiService = (await import("@/backend/MeedApiService")).default;
 
@@ -80,7 +68,7 @@ function completePlanResponse(
 }
 
 describe("MeedApiService plan classification persistence", () => {
-  function stubPlanService() {
+  beforeEach(() => {
     reportModel.findOne.mockReset();
     reportModel.create.mockClear();
     reportModel.findOne.mockResolvedValue(null);
@@ -92,132 +80,90 @@ describe("MeedApiService plan classification persistence", () => {
     global.fetch = jest.fn(async () =>
       completePlanResponse(),
     ) as unknown as typeof fetch;
-  }
+  });
 
-  beforeEach(stubPlanService);
+  const generate = (languages = ["en"], debug = false) =>
+    MeedApiService.generatePlan("inventory-1", languages, "icare_0016", debug);
 
-  it("stores generated plans with classification and catalog eligibility", () =>
-    cases(
-      {
-        "stores the backend classification and reloads it on the report row":
-          async () => {
-            const created = await MeedApiService.generatePlan(
-              "inventory-1",
-              ["en"],
-              "icare_0016",
-              false,
-            );
-            expect(created.authorityScopeClassification).toEqual(
-              classification,
-            );
-            expect(reportModel.create).toHaveBeenCalled();
-            expect(registerMEEDOutputPlan).toHaveBeenCalledWith(created.id);
-            reportModel.findOne.mockResolvedValue(created);
-            const reloaded = await MeedApiService.getPlan(
-              "inventory-1",
-              "icare_0016",
-            );
-            expect(reloaded.authorityScopeClassification).toEqual(
-              classification,
-            );
-            expect(reportModel.findOne).toHaveBeenCalledWith({
-              where: { inventoryId: "inventory-1", actionId: "icare_0016" },
-              order: [
-                ["created", "DESC"],
-                ["id", "DESC"],
-              ],
-            });
+  it("stores the backend classification and reloads it on the report row", async () => {
+    const created = await generate();
+    expect(created.authorityScopeClassification).toEqual(classification);
+    expect(reportModel.create).toHaveBeenCalled();
+    expect(registerMEEDOutputPlan).toHaveBeenCalledWith(created.id);
+    reportModel.findOne.mockResolvedValue(created);
+    const reloaded = await MeedApiService.getPlan("inventory-1", "icare_0016");
+    expect(reloaded.authorityScopeClassification).toEqual(classification);
+    expect(reportModel.findOne).toHaveBeenCalledWith({
+      where: { inventoryId: "inventory-1", actionId: "icare_0016" },
+      order: [
+        ["created", "DESC"],
+        ["id", "DESC"],
+      ],
+    });
+  });
+
+  it("stores null instead of an invalid classification pair", async () => {
+    global.fetch = jest.fn(async () =>
+      completePlanResponse({
+        metadata: {
+          required_sources_ok: true,
+          authority_scope_classification: {
+            ...classification,
+            classification_method: "human_classified",
+            review_status: "human_rejected",
           },
-        "stores null instead of an invalid classification pair": async () => {
-          global.fetch = jest.fn(async () =>
-            completePlanResponse({
-              metadata: {
-                required_sources_ok: true,
-                authority_scope_classification: {
-                  ...classification,
-                  classification_method: "human_classified",
-                  review_status: "human_rejected",
-                },
-              },
-            }),
-          ) as unknown as typeof fetch;
-          const created = await MeedApiService.generatePlan(
-            "inventory-1",
-            ["en"],
-            "icare_0016",
-            false,
-          );
-          expect(created.authorityScopeClassification).toBeNull();
         },
-        "returns debug plans without storing or registering them": async () => {
-          const created = await MeedApiService.generatePlan(
-            "inventory-1",
-            ["en"],
-            "icare_0016",
-            true,
-          );
-          expect(created.chapters).toEqual([
-            { key: "legal", markdown: { en: "Body" }, limitations: { en: [] } },
-          ]);
-          expect(reportModel.create).not.toHaveBeenCalled();
-          expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
-        },
-        "rejects a plan without chapters": async () => {
-          global.fetch = jest.fn(async () =>
-            completePlanResponse({
-              chapters: [],
-              metadata: { required_sources_ok: true },
-            }),
-          ) as unknown as typeof fetch;
+      }),
+    ) as unknown as typeof fetch;
+    const created = await generate();
+    expect(created.authorityScopeClassification).toBeNull();
+  });
 
-          await expect(
-            MeedApiService.generatePlan(
-              "inventory-1",
-              ["en"],
-              "icare_0016",
-              false,
-            ),
-          ).rejects.toMatchObject({ statusCode: 502 });
-          expect(reportModel.create).not.toHaveBeenCalled();
-          expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
-        },
-        "stores an incomplete plan but keeps it out of the catalog":
-          async () => {
-            global.fetch = jest.fn(async () =>
-              completePlanResponse({
-                metadata: { required_sources_ok: false },
-              }),
-            ) as unknown as typeof fetch;
+  it("returns debug plans without storing or registering them", async () => {
+    const created = await generate(["en"], true);
+    expect(created.chapters).toEqual([
+      { key: "legal", markdown: { en: "Body" }, limitations: { en: [] } },
+    ]);
+    expect(reportModel.create).not.toHaveBeenCalled();
+    expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
+  });
 
-            const created = await MeedApiService.generatePlan(
-              "inventory-1",
-              ["en"],
-              "icare_0016",
-              false,
-            );
-            expect(reportModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({ catalogEligible: false }),
-            );
-            expect(created.chapters).toHaveLength(1);
-            expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
-          },
-        "stores a plan missing a requested language as catalog-ineligible":
-          async () => {
-            const created = await MeedApiService.generatePlan(
-              "inventory-1",
-              ["en", "es"],
-              "icare_0016",
-              false,
-            );
-            expect(reportModel.create).toHaveBeenCalledWith(
-              expect.objectContaining({ catalogEligible: false }),
-            );
-            expect(created).toBeDefined();
-            expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
-          },
-      },
-      { reset: stubPlanService },
-    ));
+  it("rejects a plan without chapters", async () => {
+    global.fetch = jest.fn(async () =>
+      completePlanResponse({
+        chapters: [],
+        metadata: { required_sources_ok: true },
+      }),
+    ) as unknown as typeof fetch;
+
+    await expect(generate()).rejects.toMatchObject({ statusCode: 502 });
+    expect(reportModel.create).not.toHaveBeenCalled();
+    expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
+  });
+
+  it("stores an incomplete plan but keeps it out of the catalog", async () => {
+    global.fetch = jest.fn(async () =>
+      completePlanResponse({
+        metadata: { required_sources_ok: false },
+      }),
+    ) as unknown as typeof fetch;
+
+    const created = await generate();
+    expect(reportModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ catalogEligible: false }),
+    );
+    expect(created.chapters).toHaveLength(1);
+    expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
+  });
+
+  it("stores a plan missing a requested language as catalog-ineligible", async () => {
+    const created = await generate(["en", "es"]);
+    expect(reportModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ catalogEligible: false }),
+    );
+    expect(created).toBeDefined();
+    expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
+  });
 
   it("filters the stored plan by language when one is requested", async () => {
     reportModel.findOne.mockResolvedValue({ id: "report-es" });

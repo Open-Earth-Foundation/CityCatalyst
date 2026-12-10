@@ -47,69 +47,48 @@ describe("ModuleAccessService", () => {
   });
 
   describe("hasModuleAccess", () => {
+    const hasAccess = (
+      projectId = testData.projectId,
+      moduleId = testModuleId,
+    ) => ModuleAccessService.hasModuleAccess(projectId, moduleId);
+
+    async function grantExpiringInDays(days: number) {
+      const expiresOn = new Date();
+      expiresOn.setDate(expiresOn.getDate() + days);
+      await db.models.ProjectModules.create({
+        projectId: testData.projectId,
+        moduleId: testModuleId,
+        expiresOn,
+      });
+    }
+
     it("denies access when the module is granted to a different project", async () => {
       await associateProjectWithModule(testData.projectId, testModuleId);
-      const result = await ModuleAccessService.hasModuleAccess(
-        randomUUID(),
-        testModuleId,
-      );
-      expect(result).toBe(false);
+      expect(await hasAccess(randomUUID())).toBe(false);
     });
 
     it("denies access when the project has a grant for a different module", async () => {
       await associateProjectWithModule(testData.projectId, testModuleId);
-      const result = await ModuleAccessService.hasModuleAccess(
-        testData.projectId,
-        randomUUID(),
-      );
-      expect(result).toBe(false);
+      expect(await hasAccess(undefined, randomUUID())).toBe(false);
     });
 
     it("should return false when project has no access to module", async () => {
-      const result = await ModuleAccessService.hasModuleAccess(
-        testData.projectId,
-        testModuleId,
-      );
-      expect(result).toBe(false);
+      expect(await hasAccess()).toBe(false);
     });
 
     it("should return false when module access has expired", async () => {
-      const expiredDate = new Date();
-      expiredDate.setDate(expiredDate.getDate() - 1); // Yesterday
-      await db.models.ProjectModules.create({
-        projectId: testData.projectId,
-        moduleId: testModuleId,
-        expiresOn: expiredDate,
-      });
-      const result = await ModuleAccessService.hasModuleAccess(
-        testData.projectId,
-        testModuleId,
-      );
-      expect(result).toBe(false);
+      await grantExpiringInDays(-1); // Yesterday
+      expect(await hasAccess()).toBe(false);
     });
 
     it("should return true when module access has not expired", async () => {
-      const futureDate = new Date();
-      futureDate.setDate(futureDate.getDate() + 1); // Tomorrow
-      await db.models.ProjectModules.create({
-        projectId: testData.projectId,
-        moduleId: testModuleId,
-        expiresOn: futureDate,
-      });
-      const result = await ModuleAccessService.hasModuleAccess(
-        testData.projectId,
-        testModuleId,
-      );
-      expect(result).toBe(true);
+      await grantExpiringInDays(1); // Tomorrow
+      expect(await hasAccess()).toBe(true);
     });
 
     it("should return true when module access has no expiration date", async () => {
       await associateProjectWithModule(testData.projectId, testModuleId);
-      const result = await ModuleAccessService.hasModuleAccess(
-        testData.projectId,
-        testModuleId,
-      );
-      expect(result).toBe(true);
+      expect(await hasAccess()).toBe(true);
     });
   });
 });

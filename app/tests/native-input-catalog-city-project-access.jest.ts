@@ -158,6 +158,13 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     );
   }
 
+  const scopeA = (inventoryId: string | null) => ({
+    inventoryId,
+    cityId: p1.cityId,
+    projectId: p1.projectId,
+    organizationId: p1.organizationId,
+  });
+
   beforeAll(async () => {
     setupTests();
     await db.initialize();
@@ -220,12 +227,6 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     await createInventory(ids.inv2023, p1.cityId, 2023);
     await createInventory(ids.invA2, cityA2Id, 2022);
 
-    const scopeA = (inventoryId: string | null) => ({
-      inventoryId,
-      cityId: p1.cityId,
-      projectId: p1.projectId,
-      organizationId: p1.organizationId,
-    });
     for (const kind of ROW_KINDS) {
       // new shape: no creator on the row
       await createRow(`${kind}/2022`, kind, scopeA(ids.inv2022));
@@ -408,12 +409,11 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
               );
             },
           "denies a row whose inventory belongs to another city": async () => {
-            await createRow("stale-inventory", "hiap ranking", {
-              inventoryId: ids.invA2,
-              cityId: p1.cityId,
-              projectId: p1.projectId,
-              organizationId: p1.organizationId,
-            });
+            await createRow(
+              "stale-inventory",
+              "hiap ranking",
+              scopeA(ids.invA2),
+            );
             expect(await canRead(ids.orgAdmin, "stale-inventory")).toBe(false);
           },
           "denies a request that names another project, city or organization":
@@ -436,12 +436,7 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
             },
           "lets a city-level row serve a year of the same city only":
             async () => {
-              await createRow("city-level", "hiap plan", {
-                inventoryId: null,
-                cityId: p1.cityId,
-                projectId: p1.projectId,
-                organizationId: p1.organizationId,
-              });
+              await createRow("city-level", "hiap plan", scopeA(null));
               expect(
                 await canRead(ids.collaboratorA, "city-level", {
                   inventoryId: ids.inv2023,

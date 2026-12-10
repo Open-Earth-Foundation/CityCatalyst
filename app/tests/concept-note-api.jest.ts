@@ -10,7 +10,6 @@ import createHttpError from "http-errors";
 
 import type { AppSession } from "@/lib/auth";
 import { Roles } from "@/util/types";
-import { cases } from "./helpers/cases";
 
 const cityId = "11111111-1111-4111-8111-111111111111";
 const otherCityId = "22222222-2222-4222-8222-222222222222";
@@ -59,7 +58,7 @@ beforeAll(async () => {
 });
 
 describe("Concept Note API authorization", () => {
-  function resetUpstream() {
+  beforeEach(() => {
     jest.clearAllMocks();
     canAccessCity.mockResolvedValue(undefined);
     issueClimateAdvisorUserToken.mockResolvedValue({
@@ -70,64 +69,56 @@ describe("Concept Note API authorization", () => {
     callClimateAdvisorChat.mockResolvedValue(
       Response.json({ city_id: cityId }),
     );
-  }
-  beforeEach(resetUpstream);
+  });
 
-  it("authorizes the city before calling Climate Advisor", () =>
-    cases(
-      {
-        "authorizes the city before issuing a token and preserves request headers":
-          async () => {
-            await callAuthorizedConceptNoteApi({
-              cityId,
-              headers: { "Idempotency-Key": idempotencyKey },
-              method: "POST",
-              path: "/v1/concept-notes/run-id/duplicate",
-              requestId: "request-1",
-              session,
-            });
+  it("authorizes the city before issuing a token and preserves request headers", async () => {
+    await callAuthorizedConceptNoteApi({
+      cityId,
+      headers: { "Idempotency-Key": idempotencyKey },
+      method: "POST",
+      path: "/v1/concept-notes/run-id/duplicate",
+      requestId: "request-1",
+      session,
+    });
 
-            expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
-              includeResource: false,
-            });
-            expect(issueClimateAdvisorUserToken).toHaveBeenCalledWith({
-              userId: ownerId,
-            });
-            expect(callClimateAdvisorChat).toHaveBeenCalledWith({
-              path: "/v1/concept-notes/run-id/duplicate",
-              method: "POST",
-              body: undefined,
-              searchParams: undefined,
-              headers: {
-                "Idempotency-Key": idempotencyKey,
-                Authorization: "Bearer ca-token",
-                "X-Request-ID": "request-1",
-              },
-            });
-            expect(canAccessCity.mock.invocationCallOrder[0]).toBeLessThan(
-              issueClimateAdvisorUserToken.mock.invocationCallOrder[0],
-            );
-          },
-        "does not issue a token or call upstream when city access is denied":
-          async () => {
-            canAccessCity.mockRejectedValueOnce(
-              new createHttpError.Forbidden("City access denied"),
-            );
-
-            await expect(
-              callAuthorizedConceptNoteApi({
-                cityId,
-                path: "/v1/concept-notes/run-id",
-                session,
-              }),
-            ).rejects.toMatchObject({ statusCode: 403 });
-
-            expect(issueClimateAdvisorUserToken).not.toHaveBeenCalled();
-            expect(callClimateAdvisorChat).not.toHaveBeenCalled();
-          },
+    expect(canAccessCity).toHaveBeenCalledWith(session, cityId, {
+      includeResource: false,
+    });
+    expect(issueClimateAdvisorUserToken).toHaveBeenCalledWith({
+      userId: ownerId,
+    });
+    expect(callClimateAdvisorChat).toHaveBeenCalledWith({
+      path: "/v1/concept-notes/run-id/duplicate",
+      method: "POST",
+      body: undefined,
+      searchParams: undefined,
+      headers: {
+        "Idempotency-Key": idempotencyKey,
+        Authorization: "Bearer ca-token",
+        "X-Request-ID": "request-1",
       },
-      { reset: resetUpstream },
-    ));
+    });
+    expect(canAccessCity.mock.invocationCallOrder[0]).toBeLessThan(
+      issueClimateAdvisorUserToken.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not issue a token or call upstream when city access is denied", async () => {
+    canAccessCity.mockRejectedValueOnce(
+      new createHttpError.Forbidden("City access denied"),
+    );
+
+    await expect(
+      callAuthorizedConceptNoteApi({
+        cityId,
+        path: "/v1/concept-notes/run-id",
+        session,
+      }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    expect(issueClimateAdvisorUserToken).not.toHaveBeenCalled();
+    expect(callClimateAdvisorChat).not.toHaveBeenCalled();
+  });
 });
 
 describe("Concept Note run responses", () => {
@@ -135,29 +126,20 @@ describe("Concept Note run responses", () => {
     jest.clearAllMocks();
   });
 
-  it("rejects an invalid successful run response", () =>
-    cases({
-      "logs the validation error for a malformed successful response":
-        async () => {
-          await expect(
-            conceptNoteRunResponse(
-              Response.json({ city_id: "invalid" }),
-              cityId,
-            ),
-          ).rejects.toMatchObject({ statusCode: 502 });
+  it("logs the validation error for a malformed successful response", async () => {
+    await expect(
+      conceptNoteRunResponse(Response.json({ city_id: "invalid" }), cityId),
+    ).rejects.toMatchObject({ statusCode: 502 });
 
-          expect(loggerError).toHaveBeenCalledWith(
-            { error: expect.anything() },
-            "Climate Advisor returned an invalid concept-note run",
-          );
-        },
-      "rejects a successful response for a different city": async () => {
-        await expect(
-          conceptNoteRunResponse(
-            Response.json({ city_id: otherCityId }),
-            cityId,
-          ),
-        ).rejects.toMatchObject({ statusCode: 502 });
-      },
-    }));
+    expect(loggerError).toHaveBeenCalledWith(
+      { error: expect.anything() },
+      "Climate Advisor returned an invalid concept-note run",
+    );
+  });
+
+  it("rejects a successful response for a different city", async () => {
+    await expect(
+      conceptNoteRunResponse(Response.json({ city_id: otherCityId }), cityId),
+    ).rejects.toMatchObject({ statusCode: 502 });
+  });
 });

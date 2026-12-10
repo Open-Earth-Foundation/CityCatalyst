@@ -34,7 +34,6 @@ import {
   createTestData,
   type TestData,
 } from "../helpers/testDataCreationHelper";
-import { cases } from "../helpers/cases";
 
 const mockAdminSession: AppSession = {
   user: { id: testUserID, role: Roles.Admin },
@@ -74,14 +73,12 @@ describe("Organization webhook API", () => {
     };
   });
 
-  async function signInAsAdminWithoutSubscriptions() {
+  beforeEach(async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
     await db.models.WebhookSubscription.destroy({
       where: { organizationId: testData.organizationId },
     });
-  }
-
-  beforeEach(signInAsAdminWithoutSubscriptions);
+  });
 
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
@@ -99,77 +96,63 @@ describe("Organization webhook API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it(
-    "creates subscriptions only for admins sending a valid body",
-    () =>
-      cases(
-        {
-          "creates a subscription and returns the signing secret once":
-            async () => {
-              const res = await createWebhook(
-                mockRequest(createBody),
-                organizationParams,
-              );
-              await expectStatusCode(res, 200);
-              const { data } = await res.json();
-              expect(data.secret).toEqual(expect.any(String));
-              expect(data.secret.length).toBeGreaterThan(8);
-              expect(data.url).toBe(createBody.url);
-              expect(data.events).toEqual(["inventory.published"]);
-              expect(data).not.toHaveProperty("secretCiphertext");
+  it("creates a subscription and returns the signing secret once", async () => {
+    const res = await createWebhook(
+      mockRequest(createBody),
+      organizationParams,
+    );
+    await expectStatusCode(res, 200);
+    const { data } = await res.json();
+    expect(data.secret).toEqual(expect.any(String));
+    expect(data.secret.length).toBeGreaterThan(8);
+    expect(data.url).toBe(createBody.url);
+    expect(data.events).toEqual(["inventory.published"]);
+    expect(data).not.toHaveProperty("secretCiphertext");
 
-              const listed = await listWebhooks(
-                mockRequest(),
-                organizationParams,
-              );
-              await expectStatusCode(listed, 200);
-              const listBody = await listed.json();
-              expect(listBody.data).toHaveLength(1);
-              expect(listBody.data[0].secret).toBeUndefined();
-              expect(listBody.data[0].id).toBe(data.id);
+    const listed = await listWebhooks(mockRequest(), organizationParams);
+    await expectStatusCode(listed, 200);
+    const listBody = await listed.json();
+    expect(listBody.data).toHaveLength(1);
+    expect(listBody.data[0].secret).toBeUndefined();
+    expect(listBody.data[0].id).toBe(data.id);
 
-              const got = await getWebhook(mockRequest(), {
-                params: Promise.resolve({
-                  organization: testData.organizationId,
-                  webhook: data.id,
-                }),
-              });
-              await expectStatusCode(got, 200);
-              const getBody = await got.json();
-              expect(getBody.data.secret).toBeUndefined();
-              expect(getBody.data.secretPrefix).toBe(data.secretPrefix);
-            },
-          "rejects non-admins from managing webhooks": async () => {
-            Auth.getServerSession = jest.fn(() =>
-              Promise.resolve(mockUserSession),
-            );
-            const res = await createWebhook(
-              mockRequest(createBody),
-              organizationParams,
-            );
-            await expectStatusCode(res, 403);
-          },
-          "rejects http URLs and unknown event types": async () => {
-            const httpRes = await createWebhook(
-              mockRequest({
-                ...createBody,
-                url: "http://partner.example/hooks",
-              }),
-              organizationParams,
-            );
-            await expectStatusCode(httpRes, 400);
+    const got = await getWebhook(mockRequest(), {
+      params: Promise.resolve({
+        organization: testData.organizationId,
+        webhook: data.id,
+      }),
+    });
+    await expectStatusCode(got, 200);
+    const getBody = await got.json();
+    expect(getBody.data.secret).toBeUndefined();
+    expect(getBody.data.secretPrefix).toBe(data.secretPrefix);
+  }, 90_000);
 
-            const eventRes = await createWebhook(
-              mockRequest({ ...createBody, events: ["inventory.created"] }),
-              organizationParams,
-            );
-            await expectStatusCode(eventRes, 400);
-          },
-        },
-        { reset: signInAsAdminWithoutSubscriptions },
-      ),
-    90_000,
-  );
+  it("rejects non-admins from managing webhooks", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
+    const res = await createWebhook(
+      mockRequest(createBody),
+      organizationParams,
+    );
+    await expectStatusCode(res, 403);
+  }, 90_000);
+
+  it("rejects http URLs and unknown event types", async () => {
+    const httpRes = await createWebhook(
+      mockRequest({
+        ...createBody,
+        url: "http://partner.example/hooks",
+      }),
+      organizationParams,
+    );
+    await expectStatusCode(httpRes, 400);
+
+    const eventRes = await createWebhook(
+      mockRequest({ ...createBody, events: ["inventory.created"] }),
+      organizationParams,
+    );
+    await expectStatusCode(eventRes, 400);
+  }, 90_000);
 
   it("updates, rotates, and deletes a subscription", async () => {
     const created = await createWebhook(
@@ -211,73 +194,56 @@ describe("Organization webhook API", () => {
     await expectStatusCode(missing, 404);
   });
 
-  it(
-    "emits events to matching enabled subscriptions without failing",
-    () =>
-      cases(
-        {
-          "queues outbox rows only for matching enabled subscriptions":
-            async () => {
-              const matching = await WebhookService.create({
-                organizationId: testData.organizationId,
-                name: "Match",
-                url: "https://partner.example/a",
-                events: ["inventory.published"],
-              });
-              await WebhookService.create({
-                organizationId: testData.organizationId,
-                name: "Other event",
-                url: "https://partner.example/b",
-                events: ["plan.generated"],
-              });
-              const disabled = await WebhookService.create({
-                organizationId: testData.organizationId,
-                name: "Disabled",
-                url: "https://partner.example/c",
-                events: ["inventory.published"],
-              });
-              await WebhookService.update(
-                testData.organizationId,
-                disabled.subscription.id,
-                { enabled: false },
-              );
+  it("queues outbox rows only for matching enabled subscriptions", async () => {
+    const matching = await WebhookService.create({
+      organizationId: testData.organizationId,
+      name: "Match",
+      url: "https://partner.example/a",
+      events: ["inventory.published"],
+    });
+    await WebhookService.create({
+      organizationId: testData.organizationId,
+      name: "Other event",
+      url: "https://partner.example/b",
+      events: ["plan.generated"],
+    });
+    const disabled = await WebhookService.create({
+      organizationId: testData.organizationId,
+      name: "Disabled",
+      url: "https://partner.example/c",
+      events: ["inventory.published"],
+    });
+    await WebhookService.update(
+      testData.organizationId,
+      disabled.subscription.id,
+      { enabled: false },
+    );
 
-              await WebhookService.emitForCity(
-                testData.cityId,
-                "inventory.published",
-                {
-                  inventoryId: randomUUID(),
-                  cityId: testData.cityId,
-                  year: 2024,
-                },
-              );
+    await WebhookService.emitForCity(testData.cityId, "inventory.published", {
+      inventoryId: randomUUID(),
+      cityId: testData.cityId,
+      year: 2024,
+    });
 
-              const deliveries = await db.models.WebhookDelivery.findAll({
-                where: { subscriptionId: matching.subscription.id },
-              });
-              expect(deliveries).toHaveLength(1);
-              expect(deliveries[0].subscriptionId).toBe(
-                matching.subscription.id,
-              );
-              expect(deliveries[0].status).toBe("pending");
-              expect(deliveries[0].eventType).toBe("inventory.published");
-              expect(deliveries[0].payload.type).toBe("inventory.published");
-              expect(deliveries[0].payload.data.organizationId).toBe(
-                testData.organizationId,
-              );
-              expect(deliveries[0].payload.id).toBe(deliveries[0].id);
-            },
-          "does not fail emit when organization resolution misses":
-            async () => {
-              await expect(
-                WebhookService.emitForCity(randomUUID(), "plan.generated", {
-                  planId: randomUUID(),
-                }),
-              ).resolves.toBeUndefined();
-            },
-        },
-        { reset: signInAsAdminWithoutSubscriptions },
-      ),
-    60_000,
-  );
+    const deliveries = await db.models.WebhookDelivery.findAll({
+      where: { subscriptionId: matching.subscription.id },
+    });
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0].subscriptionId).toBe(matching.subscription.id);
+    expect(deliveries[0].status).toBe("pending");
+    expect(deliveries[0].eventType).toBe("inventory.published");
+    expect(deliveries[0].payload.type).toBe("inventory.published");
+    expect(deliveries[0].payload.data.organizationId).toBe(
+      testData.organizationId,
+    );
+    expect(deliveries[0].payload.id).toBe(deliveries[0].id);
+  }, 60_000);
+
+  it("does not fail emit when organization resolution misses", async () => {
+    await expect(
+      WebhookService.emitForCity(randomUUID(), "plan.generated", {
+        planId: randomUUID(),
+      }),
+    ).resolves.toBeUndefined();
+  }, 60_000);
 });

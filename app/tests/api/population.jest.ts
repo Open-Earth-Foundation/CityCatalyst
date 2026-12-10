@@ -11,7 +11,6 @@ import { CreatePopulationRequest } from "@/util/validation";
 import { Op } from "sequelize";
 import { keyBy } from "@/util/helpers";
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
-import { cases } from "../helpers/cases";
 
 const cityId = "76bb1ab7-5177-45a1-a61f-cfdee9c448e8";
 
@@ -63,126 +62,101 @@ describe("Population API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  it(
-    "should save valid population information once per city and year",
-    () =>
-      cases({
-        "should save correct population information": async () => {
-          const req = mockRequest(validPopulationUpdate);
-          const res = await savePopulations(req, {
-            params: Promise.resolve({ city: cityId }),
-          });
-          await expectStatusCode(res, 200);
-          const data = await res.json();
-          expectToBeLooselyEqual(
-            data.data.cityPopulation.population,
-            validPopulationUpdate.cityPopulation,
-          );
-          expectToBeLooselyEqual(
-            data.data.cityPopulation.year,
-            validPopulationUpdate.cityPopulationYear,
-          );
-          expectToBeLooselyEqual(
-            data.data.regionPopulation.regionPopulation,
-            validPopulationUpdate.regionPopulation,
-          );
-          expectToBeLooselyEqual(
-            data.data.regionPopulation.year,
-            validPopulationUpdate.regionPopulationYear,
-          );
-          expectToBeLooselyEqual(
-            data.data.countryPopulation.countryPopulation,
-            validPopulationUpdate.countryPopulation,
-          );
-          expectToBeLooselyEqual(
-            data.data.countryPopulation.year,
-            validPopulationUpdate.countryPopulationYear,
-          );
+  function expectResponseMatches(
+    data: {
+      data: {
+        cityPopulation: { population: unknown; year: unknown };
+        regionPopulation: { regionPopulation: unknown; year: unknown };
+        countryPopulation: { countryPopulation: unknown; year: unknown };
+      };
+    },
+    update: CreatePopulationRequest,
+  ) {
+    const { cityPopulation, regionPopulation, countryPopulation } = data.data;
+    expectToBeLooselyEqual(cityPopulation.population, update.cityPopulation);
+    expectToBeLooselyEqual(cityPopulation.year, update.cityPopulationYear);
+    expectToBeLooselyEqual(
+      regionPopulation.regionPopulation,
+      update.regionPopulation,
+    );
+    expectToBeLooselyEqual(regionPopulation.year, update.regionPopulationYear);
+    expectToBeLooselyEqual(
+      countryPopulation.countryPopulation,
+      update.countryPopulation,
+    );
+    expectToBeLooselyEqual(
+      countryPopulation.year,
+      update.countryPopulationYear,
+    );
+  }
 
-          const populations = await db.models.Population.findAll({
-            where: { cityId, year: { [Op.in]: [1337, 1338, 1339] } },
-          });
-          expect(populations.length).toEqual(3);
-          const populationByYear = keyBy(populations, (p) => p.year.toString());
-          expectToBeLooselyEqual(populationByYear["1337"].population, 1);
-          expectToBeLooselyEqual(populationByYear["1338"].regionPopulation, 2);
-          expectToBeLooselyEqual(populationByYear["1339"].countryPopulation, 3);
-        },
-        "should correctly save population information for the same year":
-          async () => {
-            const req = mockRequest(overlappingPopulationUpdate);
-            const res = await savePopulations(req, {
-              params: Promise.resolve({ city: cityId }),
-            });
-            await expectStatusCode(res, 200);
-            const data = await res.json();
+  it("should save correct population information", async () => {
+    const req = mockRequest(validPopulationUpdate);
+    const res = await savePopulations(req, {
+      params: Promise.resolve({ city: cityId }),
+    });
+    await expectStatusCode(res, 200);
+    const data = await res.json();
+    expectResponseMatches(data, validPopulationUpdate);
 
-            expectToBeLooselyEqual(
-              data.data.cityPopulation.population,
-              overlappingPopulationUpdate.cityPopulation,
-            );
-            expectToBeLooselyEqual(
-              data.data.cityPopulation.year,
-              overlappingPopulationUpdate.cityPopulationYear,
-            );
-            expectToBeLooselyEqual(
-              data.data.regionPopulation.regionPopulation,
-              overlappingPopulationUpdate.regionPopulation,
-            );
-            expectToBeLooselyEqual(
-              data.data.regionPopulation.year,
-              overlappingPopulationUpdate.regionPopulationYear,
-            );
-            expectToBeLooselyEqual(
-              data.data.countryPopulation.countryPopulation,
-              overlappingPopulationUpdate.countryPopulation,
-            );
-            expectToBeLooselyEqual(
-              data.data.countryPopulation.year,
-              overlappingPopulationUpdate.countryPopulationYear,
-            );
+    const populations = await db.models.Population.findAll({
+      where: { cityId, year: { [Op.in]: [1337, 1338, 1339] } },
+    });
+    expect(populations.length).toEqual(3);
+    const populationByYear = keyBy(populations, (p) => p.year.toString());
+    expectToBeLooselyEqual(populationByYear["1337"].population, 1);
+    expectToBeLooselyEqual(populationByYear["1338"].regionPopulation, 2);
+    expectToBeLooselyEqual(populationByYear["1339"].countryPopulation, 3);
+  }, 45_000);
 
-            const populations = await db.models.Population.findAll({
-              where: { cityId, year: 1340 },
-            });
-            expect(populations.length).toEqual(1);
-            expectToBeLooselyEqual(populations[0].population, 4);
-            expectToBeLooselyEqual(populations[0].regionPopulation, 5);
-            expectToBeLooselyEqual(populations[0].countryPopulation, 6);
-          },
-        "should save concurrent updates for the same city and year":
-          async () => {
-            const update: CreatePopulationRequest = {
-              cityId,
-              cityPopulation: 7,
-              cityPopulationYear: 1341,
-              regionPopulation: 8,
-              regionPopulationYear: 1341,
-              countryPopulation: 9,
-              countryPopulationYear: 1341,
-            };
-            const responses = await Promise.all(
-              Array.from({ length: 4 }, () =>
-                savePopulations(mockRequest(update), {
-                  params: Promise.resolve({ city: cityId }),
-                }),
-              ),
-            );
-            for (const res of responses) {
-              await expectStatusCode(res, 200);
-            }
+  it("should correctly save population information for the same year", async () => {
+    const req = mockRequest(overlappingPopulationUpdate);
+    const res = await savePopulations(req, {
+      params: Promise.resolve({ city: cityId }),
+    });
+    await expectStatusCode(res, 200);
+    const data = await res.json();
 
-            const populations = await db.models.Population.findAll({
-              where: { cityId, year: 1341 },
-            });
-            expect(populations.length).toEqual(1);
-            expectToBeLooselyEqual(populations[0].population, 7);
-            expectToBeLooselyEqual(populations[0].regionPopulation, 8);
-            expectToBeLooselyEqual(populations[0].countryPopulation, 9);
-          },
-      }),
-    45_000,
-  );
+    expectResponseMatches(data, overlappingPopulationUpdate);
+
+    const populations = await db.models.Population.findAll({
+      where: { cityId, year: 1340 },
+    });
+    expect(populations.length).toEqual(1);
+    expectToBeLooselyEqual(populations[0].population, 4);
+    expectToBeLooselyEqual(populations[0].regionPopulation, 5);
+    expectToBeLooselyEqual(populations[0].countryPopulation, 6);
+  }, 45_000);
+
+  it("should save concurrent updates for the same city and year", async () => {
+    const update: CreatePopulationRequest = {
+      cityId,
+      cityPopulation: 7,
+      cityPopulationYear: 1341,
+      regionPopulation: 8,
+      regionPopulationYear: 1341,
+      countryPopulation: 9,
+      countryPopulationYear: 1341,
+    };
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        savePopulations(mockRequest(update), {
+          params: Promise.resolve({ city: cityId }),
+        }),
+      ),
+    );
+    for (const res of responses) {
+      await expectStatusCode(res, 200);
+    }
+
+    const populations = await db.models.Population.findAll({
+      where: { cityId, year: 1341 },
+    });
+    expect(populations.length).toEqual(1);
+    expectToBeLooselyEqual(populations[0].population, 7);
+    expectToBeLooselyEqual(populations[0].regionPopulation, 8);
+    expectToBeLooselyEqual(populations[0].countryPopulation, 9);
+  }, 45_000);
 
   async function expectRollbackWhenUpsertFails(failingUpsert: number) {
     const years = [1342, 1343, 1344];
@@ -230,30 +204,23 @@ describe("Population API", () => {
     }
   }
 
-  it(
-    "should leave populations unchanged when a save fails or is invalid",
-    () =>
-      cases({
-        "should roll back all population changes when upsert 2 fails":
-          async () => {
-            await expectRollbackWhenUpsertFails(2);
-          },
-        "should roll back all population changes when upsert 3 fails":
-          async () => {
-            await expectRollbackWhenUpsertFails(3);
-          },
-        "should not save invalid population information": async () => {
-          const req = mockRequest(invalidPopulationUpdate);
-          const res = await savePopulations(req, {
-            params: Promise.resolve({ city: cityId }),
-          });
-          await expectStatusCode(res, 400);
-          const populations = await db.models.Population.findAll({
-            where: { cityId, year: -1340 },
-          });
-          expect(populations.length).toEqual(0);
-        },
-      }),
-    45_000,
-  );
+  it("should roll back all population changes when upsert 2 fails", async () => {
+    await expectRollbackWhenUpsertFails(2);
+  }, 45_000);
+
+  it("should roll back all population changes when upsert 3 fails", async () => {
+    await expectRollbackWhenUpsertFails(3);
+  }, 45_000);
+
+  it("should not save invalid population information", async () => {
+    const req = mockRequest(invalidPopulationUpdate);
+    const res = await savePopulations(req, {
+      params: Promise.resolve({ city: cityId }),
+    });
+    await expectStatusCode(res, 400);
+    const populations = await db.models.Population.findAll({
+      where: { cityId, year: -1340 },
+    });
+    expect(populations.length).toEqual(0);
+  }, 45_000);
 });

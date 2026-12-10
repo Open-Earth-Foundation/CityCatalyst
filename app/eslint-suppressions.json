@@ -34,16 +34,6 @@
       "count": 1
     }
   },
-  "src/app/[lng]/auth/check-email/page.tsx": {
-    "conventions/no-raw-hex-color": {
-      "count": 3
-    }
-  },
-  "src/app/[lng]/auth/login/page.tsx": {
-    "conventions/no-console": {
-      "count": 1
-    }
-  },
   "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/NotationsDefinitionAccordion.tsx": {
     "conventions/ui-wrapper-import": {
       "count": 1
@@ -169,11 +159,6 @@
   },
   "src/app/api/openapi/json/route.ts": {
     "conventions/no-console": {
-      "count": 1
-    }
-  },
-  "src/app/api/v1/auth/delete/route.ts": {
-    "conventions/api-route": {
       "count": 1
     }
   },
@@ -585,11 +570,6 @@
   "tests/api/action-plan-generation.jest.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "tests/api/oauth_discovery.jest.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "tests/backend/ingestion-benchmark/mlflow.jest.ts": {

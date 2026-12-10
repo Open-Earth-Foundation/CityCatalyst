@@ -53,16 +53,6 @@ function exportedMethods(code: string): ExportedMethod[] {
   return found;
 }
 
-function isApiHandler(code: string, initializer: string | null): boolean {
-  if (initializer === null) return false;
-  if (/^apiHandler\s*[(<]/.test(initializer)) return true;
-  const alias = initializer.match(/^([A-Za-z_$][\w$]*)\s*(?:;|$|\n)/);
-  if (!alias) return false;
-  return new RegExp(`const\\s+${alias[1]}\\b[^=]*=\\s*apiHandler\\s*[(<]`).test(
-    code,
-  );
-}
-
 function swaggerMethods(source: string): Set<string> {
   const methods = new Set<string>();
   for (const block of source.match(/\/\*\*[\s\S]*?\*\//g) ?? []) {
@@ -81,16 +71,6 @@ const routes = listFiles("src/app/api/**/route.ts").map((file) => {
   const code = stripComments(source);
   return { file, source, code, methods: exportedMethods(code) };
 });
-
-// Predate this check; must not grow.
-const NOT_API_HANDLER_BASELINE = [
-  "src/app/api/auth/[...nextauth]/route.ts GET",
-  "src/app/api/auth/[...nextauth]/route.ts POST",
-  "src/app/api/v1/.well-known/mcp-server/route.ts GET",
-  "src/app/api/v1/cron/check-hiap-jobs/route.ts GET",
-  "src/app/api/v1/internal/ca/user-token/route.ts POST",
-  "src/app/api/v1/mcp/route.ts POST",
-];
 
 // NextAuth owns its own path, and the OpenAPI document sits outside the versioned API.
 const NON_V1_ROUTE_ALLOWLIST = [
@@ -134,23 +114,6 @@ describe("API route conventions (src/app/api/**/route.ts)", () => {
         `Expected well over 100 route files, found ${routes.length}.`,
       );
     }
-  });
-
-  it("wraps every exported HTTP method in apiHandler", () => {
-    expectConvention({
-      rule: "api-route-uses-apiHandler",
-      fix: 'Export each method as `export const GET = apiHandler(async (req, { session, params }) => { ... })` from "@/util/api"; it supplies auth, DB init, rate limiting, frozen-org checks and error handling. Do not export plain functions.',
-      violations: violationMap(
-        routes.flatMap(({ file, code, methods }) =>
-          methods
-            .filter(({ initializer }) => !isApiHandler(code, initializer))
-            .map(({ method }) => `${file} ${method}`),
-        ),
-      ),
-      baseline: NOT_API_HANDLER_BASELINE,
-      baselineName: "NOT_API_HANDLER_BASELINE",
-      testFile: TEST_FILE,
-    });
   });
 
   it("puts every route under src/app/api/v1", () => {

@@ -214,13 +214,13 @@ const HEX_COLOR_MESSAGE =
   'Do not hard-code hex colours in JSX props. Use a Chakra semantic token (e.g. color="content.primary", defined in src/lib/theme/recipes/app-theme.ts), or add one there.';
 const FEATURE_FLAG_KEYS = "/^(NEXT_PUBLIC_FEATURE_FLAGS|qa_feature_flags)$/";
 const FEATURE_FLAG_MESSAGE =
-  'Do not read feature flags directly. Use hasFeatureFlag(FeatureFlags.X) (client) or hasServerFeatureFlag(FeatureFlags.X) (server) from "@/util/feature-flags".';
+  'Do not read feature flags directly. Use hasFeatureFlag(FeatureFlags.X) (client) or hasServerFeatureFlag(FeatureFlags.X) (server) from "@/modules/shared".';
 
 const conventions = [
   { plugins: { conventions: { rules: conventionRules } } },
   {
     files: [SRC],
-    ignores: ["src/i18n/**"],
+    ignores: ["src/i18n/**", "src/modules/shared/i18n/**"],
     rules: {
       "conventions/i18n-client-import": [
         "error",
@@ -312,7 +312,10 @@ const conventions = [
   },
   {
     files: [SRC],
-    ignores: ["src/util/feature-flags.ts", "src/lib/runtime-env/**"],
+    ignores: [
+      "src/modules/shared/feature-flags.ts",
+      "src/modules/shared/runtime-env/**",
+    ],
     rules: {
       "conventions/feature-flag-access": [
         "error",
@@ -334,14 +337,14 @@ const conventions = [
   {
     files: [SRC],
     // feature-flags.ts prints QA overrides to the browser devtools console on purpose.
-    ignores: ["src/util/feature-flags.ts"],
+    ignores: ["src/modules/shared/feature-flags.ts"],
     rules: {
       "conventions/no-console": [
         "error",
         {
           selector: "CallExpression[callee.object.name='console']",
           message:
-            'Use logger from "@/services/logger" (e.g. logger.error({ err }, "message")) instead of console.',
+            'Use logger from "@/modules/shared" (e.g. logger.error({ err }, "message")) instead of console.',
         },
       ],
     },

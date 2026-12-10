@@ -2,6 +2,7 @@ import { describe, it } from "@jest/globals";
 
 import {
   expectConvention,
+  listFiles,
   readFile,
   stripComments,
   violationMap,
@@ -10,7 +11,10 @@ import {
 const TEST_FILE = "tests/conventions/model-associations.jest.ts";
 const INIT_MODELS = "src/models/init-models.ts";
 
-const initModels = stripComments(readFile(INIT_MODELS));
+const registrations = [INIT_MODELS, ...listFiles("src/modules/*/models.ts")];
+const initModels = registrations
+  .map((file) => stripComments(readFile(file)))
+  .join("\n");
 
 // hasMany is left out: only about half of its aliases have a matching declare.
 const CHECKED_KINDS = ["belongsTo", "hasOne", "belongsToMany"] as const;
@@ -97,8 +101,6 @@ const ALIAS_MISMATCH_BASELINE = [
   "InventoryValue.belongsTo(SubCategory) as subCategory",
   "MeedActionRanked.belongsTo(MeedRanking) as meedRanking",
   "MeedActionRemoved.belongsTo(MeedRanking) as meedRanking",
-  "OAuthClientAuthz.belongsTo(OAuthClient) as client",
-  "OAuthClientAuthz.belongsTo(User) as user",
   "OrganizationInvite.belongsTo(Organization) as organizationInvites",
   "ProjectAdmin.belongsTo(User) as user",
   "ProjectModules.belongsTo(Module) as module",

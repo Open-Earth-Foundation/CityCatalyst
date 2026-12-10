@@ -46,12 +46,11 @@ cp env.example .env
 - PDF inventory import: needs `AWS_FILE_UPLOAD_S3_BUCKET_ID`,
   `AWS_FILE_UPLOAD_REGION`, AWS credentials, `MISTRAL_API_KEY` and
   `CC_CRON_JOB_API_KEY`.
-- OAuth (`OAUTH_ENABLED` flag): needs `OAUTH_SIGNING_KEY`, an RSA key of 2048
-  bits or more:
-
-```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072
-```
+- Sign-in: run the identity service at `IDENTITY_ISSUER` (locally
+  `http://localhost:3001`), configure `IDENTITY_CLIENT_ID` and
+  `IDENTITY_CLIENT_SECRET`, and set the matching `NEXT_PUBLIC_IDENTITY_*`
+  values from `env.example`. The `IDENTITY_SERVICE_LOGIN` feature flag is
+  required; local credentials login has been removed.
 
 ## Run locally
 
@@ -63,9 +62,8 @@ npm run create-admin
 npm run dev
 ```
 
-Open http://localhost:3000 and sign in with `DEFAULT_ADMIN_EMAIL` /
-`DEFAULT_ADMIN_PASSWORD` from `.env`. Re-run `npm run db:migrate` after pulling
-schema changes.
+Open http://localhost:3000 and sign in through the identity service. Re-run
+`npm run db:migrate` after pulling schema changes.
 
 For HIAP features, with access to the dev cluster:
 

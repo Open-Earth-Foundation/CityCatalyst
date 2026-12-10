@@ -50,9 +50,7 @@ export class MeedGlobalApiService {
   public static async fetchPopulationHistory(
     actorId: string,
   ): Promise<unknown | null> {
-    return this.fetchJson(
-      `/api/v1/population/${encodeURIComponent(actorId)}`,
-    );
+    return this.fetchJson(`/api/v1/population/${encodeURIComponent(actorId)}`);
   }
 
   /** Policy-alignment scores per action, with top evidence rows. */

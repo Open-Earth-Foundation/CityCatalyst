@@ -69,6 +69,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check API handler origins
+        run: npm run lint:api-handlers
+
       - name: Type-check
         run: npm run typecheck
 
@@ -140,10 +143,6 @@ jobs:
       - name: Install dependencies
         if: steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci
-
-      - name: Check v1 API handlers
-        if: matrix.shard == 1
-        run: npm run lint:api-handlers
 
       - name: Set up database
         env:
@@ -450,7 +449,7 @@ jobs:
           done
 
   pushToGHCR:
-    needs: [runTests, coverage, e2eTests]
+    needs: [static-checks, runTests, coverage, e2eTests]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/develop'
     steps:
@@ -818,11 +817,11 @@ jobs:
           bash .github/scripts/cc-ca-post-deploy-smoke.sh
 
   notifyDeploymentFailure:
-    needs: [runTests, coverage, e2eTests, pushToGHCR, deployToEKS, ccCaPostDeploySmoke]
+    needs: [static-checks, runTests, coverage, e2eTests, pushToGHCR, deployToEKS, ccCaPostDeploySmoke]
     runs-on: ubuntu-latest
     if: |
       always() &&
-      (needs.runTests.result == 'failure' || needs.coverage.result == 'failure' || needs.e2eTests.result == 'failure' || needs.pushToGHCR.result == 'failure' || needs.deployToEKS.result == 'failure' || needs.ccCaPostDeploySmoke.result == 'failure') &&
+      (needs.static-checks.result == 'failure' || needs.runTests.result == 'failure' || needs.coverage.result == 'failure' || needs.e2eTests.result == 'failure' || needs.pushToGHCR.result == 'failure' || needs.deployToEKS.result == 'failure' || needs.ccCaPostDeploySmoke.result == 'failure') &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/develop'
 
@@ -832,7 +831,9 @@ jobs:
       - name: Determine which stage failed
         id: failed_stage
         run: |
-          if [ "${{ needs.runTests.result }}" == "failure" ]; then
+          if [ "${{ needs.static-checks.result }}" == "failure" ]; then
+            echo "stage=Static checks" >> $GITHUB_OUTPUT
+          elif [ "${{ needs.runTests.result }}" == "failure" ]; then
             echo "stage=Tests" >> $GITHUB_OUTPUT
           elif [ "${{ needs.coverage.result }}" == "failure" ]; then
             echo "stage=Test coverage" >> $GITHUB_OUTPUT

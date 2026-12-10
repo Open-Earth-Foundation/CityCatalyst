@@ -3,7 +3,7 @@
 import { useTranslation } from "@/i18n/client";
 import { Box, Heading, Text } from "@chakra-ui/react";
 import { useSearchParams } from "next/navigation";
-import { use, useEffect, useState } from "react";
+import { use, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useLogin } from "@/hooks/useLogin";
 import {
@@ -11,14 +11,19 @@ import {
   isIdentityLoginEnabledClient,
 } from "@/lib/identity/config";
 
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export default function Login(props: { params: Promise<{ lng: string }> }) {
   const { lng } = use(props.params);
   const { t } = useTranslation(lng, "auth");
   const { loginWithIdentity, isLoading, error } = useLogin();
-  const [isFormReady, setIsFormReady] = useState(false);
-  useEffect(() => {
-    setIsFormReady(true);
-  }, []);
+  const isFormReady = useSyncExternalStore(
+    subscribeToHydration,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
 
   const searchParams = useSearchParams();
   const queryParams = Object.fromEntries(searchParams.entries());
@@ -46,8 +51,7 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
       ) : null}
       {!identityConfigured ? (
         <Text color="semantic.danger">
-          Identity login is not configured. Set NEXT_PUBLIC_IDENTITY_ISSUER and
-          NEXT_PUBLIC_IDENTITY_CLIENT_ID.
+          {t("identity-login-not-configured")}
         </Text>
       ) : (
         <Button

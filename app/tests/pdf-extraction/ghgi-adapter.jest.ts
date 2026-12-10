@@ -76,14 +76,58 @@ describe("checkComparableTotals", () => {
     ).toEqual([]);
   });
 
-  it("compares only the comparable components", () => {
+  it("skips the total when a component is not normalized", () => {
     expect(
       checkComparableTotals([
         obs(1, "100"),
         obs(2, "60", { componentOf: 0 }),
-        obs(3, "40", { componentOf: 0 }),
+        obs(3, null, { componentOf: 0 }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("skips the total when a component differs in scope", () => {
+    expect(
+      checkComparableTotals([
+        obs(1, "100"),
+        obs(2, "60", { componentOf: 0 }),
+        obs(3, "30", { componentOf: 0 }),
         obs(4, "20", { componentOf: 0, scope: "2" }),
       ]),
+    ).toEqual([]);
+  });
+
+  it("skips the total when it is not normalized", () => {
+    expect(
+      checkComparableTotals([obs(1, null), obs(2, "60", { componentOf: 0 })]),
+    ).toEqual([]);
+  });
+
+  it("ignores an observation that points at itself", () => {
+    expect(checkComparableTotals([obs(1, "100", { componentOf: 0 })])).toEqual(
+      [],
+    );
+  });
+
+  it("reports only the total that is off when there are two", () => {
+    const issues = checkComparableTotals([
+      obs(1, "100"),
+      obs(2, "100", { componentOf: 0 }),
+      obs(3, "50"),
+      obs(4, "45", { componentOf: 2 }),
+    ]);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: "total_mismatch",
+        observationId: "obs_3",
+        detail: { reportedTotal: "50", componentSum: "45", difference: "5" },
+      }),
+    ]);
+  });
+
+  it("does not throw for a componentOf index that does not exist", () => {
+    expect(
+      checkComparableTotals([obs(1, "100"), obs(2, "5", { componentOf: 9 })]),
     ).toEqual([]);
   });
 });

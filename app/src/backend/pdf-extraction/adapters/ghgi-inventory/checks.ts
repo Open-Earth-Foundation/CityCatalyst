@@ -2,38 +2,43 @@ import Decimal from "decimal.js";
 import type { CheckedObservation, Issue } from "../../contracts";
 
 /**
- * Compares each reported total with the sum of its components. Only components
- * that are normalized and print the same scope and year as the total take part,
- * so values that are not comparable never produce a mismatch.
+ * Compares each reported total with the sum of its components. A total is
+ * skipped, with no issue, when it cannot be checked completely: the total is not
+ * normalized, or any of its components is not normalized, prints a different
+ * scope or year, has a different normalized unit, or points at itself. A partial
+ * sum would raise a false mismatch.
  * Issue ids are `i<n>` in output order; the caller assigns final ids.
  */
 export function checkComparableTotals(
   observations: CheckedObservation[],
 ): Issue[] {
-  const byId = new Map(observations.map((o) => [o.observationId, o]));
-  const componentsByTotal = new Map<number, CheckedObservation[]>();
-  for (const o of observations) {
-    if (o.componentOf == null) continue;
-    const list = componentsByTotal.get(o.componentOf) ?? [];
-    list.push(o);
-    componentsByTotal.set(o.componentOf, list);
-  }
+  const componentsByTotal = new Map<
+    number,
+    Array<{ index: number; observation: CheckedObservation }>
+  >();
+  observations.forEach((observation, index) => {
+    if (observation.componentOf == null) return;
+    const list = componentsByTotal.get(observation.componentOf) ?? [];
+    list.push({ index, observation });
+    componentsByTotal.set(observation.componentOf, list);
+  });
 
   const issues: Issue[] = [];
-  for (const [index, components] of componentsByTotal) {
-    // observationId is "obs_<n>", n from 1, by position in candidates.
-    const total = byId.get(`obs_${index + 1}`);
+  for (const [totalIndex, components] of componentsByTotal) {
+    const total = observations[totalIndex];
     if (!total?.normalized) continue;
-    const comparable = components.filter(
-      (c) =>
+    const comparable = components.every(
+      ({ index, observation: c }) =>
+        index !== totalIndex &&
         c.normalized &&
+        c.normalized.unit === total.normalized!.unit &&
         c.printed.scope === total.printed.scope &&
         c.printed.year === total.printed.year,
     );
-    if (comparable.length === 0) continue;
+    if (!comparable) continue;
     const reportedTotal = new Decimal(total.normalized.value);
-    const componentSum = comparable.reduce(
-      (sum, c) => sum.plus(c.normalized!.value),
+    const componentSum = components.reduce(
+      (sum, c) => sum.plus(c.observation.normalized!.value),
       new Decimal(0),
     );
     if (reportedTotal.equals(componentSum)) continue;

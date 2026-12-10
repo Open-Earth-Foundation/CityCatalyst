@@ -10,6 +10,39 @@ branch `develop`. Paths below are relative to `app/artifacts/hiap/` unless noted
 
 Audited 2026-07-23. **Proposed targets are proposals, not decisions.**
 
+**Historical scope / current-code check (2026-12-10):** The counts, line numbers,
+prototype behavior, and dependency comparisons below describe the July audit of the
+external frontend, not the current CityCatalyst implementation. That source checkout
+is not included here, so its exact counts and dead-code findings have not been
+reproduced. The delete list is a conditional migration proposal, not evidence that
+an external repository has been retired.
+
+The native module now exists under
+`app/src/app/[lng]/cities/[cityId]/MEED/`, with reference-data routes under
+`app/src/app/api/v1/city/[city]/meed/` and RTK Query endpoints in
+`app/src/services/api.ts`. Important differences from the proposed targets below:
+
+- `app/src/backend/MeedApiService.ts` builds the GPC payload from `InventoryValue`
+  and activity rows itself; there is no separate `MeedInventoryService` in this
+  checkout. A golden comparison with the external prototype remains a proposed
+  validation technique, not a test result recorded here.
+- Persistence uses `MeedState`, `MeedRanking`, `MeedRankSnapshot`,
+  `MeedActionRanked`, `MeedActionRemoved`, and `MeedActionReport` models in
+  `app/src/models/`. The wizard also retains inventory-scoped browser storage in
+  `MEED/meedLocalState.ts`; the proposed full replacement of local storage must
+  not be read as completed.
+- MEED PDF rendering lives in
+  `MEED/[inventory]/results/report/meedReportPdf.ts` and uses jsPDF directly,
+  following `PDFExportService` conventions rather than calling that service or
+  `PrintableActionPlanPDF`.
+- The request-ID forwarding rule below remains a target: the current
+  `MeedApiService` creates request UUIDs for upstream calls. HIAP-MEED's
+  `hiap-meed/app/models.py` confirms the caller-owned `meta.requestId` contract
+  and server-owned response metadata.
+
+The remaining sections retain the historical audit and its original proposals.
+
+
 ---
 
 ## 1. External API call sites

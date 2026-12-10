@@ -23,8 +23,8 @@ limit, allowing setup and artifact publication. Per-branch concurrency does
 not cancel an active run. There are no whole-run retries. Set provider spending
 limits on the dedicated keys; a timeout alone is not a monetary limit.
 
-Configure `OPENROUTER_API_KEY` and `MISTRAL_API_KEY`. PDF conversion additionally
-requires `CNB_BENCHMARK_AWS_ACCESS_KEY_ID`, `CNB_BENCHMARK_AWS_SECRET_ACCESS_KEY` and
+Configure `OPENROUTER_API_KEY` for the producer and judge. PDF conversion additionally
+requires `MISTRAL_API_KEY`, `CNB_BENCHMARK_AWS_ACCESS_KEY_ID`, `CNB_BENCHMARK_AWS_SECRET_ACCESS_KEY` and
 `CNB_BENCHMARK_S3_BUCKET`, with optional variable `CNB_BENCHMARK_AWS_REGION`
 (default `us-east-1`). These AWS credentials must permit only temporary benchmark
 upload/read/delete in that bucket; do not reuse production-wide credentials.
@@ -83,7 +83,9 @@ An approval PR replaces the corresponding manifest with this shape:
 ```
 
 Use `hashlib.sha256(report_path.read_bytes()).hexdigest()` for the report and
-`benchmark.cnb.golden_set.baseline.artifact_digest(run_dir)` for the complete run.
+`benchmark.cnb.golden_set.baseline.artifact_digest(run_dir)` for the run artifacts.
+The artifact digest excludes the run’s top-level `pdf/` directory; original PDF
+bytes are pinned separately by the fixture’s `original_pdf_sha256` fingerprint.
 The fingerprints cover fixture content, authoritative source and context, judge
 model/prompts, stages and input mode. Changed corpus or judge contracts are marked
 incompatible; an evaluation never promotes itself. CI reads manifests and approved
@@ -98,7 +100,12 @@ baseline; an incomplete or unavailable evaluation cannot.
 
 ## Local and downloaded review
 
-From `climate-advisor/`:
+From `climate-advisor/`, after installing dependencies with `uv sync --locked --group dev`
+and configuring the normal Climate Advisor environment (see [README](../../README.md)):
+
+For the PDF path, also install Node and the app dependencies (`npm ci --ignore-scripts`
+from `app/`) and place the pinned original PDFs as described in
+[fixtures/README.md](fixtures/README.md).
 
 ```text
 uv run python -m benchmark.cnb.scripts.evaluate --label candidate --timeout-seconds 3600
@@ -115,8 +122,11 @@ by the Markdown summary. The initial view selects this pair. Findings link to
 each run's document and stage. Pending or incompatible baselines produce an
 explicitly unapproved candidate review, never a claimed regression pass.
 
-Exit codes: `0` approved passing run; `1` quality failure; `2` existing run ID;
+Evaluator exit codes: `0` approved passing run; `1` quality failure; `2` existing run ID;
 `3` unavailable or incomplete evaluation, approval, comparison or publication.
+`publish` returns `0` on successful publication, including an unapproved candidate;
+`2` for invalid arguments or an incompatible baseline; and `3` for bundle
+publication failure. Publication success does not establish evaluation approval.
 The shared results viewer retains existing snapshots. `publish --rebuild` explicitly
 rebuilds snapshots with current fixtures and marks them accordingly; never rebuild
 approved run artifacts in place.

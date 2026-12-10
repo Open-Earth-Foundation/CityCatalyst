@@ -1,7 +1,17 @@
 # Rapid CRVA — Agentic Flow Architecture (Proposal)
 
 **Status:** draft — blocked on inputs (see [Blockers](#blockers)).
-**Owner:** Tati · **Last updated:** 2026-10-09
+**Owner:** Tati · **Proposal last updated:** 2026-10-09
+
+> **Repository verification (2026-12-10):** This remains a design proposal.
+> No `crva_runs`, rating-proposal, or published `crva_profile` implementation
+> was found in the app or Climate Advisor source. Tables and Rapid CRVA routes
+> below describe proposed behavior, including `PUT .../matrix`; they are not
+> existing APIs. Product decisions, meeting status, and Figma observations
+> are historical as of 2026-10-09 and were not revalidated against Linear,
+> meetings, or live Figma. CNB reuse details were checked against this
+> checkout; this is not a deployment verification.
+
 **Companion docs:** [`AgenticModuleScope.md`](./AgenticModuleScope.md) ·
 [`ConceptNoteBuilderArchitecture.md`](./ConceptNoteBuilderArchitecture.md) ·
 [`CCRAModuleArchitecture.md`](./CCRAModuleArchitecture.md) (superseded by this
@@ -37,8 +47,8 @@ supersedes the wizard-shaped design in `CCRAModuleArchitecture.md` for that
 slice only.
 
 CNB itself isn't chat-only: its production workspace is a persistent chat
-sidebar beside a tabbed document area, and every LLM-driven edit passes
-through an explicit diff/accept/reject/refine layer before it commits (see
+sidebar beside a tabbed document area, and its edit-proposal workflow uses
+an explicit diff/accept/reject/refine layer before applying changes (see
 [Frontend component reuse](#frontend-component-reuse--cc-986)). Brian's
 Figma prototype for the "city has neither" entry path shows the same
 sidebar-assistant shape, but no equivalent review layer — selections read as
@@ -88,8 +98,8 @@ general agentic principles.
 | Full-snapshot-per-revision + monotonic `revision_number` | Reuse | `ConceptNoteChapterRevision` (`models/db/cnb_workspace.py`) | `ConceptNoteChapterRevision` stores a full `body_markdown` snapshot per `revision_number`, but has **no SHA-256 (or any) fingerprint column**. SHA-256 hashes exist elsewhere in CNB (`markdown_sha256`/`structured_sha256` on uploads, `validation_input_fingerprint` on chapter validations) but not per-revision. A hazard-sector cell can still reuse the full-snapshot + monotonic-number shape directly; a content fingerprint would be new, not reused. |
 | Structural change stales pending proposals (`stale_structure`) | Reuse | `save_structure()` | Adding/removing a hazard or sector row should stale-out any in-flight rating proposal the same way adding/removing a chapter does today. |
 | Structure API contract (`GET/PUT .../structure`, `expected_fingerprint`) | Adapt | `concept-note-structure-api.ts`, `StructureState` | Same GET/PUT + fingerprint contract, but `StructureChapter` (title/description/order) doesn't fit a matrix cell — needs a CRVA-specific `MatrixState` shape (rows of hazard × sector, not an ordered chapter list). |
-| Chat threads + messages (durable conversation state) | Reuse | Existing `chat/*` + CA thread storage | Already shared infrastructure across every agentic module — no CRVA-specific work. |
-| Internal capability route `POST /api/v1/internal/ca/capabilities/ccra/summary` | Adapt | Already scaffolded (`ConceptNoteBuilderArchitecture.md` route list) | Today it's read-only, feeding *CNB's own* context bundle. Promote/extend it into Rapid CRVA's own always-on baseline loader instead of building a second one from scratch. |
+| Chat threads + messages (durable conversation state) | Reuse | Existing `chat/*` + CA thread storage | Shared conversation infrastructure in `CA_DATABASE_URL`; CRVA still needs run binding and authorization integration. |
+| Internal capability route `POST /api/v1/internal/ca/capabilities/ccra/summary` | Adapt | Proposed in `ConceptNoteBuilderArchitecture.md`; no route file exists | New implementation required. The CNB context schema permits a `ccra` section, but that is not an implemented baseline loader. |
 | Externally-operated reference corpus (`funders`, `funding_opportunities` — validated by ID, never edited by a run) | Adapt | `CNB_DATABASE_URL` reference tables | Same shape fits an OEF baseline hazard/severity dataset per city or region — see the open question on where it should actually live, under [Data ownership](#data-ownership). |
 | 6-step wizard UI + `crva_rapid_*` CityCatalyst tables | Retire | `CCRAModuleArchitecture.md` (prior proposal, not yet built) | Superseded by chat + dual-view. The step *content* (13 hazards, 5 receptors, 24 capacity factors, C40 gate) is still valid domain material — it's just delivered as chat-editable baseline cells now, not a linear form. |
 
@@ -103,7 +113,7 @@ inferred.
 |---|---|---|---|
 | `WorkflowPanel` / `PanelHeading` / `Overline` / `ScopeItem` / `CheckItem` | Reuse | `ConceptNoteWiringHarness/concept-note-wiring-ui.tsx` | Generic layout/presentational primitives — a styled card container, a numbered step-badge header, and three plain label/value/status rows. Checked prop-by-prop: none take a chapter/markdown/concept-note-typed argument, so these five need zero prop changes, only relocating out of the harness file. **Caveat:** they live in a file the codebase itself labels a local wiring/test harness, not the production CNB workspace — "reuse `WorkflowPanel`" means lifting a dev-harness component into production use, not reusing something already proven at scale. Worth raising with Piotr. |
 | `Field` form primitive | Reuse | `app/src/components/ui/field.tsx` | A thin wrapper over Chakra's `Field.Root/Label/HelperText/ErrorText`, used site-wide, zero CNB-specific coupling. Clean fit for hazard-sector rating fields (severity/frequency/adaptive_capacity/rationale). |
-| Multi-step form state management | Adapt | `use-concept-note-wiring.ts`, `use-guided-review.ts` | Not a clean "server `workflow_step` drives the UI" story — it's hybrid. The backend run does persist `workflow_step` (`concept_note_runs.py`), but `use-guided-review.ts`'s step navigation is local React `useState` over a client-side stage enum (`running · missing_information · conflicts_logic · decision · export`), synced via RTK Query polling, not read directly off the server field. This hook drives the separate "Review and export" modal, not the main workspace (see the workspace-shell row below). The [Conceptual data model](#conceptual-data-model) above assumes cleaner server-driven state than what's actually shipped — Rapid CRVA's dual-view step tracking should plan for the same hybrid pattern, not a purer one. |
+| Multi-step form state management | Adapt | `use-concept-note-wiring.ts`, `use-guided-review.ts` | Not a clean "server `workflow_step` drives the UI" story — it's hybrid. The backend run does persist `workflow_step` (`concept_note_runs.py`), but `use-guided-review.ts`'s step navigation is local React `useState` over a client-side stage enum (`running · missing_information · conflicts_logic · decision · export`), advanced by validation mutation callbacks and user navigation, not read directly off the server field. This hook drives the separate "Review and export" modal, not the main workspace (see the workspace-shell row below). CRVA proposes a derived stage instead; see [State management](#state-management-the-cnb-problem-and-crvas-fix). |
 | Status/progress tracking | Adapt | `GuidedReviewStepper`, `DraftingProgressCard` (`ConceptNoteWorkspace/`) | Both are real, shipped production components — a left-rail numbered stepper and a `role="progressbar"` completion card with per-item check/spinner/pending icons. Both hardcode CNB-specific data shapes and i18n keys, not just labels — see the [abstraction detail table](#component-level-abstraction-detail) below for exactly what has to change. `GuidedReviewStepper` is mounted inside `export-dialog.tsx`'s "Review and export" modal, not the primary workspace chrome — see the workspace-shell row below for what actually is primary. |
 | File upload inside a workflow step | Adapt | `concept-note-upload-panel.tsx`, `concept-note-scope-screen.tsx` | Rendered as a sibling panel inside the same step grid, driven by a choose/drop handler + upload mutation + status polling. Rapid CRVA's MVP scope defers file ingestion entirely (per the original Technical Reference document), so this is lower priority than the other rows, but the wiring pattern is there if/when upload is pulled into scope. |
 | Primary workspace shell | New | `ConceptNoteWorkspace/index.tsx`, `chat-panel.tsx` | The production workspace's primary chrome is a two-pane `Grid` — a persistent ~31%-width chat sidebar (`ConceptNoteChatPanel`) beside a `Tabs.Root` with three tabs (`draft`/`structure`/`context`). It is neither "chat-only" nor stepper-driven — it's sidebar-assistant + tabbed-document, structurally closer to [Brian's prototype](#brians-prototype)'s sidebar-assistant + stepped-wizard shape than [Scope](#scope)'s "wizard vs. chat-mediated loop" framing suggests. See [N5](#open-decisions). |
@@ -127,9 +137,9 @@ Net read for CC-986's acceptance criteria: most of what the ticket asks
 about *is* reusable, but "reuse CNB's components" undersells two things
 worth saying plainly to Piotr — the two headline layout components live in
 test-harness code, not the production workspace, and the state-management
-story to copy is the messier, hybrid local-state-plus-polling one that's
-actually shipped, not the cleaner server-driven one this document's data
-model assumes elsewhere. Of the nine pieces audited: five need zero code
+story to copy is the hybrid local-state-plus-server-data pattern in current
+code. CRVA's proposed derived stage below deliberately changes that pattern.
+Of the nine pieces audited: five need zero code
 changes (relocate only), three need targeted prop/type genericization, and
 one (`useGuidedReview`) needs to be rebuilt as a parameterized hook rather
 than imported.
@@ -150,13 +160,13 @@ own, new code.
   a client-only enum that only exists in this hook.
 - `stage` is advanced imperatively — `setStage(...)` calls scattered across
   validation callbacks and user-action handlers, not computed from data.
-- It's kept roughly in sync with the server only by polling (RTK Query
-  refetching), never by being derived from what the server returns — so
-  local `stage` and server state can disagree (stale tab, concurrent edit,
-  a retry that lands late).
-- Net effect: two sources of truth for the same concept, and every
-  `setStage` call site is a place a future change can introduce drift.
-  There's no single place to audit for "is the step state correct."
+- The hook validates chapters through mutations, keeps local review results,
+  refreshes parent data via `onReviewComplete`, and advances local navigation.
+  It does not poll `workflow_step` or derive `stage` from it.
+- These fields serve different purposes: `workflow_step` is the run lifecycle,
+  while `stage` is review-modal navigation. Local review results can become
+  stale as draft data changes, but their existence alone does not demonstrate
+  duplicate lifecycle state or a confirmed synchronization bug.
 
 **CRVA's approach:**
 
@@ -172,7 +182,8 @@ own, new code.
   matrix/proposal shape, return the stage. Unit-testable in isolation, and
   the single place to read or change stage logic — not N scattered
   `setStage` call sites.
-- This removes the entire class of drift bugs CNB's model is exposed to.
+- This avoids a separate stored stage drifting from matrix/proposal data;
+  cache freshness and concurrent-write handling remain separate requirements.
   The cost is upfront: someone has to design `deriveStage`'s actual mapping
   rules before any of this ships — that's new design work, not something
   copied from CNB.
@@ -203,17 +214,17 @@ work, not a decision this document makes.
 
 CityCatalyst Postgres vs. the Climate Advisor (CA) database, per entity.
 
-**A conflict worth flagging before building anything:** `AgenticModuleScope.md`'s
-general rule states *"CA owns conversation state"* — which reads as
-including chat threads/messages. But `ConceptNoteBuilderArchitecture.md`'s
-concrete, shipped implementation puts chat threads + messages in
-**CityCatalyst** Postgres, not CA. The table below follows the shipped
-implementation (precedent over principle), but this discrepancy should be
-resolved explicitly — see [N1](#open-decisions).
+**Verified ownership:** CNB chat threads and messages use Climate Advisor's
+`Base` and `CA_DATABASE_URL` (`models/db/thread.py`, `models/db/message.py`,
+`db/session.py` under `climate-advisor/service/app/`). This agrees with
+`AgenticModuleScope.md`'s “CA owns conversation state” rule. The companion
+`ConceptNoteBuilderArchitecture.md` still contains conflicting CityCatalyst
+ownership statements; those are documentation discrepancies, not evidence
+of CityCatalyst-backed chat storage. See [N1](#open-decisions).
 
 | Entity | Lives in | Why |
 |---|---|---|
-| Chat thread + messages | CityCatalyst Postgres | Matches CNB's shipped implementation (see conflict note above) |
+| Chat thread + messages | Climate Advisor DB | Matches current CNB models and the conversation-state policy |
 | Run state (`run_id`, `status`, `workflow_step`, `context_summary`) | Climate Advisor DB | Pre-commit workflow state; mirrors `concept_note_runs` exactly |
 | Context bundle (OEF baseline snapshot + city profile, loaded at run start) | Climate Advisor DB | Mirrors `concept_note_context_bundles` — a point-in-time snapshot, not the live source of truth |
 | Rating proposals + changes (LLM-proposed edits, pending review) | Climate Advisor DB | Mirrors `concept_note_edits` — staged and reviewable, not committed |
@@ -237,7 +248,7 @@ CC-owned committed profile they feed on publish.
 | Field | Description |
 |---|---|
 | `run_id` | PK |
-| `thread_id` | CityCatalyst-owned chat thread reference — no local foreign key |
+| `thread_id` | CA-owned chat thread reference — CRVA relationship/constraint still to be designed |
 | `user_id, city_id` | Scope of the run |
 | `status, workflow_step` | Lifecycle state |
 | `context_summary` | JSON — which baseline cells are loaded, which are in progress |
@@ -350,6 +361,15 @@ reference dataset doesn't reach that country yet) starts every cell unset,
 provenance `user_edit`-only. Mechanically identical flow — there's just no
 diff target to preview against.
 
+**Schema questions still requiring design:** revisions need a run/profile or
+stable cell identifier in their uniqueness scope, not only `(hazard, sector,
+revision_number)` across all cities. `crva_rating_changes.kind` uses
+`baseline_override`, whereas committed provenance uses `oef_baseline`; an
+explicit mapping is required rather than copying the value unchanged.
+Refinement also needs a modeled `refines_proposal_id`, and accepted changes
+need a defined source for the confidence stored in revisions and published
+assessments. These are proposal gaps, not implemented contracts.
+
 ## Brian's prototype
 
 Resolves the AC-05/AC-08 blocker referenced in [Blockers](#blockers). Figma
@@ -365,8 +385,8 @@ form wizard** — checkboxes, click-to-toggle grids, button matrices — with
 CNB itself is sidebar-chat + tabbed document, not chat-only (see
 [Frontend component reuse](#frontend-component-reuse--cc-986)) —
 structurally close to this prototype's sidebar-assistant + stepped-wizard
-shape. The real gap is that CNB's document pane always routes LLM-driven
-edits through an explicit diff/accept/reject/refine layer (`edit-diff.tsx`,
+shape. The real gap is that CNB's edit-proposal workflow routes proposed changes
+through an explicit diff/accept/reject/refine layer (`edit-diff.tsx`,
 `edit-proposal-card.tsx`) before anything commits, and this prototype's 15
 screens show no equivalent — ticking a box or filling a matrix cell reads as
 a direct write, with Clima limited to assistive Q&A rather than proposing
@@ -504,7 +524,7 @@ proposal/apply/reject surface), so the mapping itself is still open; see
 | POST | `.../rating-proposals/{id}/refine` | Ask for a revised proposal (202) | No |
 | POST | `city/{city}/crva/runs/{run_id}/publish` | Commit the run's matrix into a published `crva_profile` | **Yes** — highest-stakes step, mirrors the old Step 6 C40 compliance gate |
 | GET | `city/{city}/crva/profile` | Read the published, committed profile (replaces the old `.../crva/assessment`) | No |
-| POST | `internal/ca/capabilities/ccra/summary` | Already scaffolded — extend as Rapid CRVA's baseline/context loader | n/a — internal |
+| POST | `internal/ca/capabilities/ccra/summary` | Proposed only — implement Rapid CRVA's baseline/context loader | n/a — internal |
 
 ### Climate Advisor (`/v1/...`)
 
@@ -557,8 +577,9 @@ that brief.
 
 **New, from this review:**
 
-- **N1** — `AgenticModuleScope.md`'s general CA/CC split rule conflicts
-  with CNB's shipped implementation on where chat threads/messages live
+- **N1** — `AgenticModuleScope.md`'s CA-owned conversation rule matches
+  implementation; reconcile the conflicting CityCatalyst ownership claims
+  in `ConceptNoteBuilderArchitecture.md`
   (see [Data ownership](#data-ownership)). *Owner: needs assignment.*
 - **N2** — Where does the OEF baseline reference dataset live: a
   CNB-style externally-operated DB, or Global API (CRVA's existing
@@ -573,8 +594,8 @@ that brief.
   tabbed document already, same shape as Brian's prototype's
   sidebar-assistant + stepped-wizard (see the workspace-shell row in
   [Frontend component reuse](#frontend-component-reuse--cc-986)). The
-  actual gap: CNB routes every LLM-driven edit through an explicit
-  diff/accept/reject/refine layer before it commits; none of the
+  actual gap: CNB routes edit proposals through an explicit
+  diff/accept/reject/refine layer before applying them; none of the
   prototype's 15 "has neither" screens show an equivalent — selections
   read as direct writes, Clima as Q&A-only. Three ways to reconcile, none
   chosen: (a) each form action silently creates and auto-accepts a
@@ -599,8 +620,8 @@ that brief.
   from a form click. Two ways a wizard-MVP decision plays out, not yet
   chosen between: if the wizard is a stepping stone to agentic later,
   keep the proposal tables and have every form action create-and-auto-apply
-  a proposal (`kind: user_edit`, no accept/reject UI) — precedented by
-  the existing `PUT .../matrix` route already bypassing proposals for
+  a proposal (`kind: user_edit`, no accept/reject UI) — consistent with
+  the proposed `PUT .../matrix` route bypassing proposals for
   direct, non-LLM structural writes; if the wizard is the permanent plan,
   the CA-owned layer is unnecessary cost, and form answers should write
   straight into a lightweight CC-owned draft table instead, closer to

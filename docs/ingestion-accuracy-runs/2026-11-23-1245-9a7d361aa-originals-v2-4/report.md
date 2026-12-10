@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 12:45 UTC (exploratory) (rescore)
 
+> Historical rescore snapshot: results below retain the original scorer output. A later [13:48 rescore](../2026-11-23-1348-4ce9bed03-originals-v2/report.md) corrected unscoped-row reporting for total-only cases from 11 to 0; totals and pass rates were unchanged. See the [rescore summary](../subsector-scoring-rescore-2026-11-23.md). Per-attempt `results.json` and `extracted-values.json` were removed before merge and remain in commit `80faf7ebd8a7f9f45297265b1f81a1cbd7931da4`. “Current scorer and answer keys” below refers to the time of this rescore.
+
 - Commit: `9a7d361aa` on `david/benchmark-subsector-scoring` (dirty working tree)
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

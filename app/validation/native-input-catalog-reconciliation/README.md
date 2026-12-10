@@ -1,6 +1,6 @@
 # Native input catalog reconciliation validation
 
-This harness runs the reconciliation scanner against an isolated Postgres database created from the app's real migrations. It never connects to a development or production database.
+This harness runs the reconciliation scanner against an isolated Postgres database created from the app's real migrations. The supplied Compose configuration connects only to its disposable `db` service, with fixture credentials. Running the TypeScript scripts directly uses the database environment variables supplied by the caller.
 
 The fixture set is intentionally small:
 
@@ -13,10 +13,10 @@ The fixture set is intentionally small:
 Run from this directory:
 
 ```sh
-docker compose up --build --abort-on-container-exit --exit-code-from dry-run
+docker compose up --build --abort-on-container-exit --exit-code-from dry-run dry-run
 ```
 
-The scanner uses a page size of two and emits the complete JSON report. A non-zero exit code means the scan was incomplete or the read-only assertion failed.
+The scanner defaults to a page size of two and a maximum of ten pages per stream; override these with `RECONCILIATION_PAGE_SIZE` and `RECONCILIATION_MAX_PAGES`. It prints the JSON report and writes it to `/tmp/reconciliation-dry-run-report.json` inside the container. A non-zero exit code indicates an incomplete scan, a failed read-only assertion, or another execution error. The dry-run checks that its role cannot insert, update, or delete catalog rows; fixture setup grants only table `SELECT` access.
 
 The isolated apply/rollback validation is explicit and separate:
 
@@ -24,7 +24,13 @@ The isolated apply/rollback validation is explicit and separate:
 docker compose up --build --abort-on-container-exit --exit-code-from apply-and-rollback apply-and-rollback
 ```
 
-It uses a catalog-only writer role, asserts that source tables are not writable, verifies one deterministic repair, removes only that fixture-created catalog row with the admin role, and confirms that the two source rows remain unchanged. It never connects to a real database.
+It uses a role with `INSERT` and `UPDATE` access only to the catalog, asserts that the role cannot delete catalog rows or insert/update/delete `ImportedInventoryFile` rows, verifies exactly one repair in a complete scan, and removes only that fixture-created catalog row with the admin role. It then verifies that two source rows remain and that no catalog row remains for the repaired source ID; it does not compare source row contents. The JSON result is printed and written to `/tmp/reconciliation-apply-rollback-report.json` inside the container.
+
+After either run, remove the disposable containers before starting a fresh validation:
+
+```sh
+docker compose down --remove-orphans
+```
 
 ## Public GitHub Actions sandbox
 

@@ -6,8 +6,16 @@ OpenRouter usage recorder and usage models; it does not import any CNB module.
 It measures OpenRouter responses only. PDF conversion cost is explicitly
 unavailable unless the converter supplies billing evidence.
 
-From `climate-advisor/`, run `uv run pytest benchmark/cnb/tests` or
-`uv run python -m benchmark.cnb.scripts.evaluate --help`.
+From `climate-advisor/`, after installing dependencies with
+`uv sync --locked --group dev`, run the offline tests or inspect evaluator options:
+
+```bash
+uv run pytest benchmark/cnb/tests
+PYTHONPATH=service:. uv run python -m benchmark.cnb.scripts.evaluate --help
+```
+
+The evaluator imports the production `app` package from `service/`; on Windows,
+set the equivalent `PYTHONPATH` to `service;.` before running the module.
 
 For alignment with David's CC-1124 GHGI benchmark, keep future suites beside
 `cnb/` and agree artifact layout, code/source/model provenance, cost completeness

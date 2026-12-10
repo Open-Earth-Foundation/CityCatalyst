@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 12:45 UTC (exploratory) (rescore)
 
+> Historical scope: this is a local rescore recorded on 23 November 2026, not a result for the current implementation. The archived `results.json` and `cases/C-025/attempt-{1,2,3}/extracted-values.json` are available at this run’s path in commit `80faf7ebd8a7f9f45297265b1f81a1cbd7931da4`; see the [rescore study](../subsector-scoring-rescore-2026-11-23.md). They confirm that only C-025 was selected, all three extracted-value arrays were empty, and all three attempts failed with `zero_rows` despite completed envelopes reporting a total. Thus `n/a` total accuracy and zero 10x detections do not establish that the reported total was correct. The token cell sums original pipeline usage (2,076,737 input and 22,677 output tokens), not calls made during this rescore; cost and model remain unknown. Source-PDF descriptions in the pipeline table are unscored envelope claims, not independently verified source facts.
+
 - Commit: `9a7d361aa` on `david/benchmark-subsector-scoring` (dirty working tree)
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

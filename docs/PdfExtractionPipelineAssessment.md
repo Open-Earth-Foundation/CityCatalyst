@@ -1,15 +1,26 @@
 # Agentic PDF extraction pipeline: technical assessment
 
-**Status:** draft, for discussion with Mirco.
+**Status:** historical technical assessment (2026-12-02), originally a draft for discussion with Mirco.
 **Owner:** David · **Last updated:** 2026-12-02
-**Companion docs:** [`PdfExtractionArchitecture.md`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/david/cc-1364-document-the-pdf-extraction-architecture/docs/PdfExtractionArchitecture.md) (CC-1364, PR #3474, not yet in `develop`) · [`PdfBenchmark.md`](./PdfBenchmark.md)
+**Companion docs:** [`PdfExtractionArchitecture.md`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/david/cc-1364-document-the-pdf-extraction-architecture/docs/PdfExtractionArchitecture.md) (CC-1364, PR #3474; external branch reference recorded at assessment time) · [`PdfBenchmark.md`](./PdfBenchmark.md)
 
 > **When to use this file:**
 >
 > - Read before changing the agentic extractor, the GHGI or CRVA benchmark flows, or the CRVA reference pass.
-> - Read during the CC-1364 architecture review: it describes what the code does today, with diagrams, and the open issues.
+> - Read during the CC-1364 architecture review: it describes the inspected snapshot, with diagrams and the issues identified then.
 
 This is a snapshot of the code as of the commits listed under [Code read](#code-read). It is not a design: decisions belong in [`PdfExtractionArchitecture.md`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/david/cc-1364-document-the-pdf-extraction-architecture/docs/PdfExtractionArchitecture.md).
+
+## Checkout verification (2026-12-10)
+
+The diagrams, external-service details and measurements below describe the historical commits in [Code read](#code-read), not a newly executed benchmark. In this checkout:
+
+- `pdf-extraction/` and `app/scripts/ghgi-agentic-extraction/` are absent. The shared extractor's internals, taxonomy mode, repair outcomes and the GHGI runner's ledger/cost cap cannot be verified here. The linked architecture document is also absent locally; its remote branch and merge status have not been checked.
+- The CRVA integration is present in `app/scripts/crva-agentic-extraction/`. `run-agentic.ts` invokes an external Python client and checks the service configuration for `gpt-6.1-sol` with `medium` effort. `run-agentic-refs.ts` defaults to three full-schema jobs, a majority vote and reference union, but also supports one job, union and five field-group jobs. `combine.ts` requires a strict majority of the planned jobs both to complete and to support each accepted value; later voting changes were not reflected in the historical scores below.
+- `references.ts` still detects and splits bibliography sections, maps batches of 30 with one retry and a text-parsing fallback, and adds caption sources only when a list is found. The reference model is configurable (`--reference-model`, default `gpt-5.6-luna`). `convert.ts` checks quotes against the separate OCR cache before retaining values. Those checks do not prove that the cache came from the same PDF bytes.
+- The current GHGI precomputed path is `app/src/backend/ingestion-benchmark/pipelines/rows-dir.ts` → `map-envelope.ts`, used by `app/scripts/pdf-benchmark/`. It reads `result.data` and selected execution/usage metadata, discards evidence fields, and maps rows for the real approve/import path. See [`PdfBenchmark.md`](./PdfBenchmark.md) for this available benchmark.
+
+No external service, benchmark or deployment was run for this verification. Historical score, token, timing and tuning-history claims have not been independently reproduced; treat them as exploratory reported results, not current performance guarantees. The CRVA [runner README](../app/scripts/crva-agentic-extraction/README.md) records answer-key exposure in earlier prompts and gold-version differences that limit comparisons.
 
 ## In short
 
@@ -185,16 +196,16 @@ flowchart TB
 - **Keep:** one schema and prompt for one kind of data, and a count known before the model answers. Mirco described this direction on 2 Dec 2026. It fixes omissions, so it is not a separate provenance run.
 - **Change:** today it is CRVA-only code with no repair loop, and depends on heading patterns (Madrid's was missed until CC-1289). Make it a module of the shared service, so a short list triggers a repair.
 
-## 4. Open issues
+## 4. Open issues at assessment time
 
-| Issue            | Today                                                              | Proposal                                                                                          |
+| Issue            | Assessed snapshot                                                              | Proposal                                                                                          |
 | ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | **Completeness** | Nobody checks that a list is complete (GHGI: totals only).         | Code counts the expected items; a short list triggers a repair.                                   |
 | **Provenance**   | No document ID. GHGI drops page and quote.                         | Add a document ID; keep evidence in GHGI ([CC-1128](https://linear.app/openearth/issue/CC-1128)). |
 | **Quote check**  | CRVA only, after the run; failures are dropped.                    | Check in the service, so it can trigger a repair.                                                 |
 | **Cost**         | CRVA: 3 jobs, 34–44M input tokens (96% cached), 20–28 min per PDF. | Test whether 1 job plus a dedicated pass per data type (like the reference pass) scores as well as 3 jobs with voting.                                               |
 | **Model mix**    | `gpt-6.1-sol` vs `gpt-5.6-luna` (reference pass, v0).              | State the model per module.                                                                       |
-| **Version**      | All runs use `dc595f6b9` (18 Nov).                                 | Confirm nothing newer exists outside git.                                                         |
+| **Version**      | Runs inspected for this assessment use `dc595f6b9` (18 Nov).                                 | Confirm nothing newer exists outside git.                                                         |
 
 ## Questions for the review
 

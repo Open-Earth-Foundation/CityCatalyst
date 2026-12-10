@@ -12,7 +12,7 @@ See [`docs/mlflow-backend-logging-guide.md`](docs/mlflow-backend-logging-guide.m
 ```text
 hiap-meed/
   app/                 # FastAPI application code
-  tests/               # Integration tests
+  tests/               # Unit and integration tests
   docs/                # Architecture and implementation docs
   Dockerfile           # Container image definition
   pyproject.toml       # Dependency source of truth (uv)
@@ -70,6 +70,7 @@ ACTIVITY_DATA_LEVEL_MAPPING=false
 OPENAI_API_KEY=
 # Release-job only. Do not inject into report-serving pods.
 # OPENROUTER_API_KEY=
+# Optional report-runtime sidecar overrides:
 # HIAP_MEED_LEGAL_AUTHORITY_SCOPE_SIDECAR_PREFIX=
 # HIAP_MEED_LEGAL_AUTHORITY_SCOPE_SIDECAR_KEY=
 ```
@@ -132,7 +133,7 @@ LLM-specific non-secret settings now live in `llm_config.yaml`, including:
 - `jev.max_retries`
 - `jev.retention_keep_newest` (S3 sidecar retention; default 5)
 
-When `MLFLOW_ENABLED=true`, the service best-effort logs request runs, direct request artifacts, and OpenAI traces to the configured MLflow server. MLflow initialization is lazy and happens only when a request enters an MLflow-backed run. If MLflow is down or unreachable, the API still completes normally and only emits warning logs. The MLflow client retries initialization on later requests after a fixed 60-second cooldown so transient failures do not disable logging for the lifetime of the worker.
+When `MLFLOW_ENABLED=true`, the service best-effort logs request runs, direct request artifacts, and OpenAI traces to the configured MLflow server. MLflow initialization is attempted at application import/startup when enabled, and request runs call the same initializer. If MLflow is down or unreachable, the API still completes normally and only emits warning logs. The MLflow client retries initialization on later requests after a fixed 60-second cooldown so transient failures do not disable logging for the lifetime of the worker.
 
 The hosted server requires `MLFLOW_TRACKING_USERNAME` and
 `MLFLOW_TRACKING_PASSWORD`. Deployment workflows read these values from GitHub
@@ -167,7 +168,7 @@ Legal `authority_scope` for output-plan reports comes from a versioned S3 sideca
 - Owner: legal/SSG data release process (same controlled location as `HIAP_MEED_LEGAL_S3_KEY`)
 - Default prefix: `raw_data/cl_ssg/cl_ssg_legal_signals/release/v2/authority-scope/`
 - Object name pattern: `authority-scope-v1-YYYYMMDDTHHMMSSZ.json`
-- Report pods: `s3:GetObject` + `s3:ListBucket` on that prefix only; never write; never need `OPENROUTER_API_KEY`
+- Report pods: `s3:GetObject` for the legal CSV and sidecar objects, plus `s3:ListBucket` scoped to the sidecar prefix; never write; never need `OPENROUTER_API_KEY`
 - Release job: may `PutObject` a new sidecar when every record is one of the four valid pairs (`ai_classified` with `pending_human_review`, `human_accepted`, or `human_rejected`; or `human_classified` with `human_accepted`), the release covers every non-blocked CSV row, and source ETag is present. Publication uses a fresh object key and refuses to overwrite an existing sidecar. After read-back validation it may `DeleteObject` only older sidecars under that exact prefix while retaining the five newest. It must never delete the legal CSV or objects outside the prefix.
 - Classification: generate with `uv run python -m app.scripts.generate_authority_scope_sidecar --output ...` using `OPENROUTER_API_KEY` and pinned Jev. A new Jev row is `ai_classified` + `pending_human_review`. Pending and rejected rows stay conservative `qualified` even when Jev's label and confidence would otherwise be broad.
 - Human review: prepare an `authority-scope-review-v1` JSON file. Each decision is `accept`, `reject`, or `direct_classify` for one `country_code`, `action_id`, and `canonical_row_sha256`, with rationale, editor identity, and edit time. `direct_classify` also sets `chosen_label`. Apply it without calling Jev or editing the legal CSV:
@@ -200,7 +201,7 @@ You have two local options:
 Standard path:
 
 - Keep the `.env` default `MLFLOW_TRACKING_URI=https://mlflow-dev.openearth.dev`
-- Start the app with your preferred local workflow, for example `uv run fastapi dev app/main.py` or plain Docker
+- Start the app with your preferred local workflow, for example `uv run python -m app.main` or plain Docker
 - Use the hosted MLflow UI at `https://mlflow-dev.openearth.dev`
 
 Fully local Docker Compose path:
@@ -253,8 +254,8 @@ docker run -it --rm -p 8000:8000 --env-file .env hiap-meed
 
 For plain Docker, keep the hosted default `https://mlflow-dev.openearth.dev` unless you intentionally want one of these overrides:
 
-- fully local Compose-style MLflow: `MLFLOW_TRACKING_URI=http://mlflow:5000`
-- port-forwarded Kubernetes MLflow: `MLFLOW_TRACKING_URI=http://localhost:5000`
+- fully local Compose-style MLflow: `MLFLOW_TRACKING_URI=http://mlflow:5000` only when the container joins the Compose network
+- port-forwarded Kubernetes MLflow: use a host address reachable from the container, for example `http://host.docker.internal:5000` on Docker Desktop; `localhost` inside the container refers to that container
 
 Verify the service:
 
@@ -359,7 +360,7 @@ Design note:
   unexpected fields. The small workflow `meta` object and upstream/mock response
   DTOs remain additive-tolerant while validating the fields HIAP-MEED uses.
 - Action API note: `ActionPathwaysApiResponse` now matches `GET /api/v1/action-pathways`
-  without query parameters. The action payload includes the fields used by the
+  with the backend-owned `lang=all` query. The action payload includes the fields used by the
   current prioritization flow and action-pathways client.
   The action client returns the full upstream catalog. The shared
   `select_prioritizable_actions()` function then keeps only actions explicitly
@@ -386,7 +387,7 @@ Design note:
 Snapshots stored before response metadata was introduced remain accepted; all
 new `/v1/prioritize` responses include `meta`.
 
-The endpoint validates that the requested city and action exist in the supplied prioritization snapshot before it fetches live enrichment data. Report languages are output choices: they do not need to be a subset of the original prioritization `requestedLanguages`. If they differ, response metadata keeps a limitation note because action explanations from the original ranking may not exist in every requested language. The endpoint remains stateless: the prototype frontend stores the snapshot in browser local storage and sends it with the report request. When this frontend is later moved into CityCatalyst, snapshot persistence is expected to move into the CityCatalyst database, not into `hiap-meed`.
+The endpoint validates that the requested city and action exist in the supplied prioritization snapshot before it fetches live enrichment data. Report languages are output choices: they do not need to be a subset of the original prioritization `requestedLanguages`. If they differ, response metadata keeps a limitation note because action explanations from the original ranking may not exist in every requested language. The endpoint remains stateless. CityCatalyst stores ranking request/response snapshots in `MeedRankSnapshot`; its backend sends the stored snapshot with each report request and persists generated reports in `MeedActionReport` ([`MeedApiService.ts`](../app/src/backend/MeedApiService.ts)). The earlier standalone prototype used browser local storage.
 
 The backend uses the supplied prioritization snapshot as the ranking basis and refetches additional city/action/policy/legal/feasibility data where the prioritize response does not carry enough detail for report writing. It fetches a broader finance catalogue and screens up to five active candidates by country, sector, municipal eligibility, climate relevance, municipal application route, and compatibility with the selected action's finance route; the upstream opportunities catalogue does not currently provide action-specific matching, so the report labels these as opportunities to assess. The action's financial-feasibility sector is required for this lookup; when it is missing, the backend skips the opportunities request and records a data gap instead of returning cross-sector programmes. Closed programmes are excluded from the current list, but up to five are retained in a separate monitoring list when the catalogue marks them as annual, periodic, recurring, or sporadic. Expired, cancelled, and non-recurring closed entries are omitted. Comparable projects are filtered by the selected `actionId` and capped at five. Financial feasibility scores, opportunities, and projects each use a dedicated upstream service and an independent failure boundary. A missing or unavailable projects response therefore produces an empty projects list and a project-specific data gap without discarding successfully fetched opportunities, and the inverse applies when only the opportunities lookup fails. A report request still produces exactly one action plan; multiple plans should be requested as separate calls so each selected action gets isolated LLM context.
 
@@ -576,7 +577,7 @@ Explanation stage behavior:
 - Returned rows must cover every requested action and language and pass dominant-language validation.
 - The endpoint returns only the requested target-language translations, not the original English text.
 
-Example JSON request bodies (using mock data from `data/`):
+Example exclusion preview request for `POST /v1/prioritize/exclusions/preview` (illustrative values):
 
 ```json
 {
@@ -584,9 +585,6 @@ Example JSON request bodies (using mock data from `data/`):
     "requestId": "1234567890"
   },
   "requestData": {
-    "requestedLanguages": ["en"],
-    "topN": 20,
-    "createExplanations": false,
     "cityDataList": [
       {
         "locode": "CL IQQ",
@@ -664,19 +662,19 @@ Example ranking request after review:
 }
 ```
 
-Example response:
+Illustrative ranking response (one returned action and one legally removed action):
 
 ```json
 {
   "results": [
     {
       "locode": "CL IQQ",
-      "ranked_action_ids": ["c40_0010", "c40_0030"],
+      "ranked_action_ids": ["c40_0010"],
       "ranked_actions": [
         {
           "action_id": "c40_0010",
           "rank": 1,
-          "final_score": 0.744,
+          "final_score": 0.7561,
           "impact_score": 0.88,
           "alignment_score": 0.62,
           "feasibility_score": 0.59,
@@ -771,10 +769,10 @@ Example response:
         },
         "counts": {
           "total_actions": 2,
-          "valid_actions": 2,
+          "valid_actions": 1,
           "discarded_excluded": 0,
-          "discarded_legal": 0,
-          "ranked_actions": 2
+          "discarded_legal": 1,
+          "ranked_actions": 1
         }
       }
     }
@@ -802,7 +800,7 @@ Common validation errors:
 - Missing `requestData.cityDataList` or empty `cityDataList` -> HTTP `422`.
 - Missing `locode` or empty `locode` in a city entry -> HTTP `422`.
 
-Note: city, action, policy-score, mitigation-feasibility, and financial-feasibility clients resolve to `mock` (file-backed) or `api`. The legal client resolves to `s3` by default, still supports `mock`, and keeps `api` only as a deprecated failure path. The city client uses synchronous HTTP for `GET /api/v0/city_attributes/{locode}`. The action client uses `GET /api/v1/action-pathways?lang=all` so the returned catalog includes every available upstream localization plus fetch metadata. The shared action selector then keeps only actions explicitly typed as mitigation for the action GET, exclusion preview, prioritization, and output-plan enrichment; prioritization records fetched-versus-kept counts and missing action types in the `fetch_actions` artifacts. The legal client downloads the private CSV configured by `HIAP_MEED_LEGAL_S3_BUCKET` and `HIAP_MEED_LEGAL_S3_KEY`, parses multiline CSV fields, and maps rows into the existing legal assessment contract. Legal S3 fetch failures are fail-closed: missing credentials, access denial, missing bucket/key, or S3 connectivity errors return HTTP `503` with a specific upstream dependency error rather than ranking with neutral legal defaults. Policy scores use `GET /api/v1/cities/{locode}/action-policy-scores`. Mitigation feasibility uses `GET /api/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code=...`; 404 or missing rows are treated as neutral `0.5` in scoring. Financial feasibility uses `GET /api/v1/cities/{locode}/climate-finance/feasibility?country_code=...`; its public response retains missing scores as `null`, while prioritization applies its existing neutral fallback internally. Output-plan generation calls the opportunities and projects catalogues through separate services for capped reader-facing detail, so either optional catalogue can fail without clearing data returned by the other. The API-backed clients default to `api`, except legal which defaults to `s3`. The shared `CCGLOBAL_API_BASE_URL` defaults to `https://ccglobal.openearth.dev` for local/dev use; the hiap-meed GitHub workflows override it per environment, with dev using `https://ccglobal.openearth.dev` and test/prod using `https://api.citycatalyst.io/`. If that host mapping changes, update both the runtime config and the hiap-meed deploy workflows together. The shared upstream HTTP path also includes simple retries for transient failures, explicit timeout config, and route-level `404/502/503/504` error mapping. Upstream response DTOs are intentionally additive-tolerant right now: they ignore unexpected extra fields while still validating the fields the pipeline depends on. FastAPI runs synchronous routes in a threadpool, so the event loop stays free to handle concurrent requests. Legal fetch artifacts include S3 source metadata such as the logical `s3:GetObject legal classification CSV` operation, requested country code, object key suffix, ETag, and S3 `LastModified` timestamp when available after a successful legal fetch.
+Note: city, action, policy-score, mitigation-feasibility, and financial-feasibility clients resolve to `mock` (file-backed) or `api`. The legal client resolves to `s3` by default, still supports `mock`, and keeps `api` only as a deprecated failure path. The city client uses synchronous HTTP for `GET /api/v0/city_attributes/{locode}`. The action client uses `GET /api/v1/action-pathways?lang=all` so the returned catalog includes every available upstream localization plus fetch metadata. The shared action selector then keeps only actions explicitly typed as mitigation for the action GET, exclusion preview, prioritization, and output-plan enrichment; prioritization records fetched-versus-kept counts and missing action types in the `fetch_actions` artifacts. The legal client downloads the private CSV configured by `HIAP_MEED_LEGAL_S3_BUCKET` and `HIAP_MEED_LEGAL_S3_KEY`, parses multiline CSV fields, and maps rows into the existing legal assessment contract. Legal S3 fetch failures are fail-closed: missing credentials, access denial, missing bucket/key, or S3 connectivity errors return HTTP `503` with a specific upstream dependency error rather than ranking with neutral legal defaults. Policy scores use `GET /api/v1/cities/{locode}/action-policy-scores`. Mitigation feasibility uses `GET /api/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code=...`; 404 or missing rows are treated as neutral `0.5` in scoring. Financial feasibility uses `GET /api/v1/cities/{locode}/climate-finance/feasibility?country_code=...`; its public response retains missing scores as `null`, while prioritization applies its existing neutral fallback internally. Output-plan generation calls the opportunities and projects catalogues through separate services for capped reader-facing detail, so either optional catalogue can fail without clearing data returned by the other. The API-backed clients default to `api`, except legal which defaults to `s3`. The shared `CCGLOBAL_API_BASE_URL` defaults to `https://ccglobal.openearth.dev` for local/dev use; the hiap-meed Kubernetes deployment manifests configure it per environment, with dev using `https://ccglobal.openearth.dev` and test/prod using `https://api.citycatalyst.io/`. If that host mapping changes, update both the runtime config and the hiap-meed deployment manifests together. The shared upstream HTTP path also includes simple retries for transient failures, explicit timeout config, and route-level `404/502/503/504` error mapping. Upstream response DTOs are intentionally additive-tolerant right now: they ignore unexpected extra fields while still validating the fields the pipeline depends on. FastAPI runs synchronous routes in a threadpool, so the event loop stays free to handle concurrent requests. Legal fetch artifacts include S3 source metadata such as the logical `s3:GetObject legal classification CSV` operation, requested country code, object key suffix, ETag, and S3 `LastModified` timestamp when available after a successful legal fetch.
 
 ### 7. Logging and artifacts
 
@@ -827,7 +825,7 @@ What `app.log` contains:
 - Endpoint activity (for example health checks and prioritization completion)
 - Validation errors and unexpected exceptions with stack traces
 - High-level pipeline milestone logs (fetch counts, hard-filter counts, completion)
-- Cross-request aggregated logs (all requests in one rolling file path)
+- Cross-request aggregated application logs (a plain file handler, without automatic rotation)
 
 What each local request run folder contains:
 
@@ -937,13 +935,13 @@ docker run --rm -p 8000:8000 --env-file .env -v "$(pwd)/logs:/app/logs" hiap-mee
 Notes for plain Docker:
 
 - keep `LOG_DIR=logs` so the bind mount writes `app.log` and optional local request artifacts into the local `logs/` folder
-- if you are writing to the Kubernetes-hosted MLflow from your laptop, use `kubectl port-forward -n default svc/mlflow-service-dev 5000:5000` and set `MLFLOW_TRACKING_URI=http://localhost:5000`
+- for a host-side `kubectl port-forward -n default svc/mlflow-service-dev 5000:5000`, use a host address reachable from the container (for example `host.docker.internal` on Docker Desktop), with the port-forward listening on an interface reachable from Docker; use `localhost:5000` only for a host-run Python process
 - otherwise, keep the standard hosted value `MLFLOW_TRACKING_URI=https://mlflow-dev.openearth.dev`
 - if you change `LOG_DIR`, update the bind mount so it still maps your host log folder to `/app/<LOG_DIR>`
 
 The Docker image includes both `app/` and `data/`, so mock payloads under
 `data/mock` are available in-container at `/app/data/mock`.
-Data folder needs to be removed once real APIs are available.
+Keep these fixtures while the supported `mock` data sources and tests depend on them.
 
 If you previously ran the older local setup that shared an MLflow data volume with `hiap-meed`, reset the local MLflow state once before retesting:
 

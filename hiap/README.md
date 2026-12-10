@@ -12,7 +12,7 @@ HIAP is the **backend API** inside the [`CityCatalyst`](../README.md) mono-repo 
 hiap/
 ├── app/                   # FastAPI application code (run from inside this folder)
 │   ├── main.py            # FastAPI entry point (defines `app`)
-│   ├── run.sh             # Docker entrypoint (downloads artefacts from S3, then runs uvicorn)
+│   ├── run.sh             # Docker entrypoint (downloads vector stores from S3, then runs uvicorn)
 │   ├── prioritizer/       # Prioritizer API, models and pipeline logic
 │   ├── plan_creator_bundle/
 │   │   ├── plan_creator/          # Current plan-creator endpoints
@@ -53,10 +53,11 @@ flowchart LR
 
 ### 1) Create `.env`
 
-Copy `.env.example` to `.env` and fill in what you need.
+Copy `.env.example` to `.env` and configure it before starting the server.
 
-- If you only want to start the server and browse `/docs`, you can often leave keys blank.
-- Endpoints that use LLMs or S3 downloads will require the relevant credentials.
+- Router imports require a nonempty `OPENAI_API_KEY`, the explanation, explanation-translation, current/legacy plan-creator, plan-translation and web-search model variables listed below, plus `LANGCHAIN_PROJECT_NAME_PRIORITIZER` and `LANGCHAIN_PROJECT_NAME_PLAN_TRANSLATION`, even just to browse `/docs`. Disabling explanations does not bypass these import-time checks.
+- Set `API_HOST=0.0.0.0`, `API_PORT=8000`, and `CCGLOBAL_API_BASE_URL=https://ccglobal.openearth.dev`, or remove those entries to use defaults. The copied example leaves them blank; blank values do not select defaults (and an empty `API_PORT` prevents `python main.py` from starting).
+- Actual LLM requests need a valid OpenAI key. Docker startup additionally needs S3 access unless downloads are skipped.
 - Never commit `.env` (it can contain secrets). Use `.env.example` to document required variables.
 
 Windows (cmd.exe):
@@ -88,28 +89,28 @@ The service loads `.env` at startup (see `app/main.py`). The variables below com
   - **`OPENAI_MODEL_NAME_WEB_SEARCH`**: Search model used by the plan creator's web-search tool.
   - GPT-5.6 requests omit `temperature` so the API uses the model-supported default.
     Explanation and translation requests also use `reasoning_effort="none"`.
-  - **`OPENAI_TIMEOUT_SECONDS`**: Timeout (seconds) for OpenAI calls.
-  - **`OPENAI_MAX_RETRIES`**: Retry count for OpenAI calls.
+  - **`OPENAI_TIMEOUT_SECONDS`**: Timeout (seconds) for explanation generation and explanation translation calls (default: 60).
+  - **`OPENAI_MAX_RETRIES`**: Retry count for those explanation calls (default: 3).
 
-- **LangSmith / LangChain tracing (optional)**
+- **LangSmith / LangChain tracing**
   - **`LANGCHAIN_TRACING_V2`**: Set to `true` to enable tracing; `false` (or empty) to disable.
   - **`LANGCHAIN_ENDPOINT`**: LangSmith endpoint.
   - **`LANGCHAIN_API_KEY`**: LangSmith API key.
   - **`LANGCHAIN_PROJECT`**: Base LangSmith project name.
-  - **`LANGCHAIN_PROJECT_NAME_PRIORITIZER`**: Project name override for prioritizer traces.
-  - **`LANGCHAIN_PROJECT_NAME_PLAN_TRANSLATION`**: Project name override for plan translation traces.
+  - **`LANGCHAIN_PROJECT_NAME_PRIORITIZER`**: Required nonempty project name for prioritizer traces, even with tracing disabled.
+  - **`LANGCHAIN_PROJECT_NAME_PLAN_TRANSLATION`**: Required nonempty project name for plan translation traces, even with tracing disabled.
   - Structured-output helpers (`chat.completions.parse` for explanations / translations) use a plain OpenAI client plus function-level `@traceable`. They do **not** use `wrap_openai`, which would serialize the SDK `parsed` field and emit noisy Pydantic warnings.
 
 - **AWS / S3 (used by Docker startup + some scripts)**
-  - **`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`**: Credentials for reading artefacts from S3.
+  - **`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`**: Explicit credentials for reading vector stores from S3; boto3 can also use its standard credential chain (for example an IAM role).
   - **`S3_BUCKET_NAME`**: Bucket containing vector stores / artefacts.
 
 - **FastAPI runtime**
-  - **`API_HOST`**: Host to bind to (default is `0.0.0.0`).
-  - **`API_PORT`**: Port to bind to (default is `8000`).
+  - **`API_HOST`**: Host for `python main.py` (default when unset: `0.0.0.0`). Docker startup binds `0.0.0.0` directly.
+  - **`API_PORT`**: Port for `python main.py` (default when unset: `8000`). Docker startup uses port `8000` directly.
 
 - **Upstream Global API**
-  - **`CCGLOBAL_API_BASE_URL`**: Base URL for actions, city context, and CCRA data. Defaults to `https://ccglobal.openearth.dev`. Production uses `https://api.citycatalyst.io`.
+  - **`CCGLOBAL_API_BASE_URL`**: Base URL for actions, city context, and CCRA data. Defaults to `https://ccglobal.openearth.dev`. The production deployment step in `../.github/workflows/hiap-tag.yml` configures `https://api.citycatalyst.io`; verify the deployed value when operating an environment.
 
 - **Docker startup behavior**
   - **`HIAP_SKIP_S3_DOWNLOADS`**: Set to `true` (or `1`) to skip S3 downloads in `app/run.sh` and start the API immediately.
@@ -157,14 +158,14 @@ Windows (cmd.exe):
 
 ```bat
 cd app
-python main.py
+uv run python main.py
 ```
 
 macOS / Linux:
 
 ```bash
 cd app
-python main.py
+uv run python main.py
 ```
 
 Once running:
@@ -174,27 +175,25 @@ Once running:
 
 ## Run locally with Docker
 
-The Docker image runs `app/run.sh`, which by default **downloads vector stores / JSON artefacts from S3 on startup** and will fail if AWS credentials + bucket name are not configured.
+The Docker image runs `app/run.sh`, which by default **lists and downloads vector stores from S3 on startup**, skipping valid local collections. It requires `S3_BUCKET_NAME` and AWS access through boto3’s credential chain; download errors stop startup.
 
-If you just want to start the API without S3 access, set `HIAP_SKIP_S3_DOWNLOADS=true`. The API will start, but **some features may degrade or fail** if they require those artefacts.
+If you just want to start the API without S3 access, set `HIAP_SKIP_S3_DOWNLOADS=true`. With the import-time environment settings above configured, the API can start, but **some features may degrade or fail** if they require those artefacts.
 
 From the repository's `hiap/` directory, build the image.
 
 Windows (`cmd.exe`):
 
 ```bat
-cd /d C:\Users\mirco\Projects\CityCatalyst\hiap
 docker build -t hiap-app .
 ```
 
 macOS / Linux:
 
 ```bash
-cd hiap
 docker build -t hiap-app .
 ```
 
-For the usual local startup without S3 access, run:
+The container also requires the OpenAI/model and project-name settings listed above, even when S3 downloads are skipped. For local startup without S3 access, run:
 
 ```bash
 docker run -it --rm --name hiap-local -p 8000:8000 --env-file .env --env HIAP_SKIP_S3_DOWNLOADS=true hiap-app
@@ -219,8 +218,8 @@ Stop the foreground container with `Ctrl+C`. Because `--rm` is set, Docker remov
 
 If `HIAP_SKIP_S3_DOWNLOADS=true` and no local vector stores are present under `app/runtime_data/vector_stores/`:
 
-- **Works as expected (no vector store dependency)**
-  - Prioritization endpoints (`/prioritizer/v1/start_prioritization`, `/prioritizer/v1/start_prioritization_bulk`)
+- **No vector store dependency** (still requires valid request data, upstream access where used, and OpenAI access for translations)
+  - Prioritization ranking (`/prioritizer/v1/start_prioritization`, `/prioritizer/v1/start_prioritization_bulk`); when `EXPLANATIONS_ENABLED=true`, the explanation step also attempts vector-store retrieval and falls back to empty context for missing stores.
   - Progress/result polling endpoints
   - Explanation translation endpoint (`/prioritizer/v1/translate_explanations`)
 
@@ -235,7 +234,7 @@ If `HIAP_SKIP_S3_DOWNLOADS=true` and no local vector stores are present under `a
 
 ## What upstream data HIAP uses
 
-All Global API URLs are built from `CCGLOBAL_API_BASE_URL` (default: `https://ccglobal.openearth.dev`).
+The actions, city-context and CCRA clients build URLs from `CCGLOBAL_API_BASE_URL` (default when unset: `https://ccglobal.openearth.dev`).
 
 - **Actions**: `{CCGLOBAL_API_BASE_URL}/api/v0/climate_actions`
 - **City context**: `{CCGLOBAL_API_BASE_URL}/api/v0/city_context/city/{locode}`
@@ -248,13 +247,13 @@ All Global API URLs are built from `CCGLOBAL_API_BASE_URL` (default: `https://cc
 From `hiap/`:
 
 ```bash
-pytest
+uv run pytest -c pytest.ini
 ```
 
-To skip long-running scenarios:
+To exclude tests marked `external` (live upstream contract checks):
 
 ```bash
-pytest -m "not external"
+uv run pytest -c pytest.ini -m "not external"
 ```
 
 ## Optional: “cap off” artefacts

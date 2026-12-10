@@ -10,10 +10,10 @@ fileMatchPattern: '{global-api/**/*.py,climate-advisor/**/*.py,hiap/**/*.py,hiap
 
 | Service | Path | DB | Key Libs |
 |---------|------|------|----------|
-| global-api | `global-api/` | PostgreSQL (SQLAlchemy + Alembic) | GeoPandas, OSMnx, rioxarray |
-| climate-advisor | `climate-advisor/service/` | PostgreSQL + pgvector | LangChain, LangGraph, OpenAI |
+| global-api | `global-api/` | PostgreSQL (SQLAlchemy + Alembic) | GeoPandas, OSMnx, xarray |
+| climate-advisor | `climate-advisor/service/` | PostgreSQL + pgvector | OpenAI Agents SDK, OpenAI, SQLAlchemy |
 | hiap | `hiap/` | — | LangChain, ChromaDB, XGBoost, scikit-learn |
-| hiap-meed | `hiap-meed/` | — | FastAPI minimal |
+| hiap-meed | `hiap-meed/` | — | FastAPI, pandas, NumPy, OpenAI, MLflow |
 
 ## global-api Conventions
 
@@ -25,11 +25,11 @@ fileMatchPattern: '{global-api/**/*.py,climate-advisor/**/*.py,hiap/**/*.py,hiap
 
 ## climate-advisor Conventions
 
-- **Architecture**: RAG agents with LangChain/LangGraph
+- **Architecture**: OpenAI Agents SDK agents with retrieval tools; LangChain text splitters are used for source processing
 - **Vector store**: pgvector (PostgreSQL extension)
-- **Auth**: JWT validation + service-to-service via `X-Service-Name`/`X-Service-Key`
+- **Auth**: Write requests validate the bearer identity through CityCatalyst Core and bind it to the claimed user ID (`climate-advisor/service/app/utils/citycatalyst_auth.py`). Outbound Core calls use service credentials via `X-Service-Name`/`X-Service-Key` and scoped bearer tokens where required.
 - **Streaming**: SSE (Server-Sent Events)
-- **Deps**: `climate-advisor/service/requirements.txt`
+- **Deps**: `climate-advisor/pyproject.toml` + `climate-advisor/uv.lock` (`uv`)
 
 ## hiap / hiap-meed Conventions
 

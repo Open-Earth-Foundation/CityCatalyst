@@ -1,135 +1,147 @@
 # MEED+ endpoint inventory
 
-Every network boundary the Actions & Plans v2 (MEED+) module crosses, in one
-place, so the wiring does not have to be re-derived from the code each time.
-
-The frontend never calls hiap-meed or the Global API directly. Every request
-goes through a CityCatalyst route, which is what keeps the surface small: the
-ranking route is the only new boundary the prioritizer integration added.
-
-```
-  browser ──► CityCatalyst API ──┬──► Global API      (reference data)
-                                 └──► hiap-meed       (ranking)
-```
+Source-verified on 2026-12-10. The Actions & Plans v2 frontend calls
+CityCatalyst routes, which use hiap-meed for ranking and normalized reference
+data, and the Global API for the remaining legacy reference proxies. Live
+service availability and city coverage were not tested.
 
 ## 1. Frontend → CityCatalyst API
 
-Base `/api/v1/`, declared as RTK Query endpoints in `app/src/services/api.ts`.
-All MEED routes authorise the caller before doing any work.
+Base `/api/v1/`. RTK endpoints are declared in `app/src/services/api.ts`.
+Handlers authorise access before service/database operations; some parse inputs
+first. All successful route responses use `{ data: ... }`, unwrapped by RTK.
 
-### MEED-specific
+### Canonical MEED routes
 
-These are the canonical routes, all under `city/{cityId}/meed/`. Every one
-authorises the caller before doing any work.
+All paths below are relative to `city/{cityId}/meed/`.
 
-| Method | Path                                                             | Purpose                                 | Guard                |
-| ------ | ---------------------------------------------------------------- | --------------------------------------- | -------------------- |
-| GET    | `city/{cityId}/meed/actions`                                     | Action catalog                          | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/city-attributes`                             | Socioeconomic context                   | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/policy-scores`                               | Policy-alignment scores per action      | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/finance/feasibility`                         | Climate-finance feasibility             | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/finance/opportunities?sector=&financeRoute=` | Funding opportunities                   | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/finance/projects?actionId=`                  | Comparable projects                     | `canAccessCity`      |
-| GET    | `city/{cityId}/meed/rank?inventoryId={uuid}`                     | Stored ranking                          | `canAccessInventory` |
-| POST   | `city/{cityId}/meed/rank`                                        | Runs the ranking, stores it, returns it | `canAccessInventory` |
+| Method | Path | Purpose | Guard |
+| ------ | ---- | ------- | ----- |
+| GET | `actions` | Action catalog | `canAccessCity` |
+| GET | `city-attributes` | Socioeconomic context | `canAccessCity` |
+| GET | `policy-scores` | Policy-alignment scores per action | `canAccessCity` |
+| GET | `feasibility-scores` | Mitigation feasibility scores | `canAccessCity` |
+| GET | `finance/feasibility` | Climate-finance feasibility | `canAccessCity` |
+| GET | `finance/opportunities?sector=&financeRoute=` | Funding opportunities | `canAccessCity` |
+| GET | `finance/projects?actionId=` | Comparable projects | `canAccessCity` |
+| GET | `rank?inventoryId={uuid}` | Stored ranking | `canAccessInventory` |
+| POST | `rank` | Run and store ranking | `canAccessInventory` |
+| POST | `exclusions-preview` | Service exclusion preview | `canAccessCity` |
+| POST | `actions/translate` | Translate and save ranked-action explanations | `canAccessInventory` |
+| GET | `generate-plan?inventoryId={uuid}&actionId=&language=` | Latest saved report; language filter optional | `canAccessInventory` |
+| POST | `generate-plan` | Generate a report for one action | `canAccessInventory` |
+| GET | `state?inventoryId={uuid}` | Saved preferences | `canAccessInventory` |
+| POST | `state` | Create or update preferences | `canAccessInventory` |
 
-The query parameter is **`financeRoute`**, not `route`. `route` also exists — as
-a _value_ inside the finance payload ("own-budget feasible") — which is the trap.
+Inventory-guarded handlers use the body/query `inventoryId`; they do not check
+that it belongs to the city in the URL. Their authorisation scope is the inventory.
+State, preview, translation and feasibility-score routes exist without RTK
+endpoints in `app/src/services/api.ts`.
 
-**Two response conventions, one service.** The six reference-data routes are pure
-pass-throughs, so their payloads are hiap-meed's contract verbatim: snake_case
-bodies wrapped with `meta` and `warnings`. The ranking route goes through
-CityCatalyst models, so it is camelCase. Do not assume one covers both; the
-bridge for the ranking side is `MEED/meedRankingAdapter.ts`.
+The funding query parameter is **`financeRoute`**, forwarded to hiap-meed as
+`route`. Both `sector` and `financeRoute` must be nonempty; `actionId` is required
+for projects.
 
-Cache tags: the reference-data routes share `"Meed"`; the ranking routes use
-`"MeedRanking"`, so running a ranking does not invalidate catalog data that a
-ranking cannot change.
+Reference-data bodies use hiap-meed's snake_case domain fields with `meta` and
+`warnings`. `getFinanceProjects` normalises an upstream 404 to an empty
+`projects` response. Ranking responses come from CityCatalyst models and use
+camelCase; the frontend adapts them in
+`app/src/app/[lng]/cities/[cityId]/MEED/meedRankingAdapter.ts`.
 
-### Superseded: the `modules/meed/*` proxies
+Cache tags: reference queries use `"Meed"`; ranking uses `"MeedRanking"`;
+report queries/generation use `"MeedPlan"`. Running a ranking invalidates
+`"MeedRanking"`, but not reference or report queries.
 
-`city/{cityId}/modules/meed/{actions,city-attributes,policy-scores,finance/feasibility}`
-still exist and are still what the screens call. They are replaced by the routes
-above, but the swap is not a URL change, because the payloads differ: the Global
-API returns camelCase (`actionId`, `timelineForImplementation`) while the new
-routes return snake_case (`action_id`, `implementation_timeline`).
-`buildActionIndex` accepts only the camelCase spelling, so pointed at the new
-payload it drops every row and returns an empty index — silently, since it skips
-rows without an id. That migration needs an adapter at the boundary, the way the
-ranking did.
+### Remaining `modules/meed/*` proxies
 
-`modules/meed/finance/follow?link=` is broken as well as superseded: its guard
-only permits `/api/v1/cities/` while the real links are
-`/api/v1/climate-finance/…`, so both calls 400 and the opportunity and project
-cards render "no data" without saying why. It is replaced by `finance/projects`
-and `finance/opportunities`, and should be deleted together with
-`useGetMeedFinanceLinkQuery`, `followLink` and the guard.
+Only `city/{cityId}/modules/meed/{actions,city-attributes,policy-scores}`
+remain. Screens still use these three Global API proxies; finance screens use
+the canonical hiap-meed routes. The old finance feasibility and follow-link
+routes, `useGetMeedFinanceLinkQuery`, and `MeedGlobalApiService.followLink` have
+been removed. These remaining proxies authorise through `UserService.findUserCity`.
 
-### Shared CityCatalyst endpoints the MEED screens also use
+Changing their URLs requires adapting payloads: the Global API catalog returns
+camelCase (`actionId`, `timelineForImplementation`), while hiap-meed returns
+snake_case (`action_id`, `implementation_timeline`). `buildActionIndex` accepts
+`actionId` and `ActionID`, but not `action_id`, so directly substituting the new
+catalog silently drops rows. It already normalises both emissions casings and
+reads both i18n-map casings; this does not cover the action ID, name, timeline
+or co-benefit boundary. See
+`app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/actionCatalog.ts`.
 
-| Path                                       | Used for                       |
-| ------------------------------------------ | ------------------------------ |
-| `inventory/{inventoryId}`                  | inventory + city, incl. locode |
-| `inventory/{inventoryId}/results`          | emissions totals               |
-| `inventory/{inventoryId}/results/{sector}` | sector breakdown               |
-| `city/{cityId}`                            | city record                    |
-| `city/{cityId}/inventory`                  | inventory switcher             |
-| `city/{cityId}/population/{year}`          | population                     |
-| `/user`                                    | session user                   |
+### Shared CityCatalyst endpoints used by MEED screens
 
-## 2. CityCatalyst → hiap-meed (the MEED service)
+| Path | Used for |
+| ---- | -------- |
+| `inventory/{inventoryId}` | Inventory and city, including locode |
+| `inventory/{inventoryId}/results` | Emissions totals |
+| `inventory/{inventoryId}/results/{sector}` | Sector breakdown |
+| `city/{cityId}` | City record |
+| `city/{cityId}/inventory` | Inventory selection |
+| `/user` | Session user |
 
-Base `HIAP_MEED_API_URL` + `/v1/`, called from `app/src/backend/MeedApiService.ts`.
+## 2. CityCatalyst → hiap-meed
 
-| Method | Path                                                             | Called by                      |
-| ------ | ---------------------------------------------------------------- | ------------------------------ |
-| POST   | `/v1/prioritize`                                                 | `POST city/{cityId}/meed/rank` |
-| GET    | `/v1/action-pathways`                                            | `meed/actions`                 |
-| GET    | `/v1/cities/{locode}/attributes`                                 | `meed/city-attributes`         |
-| GET    | `/v1/cities/{locode}/action-policy-scores`                       | `meed/policy-scores`           |
-| GET    | `/v1/cities/{locode}/climate-finance/feasibility?country_code=`  | `meed/finance/feasibility`     |
-| GET    | `/v1/climate-finance/opportunities?country_code=&sector=&route=` | `meed/finance/opportunities`   |
-| GET    | `/v1/climate-finance/projects?country_code=&action_id=`          | `meed/finance/projects`        |
+Base `HIAP_MEED_API_URL` plus `/v1/`, called from
+`app/src/backend/MeedApiService.ts`. Paths below include `/v1/` once.
 
-Note the rename across that boundary: the CityCatalyst route takes
-`financeRoute`, and `MeedApiService` forwards it to hiap-meed as `route`.
+| Method | Path | Called by canonical route |
+| ------ | ---- | ------------------------- |
+| POST | `/v1/prioritize` | `POST rank` |
+| GET | `/v1/action-pathways` | `actions` |
+| GET | `/v1/cities/{locode}/attributes` | `city-attributes` |
+| GET | `/v1/cities/{locode}/action-policy-scores` | `policy-scores` |
+| GET | `/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code=` | `feasibility-scores` |
+| GET | `/v1/cities/{locode}/climate-finance/feasibility?country_code=` | `finance/feasibility` |
+| GET | `/v1/climate-finance/opportunities?country_code=&sector=&route=` | `finance/opportunities` |
+| GET | `/v1/climate-finance/projects?country_code=&action_id=` | `finance/projects` |
+| POST | `/v1/prioritize/exclusions/preview` | `exclusions-preview` |
+| POST | `/v1/reports/output-plan` | `POST generate-plan` |
+| POST | `/v1/explanations/translate` | `actions/translate` |
 
-`MeedApiService.runRanking` enriches the ranking request with `locode`,
-`countryCode`, `populationSize` and `cityEmissionsData` built from the
-CityCatalyst database using `inventoryId` — the frontend must not send those.
+POST calls use `{ requestData: ..., meta: { requestId } }` envelopes.
+`runRanking` enriches the request with `locode`, `countryCode`, `populationSize`
+and `cityEmissionsData` built from the database using `inventoryId`; the frontend
+must not supply these fields. It persists ranking versions, ranked/removed rows
+and the current request/response snapshot.
 
-Three hiap-meed endpoints are modelled in `app/src/util/types/meed.ts` but
-wired to nothing, and have no CityCatalyst route:
+`getExclusionsPreview` returns the upstream `results` array. The pre-flight
+screen still computes catalog exclusions locally; route availability does not
+mean that screen calls the preview service.
 
-- `/v1/prioritize/exclusions/preview` — the reason pre-flight computes
-  exclusion proposals locally from the catalog instead of asking the service.
-- `/v1/reports/output-plan` — needed before the results screen can generate the
-  multi-action report it already collects selections for.
-- `/v1/explanations/translate`
+Report generation sends one `actionId`, requested `languages` (as upstream
+`language`) and the stored ranking snapshot. It waits synchronously for the
+service. Debug-only output is returned without storage; empty output is rejected.
+Nonempty reports are stored as new versions, while complete reports with the
+required sources are eligible for native-catalog registration. GET reads the
+latest saved version and can filter by language. Translation reads canonical
+explanations from stored ranked actions, calls hiap-meed and saves translations.
+State GET/POST use the CityCatalyst database without an upstream call.
+
+The service endpoints are implemented in
+`hiap-meed/app/modules/reference_data/api.py` and
+`hiap-meed/app/modules/prioritizer/api.py`.
 
 ## 3. CityCatalyst → Global API
 
 Base `GLOBAL_API_URL`, via `app/src/backend/meed/MeedGlobalApiService.ts`.
-Every method swallows errors and returns `null`, so screens render empty states
-rather than failing.
+Its fetch helper returns `null` on non-success HTTP responses or caught fetch/JSON
+errors, allowing empty states. Route-level validation and access errors still fail.
 
-| Path                                                  | Feeds                    |
-| ----------------------------------------------------- | ------------------------ |
-| `/api/v1/action-pathways`                             | action catalog           |
-| `/api/v0/city_attributes/{locode}`                    | socioeconomic context    |
-| `/api/v1/cities/{locode}/action-policy-scores`        | policy alignment         |
-| `/api/v1/cities/{locode}/climate-finance/feasibility` | finance feasibility      |
-| `/api/v1/cities/…`                                    | `followLink` passthrough |
+| Path | Feeds |
+| ---- | ----- |
+| `/api/v1/action-pathways` | Legacy action catalog proxy |
+| `/api/v0/city_attributes/{locode}` | Legacy socioeconomic context proxy |
+| `/api/v1/cities/{locode}/action-policy-scores?top_evidence_limit=5` | Legacy policy proxy; default evidence limit |
+| `/api/v1/population/{actorId}` | Best-effort population lookup through `app/src/backend/global-api-city-population.ts` |
 
-### Three things to know about this layer
-
-- **`city_attributes` is `v0`** while everything else is `v1`. This is also the
-  endpoint that 404s for `BR SAO`, which is why São Paulo shows no
-  socioeconomic context. Worth confirming the version is deliberate.
-- **`followLink` turns a client-supplied string into a server-side URL.** The
-  only constraint is a prefix check — anything not starting with
-  `/api/v1/cities/` is rejected. That allowlist is the whole guard.
-- **`action-pathways` is fetched without `lang`.** Upstream can return
-  multilingual maps for `actionName`/`description` under `lang=all`; the
-  frontend's index builder only accepts plain strings, so adding that
-  parameter would silently blank every action name.
+- **`city_attributes` is `v0`.** The path agrees with
+  `global-api/routes/legacy/city_attribute.py`; an empty state does not establish
+  that a version is wrong. Current live coverage for São Paulo was not tested.
+- **The remaining proxy layer exposes no follow-link method.** Reference finance
+  calls go through `MeedApiService` and named hiap-meed endpoints.
+- **`action-pathways` is fetched without `lang`.** The checked-in Global API
+  defaults to English and resolves `actionName`/`description` to strings, while
+  returning i18n maps separately (`global-api/routes/legacy/actions_pathway.py`).
+  It does not implement a special `lang=all` map-valued name contract. The frontend
+  resolves separate maps using the page language.

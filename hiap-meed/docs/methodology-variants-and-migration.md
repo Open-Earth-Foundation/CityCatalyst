@@ -1,9 +1,22 @@
 # HIAP / MEED+ — Methodology Variants & Technical Migration
 
-> **Status:** Draft for team review
+> **Status:** Historical draft (2026-06-16); not a current implementation specification
 > **Prepared by:** Martin Wainstein · **Owner:** TBD (proposed: OEF Methodology Owner)
 > **Last updated:** 2026-06-16
-> **Source of truth:** `hiap-meed` service (as-built diagrams generated from `orchestrator.py` + `api.py`)
+> **Implementation authority:** Current `hiap-meed/app/` source; diagrams below preserve the June baseline.
+
+## Verified current-status note (2026-12-10)
+
+The remainder preserves the June 16 proposal and its diagnostic observations. References below to “today”, “running”, “exact”, “not yet built”, and migration deltas describe that historical baseline. They do not establish deployment status or current partner decisions. Notion/Drive sources and partner ownership claims have not been independently revalidated in this audit.
+
+- **Scoring:** [scoring_config.py](../app/modules/prioritizer/scoring_config.py) still sets final I/A/F weights to `0.55/0.22/0.23`, Impact to `0.80/0.20`, and Alignment to `0.75/0.15/0.05/0.05`. Feasibility now combines **legal / mitigation feasibility / financial feasibility** at `0.34/0.33/0.33`, with neutral `0.5` for missing rows or component scores ([feasibility.py](../app/modules/prioritizer/blocks/feasibility.py)). Financing is implemented; “legal + socio” and “financing deferred” below are historical.
+- **Filtering and explanations:** [hard_filter.py](../app/modules/prioritizer/blocks/hard_filter.py) removes confirmed action IDs and legal assessments whose normalized `verdict_category` is `blocked`; missing legal assessments remain eligible. The [API](../app/modules/prioritizer/api.py) implements free-text exclusion preview, and the [orchestrator](../app/modules/prioritizer/orchestrator.py) generates canonical English explanations and requested translations when enabled. These are no longer placeholders.
+- **API and adapters:** [api.py](../app/modules/prioritizer/api.py) has four POST routes, including `/v1/reports/output-plan` alongside the three shown below. [data_clients.py](../app/services/data_clients.py) provides six prioritization input clients, including financial feasibility. Legal defaults to the private S3 CSV (`HIAP_MEED_LEGAL_DATA_SOURCE=s3`); its public API path is deprecated and raises. Other input clients support Mock/API selection. The diagram's uniform external-API arrows and five-client count are historical.
+- **LLM provider:** [openai_client.py](../app/services/openai_client.py) uses the OpenAI SDK and `OPENAI_API_KEY`; model roles and feature switches come from [llm_config.yaml](../llm_config.yaml). The Anthropic label below is outdated.
+- **Migration scope:** The suggested `run_prioritization_te()` and `TransitionElementOutcome`/`Shift`/`Intervention` ranking models are absent from `hiap-meed/app/`. Their diagrams remain proposals for this service, not a verified description of other services or a guarantee that only one kernel refactor is needed. Financing and report generation already exist, so the proposed migration deltas require reassessment against current contracts.
+- **Documentation overlap:** [pipeline-description.md](pipeline-description.md) and [scoring-weights-overview.md](scoring-weights-overview.md) now document four-term Alignment and three-component Feasibility consistent with source. The doc–code mismatch reported below is historical, not an outstanding discrepancy in those formulas.
+
+---
 
 This document compares the three live variants of the HIAP prioritization methodology — **what is built today**, the **proposed Chile (MEED+ / Option B)** direction, and the **proposed Brazil (City Climate Compass, Phase 3)** direction — at two levels: the **conceptual methodology** and the **technical architecture / code migration**.
 

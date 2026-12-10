@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-20 12:37 UTC (exploratory)
 
+> Historical snapshot: these are scorer-version-2 results at `df11e0909`, not a current benchmark run. The original `results.json` and 21 per-attempt `extracted-values.json` artifacts are retained in commit `1933534e38386c4fe26260f2bbd3e5325e01bb3b` at this directory path; they were removed from the working tree before merge. See the [CC-1311 summary](../cc-1311-rescore-2026-11-20.md) and the later [scorer-version-3 re-score](../subsector-scoring-rescore-2026-11-23.md). The historical measurements below are preserved.
+
 - Commit: `df11e0909` on `david/cc-1311-subsector-values`
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

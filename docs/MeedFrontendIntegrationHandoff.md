@@ -1,8 +1,41 @@
 # Handoff: wire the MEED frontend to the ranking route
 
-**Temporary working document.** Delete before #2956 merges — this is session
-scaffolding, not product documentation. Durable material lives in
-`MeedModuleImplementation.md` and `MeedIntegrationStatus.md`.
+**Historical implementation handoff.** The original task list below describes
+pre-integration work and branch-specific observations, not current requirements.
+Its deletion note, effort estimate, PR state, Desktop fixture, prototype paths,
+and `~/meed-local/meed-env.sh` commands belong to that session and have not been
+verified here. The originally referenced `MeedIntegrationStatus.md` is absent
+from this checkout.
+
+## Verified checkout status (2026-12-10)
+
+- The city-scoped GET/POST ranking route exists in
+  `app/src/app/api/v1/city/[city]/meed/rank/route.ts`, with typed
+  `getMeedRanking` / `runMeedRanking` endpoints in `app/src/services/api.ts`.
+  `app/src/backend/MeedApiService.ts` enriches city data using the inventory;
+  the frontend still must not supply that enrichment.
+- `app/src/app/[lng]/cities/[cityId]/MEED/meedRankingAdapter.ts` implements
+  casing conversion, rank sorting and legal removal counts. `evidenceSummary`
+  and resolved row `weights` are now persisted and consumed, rather than pending.
+  The backend sorts completed-ranking rows by rank; its legacy inventory-only
+  fallback remains unordered, so adapter sorting still matters.
+- The pre-flight page now previews local catalog exclusions and calls
+  `setMeedConfirmedExclusions`. The processing page submits confirmed IDs,
+  guards each attempt with a ref, completes on a nonempty successful ranking,
+  and exposes failure/retry states. `MEED_MOCK_RANKING` bypasses real runs.
+- `useMeedRanking.ts` reads the GET query, with local storage for mock mode,
+  fallback results and the inputs fingerprint. Its return value also includes
+  `isError` alongside `ranking`, `isStale`, and `isReady`.
+- The tracked fixture is `app/tests/fixtures/meed-rank-response.json`, exercised
+  by `app/tests/meed-ranking-adapter.jest.ts`; no Desktop file is needed.
+  The tests were inspected for this audit, not executed.
+
+For repository-local validation, start in `app/` and run the applicable checks
+such as `npx tsc --noEmit` and `npm run build`. These checks were not run in this
+audit. `MeedModuleImplementation.md` also contains pre-integration statements;
+use the source paths above to determine current implementation status.
+
+## Original handoff (historical)
 
 ## The job
 

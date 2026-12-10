@@ -1,7 +1,46 @@
 # MEED+ / HIAP v3 → CityCatalyst module
 
-**Status:** proposal for review — nothing here is approved or scheduled.
+**Status:** historical migration proposal, audited 2026-07-23. Unapproved and unscheduled when written; estimates, checklists, suggested owners and open questions below preserve that historical scope.
 **Companion docs:** [`MeedModuleMigration-Inventory.md`](./MeedModuleMigration-Inventory.md) (mechanical audit) · [`MeedModuleMigration-Interop.md`](./MeedModuleMigration-Interop.md) (module interoperability)
+
+---
+
+## Verified implementation status (2026-12-10 checkout audit)
+
+The native module and much of the proposed integration now exist. The numbered sections below
+remain the original proposal; “today”, “missing”, “not yet” and “this week” refer to July 2026.
+August/September dates are historical targets, not verified delivery dates. External prototype
+counts, observations and latency estimates were not remeasured.
+
+- **Native module:** `app/src/app/[lng]/cities/[cityId]/MEED/` contains inventory-scoped
+  screens. Its `MEEDClientLayout.tsx` uses `useModuleAccessLayout` with `Modules.MEED.id`
+  (`app/src/util/constants.ts`); registration exists in `app/seed-data/modules/modules.json`.
+  The proposed `MEED_MODULE` flag is absent from `app/src/util/feature-flags.ts`;
+  `MEED_MOCK_RANKING` remains a separate mock-mode flag.
+- **Backend and inventory bridge:** the client is `app/src/backend/MeedApiService.ts`,
+  rather than the proposed `backend/meed/MeedApiService` / separate `MeedInventoryService` design.
+  `runRanking` builds GPC-reference-level activities from database inventory values, adds
+  population, rejects missing/duplicate GPC references, calls `prioritize`, and persists results.
+  `HIAP_MEED_API_URL` exists in `app/env.example` with a localhost example; the client appends
+  `/v1/` and has no built-in service-URL fallback. Proposed Kubernetes wiring below does not
+  establish deployment state.
+- **API boundary:** implemented routes under `app/src/app/api/v1/city/[city]/meed/` include
+  `rank`, `state`, `exclusions-preview`, `generate-plan`, `actions/translate` and reference-data
+  routes. Older `city/[city]/modules/meed/` proxies remain. `app/src/services/api.ts` contains
+  both families; the proposed routes below are not a current endpoint inventory.
+- **Persistence:** actual models in `app/src/models/` are `MeedRanking`, `MeedActionRanked`,
+  `MeedActionRemoved`, `MeedRankSnapshot`, `MeedActionReport` and `MeedState`, with corresponding
+  `app/migrations/`. Proposed `MeedPreferences` / `MeedExclusion` names were not used.
+  `MEED/useMeedRanking.ts` reads server results in normal mode, while `meedLocalState.ts` and
+  `components/useMeedStoredPreferences.ts` retain local wizard state and fingerprints.
+  Database persistence does not mean all browser state has moved to the server.
+- **Reports:** `meed/generate-plan/route.ts` directly awaits `MeedApiService.generatePlan`,
+  which calls `reports/output-plan` and saves report rows. The async-job/cron approach prescribed
+  below remains a proposal; this handler does not implement it. Actual latency was not measured.
+
+This is static source verification, not a deployment, live-data coverage, municipality onboarding,
+performance or external decision audit. Related implementation and endpoint documents may also
+contain older snapshots; verify operational claims against source.
 
 ---
 

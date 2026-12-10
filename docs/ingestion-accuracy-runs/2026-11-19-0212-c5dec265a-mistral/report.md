@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:12 UTC (exploratory)
 
+> Historical snapshot of the run and scorer version 2 recorded below; these results have not been rerun or rescored. The archived [results.json](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0212-c5dec265a-mistral/results.json) and [extracted-values.json](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0212-c5dec265a-mistral/cases/C-018/attempt-1/extracted-values.json) remain in commit `54b066c8a`; they are absent from this checkout. `ok` is the regression-gate verdict with no baseline, not a passing extraction: 0/1 attempts passed. The $0.130 is the recorded estimate; whether OCR billing was additional was unconfirmed. See the [historical study caveats](../external-pipelines-2026-11-19.md#caveats).
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Pipeline: precomputed (mistral/2026-11-19, annotations/whole mistral-ocr-4-1)
 - Exploratory: pipeline

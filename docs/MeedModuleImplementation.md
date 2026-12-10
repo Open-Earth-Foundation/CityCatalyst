@@ -1,6 +1,52 @@
-# Actions & Plans v2 (MEED) — implementation notes
+# Actions & Plans v2 (MEED) — historical implementation notes
 
-**Status:** frontend complete, prioritization backend not wired. Everything ships behind the
+**Scope:** Sections 1–10 below preserve the earlier frontend-only implementation record.
+Their status labels, service availability statements, data counts, setup instructions and
+remaining-work list are historical. Do not follow the old `MEED_MODULE` setup or
+backend-wiring checklist as current instructions.
+
+## Verified current status (2026-12-10, source inspection)
+
+- **Backend integration exists.** Canonical routes now live under
+  `app/src/app/api/v1/city/[city]/meed/`: ranking (`GET`/`POST rank`),
+  state (`GET`/`POST state`), exclusions preview (`POST exclusions-preview`),
+  translation (`POST actions/translate`) and reports (`GET`/`POST generate-plan`).
+  Reference-data routes also live here; the older `modules/meed` directory retains only
+  actions, city attributes and policy scores. Compare [MeedEndpoints.md](./MeedEndpoints.md)
+  with the route implementations for the endpoint inventory.
+- **The server client is `app/src/backend/MeedApiService.ts`**, rather than the proposed
+  `backend/meed/MeedApiService.ts`. It reads `HIAP_MEED_API_URL`, documented in
+  `app/env.example` as `http://localhost:8000`, and builds inventory-derived ranking inputs.
+  Ranking writes include `MeedRanking`, `MeedActionRanked`, `MeedActionRemoved` and
+  `MeedRankSnapshot`; preferences have a `MeedState` API.
+- **Frontend ranking uses the backend.** `MEED/useMeedRanking.ts` reads
+  `useGetMeedRankingQuery` and adapts database responses through `meedRankingAdapter.ts`.
+  Local storage remains for wizard progress, preferences, exclusions, fingerprints, mock
+  rankings and a stored-ranking fallback. `MEED/[inventory]/processing/page.tsx` runs the
+  ranking mutation and handles failure/retry. Its real flow is no longer just an eight-second
+  animation; `MEED_MOCK_RANKING` still selects the separate local review flow.
+- **Report generation exists and waits inside the request handler.**
+  `generate-plan/route.ts` awaits `MeedApiService.generatePlan`, which calls
+  `reports/output-plan`, saves `MeedActionReport` rows and attempts native-catalog
+  registration for eligible complete reports. The async job/cron design below is a
+  historical proposal, not the implemented request lifecycle.
+- **`MEED_MODULE` is no longer a defined feature flag.** Module access uses
+  `useModuleAccessLayout` with `Modules.MEED.id` in `MEEDClientLayout.tsx`.
+  `MEED_MOCK_RANKING` remains defined in `app/src/util/feature-flags.ts` for local review.
+  MEED translation files now exist in `en`, `de`, `es`, `fr` and `pt`; their presence
+  does not establish translation completeness or quality.
+- **Deployment and old QA results were not re-run for this audit.**
+  `hiap-meed/k8s/service-dev.yml` declares a ClusterIP service on port 80 targeting 8000,
+  but manifests do not prove a running deployment. The platform issues and prior visual
+  checks below are historical observations, not newly verified defects or results.
+  Use current package scripts and application setup documentation rather than assuming
+  the old lint failure still applies.
+
+---
+
+## Historical frontend-only record
+
+**Status at that stage:** frontend complete, prioritization backend not wired. Everything ships behind the
 `MEED_MODULE` feature flag, which is **off by default**.
 
 Companion to the planning docs in this folder — [`MeedModuleMigration.md`](./MeedModuleMigration.md),

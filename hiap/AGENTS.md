@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository contains a single AI project. All contributions must optimize for:
+This CityCatalyst monorepo subtree contains the HIAP backend API for climate-action prioritization, current plan creation, and legacy plan creation. These instructions apply to `hiap/`. All contributions must optimize for:
 
 - **Readability**: clear docs, clean structure, no dead or unused code, and a logical separation of concerns.
 - **Maintainability**: reusable utilities, configuration-driven behavior, proper logging, minimal duplication.
@@ -12,7 +12,7 @@ This repository contains a single AI project. All contributions must optimize fo
 
 ## Cursor Agent Skills (project-level)
 
-This repo includes **project-level Cursor skills** under `.cursor/skills/` (version-controlled). These skills are available to anyone who checks out the repository and opens it in Cursor. See [Cursor Skills docs](https://cursor.com/docs/context/skills).
+The monorepo includes **project-level Cursor skills** under [`../.cursor/skills/`](../.cursor/skills/) (version-controlled, relative to `hiap/`). These skills are available to anyone who checks out the repository and opens it in Cursor. See [Cursor Skills docs](https://cursor.com/docs/context/skills).
 
 ### Mandatory after code changes
 
@@ -83,7 +83,7 @@ Usage (from project root):
 
 All directories containing code must include an `__init__.py` file to ensure proper package resolution.
 
-Use this structure:
+Use this structure as the prescribed organization for new or reorganized code; it is not an inventory of the current HIAP tree:
 
 ```text
 project_root/
@@ -130,6 +130,13 @@ Notes:
 
 - Do not commit `.env`. Use `.env.example` to document required variables.
 - If you need non-code assets (sample prompts, fixtures, tiny sample data), put them in a clearly named folder, for example `assets/` or `tests/fixtures/`.
+
+Current HIAP layout and execution (see `app/main.py`, `app/run.sh`, and `Dockerfile`):
+
+- Features currently live directly under `app/prioritizer/` and `app/plan_creator_bundle/`, with shared `app/services/`, `app/utils/`, and `app/scripts/`; there is no `app/modules/` directory.
+- `app/` currently has no `__init__.py`. Existing entrypoints use imports such as `from utils.logging_config import setup_logger` and run with `hiap/app/` as the working directory. Local API startup is `python main.py` from that directory; existing maintenance modules run as `python -m scripts.<script_name>` there. Docker copies the contents of `app/` into its working directory and starts `run.sh`.
+- The package, import, and script rules below remain contribution requirements. The current layout does not yet satisfy all of them; do not assume the illustrative `from app...` imports or module commands work unchanged in existing entrypoints.
+- Dependency metadata is in `hiap/pyproject.toml`; Docker installs the locked set from `hiap/uv.lock` using `uv sync --frozen --no-dev`. CI workflows live in the monorepo's `../.github/workflows/`.
 
 Adaptation note (project-specific naming):
 
@@ -204,7 +211,7 @@ if __name__ == "__main__":
 
 - Use Python’s `logging` module, do not use `print`, except in rare CLI UX cases where it is explicitly intended.
 - Use `app/utils/logging_config.py` to configure logging.
-- `logging_config.py` usually contains the following code:
+- The following is the recommended typed logging helper pattern. The existing helper uses the same environment parsing and logging format, but currently omits the return annotation and `__all__`:
 
 ```python
 import logging

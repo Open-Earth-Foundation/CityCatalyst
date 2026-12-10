@@ -1,7 +1,32 @@
-# Current CNB Schema vs. Current Global API
+# CNB Schema vs. Global API — 10 August 2026 Assessment
 
-This is a field-level comparison of the CNB reference schema implemented in this
-PR and the live Global API on 10 August 2026.
+This is a historical field-level comparison of the CNB reference schema and the
+Global API observed on 10 August 2026. All counts, coverage statements, null
+rates, and API samples below describe that snapshot, not the current deployment.
+They were not re-fetched during the repository audit on 10 December 2026.
+
+## Repository verification — 10 December 2026
+
+The CNB tables and fields described below remain represented in
+`climate-advisor/service/app/models/db/cnb_reference.py`. Funder IDs are local
+UUIDs, so a Global API string such as `world_bank` requires an explicit identity
+mapping. Templates and criteria belong to an opportunity; evidence links a
+source document to exactly one opportunity or funded project. Similar-project
+matching reads reviewed funded projects from the configured CNB database through
+`climate-advisor/service/app/services/cnb/reference_data_client.py`; the table
+below is not a claim that Global API directly supplies that runtime corpus.
+
+The compared HTTP routes are still registered in `global-api/main.py`. Their
+implementations now live in `global-api/routes/legacy/finance_opportunities.py`,
+`global-api/routes/legacy/projects.py`, and
+`global-api/routes/legacy/city_finance_projects.py`. The opportunity response
+still exposes catalogue, eligibility, amount, and source-link fields, without
+CNB-style template, rubric, or claim-level evidence collections. Rich projects
+expose `evidence_anchors`; broad finance projects expose `funding_sources` as JSON,
+which does not itself guarantee a populated opportunity link. These facts verify
+the repository contracts, not deployed record counts or data completeness.
+
+## Historical comparison
 
 | Data | Current CNB schema | Current Global API | Match | What CNB uses it for / what is lost if missing |
 | --- | --- | --- | --- | --- |
@@ -24,9 +49,9 @@ PR and the live Global API on 10 August 2026.
 | Project to opportunity | Not required by current CNB matching | `source_opportunity_id` exists inside `funding_sources`, but is null in all 11,511 current Chile records | Not available, but not a V1 blocker | Would prove that a project was funded by the exact programme; without it CNB can claim only same-funder or similar-instrument relevance |
 | Gaps/conflicts | `known_gaps` and reviewed research gaps/conflicts | No equivalent fields | Missing | Surfaces unknown or contradictory requirements; without it missing information may become a silent assumption |
 
-## Current shapes
+## Historical shapes
 
-Current CNB logical shape:
+Illustrative CNB logical shape (not a database row or API response contract):
 
 ```json
 {
@@ -39,7 +64,7 @@ Current CNB logical shape:
 }
 ```
 
-Current live [Global API opportunity](https://ccglobal.openearth.dev/api/v1/climate-finance/opportunities?country_code=CL&limit=100&offset=0):
+Historical [Global API opportunity](https://ccglobal.openearth.dev/api/v1/climate-finance/opportunities?country_code=CL&limit=100&offset=0):
 
 ```json
 {
@@ -54,7 +79,7 @@ Current live [Global API opportunity](https://ccglobal.openearth.dev/api/v1/clim
 }
 ```
 
-Current live [rich Global API project](https://ccglobal.openearth.dev/api/v1/projects?country_code=CL&limit=200&offset=0):
+Historical [rich Global API project](https://ccglobal.openearth.dev/api/v1/projects?country_code=CL&limit=200&offset=0):
 
 ```json
 {
@@ -69,10 +94,10 @@ Current live [rich Global API project](https://ccglobal.openearth.dev/api/v1/pro
 }
 ```
 
-## Conclusion
+## Historical conclusion
 
-The current Global API already covers funder names, the opportunity catalogue,
+At the assessment date, Global API already covered funder names, the opportunity catalogue,
 basic eligibility, source links, and useful project data. To replace the CNB
-reference database, Global API still needs application templates, required
+reference database, the compared Global API contracts would need application templates, required
 documents, criteria/rubrics, multiple typed source documents, field-level
 opportunity evidence, and explicit gaps/conflicts.

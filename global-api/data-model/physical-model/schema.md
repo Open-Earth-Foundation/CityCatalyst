@@ -4,6 +4,18 @@
 **Last generated:** 2026-04-14 07:56 UTC
 **Alembic revision:** `b7c2d9e4a1f0`
 
+## Historical snapshot scope
+
+This diagram preserves the generated artifact dated above. Its revision is generation metadata, not the current migration head or a deployed database state. No live database inspection is represented here.
+
+The diagram already includes `action_policy_signals.match_type` and `match_reason` from the later `a7c4e91b3d05` migration while omitting other newer tables. The recorded revision therefore does not identify an exact revision snapshot.
+
+Repository review (December 2026): consult [`migrations/versions/`](../../migrations/versions/) for current definitions. For example, [`c9a4e21bd301`](../../migrations/versions/c9a4e21bd301_create_modelled_action_pathway_tables.py) adds `modelled.action_pathway` and `modelled.action_pathway_mitigation_impact`, and [`b8e2f5a1c9d4`](../../migrations/versions/b8e2f5a1c9d4_create_city_finance_profile_table.py) adds `modelled.city_finance_profile`; these tables are absent below. Earlier definitions can also be missing: [`d3f9011814f9`](../../migrations/versions/d3f9011814f9_add_action_category_and_subcategory_to_.py) adds `action_category` and `action_subcategory` to `modelled.cap_climate_action` using raw `ALTER TABLE` SQL, which is not captured below.
+
+The offline [`generator`](../../scripts/generate_schema.py) replays migrations with mocked operations. Its raw SQL parser handles table creation, renaming and dropping, but not general `ALTER TABLE` changes. Column drops, type alterations, batch alterations and separately added foreign keys are also not fully represented; Mermaid types are simplified. Treat this as a partial historical overview rather than an exhaustive schema or constraint contract. To regenerate, run `python scripts/generate_schema.py` from `global-api/`, then review the output against migrations and generator warnings. This also writes `schema.dbml` and `LAST_SYNCED.md`; regeneration alone does not resolve these limitations.
+
+<!-- Generated diagram preserved below; scope note above is an audit annotation. -->
+
 ```mermaid
 erDiagram
     citywide_emissions {

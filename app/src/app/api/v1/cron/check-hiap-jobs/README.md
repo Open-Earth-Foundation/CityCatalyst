@@ -14,7 +14,6 @@ This cron job endpoint checks the status of pending HIAP prioritization jobs and
 - [How It Works](#how-it-works)
 - [Logs](#logs)
 - [Monitoring](#monitoring)
-- [Troubleshooting](#troubleshooting)
 - [Security](#security)
 
 ---
@@ -32,7 +31,7 @@ NativeInputCatalog reconciliation is handled by the isolated
 legacy HIAP rankings/action plans and completed HIAP-MEED rankings with
 bounded, resumable pages. It is not part of this polling endpoint.
 
-**Critical Constraint:** HIAP API can only handle **1 bulk job at a time, system-wide**. This cron enforces that limit.
+**Concurrency limitation:** The initial-empty fallback starts one queued batch, but terminal jobs can immediately start their project’s next batch without checking global PENDING state. The bulk service has no global lock. This endpoint does not guarantee one active bulk job system-wide.
 
 ---
 
@@ -44,8 +43,8 @@ Every five minutes, this cron does 2 main steps:
 
 ```
 Query database for rankings with status = PENDING
-For each unique jobId:
-  → Call HIAP API: /check_progress/{taskId}
+For each distinct (jobId, type), using is_bulk to select the checker:
+  → Call HIAP API: /prioritizer/v1/check_prioritization_progress/{taskId}
   → If "pending": Do nothing, check again on the next run
   → If "completed": Save results → PENDING → SUCCESS
   → If "failed": Mark as FAILURE with error message
@@ -56,18 +55,22 @@ For each unique jobId:
 the cron job marks all PENDING rankings with that jobId as FAILURE. This prevents
 stuck jobs from blocking the entire queue indefinitely.
 
-### Step 2: Start Next Batch (if idle)
+### Step 2: Continue Batches
 
 ```
-If NO PENDING jobs exist anywhere:
+When a checker returns a terminal result (success or reported failure):
+  → Attempt the next batch for that job’s project and action type immediately
+
+If the INITIAL pending-job query was empty:
   → Find ONE project with TO_DO rankings (oldest first, FIFO)
-  → Start ONE batch (100 cities: TO_DO → PENDING)
+  → Start ONE batch (up to 100 rankings: TO_DO → PENDING)
   → Send to HIAP API
 
-If ANY PENDING jobs exist:
-  → Skip this step (wait for completion)
-  → Ensures only 1 batch runs at a time
+If the INITIAL query contained pending jobs:
+  → Skip the oldest-project fallback, even if checking marked them FAILURE
 ```
+
+Result-fetch errors containing `409` leave the job pending for a later run. Other thrown check/processing errors attempt to mark still-PENDING rankings for the job ID FAILURE. The error path does not immediately start another batch. Within a batch, rankings are selected by ID, not creation time.
 
 ### Response Metrics
 
@@ -82,18 +85,19 @@ If ANY PENDING jobs exist:
 
 ---
 
+`checkedJobs` counts initial distinct job/type query results. `completedJobs` includes reported failures and successful error-to-FAILURE updates; it does not count only successful rankings. The response below is illustrative.
+
 ## Logs
 
 ### Healthy Execution
 
-Every successful run produces these logs:
+Illustrative web application logs (messages depend on the execution path):
 
-```json
+```jsonl
 {"level":"info","msg":"🔄 Cron job STARTED: Checking HIAP jobs"}
 {"level":"info","pendingJobCount":1,"msg":"Found pending HIAP jobs"}
 {"level":"info","jobId":"abc123","status":"completed","msg":"Checked bulk job status"}
 {"level":"info","jobId":"abc123","msg":"Bulk action ranking job completed successfully"}
-{"level":"info","msg":"No PENDING jobs system-wide. Checking for TO_DO rankings to start next batch."}
 {"level":"info","projectId":"...","batchSize":100,"taskId":"def456","msg":"Started next batch"}
 {"level":"info","checkedJobs":1,"completedJobs":1,"startedBatches":1,"durationMs":1245,"msg":"✅ Cron job FINISHED successfully"}
 ```
@@ -102,11 +106,11 @@ Every successful run produces these logs:
 
 - ✅ `🔄 Cron job STARTED` - Job execution began
 - ✅ `✅ Cron job FINISHED successfully` - Job completed normally
-- ✅ `durationMs: 1245` - Execution time (1-10 seconds is normal)
+- ✅ `durationMs: 1245` - Execution time; no measured normal threshold is established here
 
 ### Warning Signs
 
-```json
+```text
 // ❌ Database not initialized
 {"level":"error","msg":"Database not initialized"}
 {"level":"error","msg":"❌ Cron job FINISHED with error"}
@@ -115,10 +119,10 @@ Every successful run produces these logs:
 {"level":"error","error":"connect ETIMEDOUT","msg":"Error checking/processing HIAP job"}
 
 // ❌ Long execution time
-{"durationMs":58000,...}  // Should be < 10 seconds normally
+{"durationMs":58000,...}  // Inspect web logs for the cause
 ```
 
-**Missing START/FINISH logs?** Cron isn't running!
+The curl container logs invocation and the HTTP response; START/FINISH messages come from the web application. Authentication failures occur before START. Missing application messages alone do not prove that the schedule stopped.
 
 ---
 
@@ -133,8 +137,8 @@ kubectl get cronjob citycatalyst-check-hiap-jobs
 # 2. Recent jobs succeeding? (COMPLETIONS should be 1/1)
 kubectl get jobs | grep check-hiap | head -5
 
-# 3. Logs showing START/FINISH? (should see pairs every five minutes)
-kubectl logs -l job-name=citycatalyst-check-hiap-jobs --tail=20 | grep -E "STARTED|FINISHED"
+# 3. Review curl-container responses; inspect web pod logs separately
+kubectl logs -l job=check-hiap-jobs --tail=20
 ```
 
 **Expected output:**
@@ -146,7 +150,7 @@ kubectl logs -l job-name=citycatalyst-check-hiap-jobs --tail=20 | grep -E "START
 ... "✅ Cron job FINISHED successfully"
 ```
 
-You should see pairs of START/FINISH logs every ~5 minutes.
+Inspect web pod logs separately for START/FINISH messages and per-job errors. The pod label `job=check-hiap-jobs` covers both development/production and test manifests; it is not a label on Job metadata. For a single run, use `kubectl logs job/<actual-generated-job-name>`.
 
 ---
 
@@ -180,7 +184,7 @@ citycatalyst-check-hiap-jobs  */5 * * * *   False     0        42s             5
 kubectl get jobs | grep check-hiap
 
 # With more detail
-kubectl get jobs -l job=check-hiap-jobs --sort-by=.metadata.creationTimestamp | tail -10
+kubectl get jobs --sort-by=.metadata.creationTimestamp | tail -10
 ```
 
 **Expected output:**
@@ -194,9 +198,9 @@ citycatalyst-check-hiap-jobs-28934709   1/1          4s         3m
 **What to check:**
 
 - ✅ `COMPLETIONS: 1/1` - Job succeeded
-- ✅ `DURATION: 4-10s` - Normal execution time
+- ✅ `DURATION` - Compare with observed workload and application logs
 - ❌ `COMPLETIONS: 0/1` - Job failed or still running
-- ❌ `DURATION: 60s` - Job is taking too long
+- ❌ Unexpected duration - Investigate application logs
 
 ---
 
@@ -211,19 +215,25 @@ kubectl get cronjob citycatalyst-check-hiap-jobs
 # 2. Recent jobs succeeding? (COMPLETIONS: 1/1)
 kubectl get jobs | grep check-hiap | head -3
 
-# 3. Logs showing START/FINISH pairs?
-kubectl logs -l job-name=citycatalyst-check-hiap-jobs --tail=20 | grep -E "STARTED|FINISHED"
+# 3. Review curl-container responses
+kubectl logs -l job=check-hiap-jobs --tail=20
 ```
 
-**All green?** ✅ System is healthy!
+Successful Kubernetes Jobs establish successful HTTP invocation. Per-job failures can still return HTTP 200; inspect ranking statuses and web logs.
 
-**Any red flags?** ❌ See troubleshooting section above.
+Inspect authentication, database, HIAP status and batch-start errors in the appropriate logs.
 
 ---
 
+## Security
+
+Callers must send `Authorization: Bearer <CC_CRON_JOB_API_KEY>`. Both CronJob scripts reject an empty environment value; deployment workflows inject it into the CronJob and web deployment. The route rejects missing/non-Bearer headers and nonempty mismatched tokens. **Implementation gap:** a Bearer token that trims to empty bypasses the comparison. Configure a nonempty matching key; the current guard does not strictly validate every Bearer request.
+
+`k8s/cc-ingress.yml` declares an NGINX deny rule for `/api/v1/cron/`; actual deployment/controller enforcement was not checked. Internal service calls bypass ingress. The manifest does not declare protection for unversioned `/api/cron/`.
+
 ## Related Documentation
 
-- **API Documentation**: [../../v1/admin/bulk-hiap-prioritization/README.md](../../v1/admin/bulk-hiap-prioritization/README.md) - Full system documentation
+- **API Documentation**: [../../admin/bulk-hiap-prioritization/route.md](../../admin/bulk-hiap-prioritization/route.md) - Full system documentation
 - **Kubernetes Config**: `k8s/cc-check-hiap-jobs.yml` - CronJob definition
 - **Test Kubernetes Config**: `k8s/test/cc-test-check-hiap-jobs.yml` - Test CronJob targeting `cc-test-web`
 - **Ingress Security**: `k8s/cc-ingress.yml` - Network-level protection

@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 03:36 UTC
 
+Historical result: these figures describe the recorded scorer-version-2 run, not the current implementation. The [scorer-version-3 rescore](../2026-11-23-1246-9a7d361aa/report.md) preserves the three `zero_rows` failures and the recorded cost, tokens and stage runtimes. Only Markdown reports are stored for these two runs in this checkout; per-attempt `results.json` and extracted-value artifacts are unavailable here, so the original measurements cannot be independently recomputed from the checked-in files.
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Extraction model: openai/gpt-5.6-luna; reasoning effort: provider default; OCR model: mistral-ocr-latest
 - Prompt hash: fa433ff5842e

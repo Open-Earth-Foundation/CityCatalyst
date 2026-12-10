@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '{app/src/components/**/*.tsx,app/src/hooks/**/*.ts,app/src/util/validation.ts}'
+fileMatchPattern: '{app/src/components/**/*.tsx,app/src/hooks/**/*.ts,app/src/hooks/**/*.tsx,app/src/util/validation.ts}'
 ---
 
 <!-- Mirrors .cursor/rules/forms-validation.mdc — keep both in sync. Description: react-hook-form and Zod validation patterns for forms -->
@@ -14,11 +14,12 @@ fileMatchPattern: '{app/src/components/**/*.tsx,app/src/hooks/**/*.ts,app/src/ut
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import FormInput from "@/components/form-input";
+import { Button } from "@/components/ui/button";
 
+// Illustrative messages: translate user-facing strings with i18next in production.
 const schema = z.object({
   name: z.string().min(1, "Required"),
-  email: z.string().email("Invalid email"),
-  year: z.number().int().min(2000),
 });
 type FormData = z.infer<typeof schema>;
 
@@ -31,7 +32,7 @@ export function MyForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <FormInput label="Name" register={register} name="name" errors={errors} />
+      <FormInput label="Name" register={register} id="name" error={errors.name} />
       <Button type="submit">Save</Button>
     </form>
   );
@@ -40,7 +41,9 @@ export function MyForm() {
 
 ## Form Input Components
 
-Use `@/components/form-input.tsx` and `@/components/form-select-input.tsx`:
+Use `app/src/components/form-input.tsx` for text inputs; it accepts `id` and a single field `error`, plus `label` and `register`.
+
+`app/src/components/form-select-input.tsx` is an admin/contributor role selector, not a generic select. It additionally requires `onInputChange` and `t`; its current implementation does not render the supplied `error`.
 
 ```tsx
 import FormInput from "@/components/form-input";
@@ -49,7 +52,7 @@ import FormSelectInput from "@/components/form-select-input";
 
 ## Server-Side Validation (Zod)
 
-All API request validation schemas are in `src/util/validation.ts`:
+Shared API request schemas live in `app/src/util/validation.ts`; route-local schemas also exist, for example in `app/src/app/api/v1/user/tokens/route.ts`. Reuse shared schemas where applicable. This partial city-schema example omits the optional geographic fields defined in the source:
 
 ```typescript
 import { z } from "zod";
@@ -62,15 +65,16 @@ export const createCityRequest = z.object({
 export type CreateCityRequest = z.infer<typeof createCityRequest>;
 ```
 
-In API routes, Zod errors are auto-caught by `errorHandler` and returned as 400 with `issues`.
+For routes wrapped with `apiHandler` from `@/util/api`, thrown Zod errors reach `errorHandler` and return HTTP 400 as `{ error: { message: "Invalid request", issues: err.issues } }`. Call `.parse()` / `.parseAsync()` to throw, or explicitly handle a failed `.safeParse()` result; declaring a schema alone does not validate a request.
 
 ## Activity Forms (Complex Pattern)
 
-Complex dynamic forms use `src/hooks/activity-value-form/use-activity-form.ts` — a large custom hook wrapping `useForm` with methodology-specific logic. Follow this pattern for similarly complex forms.
+Complex dynamic forms use `app/src/hooks/activity-value-form/use-activity-form.ts` — a large custom hook wrapping `useForm` with methodology-specific logic. It uses `useForm<Inputs>()` without a Zod resolver. Also inspect `app/src/hooks/activity-value-form/use-activity-validation.tsx` and `app/src/util/form-schema/` when extending activity forms.
 
 ## Conventions
 
 - Always co-locate the Zod schema with its `type` inference: `type X = z.infer<typeof xSchema>`
-- Server schemas go in `src/util/validation.ts`
+- Put shared server schemas in `app/src/util/validation.ts`; keep feature-specific schemas near their consumers when appropriate.
 - Client schemas can live in the component file or a nearby `schema.ts`
-- Use `zodResolver` to connect Zod schemas with react-hook-form
+- Use `zodResolver` when connecting Zod schemas with react-hook-form; existing forms also use react-hook-form validation rules directly.
+- Translate labels, validation messages, and button text with i18next. For numeric schemas, convert HTML input strings to numbers (for example, `register("year", { valueAsNumber: true })` with a native number input) before validating with `z.number()`.

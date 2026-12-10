@@ -1,177 +1,76 @@
-# @oef/components
+# Shared component sources
 
-A TypeScript package containing text/typography components and module components from CityCatalyst. This package provides consistent UI components built on top of Chakra UI.
+This directory contains CityCatalyst React components built with Chakra UI v3.
+The reusable typography and button sources are in `package/Texts/` and
+`package/Button/`; their public source entry point is `index.ts`.
 
-## Installation
+## Package status
 
-```bash
-npm install @oef/components
-```
+This README previously described publishing `@oef/components`. This checkout has
+no `package.json` in this directory, so it does not define a standalone npm
+package, peer dependencies, or package build/clean/publish scripts. Do not run
+`npm pack`, `npm version`, or `npm publish` here expecting a configured component
+package. The `build` script in `app/package.json` builds the Next.js application.
+Published npm contents and availability have not been verified.
 
-## Peer Dependencies
+`tsconfig.json` includes `index.ts` and `package/**/*.ts(x)` and configures JS and
+declaration output in `dist/`. `tsconfig.build.json` also exists, but its explicit
+`Texts/` include paths refer to a directory absent from this checkout; the entry
+point currently imports the actual sources from `package/`. These configuration
+files alone do not provide the former npm packaging workflow.
 
-This package requires the following peer dependencies:
+## Exports from `index.ts`
 
-```bash
-npm install react react-dom @chakra-ui/react @emotion/react i18next
-```
+| Group | Components |
+| --- | --- |
+| Display | `DisplaySmall`, `DisplayMedium`, `DisplayLarge` |
+| Headline | `HeadlineSmall`, `HeadlineMedium`, `HeadlineLarge` |
+| Title | `TitleSmall`, `TitleMedium`, `TitleLarge` |
+| Body | `BodySmall`, `BodyMedium`, `BodyLarge`, `BodyXLarge` |
+| Label | `LabelSmall`, `LabelMedium`, `LabelLarge` |
+| Button text | `ButtonSmall`, `ButtonMedium` |
+| Other | `Overline`, `CCTerraButton` |
 
-## Usage
+The entry point also exports the types `TFunction`, `TextProps`, and
+`HeadingProps`. `BlueSubtitle`, `Caption`, and `ButtonLarge` exist as source
+components but are not exported by this entry point. The former
+`GHGIDashboard`, `HIAPDashboard`, and `CCRADashboard` exports are absent, as is
+this directory's former `Modules/` path.
+
+## Usage inside CityCatalyst
+
+Use the source alias from within `app/`, under the application's providers:
 
 ```tsx
-import { 
-  BlueSubtitle, 
-  BodyLarge, 
-  DisplayMedium, 
-  HeadlineSmall,
-  TitleLarge,
-  GHGIDashboard,
-  HIAPDashboard,
-  CCRADashboard
-} from '@oef/components';
+"use client";
 
-function MyComponent() {
+import { BodyLarge, DisplayMedium } from "@/components";
+
+export function Summary({ title, body }: { title: string; body: string }) {
   return (
-    <div>
-      <DisplayMedium>Main Heading</DisplayMedium>
-      <HeadlineSmall>Section Title</HeadlineSmall>
-      <BodyLarge>This is some body text content.</BodyLarge>
-      <BlueSubtitle t={t} text="subtitle.key" />
-      
-      {/* Module Components */}
-      <GHGIDashboard />
-      <HIAPDashboard />
-      <CCRADashboard />
-    </div>
+    <>
+      <DisplayMedium>{title}</DisplayMedium>
+      <BodyLarge>{body}</BodyLarge>
+    </>
   );
 }
 ```
 
-## Available Components
+Pass translated text from the caller. Typography wrappers accept Chakra text or
+heading props; use children for content as shown above.
 
-### Display Components
-- `DisplaySmall` - Small display text
-- `DisplayMedium` - Medium display text  
-- `DisplayLarge` - Large display text
+Provider setup is in `app/src/app/providers.tsx`, with `ChakraProvider
+value={appTheme}`. The system is defined in
+`app/src/lib/theme/recipes/app-theme.ts`. Typography sources reference custom
+names such as `body.lg`, `display.md`, and `content.tertiary`; a consumer must
+supply matching theme tokens to reproduce their intended appearance. A default
+Chakra system alone does not define CityCatalyst's custom tokens.
 
-### Headline Components
-- `HeadlineSmall` - Small headline
-- `HeadlineMedium` - Medium headline
-- `HeadlineLarge` - Large headline
+## Development and license
 
-### Title Components
-- `TitleSmall` - Small title
-- `TitleMedium` - Medium title
-- `TitleLarge` - Large title
+Edit the actual source files under `app/src/components/package/`. General UI
+wrappers live in `app/src/components/ui/`; this source entry point does not
+re-export the entire application component tree.
 
-### Body Text Components
-- `BodySmall` - Small body text
-- `BodyMedium` - Medium body text
-- `BodyLarge` - Large body text
-- `BodyXLarge` - Extra large body text
-
-### Label Components
-- `LabelMedium` - Medium label
-- `LabelLarge` - Large label
-
-### Button Text Components
-- `ButtonSmall` - Small button text
-- `ButtonMedium` - Medium button text
-
-### Special Components
-- `BlueSubtitle` - Blue colored subtitle with i18n support
-- `Overline` - Overline text component
-
-### Module Components
-- `GHGIDashboard` 
-- `HIAPDashboard` 
-- `CCRADashboard` 
-
-## Development
-
-This package references the original components in the main CityCatalyst app, so you can continue editing them in their original location at `app/src/components/Texts/` and `app/src/components/Modules/`. Changes will be automatically reflected when the package is rebuilt.
-
-### Building the Package
-
-```bash
-npm run build
-```
-
-### Cleaning Build Artifacts
-
-```bash
-npm run clean
-```
-
-## License
-
-LGPL
-
-## Using the package locally (without publishing)
-
-### Option A: npm pack (recommended)
-
-Create a tarball from the package and install it in the consumer:
-
-```bash
-# From the package folder
-cd CityCatalyst/app/src/components
-npm run build
-npm pack            # → produces something like oef-components-1.0.4.tgz
-
-# In the consuming app
-cd ../../../demo-oef-components
-npm install ../CityCatalyst/app/src/components/@oef/components-*.tgz
-```
-
-This mimics a real npm install (no nested node_modules in the package), and is closest to what you'll publish.
-
-### Option B: file: path
-
-```bash
-cd demo-oef-components
-npm pkg set dependencies.@oef/components="file:../CityCatalyst/app/src/components"
-npm install
-```
-
-## Publishing to npm
-
-1. Log in with an account belonging to the oef organization.
-
-```bash
-npm login
-```
-
-2. Ensure a clean build and bump version:
-
-```bash
-cd CityCatalyst/app/src/components
-npm ci
-npm run clean && npm run build
-npm version patch   # or minor/major
-```
-
-3. Publish (requires npm account with access):
-
-```bash
-npm publish --access public
-```
-
-Notes:
-- This package ships compiled JS and type declarations from `dist/`.
-- Verify `name` and `version` in `package.json` before publishing.
-
-## Next.js + Chakra setup (in consumer)
-
-Wrap your app with Chakra’s provider and pass a theme value:
-
-```tsx
-// app/providers.tsx
-"use client";
-import { ReactNode } from 'react';
-import { ChakraProvider, createSystem, defaultConfig } from '@chakra-ui/react';
-const appTheme = createSystem(defaultConfig, {});
-export function Providers({ children }: { children: ReactNode }) {
-  return <ChakraProvider value={appTheme}>{children}</ChakraProvider>;
-}
-```
+The repository license is GNU AGPL v3; see `LICENSE` at the repository root.
+There is no separate package license manifest in this directory.

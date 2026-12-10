@@ -1,5 +1,9 @@
 # CC-1201 Review Follow-ups Implementation Plan
 
+> **Historical planning record (2026-11-05).** The worktree state, branch/commit references, review-thread status, commands and unchecked tasks below describe proposed work at that time. They are not current execution instructions or evidence of completion.
+>
+> **Source audit (2026-12-10):** `app/src/components/GHGI/ReportResults.tsx` still renders `OtherScope3Section` without an inventory-type or public-view gate; that component queries `other-scope-3` and hides empty results. This establishes query behavior, not a measured request count (client caching can affect requests). The migration `app/migrations/20261030120000-inventory-value-omit-gpc-excluded-refs.cjs` retains `AND omit_from_total = false` and a no-op `down`. The backfill test and planned `gpc-direction-real-files.jest.ts` are absent in this checkout. `gpc-ref-resolver.ts` no longer exports `correctWasteDirection`; current `app/tests/backend/gpc-waste-direction.jest.ts` covers catalogue/scope resolution and preservation of explicit references. The regex choice and real-files test steps below therefore describe the historical branch, not the current resolver API. No tests, manual-form runs, database comparisons, pushes or GitHub thread actions were performed by this audit; historical outcomes remain unverified.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Close the four open review threads from Milan on PR #3373 (`Open-Earth-Foundation/CityCatalyst`, branch `david/cc-1201-gpc-basic-total-exclusions`) with evidence, and leave #3379 in sync.

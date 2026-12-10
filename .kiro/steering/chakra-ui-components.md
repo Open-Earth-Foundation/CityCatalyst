@@ -10,15 +10,17 @@ fileMatchPattern: 'app/src/components/**/*.tsx'
 
 The app uses `createSystem` from Chakra UI v3 with multi-theme support via `next-themes`:
 - Themes: `blue_theme`, `light_brown_theme`, `dark_orange_theme`, `green_theme`, `light_blue_theme`, `violet_theme`
-- Theme config: `src/lib/theme/recipes/app-theme.ts`
-- Semantic tokens change per theme via `conditions`
+- Theme config: `app/src/lib/theme/recipes/app-theme.ts`
+- Provider setup: `app/src/app/providers.tsx` (`blue_theme` is the default)
+- Theme-aware semantic tokens use `conditions` keyed to `data-theme`. Other color tokens, including `interactive.primary` and `sentiment.*`, have fixed values.
+- Paths below beginning with `src/` are relative to `app/`.
 
 ## Component Template
 
 ```tsx
 "use client";
 
-import { Box, Text, Heading, Flex, Stack } from "@chakra-ui/react";
+import { Box, Text, Heading } from "@chakra-ui/react";
 import { useTranslation } from "@/i18n/client";
 
 interface MyComponentProps {
@@ -38,7 +40,7 @@ export function MyComponent({ title, lng }: MyComponentProps) {
 }
 ```
 
-## Semantic Tokens (use these, not raw colors)
+## Color Tokens (use these, not raw color literals)
 
 - Backgrounds: `background.default`, `background.overlay`, `background.neutral`
 - Content: `content.primary`, `content.secondary`, `content.tertiary`, `content.link`
@@ -46,13 +48,15 @@ export function MyComponent({ title, lng }: MyComponentProps) {
 - Interactive: `interactive.primary`, `interactive.secondary`
 - Sentiment: `sentiment.positiveDefault`, `sentiment.negativeDefault`, `sentiment.warningDefault`
 
+Background, content, border, and `interactive.secondary` entries above are theme-aware semantic tokens; `interactive.primary` and sentiment entries are fixed color tokens.
+
 ## UI Primitives (src/components/ui/)
 
-Use project wrappers instead of raw Chakra:
+Use project wrappers where available; import layout and typography primitives (such as `Box` and `Text`) directly from Chakra:
 - `@/components/ui/button` — Button with loading spinner
 - `@/components/ui/dialog` — Modal dialogs
 - `@/components/ui/field` — Form field with label/error
-- `@/components/ui/data-table` — TanStack-powered data table
+- `@/components/ui/data-table` — Chakra table wrapper with search, filtering, pagination, and optional row selection
 - `@/components/ui/tooltip`, `toaster`, `checkbox`, `switch`, etc.
 
 ## File Organization
@@ -74,4 +78,4 @@ src/components/
 
 - **PascalCase** for component names and folders when they're feature buckets
 - **kebab-case** for utility component files (e.g. `form-input.tsx`, `activity-tab.tsx`)
-- Components export as named exports, not default
+- Use named exports for new shared components. Existing components include default exports (for example `ui/data-table.tsx`); follow the actual export when importing. Next.js route entry files use the framework-required default exports.

@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 12:45 UTC (rescore)
 
+> Historical rescore snapshot, using the scorer and answer keys recorded below; these results do not describe the current import implementation. The per-attempt `results.json` and `extracted-values.json` artifacts were removed before merge and remain in [commit `80faf7ebd`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/80faf7ebd8a7f9f45297265b1f81a1cbd7931da4/docs/ingestion-accuracy-runs/2026-11-23-1245-9a7d361aa). Costs, tokens and stage runtimes are retained from the [source run](../2026-11-19-0219-c5dec265a/report.md), not newly incurred by this rescore.
+
 - Commit: `9a7d361aa` on `david/benchmark-subsector-scoring` (dirty working tree)
 - Extraction model: openai/gpt-5.6-luna; reasoning effort: provider default; OCR model: mistral-ocr-latest
 - Prompt hash: fa433ff5842e

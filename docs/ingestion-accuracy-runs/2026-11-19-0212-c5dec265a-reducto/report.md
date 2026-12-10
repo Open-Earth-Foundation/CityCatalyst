@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:12 UTC (exploratory)
 
+> Historical exploratory result for the commit and scorer version recorded below; this is not a current pipeline benchmark. C-018 recall is provisional because `textTables` was unknown. Per-attempt artifacts were removed before merge and remain archived in commit [`54b066c8a`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0212-c5dec265a-reducto): `results.json` and `cases/C-018/attempt-1/extracted-values.json`. See [the external-pipeline study](../external-pipelines-2026-11-19.md) for the single-case comparison and limitations.
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Pipeline: precomputed (reducto/2026-11-19, reducto/deep-extract deep_extract_model v3 (API v1.12.24-724-g301ddef5348c))
 - Exploratory: pipeline

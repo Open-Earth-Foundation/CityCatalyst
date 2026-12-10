@@ -7,7 +7,16 @@ This directory contains database migrations for the Climate Advisor service usin
 The Climate Advisor service uses:
 - **SQLAlchemy** for ORM and database models
 - **Alembic** for database migration management
-- **PostgreSQL** as the primary database (with SQLite support for testing)
+- **PostgreSQL with pgvector** for this migration chain. The initial revision uses
+  `CREATE EXTENSION vector`, PostgreSQL JSONB/UUID types, and a VECTOR column;
+  this chain does not support SQLite, even though some service tests use SQLite.
+
+This chain targets `CA_DATABASE_URL` and records revisions in `alembic_version`.
+The separate CNB workspace/reference database uses `CNB_DATABASE_URL`,
+`cnb-alembic.ini`, and `cnb_alembic_version`; see
+[CNB migrations](../cnb_migrations/README.md). Never point this default chain at
+the CNB database. CA also owns the Concept Note run, context-bundle, and upload
+records; those are distinct from the CNB workspace/reference tables.
 
 ## Migration Files Structure
 
@@ -16,7 +25,8 @@ migrations/
 ├── env.py                 # Alembic environment configuration
 ├── script.py.mako        # Template for new migration files
 ├── versions/             # Individual migration files
-│   └── 20250118_120000_initial_schema.py
+│   ├── 20250118_120000_initial_schema.py
+│   └── ...              # Subsequent revisions and merge revisions
 └── README.md            # This file
 ```
 
@@ -29,7 +39,11 @@ migrations/
    export CA_DATABASE_URL="postgresql://user:password@localhost:5432/climate_advisor"
    ```
 
-2. Make sure the database exists and is accessible.
+2. Make sure the PostgreSQL database exists, pgvector is installed on the server,
+   and the migration role can create the extension and schema objects.
+3. Install dependencies from `climate-advisor/` with `uv sync --locked --group dev`.
+   `migrations/env.py` loads the first existing `.env` from the Climate Advisor
+   root, current directory, or its parent, without overriding exported variables.
 
 ### Running Migrations
 
@@ -37,32 +51,32 @@ Use the helper script from the `climate-advisor/` root:
 
 ```bash
 # Apply all pending migrations
-uv run --directory service python migrate.py upgrade
+uv run --directory service python -m migrate upgrade
 
 # Check current migration status
-uv run --directory service python migrate.py current
+uv run --directory service python -m migrate current
 
 # View migration history
-uv run --directory service python migrate.py history
+uv run --directory service python -m migrate history
 ```
 
 ### Creating New Migrations
 
 #### Auto-generate from model changes (recommended):
 ```bash
-uv run --directory service python migrate.py auto "add new column to users table"
+uv run --directory service python -m migrate auto "add new column to users table"
 ```
 
 #### Create empty migration for custom changes:
 ```bash
-uv run --directory service python migrate.py create "add custom index"
+uv run --directory service python -m migrate create "add custom index"
 ```
 
 ### Rolling Back Migrations
 
 ```bash
 # Downgrade one migration
-uv run --directory service python migrate.py downgrade
+uv run --directory service python -m migrate downgrade
 
 # Downgrade to specific revision
 uv run --directory service python -m alembic downgrade <revision_id>
@@ -76,15 +90,15 @@ Auto-generated migrations might not capture all changes correctly. Always review
 ### 2. **Use Descriptive Names**
 ```bash
 # Good
-uv run --directory service python migrate.py auto "add user preferences table"
+uv run --directory service python -m migrate auto "add user preferences table"
 
 # Bad  
-uv run --directory service python migrate.py auto "changes"
+uv run --directory service python -m migrate auto "changes"
 ```
 
 ### 3. **Test Migrations Both Ways**
-- Test upgrade: `uv run --directory service python migrate.py upgrade`
-- Test downgrade: `uv run --directory service python migrate.py downgrade`
+- Test upgrade: `uv run --directory service python -m migrate upgrade`
+- Test downgrade: `uv run --directory service python -m migrate downgrade`
 
 ### 4. **Handle Data Migrations Carefully**
 For complex data transformations, create custom migrations:
@@ -115,17 +129,19 @@ def upgrade() -> None:
 
 ### Adding New Models
 
-1. Create/modify your SQLAlchemy models in `app/models/db/`
-2. Import the model in `migrations/env.py` (if not already imported)
-3. Generate migration: `uv run --directory service python migrate.py auto "add new model"`
+1. Create/modify your CA SQLAlchemy models in `service/app/models/db/` (paths
+   here are relative to `climate-advisor/`)
+2. Import the model in `service/migrations/env.py` (if not already imported)
+   and ensure it uses `app.db.base.Base`, not the separate CNB metadata
+3. Generate migration: `uv run --directory service python -m migrate auto "add new model"`
 4. Review the generated migration file
-5. Test the migration: `uv run --directory service python migrate.py upgrade`
-6. Test rollback: `uv run --directory service python migrate.py downgrade`
+5. Test the migration: `uv run --directory service python -m migrate upgrade`
+6. Test rollback: `uv run --directory service python -m migrate downgrade`
 
 ### Modifying Existing Models
 
 1. Update your SQLAlchemy model
-2. Generate migration: `uv run --directory service python migrate.py auto "modify model description"`
+2. Generate migration: `uv run --directory service python -m migrate auto "modify model description"`
 3. Review and test as above
 
 ## Environment Variables
@@ -133,7 +149,7 @@ def upgrade() -> None:
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `CA_DATABASE_URL` | Database connection URL | `postgresql://user:pass@localhost:5432/climate_advisor` |
-| `CA_DATABASE_ECHO` | Enable SQL query logging | `true` (optional) |
+| `CA_DATABASE_ECHO` | Enable application SQL query logging; Alembic logging is configured separately in `service/alembic.ini` | `true` (optional) |
 
 ## Troubleshooting
 
@@ -142,9 +158,10 @@ def upgrade() -> None:
 #### **Migration fails with "relation already exists"**
 ```bash
 # Check current migration state
-uv run --directory service python migrate.py current
+uv run --directory service python -m migrate current
 
-# Mark current state without running migrations
+# Only after verifying the existing schema matches the target revision:
+# record the revision without running migrations
 uv run --directory service python -m alembic stamp head
 ```
 
@@ -174,23 +191,15 @@ uv run --directory service python -m alembic history
 
 ## Integration with Docker
 
-When running in Docker, migrations should be run as part of the container startup:
-
-```dockerfile
-# In your Dockerfile or docker-compose.yml
-CMD ["sh", "-c", "python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8080"]
-```
+The repository's `docker-compose.yml` overrides the image command to apply both
+chains before starting Uvicorn: `alembic.ini` first, then `cnb-alembic.ini`.
+The Dockerfile itself starts Uvicorn without applying migrations. Kubernetes
+uses separate CA and CNB migration Jobs in `k8s/migrate-*.yml` and
+`k8s/cnb-migrate-*.yml`; preserve that separation when deploying.
 
 ## Testing
 
-For testing with different databases:
-
-```bash
-# SQLite (for testing)
-export CA_DATABASE_URL="sqlite:///./test.db"
-uv run --directory service python migrate.py upgrade
-
-# PostgreSQL (production)
-export CA_DATABASE_URL="postgresql://user:pass@localhost:5432/climate_advisor"
-uv run --directory service python migrate.py upgrade
-```
+Use a disposable PostgreSQL database with pgvector to test upgrade and downgrade.
+Set `CA_DATABASE_URL` to that database and run the commands above. SQLite service
+tests do not validate this PostgreSQL migration chain. Review data-changing
+revisions and take a backup before applying or reversing them against real data.

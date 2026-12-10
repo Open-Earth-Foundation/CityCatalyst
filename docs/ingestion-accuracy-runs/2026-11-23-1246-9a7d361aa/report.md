@@ -51,6 +51,8 @@ Estimated cost of this run: $0.127
 
 ## Notes
 
+Historical scope: this is a scorer-version-3 rescore of the stored November 19 attempts, not a new extraction run. Model, usage, runtime and the $0.127 estimated cost describe those source attempts; they are not new rescore charges. The per-attempt artifacts were removed before merge and remain in commit `80faf7ebd8a7f9f45297265b1f81a1cbd7931da4` under this report’s directory (`results.json` and `cases/C-025/attempt-{1,2,3}/extracted-values.json`). All three stored value arrays are empty, consistent with the three `zero_rows` failures above. See the [rescore summary](../subsector-scoring-rescore-2026-11-23.md). “Current scorer and answer keys” above refers to the rescore date.
+
 - C-028 and C-031 are not fully held out.
 - Cases using the legacy tolerance: none
 - Cases where `textTables` is unknown: none

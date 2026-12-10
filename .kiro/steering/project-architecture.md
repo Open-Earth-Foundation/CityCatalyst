@@ -7,9 +7,11 @@ inclusion: always
 
 ## Monorepo Structure
 
+Selected application and infrastructure directories:
+
 ```
 CityCatalyst/
-├── app/                    # Next.js 15 (App Router) — main product
+├── app/                    # Next.js 16 (App Router) — main product
 │   ├── src/app/            # Pages & API routes (locale: [lng])
 │   ├── src/components/     # React components (Chakra UI v3)
 │   ├── src/services/       # RTK Query API, logger, PDF
@@ -23,9 +25,10 @@ CityCatalyst/
 │   ├── migrations/         # Sequelize migrations (.cjs)
 │   └── seeders/            # Sequelize seeders (.cjs)
 ├── global-api/             # Python FastAPI — data services
-├── climate-advisor/        # Python FastAPI — RAG chat agent (LangChain)
+├── climate-advisor/        # Python FastAPI — chat/RAG and concept-note workflows (OpenAI Agents SDK)
 ├── hiap/                   # Python FastAPI — prioritization (ML/LLM)
 ├── hiap-meed/              # Python FastAPI — MEED scoring
+├── hiap-brazilv3/          # Python FastAPI — Brazil methodology scaffold with mock scoring
 ├── k8s/                    # Shared Kubernetes manifests
 └── .github/workflows/      # CI/CD (GitHub Actions)
 ```
@@ -34,7 +37,7 @@ CityCatalyst/
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | Next.js 15 (App Router) |
+| Framework | Next.js 16 (App Router) |
 | UI | Chakra UI v3 + Emotion + next-themes |
 | State | Redux Toolkit + RTK Query |
 | Auth | NextAuth v4 (credentials, JWT) |
@@ -50,7 +53,10 @@ CityCatalyst/
 
 ## Key Conventions
 
-- API routes live under `src/app/api/v1/` and use `apiHandler` wrapper from `@/util/api`
+Paths below are relative to `app/`. These are development conventions; some
+specialized routes and modules have their own implementations.
+
+- Versioned product API routes live under `src/app/api/v1/`; use the `apiHandler` wrapper from `@/util/api` for standard handlers
 - Pages use `[lng]` locale segment: `src/app/[lng]/...`
 - Backend services in `src/backend/` (e.g. `UserService`, `InventoryService`)
 - Validation schemas in `src/util/validation.ts` using Zod
@@ -66,7 +72,7 @@ CityCatalyst/
 - **Inventory**: A city's emissions data for a specific year
 - **Sector/SubSector/SubCategory**: GPC hierarchy for emissions classification
 - **ActivityValue/GasValue**: Emissions data entries
-- **InventoryValue**: Aggregated emissions per sub-category
+- **InventoryValue**: Inventory emissions record with optional sector, sub-sector and sub-category references; links activity and gas values
 - **HIAP**: High Impact Action Prioritization
 - **CCRA**: Climate Change Risk Assessment
 - **Locode**: UN/LOCODE city identifier

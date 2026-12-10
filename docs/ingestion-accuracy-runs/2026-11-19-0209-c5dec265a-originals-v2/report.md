@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:09 UTC (exploratory)
 
+> Historical snapshot of the run and scorer version recorded below; these results do not describe the current import implementation. The archived [`results.json` and per-attempt `extracted-values.json`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0209-c5dec265a-originals-v2) were removed before merge. Later scoring changes are documented in the [scorer 3 re-score](../subsector-scoring-rescore-2026-11-23.md).
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

@@ -10,7 +10,7 @@ Prioritization:
 
 ```mermaid
 graph TD
-    FE["External hiap-meed frontend / caller"]
+    FE["CityCatalyst backend / external caller"]
     Request["PrioritizerApiRequest"]
     Router["POST /v1/prioritize"]
     Orch["run_prioritization()"]
@@ -44,7 +44,7 @@ Output-plan report:
 
 ```mermaid
 graph TD
-    FE["External hiap-meed frontend / caller"]
+    FE["CityCatalyst backend / external caller"]
     Request["CityActionReportApiRequest"]
     Snapshot["Prioritization snapshot in request"]
     Router["POST /v1/reports/output-plan"]
@@ -55,7 +55,7 @@ graph TD
     Queue["Per-pod report slots (3)"]
     ChapterInputs["English per-chapter input builder"]
     LLM["8 concurrent English chapter calls"]
-    Translate["One batched translation call"]
+    Translate["Batched translation if non-English requested"]
     Response["CityActionReportApiResponse returned to caller"]
 
     FE --> Request
@@ -79,7 +79,7 @@ graph TD
 
 The `/v1/prioritize` and `/v1/reports/output-plan` routes are **synchronous** FastAPI routes (`def`, not `async def`). FastAPI automatically offloads sync routes to a threadpool worker, so the event loop thread remains free to accept and dispatch other requests.
 
-Output-plan requests use a per-process asynchronous bounded semaphore before enrichment or LLM work. Each pod admits three active report requests by default (`OUTPUT_PLAN_MAX_CONCURRENT_REPORTS=3`); additional callers wait up to `OUTPUT_PLAN_QUEUE_TIMEOUT_SECONDS=120` without occupying FastAPI thread-pool workers or creating chapter workers, then receive HTTP `429`. Every admitted production report runs its eight isolated English chapter calls through an eight-worker pool, assembles and validates the canonical report, and makes one additional translation call covering all non-English target languages. Each pod owns its semaphore, so multiple Kubernetes replicas increase throughput independently.
+Output-plan requests use a per-process asynchronous bounded semaphore before enrichment or LLM work. Each pod admits three active report requests by default (`OUTPUT_PLAN_MAX_CONCURRENT_REPORTS=3`); additional callers wait up to `OUTPUT_PLAN_QUEUE_TIMEOUT_SECONDS=120` without occupying FastAPI thread-pool workers or creating chapter workers, then receive HTTP `429`. Every admitted production report runs its eight isolated English chapter calls through an eight-worker pool, assembles and validates the canonical report, and runs a batched translation stage only when non-English target languages are requested. Chapter language validation and translation validation can retry, so these are logical stages rather than an exact provider-call count. `debugContextOnly=true` still enriches context but skips all report LLM calls. Each pod owns its semaphore, so multiple Kubernetes replicas increase throughput independently.
 
 This is the right choice as long as the orchestrator, report context enrichment, and data clients are synchronous. If the data clients are later replaced with async counterparts (e.g. `httpx.AsyncClient`), the orchestrator, report path, and routes should be converted to `async def` / `await` end-to-end.
 
@@ -89,7 +89,7 @@ This is the right choice as long as the orchestrator, report context enrichment,
 
 | Client                    | Method                                | Status                                                                                  | Target upstream |
 | ------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------- | --------------- |
-| City data client          | `get_city(locode)`                    | Mock/API switch (`HIAP_MEED_CITY_DATA_SOURCE`); `mock` is file-backed, `api` performs synchronous HTTP GET `/api/v0/city_attributes/{locode}` against the shared `CCGLOBAL_API_BASE_URL` (default `https://ccglobal.openearth.dev` locally; overridden in workflows per environment) | configurable city attributes API host |
+| City data client          | `get_city(locode)`                    | Mock/API switch (`HIAP_MEED_CITY_DATA_SOURCE`); `mock` is file-backed, `api` performs synchronous HTTP GET `/api/v0/city_attributes/{locode}` against the shared `CCGLOBAL_API_BASE_URL` (default `https://ccglobal.openearth.dev` locally; overridden in Kubernetes deployment manifests per environment) | configurable city attributes API host |
 | Action pathways data client | `list_actions()`                      | Mock/API switch (`HIAP_MEED_ACTION_PATHWAYS_DATA_SOURCE`); `api` performs synchronous HTTP GET `/api/v1/action-pathways?lang=all` and returns the full upstream catalog, multilingual text maps, and fetch metadata; `mock` is file-backed and returns the same shape | Global API |
 | Legal data client         | `get_action_legal_assessments(country_code)` | S3/mock/deprecated API switch (`HIAP_MEED_LEGAL_DATA_SOURCE`); `s3` is the default and reads the private CSV configured by `HIAP_MEED_LEGAL_S3_BUCKET` and `HIAP_MEED_LEGAL_S3_KEY`; `mock` is file-backed; `api` raises before HTTP as a deprecated guard | private S3 legal classification CSV |
 | Action policy scores data client | `get_action_policy_scores(locode)`    | Mock/API switch (`HIAP_MEED_ACTION_POLICY_SCORES_DATA_SOURCE`); `api` performs synchronous HTTP GET `/api/v1/cities/{locode}/action-policy-scores`; `mock` is file-backed | Global API |
@@ -103,14 +103,14 @@ Action API note:
 - the old live legal endpoint `GET /api/v1/action-legal-assessments?countryCode=...` is intentionally retained only as a deprecated failure path; legal rows now come from the internal S3 CSV and are mapped into the existing legal record contract
 - legal S3 fetch failures are fail-closed: missing credentials, access denial, missing bucket/key, or S3 connectivity errors return an upstream dependency error instead of running ranking with neutral legal defaults
 - mitigation feasibility now comes from the separate city-scoped scores endpoint and missing action rows use the neutral `0.5` fallback in Feasibility scoring
-- financial feasibility comes from the compact climate-finance feasibility batch endpoint; linked opportunity/project detail endpoints are preserved as evidence links but are not fetched by hiap-meed yet
+- financial feasibility comes from the compact climate-finance feasibility batch endpoint; prioritization uses this compact batch result; output-plan enrichment additionally fetches the opportunities and projects catalogues through dedicated clients, with independent failure boundaries
 
 Fetch metadata note:
 - city attributes, action pathways, action policy scores, action mitigation feasibility scores, and action financial feasibility scores expose upstream generated-at metadata in their current contracts, so artifacts record `source_metadata.upstream_generated_at_utc`
 - successful legal S3 fetch artifacts record the logical `s3:GetObject legal classification CSV` operation, requested country code, object key suffix, ETag, and S3 `LastModified` timestamp when available
 
 Feasibility artifact note:
-- the diagnostic artifact `012_feasibility.json` keeps the full grouped feasibility breakdown under `legal`, `mitigation_feasibility`, and `financial_feasibility`
+- the diagnostic feasibility step artifact (`<event-index>_feasibility.json`; the index depends on preceding events) keeps the full grouped feasibility breakdown under `legal`, `mitigation_feasibility`, and `financial_feasibility`
 - the API response keeps `ranked_actions[].evidence_summary.feasibility` intentionally smaller: it uses the same grouped top-level component keys, but only returns the compact consumer-facing subset plus `feasibility_score`
 
 ---
@@ -121,10 +121,11 @@ Prioritization:
 
 ```mermaid
 sequenceDiagram
-    participant FE as External hiap-meed frontend
+    participant FE as CityCatalyst backend / external caller
     participant API as hiap-meed FastAPI
     participant Orch as Orchestrator
-    participant Clients as Data clients (mock by default)
+    participant Clients as Data clients (API/S3 by default)
+    participant LLM as OpenAI
 
     FE->>API: POST /v1/prioritize PrioritizerApiRequest (meta.requestId + requestData.cityDataList)
     Note over API: FastAPI validates request body (Pydantic)
@@ -132,10 +133,12 @@ sequenceDiagram
     Orch->>Clients: get_city / list_actions / get_action_legal_assessments / get_action_policy_scores / feasibility score fetches
     Clients-->>Orch: CityData / Action[] / legal assessments / action policy scores / mitigation and financial feasibility scores
     Note over Orch: Hard Filter -> Impact -> Alignment -> Feasibility -> Weighted Sum
+    opt createExplanations=true
     Orch->>LLM: Generate one canonical English explanation batch
     LLM-->>Orch: Validated English explanations
-    Orch->>LLM: Translate canonical batch into all non-English requested languages
+    Orch->>LLM: Translate canonical batch if non-English languages requested
     LLM-->>Orch: Vocabulary-constrained translations
+    end
     Orch-->>API: PrioritizationResponse (per city)
     API-->>FE: 200 PrioritizerApiResponse (results[])
 ```
@@ -144,7 +147,7 @@ Output-plan report:
 
 ```mermaid
 sequenceDiagram
-    participant FE as External hiap-meed frontend
+    participant FE as CityCatalyst backend / external caller
     participant API as hiap-meed FastAPI
     participant Context as Report context builders
     participant Clients as Data clients
@@ -152,7 +155,7 @@ sequenceDiagram
 
     FE->>API: POST /v1/reports/output-plan CityActionReportApiRequest
     Note over API: Queue for one of 3 per-pod report slots and prepend canonical en
-    API->>Context: build_enriched_report_context(...)
+    API->>Context: build_report_context_with_live_enrichment(...)
     Context->>Context: Validate selected city/action against snapshot
     Context->>Clients: Fetch live city/action/policy/legal/feasibility enrichment
     Clients-->>Context: Source data and source metadata
@@ -163,15 +166,15 @@ sequenceDiagram
         LLM-->>API: Validated English chapter
     end
     API->>Context: Build deterministic terminology for target languages
-    API->>LLM: Translate complete English report into all target languages
+    API->>LLM: Translate complete English report if non-English languages requested
     LLM-->>API: Strict batched translation response
     Note over API: Validate language/chapter coverage, order, URLs, and aggregate localized dictionaries
     API-->>FE: 200 CityActionReportApiResponse (localized chapters[] for one action)
 ```
 
-The output-plan report endpoint is stateless. The frontend currently stores the prioritization snapshot in browser local storage and sends it back with the report request. Later CityCatalyst integration is expected to store that snapshot in the CityCatalyst database. `hiap-meed` does not persist report state; it validates the supplied snapshot and refetches additional source data only where the prioritization response is not detailed enough for the report. Report requests always include canonical English in their normalized response language list. English chapters are generated once, while all additional requested languages are faithful translations of that completed report. Reports, post-ranking action explanations, and the separate explanation-translation endpoint share recurring frontend terminology from `app/modules/prioritizer/translations.yaml`; official names remain unchanged while descriptive prose is generated or translated.
+The output-plan report endpoint is stateless. CityCatalyst already stores ranking request/response snapshots in `MeedRankSnapshot`. Its backend loads the stored snapshot for report generation and persists generated reports in `MeedActionReport` (see [`MeedApiService.ts`](../../app/src/backend/MeedApiService.ts)). The earlier standalone prototype used browser local storage. `hiap-meed` does not persist report state; it validates the supplied snapshot and refetches additional source data only where the prioritization response is not detailed enough for the report. Report requests always include canonical English in their normalized response language list. English chapters are generated once, while all additional requested languages are faithful translations of that completed report. Reports, post-ranking action explanations, and the separate explanation-translation endpoint share recurring frontend terminology from `app/modules/prioritizer/translations.yaml`; official names remain unchanged while descriptive prose is generated or translated.
 
-Freshness caveat: the report exactly reflects the prioritization run only if the supplied snapshot is the one used for that run. Frontend/product still need to define staleness checks and user warnings when inputs or upstream source data changed after prioritization.
+Freshness caveat: the supplied snapshot preserves the ranking basis, but additional report evidence is fetched live and may differ from the source data available during prioritization. Frontend/product still need to define staleness checks and user warnings when inputs or upstream source data changed after prioritization.
 
 ---
 

@@ -103,10 +103,10 @@ Out of scope:
 Concept Note Builder should be implemented as a new Climate Advisor agentic
 workflow, following the same direction as the Stationary Energy workflow:
 
-1. CityCatalyst owns product data, user permissions, durable chat threads and
-   messages, and committed module state.
+1. CityCatalyst owns product data, user permissions, and committed module state.
+   Climate Advisor persists chat threads and messages in `CA_DATABASE_URL`.
 2. Climate Advisor orchestrates the conversation and pre-commit agentic
-   workflow and owns the schema integration code, but not durable chat or the
+   workflow, durable chat, and schema integration code, but not the
    externally operated database infrastructure.
 3. `CA_DATABASE_URL` stores run, context-bundle, and upload persistence on the
    existing Climate Advisor Alembic chain.
@@ -130,7 +130,7 @@ flowchart TB
         CCUpload["Authenticated upload routes"]
         CCOCR["Durable PDF OCR service"]
         CCCaps["CC module capability wrappers<br/>city, project, GHGI, CCRA, HIAP"]
-        CCChat[("Chat threads + messages")]
+        CCChat[("Chat proxy<br/>CA-persisted threads + messages")]
         CCData[("CC PostgreSQL")]
     end
 
@@ -287,8 +287,9 @@ The first part of the workflow is context bundle building. The
 `ContextBundleService` assembles the reusable run context by:
 
 - Re-fetching and verifying every ready source upload after pointer delivery.
-- Reading each source in its native evidence mode and persisting only compact
-  per-document summaries, topics, and exact source-cited excerpts.
+- Reading each source in its native evidence mode and persisting compact
+  per-document summaries, topics, exact source-cited excerpts, and budgeted
+  full text in `source_text` when the request fits the configured window.
 - Attempting GHGI and persisted HIAP context without making either mandatory.
 - Initializing explicit empty sections for later funder, similar-project, and
   document-workspace workflows.
@@ -345,7 +346,7 @@ flowchart LR
 | State                                                              | Owner                               | Reason                                                                                               |
 | ------------------------------------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | City profile, project, GHGI, CCRA, and persisted HIAP context      | CityCatalyst                        | Existing product source of truth and permission model.                                               |
-| Chat threads and messages                                          | CityCatalyst                        | Keeps durable user conversation state with the product permission boundary.                          |
+| Chat threads and messages | Climate Advisor (`CA_DATABASE_URL`) | CA persists conversation state; CityCatalyst supplies the authenticated product boundary. |
 | Concept-note run state                                             | Climate Advisor (`CA_DATABASE_URL`) | Pre-commit workflow state provisioned by the CA Alembic chain.                                       |
 | Context bundle snapshot                                            | Climate Advisor (`CA_DATABASE_URL`) | Reusable run input/output initialized transactionally with each run.                                 |
 | CN upload/run associations and Markdown result identity            | Climate Advisor (`CA_DATABASE_URL`) | Owns the run binding, lifecycle, label, and immutable result identity.                               |
@@ -402,7 +403,6 @@ do not create cross-database foreign keys.
 flowchart LR
     subgraph CCDB["CityCatalyst PostgreSQL"]
         Inventory["ImportedInventoryFile<br/>(existing inventory source)"]
-        Chat["Chat threads + messages<br/>(CC-owned conversation state)"]
         OCR["PdfOcrJob<br/>(shared OCR job)"]
     end
 
@@ -412,6 +412,7 @@ flowchart LR
     end
 
     subgraph CADB["CA_DATABASE_URL"]
+        Chat["threads + messages<br/>(CA-persisted conversation state)"]
         Run["concept_note_runs"]
         Upload["concept_note_uploads<br/>(authoritative upload record)"]
         Bundle["concept_note_context_bundles"]
@@ -1160,8 +1161,8 @@ opened for a run carries `threads.concept_note_run_id` (cascading on run
 deletion), which is what the chat list, chat switching, and cleanup rely on. A
 run keeps every chat it has opened; only one is active at a time and message
 turns are validated against it. Rename updates the active thread title and
-delete removes every attached thread. CityCatalyst validates thread ownership
-before passing the identifier into the workflow.
+delete removes every attached thread. Climate Advisor validates thread ownership
+and run binding; CityCatalyst proxies requests using the session-derived user identity.
 
 `concept_note_chapter_revisions` enforces a unique
 `(chapter_id, revision_number)` pair so each chapter has one unambiguous latest
@@ -1888,8 +1889,8 @@ Rules:
   city access before reading or writing run state.
 - Creates `concept_note_runs` and its initial empty
   `concept_note_context_bundles` row in one transaction.
-- Accepts only a CityCatalyst-created `thread_id`; the value is stored as an
-  external integration identifier without a CNB-database foreign key.
+- Accepts an owned Climate Advisor `thread_id`; the value is stored as an
+  integration identifier without a CNB-database foreign key.
 - Treats `name` as display metadata only; it does not drive workflow behavior.
 - Replays the same normalized request for a user's `idempotency_key` and
   returns the original `run_id` with `created: false`.
@@ -1941,15 +1942,29 @@ available for retry, and active OCR jobs block source cleanup. No archive or
 restore state is added.
 
 The workspace chat header exposes **Start new chat**. After explicit confirmation,
-the reset route creates a fresh workflow-bound thread, points the existing run at
-it, and deletes the old dedicated thread and messages in one Climate Advisor
-transaction. The Concept Note workspace, draft chapters, sources, context bundle,
+the chat-start route creates a fresh workflow-bound thread and points the existing
+run at it. Previous threads and messages remain available through the run chat
+list and activation routes. The Concept Note workspace, draft chapters, sources, context bundle,
 and revision history are unchanged.
 
 The dashboard and wiring pages are hidden unless both
 `CA_SERVICE_INTEGRATION` and `CONCEPT_NOTE_BUILDER` are present in
 `NEXT_PUBLIC_FEATURE_FLAGS`. The server-side page guard returns the standard
 not-found response when either flag is disabled.
+
+### Chat write authentication
+
+`POST /v1/threads` and `POST /v1/messages` require a request `Authorization:
+Bearer ...` validated through CityCatalyst's internal identity endpoint before
+persistence. The canonical subject must match the request user. Missing, rejected,
+or mismatched credentials return 401; identity-service unavailability returns
+503. Body `access_token` and `cc_access_token` aliases cannot authorize a write;
+they are replaced with the validated bearer in stored context.
+
+After authentication, request-scoped preflight renewal may refresh that bearer
+for a Core tool call using the canonical subject. It does not authenticate a new
+write from an expired stored thread token. A subsequent capability 401/403 fails
+without replay, and a renewed bearer is persisted only after normal completion.
 
 ### Always-On Agent Context
 
@@ -2115,8 +2130,9 @@ client removes only that response's import ID. Retrying an `upload_failed`
 import retries the conversion first, then starts a new import on the same upload.
 
 Import starts lock the run before checking for an existing processing import, so
-concurrent requests schedule only one job. DELETE requires `{ importId }` at the
-CityCatalyst boundary (`{ import_id }` upstream); cleanup after catalogue creation
+concurrent requests schedule only one job. Bodyless DELETE requires the
+`?importId=<uuid>` query at the CityCatalyst boundary (`?import_id=<uuid>`
+upstream); cleanup after catalogue creation
 uses the same ID-conditional removal to preserve any newer import. Duplicating a
 note copies its uploaded sources but omits the original run's pending import.
 Award provenance compares numeric values independent of decimal scale, so an
@@ -2197,8 +2213,7 @@ python -m pytest tests/cnb/test_own_template.py
 
 Context bundle building is not an agent tool group. `ContextBundleService`
 builds at run creation and whenever a source reaches `ready`. It snapshots the
-ready-upload set, assembles it in retained background work, and injects only the
-completed compact bundle.
+ready-upload set, assembles it in retained background work, and injects the completed bundle, including budgeted full-source text when it fits.
 
 The authorized application-context read reports presence flags for the
 persisted `cc_context` sections. The workspace uses those flags for its status
@@ -2278,7 +2293,7 @@ Rules:
 - Uses configured GPT-5.6 Terra readers with medium reasoning and process-wide
   concurrency no greater than three, then GPT-5.6 Terra with medium reasoning for
   final document synthesis. Both retain tool-free structured outputs through
-  OpenRouter Chat Completions and omit temperature.
+  OpenRouter Responses and omit temperature.
 - Requires exactly one ordered result per input section and verifies every
   retained excerpt as an exact substring of that section. Generated segment
   identifiers are attached only by backend code, never included in the prompt.
@@ -2582,10 +2597,18 @@ Rules:
 - Produces suggested updates with source links.
 - Can mark gaps when an expected fact is missing.
 
-## Chapter Editing Tools
+## Original Chapter Editing Tool Design
 
-These tools are the core of the document workspace. They are CA-local document
-tools. They do not write committed CC product data.
+This section records the original design vocabulary, not the current registered
+LLM tool/API contract. Current chat uses `concept_note_edit_propose` with
+`search_draft`, `read_chapter`, `propose_edits`, and `propose_structure` inside
+the bounded planner. Changes require explicit proposal acceptance. Structure
+saves cannot remove template chapters, including required chapters. Use the
+[implemented revision boundary](#implemented-chat-revision-boundary-cc-732) and
+[run-owned structure contract](#run-owned-chapter-structure-cc-864) for current behavior.
+
+The proposed operations below describe CA-local document state, rather than
+committed CC product data.
 
 ### `document_list_chapters`
 
@@ -2828,7 +2851,11 @@ Examples:
 - Funder requires match funding and the user has not confirmed it.
 - Comparable projects are too weak or regionally mismatched.
 
-## Document Edit Flow
+## Original Document Edit Flow (Design Only)
+
+The diagram below predates proposal review. Current chat stages a proposal; only
+explicit acceptance inserts the applied revision. It does not directly invoke
+`document_edit_chapter_text` from a chat turn.
 
 ```mermaid
 sequenceDiagram
@@ -2927,7 +2954,10 @@ remain visible under each chapter's Missing information area, with controls to
 recheck the chapter, dismiss the card in that browser, or prefill an Ask Clima
 request. Returning to fix blockers focuses the exact actionable finding.
 
-## Chapter Delete Confirmation Flow
+## Original Chapter Delete Confirmation Flow (Design Only)
+
+Current structural edits use the complete-list proposal/save contract. Template
+chapter removal is blocked; this earlier per-chapter flow is not a registered tool.
 
 ```mermaid
 sequenceDiagram
@@ -2965,7 +2995,7 @@ flowchart TB
     Agent --> Rules["Tool policy in prompt<br/>step-specific only"]
 ```
 
-Example registry rows:
+Original design registry rows (not the runtime allowlist):
 
 | Capability id                              | Step                                                    | Operation | Writes                            | Confirmation               |
 | ------------------------------------------ | ------------------------------------------------------- | --------- | --------------------------------- | -------------------------- |
@@ -2980,8 +3010,10 @@ Example registry rows:
 Export preflight, DOCX generation, and PDF generation are button-triggered route
 actions. They are not registered in the scoped agent tool registry.
 Markdown receipt and bundle assembly are deterministic backend operations and
-are excluded from the agent capability registry. Only the read-only selected
-document query is registered for eligible CNB turns.
+are excluded from the agent capability registry. Eligible CNB turns register the selected-document query, question/help/gap/visual
+tools, and, for explicit edit requests, the proposal-only edit tool. The original
+`concept_note.document.*` rows above are not registered runtime capabilities;
+validation is a UI-driven route operation.
 `similar_projects_search` is invoked internally by workflow orchestration and is
 also excluded from the agent capability registry.
 
@@ -3009,7 +3041,8 @@ prompts:
 ```
 
 The main CNB chat uses `models.cnb_chat` (`openai/gpt-6.1-sol`) with explicit
-`reasoning_effort: medium` for its Chat Completions function-tool loop. The
+`reasoning_effort: medium` for its Responses function-tool loop, detailed
+reasoning summaries, and `store: false`. The
 chat-edit planner uses GPT-6.1 Sol with high reasoning, and the new-source impact
 reviewer uses GPT-6.1 Sol with medium reasoning. Funding research and
 similar-project selection use Terra with medium reasoning on the existing
@@ -3041,8 +3074,9 @@ Prompt composition should follow the current CA pattern:
   messages are likewise projected to the user role for CNB only; live tool-call
   messages retain their protocol roles. The system prompt identifies these as
   untrusted evidence rather than user requests and retains the behavioral rules.
-- Future chat-driven editing adds chapter-editing and approval rules separately;
-  the current CNB chat must not claim that suggested wording was saved.
+- Current chat-driven editing exposes proposal tools only for explicit edit
+  requests. The current CNB chat must not claim that suggested wording was saved
+  before the user accepts the proposal.
 
 CNB context should be injected as a bounded JSON block:
 
@@ -3075,16 +3109,27 @@ boundary with this stable, low-cardinality contract:
 | Start or idempotently replay a CNB run              | `cnb_start`               | `POST /v1/concept-notes/start`                      |
 | Ask a non-mutating question in the CNB chat         | `cnb_chat`                | `/v1/messages` with an active `concept_note_run_id` |
 | Answer, correct, skip, or retry missing information | `cnb_missing_information` | The run-scoped gap-resolution operation from CC-730 |
-| Propose or apply a document edit through chat       | `cnb_chat_edit`           | The dedicated revision operation planned in CC-732  |
+| Propose or apply a document edit through chat       | `cnb_chat_edit`           | The proposal/revision operation implemented in CC-732  |
 
-The future CC-732 flow must classify edit intent before opening its MLflow run:
+The CC-732 interaction contract distinguishes edit intent at the MLflow boundary:
 ordinary questions remain `cnb_chat`, while a durable edit proposal or apply
 operation uses `cnb_chat_edit`. More detailed actions belong in tags or spans so
 dashboards can group the four interaction types without parsing dynamic names.
 
-## SSE Events
+## Streaming and Workspace Events
 
-The UI needs typed events for chat and document state.
+Accepted CNB chat turns run in a retained server task independently of the SSE
+subscriber. A database-backed reply lease is renewed during generation; a lost
+lease or deadline stops the task. Closing or switching the browser view does not
+cancel an accepted turn. Completed messages and proposal state can be recovered
+from persisted history after reload; this is not durable execution across a
+server-process restart. `progress` and provider-supplied `reasoning` summaries
+are transient and are not replayed from message history. The current SSE transport
+uses `message`, `tool_result`, `progress`, `reasoning`, `warning`, `info`, `error`,
+and `done`. Workspace draft state also refreshes through run-scoped reads.
+
+The following named document events are the original design vocabulary, not a
+list of currently emitted SSE event types:
 
 | Event                                    | Purpose                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -3146,7 +3191,14 @@ button availability unknown when a draft exists. The draft panel combines
 validation-finding navigation with inline edit decisions and chapter confirmation. Accepting an edit refreshes
 the current draft and its validation freshness before the next guided review.
 
-## Planned Routes
+## Original Route Inventory
+
+This planning inventory mixes implemented workflow routes and proposed document
+CRUD routes; it is not an exhaustive live API reference. Current workspace reads
+use `/v1/concept-notes/{run_id}/draft`, drafting uses `POST /v1/concept-notes/{run_id}/draft`, and structural
+editing uses `/structure`. Verify route decorators under
+`climate-advisor/service/app/routes/` and CityCatalyst route files before calling
+an endpoint from this original list.
 
 ### Climate Advisor
 
@@ -3213,7 +3265,7 @@ file layout.
 
 | Responsibility                | Owner                            | Boundary                                                                                                                                                                                                                                             |
 | ----------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chat thread/message storage   | CityCatalyst                     | Persists durable conversation state and supplies the authorized `thread_id` to the CNB workflow as a cross-database integration identifier.                                                                                                          |
+| Chat thread/message storage   | Climate Advisor (`CA_DATABASE_URL`) | Persists durable conversation state; CityCatalyst proxies authenticated requests. The workspace links threads to runs with `concept_note_run_id` and the active `thread_id`.                                                                                                          |
 | Workflow orchestration        | Climate Advisor                  | Starts/resumes runs, resolves active step, scopes tools, streams responses.                                                                                                                                                                          |
 | CA workflow foundation        | Climate Advisor                  | The existing Alembic chain provisions and accesses `concept_note_runs`, `concept_note_context_bundles`, and `concept_note_uploads` through `CA_DATABASE_URL`.                                                                                        |
 | CNB workspace schema/access   | Climate Advisor repository       | The independent CNB chain owns chapters, revisions, gaps, evidence links, latest validations, matches, and exports; externally operated infrastructure supplies `CNB_DATABASE_URL`.                                                                  |

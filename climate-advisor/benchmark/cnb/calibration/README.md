@@ -14,6 +14,9 @@ verdicts, rationales, seriousness labels and approval metadata. Incorrect
 candidates intentionally bypass production quotation filtering so the judge
 can be measured on them. This does not change production validation.
 
+Run the commands below from `climate-advisor/` with the project dependencies
+installed (`uv sync --group dev`).
+
 1. A reviewer checks the original source, requirement and every proposed label,
    correcting the candidate, verdict, rationale and seriousness where needed.
 2. Run `uv run python -m benchmark.cnb.scripts.calibrate --output-dir output/calibration-review`.
@@ -30,6 +33,7 @@ decisions, a four-class confusion matrix, agreement numerator/denominator,
 subgroup sizes and **serious false passes** separately. Pending labels and
 provider/schema failures are excluded from agreement and counted explicitly.
 Exit 0 means every evaluated approved case agrees; 1 means disagreement;
-2 refuses an existing report; 3 means pending/unavailable/no evaluations.
+2 refuses an existing `calibration.json` in the output directory; 3 means
+pending/unavailable/no evaluations (and takes precedence over disagreement).
 This is a controlled judge-only measurement, not proof of whole-pipeline or
 multi-chapter reliability. No accuracy threshold is silently applied to live CI.

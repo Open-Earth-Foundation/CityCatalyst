@@ -1,5 +1,7 @@
 # CNB golden set: FAIL
 
+> Historical run: generated on 2026-10-14 at code version `0026fa7b2`. Results below are preserved from the adjacent `report.json` and saved `outputs/` judgments; they do not describe current implementation performance. The USD 7.03 total is recorded usage, not complete run cost: streamed edit-planner usage was omitted (see [benchmark accounting note](../../../benchmark.md)).
+
 Analysis contract: `9607b2291fc51193c17f24a04e80ee1a190882cf6ce99c7a88bd0a93f4ffdb5a`.
 
 - source_reader: `openai/gpt-5.6-terra` (reasoning: medium)

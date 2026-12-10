@@ -1,7 +1,10 @@
 # Working context for the MEED module
 
-**Temporary working document.** Delete before #2956 merges, along with
-`MeedFrontendIntegrationHandoff.md`.
+**Historical integration session record.** The original cleanup instruction was
+to delete this note before #2956 merged, along with
+`MeedFrontendIntegrationHandoff.md`. Paths, launchd setup, demo database contents,
+incidents and PR states below describe that session, not current repository setup.
+See the verified repository status at the end before following these instructions.
 
 Cold-start orientation: where the code is, how to run it, and the environment
 traps that have already cost time.
@@ -103,3 +106,39 @@ from real ones).
 
 Full detail: `MeedModuleImplementation.md` (what exists) and
 `MeedIntegrationStatus.md` (what is owed by whom).
+
+## Verified repository status (2026-12-10)
+
+- Normal application commands are `npm run dev`, `npm run build`, and `npm start`
+  from `app/` ([package scripts](../app/package.json)). `meed-env.sh` is absent
+  from this checkout. Its machine-specific behaviour, local credentials, port
+  and incident diagnoses were not revalidated. Empty build output alone does
+  not establish a memory kill.
+- Rankings now have a real server integration. With `MEED_MOCK_RANKING` off,
+  [useMeedRanking](../app/src/app/[lng]/cities/[cityId]/MEED/useMeedRanking.ts)
+  fetches the stored ranking, with local storage as a fallback. With the flag
+  on, it skips the query and uses the stored mock result. The
+  [rank route](../app/src/app/api/v1/city/[city]/meed/rank/route.ts) and
+  [MeedApiService](../app/src/backend/MeedApiService.ts) implement generation
+  and persistence; the service uses `HIAP_MEED_API_URL`.
+- The named `20260812150000-register-meed-module` migration is absent from
+  `app/migrations/`; do not use that historical claim as an installation step.
+  [MEEDClientLayout](../app/src/app/[lng]/cities/[cityId]/MEED/MEEDClientLayout.tsx)
+  gates access through `useModuleAccessLayout` and `Modules.MEED.id`.
+  `MEED_MODULE` is not a current enum member in
+  [feature-flags.ts](../app/src/util/feature-flags.ts); the mock ranking flag remains.
+- MEED locale files now exist in `en`, `de`, `es`, `fr` and `pt` under
+  `app/src/i18n/locales/`; [settings.ts](../app/src/i18n/settings.ts) still
+  specifies English fallback. File presence does not establish translation quality.
+- [scoringWeights.ts](../app/src/app/[lng]/cities/[cityId]/MEED/scoringWeights.ts)
+  supplies initial slider weights, mirroring backend `DEFAULT_WEIGHTS` in
+  [scoring_config.py](../hiap-meed/app/modules/prioritizer/scoring_config.py).
+  Displayed ranking weights come from ranking metadata through
+  [readRankingWeights](../app/src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/rankingFacts.ts).
+- `MeedIntegrationStatus.md`, referenced above, is absent from this checkout.
+  The implementation notes and frontend handoff overlap this historical record
+  and must also be read with their integration-era scope in mind.
+
+No local database, live Global API response, deployment, or current PR state was
+checked for this audit. The São Paulo fixtures, 102-action catalog count and
+live-data assertions above remain historical observations.

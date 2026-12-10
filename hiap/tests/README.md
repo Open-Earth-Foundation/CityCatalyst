@@ -10,8 +10,8 @@ This directory contains the test suite for the HIAP (High Impact Actions Priorit
 # From the `hiap/` directory, install dependencies (includes the `dev` group by default)
 uv sync --frozen
 
-# Run tests
-uv run pytest -c pytest.ini
+# Run the CI selection (excludes live upstream checks)
+uv run pytest -c pytest.ini -m "not external"
 ```
 
 ## Test Structure
@@ -21,7 +21,8 @@ tests/
 ├── conftest.py          # Shared fixtures and configuration
 ├── unit/                # Unit tests for individual functions
 │   ├── test_global_api_services.py
-│   └── test_vectorstore_cache.py
+│   ├── test_vectorstore_cache.py
+│   └── ...              # Model config, explanations, translations, plan tools
 ├── integration/         # Integration tests for API endpoints
 │   ├── test_api_health.py
 │   ├── test_global_api_live.py
@@ -38,61 +39,45 @@ Tests are organized using pytest markers:
 - `@pytest.mark.integration` - Integration tests for API endpoints
 - `@pytest.mark.external` - Tests requiring external services
 
+Markers label tests; they do not exclude them automatically. Plain `pytest` includes live upstream checks in `integration/test_global_api_live.py`. Use `-m "not external"` for the selection used by the HIAP test/develop/tag workflows. API endpoint integration tests use an in-process FastAPI client; the external Global API tests call upstream services directly.
+
 ## Running Tests
 
 ### Basic Commands
 
+Run these commands from `hiap/` after syncing dependencies:
+
 ```bash
 # Run all tests
-pytest
+uv run pytest
 
 # Run with verbose output
-pytest -v
+uv run pytest -v
 
 # Run only unit tests
-pytest -m unit
+uv run pytest -m unit
 
 # Run only integration tests
-pytest -m integration
+uv run pytest -m integration
 
 # Run CI-equivalent local selection
-pytest -m "not external"
+uv run pytest -m "not external"
 
 # Run only live upstream contract checks
-pytest -m external
+uv run pytest -m external
 ```
 
-### Using Makefile
+There is no HIAP Makefile; use the commands above directly.
+
+## Optional Coverage Reports
+
+`pytest-cov` is not included in the declared dependencies. To generate coverage with a temporary additional dependency:
 
 ```bash
-# Install test dependencies
-make install-test
-
-# Run all tests
-make test
-
-# Run unit tests only
-make test-unit
-
-# Run integration tests only
-make test-integration
-
-# Run with coverage report
-make test-cov
-
-# Run fast tests only
-make test-fast
+uv run --with pytest-cov pytest -c pytest.ini -m "not external" --cov=app --cov-report=html
 ```
 
-## Coverage Reports
-
-```bash
-# Generate HTML coverage report
-pytest --cov=app --cov-report=html
-
-# View coverage in browser
-open htmlcov/index.html
-```
+Open `hiap/htmlcov/index.html` in a browser after the run.
 
 ## Test Examples
 
@@ -122,6 +107,9 @@ def test_root_endpoint(client):
 Tests external API calls with mocked responses:
 
 ```python
+from unittest.mock import Mock, patch
+from services.get_actions import get_actions
+
 @patch('services.get_actions.requests.Session')
 def test_get_actions_success(mock_session):
     # Setup mock
@@ -144,13 +132,14 @@ def test_get_actions_success(mock_session):
 4. **Mock external dependencies** to make default CI tests fast and reliable
 5. **Test both success and failure cases**
 6. **Mark tests appropriately** with pytest markers
-7. **Mark live upstream checks as `external`** so they only run when explicitly requested
+7. **Mark live upstream checks as `external`** so the CI selection can exclude them
 
 ### Common Fixtures Available
 
 - `client` - FastAPI test client
 - `sample_city_context` - Sample city context data
-- `sample_climate_action` - Sample climate action data
+- `sample_climate_actions` - List of mitigation and adaptation action data
+- `sample_climate_action` - Intended single-action fixture; currently calls another fixture directly and requires a code fix before use
 - `sample_city_data_request` - Complete city data request for APIs
 
 ### Adding New Fixtures
@@ -167,7 +156,7 @@ def my_fixture():
 
 Test configuration is in `pytest.ini`:
 
-- Marker definitions (including `external` for opt-in live API checks)
+- Marker definitions (including `external` for selecting or excluding live API checks)
 - Test discovery patterns
 - Output formatting
 
@@ -175,21 +164,15 @@ Test configuration is in `pytest.ini`:
 
 ### Import Errors
 
-If you see import errors, ensure you're running tests from the project root and the app directory is in your Python path.
+If you see import errors, run from `hiap/` with `uv run pytest -c pytest.ini`. `tests/conftest.py` inserts both `hiap/` and `hiap/app/` into `sys.path` before importing `main`.
 
 ### Async Tests
 
-For testing async endpoints, use:
-
-```python
-@pytest.mark.asyncio
-async def test_async_endpoint():
-    # Test async code
-```
+The current API tests use synchronous `TestClient` calls. `pytest-asyncio` and the `asyncio` marker are not configured in this project; the strict marker setting rejects an unregistered `@pytest.mark.asyncio`. Add and configure an async test runner before introducing async test functions.
 
 ### Environment Variables
 
-Tests run with environment variables from `.env` file. For test-specific variables, use:
+`tests/conftest.py` supplies dummy OpenAI/model and LangChain project values when they are missing, then imports `main`, which calls `load_dotenv()`. Existing environment values are retained; mocked calls do not require a real API key. Live Global API checks use `CCGLOBAL_API_BASE_URL` (default `https://ccglobal.openearth.dev`). For test-specific variables, use:
 
 ```python
 @pytest.fixture

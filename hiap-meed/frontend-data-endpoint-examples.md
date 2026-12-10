@@ -1,6 +1,6 @@
 # HIAP-MEED Reference-Data API Examples
 
-These detailed examples document the backend implementation in [`implementation-plan-proposal.md`](implementation-plan-proposal.md). For the lightweight product contract, see [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md). Changes to CityCatalyst consumer code remain outside this backend implementation.
+These detailed examples document the backend implementation in [`implementation-plan-proposal.md`](implementation-plan-proposal.md). For the lightweight product contract, see [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md). These examples cover backend contracts; values are illustrative, not live API observations.
 
 Each route has a direct Global API data-family mapping. HIAP-MEED owns technical query parameters, upstream validation, normalization, and post-fetch selection; responses are not raw passthroughs.
 
@@ -50,7 +50,7 @@ Maps Global API `GET /api/v1/action-pathways`. HIAP-MEED keeps the current canon
 GET /v1/action-pathways?language=es
 ```
 
-With no `language` query, the response includes all available localizations. Repeating the query, for example `?language=en&language=es`, returns those two languages.
+With no `language` query, the response includes all available localizations. Repeating the query, for example `?language=en&language=es`, filters localization maps to those keys where available, without filling missing values or changing canonical text. Supported codes are defined in `app/modules/prioritizer/translations.yaml`; blank or unsupported values return `422`.
 
 ```json
 {
@@ -96,10 +96,7 @@ With no `language` query, the response includes all available localizations. Rep
 }
 ```
 
-`missing_action_type_count` is normally `0`. If Global API returns an action
-without `action_type`, HIAP-MEED excludes that malformed row and returns both a
-non-zero count and a warning. Valid non-mitigation actions are intentionally
-excluded without a warning.
+Missing `action_type` rows are excluded with a warning containing the excluded count. `missing_action_type_count` is internal, not a public response field. Valid non-mitigation actions are excluded without a warning.
 
 ## 3. Action policy scores
 
@@ -135,8 +132,8 @@ GET /v1/cities/CL%20IQQ/action-policy-scores
   ],
   "aggregates": {
     "national": 0.78,
-    "regional": 0.72,
-    "municipal": 0.69
+    "regional": null,
+    "municipal": null
   },
   "meta": {
     "requestId": "example-request-id",
@@ -149,15 +146,17 @@ GET /v1/cities/CL%20IQQ/action-policy-scores
 
 `document_type`, `signal_type`, `signal_relation`, `signal_strength`, `doc_relevance`, and `evidence_strength` are passed through from Global API without combining or relabelling their values. `scope` is derived only for recognized document types: `framework` and `sector_plan` are national, `parcc` is regional, and `paccc` is municipal. Matching ignores case and surrounding whitespace. Evidence with a missing or unknown document type remains in the response with `scope: null` and does not contribute to regional or municipal aggregates.
 
+`national` averages non-null action policy scores. Regional and municipal aggregates average the strongest evidence per action at that scope; no evidence produces `null`. Numeric evidence strength is used when present; otherwise high/medium/low signal strength maps to 0.7/0.4/0.2, defaulting to 0.2.
+
 ## 4. Action mitigation-feasibility scores
 
-Maps the corresponding current direct Global API data request:
+Maps Global API `GET /api/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code={CC}`:
 
 ```http
 GET /v1/cities/CL%20IQQ/action-mitigation-feasibility-scores?country_code=CL
 ```
 
-The caller supplies both city and country scope. HIAP-MEED normalizes and validates the values, including their consistency where applicable, before constructing the canonical backend upstream request.
+The caller supplies both city and country scope. HIAP-MEED trims and uppercases both values, validates the country as two letters, and forwards both upstream. This route does not check whether the locode belongs to that country.
 
 ```json
 {
@@ -262,7 +261,7 @@ Every normalized financial row is returned. Numeric scores appear from highest t
 
 ## 6. Climate-finance opportunities
 
-Maps Global API `GET /api/v1/climate-finance/opportunities`. The caller supplies the country, sector, and route scope. HIAP-MEED validates and forwards that scope, forces `eligible_actor=municipality` and the current backend screening limit, then applies the existing current/monitor and finance-route selector.
+Maps Global API `GET /api/v1/climate-finance/opportunities`. The caller supplies country and optional sector and route. Country and sector are forwarded upstream with `eligible_actor=municipality` and `limit=50`; route selection happens locally. Omitting sector skips the upstream fetch and returns empty lists with a warning. The current/monitor selector returns at most five entries per category.
 
 ```http
 GET /v1/climate-finance/opportunities?country_code=CL&sector=stationary_energy&route=technical_assistance
@@ -356,4 +355,4 @@ The route does not accept caller-controlled `limit`.
 
 ## Validation and errors
 
-Query validation, upstream errors, and request-trace error payloads follow the same FastAPI/Pydantic and `_error_payload()` / `_upstream_error_payload()` conventions as the existing HIAP-MEED routes. The new contracts should not introduce a separate error envelope.
+FastAPI/Pydantic query validation returns `422` with `detail`. Reference-data routes generate request IDs. Their `_raise_upstream_error()` helper returns `detail` containing `request_id`, `error`, and optional `upstream_status_code`; source URLs remain in logs. A city lookup `ValueError` returns `404` with `detail.error`. Policy, mitigation, and financial score clients treat upstream `404` as an unavailable release and return `200` with empty scores and a warning. Invalid upstream schemas return `502`.

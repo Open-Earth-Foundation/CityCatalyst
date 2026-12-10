@@ -100,7 +100,7 @@ GET /v1/action-pathways?language=es
 | --- | --- | --- | --- | --- |
 | `language` | query, repeatable | string | no | `es` |
 
-No `language` returns all available localizations. Repeating it, for example `?language=en&language=es`, returns exactly those languages.
+No `language` returns all available localizations. Repeating it, for example `?language=en&language=es`, restricts the localization maps to those languages when present in the source; it does not synthesize missing translations. Values are trimmed, lowercased, and deduplicated; blank or unsupported codes return `422`. Supported codes come from `app/modules/prioritizer/translations.yaml` (currently `en` and `es`).
 
 **Request body:** none.
 
@@ -197,8 +197,8 @@ GET /v1/cities/CL%20IQQ/action-policy-scores
   ],
   "aggregates": {
     "national": 0.78,
-    "regional": 0.72,
-    "municipal": 0.69
+    "regional": null,
+    "municipal": null
   },
   "meta": {
     "requestId": "example-request-id",
@@ -210,6 +210,7 @@ GET /v1/cities/CL%20IQQ/action-policy-scores
 ```
 
 - **Backend logic:** use the current HIAP-MEED evidence query and calculate the agreed evidence-scope aggregates from the same normalized result. Pass through `document_type`, `signal_type`, `signal_relation`, `signal_strength`, `doc_relevance`, and `evidence_strength` using the Global API field names and values; do not combine them into a separate relevance classification. Derive `scope` only for recognized document types (`framework` and `sector_plan` as national, `parcc` as regional, and `paccc` as municipal), using case-insensitive matching. Keep evidence with a missing or unknown type, return its `scope` as `null`, and exclude it only from regional and municipal aggregates.
+- **Aggregates:** `national` is the mean of non-null action policy scores. For each regional/municipal scope, take the strongest evidence per action, then average those values. Use numeric `evidence_strength` when present; otherwise map `signal_strength` high/medium/low to `0.7`/`0.4`/`0.2`, defaulting to `0.2`. A scope with no contributing values returns `null`.
 - **Not a caller knob:** `top_evidence_limit`; HIAP-MEED does not add the prototype's value of five.
 
 ## 4. Action mitigation-feasibility scores
@@ -459,8 +460,9 @@ GET /v1/climate-finance/projects?country_code=CL&action_id=c40_0012
 
 - Malformed or unsupported inputs use the existing FastAPI/Pydantic `422` behavior.
 - Unknown required city/action resources use `404` where that is the current endpoint convention.
-- Upstream failures or invalid upstream payloads use the existing HIAP-MEED `502` error handling.
+- Invalid upstream payloads and other unmapped upstream HTTP failures return `502`. Exhausted retryable upstream HTTP failures and connection errors return `503`; timeouts and upstream HTTP `408` return `504`. The routes preserve the shared HTTP client's status mapping.
 - Data families with current “no release” semantics return `200`, an empty data section, and a warning.
+- Unsupported query keys return `422` on routes using strict query models (action pathways, mitigation/financial scores, opportunities, and projects). The city-attributes and policy-score routes have no query model and ignore extra query keys; those keys cannot alter upstream selection.
 - No new error envelope is introduced.
 
 ## Implemented product decisions

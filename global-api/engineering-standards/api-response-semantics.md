@@ -7,7 +7,8 @@ This document proposes what the **response body** of a future v2 CityCatalyst Gl
 endpoint must contain. [`api-design.md`](./api-design.md) governs the *outside* of an endpoint —
 URLs, versioning, parameters, errors. This document covers the *inside* — the shape and meaning
 of what comes back. It works alongside [`data-model-design.md`](./data-model-design.md), which
-guarantees the provenance and units this proposal surfaces.
+prescribes the provenance requirements this proposal surfaces. These are standards, not a
+claim that every existing table or endpoint already conforms.
 
 It proposes what **v2** will mean. Once the standard is approved, conformance will be the bar an
 endpoint must clear before it can live under `/api/v2`.
@@ -41,13 +42,18 @@ conform to the approved standard. An endpoint will become v2 when it passes the
 
 - There will be one clean contract generation. Consumers will be able to point at `/api/v2` and
   know what they get.
-- `v0` and `v1` remain live and frozen for existing consumers (e.g. HIAP). They are *the old API*,
+- Under the proposed rollout, `v0` and `v1` remain live with their contracts frozen for existing
+  consumers (e.g. HIAP). They are *the old API*,
   not "resource X's version." No consumer is forced to migrate on our schedule.
 - After the first conforming endpoint is released, other endpoints can join `/api/v2`
   incrementally, resource by resource. Until an endpoint conforms, it stays where it is.
 
 A version bump is still triggered only by a breaking change, per `api-design.md`. The point of v2
 is that the break is *intentional and uniform*: it is the move to self-describing responses.
+
+**Open policy decision:** the proposed indefinite preservation of v0/v1 above differs from
+`api-design.md`'s deprecation-window and removal policy. This draft does not override that
+policy; approving a v2 rollout must reconcile the two before a sunset is announced.
 
 ---
 
@@ -87,8 +93,11 @@ value must be self-explaining — never an ambiguous `0`, `""`, `"empty"`, or a 
 }
 ```
 
-> The notation-key content already exists in `routes/ghgi_notation_key.py`. v2 folds it **into**
-> the observation rather than requiring a second call to a separate endpoint. `null`, `0`,
+> The legacy `NO` lookup exists in `routes/legacy/ghgi_notation_key.py`, with
+> `notation_key`, `notation_key_name`, `unavailable_reason`, and `unavailable_explanation`
+> fields (including French translations). The shape above is a proposed v2 mapping, not
+> its current response; that route does not implement `IE` or `NE`. v2 would fold the
+> notation key **into** the observation rather than requiring a second call. `null`, `0`,
 > `"empty"`, and a notation key are four distinct meanings in GHG accounting; the response must
 > keep them distinct.
 
@@ -140,18 +149,20 @@ was found, including where it came from).
 ```
 
 Provenance is never invented at the API layer. It is read from the `release_id` →
-`modelled.dataset_release` chain that `data-model-design.md` already requires on every
-data-bearing row. If a row cannot be traced to a release, that is a data-model gap to fix, not a
-field to fabricate.
+`modelled.dataset_release` chain that `data-model-design.md` prescribes for every externally sourced
+data-bearing row. Existing schema gaps do not waive this requirement. The current
+`db/provenance.py` helper returns a smaller, snake_case metadata block and would need
+extending or adapting to produce this proposed envelope. If a row cannot be traced to a
+release, that is a data-model gap to fix, not a field to fabricate.
 
 ---
 
 ## Anti-Pattern → v2 (emissions)
 
-The current emissions endpoint (`routes/ghgi_emissions.py`) is the canonical thing v2 fixes:
+The current emissions endpoint (`routes/legacy/ghgi_emissions.py`) is the canonical thing v2 fixes:
 
 ```jsonc
-// v0/v1 — meaning lives in field names and the URL, values are strings, no provenance, no units
+// Current v1 totals excerpt — string values, no release provenance or explicit total units
 {
   "totals": { "emissions": {
     "co2eq_100yr": "1234567",   // string; unit only implied by the key; no source; no quality echoed cleanly
@@ -209,6 +220,6 @@ MCP then inherits it.
 
 ## Migration Pointer
 
-The rollout (strangler approach, frozen v0/v1, first-slice selection, and MCP-on-the-slice proof)
-is tracked separately. The first public v2 resource should be selected only after the guidelines
-are approved and a versioned dataset is ready to validate the contract end to end.
+The proposed rollout uses a strangler approach, frozen v0/v1 contracts, first-slice selection,
+and MCP-on-the-slice proof. These are intentions, not evidence of a deployed v2 or MCP. The first public v2
+resource should be selected only after the guidelines are approved and a versioned dataset is ready to validate the contract end to end.

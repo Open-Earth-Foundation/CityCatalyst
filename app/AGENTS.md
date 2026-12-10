@@ -7,6 +7,8 @@
 
 ## Commands
 
+Run these commands from `app/`.
+
 ```bash
 # Development
 npm run dev                     # Next.js dev server (http://localhost:3000)
@@ -20,18 +22,18 @@ npm run openapi:lint            # Spectral lint for OpenAPI spec
 # Testing
 npm run jest                    # All Jest tests (unit + API)
 npm run e2e:test                # Playwright E2E tests for enabled features
-npx jest --testPathPattern=path/to/file.jest.ts   # Single Jest test
-npx playwright test tests/path/to/file.spec.ts    # Single Playwright test
+npm run jest -- --runTestsByPath tests/path/to/file.jest.ts   # Single Jest test
+npx playwright test e2e/path/to/file.spec.ts    # Single Playwright test
 
 # Database (PostgreSQL via Sequelize CLI)
 npm run db:migrate              # Run pending migrations
 npm run db:migrate:undo         # Undo last migration
-npm run db:gen-migration -- --name <name>  # Generate timestamped migration
+npm run db:gen-migration -- <name>  # Generate timestamped migration
 npm run db:seed                 # Run all seeders
 npm run sync-catalogue          # Sync GPC catalogue from Global API
 
 # i18n
-npm run i18n:update             # Auto-translate EN keys to de, es, pt
+npm run i18n:update             # Auto-translate EN keys to de, es, pt, fr
 ```
 
 ---
@@ -45,10 +47,10 @@ app/src/
 │   │   ├── auth/               # Login, signup, password reset, invite acceptance
 │   │   ├── admin/              # OEF admin panel
 │   │   ├── cities/[cityId]/    # City pages: GHGI inventory, dashboard, settings
-│   │   ├── onboarding/         # City/org onboarding flows
+│   │   ├── cities/onboarding/  # City/org onboarding flows
 │   │   ├── organization/       # Org management, projects, billing
 │   │   └── public/             # Public dashboards (unauthenticated)
-│   ├── api/v1/                 # REST API (all routes use apiHandler wrapper)
+│   ├── api/v1/                 # REST API (apiHandler is the required route pattern)
 │   └── docs/                   # Swagger UI (auto-generated OpenAPI)
 │
 ├── backend/                    # Server-side business logic (services)
@@ -91,7 +93,7 @@ app/src/
 │   └── *.ts                    # Individual model files
 │
 ├── services/                   # Client-side services
-│   ├── api.ts                  # RTK Query API (createApi, ~2000 lines, main data layer)
+│   ├── api.ts                  # RTK Query API (createApi, main data layer)
 │   ├── logger.ts               # Pino logger
 │   ├── chatService.ts          # Chat SSE service
 │   └── PDFExportService.ts     # PDF generation
@@ -108,7 +110,7 @@ app/src/
     ├── translate.ts            # Translation helpers
     ├── geojson.ts              # GeoJSON utilities
     ├── csv.ts                  # CSV export helpers
-    ├── rate-limiter.ts         # In-memory rate limiter (200 req/min)
+    ├── rate-limiter.ts         # In-memory limiter (60 req/min default; apiHandler uses 200)
     ├── permission-errors.ts    # Permission error utilities
     ├── check-user-session.ts   # Session check helpers
     ├── big_int.ts              # BigInt utilities
@@ -162,7 +164,6 @@ app/src/
 | ---------------------------- | ----------------------------------------------------------- |
 | `useLogin`                   | Wraps NextAuth `signIn("credentials")`, analytics, redirect |
 | `useUserPermissions`         | Check user permissions for resources                        |
-| `useAdminGuard`              | Redirect non-admin users                                    |
 | `useModuleAccess`            | Check if current project has a module enabled               |
 | `useModuleAccessLayout`      | Module access for layout gating                             |
 | `useRouteParams`             | Extract typed route params                                  |
@@ -186,12 +187,12 @@ app/src/
 
 ## API Route Pattern (Critical)
 
-Every API route MUST use `apiHandler` from `@/util/api`. It provides:
+Every API route MUST use `apiHandler` from `@/util/api`. This is policy; some existing routes have dedicated handlers. It provides:
 
-- **Auth resolution** (NextAuth session → Bearer JWT → PAT → OAuth → service-to-service)
+- **Auth resolution** (Authorization header takes precedence: PAT, OAuth JWT, or service JWT with service headers; otherwise NextAuth session). `{ authenticateRequest }` supplies dedicated authentication; `{ oauthScope }` overrides the default OAuth scope check
 - **DB initialization** (`db.initialize()` on first request)
-- **Organization frozen check** (blocks mutations on frozen orgs)
-- **Rate limiting** (200 req/min per IP, disabled during Playwright)
+- **Organization frozen check** (blocks scoped mutations on frozen orgs, with admin, invite, and inventory visibility exceptions; see `src/util/api.ts`)
+- **Rate limiting** (200 req/min per IP per process, disabled when `PLAYWRIGHT_TEST=1`)
 - **Centralized error handling** via `errorHandler`
 - **Request logging** (method, path, status, user, duration)
 
@@ -213,14 +214,16 @@ export const GET = apiHandler(
 
 | Error Type                                      | HTTP Status                      | Behavior                                       |
 | ----------------------------------------------- | -------------------------------- | ---------------------------------------------- |
-| `createHttpError.*` (http-errors)               | Varies (400, 401, 403, 404, 500) | Returns `{ error: { message, code?, data? } }` |
+| Exposed `createHttpError.*` (http-errors)       | Error status (typically 4xx) | Returns `{ error: { message, code?, data? } }` |
 | `ZodError`                                      | 400                              | Returns `{ error: { message, issues } }`       |
 | `ManualInputValidationError`                    | 400                              | Returns `{ error: { type, message, issues } }` |
 | `CustomOrganizationError` / `CustomInviteError` | 409                              | Returns `err.data`                             |
 | `SyntaxError` (bad JSON)                        | 400                              | Returns `{ error: { message } }`               |
 | `SequelizeUniqueConstraintError`                | 400                              | Returns "Entity exists already."               |
+| `ForeignKeyConstraintError` | 409 | Returns a reference-conflict message |
+| `IngestItemError` | Code-dependent | Returns `{ error: { message, code } }` |
 | `OpenAI.APIError`                               | Forwarded                        | Forwards OpenAI error shape                    |
-| Any other error                                 | 500                              | Returns "Internal server error" (logged)       |
+| Any other error                                 | 500                              | Returns `{ error: { message: "Internal server error", error: errorMessage } }` (logged)       |
 
 ### Swagger JSDoc
 
@@ -250,14 +253,10 @@ Main client-side data layer. Uses `fetchBaseQuery` with `baseUrl: "/api/v1/"` an
 ### Existing Tag Types
 
 ```
-UserInfo, UserPermissions, InventoryProgress, UserInventories, SubSectorValue,
-InventoryValue, ActivityValue, UserData, FileData, CityData, ReportResults,
-YearlyReportResults, SectorBreakdown, Inventory, CitiesAndInventories, Inventories,
-Invites, Organizations, OrganizationInvite, Projects, Organization, Project,
-ProjectUsers, UserAccessStatus, Cities, Hiap, HiapJobs, Themes, Client,
-CityDashboard, Modules, GHGIDashboard, HiapDashboard, Authz, CCRADashboard,
-ProjectModules, ActionPlan, VersionHistory, PersonalAccessToken, AdminModules
+UserInfo, UserPermissions, InventoryProgress, UserInventories, SubSectorValue, InventoryValue, ActivityValue, UserData, FileData, CityData, ReportResults, YearlyReportResults, SectorBreakdown, Inventory, CitiesAndInventories, Inventories, Invites, Organizations, OrganizationInvite, Projects, Organization, Project, ProjectUsers, UserAccessStatus, Cities, Hiap, HiapJobs, Themes, Client, CityDashboard, Modules, GHGIDashboard, HiapDashboard, Authz, CCRADashboard, ProjectModules, ActionPlan, VersionHistory, PersonalAccessToken, Webhook, AdminModules, Meed, MeedRanking, MeedPlan, ConceptNoteRuns, ConceptNoteChatThreads, ConceptNoteUpload, ConceptNoteDraft, ConceptNoteEdits, BulkInventoryImport, ConceptNoteApplicationContext, ConceptNoteFundingCatalogue, ConceptNoteFunderImport
 ```
+
+Register new tag types in `tagTypes` before using them in endpoints.
 
 ### Pattern for Adding Endpoints
 
@@ -272,6 +271,7 @@ getMyResource: builder.query<ResponseType, string>({
 // Mutation
 createMyResource: builder.mutation<ResponseType, RequestBody>({
   query: (body) => ({ url: "my-resource", method: "POST", body }),
+  transformResponse: (response: { data: ResponseType }) => response.data,
   invalidatesTags: ["MyResource"],
 }),
 ```
@@ -308,7 +308,8 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 - Client hook: `useTranslation` from `@/i18n/client` (not raw `react-i18next`)
 - Always pass `lng` from the `[lng]` route param
 - Namespaces map to JSON files: `src/i18n/locales/en/<namespace>.json`
-- Only add keys to the **English** file — CI auto-translates to de, es, fr, pt
+- Only add keys to the **English** file — `.github/workflows/web-translate.yml` translates missing keys into de, es, fr, pt and creates/updates an `i18n` PR against `develop`; merge that PR to integrate translations
+- Existing translated strings are preserved by `scripts/update-translation.js`; an English copy change requires deliberate updates to the affected existing translations
 - All user-facing strings must use `t()` (ESLint `i18next` rule enforced)
 - Key format: kebab-case (`"inventory-not-found"`, `"save-changes"`)
 
@@ -321,7 +322,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 - **Roles**: `Roles.Admin` (OEF admin), `Roles.User` (regular)
 - **Server-side**: `Auth.getServerSession()` or use `session` from `apiHandler`
 - **Client-side**: `SessionProvider` in providers, `useSession()` hook
-- **Middleware** (`src/middleware.ts`): CORS for API, i18n redirects, `withAuth` for protected pages
+- **Proxy** (`src/proxy.ts`): CORS for API, i18n redirects, `withAuth` for protected pages
 
 ---
 
@@ -330,11 +331,14 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 ```
 ENTERPRISE_MODE, PROJECT_OVERVIEW_ENABLED, ACCOUNT_SETTINGS_ENABLED,
 UPLOAD_OWN_DATA_ENABLED, OAUTH_ENABLED, ANALYTICS_ENABLED,
-CCRA_MODULE, CA_SERVICE_INTEGRATION, HIGHLIGHT_ENABLED
+CCRA_MODULE, CA_SERVICE_INTEGRATION, CONCEPT_NOTE_BUILDER,
+STATIONARY_ENERGY_AGENTIC, HIGHLIGHT_ENABLED, NUMERICAL_FORMATS,
+MEED_MOCK_RANKING, HIAP_BR_DEMO
 ```
 
 - Parsed from `NEXT_PUBLIC_FEATURE_FLAGS` env (comma-separated) via `env()` from `@/lib/runtime-env`
-- QA override via `localStorage` key `qa_feature_flags`
+- `MEED_MOCK_RANKING` is for local review only; `HIAP_BR_DEMO` is a public fixture demo intended for dev only.
+- Client-only QA override via `localStorage` key `qa_feature_flags`; server checks use runtime env flags
 - Use `hasFeatureFlag(flag)` on client, `hasServerFeatureFlag(flag)` on server
 
 ---
@@ -371,7 +375,7 @@ with an empty env from the Docker build.
 
 - File naming: `*.spec.ts`
 - Config: `playwright.config.ts`
-- Runs against a real dev/test server
+- Tests live in `app/e2e/`. Config starts `npm run start` (build first), or reuses an existing server outside CI; `E2E_PORT` overrides port 3000
 - CNB feature tests use `concept-note-*.spec.ts` and are excluded unless both `CONCEPT_NOTE_BUILDER` and `CA_SERVICE_INTEGRATION` are set in `NEXT_PUBLIC_FEATURE_FLAGS`.
 - The default config loads Next.js test-mode env files before selecting tests; `.env.local` is ignored. See `README.md` for precedence and CNB-only commands.
 
@@ -408,7 +412,7 @@ with an empty env from the Docker build.
 | Scope           | Emissions scope (1: direct, 2: indirect energy, 3: other indirect)             |
 | ActivityValue   | An individual emissions data entry (e.g., fuel consumption)                    |
 | GasValue        | Gas-specific emissions for an activity (CO2, CH4, N2O, etc.)                   |
-| InventoryValue  | Aggregated emissions per sub-category                                          |
+| InventoryValue  | Inventory emissions record with optional sector, sub-sector and sub-category references |
 | EmissionsFactor | Factor to convert activity data to emissions                                   |
 | DataSource      | External data provider for emissions factors/activity data                     |
 | HIAP            | High Impact Action Prioritization — ranking climate actions                    |
@@ -425,9 +429,10 @@ with an empty env from the Docker build.
 | Service         | Path               | Stack                                 | Purpose                  |
 | --------------- | ------------------ | ------------------------------------- | ------------------------ |
 | global-api      | `global-api/`      | Python FastAPI + SQLAlchemy + Alembic | Data services, GIS       |
-| climate-advisor | `climate-advisor/` | Python FastAPI + LangChain + pgvector | RAG chat agent           |
+| climate-advisor | `climate-advisor/` | Python FastAPI + OpenAI Agents SDK + pgvector | Chat and Concept Note Builder           |
 | hiap            | `hiap/`            | Python FastAPI + XGBoost + ChromaDB   | Action prioritization ML |
 | hiap-meed       | `hiap-meed/`       | Python FastAPI                        | MEED scoring pipeline    |
+| hiap-brazilv3   | `hiap-brazilv3/`   | Python FastAPI                        | Brazil methodology scaffold with mock scoring |
 | api-demo        | `api-demo/`        | Static HTML + nginx                   | OAuth demo SPA           |
 
 ---

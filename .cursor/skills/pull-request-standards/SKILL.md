@@ -21,7 +21,7 @@ Derive context instead of asking by default:
 
 - **Owner and repo:** `git remote get-url origin`
 - **Head branch:** `git rev-parse --abbrev-ref HEAD`
-- **Base branch:** `git symbolic-ref refs/remotes/origin/HEAD` (extract the branch after `origin/`)
+- **Base branch:** Use the existing PR base when updating. For a new PR without an explicit base, use `git symbolic-ref refs/remotes/origin/HEAD` (extract the branch after `origin/`). If that ref is absent, inspect the remote default branch rather than guessing.
 - **Commit context:** `git log origin/<base>..HEAD --oneline -20`
 - **Detailed commit context when useful:** `git log origin/<base>..HEAD --pretty=format:"%s%n%b" -20`
 
@@ -92,8 +92,8 @@ ON-1234
 
 ## Create Or Update Workflow
 
-1. Derive `owner`, `repo`, `head`, and `base` from git state.
-2. Check whether a PR already exists for the branch.
+1. Derive `owner`, `repo`, and `head` from git state; honor explicit user context.
+2. Check whether a PR already exists for the branch, then resolve `base` using its actual base or the new-PR default above.
 3. Inspect commits between `origin/<base>` and `HEAD`, and **scope file/area lists** with `git diff origin/<base>...HEAD` (three-dot), not two-dot tip diff—see **PR change scope** above.
 4. Check whether `.github/PULL_REQUEST_TEMPLATE.md` exists. If it does, use it as the body scaffold.
 5. Draft a concise title and body using the standards above.
@@ -115,22 +115,22 @@ ON-1234
 
 When the user asks to include a demo video in a PR, prefer GitHub CLI's native attachment upload over browser automation. Use the existing requested recording, including any requested trim.
 
-- Check `gh --version` and `gh pr edit --help` for `--attach`; attachment support requires GitHub CLI 2.99.0 or newer. If unavailable, report that the CLI needs updating or use the browser upload flow.
+- Check `gh --version` and the help for the exact command being used (`gh pr edit --help`, `gh pr create --help`, or `gh pr comment --help`) for `--attach`. Do not infer support from a version number or another subcommand. If unsupported, use an available browser upload flow or report the capability limitation.
 - Read the current PR body and comments first to avoid duplicating a video the user already attached.
-- For an existing PR, omit body flags to preserve its description and append the uploaded video as an inline player:
+- Only if `gh pr edit --help` documents `--attach` and its append behavior, omit body flags to preserve the description and append the video as an inline player:
 
   ```powershell
   gh pr edit <number> --repo <owner/repo> --attach "C:\absolute\path\demo.mp4"
   ```
 
-- When creating a PR through the CLI, add `--attach` to `gh pr create` alongside the usual title, base, head, draft setting, and `--body-file` arguments. For an explicitly requested separate comment, use `gh pr comment <number> --repo <owner/repo> --attach "C:\absolute\path\demo.mp4"`.
+- Only when the relevant subcommand documents support, add `--attach` to `gh pr create` alongside the usual title, base, head, draft setting, and `--body-file` arguments. For an explicitly requested separate comment, use `gh pr comment <number> --repo <owner/repo> --attach "C:\absolute\path\demo.mp4"`.
 - Upload the media as a GitHub attachment; a local filesystem path in the PR body is not accessible to reviewers. Do not commit the recording merely to host it.
 - Read back the PR body or posted comment and verify the uploaded asset URL. If an upload fails or only partially succeeds, inspect the result before retrying so successful attachments are not duplicated.
 
-See [GitHub CLI attachment documentation](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli) for supported files and authentication requirements.
+Use the available upload tool’s documentation for supported files and authentication requirements; verify the result rather than assuming an upload succeeded.
 
 ## Push Policy
 
-- Assume the branch is already pushed when the user only asks to create or update PR metadata.
+- Check remote head availability when creating a PR; a metadata-only request does not authorize an implicit push. When falling back to `gh pr create`, pass an explicit `--head` to skip its interactive push/fork behavior.
 - Do not run `git push` or `git push -u` unless the user explicitly asks.
 - When push is explicitly requested, use the minimal push needed and continue the PR operation after push succeeds.

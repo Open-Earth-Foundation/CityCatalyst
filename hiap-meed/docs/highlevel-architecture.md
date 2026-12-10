@@ -14,12 +14,19 @@ diagnostic URLs.
 
 Rules that change record membership live in shared service functions. In
 particular, `select_prioritizable_actions()` in
-`app/services/action_pathways_api.py` supplies the identical action set to the
+`app/services/action_pathways_api.py` keeps only actions whose normalized `action_type` is `mitigation` (excluding
+other and missing types), supplying the identical catalogue to the
 action GET, exclusion preview, prioritization, and output-plan enrichment.
 Response builders may select fields, localizations, aggregates, and display order,
 but do not remove normalized source records. Financial rows without a source score
 therefore remain visible as `null`; only the prioritization scoring block turns a
 missing value into its neutral algorithm fallback.
+
+The diagram shows catalogue selection before either flow. City emissions feed
+Impact; caller-selected sector, co-benefit, and timeframe preferences feed
+Alignment. The Hard Filter itself consumes actions, confirmed exclusions, and
+legal assessments. The final weighted sum is sorted deterministically and
+optionally limited by `top_n`.
 
 ```mermaid
 graph TD
@@ -30,6 +37,8 @@ graph TD
   MitigationFeasibility[(Mitigation Feasibility Scores)]
   FinancialFeasibility[(Financial Feasibility Scores)]
 
+  SelectedActions[Shared Mitigation Catalogue Selection]
+  CityPrefs[City Preferences]
   ExclusionPrefs[Exclusion Preferences]
   Preview[Exclusion Preview]
   Confirmed[Confirmed excludedActionIds]
@@ -44,11 +53,11 @@ graph TD
   WeightedSum[Weighted Sum]
   FinalList((Final Prioritized Action List))
 
-  ActionPathways --> Preview
+  ActionPathways --> SelectedActions
+  SelectedActions --> Preview
   ExclusionPrefs --> Preview
   Preview --> Confirmed
-  CityData --> HardFilter
-  ActionPathways --> HardFilter
+  SelectedActions --> HardFilter
   LegalData --> HardFilter
   Confirmed --> HardFilter
 
@@ -62,6 +71,7 @@ graph TD
   CityData --> Impact
   ActionPathways --> Impact
   PolicyScores --> Alignment
+  CityPrefs --> Alignment
   LegalData --> Feasibility
   MitigationFeasibility --> Feasibility
   FinancialFeasibility --> Feasibility

@@ -1,7 +1,20 @@
 # Native Document Storage Architecture
 
 > Draft for [CC-553](https://linear.app/openearth/issue/CC-553/create-architecture-for-agentic-native-document-storage) · 2026-07-22  
-> Status: **draft for stakeholder review** (updated 2026-07-30 after Mirco PR follow-up)
+> Status: **historical architecture proposal** (July 2026), with source-verified current-status notes added 2026-12-10.
+
+## Verified implementation status (2026-12-10)
+
+The remainder preserves the July target architecture, illustrative flows and unresolved product decisions. Its “now”, follow-up and status tables describe that historical baseline. Current source implements more of the design:
+
+- **Catalog and Path A:** Core has a persisted [`NativeInputCatalog`](../app/src/models/NativeInputCatalog.ts), idempotent registration/withdrawal/supersession through [`NativeInputCatalogService`](../app/src/backend/NativeInputCatalogService.ts), internal producer endpoints, and CA `/api/v1/internal/ca/capabilities/native-inputs/discover` and `/read` routes. Scope uses nullable user/inventory/city/project/organization IDs, with at least one required; there is no `scope_type` column. See [the implementation contract](./NativeInputCatalog.md).
+- **Producers:** [`GHGINativeInputCatalogService`](../app/src/backend/GHGINativeInputCatalogService.ts) registers source files, completed imports and succeeded OCR. [`HiapNativeInputCatalogService`](../app/src/backend/hiap/HiapNativeInputCatalogService.ts) registers durable rankings, selections and action plans. [`MeedNativeInputCatalogService`](../app/src/backend/meed/MeedNativeInputCatalogService.ts) registers rankings and output plans; this does not establish standalone durable preference/exclusion inputs.
+- **Selected reads:** the [`native-input registry`](../app/src/backend/agentic/native-input-catalog/registry.ts) supports GHGI inventory, HIAP inventory/action-plan and HIAP-MEED ranking/output-plan identities. Names such as `hiap.summary` below are illustrative. Source-file, OCR, `cnb_upload` and `ingest_document` identities are absent from this registry; registration alone does not make them available through these generic CA discovery/read routes.
+- **Path B and CNB storage are implemented:** [`IngestRunner`](../app/src/backend/ingest/IngestRunner.ts) publishes `ingest_document` pointers before format detection and separate `ingest_extract` pointers for committed extracts. The [`document pool`](../app/src/backend/ingest/IngestDocumentPoolService.ts) stores bytes and scope. [`CNB integration`](../app/src/backend/ingest/cnb-path-b.ts) stores bytes after CA accepts an upload, registering `cnb_upload` with the CA upload ID and initial `run` visibility. Pool reuse matches hash plus city/project/organization on unwithdrawn documents and preserves existing visibility. “Re-upload = new immutable id” below is therefore a source-version design rule, not a guarantee of a fresh pooled document on each upload. The original “CNB storage adapter pending” baseline is obsolete.
+- **CNB reads:** current CC routes are `/api/v1/internal/ca/concept-note-uploads/{uploadId}/markdown` and `/structured`, rather than a universal Markdown read by catalog ID. The [Markdown route](../app/src/app/api/v1/internal/ca/concept-note-uploads/[uploadId]/markdown/route.ts) verifies the digest and returns `X-Markdown-S3-Key` as pointer metadata. This differs from the original “no S3 keys” prescription below: opaque object-key metadata does cross the service boundary. It is not a bucket credential or signed URL; the original prescription is retained for architectural review. Pre-structured PDFs receive an authenticated `X-CC-Legacy-Pdf-Delivery` attestation; new OCR stores both artifacts. The pool exposes `markMarkdownReady`, but no production caller updates it at OCR completion, so catalog readiness is not a synchronized OCR lifecycle guarantee.
+- **Access and operational limits:** [`NativeInputCatalogCapabilityService`](../app/src/backend/NativeInputCatalogCapabilityService.ts) resolves city/project access and checks scope consistency; creator `userId` does not restrict city-backed rows. Automatic year-mismatch warnings below remain product intent. [`Document retention`](../app/src/backend/ingest/document-retention.ts) has enable/dry-run gates and exempts `pdf-ocr/` objects. The upload cap is exactly 20 MiB, presented as 20 MB ([constant](../app/src/backend/inventory-import-file-limits.ts)).
+
+These notes verify source code, not deployments or external ticket completion. The policy goals below remain prescriptions where implementation is incomplete.
 
 ## One-line intent
 
@@ -275,7 +288,7 @@ Catalog informs **availability**; wrappers enforce **scope**. Services stay self
 
 
 
-## Current vs target
+## Current vs target (historical July baseline)
 
 
 | Area             | Now                                                | Target                                                |
@@ -348,7 +361,7 @@ Resolve with **product (Greta / Joaquin)** and **CC platform (Milan / Amanda)** 
 
 
 
-## Document status
+## Document status (historical July review)
 
 
 | Item                                        | Status                                                                         |

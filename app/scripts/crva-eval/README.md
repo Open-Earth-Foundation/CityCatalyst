@@ -1,6 +1,6 @@
 # CRVA accuracy eval (CC-1285)
 
-Engineering scripts. They run the CRVA ingest adapter on a city PDF, then score the result against the gold `.xlsx` (the Gold tab of the Sheet, downloaded locally). Do not commit PDFs, gold files or `reports/`. Nothing here calls Google or writes to the Sheet.
+Engineering scripts. They run the CRVA ingest adapter on a city PDF, then score the result against the gold `.xlsx` workbook (including the `Header`, `Gold` and `Traps` tabs, downloaded locally). Do not commit PDFs, gold files or `reports/`. Nothing here calls Google or writes to the Sheet.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ Engineering scripts. They run the CRVA ingest adapter on a city PDF, then score 
 - `OPENAI_API_KEY` and `MISTRAL_API_KEY` in `.env` (extraction and OCR).
 - `LLM_BASE_URL`, if set, must match the provider of `OPENAI_API_KEY`.
 - `JUDGE_MODEL` in `.env`: the model that grades the extraction. `score-run.ts` exits with `JUDGE_MODEL is not set` without it.
-- The extraction model is not an env var. It is the `crva_extraction` role in `llm_config.yaml`. The judge reuses that role with `JUDGE_MODEL` swapped in.
+- The extraction model is not an env var. It is the `crva_extraction` role in `llm_config.yaml` (or the file selected by `LLM_CONFIG_PATH`). The judge replaces that role with a model-only config using `JUDGE_MODEL`, so it does not inherit extraction temperature or reasoning effort.
 
 ## Commands
 
@@ -18,7 +18,7 @@ From `app/` (forward slashes work in Command Prompt and PowerShell too):
 npx tsx scripts/crva-eval/run-adapter.ts --pdf <path-to-pdf> --city buenos-aires --runs 1
 ```
 
-`--runs` must be a positive integer. Check `runs.md` in the new folder: status ok, part pages and drop reasons listed. Then:
+`--runs` must be a positive integer and requests that many successful runs. Failed attempts are kept as numbered run files; the runner stops after two failures and exits with status 1 if the requested successes were not reached. Check `runs.md` in the new folder: status ok, part pages and drop reasons listed. Then:
 
 ```
 npx tsx scripts/crva-eval/score-run.ts --gold <path-to-gold.xlsx> --run reports/crva-eval/buenos-aires/<timestamp>/run-1.json --city buenos-aires
@@ -76,7 +76,7 @@ A Partial carries one partial reason: `trimmed_wording` (same item and meaning i
 
 ## Judge stability
 
-`gpt-5.6-sol` rejects `temperature: 0` and the shared LLM client sends no seed, so two judgings of one run can differ. To measure it, judge the same run again into another directory and compare. From `app/`:
+The judge config sends neither temperature nor seed, so repeated online judgings of one run can differ. To measure it, judge the same run again into another directory and compare. From `app/`:
 
 1. `npx tsx scripts/crva-eval/score-run.ts --gold <xlsx> --run <run-1.json> --city <slug> --out score-run-1-b` (`--out` is a plain directory name next to the run file; default `score-run-<n>`; paths are rejected).
 2. `npx tsx scripts/crva-eval/judge-stability.ts --a <run dir>/score-run-1 --b <run dir>/score-run-1-b` writes `judge-stability.md` into the run directory: both sides' headline numbers (share correct, coverage and precision, each under the accepted rule first and in full detail beside it), gold rows keyed by sheet row with the same verdict and model status, model values keyed by field, value and evidence with the same verdict (values present on one side only are listed), a per-field table for v0 fields, up to 50 changed rows, and the judge models read from each `judge.jsonl`.
@@ -85,6 +85,6 @@ A Partial carries one partial reason: `trimmed_wording` (same item and meaning i
 
 A Claude reviewer (an LLM, so this measures agreement between models, not human truth) checks a stratified sample of the judge's verdicts. From `app/`:
 
-1. `npx tsx scripts/crva-eval/calibration.ts sample --scored <score-run-n/scored.json> --blind [--seed 1] [--size 40]` writes `calibration-sample.csv` (the key, with the judge's columns) and, with `--blind`, `calibration-reviewer.csv` (same rows and order, with opaque ids `r1..rN` in a `blind id` column; no judge columns, `row id` or `gold_row`, which would reveal the row kind). The sample has every verdict present, at least 10 uncertain rows, GOLD GAP and duplicate rows, then random fill. N/A and not-judged rows are never included. Give the reviewer only the blind copy, so the judge's answer does not anchor it.
+1. `npx tsx scripts/crva-eval/calibration.ts sample --scored <score-run-n/scored.json> --blind [--seed 1] [--size 40]` writes `calibration-sample.csv` (the key, with the judge's columns) and, with `--blind`, `calibration-reviewer.csv` (same rows and order, with opaque ids `r1..rN` in a `blind id` column; no judge columns, `row id` or `gold_row`, which would reveal the row kind). The sample targets each verdict present, 10 uncertain rows, GOLD GAP and duplicate rows (up to the available eligible rows), then random fill to `--size`. Required strata can make the sample larger than `--size`. N/A and not-judged rows are never included. Give the reviewer only the blind copy, so the judge's answer does not anchor it.
 2. The reviewer fills `reviewer verdict`, `reviewer partial reason`, `reviewer cause` and `reviewer note`. For GOLD GAP rows the judge's "verdict" is that label, and the reviewer may answer with the label or a verdict. A duplicate row shows the verdict the judge gave its value (`judgeVerdict` in `scored.json`), although the Sheet and the report still give duplicates no verdict; only a `scored.json` written before `judgeVerdict` existed shows the label `duplicate`.
 3. `npx tsx scripts/crva-eval/calibration.ts score --sample <calibration-sample.csv> --reviewer <filled calibration-reviewer.csv>` joins the reviewer columns onto the key by `blind id` (unknown, missing or duplicate ids are errors) and writes `calibration.md`: review mode (verdict-blind or not blind; the gold alignment stays visible by design), overall and per-verdict agreement, confusion table, partial-reason and cause agreement, unrecognised reviewer values (counted as disagreements; casing is normalised first), disagreements. Without `--reviewer` the reviewer columns are read from the sample file and the report says the review was not blind. Target is 85% overall; below that, adjust the judge prompt.

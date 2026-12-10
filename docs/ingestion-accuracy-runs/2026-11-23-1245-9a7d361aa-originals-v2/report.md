@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 12:45 UTC (exploratory) (rescore)
 
+> Historical snapshot of the scorer-3 re-score recorded below; these results do not describe the current import implementation. The archived [`results.json` and per-attempt `extracted-values.json`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/80faf7ebd8a7f9f45297265b1f81a1cbd7931da4/docs/ingestion-accuracy-runs/2026-11-23-1245-9a7d361aa-originals-v2) were removed before merge. See the [scorer-3 summary](../subsector-scoring-rescore-2026-11-23.md) for the comparison with the source run. Token counts and import runtimes below are retained from the source artifacts, not work performed by this re-score.
+
 - Commit: `9a7d361aa` on `david/benchmark-subsector-scoring`
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

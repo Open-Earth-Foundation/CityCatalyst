@@ -1,7 +1,14 @@
 # CCRA Module — Technical Reference (Proposal)
 
-**Status:** proposal for review — nothing here is approved or scheduled; pending C40/GCoM discovery sessions (18 Aug–15 Sep 2026).
-**Owner:** Tati · **Last updated:** 2026-09-02
+**Status at proposal date:** proposal for review — not approved or scheduled; discovery sessions were planned for 18 Aug–15 Sep 2026. Current approval/discovery outcomes are unverified.
+**Owner:** Tati · **Proposal date:** 2026-09-02 · **Code audit:** 2026-12-10
+
+> **Scope:** This preserves the September proposal and discovery assumptions; it does not establish approval or the current outcome of those sessions. Native assessment/resilience models, pages, and sync remain proposed in this checkout. External meeting notes, prototype behavior, and deployed infrastructure were not reverified.
+>
+> **Verified current implementation:** `ModuleDashboardService.getCCRADashboardData` calls the AdaptaBrasil methods in `app/src/backend/ccra/CcraApiService.ts`: `/api/v1/cities/{locode}/climate-risk/adapta?scenario=current` and the same URL with `&level=chain`. Global API reads `modelled.city_adapta_risk_fact` (`global-api/routes/legacy/city_adapta_risk.py`). The dashboard sorts supplied scores and ignores resilience. The legacy impact-chain client and HIAP reader still use `/api/v0/ccra/risk_assessment/city/{locode}/{scenario}`; these are different contracts requiring reconciliation before consolidation. The legacy route documents `current`, `optimistic`, and `pesimistic`, so the proposed `baseline`/`pessimistic` values require mapping.
+>
+> **Formula compatibility:** the legacy `CcraService` applies `max(0, V − (1 − R) / indicatorCount)` when `R` is truthy, then recalculates hazard × exposure × vulnerability and normalizes. It does not implement the proposed V′ formula below. `CcraIngestPlugin` separately produces CRVA review drafts and explicitly refuses commit because there is no CRVA system of record; that capability does not implement the proposed native module.
+
 **Companion docs:** [`MeedModuleMigration.md`](./MeedModuleMigration.md) (native-module scaffolding precedent this proposal follows) · [`AgenticModuleScope.md`](./AgenticModuleScope.md) (future `ccra.capabilities.ts` / MCP integration this proposal leaves room for)
 
 > **When to use this file:**
@@ -37,15 +44,15 @@ deliberately left open pending the C40/GCoM discovery sessions
 | Frontend framework | Next.js (App Router) + React + TypeScript, inside the existing `app/` package |
 | UI library | Chakra UI v3 |
 | Frontend data fetching | RTK Query (`app/src/services/api.ts`) |
-| Backend framework | Next.js API routes (`app/src/app/api/v1/`), same `apiHandler` wrapper as every other module |
+| Backend framework | Next.js API routes (`app/src/app/api/v1/`), existing `apiHandler` wrapper pattern |
 | ORM / persistence **(new for CCRA)** | Sequelize against CityCatalyst's own PostgreSQL — new models `CcraAssessment`, `CcraRiskScore`, `CcraResilienceResponse` |
 | Migrations | Sequelize CLI (`npm run db:gen-migration`) |
 | Scheduled sync **(new)** | Cron-triggered Next.js API route, same pattern as `cron/check-hiap-jobs` — no new infrastructure |
 | Upstream data source | Global API — FastAPI (Python) + its own PostgreSQL (`modelled.ccra_*` schema); owned by the data-engineering pipeline, unchanged by this proposal |
 | Downstream consumer | `hiap` microservice — FastAPI (Python) + XGBoost + ChromaDB; proposal reroutes its CCRA reads through CityCatalyst instead of Global API directly |
-| Map tiles | S3-hosted COGs / PMTiles, published by the geospatial pipeline; read directly by the frontend map component, no CityCatalyst backend involvement |
+| Map tiles **(proposed)** | S3-hosted COGs / PMTiles, pending pipeline confirmation; read directly by the frontend map component, no CityCatalyst backend involvement |
 | Auth / module gating | Existing `Module` + `ProjectModules` tables, `ModuleAccessService`, `useModuleAccessLayout` — reused as-is |
-| API documentation | Swagger JSDoc (`@swagger` blocks), same as every other CityCatalyst v1 route |
+| API documentation | Swagger JSDoc (`@swagger` blocks), existing CityCatalyst v1 documentation pattern |
 | Deployment | No new deployment surface — ships inside the existing CityCatalyst app's Kubernetes deployment |
 
 ## Risk Scoring Configuration
@@ -61,10 +68,10 @@ closes.
 
 | Setting | Value | Where this lives in code | Why not hardcoded |
 |---------|-------|---------------------------|--------------------|
-| Unit of analysis (MVP) | `city` (enum also allows `district`, `grid_cell`) | `ccra_assessments.spatial_unit_type` — ENUM column; MVP code only ever writes `'city'` | 17 Aug decision: ship city-level first; enum stays open for a v2 unit-of-analysis change without a migration |
+| Unit of analysis (MVP) | `city` (enum also allows `district`, `grid_cell`) | `ccra_assessments.spatial_unit_type` — ENUM column; MVP code only ever writes `'city'` | 17 Aug decision: ship city-level first; predeclared values support those v2 units without an enum migration; additional values still require a schema change |
 | Score types supported | `normalized_index` \| `probability_consequence` \| `expected_annual_loss` | `ccra_risk_scores.score_type` — ENUM column stamped on every row; frontend and the HIAP-facing API branch on it to know which arithmetic produced the row, instead of assuming one | Keeps D12 (risk arithmetic — still open) from forcing a schema rewrite later |
 | Severity buckets | `very_high` \| `high` \| `medium` \| `low` | `ccra_risk_scores.severity_label` — ENUM column, computed server-side from `composite_score` by a bucketing function you write; the bucket thresholds themselves come from the data team, not invented in code | Cities explicitly asked for qualitative labels over a raw number |
-| Vulnerability adjustment | V′ = V + V × (0.5 − R) | **Not a stored column.** Computed in `CcraService`/`CcraSyncService` and applied to `vulnerability_score`/`composite_score`. `R` is read from `CcraResilienceResponse.resilience_score`. Whether this runs at sync time or render time is still open — see Request/Sync Flow step 6 | Existing v1 formula; `R` comes from the new `CcraResilienceResponse` (UNDRR Disaster Resilience Scorecard) |
+| Vulnerability adjustment | V′ = V + V × (0.5 − R) | **Not a stored column.** Computed in `CcraService`/`CcraSyncService` and applied to `vulnerability_score`/`composite_score`. `R` is read from `CcraResilienceResponse.resilience_score`. Whether this runs at sync time or render time is still open — see Request/Sync Flow step 6 | Proposed formula, not current scoring behavior (see audit note); `R` would come from the new `CcraResilienceResponse` (UNDRR Disaster Resilience Scorecard) |
 | Scenario coverage | `baseline` \| `optimistic` \| `pessimistic`, nullable per hazard | `ccra_assessments.scenario` — nullable ENUM column. Your API/frontend code must treat `null` here as a normal, valid state, not as missing data to flag or filter out | Not every hazard has every scenario (AdaptaBrasil precedent) — treated as a normal case, not an error |
 | Methodology display | Named pipeline string (e.g. "OEF geospatial risk pipeline v2") | `ccra_assessments.methodology_pipeline` — plain VARCHAR, no parsing/validation logic needed. Raw dataset provenance goes in the separate `source_datasets` JSONB column, not this field | 17 Aug decision: show methodology, not a raw dataset list; raw provenance still retained for audit |
 
@@ -80,25 +87,24 @@ way D12 closes.
 
 ### Lane A — structured risk scores (Global API, cached in CityCatalyst)
 
-The scored, rankable data behind the top-risks list, sector filters, and
-export. Source of truth is Global API's `modelled.ccra_riskassessment`,
+The original proposal targeted the impact-chain data behind the planned top-risks list, sector filters, and export. Its source is Global API's `modelled.ccra_riskassessment`,
 `ccra_impactchain`, `ccra_impactchain_indicator`, and `ccra_indicator` tables,
 fed by the data-engineering geospatial pipeline (Mau) — unchanged by this
-proposal. CityCatalyst fetches from
+proposal. The retained legacy CityCatalyst client fetches from
 `GET {GLOBAL_API_URL}/api/v0/ccra/risk_assessment/city/{locode}/{scenario}`
-via the existing `CcraApiService`, and — **(new)** — persists the result
-locally instead of re-fetching on every page load.
+via the existing `CcraApiService`. The proposal would — **(new)** — persist the result
+locally instead of fetching on the request path. The current dashboard instead uses AdaptaBrasil as described in the audit note; the sync source must be chosen explicitly.
 
-### Lane B — map tiles (planned; does not exist in production yet)
+### Lane B — map tiles (proposed; deployment availability unverified)
 
 Hazard/risk hotspot layers, intended to be published as PMTiles to S3 by
 the geospatial pipeline (per a 2 Sep 2026 internal meeting referencing
 "Maps / PMTiles / Protomaps" — **not yet confirmed directly with Mau**).
-**This layer does not exist anywhere today.** Verified by inspecting the
+**Historical September observation, not reverified:** the proposal reported inspecting the
 live Replit CCRA prototype (`https://citycatalyst-ccra.replit.app`): its
 only map is a generic public Esri satellite basemap with a single
 city-location pin — no hazard/risk data is drawn on it at all. No
-COG/PMTiles output from Global API's pipeline was found anywhere.
+COG/PMTiles output was reported in that review; current external pipeline availability is unverified.
 
 **Render pipeline: data → frontend**, as currently understood:
 
@@ -165,8 +171,8 @@ links weak categories to specific HIAP adaptation actions.
    `risk_assessment` endpoint directly from its own Python service
    (`hiap/app/services/get_ccra.py`). This proposal reroutes that call
    through CityCatalyst's new `GET /api/v1/city/{city}/ccra/assessment`,
-   consolidating what are today two independent, potentially inconsistent
-   readers of the same upstream data.
+   consolidating access after reconciling the current AdaptaBrasil dashboard
+   contract with HIAP’s legacy impact-chain contract.
 6. **Resilience questionnaire**: user submits answers via a native form →
    persisted to `CcraResilienceResponse` → computed `R` feeds the V′
    adjustment applied to `CcraRiskScore.vulnerabilityScore`/`compositeScore`
@@ -190,19 +196,18 @@ actually changes:
    Global API on the request path" is supposed to buy us.
 
 So the open question was never "cron or script" — it's "how do we avoid
-guessing the right interval," and CityCatalyst already has the answer to
-that in production. The GHGI data catalogue sync
-(`app/scripts/catalogue-sync.ts`, deployed as the `cc-prod-sync-catalogue`
+guessing the right interval," and the repository provides a catalogue-sync precedent. The GHGI data catalogue sync
+(`app/scripts/catalogue-sync.ts`, configured as the `cc-prod-sync-catalogue`
 CronJob, `k8s/prod/cc-prod-sync-catalogue.yml`, schedule `0 0 * * 1` — every
 Monday) hits the same `GLOBAL_API_URL` host and doesn't blindly re-fetch on
 every run: it first calls `{GLOBAL_API_URL}/api/v0/catalogue/last-update`,
 compares that timestamp to the locally stored `Catalogue.lastUpdate`, and
-exits as a no-op if nothing changed upstream (`catalogue-sync.ts:76-97`).
+exits as a no-op if nothing changed upstream (timestamp-check block in `catalogue-sync.ts`; bypassed by `SKIP_TIMESTAMP_CHECK=true`).
 
 What this looks like on every scheduled run, per city:
 
 ```
-Sync job fires (any cadence — hourly / daily / weekly, doesn't matter)
+Sync job fires (cadence chosen for freshness and onboarding latency)
 │
 ├─ City has no local row yet (new grant)
 │    └─ always fetch → upsert                 (first-time populate)
@@ -216,7 +221,7 @@ Sync job fires (any cadence — hourly / daily / weekly, doesn't matter)
 This is the pattern to copy for the CCRA sync job:
 
 - **Schedule the job on any convenient cadence** (weekly, daily, hourly —
-  it doesn't matter for existing cities) and let a check-then-fetch guard
+  chosen to meet freshness and onboarding latency requirements) and let a check-then-fetch guard
   decide whether a refresh actually happens. This removes the "don't poll
   faster than the pipeline refreshes" problem entirely for cities that
   already have data, since an unnecessary run costs one cheap timestamp
@@ -237,11 +242,10 @@ This is the pattern to copy for the CCRA sync job:
   CronJob, not a replacement for it.
 - **Anti-pattern to avoid**: the catalogue sync's dev environment also fires
   an immediate one-off run on every deploy
-  (`.github/workflows/web-develop.yml:498-502`), via a second manual `Job`
-  manifest — a workaround for a k8s limitation (a `CronJob` can't be
-  triggered on-demand without a randomized job name). Prod does **not** do
-  this; prod deploys only update the `CronJob`'s image and wait for the
-  next scheduled run. Don't wire the CCRA sync to fire on every deploy —
+  (`.github/workflows/web-develop.yml`, catalogue deployment steps), via a second manual `Job`
+  manifest — using `generateName` for the one-off Job name. The production deployment in `.github/workflows/web-tag.yml` applies the CronJob
+  and updates its image without creating that manual Job. Workflow setup also
+  runs `npm run sync-catalogue`; this does not mean CI never runs a sync. Don't wire the CCRA sync to fire on every deploy —
   it's an artifact of a dev-environment workaround, not a deliberate design
   choice, and adds a manifest to maintain for no real benefit once
   check-then-fetch (or a conservative schedule) is in place.
@@ -250,7 +254,7 @@ This is the pattern to copy for the CCRA sync job:
 
 | Method | Path | Status | Description |
 |--------|------|--------|-------------|
-| GET | `/api/v1/city/{city}/modules/ccra/dashboard` | Exists | Dashboard-widget summary, currently backs the Replit link-out card |
+| GET | `/api/v1/city/{city}/modules/ccra/dashboard` | Exists | Dashboard summary backing the link-out card; requires `inventoryId` UUID query parameter, inventory access, city ownership match, and module access |
 | GET | `/api/v1/city/{city}/ccra/assessment` | **New** | Full assessment for the native module pages — filterable by sector, hazard, scenario |
 | POST | `/api/v1/city/{city}/ccra/resilience` | **New** | Submit/update resilience-questionnaire responses |
 | GET | `/api/v1/city/{city}/ccra/resilience` | **New** | Read current resilience score + responses |
@@ -258,7 +262,7 @@ This is the pattern to copy for the CCRA sync job:
 
 All new routes follow the existing `apiHandler` wrapper (auth resolution,
 DB init, rate limiting, centralized error handling) and get Swagger JSDoc
-blocks like every other v1 route.
+blocks following the existing documented v1 routes.
 
 ## Database Schema
 
@@ -346,7 +350,7 @@ app/
 
 No new deployment surface. This module ships as part of the existing
 CityCatalyst app's Kubernetes deployment — no new service, no new
-Dockerfile, no new cluster config. The only deployment-relevant additions
+Dockerfile. A new CronJob manifest/configuration is still needed to invoke the scheduled route. The deployment-relevant additions
 are: new database migrations (run through the existing `npm run db:migrate`
 path) and a new scheduled route for the sync job (registered the same way
 `cron/check-hiap-jobs` already is).
@@ -380,7 +384,7 @@ flag in `app/src/util/feature-flags.ts` during buildout, the same way
 
 ## Known Gaps
 
-### Resolved by this proposal
+### Intended outcomes if implemented
 - The "two independent readers of Global API" duplication (CityCatalyst +
   `hiap`) — consolidated behind CityCatalyst's new persistence layer.
 - CCRA having no history/versioning — Lane A's `sourceVersion`/`fetchedAt`
@@ -393,8 +397,8 @@ flag in `app/src/util/feature-flags.ts` during buildout, the same way
   decision from Greta/Brian.
 - **Lane B doesn't exist yet, and rendering it is new frontend work, not
   just a serving-mechanism choice**: no hazard/risk tile layer exists in
-  production today — confirmed absent from both the live Replit prototype
-  and the main app. The data team's likely format is PMTiles (per a 2 Sep
+  the audited app source. The original review also reported its absence from
+  the Replit prototype; current production and prototype behavior are unverified. The data team's likely format is PMTiles (per a 2 Sep
   2026 meeting reference), but that's unconfirmed with Mau, along with file
   granularity, timeline, and the S3/CDN serving setup (signed URL is the
   recommended default — see Data Sources → Lane B render pipeline). Separately,
@@ -422,6 +426,4 @@ flag in `app/src/util/feature-flags.ts` during buildout, the same way
   final risk-arithmetic choice (D12). `score_type` and `spatial_unit_type`
   are the two places this schema deliberately keeps a door open rather than
   picking an answer.
-- **Default access**: whether every city gets CCRA access at project
-  creation, mirroring the self-healing grant fix just applied to GHGI
-  (commit `878625309`) — a product decision, not resolved here.
+- **Default access**: `app/seeders/20250923103314-modules.cjs` now registers CCRA for all existing projects when run. This alone does not establish grant behavior for every future project or actual deployment state; confirm onboarding behavior before designing sync eligibility.

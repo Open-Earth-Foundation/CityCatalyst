@@ -59,9 +59,9 @@ Examples:
 1. Locate the right file(s):
    - **Text / translations:** `app/src/i18n/locales/<lang>/*.json`
    - **Pages / components:** `app/src/app/` (routes) or `app/src/components/`
-   - **Colors / theme:** Chakra UI theme in `app/src/lib/theme.ts` (or component-level styles)
+   - **Colors / theme:** Chakra UI theme in `app/src/lib/theme/recipes/app-theme.ts` (or component-level styles)
    - **API / data:** `app/src/services/` or `app/src/app/api/`
-2. Make a minimal, focused edit.
+2. Make a minimal, focused edit. Add new translation keys to the English namespace first and update the intended language files; preserve interpolation placeholders. Deliberately update affected translations when changing existing copy.
 3. Explain the diff in plain language, e.g. *"I changed the button text from 'Need Help' to '¿Necesitas Ayuda?' in the Spanish translation file."*
 
 ### Phase 4 — Verify
@@ -69,26 +69,26 @@ Examples:
 Quick sanity checks:
 
 ```bash
-cd app && npx tsc --noEmit 2>&1 | tail -20
+(cd app && npx tsc --noEmit)
 git diff --stat
 ```
 
 For visible changes (translations, colors, copy), also run a lint pass if it is fast:
 
 ```bash
-cd app && npm run lint -- --quiet 2>&1 | tail -20
+(cd app && npm run lint -- --quiet)
 ```
 
-Fix any errors before proceeding. If you cannot fix them, stop and explain what is blocking.
+Run checks from the repository root as shown, preserve their exit status, and inspect their full output. Fix any errors before proceeding. If you cannot fix them, stop and explain what is blocking.
 
 ### Phase 5 — Commit, push, and open the PR (automatic)
 
 Do not ask the user to type git commands.
 
-1. Commit with a Conventional-Commit style subject:
+1. Review the diff and stage only files belonging to this change (replace the placeholders below with actual paths). Commit with a Conventional-Commit style subject:
 
    ```bash
-   git add -A
+   git add -- <changed-file-1> <changed-file-2>
    git commit -m "<type>: <short imperative description>"
    ```
 
@@ -104,7 +104,7 @@ Do not ask the user to type git commands.
 
    - **Summary** — the outcome in the user's own words (1–3 sentences).
    - **Changes** — the minimal bullet list of what was touched.
-   - **How to test** — the exact click-path a reviewer can follow (e.g. *"Open `/onboarding` in Spanish and check the header button says 'EDITAR'."*).
+   - **How to test** — the exact click-path a reviewer can follow (e.g. *"Open `/es/cities/onboarding` and check the header button says 'EDITAR'."*).
    - **Ticket** — only if the user gave you a ticket ID (e.g. `ON-1234`); otherwise omit the section.
    - **Notes** — only for screenshots or callouts the reviewer needs.
 
@@ -113,9 +113,9 @@ Do not ask the user to type git commands.
 Once the PR is open, tell the user:
 
 - The PR URL.
-- Who or which team is expected to review (usually within 24h).
+- Who or which team is expected to review, when known; do not promise a review time without confirmation.
 - Where to watch status (GitHub PR page, CI checks).
-- Where to ask for help if CI fails (Slack channel).
+- Where to ask for help if CI fails, using a team contact or channel only when known.
 
 ## Escalate to engineering when
 
@@ -137,4 +137,4 @@ Once the PR is open, tell the user:
 ---
 
 **Input:** "I want to add a tooltip that says 'Values shown in tCO2e' next to the emissions chart."
-**Action:** Locate the chart component, wrap the label with a Chakra `Tooltip`, add an i18n key if the copy is user-facing, `tsc`, commit `feat: add tCO2e tooltip on emissions chart`, push, delegate PR creation with a How-to-test pointing to the chart page.
+**Action:** Locate the chart component, use the project `Tooltip` from `@/components/ui/tooltip` with translated text in its `content` prop and a suitable trigger element, add an i18n key if the copy is user-facing, `tsc`, commit `feat: add tCO2e tooltip on emissions chart`, push, delegate PR creation with a How-to-test pointing to the chart page.

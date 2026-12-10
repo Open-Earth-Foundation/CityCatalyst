@@ -8,7 +8,7 @@
 | Hard Filter  | Confirmed exclusion by `action_id`             | Implemented                                      |
 | Hard Filter  | Legal verdict check                            | Implemented                                      |
 | Impact       | GPC reference evidence collection              | Implemented                                      |
-| Impact       | Activity relevance x reduction band x timeline | Implemented                                      |
+| Impact       | Subsector reduction share + timeline | Implemented                                      |
 | Alignment    | Policy + sector + other components             | Implemented (`other` uses direct co-benefit selections plus normalized selected co-benefit scoring) |
 | Feasibility  | Legal verdict score + mitigation feasibility + financial feasibility | Implemented                                      |
 | Weighted Sum | Weighted aggregation, sort, rank, `top_n`      | Implemented                                      |
@@ -22,7 +22,7 @@ This block removes actions that are not eligible before any scoring happens. It 
 1. Confirmed city exclusions
 2. Legal verdict screening (`blocked` actions are removed)
 
-Biome filtering is intentionally not included yet.
+Biome filtering is intentionally not included yet. Missing legal rows and non-blocking categories remain eligible; failure to fetch the S3 legal source is an upstream dependency error, not permission to bypass legal screening.
 
 ### Inputs (and where they come from)
 
@@ -72,15 +72,15 @@ Impact answers: **How much emissions reduction potential does this action have i
 
 It combines:
 
-- Activity relevance (city emissions in the activities the action targets)
+- Subsector relevance (city emissions aggregated to the subsectors the action targets)
 - Reduction potential band (band converted to a multiplier)
-- Timeline modifier (optional small boost for quicker wins)
+- Additive timeline component (20 percent of the Impact score)
 
 ### Inputs (and where they come from)
 
 - City emissions, activity-level
   - Source: caller request `requestData.cityDataList[].cityEmissionsData.gpcData[*].activities[*].totalEmissions`
-- Action to activity targeting (`gpc_ref` mapping)
+- Action to subsector targeting (`sector_number` plus `subsector_number` resolved to true `sector.subsector` keys)
   - Source: `Action.emissions`
 - Reduction potential band
   - Source: `Action.emissions["impact_text"]` with configurable mapping (`very low` to `very high`)
@@ -113,18 +113,20 @@ Canonical score policy:
 Current implementation detail:
 
 - `impact_block_score = (0.80 x reduction_share_of_city_emissions) + (0.20 x timeline_score)`
-- `reduction_share_of_city_emissions` is computed from matched action `sector.subsector` keys.
+- `reduction_share_of_city_emissions` is matched subsector scoring magnitude times the reduction band multiplier, divided by total city scoring magnitude (zero when the denominator is zero).
+- Request activity emissions are summed under normalized outer GPC keys before matching. Semantic activity-to-action matching is not implemented: `ACTIVITY_DATA_LEVEL_MAPPING` enables diagnostic stub output without changing ranking.
+- Timeline scores are `1.0` for `<5 years`, `0.5` for `5-10 years`, and `0.0` for `>10 years`; missing or unknown timelines use `0.5`.
 
 ```mermaid
 graph TD
   Valid[(Valid Actions for Scoring)]
   CityReq[(Frontend city emissions by GPC ref)]
-  MitMap[(ActionMitigationImpact.emissions)]
+  MitMap[(Action.emissions)]
   ActionTbl[(Action)]
 
-  Rel[Activity relevance score]
+  Rel[Matched subsector emissions]
   Band[Reduction band multiplier]
-  Time[Timeline modifier]
+  Time[Timeline component]
 
   Combine[Impact Score]
   ImpactOut[Impact Scores]
@@ -154,14 +156,14 @@ Alignment answers: **Does this action align with what the city and policy enviro
 It combines:
 
 - Action policy scores (supports, targets, funds, constrains)
-- City strategic preferences (priority sectors, timeframe preferences, and political priorities)
+- City strategic preferences (priority sectors, timeframe preferences, and selected co-benefits)
 
 Exclusions are handled in the Hard Filter stage, so Alignment only scores eligible actions.
 
 ### Inputs (and where they come from)
 
 - Policy support score and signals
-  - Source: `action_policy_scores_api_mock.json` (`policy_support_score`, `policy_evidence[]`)
+  - Source: city-scoped `GET /api/v1/cities/{locode}/action-policy-scores` (`policy_support_score`, `policy_evidence[]`), or `data/mock/action_policy_scores_api_mock.json` in mock mode
 - City strategic preference sectors
   - Source: caller request `cityStrategicPreferenceSectors`
 - City strategic preference timeframes
@@ -175,12 +177,14 @@ Exclusions are handled in the Hard Filter stage, so Alignment only scores eligib
 - Candidate actions (already hard-filtered)
   - Source: `Valid Actions for Scoring`
 
+Current weights are policy `0.75`, sector `0.15`, selected co-benefits (`other`) `0.05`, and timeframe `0.05`. Missing policy scores use `0.0`. Selected co-benefit numeric impacts are normalized from `[-2, 2]` to `[0, 1]`, with neutral `0.5` for missing values. Selection uses caller taxonomy keys directly, without LLM preference mapping.
+
 ### Outputs
 
 - Alignment scores per action
   - Output: `Alignment Scores` (one score per action, used in final ranking)
 - Optional trace fields
-  - Output: `Alignment Evidence` (component values, weights, contributions, sector diagnostics, timeframe diagnostics, policy summaries, resolved preferred co-benefits, unmappable fragments, matched preferred co-benefits, mapping source/model)
+  - Output: `Alignment Evidence` (component values, weights, contributions, sector diagnostics, timeframe diagnostics, policy summaries, selected/scored co-benefits, and per-selection impact/match diagnostics)
 
 ```mermaid
 graph TD
@@ -222,21 +226,21 @@ It combines:
 - Mitigation feasibility from the city-scoped action feasibility endpoint
 - Financial feasibility from the city-scoped climate-finance endpoint
 
-Blocked legal verdicts are enforced in the Hard Filter stage.
+Blocked legal verdicts are enforced in the Hard Filter stage. Each Feasibility component uses neutral `0.5` when its action row or numeric score is missing; this does not suppress upstream legal-source fetch failures.
 
 ### Inputs (and where they come from)
 
 - Legal assessment rows by action
-  - Source: `actions_legal_api_mock.json` filtered by `countryCode` and mapped by `srcActionId`
+  - Source: country-scoped S3 legal classification CSV mapped into internal legal records by action ID; `data/mock/actions_legal_api_mock.json` is the fixture alternative
 - Legal verdict score used in scoring
   - Source: `verdictScore`
 - Legal evidence fields
   - Source: `ownership*`, `restrictions*`, `legalJustification*`, `legalReferences`, and timestamps
 - Mitigation feasibility scores for the city
-  - Source: `action_mitigation_feasibility_scores_api_mock.json` or the matching live endpoint, keyed by `src_action_id`
+  - Source: `GET /api/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code=...` or `data/mock/action_mitigation_feasibility_scores_api_mock.json`, keyed by `src_action_id`
 - Financial feasibility scores for the city
-  - Source: `action_financial_feasibility_scores_api_mock.json` or `GET /api/v1/cities/{locode}/climate-finance/feasibility?country_code=...`, keyed by `action_id`
-  - hiap-meed consumes the compact batch score, route, reason, and links; linked opportunity/project detail endpoints are not fetched in the first implementation
+  - Source: `data/mock/action_financial_feasibility_scores_api_mock.json` or `GET /api/v1/cities/{locode}/climate-finance/feasibility?country_code=...`, keyed by `action_id`
+  - Ranking consumes the compact batch score, route, reason, and links. The separate action-report flow fetches named finance opportunities and comparable projects through report context enrichment.
 - Candidate actions (already hard-filtered)
   - Source: `Valid Actions for Scoring`
 
@@ -294,17 +298,19 @@ This step combines the three pillar scores into a single ranking score and produ
 - Feasibility scores
   - Source: Feasibility block output: `Feasibility Scores`
 - Weights
-  - Source: configuration (recommended ranges: Impact 50 to 60 percent, Alignment 20 to 25 percent, Feasibility 20 to 30 percent)
+  - Source: `app/modules/prioritizer/scoring_config.py`; defaults are Impact `0.55`, Alignment `0.22`, Feasibility `0.23`. Request overrides must use supported non-negative weights summing to `1.0`.
 - Candidate actions
   - Source: `Valid Actions for Scoring`
+
+Sorting uses final score descending, then pillar scores in descending weight priority, then action ID ascending. `topN` truncates before competitive ranks are assigned (equal final scores share ranks, e.g. `1, 2, 2, 4`). The default size is `20`, configurable with `HIAP_MEED_TOP_N`.
 
 ### Outputs
 
 - Final prioritized action list
   - Output: `ranked_action_ids` plus `ranked_actions[]` payload items containing `rank`, pillar scores, final score, compact `evidence_summary`, and optional explanations keyed by language
-  - Explanation shape: each requested language is generated independently from the fixed impact-driver, alignment-driver, and feasibility-driver structure; recurring labels come from `app/modules/prioritizer/translations.yaml`, while official names retain their source form
+  - Explanation shape: one canonical English batch is generated from the fixed impact-driver, alignment-driver, and feasibility-driver structure, then translated into requested non-English languages; recurring labels come from `app/modules/prioritizer/translations.yaml`, while official names retain their source form
 - Feasibility diagnostics artifact
-  - Output: `012_feasibility.json` with the full grouped feasibility breakdown under `legal`, `mitigation_feasibility`, and `financial_feasibility`
+  - Output: the event-indexed `NNN_feasibility.json` (resolve its filename through `manifest.json` → `artifact_pointers.block_evidence.feasibility`) with the full grouped feasibility breakdown under `legal`, `mitigation_feasibility`, and `financial_feasibility`
   - API contrast: `ranked_actions[].evidence_summary.feasibility` uses the same grouped top-level component keys, but only includes the compact response subset plus `feasibility_score`
 
 ```mermaid

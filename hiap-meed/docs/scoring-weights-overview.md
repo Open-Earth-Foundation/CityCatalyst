@@ -1,6 +1,6 @@
 # Scoring Weights Overview
 
-This diagram summarizes the scoring weights currently implemented in the `hiap-meed` prioritization pipeline.
+This diagram summarizes the default scoring weights implemented in the `hiap-meed` prioritization pipeline. Sources: [scoring configuration](../app/modules/prioritizer/scoring_config.py) and [scoring blocks](../app/modules/prioritizer/blocks/). Requests may override final pillar weights through `weightsOverride`; resolved weights must be non-negative, use only supported pillar keys, and sum to `1.0`. Internal component weights remain configured in code.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 38, "rankSpacing": 48, "curve": "basis"}, "themeVariables": {"lineColor": "#7a7a7a"}} }%%
@@ -45,7 +45,7 @@ flowchart TD
     ALN_TIME -->|1.0| ALN_TIME_EXACT["Exact timeframe match"]
     ALN_TIME -->|0.5| ALN_TIME_ADJ["Adjacent match"]
     ALN_TIME -->|0.0| ALN_TIME_FAR["Far mismatch"]
-    ALN_TIME -->|0.5| ALN_TIME_NOPREF["no_preference / no supported preference"]
+    ALN_TIME -->|0.5| ALN_TIME_NOPREF["Empty preferences / no_preference"]
     ALN_TIME -->|0.5| ALN_TIME_UNKNOWN["Missing / Unknown action timeline"]
 
     FEA -->|0.34| FEA_LEG["Legal Verdict Component"]
@@ -67,11 +67,14 @@ flowchart TD
 ## Notes
 
 - `0.5` is not universally neutral across all components.
-- `0.5` is the intended neutral fallback for missing legal, mitigation feasibility, or financial feasibility rows in the Feasibility block.
+- `0.5` is the implemented neutral fallback for missing legal, mitigation feasibility, or financial feasibility rows in the Feasibility block.
 - Impact emissions share now uses scoring magnitude rather than raw signed inventory:
   - AFOLU `V.*` contributes `abs(totalEmissions)` in both the numerator and denominator.
   - Non-AFOLU subsectors contribute only when `totalEmissions > 0`.
   - This denominator is not the city's signed net emissions total; it is a ranking-only climate-relevant magnitude.
+- Reduction share is the sum of matched true-subsector scoring magnitudes multiplied by the action's impact multiplier, divided by total city scoring magnitude. It is `0.0` for a zero denominator or no matches. Unknown impact labels raise an error.
+- Co-benefit scoring averages over selected supported keys; missing or null action impacts contribute raw `0` (normalized `0.5`). Unselected action co-benefits do not count.
+- Alignment timeframe uses the best selected match. Empty preferences or `no_preference` alone score `0.5`. With a known action timeline, a nonempty list containing only unsupported preferences scores `0.0`, despite the diagnostic label `neutral_no_supported_preference`. API requests are restricted to supported values.
 - Timeline is scored differently in Impact and Alignment:
   - Impact uses intrinsic speed scoring.
   - Alignment uses match-to-city-preference scoring.
@@ -150,7 +153,7 @@ This means Impact is a bit more than twice as influential as Alignment or Feasib
 
 ### Quick reading guide
 
-- The biggest single driver in the current setup is usually Impact.
+- At default weights, Impact has the largest effect for an equal change in a pillar score; actual ranking influence also depends on score variation.
 - Inside Alignment, Policy support dominates the other Alignment subcomponents.
 - Alignment timeframe matters, but its effect on the final score is small relative to Impact timeline.
-- Missing Impact timeline is neutral at `0.5`, so actions are not penalized just because the timeline is unknown.
+- Missing Impact timeline receives the midpoint `0.5`: below a known short timeline and above a known long timeline.

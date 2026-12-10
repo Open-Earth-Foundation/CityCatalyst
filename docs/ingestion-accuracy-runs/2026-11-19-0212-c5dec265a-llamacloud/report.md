@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:12 UTC (exploratory)
 
+> Historical snapshot of the exploratory run at commit `c5dec265a`; these results do not describe current pipeline behavior. The archived [results.json](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0212-c5dec265a-llamacloud/results.json) and [extracted-values.json](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0212-c5dec265a-llamacloud/cases/C-018/attempt-1/extracted-values.json) are retained in Git history, not in this checkout. Reported totals in the pipeline notes are envelope metadata; the archived application stored total is 2,145,242.137 tCO2e, within the historical tolerance.
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Pipeline: precomputed (llamacloud/2026-11-19, llamaextract/agentic-plus tier agentic_plus version 2.6.4)
 - Exploratory: pipeline

@@ -12,16 +12,18 @@ This document is a written companion to the live technical walkthrough: the arch
 
 ---
 
+This overview describes repository capabilities, not a live deployment audit. Feature flags, credentials, and deployment configuration determine availability; external services and linked repositories were not independently verified.
+
 ## 1. Platform at a glance
 
 | Dimension | Today |
 |---|---|
-| Deployable services | 5 (web platform, global data API, AI advisor, action prioritization ×2) |
-| Public REST API | `/api/v1`, ~150 endpoints, OpenAPI spec generated from code on every build |
-| Data model | ~60 entities under schema migration control (Sequelize + Alembic) |
+| Deployable services | Core services shown below: web platform, global data API, AI advisor, and two prioritization variants; the repo also includes `hiap-brazilv3` |
+| Public REST API | `/api/v1`; OpenAPI generated from route annotations with `npm run openapi:build` |
+| Data model | Typed app models and service-specific schemas under migration control (Sequelize + Alembic) |
 | Standards | GPC (GHG Protocol for Cities) in the schema; OAuth 2.0 + RFC 8414; OpenAPI; MCP |
 | Languages | English, German, Spanish, French, Portuguese (i18n built into routing) |
-| Disclosure | Live machine-to-machine submission to CDP |
+| Disclosure | CDP submission integration (requires configured access) |
 | Deployment | Docker + Kubernetes (AWS EKS), GitHub Actions CI/CD, branch-based promotion |
 | Visualization | Custom React + Nivo (MIT) charts — zero visualization licensing cost |
 
@@ -29,7 +31,7 @@ This document is a written companion to the live technical walkthrough: the arch
 
 ## 2. Architecture overview
 
-CityCatalyst is a monorepo of cooperating services, each with its own database boundary, CI pipeline, and Kubernetes deployment:
+CityCatalyst is a monorepo of cooperating services, with service-specific CI pipelines and Kubernetes manifests; database use varies by service:
 
 ```mermaid
 flowchart LR
@@ -90,7 +92,6 @@ erDiagram
     ORGANIZATION ||--o{ PROJECT : "has"
     PROJECT ||--o{ CITY : "has"
     CITY ||--o{ INVENTORY : "yearly GPC inventories"
-    CITY ||--o{ CCRA_ASSESSMENT : "risk assessments"
     CITY ||--o{ HIAP_RANKING : "action rankings"
     INVENTORY ||--o{ INVENTORY_VALUE : "per GPC sector"
     INVENTORY_VALUE ||--o{ ACTIVITY_VALUE : "activity data"
@@ -104,11 +105,13 @@ erDiagram
 
 Highlights, with code:
 
+- **CCRA assessment persistence is proposed**, rather than a current core model. The current dashboard reads external risk data; see [CCRA architecture](CCRAModuleArchitecture.md) for the implemented/proposed boundary.
+
 - **The GPC standard lives in the schema.** The full questionnaire structure is data, keyed by GPC reference numbers: [`manual-input-hierarchy.json`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/util/form-schema/manual-input-hierarchy.json).
-- **~60 typed data models** under [`app/src/models`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/models) — see [`Organization.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Organization.ts), [`City.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/City.ts), [`Inventory.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Inventory.ts), [`EmissionsFactor.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/EmissionsFactor.ts).
-- **External data sources are catalog entries, not hard-coded connectors** — the [`DataSource`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/DataSource.ts) family models sources with their scopes, methodologies and reporting levels, and the auto-connect service fills inventories from them.
+- **Typed data models** under [`app/src/models`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/models) — see [`Organization.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Organization.ts), [`City.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/City.ts), [`Inventory.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Inventory.ts), [`EmissionsFactor.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/EmissionsFactor.ts).
+- **External data sources have catalog entries and service-side connection logic** — the [`DataSource`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/DataSource.ts) family models sources with their scopes, methodologies and reporting levels, and the auto-connect service fills inventories from them.
 - **Third-party apps, API tokens, and pluggable modules are first-class citizens** of the core schema: [`OAuthClient.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/OAuthClient.ts), [`PersonalAccessToken.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PersonalAccessToken.ts), [`Module.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Module.ts).
-- **Role-based access control** is hierarchical and resource-scoped (organization admin → project admin → collaborator → public reader), enforced centrally in the API layer.
+- **Role-based access control** follows organization admin → project admin → collaborator → public reader. Shared permission helpers resolve roles, while handlers must authorize the actual resource and operation. Context-dependent lookup limitations mean the helpers alone do not guarantee assigned-project/city isolation; see [permission behavior and limitations](../app/src/backend/permissions/permissions.md).
 
 ---
 
@@ -121,7 +124,7 @@ flowchart TB
     subgraph "Four doors into the platform"
         D1["REST API /api/v1<br/>OpenAPI generated from code"]
         D2["OAuth 2.0 server<br/>RFC 8414 · PKCE · refresh tokens"]
-        D3["SDKs<br/>5 languages, CI-generated"]
+        D3["SDKs<br/>TypeScript + Python, CI-generated"]
         D4["MCP server<br/>tools for AI agents"]
     end
 
@@ -132,25 +135,24 @@ flowchart TB
     D3 --> D1
     D4 --> CORE
 
-    CORE --> CDP["CDP<br/>live disclosure connection"]
+    CORE --> CDP["CDP<br/>submission integration"]
     CORE -.-> NEXT["Additional disclosure<br/>destinations (roadmap)"]
-    CORE -.-> OIDC["'Login with CityCatalyst'<br/>OIDC layer (roadmap)"]
+    D2 --> OIDC["OpenID Connect<br/>ID tokens · userinfo · JWKS"]
 
     style NEXT stroke-dasharray: 5 5
-    style OIDC stroke-dasharray: 5 5
 ```
 
-*(Solid = in production today; dashed = scoped roadmap items.)*
+*(Solid = implemented in the repository; dashed = possible future integrations, not implemented here.)*
 
-**Door 1 — REST API.** ~150 endpoints under [`app/src/app/api/v1`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1). Every route carries its OpenAPI annotation in the code itself, and the spec is regenerated on every build — documentation cannot drift from reality. Reference: [API wiki](https://github.com/Open-Earth-Foundation/CityCatalyst/wiki).
+**Door 1 — REST API.** Route handlers under [`app/src/app/api/v1`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1). The OpenAPI generator reads route annotations via `npm run openapi:build`; the SDK workflow builds and lints that spec. Annotations still require maintenance and do not guarantee runtime contract coverage. Reference: [API wiki](https://github.com/Open-Earth-Foundation/CityCatalyst/wiki).
 
-**Door 2 — OAuth 2.0 authorization server.** External applications obtain tokens via the authorization-code flow with PKCE and refresh tokens, and act on a user's behalf under that user's exact permissions. Discovery follows OpenID Connect Discovery and RFC 8414: [`.well-known/openid-configuration/route.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/.well-known/openid-configuration/route.ts). A working example client ships in the repo: [`api-demo`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/api-demo).
+**Door 2 — OAuth 2.0 / OpenID Connect authorization server.** When `OAUTH_ENABLED` is enabled, external applications obtain tokens via the authorization-code flow with PKCE and refresh tokens, and act on a user's behalf under that user's exact permissions. Discovery follows OpenID Connect Discovery and RFC 8414: [`.well-known/openid-configuration/route.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/.well-known/openid-configuration/route.ts). The token route also issues an ID token for the `openid` scope, with userinfo and JWKS endpoints advertised by discovery. Code: [`token/route.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/app/api/v1/token/route.ts). An example client ships in the repo: [`api-demo`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/api-demo).
 
-**Door 3 — Generated SDKs.** Client SDKs in five languages (TypeScript, Python, Ruby, Swift, Kotlin) are generated from the OpenAPI spec and packaged by CI on every API change: [`sdk-generator.yml`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/.github/workflows/sdk-generator.yml). They are built and stored as CI artifacts today; publication to the public registries (npm, PyPI) is planned but not yet wired into the pipeline.
+**Door 3 — Generated SDKs.** TypeScript and Python client SDKs are generated from the OpenAPI spec and packaged by CI for matching API-path pushes to `develop` or manual runs. Ruby, Swift, and Kotlin jobs exist but are disabled (`if: false`): [`sdk-generator.yml`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/.github/workflows/sdk-generator.yml). The enabled jobs build and upload package artifacts; the workflow has no public registry publishing step (npm or PyPI).
 
 **Door 4 — MCP server.** CityCatalyst ships a [Model Context Protocol](https://modelcontextprotocol.io) server, making the platform directly usable by AI assistants and agent frameworks: tools for cities, inventories, emissions, city profiles, risk assessments and action plans, behind the same authentication. Code: [`app/src/lib/mcp`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/lib/mcp), with agent discovery at [`.well-known/mcp-server`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1/.well-known/mcp-server).
 
-**Disclosure.** The platform submits inventories machine-to-machine to CDP today ([`CDPService.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/CDPService.ts)) — the working proof of the "measure once, report everywhere" pattern. Generalizing this into an adapter framework for additional destinations (GCoM/ICLEI systems) is a scoped roadmap item.
+**Disclosure.** The platform implements machine-to-machine inventory submission to CDP ([`CDPService.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/CDPService.ts)) — access depends on CDP credentials and configuration. A generalized disclosure adapter framework for additional destinations (GCoM/ICLEI systems) is not established by this integration.
 
 ---
 
@@ -176,14 +178,14 @@ flowchart LR
     DOCS --> OCR --> RAG
     KB --> VDB --> RAG
     INV --> RANK --> PLAN
-    RAG <--> |MCP tools| CC[CityCatalyst core data]
+    RAG <--> |HTTP API tools| CC[CityCatalyst core data]
     RANK --> CC
 ```
 
-- **Climate Advisor** ([`/climate-advisor`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/climate-advisor)) — a FastAPI service doing retrieval-augmented generation over a curated climate knowledge base (PostgreSQL + pgvector), with tool-calling agents. The LLM provider is **configuration, not architecture** ([`llm_config.yaml`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/llm_config.yaml)): no lock-in to a single AI vendor, and the only AI cost is upstream API usage — no per-seat licensing.
+- **Climate Advisor** ([`/climate-advisor`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/climate-advisor)) — a FastAPI service doing retrieval-augmented generation over a curated climate knowledge base (PostgreSQL + pgvector), with tool-calling agents. Chat models and routing are configured through OpenRouter ([`llm_config.yaml`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/climate-advisor/llm_config.yaml)); embeddings use OpenAI configuration. Operating costs also include storage, infrastructure, and other configured upstream services.
 - **Document ingestion** — city documents (PDFs, reports) are processed through a durable OCR job queue into structured data.
-- **HIAP** ([`/hiap`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap)) — ranks climate actions for a city from its inventory and context (ML comparator + LLM reasoning), then generates draft action plans. In production today: see [`hiap/app/prioritizer`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap/app/prioritizer) and the plan creator bundle.
-- **Modularity proof:** [`/hiap-meed`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap-meed) runs the MEED energy model as a sibling service on the same contract — the pattern for plugging in alternative models.
+- **HIAP** ([`/hiap`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap)) — ranks climate actions for a city from its inventory and context (ML comparator + LLM reasoning), then generates draft action plans. Implemented in the repository: see [`hiap/app/prioritizer`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap/app/prioritizer) and the plan creator bundle.
+- **Modularity proof:** [`/hiap-meed`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/hiap-meed) runs the MEED energy model as a sibling service with its own API and app integration — the pattern for plugging in alternative models.
 
 ---
 
@@ -222,7 +224,7 @@ flowchart LR
     APP --> CDP
 ```
 
-- **Analytical warehouse (`ccglobal`)** — PostgreSQL, organized in medallion layers (raw → modelled → reporting). Geospatial today, precisely stated: boundary routes query with PostGIS functions (`ST_AsText`, `ST_Area`, `ST_Transform` — see [`city_boundaries_endpoint.py`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/global-api/routes/legacy/city_boundaries_endpoint.py)) against a PostGIS-provisioned database, and the service depends on geopandas/shapely/geojson; the extension is provisioned on the database rather than enabled by an in-repo migration, and the `modelled` schema currently stores geometry as text (PostGIS-native storage is planned). Served read-only through [`global-api/routes`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/global-api/routes) (city boundaries, citywide emissions, risk assessments, emission-factor catalogs, climate actions, and more).
+- **Analytical warehouse (`ccglobal`)** — PostgreSQL, organized in medallion layers (raw → modelled → reporting). Geospatial today, precisely stated: boundary routes query with PostGIS functions (`ST_AsText`, `ST_Area`, `ST_Transform` — see [`city_boundaries_endpoint.py`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/global-api/routes/legacy/city_boundaries_endpoint.py)) requiring a database provisioned with PostGIS, and the service depends on geopandas/shapely/geojson; the extension must be provisioned on the database; no enabling migration was found, and the `modelled` schema currently stores geometry as text. Analytical endpoints are exposed through [`global-api/routes`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/global-api/routes) (city boundaries, citywide emissions, risk assessments, emission-factor catalogs, climate actions, and more).
 - **ETL** — ingestion runs as versioned, reviewable [Mage.ai](https://www.mage.ai) pipeline code in a dedicated repository: [CityCatalyst-global-data](https://github.com/Open-Earth-Foundation/CityCatalyst-global-data).
 - **Clean separation of concerns** — operational database (user data, drafts, app state) vs. analytical warehouse (curated global datasets) vs. object storage (unstructured files).
 - **Multi-path city data ingestion** — deterministic format adapters for standard files, AI interpretation for non-standard tables, and OCR for PDFs — all feeding one review-then-approve workflow. See the ingestion services in [`app/src/backend`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/backend).
@@ -239,10 +241,10 @@ flowchart TB
 
     subgraph "AWS — region is a configuration choice"
         subgraph EKS["EKS Kubernetes cluster"]
-            NS1[dev environment<br/>5 services + autoscaling]
-            NS2[prod environment<br/>5 services + autoscaling]
+            NS1[dev environment<br/>service deployments]
+            NS2[prod environment<br/>service deployments]
         end
-        RDS[(RDS / Aurora PostgreSQL<br/>app · ccglobal · vector)]
+        RDS[(PostgreSQL databases<br/>configured endpoints)]
         S3C[(S3 buckets)]
     end
 
@@ -252,11 +254,11 @@ flowchart TB
     NS1 & NS2 --> S3C
 ```
 
-- **Everything is containerized** (Docker) and deployed to **Kubernetes on AWS EKS**. Manifests are in the repo: [`/k8s`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/k8s) — deployments, services, horizontal pod autoscalers, migration jobs, scheduled workers.
+- **Everything is containerized** (Docker) and deployed to **Kubernetes on AWS EKS**. Manifests are in the repo: [`/k8s`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/k8s) — deployments, services, migration jobs, and scheduled workers. Service-specific manifests also live under each service’s `k8s` directory.
 - **CI/CD** — per-service GitHub Actions pipelines with branch-based promotion (`develop` → dev, `main` → test, version tags → production): [`.github/workflows`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/.github/workflows).
-- **Databases** — managed RDS/Aurora PostgreSQL; unstructured files on S3.
-- **Portability by construction** — the critical path is vanilla Kubernetes + PostgreSQL + S3, with no proprietary managed services baked in. Deployment region (including EU regions, relevant for data-residency requirements) is a configuration decision; and because the platform is AGPL open source, the entire stack can be independently operated by any party.
-- **Scaling** — horizontal pod autoscaling is already in place; scaling to large city counts is an infrastructure-sizing exercise, not a rearchitecture.
+- **Databases** — PostgreSQL endpoints are deployment configuration; Climate Advisor configurations reference RDS/Aurora, while root manifests also include in-cluster PostgreSQL deployments. Unstructured files use S3.
+- **Portability by construction** — the critical path is vanilla Kubernetes + PostgreSQL + S3, with AWS-specific deployment and storage integrations. Current workflows specify `us-east-1`; operating elsewhere requires updating those settings and provisioning the required services; and because the platform is AGPL open source, the entire stack can be independently operated by any party.
+- **Scaling** — Kubernetes deployments define replicas and resource settings. No HorizontalPodAutoscaler manifests were found in the service deployment directories; capacity and performance at larger city counts require measurement.
 
 ---
 
@@ -265,7 +267,7 @@ flowchart TB
 | Area | Standard |
 |---|---|
 | GHG accounting | GPC (Global Protocol for Community-Scale GHG Inventories) — encoded in the schema |
-| API description | OpenAPI, generated from code on every build |
+| API description | OpenAPI, generated from route annotations with `npm run openapi:build` |
 | Authorization | OAuth 2.0: authorization-code + PKCE, refresh tokens, RFC 8414 discovery |
 | AI integration | Model Context Protocol (MCP) |
 | Disclosure | Live CDP machine-to-machine submission |
@@ -295,7 +297,7 @@ Everything referenced above, in one place:
 |---|---|
 | Web platform + API service | [`/app`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app) |
 | REST API routes (`/api/v1`) | [`/app/src/app/api/v1`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1) |
-| Data models (~60 entities) | [`/app/src/models`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/models) |
+| Typed data models | [`/app/src/models`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/models) |
 | Backend service layer | [`/app/src/backend`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/backend) |
 | GPC questionnaire schema (as data) | [`manual-input-hierarchy.json`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/util/form-schema/manual-input-hierarchy.json) |
 | Internationalization (5 languages) | [`/app/src/i18n`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/i18n) |

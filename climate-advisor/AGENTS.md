@@ -66,13 +66,13 @@ Every script intended to be executed must include a **top-level docstring** desc
 - orchestration and business logic belong in `service/app/services/`.
 - external tool integrations belong in `service/app/tools/`.
 - cross-cutting helpers belong in `service/app/utils/`.
-- database session and persistence wiring belong in `service/app/db/` and `service/app/models/`.
+- database session and model wiring belong in `service/app/db/` and `service/app/models/`; Concept Note persistence adapters belong in the existing `service/app/persistence/` hierarchy.
 - top-level operational scripts belong in `scripts/` or `service/scripts/`, depending on whether they are repo-level or service-level.
 - prompts belong in `prompts/` and should be referenced through `llm_config.yaml` or explicit loader paths, not duplicated inline unless there is a strong reason.
 
 ### Folder placement must follow the existing hierarchy
 
-All directories containing code must include an `__init__.py` file to ensure proper package resolution. These files must be **empty or contain only a module-level docstring** - do not add imports or re-exports. Because the project uses absolute imports exclusively, convenience re-exports in `__init__.py` are unnecessary and risk introducing circular imports.
+All directories containing code must include an `__init__.py` file to ensure proper package resolution. These files must be **empty or contain only a module-level docstring** - do not add imports or re-exports. The contribution standard requires absolute imports; convenience re-exports in `__init__.py` are unnecessary and risk introducing circular imports. These are prescriptive rules for contributions, not a claim that every existing module already complies.
 
 Use the established Climate Advisor layout:
 
@@ -88,11 +88,14 @@ climate-advisor/
 │   │   ├── db/                 # DB session and persistence setup
 │   │   ├── middleware/         # Request context and middleware
 │   │   ├── models/             # DB and API models
+│   │   ├── persistence/        # Concept Note persistence adapters
 │   │   ├── routes/             # HTTP endpoints
 │   │   ├── services/           # Agent, embedding, CityCatalyst, workflow logic
 │   │   ├── tools/              # Tool implementations exposed to the agent
 │   │   └── utils/              # Shared helpers
-│   ├── migrations/             # Alembic migrations
+│   ├── migrations/             # Main service Alembic migrations
+│   ├── cnb_migrations/         # Separate Concept Note database migrations
+│   ├── Dockerfile             # Service image; build context is climate-advisor/
 │   ├── scripts/                # Service-scoped scripts
 │   └── tests/                  # pytest suite
 ├── docs/                       # Project docs
@@ -115,7 +118,7 @@ Notes:
 
 ## Prompt rules
 
-Prompt files for Climate Advisor live in `prompts/`, and `llm_config.yaml` is the source of truth for which prompt files are active.
+Runtime prompt files for Climate Advisor live in `prompts/`; evaluation judge prompts live in `benchmark/cnb/prompts/`. `llm_config.yaml` maps configured prompt entry points to files. `PromptsConfig` in `service/app/config/settings.py` loads those files and expands include fragments; the calling service selects which configured prompt to use.
 
 Full prompt files referenced by `llm_config.yaml` must use the required prompt schema. Reusable include fragments, such as `prompts/tools/*.md`, are runtime prompt fragments used by those full prompts; they may contain only focused tool policy or argument-contract text and do not need their own `<role>`, `<task>`, `<input>`, or `<output>` blocks unless they become directly configured prompt entries.
 
@@ -198,7 +201,7 @@ Use `script-quality-gate` when you add or change one.
 ### Module imports
 
 - Strictly use **absolute imports**, for example `from app.utils.foo import bar`. Do not use relative imports.
-- Always run scripts as modules using `python -m ...` from the project root.
+- Always run scripts as modules using `python -m ...` with the appropriate package root as the working directory. From `climate-advisor/`, use `uv run python -m scripts.cnb.research_funding_opportunity ...` for top-level scripts and `uv run --directory service python -m scripts.mlflow_preflight` for service scripts; this also makes service imports such as `app.utils.foo` resolvable.
 - Do not define module-level `__all__` export lists. With absolute imports, explicit symbol imports at the call site are clearer and avoid hidden export contracts.
 - **Never use wildcard imports** (`from module import *`). Always explicitly name the functions, classes, or objects you are importing.
   - Bad: `from app.utils.helpers import *`
@@ -250,7 +253,7 @@ Use `script-quality-gate` when you add or change one.
 
 ## CI/CD and deployment
 
-- Keep Docker and Kubernetes instructions consistent with the actual files in `Dockerfile`, `docker-compose.yml`, and `k8s/`.
+- Keep Docker and Kubernetes instructions consistent with the actual files in `service/Dockerfile`, `docker-compose.yml`, and `k8s/` (paths relative to `climate-advisor/`).
 - If run or deploy commands change, update `README.md` in the same change.
 
 ---

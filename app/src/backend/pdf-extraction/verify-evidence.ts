@@ -332,14 +332,18 @@ function verifyTableContext(
     [own, table.headers[0]].some((h) => MULTIPLIER.test(h))
   )
     return review("visual_review_required");
-  // A unit may also head the row-label column, but only for a column that
-  // prints no unit of its own ("Share (%)" is not in tCO2e). Other data
-  // columns say nothing about this cell.
+  // A unit may also head the row-label column, but only for a column and a
+  // cell that print no unit of their own ("Share (%)" or a "12.5%" cell is not
+  // in tCO2e). Any letter in the cell counts as a unit. Other data columns say
+  // nothing about this cell.
+  const cell = table.rows[row][col];
+  const ownUnit =
+    OWN_UNIT.test(own) || OWN_UNIT.test(cell) || /\p{L}/u.test(cell);
   const tied = (
     field === "unit"
-      ? [
-          ...new Set([own, ...(OWN_UNIT.test(own) ? [] : [table.headers[0]])]),
-        ].filter(unitReadable)
+      ? [...new Set([own, ...(ownUnit ? [] : [table.headers[0]])])].filter(
+          unitReadable,
+        )
       : [own]
   ).filter(inHeader);
   // "tCO2e per capita" is a rate, not an amount in tCO2e.

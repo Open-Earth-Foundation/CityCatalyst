@@ -1316,3 +1316,55 @@ describe("a multiplier right after the unit (R32)", () => {
     });
   });
 });
+
+describe("a table cell that prints its own unit (R33)", () => {
+  const unitForCell = (header: string, cell: string, value: string) =>
+    verifyObservations(
+      obs({
+        value,
+        unit: "tCO2e",
+        scope: null,
+        quote: cell,
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", cell]],
+          },
+        ],
+      }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    ["Share", "12.5%", "12.5"],
+    ["Share", "12.5 %", "12.5"],
+    ["Scope 1", "12.5 kt", "12.5"],
+    ["Scope 1", "12.5 MWh", "12.5"],
+    ["Scope 1", "1,200 t", "1,200"],
+  ])(
+    "does not lend the row-label header's unit to %j cell %j",
+    (header, cell, value) => {
+      const v = unitForCell(header, cell, value);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("still lends tCO2e to a plain numeric cell", () => {
+    expect(unitForCell("Scope 1", "1,200", "1,200").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});

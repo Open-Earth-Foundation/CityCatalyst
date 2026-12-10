@@ -121,8 +121,8 @@ without a `<use>` inside (`visual_unsafe_svg_use`; nested copies can freeze the
 browser). A rejected attempt's HTML is not stored; the chat runs the same `<use>`
 check on saved visuals and shows a note instead of an unsafe one.
 
-CNB chat calls send `prompt_cache_key="cnb_chat"`, so the long shared system
-prompt is served from the provider cache; each run logs `cached_tokens`.
+CNB chat calls send `prompt_cache_key="cnb_chat"` to support provider prompt
+caching; cache hits depend on the provider. Each run logs `cached_tokens`.
 
 ### Concept Note chapter structure
 
@@ -206,8 +206,8 @@ project JSON profile and embeds it in every research request so its sectors,
 location, interventions, finance route, and curated tags guide queries and
 project prioritization. Metadata-only project profiles are rejected. A
 canonical-funder snapshot is optional during discovery; when supplied, it adds
-possible canonical IDs for later review through one structured, low-reasoning
-LLM identity call. Returned IDs are validated against the supplied snapshot,
+possible canonical IDs for later review through one structured LLM identity call using the configured
+funder-identity model and reasoning effort. Returned IDs are validated against the supplied snapshot,
 and the call never narrows the search or selects an ID. Batch manifests contain
 only funder/program source seeds; they never contain hand-authored candidate
 projects. `target_funded_projects` optionally keeps each program run in breadth
@@ -421,9 +421,11 @@ token and sends it as `Authorization` for both thread creation and messages.
 The message stream sends an initial SSE comment and comment heartbeats every
 15 seconds while the agent is silent, including during chapter planning and
 semantic review. These bytes pass through the CityCatalyst chat proxy on the
-existing response; they add no HTTP requests or model calls. Generation remains
-request-bound: a disconnect observed by the service cancels it. Heartbeats
-prevent idle timeouts but do not provide reconnect or worker-restart recovery.
+existing response; they add no HTTP requests or model calls. General and
+Stationary Energy generation remain request-bound. Accepted Concept Note turns
+continue independently of a disconnected browser under a renewable thread lease;
+the workspace recovers their saved result from history. Heartbeats prevent idle
+timeouts; they do not replay SSE events or resume work after a worker restart.
 
 ```text
 event: message
@@ -446,8 +448,9 @@ data: {}
    - If `thread_id` is provided, validates that the thread exists and belongs to
      the user
 2. **Token Management**
-   - Loads the CityCatalyst access token from request context or thread context
-   - Refreshes it through CityCatalyst when needed
+   - Uses the request Authorization bearer validated through Core
+   - Preflight-renews it through CityCatalyst when needed; stored thread tokens
+     do not authorize a new write
 3. **Context Loading**
    - Loads pruned conversation history from PostgreSQL
    - If a `stationary_energy_draft_run_id` is active, loads the persisted draft
@@ -574,7 +577,7 @@ Stationary Energy `tool_result` payloads may include these `ui_event` values:
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.11 or 3.12 (`pyproject.toml` requires `>=3.11,<3.13`)
 - PostgreSQL 15+ (via Docker recommended)
 - `uv`
 
@@ -605,8 +608,9 @@ CA_CORS_ORIGINS=*
 OPENAI_API_KEY=your-openai-api-key
 LANGSMITH_API_KEY=your-langsmith-key
 
-# Optional - CityCatalyst integration
+# Required for authenticated CityCatalyst writes and integration
 CC_BASE_URL=http://localhost:3000
+CC_API_KEY=your-citycatalyst-service-key
 ```
 
 ### 3. Start PostgreSQL
@@ -768,12 +772,13 @@ and existing reasoning settings. Source partition budgets, concurrency limits,
 and embedding models are unchanged. Stored summaries are not
 automatically rebuilt by changing the model configuration.
 Stationary Energy draft proposals are generated deterministically from bounded
-CityCatalyst context, not by an LLM prompt. The environment is only for secrets
-such as `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, and `LANGSMITH_API_KEY`.
+CityCatalyst context, not by an LLM prompt. Environment variables supply secrets,
+database URLs, service integration, and operational overrides; model and prompt
+defaults live in `llm_config.yaml`.
 
 Prompt paths are also configured in `llm_config.yaml`:
 
-- `prompts.core` is the shared Clima base prompt used by every workflow
+- `prompts.core` is composed into general chat, CNB chat, and Stationary Energy review chat; other workers load their own configured prompts
 - `prompts.chat` is the workflow prompt for general Climate Advisor chat
 - `prompts.stationary_energy_review` is the workflow prompt for active
   Stationary Energy draft review chat
@@ -1068,8 +1073,10 @@ Operationally:
   a specific recovery hint without retaining an unsent message in chat history.
   Ready city-only runs remain supported; ordinary non-CNB chat is unaffected.
 - Eligible Concept Note chat turns receive compact summaries and the read-only,
-  single-document `concept_note.sources.query` capability. Raw Markdown, PDFs,
-  storage keys, credentials, and derived chunks are not persisted in the bundle.
+  single-document `concept_note.sources.query` capability, plus complete verified
+  source text when it fits the configured window. Apart from this budgeted
+  `source_text`, raw source content, storage keys, credentials, and derived chunks
+  are not persisted in the bundle.
 - Chapter drafting reserves H1 for the final document title and generates each
   template chapter at H2. A separate reconciler marks drafting leases left
   `running` for more than one hour as retryable.
@@ -1300,13 +1307,17 @@ database has not been migrated or is unavailable, the route returns
 
 ### Thread Table
 
-Stores conversation threads linked to users:
+Stores conversation threads linked to users. Simplified schema (indexes are
+managed by Alembic):
 
 ```sql
 CREATE TABLE threads (
   thread_id UUID PRIMARY KEY,
-  user_id VARCHAR(255) NOT NULL INDEX,
+  user_id VARCHAR(255) NOT NULL,
   inventory_id VARCHAR(255),
+  concept_note_run_id UUID REFERENCES concept_note_runs(run_id) ON DELETE CASCADE,
+  reply_turn_id UUID,
+  reply_turn_expires_at TIMESTAMP WITH TIME ZONE,
   context JSONB,
   title VARCHAR(255),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -1324,9 +1335,10 @@ Stores all messages in conversations:
 ```sql
 CREATE TABLE messages (
   message_id UUID PRIMARY KEY,
-  thread_id UUID FOREIGN KEY,
+  thread_id UUID NOT NULL REFERENCES threads(thread_id) ON DELETE CASCADE,
+  user_id VARCHAR(255) NOT NULL,
   text TEXT NOT NULL,
-  role ENUM('user', 'assistant'),
+  role message_role NOT NULL, -- enum: user, assistant, system
   tools_used JSONB,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -1363,20 +1375,16 @@ Vector storage for RAG:
 ```sql
 CREATE TABLE document_embeddings (
   embedding_id UUID PRIMARY KEY,
-  filename VARCHAR(255),
-  chunk_index INT,
-  chunk_size INT,
-  content TEXT,
-  embedding_vector VECTOR(3072),
-  model_name VARCHAR(100),
-  file_path VARCHAR(500),
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  model_name TEXT NOT NULL,
+  embedding_vector VECTOR NOT NULL,
+  filename VARCHAR(500) NOT NULL,
+  file_path VARCHAR(1000),
+  file_type VARCHAR(50) NOT NULL,
+  chunk_content TEXT NOT NULL,
+  chunk_index INT NOT NULL,
+  chunk_size INT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
-
-CREATE INDEX ix_document_embeddings_vector
-ON document_embeddings
-USING ivfflat (embedding_vector vector_cosine_ops)
-WITH (lists = 100);
 ```
 
 ## Vector Database Setup
@@ -1410,16 +1418,14 @@ embedding_service:
   requests_per_minute: 3000
 ```
 
-### 3. Create Vector Index (After Data)
+### 3. Vector Index Planning
 
-```bash
-docker exec ca-postgres psql -U climateadvisor -d climateadvisor << EOF
-CREATE INDEX IF NOT EXISTS ix_document_embeddings_vector
-ON document_embeddings
-USING ivfflat (embedding_vector vector_cosine_ops)
-WITH (lists = 100);
-EOF
-```
+The migrated `embedding_vector` column is dimension-unconstrained (`VECTOR`),
+and migrations do not create an approximate vector-similarity index. Search
+works without one. Before adding an index, inspect the stored model/dimensions
+and choose an index expression and operator class compatible with that data and
+the installed pgvector version; do not assume the unconstrained column can use
+a generic IVFFlat index unchanged.
 
 ## API Endpoints
 
@@ -1459,6 +1465,7 @@ GET /ready
 
 ```http
 POST /v1/threads
+Authorization: Bearer <citycatalyst_user_token>
 Content-Type: application/json
 
 {
@@ -1474,7 +1481,7 @@ Content-Type: application/json
 {
   "thread_id": "550e8400-e29b-41d4-a716-446655440000",
   "inventory_id": "inv-456",
-  "context": { "data": "..." }
+  "context": { "data": "...", "access_token": "<validated_request_bearer>" }
 }
 ```
 
@@ -1482,6 +1489,7 @@ Content-Type: application/json
 
 ```http
 POST /v1/messages
+Authorization: Bearer <citycatalyst_user_token>
 Content-Type: application/json
 
 {
@@ -1555,11 +1563,16 @@ uv run --directory service pytest tests/test_health.py tests/test_stream_resilie
 
 ### Token Management
 
-1. **Token from request**: Client includes JWT in payload context
-2. **Token from thread**: Service loads token from existing thread context
-3. **Token refresh**: If token expires, service calls the CityCatalyst token
-   endpoint
-4. **Token persistence**: Valid tokens are stored in thread context JSONB
+1. **Authenticate each write**: Client supplies `Authorization: Bearer <token>`;
+   Core validates the canonical subject against body `user_id`.
+2. **Normalize stored credentials**: Body credential aliases are discarded; the
+   validated request bearer is stored as `context.access_token`. A stored token
+   cannot authorize a later write.
+3. **Preflight renewal**: Internal Core tool calls share the authenticated turn
+   context, renewing a token expired or within 10 minutes of expiry. A subsequent
+   401/403 fails without replay.
+4. **Renewed-token persistence**: Normal stream completion saves a renewed bearer;
+   failed or cancelled turns do not persist that renewal.
 
 ### Inventory API Access
 
@@ -1796,7 +1809,10 @@ source/template/requirement fingerprints; shipped fixtures remain pending.
 Generated source summaries are excluded from all judge inputs.
 Production generation is unchanged.
 
+Run from `climate-advisor/`, with the service package on the import path:
+
 ```bash
+export PYTHONPATH=service
 uv run pytest benchmark/cnb/tests -q
 uv run python -m benchmark.cnb.scripts.evaluate --label baseline
 uv run python -m benchmark.cnb.scripts.evaluate \
@@ -1816,7 +1832,7 @@ runs live in [`benchmark/cnb/`](benchmark/cnb/benchmark.md); reusable provider
 usage accounting lives in `benchmark/utils/`. Pass
 `--results-dir benchmark/cnb/results` to save a run with the committed ones. Only the
 runs are committed; build that folder's viewer with
-`uv run python -m benchmark.cnb.scripts.publish --results-dir benchmark/cnb/results`.
+`PYTHONPATH=service uv run python -m benchmark.cnb.scripts.publish --results-dir benchmark/cnb/results`.
 
 The live evaluation requires `OPENROUTER_API_KEY` for the production models and
 `models.cnb_golden_set_judge` in `llm_config.yaml`. Review the four judge prompts in
@@ -1827,7 +1843,7 @@ production PDF conversion, partial reports, approved-baseline comparison and
 downloadable viewer bundles. See [delivery setup and approvals](benchmark/cnb/DELIVERY.md)
 for credentials, trusted baseline selection, retention and exit codes.
 
-`python -m benchmark.cnb.scripts.calibrate` evaluates the judge against separately
+`PYTHONPATH=service uv run python -m benchmark.cnb.scripts.calibrate` evaluates the judge against separately
 human-approved candidates, with labels hidden from requests. The 24 proposed
 cases cover English/Polish, tables, units, dates and responsibilities; none are
 yet human-approved. Reports separate agreement, serious false passes, pending
@@ -1968,7 +1984,7 @@ research entrypoints continue to use `start_run` and `workflow_trace`.
 `MLFLOW_ASYNC_LOGGING_ENABLED` alone does not offload artifact or run-lifecycle I/O.
 The shared trace experiment is configured once at initialization; trace metadata
 uses `mlflow.sourceRun`, `mlflow.trace.session`, and `mlflow.trace.user`, supported
-by the pinned MLflow 3.2 runtime.
+by the locked MLflow runtime (currently 3.16.0).
 
 CNB user interactions use stable, non-dynamic `mlflow.runName` values:
 
@@ -2020,10 +2036,10 @@ an independent async context and trace, correlated to the durable thread ID
 Standalone workflow roots retain structured inputs/outputs and the same prompt
 library and redaction. Workflow results are not presented as invented chat replies.
 
-This compaction requires MLflow 3.2 or later (the lockfile remains on 3.2.0) and
+This compaction uses MLflow 3.2 or later (the lockfile currently resolves 3.16.0) and
 uses its [span processing API](https://mlflow.org/docs/latest/api_reference/python_api/mlflow.tracing.html).
-MLflow 3.2 lacks a public event-removal API, so event filtering uses an isolated
-OpenTelemetry event-buffer operation covered by real SDK export/readback tests.
+Event filtering currently uses an isolated OpenTelemetry event-buffer operation
+covered by real SDK export/readback tests.
 Run `python -m pytest tests/test_conversation_observability.py` from `service/`
 for offline provider-stream, tool-execution, prompt-reference, and cancellation
 coverage. These changes apply to newly emitted traces; historical traces are not
@@ -2171,8 +2187,8 @@ that Docker Desktop is running and `docker version` shows both client and
 server sections.
 
 ```bash
-# Test connection
-uv run --directory service python -c "from app.db.session import get_session_factory; print('OK')"
+# Test service/database readiness (requires the service running on port 8081)
+curl --fail http://localhost:8081/ready
 
 # Check migrations
 uv run --directory service python -m alembic current
@@ -2227,7 +2243,7 @@ uv run --directory service pytest tests/ -v
 
 ## License
 
-See `LICENSE.md` for details.
+See the repository [LICENSE](../LICENSE) for details.
 
 ## CNB reasoning summary streaming (CC-907)
 
@@ -2236,7 +2252,7 @@ an explicit workflow stage and optional chapter title/completion counts. Reasoni
 includes a model stream/item/part `id`, stage, optional chapter title, and text
 `delta`; `replace: true` corrects a previously displayed summary.
 
-Main chat and source workers use OpenRouter's Responses API with detailed
+CNB chat and source workers use OpenRouter's Responses API with detailed
 summaries and `store: false`. Edit planner/reviewer calls use Chat Completions
 with detailed summaries and `exclude: false`. Settings are centralized in
 `app/utils/cnb_model_settings.py`; each role retains its configured effort.
@@ -2257,7 +2273,9 @@ Markdown headings and emphasis retain this styling instead of looking like final
 answers. The section can be collapsed using its disclosure row. Before a summary arrives, it shows
 a neutral thinking indicator. Summaries clear on completion, failure, or
 cancellation. Interrupted streams without a terminal event restore controls
-through the error path. This does not provide durable reconnect/restart recovery.
+through the error path. Accepted CNB turns can still finish and save their reply
+after disconnect; history polling recovers the answer, but reasoning summaries
+are transient and worker restarts do not resume generation.
 
 See [validation and reproduction](docs/cnb-reasoning-validation.md) for focused
 checks, manual verification steps, and remaining limitations.

@@ -11,7 +11,7 @@ The goal is to help a technical non-coder understand:
 - what each block outputs,
 - and which parts are still placeholders for future work.
 
-This document is based on the checked-in mock payloads in `data/mock/`, especially:
+Paths are relative to `hiap-meed/`. This description is verified against the request models, orchestrator, scoring blocks, and service clients under `app/`. Checked-in examples in `data/mock/` include:
 
 - `prioritizer_exclusion_preview_request_mock.json`
 - `prioritizer_request_mock.json`
@@ -115,6 +115,10 @@ File:
 Fields that affect the result:
 
 - `requestData.topN`
+- `requestData.createExplanations`
+- `requestData.requestedLanguages`
+- `requestData.cityDataList[].locode`
+- `requestData.cityDataList[].countryCode`
 - `requestData.cityDataList[].weightsOverride.impact`
 - `requestData.cityDataList[].weightsOverride.alignment`
 - `requestData.cityDataList[].weightsOverride.feasibility`
@@ -127,6 +131,8 @@ Fields that affect the result:
 What these are used for:
 
 - `topN` controls how many ranked actions are returned.
+- `locode` selects city-scoped context and scores; `countryCode` selects legal assessments and is passed to the feasibility endpoints.
+- `createExplanations` requests the optional explanation stage, subject to the feature switch and model settings in `llm_config.yaml`.
 - `weightsOverride` changes how much Impact, Alignment, and Feasibility matter in the final score.
 - `weightsOverride` may be partial. Any missing keys are filled from the defaults before validation, and the resolved final `impact/alignment/feasibility` set must sum to `1.0`.
 - `excludedActionIds[]` removes user-confirmed exclusions before scoring.
@@ -154,7 +160,7 @@ What these are used for:
   - `no_preference`
 - `no_preference` is allowed as a neutral choice but may not be combined with other timeframe values.
 - `requestData.requestedLanguages` controls the requested non-English display languages for post-ranking output. The backend always prepends canonical English, generates explanations in English once, then translates that completed batch into the requested non-English languages. Invalid translation output is retried once; if translation still fails, the canonical English explanations remain in the response with a warning.
-- The backend generates each requested language independently from the same curated evidence and deterministic terminology in `app/modules/prioritizer/translations.yaml`.
+- English generation and subsequent translation use deterministic terminology from `app/modules/prioritizer/translations.yaml`.
 - `totalEmissions` values are the main city emissions numbers used in the Impact block.
 - `activityType` rows are preserved for future activity-data-level matching and diagnostics, but they do not currently change ranking output.
 
@@ -260,7 +266,8 @@ What these are used for:
 
 - `countryCode` selects the legal rows for the request.
 - `verdictCategory` drives the Hard Filter.
-- `verdictScore` drives the legal half of the Feasibility block.
+- `verdictScore` drives the legal component, weighted at `0.34` of Feasibility.
+- This JSON file is a supported mock source. Runtime legal assessments normally come from the S3 CSV described in section 4; the former public legal API client is disabled.
 
 ### Action policy scores data
 
@@ -291,7 +298,7 @@ For one city, the service now works in this order:
 3. Call the ranking endpoint with confirmed `excludedActionIds[]`.
 4. Read the requested number of results (`topN`) and the final scoring weights.
 5. Build city emissions totals from the caller request.
-6. Load city context, actions, legal assessments, and action policy scores.
+6. Load city context, actions, legal assessments, action policy scores, mitigation feasibility scores, and financial feasibility scores; select the mitigation action catalogue.
 7. Apply the Hard Filter to remove confirmed exclusions and legally blocked actions.
 8. Score the remaining actions for Impact.
 9. Score the remaining actions for Alignment.
@@ -311,7 +318,8 @@ Input field:
 Rule:
 
 - If `requestData.topN` is provided and greater than zero, the pipeline uses that value.
-- Otherwise the default is `20`.
+- If omitted, use the positive integer configured in `HIAP_MEED_TOP_N`, or `20` when that variable is unset or blank.
+- A provided zero or negative `topN` is rejected by API validation; it does not select the default.
 
 Output:
 
@@ -335,7 +343,7 @@ Validation rules:
 
 - The three weights must exist.
 - No weight may be negative.
-- The three weights must add up to exactly `1.0`.
+- The resolved weights must sum to `1.0` within floating-point tolerance (`rel_tol=1e-9`, `abs_tol=1e-9`). Unknown weight keys are rejected.
 
 Output:
 
@@ -378,6 +386,8 @@ Example:
 The Hard Filter removes actions before scoring begins.
 
 This block does not give a numeric score. Its role is simply to decide which actions are still allowed to continue.
+
+Biome filtering is not implemented. Legal assessments are selected by request `countryCode`; failure to fetch the S3 source raises an upstream dependency error. The missing-row behavior below applies only after the source has been loaded successfully.
 
 ### 4.1 Inputs
 
@@ -449,9 +459,9 @@ Preview behavior before ranking:
   - `water_quality`
 - Sector preferences are resolved deterministically from action sector metadata.
 - Co-benefit preferences are resolved deterministically by finding selected co-benefits with negative `impact_numeric`.
-- Free-text preferences use a guarded LLM resolver only when enabled by `HIAP_MEED_FREE_TEXT_EXCLUSIONS_ENABLED=true` and `HIAP_MEED_FREE_TEXT_EXCLUSIONS_MODEL`.
+- Free-text preferences use a guarded LLM resolver only when `features.free_text_exclusions_enabled=true` and `models.free_text_exclusions.name` is configured in `llm_config.yaml`.
 - The free-text request is shortened to at most `400` characters before prompt building.
-- The free-text prompt uses the full action catalog, but only action ID, action name, action category, action subcategory, and a shortened description are sent for each action.
+- The free-text prompt uses the full selected mitigation catalogue, but only action ID, action name, intervention type, action role, and a shortened description are sent for each action.
 - The preview response returns proposed actions, grouped summary counts, and warnings so the user can confirm the final `excludedActionIds[]`.
 
 #### Part B: legal verdict screening
@@ -493,13 +503,40 @@ Important evidence fields:
 - `legal_assessment_present`
 - `legal_verdict_category`
 - `legal_verdict_score`
-- `legal_ownership_category`
-- `legal_restrictions_category`
+- `legal_assessment_summary.ownership_category`
+- `legal_assessment_summary.restrictions_category`
 
 Business interpretation:
 
 - `valid_actions` move into scoring.
 - Any action removed here never receives an Impact, Alignment, Feasibility, or Final score.
+
+### 4.5 Architecture diagram
+
+```mermaid
+graph TD
+  ActionTbl[(Action)]
+  Confirmed[(Frontend excludedActionIds)]
+  LegalTbl[(ActionLegalAssessment<br/>country filtered)]
+
+  Excl{Excluded by city?}
+  Legal{Verdict category blocked?}
+
+  DiscardExcl((Discarded<br/>Excluded))
+  DiscardLegal((Discarded<br/>Legally blocked))
+  Valid[Valid Actions for Scoring]
+
+  ActionTbl --> Excl
+  Confirmed -.-> Excl
+
+  Excl -- Yes --> DiscardExcl
+  Excl -- No --> Legal
+
+  LegalTbl -.-> Legal
+
+  Legal -- Yes --> DiscardLegal
+  Legal -- No --> Valid
+```
 
 ## 5. Impact Block
 
@@ -519,6 +556,8 @@ Score semantics used in this document:
   - Current examples: the Alignment other-preference co-benefit component and missing Feasibility legal, mitigation, or financial component rows.
 - Not every component uses `0.5` as neutral.
   - Example: a missing policy support score remains `0.0` because that component measures support, not beneficial-versus-harmful effect.
+
+Only `valid_actions` from the Hard Filter enter this block; the same eligible set feeds Alignment and Feasibility. No run-relative max-normalization is applied to Impact.
 
 ### 5.1 Inputs
 
@@ -672,7 +711,7 @@ Main output:
 Key evidence fields:
 
 - `action_subsector_keys`
-- `impact_text`
+- `impact_band`
 - `reduction_multiplier`
 - `timeline_bucket`
 - `timeline_score`
@@ -684,6 +723,38 @@ Key evidence fields:
 - `impact_block_score`
 - `subsector_contributors`
 
+### 5.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  CityReq[(Frontend city emissions by GPC ref)]
+  MitMap[(Action.emissions)]
+  ActionTbl[(Action)]
+
+  Rel[Matched subsector emissions]
+  Band[Reduction band multiplier]
+  Time[Timeline component]
+
+  Combine[Impact Score]
+  ImpactOut[Impact Scores]
+  ImpactExplain[Impact Evidence optional]
+
+  Valid --> Rel
+  CityReq -.-> Rel
+  MitMap -.-> Rel
+
+  MitMap -.-> Band
+  ActionTbl -.-> Time
+
+  Rel --> Combine
+  Band --> Combine
+  Time --> Combine
+
+  Combine --> ImpactOut
+  Combine -.-> ImpactExplain
+```
+
 ## 6. Alignment Block
 
 The Alignment block measures how well each action fits the city's strategic priorities.
@@ -692,7 +763,7 @@ In the current implementation, this score is driven by:
 
 - policy support,
 - sector preference,
-- other strategic preferences expressed in free text,
+- selected co-benefit priorities,
 - and preferred implementation timeframe.
 
 ### 6.1 Inputs
@@ -710,10 +781,12 @@ From the action catalog:
 - `actions[].timelineForImplementation`
 - `actions[].coBenefits`
 
-From the action policy scores file:
+From city-scoped `GET /api/v1/cities/{locode}/action-policy-scores`, or
+`data/mock/action_policy_scores_api_mock.json` in mock mode:
 
 - `scores[].src_action_id`
 - `scores[].policy_support_score`
+- `scores[].policy_evidence[]` (policy signals retained as evidence)
 
 ### 6.2 Logic
 
@@ -754,7 +827,7 @@ Primary sector mapping from emissions sector code:
 - `IV` -> `ippu`
 - `V` -> `afolu`
 
-If the emissions sector code is missing, the service can also use exact canonical sector labels already present in action category or action subcategory. It does not use loose aliases such as "mobility" or "energy".
+The resolver uses only `emissions.sector_number`. A missing or unrecognized code produces no sector tags; it does not fall back to action category, subcategory, or loose aliases.
 
 Then the pipeline checks whether the resolved sector appears in:
 
@@ -891,6 +964,38 @@ Key evidence fields:
 - `policy_score_present`
 - `policy_evidence`
 
+Alignment evidence also records selected/scored co-benefits and per-selection impact/match diagnostics. Preference keys are used directly, without LLM preference mapping.
+
+### 6.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  PolicyScore[(ActionPolicyScore)]
+  Pref[(CityStrategicPreferences)]
+  ActionTbl[(Action)]
+
+  Policy[Policy alignment score]
+  PrefBoost[Preference boost score]
+
+  Combine[Alignment Score]
+  AlignOut[Alignment Scores]
+  AlignExplain[Alignment Evidence optional]
+
+  Valid --> Policy
+  PolicyScore -.-> Policy
+
+  Valid --> PrefBoost
+  Pref -.-> PrefBoost
+  ActionTbl -.-> PrefBoost
+
+  Policy --> Combine
+  PrefBoost --> Combine
+
+  Combine --> AlignOut
+  Combine -.-> AlignExplain
+```
+
 ## 7. Feasibility Block
 
 The Feasibility block measures how practical the action looks for the city.
@@ -919,7 +1024,8 @@ Fields returned mainly as evidence:
 - `[].analysis_date`
 - `[].generation_method`
 
-From the mitigation feasibility scores endpoint:
+From the mitigation feasibility scores endpoint, or
+`data/mock/action_mitigation_feasibility_scores_api_mock.json` in mock mode:
 
 - `scores[].src_action_id`
 - `scores[].action_score`
@@ -930,7 +1036,8 @@ From the mitigation feasibility scores endpoint:
 - `scores[].breakdown`
 - `scores[].rank_within_city`
 
-From the climate-finance feasibility endpoint:
+From the climate-finance feasibility endpoint, or
+`data/mock/action_financial_feasibility_scores_api_mock.json` in mock mode:
 
 - `data[].action_id`
 - `data[].financial_feasibility`
@@ -1020,7 +1127,7 @@ If financial_feasibility is missing, financial feasibility component = 0.5
 Important details:
 
 - The first implementation consumes only the compact batch evidence.
-- The upstream row can include links to detail, opportunities, and projects; hiap-meed preserves those links in evidence but does not fetch the additional detail endpoints yet.
+- Ranking preserves upstream links to detail, opportunities, and projects without fetching those detail endpoints. The separate action-report flow fetches named finance opportunities and comparable projects through `app/modules/prioritizer/services/report_context_enrichment.py`.
 - Route and reason are retained as compact evidence and can be transformed by the explanation layer into UI-friendly wording.
 
 #### Final Feasibility formula
@@ -1048,7 +1155,7 @@ Main output:
 
 - `feasibility_score`
 
-Key evidence fields in `012_feasibility.json` are grouped per component:
+The full diagnostics artifact uses the event-indexed filename `NNN_feasibility.json`; resolve the actual filename through `manifest.json` → `artifact_pointers.block_evidence.feasibility`. Its evidence fields are grouped per component:
 
 - `legal`
   - `assessment_present`
@@ -1099,9 +1206,45 @@ Key evidence fields in `012_feasibility.json` are grouped per component:
   - `links`
 - `feasibility_score`
 
+### 7.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  LegalRows[(Action legal assessments)]
+  MitRows[(Action mitigation feasibility scores)]
+  FinRows[(Action financial feasibility scores)]
+
+  LegalSoft[Legal verdict component<br/>weight 0.34]
+  MitFit[Mitigation feasibility component<br/>weight 0.33]
+  FinFit[Financial feasibility component<br/>weight 0.33]
+
+  Combine[Feasibility Score]
+  FeasOut[Feasibility Scores]
+  FeasExplain[Feasibility Evidence optional]
+
+  Valid --> LegalSoft
+  LegalRows -.-> LegalSoft
+
+  Valid --> MitFit
+  MitRows -.-> MitFit
+
+  Valid --> FinFit
+  FinRows -.-> FinFit
+
+  LegalSoft --> Combine
+  MitFit --> Combine
+  FinFit --> Combine
+
+  Combine --> FeasOut
+  Combine -.-> FeasExplain
+```
+
 ## 8. Final Scoring Block
 
 The Final Scoring block turns the three block scores into one overall score and then creates the final ranked list.
+
+Default weights and component mappings are defined in `app/modules/prioritizer/scoring_config.py`.
 
 ### 8.1 Inputs
 
@@ -1146,7 +1289,7 @@ The three final weights must add up to `1.0`.
 Actions are sorted in this order:
 
 1. Higher final score comes first.
-2. If final scores are tied, compare the block scores in the order of the highest final weights.
+2. If final scores are tied, compare block scores by descending final weight. Equal weights use the fixed order Impact, Alignment, Feasibility.
 3. If there is still a tie, sort alphabetically by `action_id`.
 
 Business interpretation:
@@ -1164,7 +1307,7 @@ After sorting:
 
 The ranking system is competitive ranking:
 
-- equal scores share the same rank
+- exactly equal `final_score` values share the same rank, even if pillar tie-breakers determine their display order
 - the next rank number is skipped accordingly
 
 Example:
@@ -1199,7 +1342,7 @@ For each ranked action, the output includes:
 
 Important current behavior:
 
-- `evidence_summary.feasibility` keeps `feasibility_score` at the top level and groups detailed component evidence under `legal`, `mitigation_feasibility`, and `financial_feasibility`
+- `evidence_summary.feasibility` keeps `feasibility_score` at the top level and groups the compact response subset under `legal`, `mitigation_feasibility`, and `financial_feasibility`; the diagnostics artifact contains the full component breakdown
 - `evidence_summary.feasibility.legal` includes the public legal authority/restriction categories and scores, plain-language ownership and restriction descriptions in English and Spanish, legal justification in Spanish and English, and normalized legal reference strings from the S3 legal classification source when a row is available.
 - `explanations` is `{}` unless `requestData.createExplanations=true` and the explanation call succeeds
 - Explanations are generated only after ranking is finished; they do not change scores or ranks
@@ -1210,13 +1353,14 @@ Important current behavior:
   3. the single weakest feasibility component, or a supportive feasibility reason when feasibility is not a constraint.
 - The generated text should explain why the ranking looks the way it does without repeating the numeric score bars already present in the response.
 - The explanation stage returns explanation texts keyed by language code per action.
-- Every requested explanation language is generated independently after ranking; recurring GPC, co-benefit, timeframe, feasibility, finance-route, score, and legal-verdict labels come from the shared translation catalogue.
+- Canonical English explanations are generated once after ranking, then the completed batch is translated into all requested non-English languages. Recurring GPC, co-benefit, timeframe, feasibility, finance-route, score, and legal-verdict labels come from the shared translation catalogue.
 - Response metadata records `generated_languages` as the languages actually present in the returned explanation payload.
 - Explanations receive `cityStrategicPreferenceCoBenefitKeys[]` directly from the request context
 - The backend logs a warning if the explanation prompt becomes unusually large
-- If explanation generation fails or times out, ranking still returns normally with `explanations={}`
+- If canonical English generation fails or times out, ranking still returns normally with `explanations={}`. If only translation fails, English explanations remain available with a warning.
 - When explanation artifacts are enabled, the run folder stores:
-  - `llm/explanations/<language>_prompt.txt`
+  - `llm/explanations/en_prompt.txt`
+  - `llm/explanation_translations_prompt.txt` (when translation produces a prompt artifact)
   - `llm/explanations_io.json`
 
 Key metadata includes:
@@ -1240,11 +1384,36 @@ from the legal classification source. The metadata
 `hard_filter_evidence_by_action_id` map remains available as the diagnostic
 hard-filter trace.
 
+### 8.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  Impact[Impact Scores]
+  Align[Alignment Scores]
+  Feas[Feasibility Scores]
+  Weights[(Weights)]
+
+  Final[Final Score]
+  Rank[Rank actions]
+  Out[Final Prioritized Action List]
+
+  Impact --> Final
+  Align --> Final
+  Feas --> Final
+  Weights -.-> Final
+
+  Final --> Rank
+  Valid -.-> Rank
+
+  Rank --> Out
+```
+
 ## 9. How the Final Ranked List Is Created
 
 The final ranked list is produced in this sequence:
 
-1. Start with the full action catalog.
+1. Start with the selected mitigation action catalogue.
 2. Remove confirmed exclusions and actions blocked by the Hard Filter.
 3. Score every remaining action for Impact.
 4. Score every remaining action for Alignment.
@@ -1275,7 +1444,7 @@ Current behavior:
 
 - raw exclusion preferences are resolved by the preview endpoint before ranking
 - ranking accepts only confirmed `excludedActionIds[]`
-- free-text preview matching is optional and guarded by environment config
+- free-text preview matching is optional and guarded by `llm_config.yaml` feature and model settings
 
 ### Implemented and deterministic: `cityStrategicPreferenceCoBenefitKeys`
 
@@ -1285,13 +1454,13 @@ Current behavior:
 - validated against the allowed co-benefit taxonomy
 - contributes to the Alignment block through normalized selected co-benefit impact values
 
-### Placeholder 3: ranked action `explanations`
+### Implemented: optional ranked action `explanations`
 
 Current behavior:
 
 - `{}` unless `requestData.createExplanations=true` and explanation generation succeeds
 - when generated, the field is an object keyed by language code
-- each requested language is generated independently using the shared terminology catalogue
+- canonical English is generated once and then translated into requested non-English languages using the shared terminology catalogue
 - `/v1/explanations/translate` remains available as a separate stateless endpoint for caller-supplied canonical English text; it accepts only catalogue-supported targets and injects the same deterministic terminology into its translation prompt. The prioritization flow uses the same translation service internally after generating its canonical English batch.
 
 Planned improvements:

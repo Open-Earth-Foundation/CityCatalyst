@@ -78,7 +78,6 @@ export const POST = apiHandler(async (req, { session }) => {
     throw new createHttpError.BadRequest("Current password is incorrect!");
   }
 
-  // Update password
   const passwordHash = await bcrypt.hash(body.confirmPassword, 10);
   const updatePassword = await user.update({ passwordHash });
 

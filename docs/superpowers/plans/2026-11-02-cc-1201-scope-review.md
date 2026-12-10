@@ -10,6 +10,16 @@
 
 **Design:** The design was approved in the conversation: compare any known reference/scope pair, hold conflicts until a human decides, allow reference and scope edits, retain originals and decisions, and do not flag a reference with no defined catalogue scope. No separate design document exists.
 
+## Historical scope and source audit — 2026-12-10
+
+This is the November 2026 implementation plan and execution record, not an instruction to resume work. Checkboxes, test counts, local/uncommitted state and PR-update statements below describe that session; they do not establish current branch, PR, deployment or test status. Historical runs were not repeated for this audit.
+
+Source inspection confirms the nullable history model, write-once trigger and destructive rollback in `app/src/models/ImportedInventoryFile.ts` and `app/migrations/20261103000000-add-import-review-history.cjs`. `app/src/backend/ImportResultBuilder.ts` separates column mappings from row decisions, binds decisions to file/row evidence and rejects incompatible corrections. The legacy branch in `app/src/app/api/v1/city/[city]/inventory/[inventory]/import/approve/route.ts` reserves an attempt and commits inventory changes, history and completion in one transaction. Relevant regression cases remain in `app/tests/backend/gpc-real-catalogue-import.jest.ts` and `app/tests/backend/import-review-history-migration.jest.ts`; their presence is not a new passing test result.
+
+The original architecture is no longer universal: `app/src/backend/ingest/ghgi-run.ts` selects a runner path for supported non-PDF structured inputs, including near-eCRF and CIRIS. That branch of the approval route returns before legacy history finalization; it does not write `reviewHistory`, and replacement occurs in a separate transaction before the runner. Do not infer this plan's history/atomic-replacement guarantees for that path. PDF and other inputs excluded by `shouldCommitViaGhgiRunner` retain the legacy branch.
+
+Two details have expanded since the trace below: `scopeFromLabel` in `app/src/util/GHGI/gpc-ref-resolver.ts` also recognizes “outside [the] city boundary” as scope 3, and import-status access uses `uploadedByOrOrphaned` (current uploader or a null uploader), alongside inventory access and city/inventory/file filters. The isolated catalogue observations and reported test results below remain historical evidence, not a query of today's deployed database.
+
 ## Constraints and decisions
 
 - Do not automatically convert `III.x.3` to `.2` based on file scope. BASIC/BASIC+ exclusions continue to follow the final reference.

@@ -1,5 +1,7 @@
 # External extraction pipelines vs built-in import (CC-1295, 2026-11-19)
 
+> Historical study at commit `c5dec265a`, scorer version 2. Results, prices and recommendations below describe the November 19 experiment, not current vendor offerings or import behavior. CC-1311 later added subsector-row storage and exclusion propagation; scorer 3 later added subsector wildcard matching. See the [CC-1311 comparison](cc-1311-rescore-2026-11-20.md) and [scorer 3 rescore](subsector-scoring-rescore-2026-11-23.md). Original measurements are preserved here.
+
 Comparison of the built-in PDF import with three external document-extraction services and with Mirco's agent pipeline. All runs used the same scorer, the same import path (approve, then read back) and commit `c5dec265a`. This is a reduced study (about US$ 3 budget, approved 18 Nov). The full run (about US$ 320) was not done, so read every vendor result as a single data point.
 
 The per-attempt `results.json` and `extracted-values.json` files and the vendor generators were removed before merge. They are in commit [`54b066c8a`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs) (generators under [`app/scripts/pdf-benchmark/generators/`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/54b066c8acf67898fe78477b9bb2b153ee904c60/app/scripts/pdf-benchmark/generators)).
@@ -14,7 +16,7 @@ The per-attempt `results.json` and `extracted-values.json` files and the vendor 
 | LlamaExtract Agentic Plus | C-018 | 1 | [2026-11-19-0212-c5dec265a-llamacloud](./2026-11-19-0212-c5dec265a-llamacloud/report.md) |
 | Mistral Document AI annotations (`mistral-ocr-4-1`, whole document) | C-018 | 1 | [2026-11-19-0212-c5dec265a-mistral](./2026-11-19-0212-c5dec265a-mistral/report.md) |
 
-All pipeline runs are exploratory and change no baseline. No case in this selection has a baseline yet. C-015 to C-021 have row-level answer keys; C-022 to C-025 are scored on the total only.
+The external/precomputed pipeline runs are marked exploratory and do not update a baseline. The three-attempt built-in runs are not marked exploratory in their reports or the index; their reports record no existing baseline for this selection. That does not establish whether those built-in runs wrote a baseline. C-015 to C-021 have row-level answer keys; C-022 to C-025 are scored on the total only.
 
 ## Built-in vs Mirco's pipeline, C-015 to C-025, 3 attempts each
 

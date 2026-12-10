@@ -99,10 +99,8 @@ export interface MeedContextFacts {
 /**
  * One live line per area.
  *
- * Areas whose numbers come from the ranking or the inventory quote those
- * directly. The rest fall back to the short detail line the owning wizard step
- * wrote when the user filled it in, and to "not entered yet" when there is
- * nothing to report — never to a made-up figure.
+ * The fallback depends on the area. Finance and context use a computed-data
+ * message when their data is unavailable.
  */
 export function contextSummary(
   area: MeedContextArea,

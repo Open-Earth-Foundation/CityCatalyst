@@ -1,4 +1,3 @@
-// app/[lng]/oauth/authorize/AuthorizeForm.tsx
 "use client";
 
 import { useTranslation } from "@/i18n/client";

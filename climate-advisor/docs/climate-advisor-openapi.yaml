@@ -3,7 +3,14 @@ info:
   title: Climate Advisor Service API
   version: 0.1.0
   description: |
-    API for the Climate Advisor microservice. Provides health checks and chat endpoints.
+    Manually maintained, partial description of the Climate Advisor health and chat API.
+    Schemas below describe the listed chat routes. Additional routes, including
+    readiness, CNB, Stationary Energy, and development endpoints, are omitted;
+    consult the running service's `/openapi.json` and `service/app/main.py`
+    for the complete route inventory. This file does not describe the Core
+    internal upload-delivery contract.
+    Listed error responses are not exhaustive: ownership, readiness, concurrent
+    reply, edit-operation, and storage failures depend on the selected workflow.
 
     `POST /v1/threads` and `POST /v1/messages` require a CityCatalyst user bearer.
     Climate Advisor validates it at Core identity before any write. Core's canonical
@@ -57,6 +64,7 @@ paths:
   /v1/threads/{thread_id}/messages:
     get:
       summary: List thread messages (oldest first)
+      description: Returns all messages by default; with limit, returns the most recent messages in chronological order.
       parameters:
         - name: thread_id
           in: path
@@ -69,6 +77,7 @@ paths:
           required: true
           schema:
             type: string
+            minLength: 1
         - name: limit
           in: query
           required: false
@@ -98,7 +107,7 @@ paths:
               $ref: '#/components/schemas/MessageCreateRequest'
       responses:
         '200':
-          description: SSE stream of assistant tokens
+          description: SSE stream with assistant text deltas, tool results, completion metadata, and optional warning, info, progress, reasoning, or error events; comment heartbeats may also be sent.
           content:
             text/event-stream:
               schema:
@@ -128,8 +137,10 @@ components:
             title: CityCatalyst authentication failed
             status: 401
             detail: CityCatalyst authentication failed
+            instance: http://localhost:8080/v1/messages
+            request_id: example-request-id
     WriteAuthUnavailable:
-      description: Core identity validation is unavailable. Nothing is persisted.
+      description: Core identity validation is unavailable. Nothing is persisted for this authentication failure; other service-unavailable failures may also return HTTP 503.
       content:
         application/problem+json:
           schema:
@@ -139,10 +150,13 @@ components:
             title: CityCatalyst identity service is unavailable
             status: 503
             detail: CityCatalyst identity service is unavailable
+            instance: http://localhost:8080/v1/messages
+            request_id: example-request-id
   schemas:
     ProblemDetails:
       type: object
-      required: [title, status]
+      description: Shape emitted by the general exception handlers in service/app/main.py.
+      required: [type, title, status, detail, instance, request_id]
       properties:
         type:
           type: string
@@ -151,36 +165,39 @@ components:
         status:
           type: integer
         detail:
-          type: string
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
         instance:
           type: string
         request_id:
           type: string
+          nullable: true
     ThreadCreateRequest:
       type: object
       required: [user_id]
       properties:
         user_id:
           type: string
+          minLength: 1
         inventory_id:
           type: string
           nullable: true
         context:
-          nullable: true
-          oneOf:
-            - type: object
-            - type: string
+          description: Any JSON value, including null; write authentication normalizes context before persistence.
     ThreadCreateResponse:
       type: object
       required: [thread_id]
       properties:
         thread_id:
           type: string
+          format: uuid
         inventory_id:
           type: string
           nullable: true
         context:
-          nullable: true
+          description: Stored context; any JSON value, including null.
     ThreadMessagesResponse:
       type: object
       required: [thread_id, messages]
@@ -192,9 +209,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ThreadMessageResponse'
+        reply_in_progress:
+          type: boolean
+          default: false
     ThreadMessageResponse:
       type: object
-      required: [message_id, role, text, created_at, visuals]
+      required: [message_id, role, text, created_at]
       properties:
         message_id:
           type: string
@@ -209,9 +229,19 @@ components:
           format: date-time
         visuals:
           type: array
+          default: []
           description: Successful CNB `concept_note_render_visual` results stored with this message.
           items:
             $ref: '#/components/schemas/ThreadMessageVisual'
+        choices:
+          type: array
+          nullable: true
+          items:
+            type: string
+        choice_action:
+          type: string
+          nullable: true
+          enum: [reply, propose_edit, null]
     ThreadMessageVisual:
       type: object
       required: [title, html]
@@ -227,8 +257,10 @@ components:
       properties:
         user_id:
           type: string
+          minLength: 1
         content:
           type: string
+          minLength: 1
         thread_id:
           type: string
           nullable: true
@@ -236,14 +268,9 @@ components:
           type: string
           nullable: true
         context:
-          nullable: true
+          description: Any JSON value, including null; write authentication normalizes context before persistence.
         options:
           type: object
           nullable: true
-          properties:
-            model:
-              type: string
-            temperature:
-              type: number
-            max_tokens:
-              type: integer
+          additionalProperties: true
+          description: Workflow-specific options. Accepted keys and their interpretation depend on the selected workflow.

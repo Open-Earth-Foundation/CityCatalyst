@@ -1,48 +1,58 @@
-## Setup vector store:
+# Plan Creator
 
-### Automatically:
+This is the current action implementation plan module, mounted by `hiap/app/main.py` under `/plan-creator`. It runs a LangGraph agent sequence using city inputs, action data from the Global API, and national-strategy context when available. The separate `plan_creator_legacy` module serves `/plan-creator-legacy`.
 
-The vector store is hosted within AWS S3 bucket. On Startup of the script, before exectuing the plan creation, `get_vectorstore_from_s3.py`
-is executed. This script will check if the vector store is available in folder `vector_stores` and if not, download it into this folder.
+## Setup and run
 
-### Manually:
+Run these commands from `hiap/` (the service root):
 
-If you want to make changes to the vector store, you can make those and run all import with the following script:
+```bash
+cp .env.example .env
+uv sync --dev
+cd app
+uv run python -m main
+```
 
-Navigate to /scripts folder
+Configure `.env` before starting. This module requires `OPENAI_API_KEY`, `OPENAI_MODEL_NAME_PLAN_CREATOR`, `OPENAI_MODEL_NAME_PLAN_TRANSLATION`, and `LANGCHAIN_PROJECT_NAME_PLAN_TRANSLATION`; several are checked at import time. The shared HIAP application imports other modules with additional configuration requirements: see `hiap/.env.example` and `hiap/README.md`. `CCGLOBAL_API_BASE_URL` selects the upstream API for actions, city context, and CCRA data.
 
-Run the bash sript:
-`bash populate_vector_store_small_chunks.sh`
+For Docker, run from `hiap/`:
 
-This will:
+```bash
+docker build -t hiap .
+docker run --rm --env-file .env -p 8000:8000 hiap
+```
 
-- create a vector store with name `all_docs_db_small_chunks`
-  It will create a vector store with the documents from this folder: `data/files`
-  The files are now stored in S3 bucket /data/files folder and need to be downloaded from there and put into the folder because of file size reasons.
+The image starts the whole HIAP API, including both plan creators. Its startup script downloads vector stores from S3 unless `HIAP_SKIP_S3_DOWNLOADS=true` (or `1`). Downloads require `S3_BUCKET_NAME` and AWS credentials. Direct local startup above does not run that download step.
 
-**Info:** If you want to adjust details of how the documents get added (e.g. chunk size, overlap, meta data) you need to add the arguments to the script call in the bash script.
+## API workflow
 
-**Important:** The actual plan creator will always use the vector store stored within `vector_stores`.
-If you create the vectorstore locally using the above script, this on will be used and not the remote vector store from S3.
-For correct deployment for production, make sure to push the desired locally created vector store to S3 bucket.
+Use `http://localhost:8000/docs` for the request schemas defined in `hiap/app/plan_creator_bundle/plan_creator/models.py`.
 
-## Run the script
+1. `POST /plan-creator/v1/start_plan_creation` accepts `cityData` (nested `cityContextData` and `cityEmissionsData`), `actionId`, and optional `countryCode` (default `BR`) and `language` (default `en`). Locodes use the form `BR RIO`. It returns HTTP 202 with `taskId` and `status`.
+2. Poll `GET /plan-creator/v1/check_progress/{task_uuid}` using that task ID. Statuses are `pending`, `running`, `completed`, or `failed`.
+3. Retrieve `GET /plan-creator/v1/get_plan/{task_uuid}` after completion. The response has `metadata` and `content`; an unfinished task returns 409 and a failed task returns 500.
+4. `POST /plan-creator/v1/translate_plan` accepts `inputPlan`, `inputLanguage`, and `outputLanguage` and returns another task ID. Use the same progress and retrieval endpoints.
 
-The script can be run locally with `python local_call.py --climate_action_id [action_id] --city_data_loc [loc]`
-E.g.: `python lcoal_call.py --climate_action_id c40_0028 --city_data_loc brcxl`
+Tasks run in daemon threads and results live in a process-local dictionary (`task_storage.py`). They are lost on restart and are not shared across worker processes. This module has no `local_call.py` CLI or `data/input/` examples.
 
-The example files are within `data/input/`.
+The graph currently generates introduction, subactions, institutions, milestones, MER indicators, adaptation, mitigation, and SDGs, followed by translation. Timeline and cost-budget agents are disabled in `graph_definition.py`; their response models remain placeholders.
 
-In a future version, these inputs will be passed in with the request body of an API call.
+## Vector-store context
 
-## Deployment
+The shared loader (`hiap/app/utils/get_vectorstore_local.py`) reads Chroma stores from `hiap/app/runtime_data/vector_stores/<collection_name>/`. National-strategy retrieval selects `<country_code_lowercase>_national_strategy_<action_type>`, for example `br_national_strategy_mitigation`, using `text-embedding-3-large` embeddings. It does not use a module-local `all_docs_db_small_chunks` store.
 
-docker build -t cap-plan-creator .
+From `hiap/app/`, download stores explicitly with:
 
-docker tag cap-plan-creator ghcr.io/open-earth-foundation/cap-plan-creator:latest
+```bash
+uv run python -m scripts.download_vectorstore_from_s3_bulk
+```
 
-## Local Deployment
+The downloader reads `data/vector_stores/` in the configured S3 bucket and skips local collections containing `chroma.sqlite3`. Missing local stores cause the national-strategy helper to return empty context; plan generation still requires its upstream data and LLM calls. For store creation and document ingestion, inspect the shared scripts under `hiap/app/scripts/` rather than the old module-local population instructions.
 
-docker build -t cap-plan-creator .
+## Tests
 
-docker run --env-file .env -p 8000:8000 cap-plan-creator
+From `hiap/`, run the API regression tests (with upstream and generation work mocked):
+
+```bash
+uv run pytest tests/integration/test_plan_creator_api.py
+```

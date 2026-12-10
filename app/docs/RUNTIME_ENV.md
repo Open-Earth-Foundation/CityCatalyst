@@ -1,7 +1,7 @@
 # Runtime public environment variables
 
 CityCatalyst replaces `next-runtime-env` with a small in-app helper under
-`src/lib/runtime-env/`.
+`app/src/lib/runtime-env/` (paths below are relative to `app/`).
 
 Next.js inlines `NEXT_PUBLIC_*` values at **build** time. For Kubernetes and
 other container deploys we often need those values to come from the **runtime**
@@ -33,7 +33,7 @@ in app/[lng]/layout.tsx)
 | `RuntimeEnvScript` | Async Server Component that serializes allowlisted vars into `window.__ENV` |
 | `PUBLIC_RUNTIME_ENV_KEYS` / `getPublicRuntimeEnv()` | Allowlist + server-side read of `process.env` |
 | `env(key)` | Client: `window.__ENV`; Server: `process.env` |
-| `global.d.ts` | Types `window.__ENV` |
+| `src/lib/runtime-env/global.d.ts` | Types `window.__ENV` |
 
 `RuntimeEnvScript` calls `connection()` from `next/server` before reading
 `process.env`. Without that, Next can statically prerender the layout at
@@ -68,8 +68,13 @@ Guidelines:
 2. Append the key to `PUBLIC_RUNTIME_ENV_KEYS` in `src/lib/runtime-env/keys.ts`.
 3. Read it with `env("NEXT_PUBLIC_YOUR_KEY")` anywhere the browser (or shared code) needs it.
 
+Only expose values intended to be public: every injected value is readable in
+the browser. The serializer omits unset variables and preserves empty strings.
+
 If you skip step 2, `env()` on the client will return `undefined` even if the
-pod has the variable set.
+pod has the variable set. The client also returns `undefined` before
+`window.__ENV` exists; it has no build-time or `process.env` fallback. On the
+server, `env(key)` reads `process.env[key]` directly, without allowlist filtering.
 
 ## Current allowlist
 
@@ -86,7 +91,7 @@ See `src/lib/runtime-env/keys.ts` for the source of truth. At time of writing:
 
 ## Local development
 
-With `npm run dev`, `RuntimeEnvScript` still injects from your local `.env` /
+Run these commands from `app/`. With `npm run dev`, `RuntimeEnvScript` still injects from your local `.env` /
 process environment. Client code that uses `env()` will see those values via
 `window.__ENV` after the layout loads.
 
@@ -95,10 +100,19 @@ process environment. Client code that uses `env()` will see those values via
 Dev mode can hide static-prerender bugs. To match k8s:
 
 1. Build **without** allowlisted public env (or with them unset).
-2. Start with the vars set, e.g. `NEXT_PUBLIC_FEATURE_FLAGS=... npm start`.
-3. Open `/en/` and confirm `window.__ENV` is non-empty (not `{}`).
+2. Start with a known value set, e.g.
+   `NEXT_PUBLIC_FEATURE_FLAGS=CCRA_MODULE npm start`.
+3. Open `/en/` and confirm in the browser console that
+   `window.__ENV?.NEXT_PUBLIC_FEATURE_FLAGS === "CCRA_MODULE"`.
 
-If step 3 is empty, request-time injection is still broken.
+If that property is absent or differs, check the running process environment
+and injection. An empty object is expected when no allowlisted variables are
+set. This check verifies injection; QA localStorage overrides can still change
+client feature-flag behavior (see the related guide).
+
+`tests/runtime-env.jest.ts` covers allowlisted server serialization. It does not
+exercise a production build or browser injection; the procedure above is a
+manual verification, not a recorded test result.
 
 ## Related docs
 

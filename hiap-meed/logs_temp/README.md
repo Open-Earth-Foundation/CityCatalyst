@@ -1,1 +1,5 @@
-This folder is just for committing temporary logs to the repository for review purposes.
+# Saved review artifacts
+
+This folder holds temporary log and request-artifact snapshots committed for review. The saved `20260715-093147Z_7fcb7c45-3a3a-46eb-a9d1-001e5bc00527/` example is a `city_action_report` request, as recorded in its `manifest.json`; it includes inputs, LLM prompts and output, a summary event log, and the generated plan. Treat these files as a saved example, not evidence of a current run or the current output layout.
+
+Current runtime destinations are configured separately: `app/utils/logging_config.py` writes `LOG_DIR/app.log` (`LOG_DIR` defaults to `logs`), and `app/utils/artifacts.py` writes local request artifacts under `LOG_DIR/requests/{request_kind}/{UTC_TIMESTAMP}Z_{request_id}/` when `LOCAL_ARTIFACTS_ENABLED=true` (the default). `LOG_FILE_ENABLED=false` disables `app.log` file writes independently. See [Logging and artifacts](../README.md#7-logging-and-artifacts). The default `logs/` directory is ignored by `hiap-meed/.gitignore`; this review folder is not the default runtime destination.

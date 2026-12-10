@@ -4,11 +4,14 @@ This Alembic chain owns the Concept Note Builder workspace and funding-reference
 schema. Infrastructure provisioning and curated production data remain managed
 outside this repository.
 
-Set `CNB_DATABASE_URL` and run commands from `climate-advisor/service`:
+Export `CNB_DATABASE_URL` into the process environment and run commands from
+`climate-advisor/service` after installing the project dependencies with `uv sync`
+from `climate-advisor/`. This migration environment reads the exported variable
+directly; it does not load `.env` automatically:
 
 ```bash
-alembic -c cnb-alembic.ini current
-alembic -c cnb-alembic.ini upgrade head
+uv run alembic -c cnb-alembic.ini current
+uv run alembic -c cnb-alembic.ini upgrade head
 ```
 
 The chain records its revision in `cnb_alembic_version`. It must never receive

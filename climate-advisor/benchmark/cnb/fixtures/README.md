@@ -13,14 +13,15 @@ separately by the [human-labelled calibration workflow](../calibration/README.md
 | `extraction` | source analysis and per-chapter quotations for the fixture template | original document | Does each receiving chapter retain every mandatory fact in context, and do topic labels convey the expected topics? |
 | `chapter_writing` | chapter drafter, support check, gap sanitizing | this run's extraction + full source text (within the context window) + template + city context | Are facts transferred into the right chapters, are claims supported, are chapter requirements met, and is missing information flagged instead of invented? |
 | `verification` | chapter validator (completeness + consistency + answered gaps) | reference draft with seeded defects | Does the validator find each seeded defect, and are its other findings genuine? |
-| `editing` | edit planner, semantic review, plan validation, anchor replacement | reference draft + chat request | Does the edit do what was asked, keep what must survive, change only authorized content, and leave the document consistent? |
+| `editing` | edit planner, semantic review, plan validation, anchor replacement; chat prompt and question tool | reference draft + chat request or option selection | Do edits preserve scope and consistency, and do suggested-answer cards and replies satisfy their contracts without editing the draft? |
 
 `all` (the default) runs every stage. `chapter_writing` always runs
 `extraction` first and drafts from its output, so the report can tell where a
 fact was lost (see *Transfer* below). `verification` and `editing` start from a
 frozen, reviewed reference draft so they are isolated from drafting variance. A
-failed extraction blocks chapter writing; it never blocks the reference-draft
-stages.
+failure to produce extraction output blocks chapter writing; a failed quality
+judgment alone does not. Extraction failures do not block the reference-draft
+stages (fixture-wide integrity errors can block every stage).
 
 ## Fixtures
 
@@ -36,8 +37,8 @@ Each directory has:
   with page markers, header/footer, and table rules for PDFs). Its SHA-256,
   format, and page count are pinned and verified with the production artifact
   contract. Richfield's certifying engineer, licence number, and private email
-  correspondents are redacted; the Kraków plan is an official document and
-  contains no personal data.
+  correspondents are redacted; the Kraków fixture is taken from the official
+  plan.
 - `source.pdf` (PDF fixtures only, **not in git**): the document `source.md` was
   produced from, pinned by `source.original_pdf` (path, SHA-256, URL, notes).
   Place the file in the fixture folder to use it; `fixture_problems` rejects a
@@ -81,8 +82,11 @@ English for a Polish source; the judge compares meaning across languages.
   the chapters a correct finding should involve, and the validator categories
   that would count as a strict match.
 - `editing`: cases with the instruction, optional focused chapter and recent
-  messages, the expected outcome (`edit` or `clarification`), the chapters the
-  edit may change, statements that must change, and statements that must survive.
+  messages, the expected outcome (`edit`, `clarification`, or `question_card`),
+  the chapters the edit may change, expected changes or answer statements, and statements
+  that must survive. Optional `pick_first_option` exercises a reply-only card
+  selection; `option_selection` supplies a saved card and clicked option to the
+  edit planner. Harbor Point includes four card cases and a clicked Option B edit.
 
 ## Human approval and proposed requirement rows
 
@@ -217,9 +221,12 @@ folder. `--parallel` evaluates the fixtures concurrently in one process (about
 the slowest fixture's time instead of the sum); by default they run one at a
 time to keep provider load bounded. `--run-id` names the run folder (default: UTC time plus the label); an
 existing run is never overwritten. There is no `--repeats` flag; run again to
-measure variance and compare the runs in the viewer. A full run makes one
-extraction, one draft per chapter, two or more validator passes per chapter, up
-to four edit plans with review per fixture, and four judge calls per fixture. The
+measure variance and compare the runs in the viewer. A full run invokes source
+analysis and per-chapter evidence extraction, drafts
+each chapter with a support check, runs the validator passes and each edit/card
+case, and requests one judgment per completed stage. Source partitioning and
+agent/tool turns make provider request counts variable; Harbor Point includes
+five planner cases and four card cases (up to five chat turns). The
 advisory live workflow runs the fixed-Markdown and PDF paths as parallel jobs on
 manual dispatch. Missing credentials are reported as unavailable.
 See [delivery and approval](../DELIVERY.md) for setup and baseline review.
@@ -227,7 +234,7 @@ See [delivery and approval](../DELIVERY.md) for setup and baseline review.
 Live execution requires `OPENROUTER_API_KEY` and the usual Climate Advisor
 settings. `llm_config.yaml` configures `models.cnb_golden_set_judge`
 independently of the producer models. The judge uses a structured output schema
-per stage, no tools, and a 15-minute request limit; one judgment per stage and
+per stage, no tools, and a 15-minute judge-run deadline; one judgment per stage and
 fixture, no voting.
 
 Prompt paths are configured under `prompts.cnb_golden_set_extraction_judge`,
@@ -294,10 +301,12 @@ Each run folder contains:
 - `outputs/<fixture>/<stage>/judgment.json`: raw judge output, including invalid judgments.
 
 Exit code 0 requires an approved passing evaluation and a comparable baseline.
-Exit code 1 means a quality failure. Exit code 2 means the run ID already exists.
+Exit code 1 means a quality failure when evaluation, approval, baseline comparison,
+and publication are otherwise available. Exit code 2 means the run ID already exists.
 Exit code 3 means incomplete/unavailable evaluation, pending approval, incompatible
-or missing baseline, or failed publication. Mixed runs retain quality failures
-even when another stage is unavailable.
+or missing baseline, or failed publication; it takes precedence over exit code 1.
+Mixed runs retain quality failures in their reports even when another stage is
+unavailable.
 
 ## Add or change a fixture
 

@@ -5,6 +5,8 @@ description: Add a new RTK Query endpoint to CityCatalyst's API service. Use whe
 
 # Add RTK Query Endpoint
 
+The main API uses `/api/v1/` with `credentials: "include"`. Widget routes below are illustrative; verify the actual route, request body, response envelope and DELETE response first.
+
 ## Workflow
 
 ### Step 1: Define Types
@@ -12,6 +14,10 @@ description: Add a new RTK Query endpoint to CityCatalyst's API service. Use whe
 Add response/request types to `app/src/util/types.ts` (or import from models):
 
 ```typescript
+export interface CreateWidgetRequest {
+  name: string;
+}
+
 export interface WidgetResponse {
   widgetId: string;
   name: string;
@@ -21,17 +27,20 @@ export interface WidgetResponse {
 
 ### Step 2: Add Endpoint
 
-In `app/src/services/api.ts`, inside `endpoints: (builder) => ({...})`:
+In `app/src/services/api.ts`, inside the object returned by `endpoints: (builder) => { return {...}; }`.
+Many routes return `{ data: ... }`; unwrap that envelope with `transformResponse` as below. Preserve it when callers need its metadata.
 
 **Query (GET):**
 ```typescript
 getWidget: builder.query<WidgetResponse, string>({
   query: (widgetId) => `widget/${widgetId}`,
+  transformResponse: (response: { data: WidgetResponse }) => response.data,
   providesTags: (_result, _err, id) => [{ type: "Widget", id }],
 }),
 
 getWidgets: builder.query<WidgetResponse[], string>({
   query: (inventoryId) => `inventory/${inventoryId}/widgets`,
+  transformResponse: (response: { data: WidgetResponse[] }) => response.data,
   providesTags: (result) =>
     result
       ? [...result.map(({ widgetId }) => ({ type: "Widget" as const, id: widgetId })), "Widget"]
@@ -47,6 +56,7 @@ createWidget: builder.mutation<WidgetResponse, { inventoryId: string; body: Crea
     method: "POST",
     body,
   }),
+  transformResponse: (response: { data: WidgetResponse }) => response.data,
   invalidatesTags: ["Widget"],
 }),
 
@@ -55,7 +65,8 @@ deleteWidget: builder.mutation<void, string>({
     url: `widget/${widgetId}`,
     method: "DELETE",
   }),
-  invalidatesTags: (_result, _err, id) => [{ type: "Widget", id }],
+  // Refresh list queries too, including a list emptied by this deletion.
+  invalidatesTags: ["Widget"],
 }),
 ```
 
@@ -73,21 +84,29 @@ tagTypes: [
 ### Step 4: Use in Component
 
 ```tsx
+"use client";
+
 import { api } from "@/services/api";
+import { Button, Skeleton } from "@chakra-ui/react";
+// Import your feature-specific WidgetCard component.
 
 function WidgetList({ inventoryId }: { inventoryId: string }) {
-  const { data, isLoading } = api.useGetWidgetsQuery(inventoryId);
-  const [createWidget, { isLoading: isCreating }] = api.useCreateWidgetMutation();
+  const { data, isLoading, error } = api.useGetWidgetsQuery(inventoryId);
+  const [createWidget, { isLoading: isCreating, error: createError }] = api.useCreateWidgetMutation();
 
   const handleCreate = async () => {
+    // The trigger resolves with { data } or { error }; render createError below.
+    // Use .unwrap() with try/catch for imperative success/error handling.
     await createWidget({ inventoryId, body: { name: "New Widget" } });
     // Cache auto-invalidates via tags — no manual refetch needed
   };
 
   if (isLoading) return <Skeleton />;
+  if (error) return <p role="alert">Unable to load widgets.</p>;
   return (
     <>
       {data?.map((w) => <WidgetCard key={w.widgetId} widget={w} />)}
+      {createError && <p role="alert">Unable to create widget.</p>}
       <Button onClick={handleCreate} loading={isCreating}>Add</Button>
     </>
   );
@@ -103,4 +122,12 @@ function WidgetList({ inventoryId }: { inventoryId: string }) {
 
 ## Existing Tag Types
 
-`UserInfo`, `UserPermissions`, `InventoryProgress`, `UserInventories`, `SubSectorValue`, `InventoryValue`, `ActivityValue`, `UserData`, `FileData`, `CityData`, `ReportResults`, `EmissionsFactor`, `Organization`, `Project`, `Theme`, `DataSource`, `VersionHistory`, `HIAP`, `Module`, `PersonalAccessToken`, `OAuthClient`
+Read the current `tagTypes` array in `app/src/services/api.ts`; names are case-sensitive. Examples include `Inventory`, `InventoryValue`, `Hiap`, `Themes`, `Modules`, `Client`, and `ConceptNoteRuns`. Reuse the appropriate domain rather than guessing a singular/plural name.
+
+## Verify the Integration
+
+- Confirm response types and `transformResponse` match the route implementation.
+- Check that mutations invalidate affected detail and list queries; targeted ID invalidation only refreshes queries providing that ID.
+- Generated hooks can be used through `api.useGetWidgetsQuery` and `api.useCreateWidgetMutation`. Named hook exports are optional for this usage.
+- The existing `api` reducer and middleware are registered in `app/src/lib/store.ts`; adding an endpoint to this API needs no new store registration.
+- Check loading, failure, and post-mutation refresh behavior in the consuming feature.

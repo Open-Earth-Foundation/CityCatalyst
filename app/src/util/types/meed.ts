@@ -1,15 +1,14 @@
 /**
  * MEED+ shared API contract.
  *
- * Request/response shapes for the four `hiap-meed` endpoints, extracted from the
- * prototype (`meed-mitigation-prioritizer-frontend`: `lib/hiapApi.ts`, `lib/reportApi.ts`).
- * This is the week-0 contract artifact from docs/MeedModuleMigration.md §5.7 — the
- * frontend builds against these types while the backend service layer is built.
+ * Request/response shapes used by the frontend and MeedApiService for the
+ * four `hiap-meed` POST endpoints. See docs/MeedEndpoints.md for route mapping,
+ * persistence, and the separate reference-data GET endpoints.
  *
  * Endpoints (all POST, `{ meta, requestData }` envelope, built server-side):
  * - /v1/prioritize                       → PrioritizerApiCityResult[]
  * - /v1/prioritize/exclusions/preview    → ExclusionPreviewCityResult[]
- * - /v1/reports/output-plan              → ReportOutputPlanResponse (10–30 s LLM call; async job)
+ * - /v1/reports/output-plan              → ReportOutputPlanResponse (awaited in the request)
  * - /v1/explanations/translate           → ExplanationTranslationResult[]
  */
 
@@ -275,8 +274,7 @@ export interface MeedPrioritizationSnapshot {
 // POST /api/v1/city/{cityId}/meed/rank   — runs the ranking and stores it
 // GET  /api/v1/city/{cityId}/meed/rank?inventoryId={uuid}
 //
-// This is the only MEED boundary the frontend touches: the route owns the call
-// to hiap-meed. Its model is camelCase, which is correct for CityCatalyst and
+// The ranking route owns the call to hiap-meed. Its model is camelCase, which is correct for CityCatalyst and
 // deliberately unlike the snake_case prioritizer types above — the two are
 // bridged in `MEED/meedRankingAdapter.ts` and nowhere else.
 

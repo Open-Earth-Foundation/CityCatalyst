@@ -677,7 +677,7 @@ export async function extractInventoryRowsFromDocument(
  *
  * @param documentContent - Raw text from PDF (or other source); must be end-user content
  * @param options - Optional targetYear to extract only that year (e.g. inventory year)
- * @returns Array of normalized row objects; throws on parse or LLM failure
+ * @returns Normalized rows and a reconciliation summary; throws on parse or LLM failure
  * @throws LLMError with BAD_REQUEST if content appears to be prompt-injection
  */
 export async function extractInventoryFromDocument(

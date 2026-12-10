@@ -6,7 +6,7 @@
  *       - inventory
  *     operationId: getInventoryCountryEmissions
  *     summary: Get country emissions data for inventory comparison
- *     description: Returns country-level emissions data for the year closest to the inventory's year. Uses data from OpenClimate API (UNFCCC preferred).
+ *     description: Returns cached country emissions when available. Otherwise, fetches the closest available year from OpenClimate (UNFCCC preferred).
  *     parameters:
  *       - in: path
  *         name: inventory

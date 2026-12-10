@@ -2,6 +2,10 @@
 
 ## Purpose
 
+Historical scope: this is the CC-594/CC-603 planning and delivery record. Prototype observations, ticket discussions, compatibility goals, and deployment tasks below describe that work; they do not establish current external prototype, ticket, deployment, or integration status. Paths beginning with `app/` are relative to `hiap-meed/`, including historical prototype paths. The prototype `app/artifacts/` tree is absent from this checkout.
+
+Verified repository status (documentation audit): the seven GET handlers and strict public response models exist in `app/modules/reference_data/`, the router is included by `app/main.py`, and processing callers reuse data clients and the action selector. Relevant checks are defined in `tests/integration/test_reference_data_api.py` and `tests/unit/test_data_clients.py`; their presence alone does not establish a fresh passing run or complete processing-output parity. Deployment and stakeholder approval are not verified here.
+
 This document records the backend work inside `hiap-meed` used to expose stable MEED reference-data APIs backed by Global API. It remains the implementation rationale for product, frontend, full-stack, and HIAP-MEED backend review.
 
 The prototype and CityCatalyst are referenced only to identify consumer requirements and the existing system boundary. This plan does not include changes to the CityCatalyst frontend, CityCatalyst backend, or their integration code.
@@ -15,7 +19,7 @@ The desired outcome is:
 - the new reference-data routes, prioritization, exclusion preview, and output-plan generation reuse the same internal Python services
 - the existing processing APIs keep their current request/response contracts and behavior
 
-Implementation status: the strict public contracts, seven GET routes, reuse of existing data-client operations, and automated tests are implemented on the CC-603 branch. Deployment and CityCatalyst consumer integration remain separate work. The lightweight product contract is in [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md); full example payloads are in [`frontend-data-endpoint-examples.md`](frontend-data-endpoint-examples.md).
+Implementation status: the strict public contracts, seven GET routes, reuse of existing data-client operations, and automated tests are implemented on the CC-603 branch. Deployment and CityCatalyst consumer integration remain separate work. The product contract and full example payloads are in [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md).
 
 ### Governing implementation rule
 
@@ -36,7 +40,7 @@ The live CC-594 description asks for stable contracts for frontend consumption. 
 
 The ticket ownership can be changed by the team, but the contract decision should precede route implementation.
 
-## Current state
+## Historical pre-implementation state
 
 The current prototype sends these processing requests through its Express proxy to HIAP-MEED:
 
@@ -57,11 +61,11 @@ It still reads seven data families directly from Global API:
 | Funding opportunities  | Pages follow Global API links directly, with different filters between screens                                     | `ClimateFinanceOpportunitiesApiService` applies country, sector, municipal eligibility, a screening limit of 50, status/recurrence rules, climate/application priority, finance-route handling, and a 5-current/5-monitor cap | The frontend can show different opportunities from the generated output plan                |
 | Comparable projects    | Pages follow Global API links and request up to 100 rows                                                           | `ClimateFinanceProjectsApiService` queries by country and action and returns up to 5 report-ready rows                                                                                                                        | Query limit and result selection differ                                                     |
 
-The underlying backend clients already provide most of the correct single-source-of-truth boundary. The missing pieces are strict external response contracts, public reference-data GET routes, and a shared orchestration layer used by both those routes and existing processing flows.
+At planning time, the underlying backend clients already provided most of the intended shared boundary. The proposed missing pieces were strict external response contracts and public reference-data GET routes. These now exist; the implementation reuses existing data-client operations rather than adding a separate orchestration service.
 
 The prototype is reference evidence for required public data, not a compatibility target. Prototype-only fallback and duplicated filtering should not become part of the HIAP-MEED production contract.
 
-### Current code touchpoints
+### Historical prototype and backend touchpoints
 
 The direct browser reads are currently concentrated in:
 
@@ -159,7 +163,7 @@ Language behavior is deterministic:
 - multiple repeated values, for example `?language=en&language=es`: return exactly those localizations
 - normalize, deduplicate, and reject unsupported values using the same supported-language catalogue and validation style as existing HIAP-MEED request models
 
-HIAP-MEED normalizes and validates caller-provided domain scope but does not replace it with inferred or hardcoded filters. For example, a caller can send `country_code=CL`, but the route remains caller-controlled and can support another valid country value when the product scope expands. Where both locode and country are supplied, apply the same consistency validation already used by prioritization.
+HIAP-MEED normalizes and validates caller-provided domain scope but does not replace it with inferred or hardcoded filters. For example, a caller can send `country_code=CL`, but the route remains caller-controlled and can support another valid country value when the product scope expands. Where both locode and country are supplied, the plan requires consistent city/country scope validation across callers. Current implementation gap: the reference-data GET handlers and `CountryQuery` validate country syntax but do not cross-check it against locode; the upstream score clients normalize and forward both values independently.
 
 They must not accept:
 
@@ -169,7 +173,7 @@ They must not accept:
 
 HIAP-MEED validates domain query values and owns technical selection parameters. For example, the opportunities route accepts caller-selected `country_code`, `sector`, and `route`, always adds `eligible_actor=municipality`, forces the current backend screening limit, and runs the existing backend selector. This preserves caller control over the requested scope without allowing callers to redefine backend selection policy.
 
-Implement route query inputs as strict Pydantic query models with `extra="forbid"`, matching the strictness of current caller request models. Unsupported technical parameters such as `top_evidence_limit`, `eligible_actor`, and `limit` should produce the normal FastAPI `422` validation response rather than being silently ignored.
+Implement route query inputs as strict Pydantic query models with `extra="forbid"`, matching the strictness of current caller request models. Unsupported technical parameters such as `top_evidence_limit`, `eligible_actor`, and `limit` should produce the normal FastAPI `422` validation response rather than being silently ignored. This remains a requirement for every route: the current action, country-scoped, opportunities, and projects query models forbid extras, but city-attributes and policy-score handlers declare no query model and ignore unknown query parameters, including `top_evidence_limit` on the policy route. That parameter is not forwarded upstream.
 
 In short:
 
@@ -195,7 +199,7 @@ The same shared function must produce the data and metadata used by an HTTP resp
 
 This implementation guarantees **logical consistency**: for the same caller-provided domain scope, the new reference-data routes and processing workflows use the same canonical upstream query construction, normalization, filtering, ordering, and selection functions.
 
-It does not guarantee that two requests made at different times use an identical Global API snapshot. If Global API changes between a public reference-data read and later plan generation, the later request may use newer data even though both requests apply the same rules. `generated_at_utc` records when a response was assembled; it is not a reusable snapshot identifier.
+It does not guarantee that two requests made at different times use an identical Global API snapshot. If Global API changes between a public reference-data read and later plan generation, the later request may use newer data even though both requests apply the same rules. `meta.generatedAtUtc` records when a public response was assembled; it is not a reusable snapshot identifier.
 
 The recommended scope is **same rules and current data**, because it removes the current filtering divergence without changing the existing prioritize or output-plan contracts and without adding persistence to HIAP-MEED.
 
@@ -321,6 +325,8 @@ Specifically, the work must not change:
 Internal refactoring is allowed only when regression tests show identical outputs for fixed inputs. Any necessary deviation should be proposed separately with a before/after example and explicit product approval.
 
 ## Delivery record
+
+The phase labels below preserve the original implementation record. Repository inspection confirms code and test definitions, not historical stakeholder agreement, a fresh regression run, or deployed status. The query-validation gaps noted above remain unresolved.
 
 ### Phase 1: agree contracts - implemented
 

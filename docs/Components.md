@@ -4,7 +4,11 @@ Evan Prodromou
 
 19 May 2023
 
-This document describes the components of the [CityCatalyst UML diagram](./docs/CityCatalyst_Components.svg).
+> **Historical design (19 May 2023).** The descriptions below record the original proposal, not the current implementation or a list of delivered features. Express routing, React-Bootstrap, client-only deployment, per-city installations, LDAP integration, payment services, and inventory submission are proposal assumptions, not verified current capabilities.
+>
+> The current main application combines UI and API routes in Next.js ([dependencies and commands](../app/package.json), [API routes](../app/src/app/api/v1/)), uses Chakra UI and Redux Toolkit/RTK Query ([API client](../app/src/services/api.ts)), and authenticates interactive sessions through NextAuth credentials with JWT sessions ([auth configuration](../app/src/lib/auth.ts)). The Global API uses Python FastAPI ([entry point](../global-api/main.py)). See the [repository overview](../README.md) for the current service layout.
+
+This document describes the components of the [CityCatalyst UML diagram](./CityCatalyst_Components.svg).
 
 
 # CityCatalyst Server

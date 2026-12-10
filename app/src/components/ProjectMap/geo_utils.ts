@@ -55,6 +55,8 @@ export function findGeoCenter(
   return [centerLatDeg, centerLonDeg];
 }
 
+// TODO: a spherical center via findGeoCenter would be more accurate, but it
+// fails on edge cases, so this uses the plain lat/lon midpoint.
 export function getBoundingBoxCenter(
   boundingBox: [number, number, number, number],
 ): [number, number] {
@@ -62,15 +64,3 @@ export function getBoundingBoxCenter(
   const center: [number, number] = [(south + north) / 2, (west + east) / 2];
   return center;
 }
-
-// TODO this should be more accurate but fails on edge cases
-/* export function getBoundingBoxCenter(
-  boundingBox: [number, number, number, number],
-): [number, number] {
-  const [west, south, east, north] = boundingBox;
-
-  return findGeoCenter([
-    [west, south] as [number, number],
-    [east, north] as [number, number],
-  ]);
-} */

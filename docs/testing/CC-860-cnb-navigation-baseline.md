@@ -45,3 +45,9 @@ The final export screen separately reports 25 critical gaps. Its missing-evidenc
 ## Follow-up acceptance criteria
 
 After implementing UI/state grounding, repeat these five questions. Require correct tab/control labels, recognition of the existing draft, and the actual export blocker. Exercise the claimed edit/accept/save route separately before treating that guidance as verified. Resolve or explain the four failed review checks. This evidence-only draft does not change application behavior or establish merge readiness for a fix.
+
+## Current-code audit note (10 December 2026)
+
+The observations and acceptance criteria above describe the September baseline; they are not current UI instructions or evidence of a deployed fix. The checkout now provides on-demand CNB navigation/state guidance through `concept_note_help` (see [tool implementation](../../climate-advisor/service/app/tools/concept_note_help_tools.py)). No new browser or LLM evaluation was run for this audit.
+
+Export behavior has also changed: an exportable draft with unresolved information, including critical gaps, can be exported after explicit acknowledgement. Failed chapter reviews and blocking findings likewise require acknowledgement in the guided review; they do not establish an unconditional export prohibition. See [export eligibility](../../app/src/components/ConceptNoteWorkspace/concept-note-export.ts), [guided review controller](../../app/src/components/ConceptNoteWorkspace/use-guided-review.ts), and [export regression checks](../../app/tests/concept-note-export.jest.ts). Preserve the recorded disabled button and 25-gap observation as historical evidence; a new evaluation must assess the current acknowledgement flow rather than require gaps to be filled before export.

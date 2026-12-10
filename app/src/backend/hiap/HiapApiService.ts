@@ -263,8 +263,8 @@ const startActionPlanJobImpl = async ({
     // Step 2: Poll for completion
     let status = "pending";
     let attempts = 0;
-    const maxAttempts = 30; // Maximum 30 attempts
-    const pollInterval = 10000; // 10 seconds between attempts
+    const maxAttempts = 30;
+    const pollInterval = 10000;
 
     while (status === "pending" || status === "running") {
       logger.info(
@@ -306,7 +306,7 @@ const startActionPlanJobImpl = async ({
         logger.info(
           `Waiting ${pollInterval / 1000} seconds before next check...`,
         );
-        await new Promise((resolve) => setTimeout(resolve, pollInterval)); // Poll every 10 seconds
+        await new Promise((resolve) => setTimeout(resolve, pollInterval));
         attempts++;
       }
     }
@@ -425,7 +425,6 @@ const startBulkPrioritizationImpl = async (
   type: ACTION_TYPES,
   languages: LANGUAGES[],
 ): Promise<{ taskId: string }> => {
-  // Guard: Ensure citiesData is not empty before accessing first element
   if (citiesData.length === 0) {
     throw new Error("No city data provided for bulk prioritization.");
   }

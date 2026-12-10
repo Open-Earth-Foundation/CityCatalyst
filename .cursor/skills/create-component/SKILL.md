@@ -21,9 +21,9 @@ description: Create a new React component in CityCatalyst using Chakra UI v3, i1
 ### Step 2: Create Component File
 
 ```tsx
-"use client"; // Only if using hooks, event handlers, or browser APIs
+"use client"; // Required here because useTranslation is a client hook
 
-import { Box, Text, Heading, Flex } from "@chakra-ui/react";
+import { Box, Heading } from "@chakra-ui/react";
 import { useTranslation } from "@/i18n/client";
 
 interface MyComponentProps {
@@ -44,10 +44,22 @@ export function MyComponent({ lng, inventoryId }: MyComponentProps) {
 
 ### Step 3: Add Data Fetching (if needed)
 
+This is a standalone alternative to the component above. The query accepts an inventory ID and unwraps the API response's `data` field (`app/src/services/api.ts`).
+
 ```tsx
+"use client";
+
+import { Box, Skeleton, Text } from "@chakra-ui/react";
+import { useTranslation } from "@/i18n/client";
 import { api } from "@/services/api";
 
-export function MyComponent({ inventoryId }: Props) {
+interface MyComponentProps {
+  lng: string;
+  inventoryId: string;
+}
+
+export function MyComponent({ lng, inventoryId }: MyComponentProps) {
+  const { t } = useTranslation(lng, "namespace");
   const { data, isLoading, error } = api.useGetInventoryQuery(inventoryId);
 
   if (isLoading) return <Skeleton height="200px" />;
@@ -59,14 +71,17 @@ export function MyComponent({ inventoryId }: Props) {
 
 ### Step 4: Add i18n Keys
 
-Add to `app/src/i18n/locales/en/<namespace>.json`:
+Replace `"namespace"` with the actual namespace. Add keys used by the component to `app/src/i18n/locales/en/<namespace>.json`:
 
 ```json
 {
   "title": "My Component Title",
-  "description": "Component description"
+  "description": "Component description",
+  "error": "Unable to load the inventory"
 }
 ```
+
+The translation workflow (`.github/workflows/web-translate.yml`) creates or updates an `i18n` PR for missing translations after matching pushes to `develop` or manual dispatch. Review that PR; changing existing English copy does not automatically refresh existing translated strings.
 
 ### Step 5: Add Form (if needed)
 
@@ -77,12 +92,14 @@ import { z } from "zod";
 import FormInput from "@/components/form-input";
 ```
 
+Use `FormInput` with `id`, `register`, and a single `error` (for example `error={errors.name}`), plus a translated `label`; see `app/src/components/form-input.tsx`. Keep validation messages translated too.
+
 ## Conventions
 
-- Use **semantic tokens** for colors (`background.overlay`, `content.primary`), never raw colors
-- Use **named exports** (not default)
+- Use project color tokens (`background.overlay`, `content.primary`), never raw colors. Background/content semantic tokens are theme-aware; `sentiment.negativeDefault` is a fixed color token in `app/src/lib/theme/recipes/app-theme.ts`.
+- Use **named exports** for new components. Next.js route entry files such as `page.tsx` require default exports; existing shared components may also have default exports, so follow their actual exports when importing.
 - Props interface defined above the component
-- Pass `lng` down for i18n — it comes from `[lng]` route param
+- Pass `lng` down for i18n — it comes from the `[lng]` route param. Current page params are promises: await them in server pages or unwrap with React `use` in client pages (see `app/src/app/[lng]/authorize/page.tsx`).
 - Use project UI wrappers from `@/components/ui/` (button, dialog, field, etc.)
 - Loading states: use `Skeleton` from Chakra
 - Error states: show user-friendly translated messages

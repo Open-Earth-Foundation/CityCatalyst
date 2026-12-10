@@ -16,8 +16,8 @@ import VersionHistoryService from "@/backend/VersionHistoryService";
  *       - data
  *       - sources
  *     operationId: deleteDatasourceInventoryIdDatasource
- *     summary: Disconnect a data source and remove related inventory values (edit access).
- *     description: Disconnects a data source from an inventory and removes all associated inventory values. This operation permanently deletes the connection and all data values that were derived from this data source for the specified inventory. Requires edit access to the inventory.
+ *     summary: Disconnect a data source and remove related inventory values.
+ *     description: Disconnects a data source from an inventory and removes all associated inventory values. This operation permanently deletes the connection and all data values that were derived from this data source for the specified inventory. Uses the inventory access check, which also permits public inventory readers.
  *     parameters:
  *       - in: path
  *         name: inventoryId
@@ -45,24 +45,16 @@ import VersionHistoryService from "@/backend/VersionHistoryService";
  *                   type: array
  *                   items:
  *                     type: object
- *                     properties:
- *                       datasourceId:
- *                         type: string
- *                         format: uuid
- *                       name:
- *                         type: string
- *                       data:
- *                         type: object
- *                         additionalProperties: true
- *                         description: Fetched data from the data source
- *                       error:
- *                         type: string
- *                         nullable: true
- *                         description: Error message if data fetch failed
+ *                     description: Inventory value removed by this request.
  *                 deleted:
  *                   type: boolean
+ *                   description: False when the inventory had no values from this data source (already disconnected), so nothing was deleted.
+ *       401:
+ *         description: Unauthorized - invalid credentials, or authentication required for a non-public inventory.
+ *       403:
+ *         description: Access denied to the inventory.
  *       404:
- *         description: Inventory value not found.
+ *         description: Inventory not found.
  */
 export const DELETE = apiHandler(async (_req, { params, session }) => {
   await PermissionService.canEditInventory(session, params.inventoryId);

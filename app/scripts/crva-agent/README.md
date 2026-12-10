@@ -2,7 +2,7 @@
 
 Prototype: agentic CRVA extractor on the OpenAI Agents SDK, compared against the CRVA adapter v0 with the CC-1285 eval harness. Isolated package: `@openai/agents` is installed only here, never in `app/package.json`, so `app/tsconfig.json` excludes this folder and `next build` does not type-check it.
 
-Setup (Node 22+, Docker Desktop running):
+Setup (Node 22+, Docker daemon running; Docker Desktop is one option). Install the app dependencies in `app/` as well, since the runner imports app code and uses `tsx`:
 
 ```bash
 cd app/scripts/crva-agent
@@ -15,7 +15,7 @@ The image is `python:3.12-slim` plus tesseract (eng, spa), poppler-utils and pym
 
 ## Running
 
-Needs Docker Desktop running, the image `crva-agent-sandbox:1` built (above), `npm install` done in this directory, `OPENAI_API_KEY` in `app/.env`, and `LLM_BASE_URL=""`. Paid: OpenAI calls for each run. OCR the PDF once first (paid, Mistral; see [`../crva-eval/README.md`](../crva-eval/README.md)):
+Needs Docker Desktop running, the image `crva-agent-sandbox:1` built (above), `npm install` done in this directory, `OPENAI_API_KEY` in `app/.env`, and `OPENAI_BASE_URL` unset or configured for the intended OpenAI endpoint. `LLM_BASE_URL` configures the app LLM client, not the Agents SDK; clearing it alone does not reset the SDK endpoint. Paid: OpenAI calls for each run. OCR the PDF once first (paid, Mistral; see [`../crva-eval/README.md`](../crva-eval/README.md)):
 
 ```bash
 cd app
@@ -31,9 +31,11 @@ LLM_BASE_URL="" npx tsx scripts/crva-agent/run-agent.ts --variant A --city bueno
 npx tsx scripts/crva-eval/compare.ts --label v0 --dir <v0 run dir> --label A --dir <agent-a run dir> --label B --dir <agent-b run dir>
 ```
 
+The extraction model name comes from the `crva_extraction` role in `app/llm_config.yaml` (or `LLM_CONFIG_PATH`). The runner passes only that name to the SDK; app timeout, retries and role settings are not forwarded. Scoring also needs `JUDGE_MODEL` and the prerequisites in the eval README.
+
 ## SDK notes
 
-Verified against the installed types: `@openai/agents@0.22.0` (`@openai/agents-core@0.22.0`, `openai@7.59.0`, deduped, own lockfile).
+These are implementation notes from the original prototype verification, not a fresh SDK or Docker test. The dedicated lockfile records `@openai/agents@0.22.0` (`@openai/agents-core@0.22.0`, `openai@7.59.0`, deduped, own lockfile).
 
 ### Imports
 
@@ -94,7 +96,7 @@ const result = await run(agent, 'user prompt', {
 
 ### Tracing
 
-The SDK exports traces of every run to the OpenAI platform by default. `agent.ts` calls `setTracingDisabled(true)` (from `@openai/agents`) before each run, so report text and tool output are not uploaded. `new Runner({ tracingDisabled: true })` is the per-runner alternative; the global switch also covers sandbox spans outside the runner.
+The SDK exports traces of every run to the OpenAI platform by default. `agent.ts` calls `setTracingDisabled(true)` (from `@openai/agents`) before each run, so report text and tool output are not exported as SDK traces. Model requests still send their inputs to the configured model provider. `new Runner({ tracingDisabled: true })` is the per-runner alternative; the global switch also covers sandbox spans outside the runner.
 
 ### Token usage and tool calls
 
@@ -116,10 +118,10 @@ Confirmed in the Task 5 smoke run (2026-11-18):
 ### Capabilities and base URL
 
 - The agent uses `Capabilities.default()`: filesystem, shell and compaction.
-- The SDK reads `OPENAI_BASE_URL` from the environment, so it must be unset or point at api.openai.com (the CLI instructions already set `LLM_BASE_URL=""`).
+- The SDK reads `OPENAI_BASE_URL` from the environment, so it must be unset or point at api.openai.com (`LLM_BASE_URL=""` in the CLI example affects only the app client).
 
-### Not settled by the types
+### Verification limits
 
-- The exact keys of `TokenDetails` (cached and reasoning tokens).
+- `run-stats.ts` currently reads cached input counts from `cached_tokens` or `cachedTokens`; its unit tests cover both spellings. Other token-detail keys were not established in the original type review.
 - Whether a container survives a killed host process. The SDK labels its containers; clean up stragglers with `docker ps -a --filter label=<ownership label>`.
 - Pointing the SDK at a non-default base URL: the default client reads `OPENAI_API_KEY`; a custom one needs `setDefaultOpenAIClient`.

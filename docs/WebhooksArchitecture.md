@@ -2,6 +2,7 @@
 
 > Approved architecture for [CC-669](https://linear.app/openearth/issue/CC-669/webhooks-eventing-backbone-subscriptions-signed-delivery) · 2026-08-10  
 > Status: **approved — implemented in CC Core**
+> Audited against repository code on 2026-12-10; original decisions are preserved below.
 
 ## One-line intent
 
@@ -9,7 +10,7 @@ CityCatalyst **pushes** typed, HMAC-signed domain events to partner HTTPS endpoi
 
 ### Clear goal (why this exists)
 
-There is no product way for an external system to learn that something happened in CityCatalyst (inventory published, plan generated, data source connected). Every integration must poll. A platform that other systems build on needs **outbound event delivery**: partner tools, monitoring dashboards, reporting pipelines, and event-triggered workflows.
+The original motivation was to let external systems react to inventory publication, plan generation, and data source connection without polling. CC Core now provides subscriptions for these events. A platform that other systems build on needs **outbound event delivery**: partner tools, monitoring dashboards, reporting pipelines, and event-triggered workflows.
 
 | With webhooks | Without webhooks |
 | --- | --- |
@@ -23,7 +24,7 @@ There is no product way for an external system to learn that something happened 
 | --- | --- |
 | End-to-end design for **outbound** webhooks: taxonomy, subscriptions, signed delivery, outbox, API, ops | A general microservice event bus (Kafka / Redis Streams) |
 | Org-scoped subscription + delivery contracts for CC Core | Inbound webhooks *from* partners into CC |
-| Stable partner-facing envelope + signature rules | Settings UI / RTK (deferred; API-only for the backbone ticket) |
+| Stable partner-facing envelope + signature rules | A general integration settings platform (admin Manage Webhooks UI and RTK hooks are implemented) |
 | v1 emit map for three core events + reserved catalog | Exactly-once delivery (we commit to **at-least-once**) |
 
 **In-architecture name:** **Webhooks Eventing Backbone** — subscriptions + signed delivery inside CityCatalyst Core (`app/`).
@@ -88,7 +89,7 @@ sequenceDiagram
   Domain->>Emit: organizationId, type, data
   Emit->>DB: insert pending rows for matching subscriptions
   Note over Domain,Emit: emit never throws into the request path
-  Cron->>DB: claim due deliveries lease
+  Cron->>DB: select due rows; mark delivering
   Cron->>Sub: POST signed JSON envelope
   Sub-->>Cron: 2xx or error
   Cron->>DB: delivered / retry runAfter / failed / maybe disable sub
@@ -105,7 +106,7 @@ sequenceDiagram
 | `WebhookDeliveryService` | Claim, sign, POST, backoff, disable-on-failure |
 | Cron route + k8s CronJob | Periodically drain the outbox (same auth model as PDF OCR cron) |
 
-**Intended code layout:**
+**Implemented code layout:**
 
 | Layer | Path |
 | --- | --- |
@@ -220,9 +221,9 @@ Adding a reserved type to “emitted” requires a small follow-up ticket (emit 
 | `url` | HTTPS endpoint only |
 | `secretCiphertext` / `secretIv` / `secretAuthTag` | AES-256-GCM ciphertext of the signing secret |
 | `secretPrefix` | Short prefix for support/debug (never enough to forge) |
-| `events` | Non-empty array of catalog event types |
+| `events` | Non-empty array of emitted event types; reserved types are rejected |
 | `enabled` | Soft switch; disabled subscriptions skip emit |
-| `consecutiveFailures` | Incremented on exhausted / hard failures; reset on success |
+| `consecutiveFailures` | Incremented on every failed attempt, including retryable failures; reset on success |
 | `disabledAt` | Set when auto-disabled after failure threshold |
 | `createdBy` | User who created the subscription |
 | timestamps | `created` / `lastUpdated` |
@@ -278,7 +279,7 @@ Partners should:
 
 ### Delivery semantics
 
-- **At-least-once.** Retries may duplicate POSTs; receivers must be idempotent on delivery id.
+- **At-least-once is the design target for queued deliveries.** Retries and overlapping workers may duplicate POSTs; receivers must be idempotent on delivery id. Bounded retries, disabled subscriptions, and non-transactional enqueue mean delivery is not guaranteed for every domain mutation.
 - Payload is a **snapshot** at emit time (stored on the outbox row), not re-read from live domain tables at delivery time.
 
 ---
@@ -292,7 +293,7 @@ Partners should:
 | `id` | UUID (= envelope `id`) |
 | `subscriptionId` | FK |
 | `eventType` | Catalog type |
-| `payload` | JSONB envelope body (or `{ type, created_at, data }` assembled at send) |
+| `payload` | Complete JSONB envelope snapshot, including delivery `id` |
 | `status` | `pending` \| `delivering` \| `delivered` \| `failed` |
 | `attemptCount` | Integer |
 | `runAfter` | Next eligible attempt (null when due immediately) |
@@ -300,7 +301,7 @@ Partners should:
 | `lastHttpStatus` | Last partner response code if any |
 | `lastError` | Truncated error message / code |
 
-Index for claiming: `(status, runAfter)`.
+Index for due-row selection: `(status, run_after)` (database column names).
 
 ### Status flow
 
@@ -322,13 +323,13 @@ Aligned with PDF OCR delivery:
 - Delay: `min(60_000 * 2^(attempt - 1), 900_000)` ms (1m → 15m cap).
 - Retryable: network errors, HTTP 408 / 429 / 5xx.
 - Non-retryable: HTTP 4xx (except 408/429), invalid subscription secret decrypt, permanent config errors → `failed`.
-- Max attempts: **8** (covers ~ several hours of backoff). After max → `failed`.
-- **Subscription auto-disable:** if `consecutiveFailures` reaches **10** successful claim cycles that end in failure for that subscription, set `enabled=false` and `disabledAt=now` (stops further fan-out until an org-admin re-enables).
+- Max attempts: **8**. The seven retry delays total 61 minutes before scheduler latency; the five-minute cron cadence can extend this. After max → `failed`.
+- **Subscription auto-disable:** every failed attempt, including retries, increments `consecutiveFailures`. At **10**, set `enabled=false` and `disabledAt=now`. Success resets the counter; explicitly re-enabling also resets it. Queued deliveries for disabled subscriptions are marked `failed` without sending.
 
 ### Emit guarantees
 
 - `emit` inserts outbox rows inside its own try/catch; failures are **logged** and **must not** fail the domain request.
-- Prefer emitting **after** the domain write has committed successfully.
+- Prefer emitting **after** the domain write has committed successfully. Current hooks enqueue separately from domain writes: a crash or enqueue failure can lose an event. This is not a transactional outbox guarantee.
 
 ---
 
@@ -342,10 +343,10 @@ All under `/api/v1/organizations/{organization}/webhooks`. Auth: session/JWT/PAT
 | `POST` | `/` | Create; response includes `secret` **once** |
 | `GET` | `/{webhookId}` | Get one (no secret) |
 | `PATCH` | `/{webhookId}` | Update name, url, events, enabled |
-| `DELETE` | `/{webhookId}` | Delete subscription (+ cascade pending deliveries or mark abandoned) |
+| `DELETE` | `/{webhookId}` | Delete subscription; FK cascade deletes all associated deliveries |
 | `POST` | `/{webhookId}/rotate-secret` | New secret returned once |
 
-Validation (Zod): HTTPS URL; non-empty `events` subset of catalog; name length bounds.
+Validation (Zod): valid HTTPS URL; non-empty `events` subset of the three emitted types (reserved types rejected); trimmed name of 1–255 characters. Responses wrap subscriptions in `data`; create/rotate include `secret` inside `data`.
 
 OpenAPI/Swagger JSDoc on routes (project convention). Admin **Manage Webhooks** UI uses RTK Query against this API.
 
@@ -370,7 +371,8 @@ Unpublish / disconnect / delete do not emit until reserved events are implemente
 - Route: `POST /api/v1/cron/process-webhook-deliveries`
 - Auth: `Authorization: Bearer $CC_CRON_JOB_API_KEY` (same as PDF OCR / HIAP cron jobs)
 - k8s: `k8s/cc-process-webhook-deliveries.yml` (+ test/prod variants), CronJob every **5 minutes** (`*/5 * * * *`)
-- Terminal deliveries (`delivered` / `failed`) older than **30 days** are purged each worker run to keep the outbox bounded
+- Terminal deliveries (`delivered` / `failed`) whose **creation time** is older than **30 days** are purged each run.
+- Each run selects at most **10** due `pending` or `delivering` rows and processes them sequentially, with a **15-second** HTTP timeout. Selection and updates are not an atomic claim or lease; overlapping invocations can send duplicates. CronJob `concurrencyPolicy: Forbid` limits overlap for that scheduled job only.
 
 ### Environment
 
@@ -379,7 +381,7 @@ Unpublish / disconnect / delete do not emit until reserved events are implemente
 | `WEBHOOK_SECRET_ENCRYPTION_KEY` | Base64 32-byte AES-256-GCM key for subscription secrets |
 | `CC_CRON_JOB_API_KEY` | Existing cron auth (reuse) |
 
-Document both in `app/env.example`.
+Both are documented in `app/env.example`. The checked-in CronJob manifests reference `$CC_CRON_JOB_API_KEY` but declare no container `env`/`envFrom`; deployment must supply it for their non-empty-key check to pass. Checked-in configuration does not establish deployed worker health.
 
 ### Observability (minimum v1)
 
@@ -421,7 +423,7 @@ Testable outcomes for CC-669 implementation against this design:
 
 ## Open questions / follow-ups
 
-- Settings UI + RTK hooks for org admins (admin panel **Manage Webhooks** tab).
+- Implemented since the original API-only scope: admin **Manage Webhooks** tab (`app/src/app/[lng]/admin/ManageWebhooksList.tsx`) and RTK hooks (`app/src/services/api.ts`).
 - Partner-facing public documentation site page (beyond this internal architecture + OpenAPI).
 - SSRF hardening (block RFC1918 / link-local / metadata IPs).
 - Expanding emits from the reserved catalog.

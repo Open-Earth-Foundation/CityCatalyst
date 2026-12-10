@@ -38,10 +38,8 @@ const DownloadButtons = ({
     );
   };
   const DOWNLOAD_BUTTONS = {
-    // ciris: { isAvailable: false },
     csv: { isAvailable: true },
     ecrf: { isAvailable: true },
-    // pdf: { isAvailable: false },
   };
 
   enum STATUS {
@@ -65,53 +63,6 @@ const DownloadButtons = ({
       description: t(description),
       type: status,
       duration: duration!,
-      // render: ({
-      //   onClose,
-      // }: {
-      //   onClose: MouseEventHandler<HTMLButtonElement>;
-      // }) => (
-      //   <Box
-      //     display="flex"
-      //     gap="8px"
-      //     color="white"
-      //     alignItems="center"
-      //     p={3}
-      //     bg={showAnimatedGradient ? undefined : bgColor}
-      //     className={showAnimatedGradient ? animatedGradientClass : undefined}
-      //     width="600px"
-      //     height="60px"
-      //     borderRadius="8px"
-      //   >
-      //     <Box display="flex" gap="8px" alignItems="center">
-      //       {status === "info" || status === "error" ? (
-      //         <MdInfoOutline fontSize="24px" />
-      //       ) : (
-      //         <MdCheckCircleOutline fontSize="24px" />
-      //       )}
-      //       <Text
-      //         color="base.light"
-      //         fontWeight="bold"
-      //         lineHeight="52"
-      //         fontSize="label.lg"
-      //       >
-      //         {t(title)}
-      //       </Text>
-      //     </Box>
-      //     <Spacer />
-      //     {status === "error" && (
-      //       <Button
-      //         variant="lightGhost"
-      //         onClick={() => handleDownload("csv")}
-      //         fontWeight="600"
-      //         fontSize="16px"
-      //         letterSpacing="1.25px"
-      //       >
-      //         {t("try-again")}
-      //       </Button>
-      //     )}
-      //     <CloseButton onClick={onClose} />
-      //   </Box>
-      // ),
     });
   };
 

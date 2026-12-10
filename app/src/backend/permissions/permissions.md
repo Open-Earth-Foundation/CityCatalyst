@@ -1,234 +1,98 @@
 # Roles and Permissions System
 
-## Overview
-This document describes the roles and permissions system for the greenhouse gas inventory (GHGI) platform, including the organizational hierarchy and access control mechanisms.
+## Scope and hierarchy
 
-## Organizational Hierarchy
+This document describes the current permission helpers, rather than a guarantee that every route enforces the same policy. The resource hierarchy is:
 
-The system follows a 4-level hierarchy:
-```
+```text
 Organization → Project → City → Inventory
 ```
 
-## Role Types and Definitions
+All paths below are relative to the repository root.
 
-### User Roles (Global Level)
-From `app/src/models/User.ts:186` and `app/src/util/types.ts:221-224`:
-```typescript
-enum Roles {
-  User = "user",
-  Admin = "admin"
-}
-```
-- **User**: Regular platform users
-- **Admin**: System administrators with platform-wide access
+## Roles
 
-### Organization Roles
-From `app/src/util/types.ts:240-244` and `app/src/backend/PermissionService.ts:5`:
-```typescript
-export enum OrganizationRole {
-  COLLABORATOR = "collaborator",
-  ADMIN = "admin", 
-  ORG_ADMIN = "org_admin"
-}
+`app/src/util/types.ts` defines three distinct enums:
 
-export type UserRole = 'ORG_ADMIN' | 'PROJECT_ADMIN' | 'COLLABORATOR' | 'NO_ACCESS';
-```
+- `Roles`: global account roles `User = "user"` and `Admin = "admin"`.
+- `OrganizationRole`: `COLLABORATOR = "collaborator"`, `ADMIN = "admin"`, and `ORG_ADMIN = "org_admin"`; this is distinct from the resolved permission role.
+- `UserRole`: resolved roles `ORG_ADMIN`, `PROJECT_ADMIN`, `COLLABORATOR`, `PUBLIC_READER`, and `NO_ACCESS` (values match their names).
 
-## Role Hierarchy and Permissions
+Membership is stored in `OrganizationAdmin` (`organizationAdminId`, `organizationId`, `userId`), `ProjectAdmin` (`projectAdminId`, `projectId`, `userId`), and `CityUser` (`cityUserId`, `cityId`, `userId`). Inventories inherit membership through their city; there is no direct inventory membership role in this service.
 
-### 1. ORG_ADMIN (Organization Administrator)
-- **Database Table**: `OrganizationAdmin` (app/src/models/OrganizationAdmin.ts:22)
-- **Scope**: Full access across the entire organization
-- **Permissions** (from `app/src/backend/PermissionService.ts:134-142`):
-  - ✅ CREATE_CITY
-  - ✅ CREATE_INVENTORY
-  - ✅ EDIT_INVENTORY
-  - ✅ DELETE_CITY
-  - ✅ VIEW_ORGANIZATION (full organization access)
-  - ✅ MANAGE_USERS
-  - ✅ MANAGE_PROJECTS
+The intended membership scope is organization-wide for organization admins, assigned projects for project admins, and assigned cities for collaborators. Users may hold different memberships in different organizations. The implementation limitations below matter when enforcing that scope.
 
-**Key Capabilities**:
-- Manage all users within the organization
-- Create, modify, and delete projects
-- Access all cities and inventories across all projects
-- Organization-wide settings and configuration
-- User role assignment and invitation management
+## Permission API
 
-### 2. PROJECT_ADMIN (Project Administrator)
-- **Database Table**: `ProjectAdmin` (app/src/models/ProjectAdmin.ts:23)
-- **Scope**: Limited to assigned projects within the organization
-- **Permissions**:
-  - ✅ CREATE_CITY (within their projects)
-  - ✅ CREATE_INVENTORY (within their projects)
-  - ✅ EDIT_INVENTORY (within their projects)
-  - ✅ VIEW_ORGANIZATION (limited to their project scope)
-  - ❌ DELETE_CITY (ORG_ADMIN only)
-  - ❌ MANAGE_USERS (ORG_ADMIN only)
-  - ❌ MANAGE_PROJECTS (ORG_ADMIN only)
+Import `PermissionService` from `@/backend/permissions/PermissionService`.
+Its methods return `Promise<ResourceAccess>` on success and throw on denial; there is no action-enum/boolean `checkPermission(userId, action, context)` API.
 
-**Key Capabilities**:
-- Create and manage cities within their assigned projects
-- Create and manage inventories within their project cities
-- Invite collaborators to cities within their projects
-- View project-level analytics and reports
+`PermissionContext` accepts optional `organizationId`, `projectId`, `cityId`, and `inventoryId`. `ResourceAccess` contains `hasAccess`, `userRole`, `organizationId`, and an optional loaded `resource`. See `app/src/backend/permissions/PermissionTypes.ts`.
 
-### 3. COLLABORATOR
-- **Database Table**: `CityUser` (app/src/models/CityUser.ts:22)
-- **Scope**: Limited to specific cities they've been explicitly assigned to
-- **Permissions**:
-  - ✅ EDIT_INVENTORY (only for assigned cities)
-  - ✅ VIEW_CITY (only assigned cities)
-  - ❌ VIEW_ORGANIZATION (cannot view organization-wide data)
-  - ❌ CREATE_CITY
-  - ❌ CREATE_INVENTORY
-  - ❌ DELETE_CITY
-  - ❌ MANAGE_USERS
-  - ❌ MANAGE_PROJECTS
+| Method | Role requirement after `checkAccess` |
+| --- | --- |
+| `canAccessOrganization(session, organizationId, options?)` | `ORG_ADMIN` only |
+| `canAccessProject(session, projectId, options?)` | `ORG_ADMIN` or `PROJECT_ADMIN` |
+| `canCreateCity(session, projectId)` | Project access, with `requireActive: true` |
+| `canAccessCity(session, cityId, options?)` | Any resolved membership role |
+| `canCreateInventory(session, cityId)` | `ORG_ADMIN` or `PROJECT_ADMIN` |
+| `canDeleteCity(session, cityId)` | `ORG_ADMIN` only |
+| `canAccessInventory(session, inventoryId, options?)` | Membership access or permitted public read |
+| `canEditInventory(session, inventoryId)` | Legacy alias of `canAccessInventory`; no additional write check |
+| `canDeleteInventory(session, inventoryId)` | `ORG_ADMIN` only |
 
-**Key Capabilities**:
-- Edit inventory data for cities they've been assigned to
-- View city-specific data and analytics
-- Upload and manage data files for their assigned cities
-- **Important**: Cannot view other cities, projects, or organization-wide information
+These are helper requirements, not a complete matrix for user management, project management, invitations, analytics, or settings. Those operations require inspection of their route/service checks.
 
-### 4. NO_ACCESS
-- **Default state**: Users with no explicit role assignments
-- **Permissions**: None - all actions denied
+## Access resolution and implementation limits
 
-## Permission Resolution Logic
+`PermissionService.checkAccess` follows this order:
 
-### Context-Based Permission Checking
-From `app/src/backend/PermissionService.ts:26-44`:
+1. For an unauthenticated inventory request, try public access unless `allowPublicRead: false`.
+2. Without a session user, throw 401 (`Authentication required`).
+3. A global `Roles.Admin` bypasses membership and active-organization checks, returning `ORG_ADMIN`. Its organization ID falls back to `"system"` if unresolved.
+4. For authenticated non-admin inventory requests, try public access first too.
+5. Otherwise call `checkUserAccess`, resolving organization context, optionally checking active status, and resolving membership.
+
+`PermissionResolver.resolveOrganizationId` uses the first supplied context in this order: organization, project, city, inventory. It traverses parent associations as needed. It does not validate consistency between multiple supplied IDs. Unresolved organization context in the membership path produces 404 (`RESOURCE_NOT_FOUND`).
+
+`RoleChecker.getUserRoleInOrganization` resolves the highest matching role:
+
+1. Organization admin membership in the resolved organization.
+2. Project admin membership in the explicit `projectId`, if supplied; otherwise membership in any project in the organization.
+3. Collaborator membership in the explicit `cityId`, if supplied; otherwise membership in any city found by its organization-association query.
+4. `NO_ACCESS`, which causes 403.
+
+**Scope enforcement limitation:** city-only checks do not constrain the project-admin lookup to that city's project. Inventory-only checks do not constrain either lookup to that inventory's project/city. Resolving an organization from an inventory does not add those IDs to the role-checking context. Therefore these helpers alone do not establish strict assigned-project/assigned-city isolation for every call shape. Keep that isolation as the required policy and validate the actual resource ancestry and membership when implementing scoped operations; do not infer authorization merely from an organization-level role result.
+
+## Public inventory reads and writes
+
+An inventory with `isPublic` grants `PUBLIC_READER` through `checkAccess` by default, for anonymous users and authenticated non-admin users alike. Public access precedes membership resolution and the `requireActive` check. Its organization ID falls back to `"public"` if unresolved.
+
+For a membership-only inventory check:
 
 ```typescript
-static async checkPermission(
-  userId: string,
-  action: PermissionAction,
-  context: PermissionContext
-): Promise<boolean> {
-  // Get organization context - REQUIRED for all permissions
-  const orgId = context.organizationId || 
-                await this.getOrgFromProject(context.projectId) ||
-                await this.getOrgFromCity(context.cityId);
-  
-  if (!orgId) {
-    return false; // No organization context means no access
-  }
-
-  // Get user's highest role in this specific organization
-  const userRole = await this.getUserRoleInOrganization(userId, orgId);
-  
-  // Check if user has permission for this action
-  return this.hasPermissionForAction(userRole, action);
-}
+await PermissionService.canAccessInventory(session, inventoryId, {
+  allowPublicRead: false,
+});
 ```
 
-### Role Resolution Priority
-From `app/src/backend/PermissionService.ts:50-62`:
+This disables public access; it does not repair the membership scope limitations described above. Writes must enforce the required resource membership and operation role. Do not use the legacy `canEditInventory` alias as proof of write authorization: it retains the default public-read behavior. Public inventory access does not imply public access to other product data.
 
-1. **ORG_ADMIN** (highest priority) - checked via `OrganizationAdmin` table
-2. **PROJECT_ADMIN** - checked via `ProjectAdmin` table for any project in the organization
-3. **COLLABORATOR** - checked via `CityUser` table for any city in organization's projects
-4. **NO_ACCESS** - default if no roles found
+`app/tests/api/PermissionService.jest.ts` contains role/method checks and verifies that disabling public reads rejects an outsider while allowing members. Those tests are not proof of isolation across every project/city context.
 
-## Permission Enforcement by Hierarchy Level
+## Options, resource loading, and errors
 
-### Organization Level
-- **ORG_ADMINs**: Complete control over organization
-- **Access Control**: `OrganizationAdmin` table links users to organizations
-- **Operations**:
-  - Create/delete/modify projects
-  - Manage all users and their roles
-  - Access all organizational data and analytics
-  - Configure organization settings and branding
+- `requireActive` checks the resolved organization's `active` flag in the membership path. It is not enabled by default; `canCreateCity` enables it explicitly.
+- Resources load by default. `includeResource: false` disables loading; `excludeResource: true` takes precedence. Loading is handled by `app/src/backend/permissions/ResourceLoader.ts`, with inventory → city → project → organization priority when multiple IDs exist.
+- `PermissionHelpers` wraps access checks and returns typed resources, adding missing-resource checks. It is not an independent authorization policy.
+- `app/src/util/permission-errors.ts` supplies error codes and messages via `http-errors`: normally 403, with explicit 404 for missing organization/resource cases. Global-admin bypass plus resource loading does not guarantee a standardized 404 for every missing resource; for example, the inventory loader throws a plain error when no inventory exists.
+- `app/src/util/api.ts` separately enforces a frozen-organization mutation check based on route params. Its admin, invitation, and inventory-visibility exceptions are separate from `requireActive`. Neither mechanism should be described as universally applied to every permission check.
 
-### Project Level
-- **PROJECT_ADMINs**: Manage resources within assigned projects
-- **Access Control**: `ProjectAdmin` table links users to specific projects
-- **Scope Validation**: From `app/src/backend/PermissionService.ts:67-77`
-- **Operations**:
-  - Create cities within their projects
-  - Create inventories for cities in their projects
-  - Invite collaborators to project cities
-  - View project-wide analytics
+## Implementation references
 
-### City Level
-- **COLLABORATORs**: City-specific access only
-- **Access Control**: `CityUser` table links users to specific cities
-- **Strict Scope**: From `app/src/backend/PermissionService.ts:83-97`
-- **Operations**:
-  - Edit inventories for assigned cities only
-  - View data for assigned cities only
-  - Upload files for assigned cities
-  - **Cannot**: View other cities, projects, or organization data
-
-### Inventory Level
-- **No Direct Roles**: Permissions inherited from city/project/organization access
-- **Access Pattern**: Inventory access determined by city access rights
-- **Operations**: Create, edit, delete based on higher-level role permissions
-
-## Security Features
-
-### 1. Organization-Centric Security
-- **Mandatory Context**: All permissions require organization context (`app/src/backend/PermissionService.ts:32-37`)
-- **Multi-Organization Support**: Users can have different roles across organizations
-- **Isolation**: Complete separation between organizations
-
-### 2. Hierarchical Context Resolution
-- **Upward Traversal**: System finds organization context by traversing hierarchy
-- **Resolution Path**: inventory → city → project → organization (`app/src/backend/PermissionService.ts:103-127`)
-- **Fail-Safe**: No context = no access
-
-### 3. Permission Matrix
-Defined in `app/src/backend/PermissionService.ts:134-142`:
-
-| Action | ORG_ADMIN | PROJECT_ADMIN | COLLABORATOR |
-|--------|-----------|---------------|-------------|
-| CREATE_CITY | ✅ | ✅ | ❌ |
-| CREATE_INVENTORY | ✅ | ✅ | ❌ |
-| EDIT_INVENTORY | ✅ | ✅ | ✅ (assigned cities only) |
-| DELETE_CITY | ✅ | ❌ | ❌ |
-| VIEW_ORGANIZATION | ✅ | ✅ (project scope) | ❌ |
-| MANAGE_USERS | ✅ | ❌ | ❌ |
-| MANAGE_PROJECTS | ✅ | ❌ | ❌ |
-
-### 4. Error Handling
-Standardized permission errors in `app/src/util/permission-errors.ts:4-29`:
-- Clear error codes for different permission violations
-- User-friendly error messages
-- Consistent HTTP status codes (403 for permissions, 404 for not found)
-
-## Database Schema
-
-### Core Permission Tables
-- **OrganizationAdmin**: `organizationAdminId`, `organizationId`, `userId`
-- **ProjectAdmin**: `projectAdminId`, `projectId`, `userId`
-- **CityUser**: `cityUserId`, `cityId`, `userId`
-
-### Hierarchy Tables  
-- **Organization**: `organizationId`, `name`, `active`, `contactEmail`
-- **Project**: `projectId`, `name`, `organizationId`, `cityCountLimit`
-- **City**: `cityId`, `name`, `projectId`, `locode`
-- **Inventory**: `inventoryId`, `cityId`, `year`, `inventoryName`
-
-## Key Implementation Files
-
-- **Permission Logic**: `app/src/backend/PermissionService.ts`
-- **Role Access**: `app/src/backend/RoleBasedAccessService.ts`
-- **Error Handling**: `app/src/util/permission-errors.ts`
-- **Type Definitions**: `app/src/util/types.ts`
-- **Database Models**: `app/src/models/Organization*.ts`, `app/src/models/Project*.ts`, `app/src/models/City*.ts`
-
-## Important Notes
-
-1. **Collaborator Isolation**: Collaborators can ONLY see cities they've been explicitly assigned to - they cannot view organization-wide or project-wide information.
-
-2. **Organization Context Required**: All permission checks require organization context. Without it, access is automatically denied.
-
-3. **Role Inheritance**: Higher roles inherit all permissions of lower roles, but scope restrictions still apply.
-
-4. **Multi-Organization Users**: A single user can have different roles across different organizations (e.g., ORG_ADMIN in one org, COLLABORATOR in another).
-
-5. **Project Admin Scope**: Project admins can only manage resources within their assigned projects, not organization-wide.
+- `app/src/backend/permissions/PermissionService.ts`: access flow and operation helpers.
+- `app/src/backend/permissions/RoleChecker.ts`: role priority and context-dependent membership queries.
+- `app/src/backend/permissions/PermissionResolver.ts`: organization ancestry and active-status checks.
+- `app/src/backend/RoleBasedAccessService.ts`: direct organization/project/city membership lookups.
+- `app/src/backend/permissions/PermissionHelpers.ts` and `ResourceLoader.ts`: resource wrappers and loading.
+- `app/src/util/types.ts` and `app/src/util/permission-errors.ts`: role enums and permission errors.

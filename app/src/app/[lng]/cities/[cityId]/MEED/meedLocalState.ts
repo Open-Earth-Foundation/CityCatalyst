@@ -1,10 +1,9 @@
 /**
- * TEMPORARY client-side persistence for MEED+ wizard choices, keyed per
- * inventory. This replaces the prototype's `hiap:{locode}:*` localStorage
- * families 1:1 until the CityCatalyst backend persistence lands
- * (MeedPreferences / MeedExclusion / MeedRanking models — Milan's track,
- * see docs/MeedModuleMigration.md §6.B). Swap these helpers for RTK Query
- * mutations then; the call sites should not need to change shape.
+ * Client-side persistence for MEED+ wizard choices, keyed per inventory.
+ * The wizard still uses localStorage even though the MeedState API exists.
+ * Rankings are server-backed; useMeedRanking pairs them with local input
+ * fingerprints and keeps stored rankings as a fallback and for mock mode.
+ * See docs/MeedEndpoints.md for the current persistence boundary.
  */
 
 import { PILLAR_WEIGHTS } from "./scoringWeights";

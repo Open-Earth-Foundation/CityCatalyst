@@ -21,6 +21,8 @@ Both modalities use the same three pillars only as a scaffold assumption; adapta
 
 ## Install
 
+Requires Python 3.12 or newer and `uv`.
+
 ```bash
 cd hiap-brazilv3
 uv sync
@@ -40,18 +42,24 @@ curl -X POST localhost:8000/v1/prioritize -H 'content-type: application/json' \
 
 `requestData` has two layers:
 
-- Common fields validated by the service: `region`, `methodology`, `methodologyVersion`, `modality` (unknown top-level fields are rejected).
-- `inputs`: a free object. After the combination is resolved, the registered adapter validates it strictly with its own model. Missing, mistyped or unexpected fields return HTTP 422 with `detail.error.code = "invalid_inputs"` and the per-field errors. The BR scaffold accepts no inputs.
+- Common fields validated by the service: `region`, `methodology`, `methodologyVersion`, `modality` (unknown fields within `requestData` are rejected).
+- `inputs`: a free object. After the combination is resolved, the registered adapter validates it strictly with its own model. Missing, mistyped or unexpected fields return HTTP 422 with `detail.error.code = "invalid_inputs"` and the per-field errors. The BR scaffold accepts omitted `inputs` or `{}` and rejects any input field.
 
 Unsupported combinations return HTTP 422 with `detail.error.code = "unsupported_combination"`; `modality` is listed in the details only when it is the reason.
 
 Each registration (`RegisteredCombination`) supplies its own `inputs_model` and its own `load_config`, so a methodology's server-owned settings are validated against its own model, and unknown settings are rejected.
+
+The only registered combination is `BR` / `ccc` / `v1`, with `mitigation` and `adaptation` pipelines. Invalid modality values fail request-model validation with FastAPI's standard HTTP 422 response before registry resolution; the custom error codes above apply after request-model validation. Unknown fields inside `requestData` are rejected, while the outer request envelope does not forbid extra fields.
 
 ## Environment variables
 
 See `.env.example`: `API_HOST`, `API_PORT`, `LOG_LEVEL`, `LOG_FILE_ENABLED`, `LOG_DIR`.
 
 `LOG_LEVEL` is capped at `WARNING` (so `ERROR`/`CRITICAL` behave like `WARNING`) while the methodology is a scaffold, because the scaffold warnings must stay visible.
+
+## Container setup
+
+This service currently has no Dockerfile or container build/run workflow in this directory. The local command above starts the service.
 
 ## Test
 

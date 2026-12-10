@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository contains a single AI project. All contributions must optimize for:
+These instructions govern `hiap-meed/`, the MEED prioritization service within the CityCatalyst monorepo. Unless explicitly stated otherwise, paths and module commands below are relative to `hiap-meed/`. The hierarchy and contribution rules below prescribe standards; they are not a claim that every existing file already complies. All contributions must optimize for:
 
 - **Readability**: clear docs, clean structure, no dead or unused code, and a logical separation of concerns.
 - **Maintainability**: reusable utilities, configuration-driven behavior, proper logging, minimal duplication.
@@ -12,7 +12,7 @@ This repository contains a single AI project. All contributions must optimize fo
 
 ## Cursor Agent Skills (project-level)
 
-This repo includes **project-level Cursor skills** under `.cursor/skills/` (version-controlled). These skills are available to anyone who checks out the repository and opens it in Cursor. See [Cursor Skills docs](https://cursor.com/docs/context/skills).
+The CityCatalyst monorepo includes **project-level Cursor skills** under [`../.cursor/skills/`](../.cursor/skills/) (version-controlled), shared by its services. See [Cursor Skills docs](https://cursor.com/docs/context/skills).
 
 Skills included:
 
@@ -225,23 +225,8 @@ if __name__ == "__main__":
 
 - Use Python’s `logging` module, do not use `print`, except in rare CLI UX cases where it is explicitly intended.
 - Use `app/utils/logging_config.py` to configure logging.
-- `logging_config.py` usually contains the following code:
-
-```python
-import logging
-import os
-
-
-def setup_logger() -> None:
-    env_level = os.getenv("LOG_LEVEL", "INFO").upper().strip()
-    level = getattr(logging, env_level, logging.INFO)
-    logging.basicConfig(
-        level=level,
-        format="%(asctime)s %(filename)s:%(lineno)d - %(levelname)s - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-        force=True,
-    )
-```
+- The current `setup_logger()` configures the `app` logger, sets `propagate=False`, and replaces its handlers on each call. It leaves root logger configuration to the server.
+- `LOG_LEVEL` defaults to `INFO`; console timestamps use UTC. File logging writes to `LOG_DIR/app.log` (`LOG_DIR` defaults to `logs`) and is enabled by default. Set `LOG_FILE_ENABLED=false` to disable file writes while retaining console logging.
 
 - Log key steps and important parameters, do not log secrets.
 - Log exceptions with stack traces where helpful.
@@ -290,6 +275,8 @@ def setup_logger() -> None:
   - Model names should be set via env vars or via a single config module that reads env vars.
 - Prefer one configuration module or file that centralizes provider and model settings.
 - Do not scatter configuration constants across multiple unrelated scripts.
+
+Current implementation: shared non-secret model settings are loaded from `llm_config.yaml` by `app/config/llm_settings.py`. This describes the current YAML loader; the environment-driven configuration rule above remains the contribution policy.
 
 ---
 

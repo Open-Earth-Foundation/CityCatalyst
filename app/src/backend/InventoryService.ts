@@ -48,10 +48,8 @@ export class InventoryService {
     inventoryId: string,
     session: AppSession | null,
   ): Promise<Inventory> {
-    // Check read-only access permission
     await PermissionService.canAccessInventory(session, inventoryId);
 
-    // Load inventory with includes
     const inventory = await db.models.Inventory.findByPk(inventoryId, {
       include: [
         {

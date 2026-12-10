@@ -350,7 +350,6 @@ export class PDFExportService {
 
     let yPosition = this.addHeader(doc, cityName, actionName, t, logo);
 
-    // Introduction section
     if (planData.content?.introduction) {
       yPosition = this.addSection(doc, t("pdf.sections.overview"), yPosition);
 
@@ -382,7 +381,6 @@ export class PDFExportService {
       }
     }
 
-    // Subactions
     if (planData.content?.subactions?.items?.length) {
       yPosition = this.addSection(
         doc,
@@ -396,7 +394,6 @@ export class PDFExportService {
       );
     }
 
-    // Institutions
     if (planData.content?.institutions?.items?.length) {
       yPosition = this.addSection(
         doc,
@@ -411,7 +408,6 @@ export class PDFExportService {
       );
     }
 
-    // Milestones
     if (planData.content?.milestones?.items?.length) {
       yPosition = this.addSection(
         doc,
@@ -425,7 +421,6 @@ export class PDFExportService {
       );
     }
 
-    // Mitigations
     if (planData.content?.mitigations?.items?.length) {
       yPosition = this.addSection(
         doc,
@@ -440,7 +435,6 @@ export class PDFExportService {
       );
     }
 
-    // Adaptations
     if (planData.content?.adaptations?.items?.length) {
       yPosition = this.addSection(
         doc,
@@ -455,7 +449,6 @@ export class PDFExportService {
       );
     }
 
-    // SDGs
     if (planData.content?.sdgs?.items?.length) {
       yPosition = this.addSection(
         doc,

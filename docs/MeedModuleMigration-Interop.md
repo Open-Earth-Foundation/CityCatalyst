@@ -1,7 +1,45 @@
 # Module interoperability — a contract for modules reading each other's data
 
-Companion to [`MeedModuleMigration.md`](./MeedModuleMigration.md).
-**Status:** proposal for review.
+Historical interoperability proposal. See [`MeedEndpoints.md`](./MeedEndpoints.md)
+for the current MEED integration; this document retains the separate proposal
+for a shared module-provider contract.
+**Status:** historical interoperability proposal; not an implementation inventory.
+
+## Verified implementation status (2026-12-10)
+
+The proposal below preserves the migration's original rationale and suggested API names.
+Its "current state", future tense and blocking-work statements describe the planning baseline,
+not the present checkout. The provider-boundary and precondition recommendations remain proposals.
+
+- **The GPC-level MEED bridge is implemented without the proposed provider API.**
+  [`MeedApiService.runRanking`](../app/src/backend/MeedApiService.ts) reads `Inventory` and
+  `InventoryValue` directly, includes activity values, uses `InventoryService.extractActivityFields`,
+  and builds `cityEmissionsData.gpcData` keyed by `gpcReferenceNumber`. It retains notation keys,
+  adds a direct-measure activity for positive emissions without activities, and rejects missing or
+  duplicate GPC references. It calls `/v1/prioritize` via `HIAP_MEED_API_URL` and persists rankings.
+  The entry route is [`POST /api/v1/city/[city]/meed/rank`](../app/src/app/api/v1/city/[city]/meed/rank/route.ts),
+  which checks inventory access. `MeedInventoryService.buildCityInput` and
+  `getEmissionsByGpcReference` are proposed names with no implementation; their absence is
+  **not a remaining blocker for calling the prioritizer**. Service tests exist in
+  [`meed-api-service.jest.ts`](../app/tests/meed-api-service.jest.ts); this audit did not execute them.
+- **HIAP still uses the bespoke reader described below.**
+  [`HiapService`](../app/src/backend/hiap/HiapService.ts) still queries inventory/city data,
+  calls `PopulationService` and sector aggregation, and performs its own rounding and locode
+  normalization. The shared provider refactor has not been implemented there.
+- **The proposed module precondition metadata is absent** from
+  [`Modules`](../app/src/util/constants.ts) and the
+  [`Module` model](../app/src/models/Module.ts).
+  [`HIAP/page.tsx`](../app/src/app/[lng]/cities/[cityId]/HIAP/page.tsx) still redirects to GHGI
+  onboarding when the city has no inventories.
+- **The MEED dashboard route/widget proposed in §3.3 is absent.** Existing dashboard routes
+  remain GHGI, HIAP and CCRA. Their inventory authorization and city-ownership checks should not
+  be described as a generic module-entitlement check; see the
+  [GHGI route](../app/src/app/api/v1/city/[city]/modules/ghgi/dashboard/route.ts).
+  MEED also now registers completed rankings and eligible output plans in the native input catalog
+  through [`MeedNativeInputCatalogService`](../app/src/backend/meed/MeedNativeInputCatalogService.ts),
+  a separate cross-module discovery mechanism from the typed GHGI reader proposed here.
+
+No deployment, live-service behavior or external prototype was verified by this source audit.
 
 ---
 
@@ -34,7 +72,7 @@ reach-in is the moment to define the pattern instead, because the queue behind i
 
 ---
 
-## 2. Current state
+## 2. State at proposal time
 
 ### What exists
 
@@ -127,15 +165,16 @@ Follow the existing pattern rather than inventing one — add
 to inventory and risk state.
 
 The generalization worth making while adding the fourth one: the four dashboard routes are
-structurally identical (resolve city → check module access → aggregate → shape response). They
+structurally identical (resolve inventory → check inventory access and city ownership → aggregate → shape response). They
 could share a `ModuleDashboardService` helper instead of repeating the scaffolding.
 
 ---
 
 ## 4. Scope and sequencing
 
-Only §3.1's new capability (`getEmissionsByGpcReference`) is **required** for MEED+ to work. The
-rest can follow.
+At proposal time, §3.1's GPC-level capability was identified as required for MEED+ to work.
+The table below preserves that original sequencing; the implemented bridge described above
+now supplies the payload without the proposed API.
 
 | Piece | Required for MEED+? | Notes |
 |---|---|---|

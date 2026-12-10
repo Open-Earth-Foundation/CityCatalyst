@@ -100,12 +100,10 @@ export class InventoryValue
     InventoryId
   >;
   declare createInventory: Sequelize.BelongsToCreateAssociationMixin<Inventory>;
-  // InventoryValue belongsTo SubCategory via subcategoryId
   declare sector: Sector;
   declare getSector: Sequelize.BelongsToGetAssociationMixin<Sector>;
   declare setSector: Sequelize.BelongsToSetAssociationMixin<Sector, SectorId>;
   declare createSector: Sequelize.BelongsToCreateAssociationMixin<Sector>;
-  // InventoryValue belongsTo SubCategory via subcategoryId
   declare subSector: SubSector;
   declare getSubSector: Sequelize.BelongsToGetAssociationMixin<SubSector>;
   declare setSubSector: Sequelize.BelongsToSetAssociationMixin<

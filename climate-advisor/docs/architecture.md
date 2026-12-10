@@ -12,7 +12,10 @@ Climate Advisor is the FastAPI service behind CityCatalyst chat. The same
 
 All modes share thread persistence, token handling, SSE streaming, and the
 Agents SDK runtime. Workflow-specific context and tools are resolved before the
-single shared stream starts.
+shared streaming handler starts. Accepted Concept Note turns run independently
+of the SSE subscriber under a renewable database lease and a deadline. A client
+disconnect does not cancel generation; history polling can recover the persisted
+reply. Worker restarts do not resume generation.
 
 Concept Note chat exposes a proposal-only edit tool backed by a planner,
 service, repository and authorized API. Explicit web review applies edits;
@@ -74,7 +77,7 @@ sequenceDiagram
     participant CC as CityCatalyst API
 
     Client->>API: POST /v1/threads or /v1/messages with Authorization Bearer
-    API->>CC: Validate bearer at /internal/ca/auth/identity
+    API->>CC: Validate bearer at /api/v1/internal/ca/auth/identity
     alt missing, malformed, rejected, or subject mismatch
         API-->>Client: HTTP 401 (no write)
     else Core identity unavailable
@@ -103,9 +106,9 @@ sequenceDiagram
 
 `AgentService.create_agent()` builds the tool pack at request time:
 
-- Added outside active Stationary Energy review chat:
+- Added only for general chat (outside Stationary Energy page and Concept Note modes):
   - `climate_vector_search`
-- Added when the request has CityCatalyst credentials and thread scope:
+- Added for general chat when the request has CityCatalyst credentials and thread scope:
   - `inventory_list_accessible`
   - `inventory_status_overview`
   - `inventory_emissions_context`
@@ -138,6 +141,17 @@ sequenceDiagram
   - `stationary_energy_save_review_draft`
   - `stationary_energy_request_inventory_save_confirmation`
 
+- Added with authenticated catalog context and a current Core credential in any mode:
+  - `native_input_discover` and `native_input_read` (discovery is deferred to invocation).
+- Added for authorized Concept Note context:
+  - `concept_note_ask_question`.
+  - `concept_note_help`, `concept_note_gaps`, and `concept_note_render_visual`
+    when persisted agent context is available.
+  - `concept_note_sources_query` when the context's workflow step permits source reads.
+  - `concept_note_edit_propose` when source reads are permitted and the request
+    supplies the server-prepared edit request.
+  - General inventory, legacy datasource, and vector-search tools are excluded.
+
 ```mermaid
 flowchart LR
     Pool["Climate Advisor tool pool"]
@@ -161,6 +175,7 @@ flowchart LR
 `AgentService.create_agent()` selects instructions from the active chat mode:
 
 - General chat composes `prompts.core` with `prompts.chat`.
+- Concept Note context chat composes `prompts.core` with `prompts.cnb_chat`.
 - Stationary Energy draft-surface chat composes `prompts.core` with
   `prompts.stationary_energy_review` even before a draft run exists. In that
   state the handler sends a `STATIONARY_ENERGY_RUN_NOT_STARTED` context message
@@ -207,7 +222,11 @@ The review tools operate on CA-owned persisted draft state:
 ## Persistence Model
 
 Climate Advisor persists both normal chat history and Stationary Energy draft
-workflow state in PostgreSQL.
+workflow state in PostgreSQL. Concept Note runs, uploads, and context bundles
+also use `CA_DATABASE_URL`. CNB workspace tables (chapters, revisions, gaps,
+validations, edit proposals/applications and exports) and reference data use
+a separate session factory configured by `CNB_DATABASE_URL`. The table below
+summarizes the chat and Stationary Energy stores.
 
 | Store                                        | Purpose                                                                                           |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -228,6 +247,8 @@ workflow state in PostgreSQL.
   - Creates threads and stores initial context.
 - `routes/messages.py`
   - Accepts chat requests and streams SSE responses.
+  - Claims and renews Concept Note reply turns; `utils/cnb_detached_stream.py`
+    keeps generation independent of the connected subscriber.
 
 ### Service Layer
 
@@ -368,7 +389,7 @@ request JSON.
 - `utils/mlflow_logging.py`
   - Owns explicit run lifecycle, redaction, sibling per-tool observations,
     and the local configuration preflight used by
-    `python -m scripts.mlflow_preflight`.
+    `uv run --directory service python -m scripts.mlflow_preflight` from `climate-advisor/`.
 - `utils/history_manager.py`
   - Prunes older tool metadata for LLM context while keeping full DB audit data.
 - `utils/token_handler.py`
@@ -415,6 +436,11 @@ Climate Advisor streams these SSE event types today:
 - `tool_result`
   - Tool execution state and tool outputs.
   - Used for Stationary Energy confirmation and state-change payloads.
+- `progress` and `reasoning`
+  - Transient CNB workflow progress and provider-supplied reasoning summaries.
+  - A bounded request-local queue forwards worker events before tools finish.
+    Summaries are excluded from persisted message history and reload responses;
+    providers may omit them.
 - `warning`
   - Recoverable request issues, such as unavailable history.
 - `info`
@@ -440,17 +466,20 @@ values inside `tool_result` payloads:
 settings.
 
 - `prompts.core`
-  - Shared Clima base prompt used in every workflow.
+  - Shared Clima base prompt composed into general, Stationary Energy, and CNB chat.
 - `prompts.chat`
   - Workflow prompt for general Climate Advisor chat.
 - `prompts.stationary_energy_review`
-  - Workflow prompt for active Stationary Energy draft review chat.
+  - Workflow prompt for the Stationary Energy page, before and during draft review.
+- `prompts.cnb_chat`
+  - Workflow prompt for authorized Concept Note context chat.
 
 At runtime, Climate Advisor composes final instructions as:
 
 - `prompts.core + prompts.chat` for general chat
 - `prompts.core + prompts.stationary_energy_review` for active Stationary
-  Energy draft review chat
+  Energy page chat
+- `prompts.core + prompts.cnb_chat` for Concept Note context chat
 
 Workflow prompt `<tools>` sections include shared tool-policy fragments. Exact
 tool argument contracts remain source-of-truth in the registered runtime tool
@@ -473,14 +502,20 @@ Stationary Energy chat also has a dedicated prompt budget:
 
 ### LLM Providers
 
-- OpenRouter is the default chat-completions provider.
+- OpenRouter is the default provider. General and Stationary Energy chat use
+  Chat Completions; CNB chat uses Responses with detailed reasoning summaries
+  and `store: false`. CNB source workers also use Responses, while edit planner
+  and reviewer calls use Chat Completions with summary settings from
+  `utils/cnb_model_settings.py`.
 - Direct OpenAI chat endpoints are also supported through the same
   OpenAI-compatible client abstraction.
 - OpenAI embeddings power `climate_vector_search`.
 
 ### CityCatalyst
 
-- Token refresh flows through `TokenHandler`.
+- Request-scoped canonical preflight renewal uses `RequestTokenRefreshContext`
+  and `CityCatalystClient`; `TokenHandler` persists a renewed bearer after a
+  successful streaming turn.
 - Inventory tools call CityCatalyst APIs with the scoped bearer token.
 - Successful bearer-token identity and city reads use a bounded, process-local
   30-second cache in `CityCatalystClient`. Keys contain a one-way token

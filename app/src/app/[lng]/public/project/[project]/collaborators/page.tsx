@@ -26,7 +26,6 @@ const Collaborators = (props: {
     <Box minH="100vh" display="flex" flexDirection="column">
       <NavigationBar lng={lng} project={project} t={t} />
       <Box as="main" flexGrow={1}>
-        {/* Example conversion for just one section, all others follow this pattern */}
         <Box py={16} px={{ base: 6, md: 10, lg: 16 }} w="full" bg="white">
           <Container maxW="7xl" py="10">
             <Heading

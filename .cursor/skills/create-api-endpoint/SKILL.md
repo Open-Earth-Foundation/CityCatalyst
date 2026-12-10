@@ -9,6 +9,8 @@ description: Create a new REST API endpoint in CityCatalyst. Use when the user a
 
 ### Step 1: Create Route Handler
 
+These snippets are templates: replace placeholders, define response types/results, and adapt permissions and fixtures before use.
+
 Create the route file at `app/src/app/api/v1/<resource>/route.ts` (or nested path).
 
 ```typescript
@@ -35,7 +37,11 @@ export const GET = apiHandler(async (req, { session, params, searchParams }) => 
 });
 ```
 
-### Step 2: Add Validation Schema (if POST/PATCH)
+`apiHandler` resolves authentication but can pass a null session; authentication alone does not grant resource access. Protected resource routes must call the appropriate method from `@/backend/permissions/PermissionService` before accessing data (for example, `canAccessCity(session, params.city)` for a scoped city read). For inventory writes, pass `{ allowPublicRead: false }` and apply the operation's required role/active-organization checks. Public routes may intentionally accept a null session.
+
+The callback receives resolved `params` and `searchParams: Record<string, string>`. The exported handler receives promise-based route params. Repeated query keys retain only the last value; use `req.nextUrl.searchParams.getAll()` when needed.
+
+### Step 2: Add and Apply Validation Schema (if POST/PUT/PATCH)
 
 Add Zod schema to `app/src/util/validation.ts`:
 
@@ -46,6 +52,8 @@ export const create<Resource>Request = z.object({
 });
 export type Create<Resource>Request = z.infer<typeof create<Resource>Request>;
 ```
+
+Import `z` from `zod` in the schema module if needed. Import the schema in the route and call `create<Resource>Request.parse(await req.json())`. Declaring a schema alone does not validate input. Validate path/query inputs where required too. The wrapper maps `ZodError` to HTTP 400.
 
 ### Step 3: Add Service Logic (if complex)
 
@@ -62,20 +70,21 @@ export class <Resource>Service {
 }
 ```
 
-### Step 4: Add RTK Query Endpoint
+### Step 4: Add RTK Query Endpoint (if consumed by the frontend)
 
 In `app/src/services/api.ts`, add inside `endpoints`:
 
 ```typescript
 get<Resource>: builder.query<ResponseType, string>({
   query: (id) => `<resource>/${id}`,
+  transformResponse: (response: { data: ResponseType }) => response.data,
   providesTags: (_r, _e, id) => [{ type: "<Resource>", id }],
 }),
 ```
 
-Add tag type to `tagTypes` array if new.
+The base URL is `/api/v1/`. Match the actual response envelope; this example unwraps `{ data: ... }`. Add the tag type to `tagTypes` if new and matching `invalidatesTags` for mutations.
 
-### Step 5: Add i18n Keys
+### Step 5: Add i18n Keys (if user-facing strings are introduced)
 
 Add user-facing strings to `app/src/i18n/locales/en/<namespace>.json`.
 
@@ -84,6 +93,7 @@ Add user-facing strings to `app/src/i18n/locales/en/<namespace>.json`.
 Create `app/tests/api/<resource>.jest.ts`:
 
 ```typescript
+import { afterAll, beforeAll, describe, it } from "@jest/globals";
 import { setupTests, teardownTests, mockRequest, expectStatusCode } from "../helpers";
 import { db } from "@/models";
 import { GET } from "@/app/api/v1/<resource>/route";
@@ -98,19 +108,21 @@ describe("<Resource> API", () => {
   it("GET returns data", async () => {
     const req = mockRequest();
     const res = await GET(req, { params: Promise.resolve({}) });
-    expectStatusCode(res, 200);
+    await expectStatusCode(res, 200);
   });
 });
 ```
+
+`setupTests()` mocks a signed-in session, not resource membership or data. Create and clean up the required fixtures; `teardownTests()` restores only the session spy. Add response assertions and unauthenticated, forbidden, invalid-input and missing-resource cases as applicable. `mockRequest()` defaults to GET at `/api/v1`; use a `NextRequest` with the actual method and URL for method/path-dependent wrapper checks, including frozen-organization behavior.
 
 ## Checklist
 
 - [ ] Route handler uses `apiHandler` wrapper
 - [ ] Swagger JSDoc added above imports
-- [ ] Auth check (`if (!session)`) for protected routes
+- [ ] Auth check (`if (!session)`) and operation-specific resource authorization for protected routes
 - [ ] Validation with Zod for request bodies
 - [ ] Business logic delegated to service layer
 - [ ] Error handling uses `http-errors` (not raw try/catch)
-- [ ] RTK Query endpoint added with proper tags
+- [ ] RTK Query endpoint matches response shape and uses proper tags (if needed)
 - [ ] i18n keys for user-facing messages
 - [ ] Jest test created with `*.jest.ts` naming

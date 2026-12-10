@@ -1,7 +1,7 @@
 # CNB reasoning and edit validation
 
 CNB streams provider-supplied reasoning summaries separately from answers and
-persisted chat history. The activity row shows the latest summary and workflow
+persisted chat history. The expandable Reasoning section shows summaries and workflow
 progress during generation, then clears summaries on completion or failure.
 Providers can omit summaries; the app does not generate substitute reasoning.
 
@@ -12,7 +12,10 @@ Providers can omit summaries; the app does not generate substitute reasoning.
   retaining each role's configured effort; Responses requests disable storage.
 - A bounded request-local queue forwards worker events before tools finish.
   Deltas and completed snapshots reconcile by model stream, item, and part;
-  encrypted content is excluded. Disconnects cancel request-local work.
+  encrypted content is excluded. Accepted CNB reply turns run independently
+  of the SSE subscriber: disconnects stop delivery, while generation can finish
+  and persist the reply within its deadline and thread lease. History polling
+  recovers saved replies; summaries are transient.
 - One document agent searches a fixed draft snapshot and selects server-issued
   match IDs. Tools resolve offsets and reject ambiguous or invalid replacements
   before independent semantic review of affected chapters. Review operates
@@ -20,11 +23,13 @@ Providers can omit summaries; the app does not generate substitute reasoning.
 - All-match replacements preserve locked chapters, headings, and protected
   information markers, with exclusion counts persisted in the proposal.
   Complete grounded gap fills retain their existing validation rules.
-- Planning and review share a 300-second deadline; the document agent is limited
-  to 12 turns. Only explicit acceptance writes revisions. An SSE end without a
+- Planning, repairs, and review share a configured 300-second deadline; each
+  document-agent attempt is limited to 12 turns (defaults in
+  `generation.prompt_budget.cnb_edits` in `llm_config.yaml`). Only explicit acceptance writes revisions. An SSE end without a
   terminal event reports an error and restores chat controls.
 
-Apply migration `20260917_120000` with
+Proposal exclusion notices were added by migration `20260917_120000`. Apply all
+current CNB migrations with
 `alembic -c cnb-alembic.ini upgrade head` from `climate-advisor/service`.
 
 ## Regression checks
@@ -66,6 +71,9 @@ The recording replaces the earlier demo in PR #3148. The CNB and progress test
 suites passed with 239 tests and five opt-in skips, including repair exhaustion,
 fresh-candidate requirements, incomplete reviews, and the shared deadline.
 
-This does not establish a full regression pass, deployed proxy behavior, durable
-reconnect/resume, or worker-restart recovery. CC-827 tracks transport separately;
-review/export and remaining proposal presentation feedback are tracked in CC-933.
+The dated results above are historical, not checks rerun for this document audit.
+They do not establish a full regression pass, deployed proxy behavior, durable
+reconnect/resume, or worker-restart recovery. Current accepted-turn execution
+survives a subscriber disconnect in the same worker, but does not resume after
+a worker restart. CC-827 and CC-933 were the historical transport and
+review/export follow-up references; their current issue status is not verified here.

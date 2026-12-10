@@ -3,9 +3,10 @@
  *
  * Every cell is rendered the same way the table renders it — same catalog
  * lookups, same reduction-level label mapping — so an exported file and the
- * screen it came from can never disagree. Scores are written as whole numbers
- * (0–100) rather than the 0–1 fractions the API returns, matching how the
- * prototype's export read in a spreadsheet.
+ * screen it came from can never disagree. The reduction column holds the
+ * reduction-potential level label; the impact, alignment, feasibility and final
+ * scores are written as whole numbers (0–100) rather than the 0–1 fractions the
+ * API returns, matching how the prototype's export read in a spreadsheet.
  */
 import type { TFunction } from "i18next";
 import type { MeedRankedActionResult } from "@/util/types/meed";

@@ -1,5 +1,34 @@
 # Proposed Tests
 
+## Verified implementation status (2026-12-10)
+
+This document preserves a proposed test design. Expected outcomes below are
+acceptance criteria, not evidence that every check exists or passes.
+
+- `.github/workflows/cc-ca-auth-contract.yml` already starts a real local CC
+  server with Postgres, migrations and a deterministic fixture, then runs
+  `climate-advisor/service/tests/test_citycatalyst_client_auth_contract.py`.
+  It does not run the proposed app Playwright HTTP spec.
+- `app/tests/api/internal-ca-service-auth.jest.ts` covers app auth with mocked
+  database/permission behavior. CA route checks exist in
+  `climate-advisor/service/tests/test_stationary_energy_draft_auth_contract.py`
+  and `climate-advisor/service/tests/stationary_energy/`. These are distinct
+  from the proposed full real-HTTP matrix.
+- `CityCatalystClient` already strips trailing slashes and validates refresh
+  fields, plus subject/issuer/audience when JWT claims can be parsed. It permits
+  omitted `token_type` and opaque tokens; stricter proposal checks remain goals.
+- All six deployment workflows listed below already wait for rollout and invoke
+  `.github/scripts/cc-ca-post-deploy-smoke.sh`. It seeds a fixture and runs
+  `climate-advisor/service/scripts/smoke_cc_contract.py` inside a CA pod to check
+  token claims and allowed capabilities. It does not check Service endpoints or
+  CC-to-CA `/health` reachability.
+- Deterministic fixtures already exist in `app/scripts/upsert-ca-smoke-fixture.ts`,
+  `k8s/cc-ca-smoke-fixture.yml`, `k8s/test/cc-test-ca-smoke-fixture.yml` and
+  `k8s/prod/cc-prod-ca-smoke-fixture.yml`.
+
+This status is based on source inspection, not verified CI or deployment runs.
+Preserve the proposed coverage below when extending the existing implementation.
+
 ## Static Deployment Contract Test
 
 ### Overview
@@ -266,8 +295,8 @@ only the downstream route authorization.
      - `allowed-capabilities`
      - `ghgi/stationary-energy/load-context`
      - `ghgi/stationary-energy/commit-accepted`
-     - `ghgi/stationary-energy/list-notation-keys` if included in this branch
-     - `ghgi/stationary-energy/commit-notation-keys` if included in this branch
+     - `ghgi/stationary-energy/list-notation-keys`
+     - `ghgi/stationary-energy/commit-notation-keys`
    - Every CA route that requires the scoped CC bearer token must either appear
      in the matrix or be explicitly exempted with a reason.
 
@@ -279,8 +308,9 @@ Create an app-side HTTP test, for example:
 app/e2e/internal-ca-service-auth.spec.ts
 ```
 
-Run it against the real Next server that Playwright already starts on
-`http://127.0.0.1:3000`.
+Run it against a real Next server. `app/playwright.config.ts` currently starts
+`http://localhost:3000` (or `E2E_PORT`) and sets `HOST` to that base URL. Configure
+this proposed pack explicitly for `127.0.0.1` to use the audience assertions below.
 
 Seed a fixed fixture before the tests:
 
@@ -462,7 +492,7 @@ Test cases:
 Extend:
 
 ```text
-climate-advisor/service/tests/test_stationary_energy_drafts.py
+climate-advisor/service/tests/test_stationary_energy_draft_auth_contract.py
 ```
 
 Add route-surface regression checks for the Stationary Energy draft endpoints:
@@ -501,9 +531,11 @@ Apply the Milan user-binding test matrix to:
 - the CA Stationary Energy draft routes
 
 Do not extend the same expectation to generic CA `/v1/threads` and
-`/v1/messages` yet. Those routes currently accept `payload.user_id` and optional
-context tokens, but they do not enforce a route-level bearer-token subject match
-in the same way as the Stationary Energy draft flow.
+`/v1/messages` yet. This remains a scope decision for this proposed pack. Their current POST write
+routes authenticate the request bearer through Core and bind the claimed user
+to canonical identity; see `climate-advisor/service/app/routes/threads.py`,
+`messages.py` and `climate-advisor/service/tests/test_write_auth_boundary.py`.
+Do not infer that every read route has the same contract.
 
 ### Small Climate Advisor Unit Checks To Keep
 
@@ -521,7 +553,7 @@ Extend `climate-advisor/service/tests/test_citycatalyst_client.py` with:
    - Use `base_url="https://cc.example/"`.
    - Expected token URL:
      `https://cc.example/api/v1/internal/ca/user-token`
-   - This likely requires normalizing the base URL in `CityCatalystClient`.
+   - Base URL normalization is already implemented; preserve regression coverage.
 
 3. Internal capability calls always include service headers.
    - Call `load_stationary_energy_context(...)` or
@@ -568,8 +600,8 @@ Those still require a post-deploy smoke check in the deployment workflow.
 
 ### Overview
 
-If the goal is to get as close as possible to "this will not break after
-deploy", the document still needs one runtime section.
+This runtime layer was originally proposed to verify actual deployed
+configuration. See the status note for implemented portions and remaining gaps.
 
 The first two sections are strong, but they stop before the actual deployed pod
 environment:
@@ -599,9 +631,8 @@ Add a post-deploy smoke phase to:
 At minimum:
 
 1. Wait for rollout completion before any smoke check.
-   - Run `kubectl rollout status` after `kubectl rollout restart`.
-   - This is especially missing in the current web workflows and in
-     `climate-advisor-develop.yml`.
+   - Preserve existing `kubectl rollout status` waits. CA workflows restart
+     deployments; web workflows batch changes with pause/resume, then wait.
 
 2. Assert the CA Service has live endpoints.
    - Example target:
@@ -668,16 +699,9 @@ internal auth after deploy.
 
 ### Deterministic Smoke Fixture Requirement
 
-The current setup does not yet create a stable smoke user, city, and inventory.
-
-Current repo state:
-
-- `db:seed` runs, but it does not create a fixed CA/CC integration fixture
-- `create-admin` creates an admin user, but the `userId` is random
-- there is no checked-in deterministic `cityId` and `inventoryId` pair for this smoke
-
-So, to make the runtime smoke reliable, add one small deterministic fixture
-path, for example:
+The deterministic fixture is now implemented through the paths below, plus
+separate test/prod manifests listed in the status note. Preserve this requirement
+when extending the smoke checks:
 
 ```text
 app/scripts/upsert-ca-smoke-fixture.ts
@@ -697,7 +721,7 @@ jobs for `db:seed` and `create-admin`.
 
 ### Optional Stronger CC To CA Smoke
 
-Once the deterministic fixture exists, add one stronger CC to CA smoke on top
+Using the existing deterministic fixture, add one stronger CC to CA smoke on top
 of `GET /health`.
 
 Preferred shape:

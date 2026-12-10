@@ -1,5 +1,63 @@
 # Agentic Stationary Energy Plan
 
+## Status: Historical Plan With Verified Current Notes
+
+The original plan below is retained as a planning record. Its proposed UI,
+diagrams, illustrative snippets, suggested fields, and implementation checklist
+are not an exhaustive description of current behavior or remaining work. The
+following source-verified notes supersede the original implementation snapshot:
+
+- CC implements the selector and scoped draft/review pages, browser bridges
+  under `/api/v1/stationary-energy-drafts`, the registry, context loader, and
+  commit paths. See `app/src/backend/agentic/ghgi/stationary-energy/`:
+  wrappers are split across `context.ts`, `commit.ts`, and `notation-keys.ts`,
+  rather than the proposed `capabilities.ts` file.
+- `registry.ts` exposes `ghgi.stationary_energy.load_context` for `draft`;
+  `commit_accepted`, `list_notation_keys`, and `commit_notation_keys` (with the
+  same prefix) for `review`. Discovery uses
+  `POST /api/v1/internal/ca/capabilities/allowed-capabilities`. Execution uses
+  individual routes under
+  `/api/v1/internal/ca/capabilities/ghgi/stationary-energy/`, with suffixes
+  `load-context`, `commit-accepted`, `list-notation-keys`, and
+  `commit-notation-keys`. Capability ids are not route suffixes or a generic
+  execution payload.
+- CA supports start/list/resume/status/retry/review/save in
+  `climate-advisor/service/app/routes/stationary_energy_drafts.py`. Its workflow
+  code now lives under `climate-advisor/service/app/services/stationary_energy/`.
+  Initial proposals are deterministic (`stationary_energy_proposal_builder.py`),
+  with model assistance in chat review (`stationary_energy_agent_review.py`);
+  the original LLM proposal-service design is historical. Token readiness
+  precedes authenticated capability discovery and bounded context loading.
+- Review persists decisions; explicit save calls the CC commit capabilities.
+  Source selections, supported manual overrides, and reviewed notation keys
+  have implemented commit paths. See `stationary_energy_draft_service.py`,
+  CC `commit.ts`, and `notation-keys.ts`. These are no longer pending additions.
+- The flag name is `STATIONARY_ENERGY_AGENTIC`, enabled via comma-separated
+  `NEXT_PUBLIC_FEATURE_FLAGS` in CC and `CA_FEATURE_FLAGS` in CA. Both parsers
+  default to no flags when unset. CC also requires `CA_SERVICE_INTEGRATION`
+  (`app/src/backend/agentic/ghgi/stationary-energy/auth.ts`). See
+  `app/src/util/feature-flags.ts` and
+  `climate-advisor/service/app/config/feature_flags.py`.
+- Catalog eligibility differs from record provenance. In
+  `app/src/backend/DataSourceService.ts`, `filterSources` checks inclusive
+  `startYear`/`endYear` coverage, but returns sources with `EARTH` coverage
+  before those checks; temporal filtering is therefore not universal.
+  Stationary Energy `context.ts` derives `dataset_year` from a fetched record
+  requested through a `:year` endpoint; otherwise it stays unknown. Catalog
+  `startYear` is not the fetched record year. Population downscaling retains
+  country/region provenance. See
+  `app/tests/stationary-energy-context-provenance.jest.ts`.
+- Stationary Energy-only scope describes this workflow, not the whole product.
+  GHGI inventory, HIAP, HIAP-MEED, and Native Input Catalog registries also
+  exist under `app/src/backend/agentic/`. Compare
+  `docs/AgenticModuleScope.md` and `climate-advisor/docs/architecture.md`.
+
+These notes establish repository implementation only, not deployment settings,
+live execution, or completed observability requirements. Prescriptive guardrails
+below remain requirements even where this static audit cannot prove compliance.
+
+## Original Plan
+
 ## Purpose
 
 Build the first production-ready agentic inventory workflow for CityCatalyst:
@@ -61,25 +119,11 @@ The source of truth for committed inventory data remains CityCatalyst. Climate
 Advisor can stage drafts and explain decisions, but CityCatalyst applies final
 accepted changes through existing inventory write paths.
 
-### Current Implementation Status
+### Original Implementation Snapshot (Superseded)
 
-The repository is currently CA-heavy.
-
-- Implemented now in Climate Advisor: feature-flag parsing, draft routes for
-  start/status/retry/review, the draft workflow service, the draft repository,
-  CA database models and migration, the Stationary Energy LLM proposal service,
-  thread-context integration, and the CityCatalyst client methods for token
-  refresh, allowed-capabilities lookup, and bounded context loading.
-- Implemented now in CityCatalyst: the scoped Stationary Energy draft/review UI
-  routes render the same staged chat/artifact surface, the CC draft bridge has
-  start/status/review/save/resume coverage, and the chat message bridge forwards
-  inventory scope, context, and options to CA.
-- Not yet implemented in CityCatalyst: the CC capability registry/context-loader
-  files, the CC capability routes under `/api/v1/internal/ca/capabilities/*`,
-  and the final CC-side commit path for accepted rows.
-- Because of that split, the current code can persist and review Stationary
-  Energy drafts in CA, but the full CC-side commit flow is still the next
-  addition.
+The first iteration was CA-heavy, with CC registry, context-loader, capability
+routes, and commit integration still planned. Those pieces now exist; use the
+verified notes above to assess current implementation status.
 
 ## Product Shape
 
@@ -413,7 +457,7 @@ reconstruct:
 Do not persist raw Bearer tokens, service secrets, or unnecessary full product
 payload dumps in traces or audit artifacts.
 
-### Current Review Sequence
+### Review Persistence Sequence
 
 ```mermaid
 sequenceDiagram
@@ -498,7 +542,7 @@ flowchart TD
   Draft --> NoCommit["commit_accepted unavailable"]
   Review --> CAReview["CA internal: persist review decisions"]
   Review --> PendingCommit["CA marks accepted rows pending_cc_commit"]
-  Review --> Commit["commit_accepted (next CC addition)"]
+  Review --> Commit["commit_accepted (explicit save)"]
 ```
 
 Only CC product reads and product writes should be exposed as capabilities.
@@ -523,7 +567,7 @@ Current and next CC-facing wrappers:
 | Capability                               | Type    | Purpose                                                                                                                  |
 | ---------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `ghgi.stationary_energy.load_context`    | query   | Load the bounded city, inventory, permissions, taxonomy, current values, and source-candidate context in one CC payload. |
-| `ghgi.stationary_energy.commit_accepted` | command | Planned next CC addition to commit accepted or source-overridden rows through existing inventory write paths.            |
+| `ghgi.stationary_energy.commit_accepted` | command | Commit reviewed source-backed or supported manual-override rows through existing inventory write paths.            |
 
 These wrappers should return small, structured payloads. They should not expose
 raw product internals or unrelated APIs to the model.
@@ -801,7 +845,7 @@ With the CC flag enabled, an internal user can choose a city and inventory,
 inspect draft recommendations, review them, and move through the full UI flow.
 With the CC flag disabled, the current GHGI experience remains unchanged.
 
-### 3. Remaining CC Integration
+### 3. Original CC Integration Checklist (Implemented Core)
 
 - Add Stationary Energy capability wrappers.
 - Add a Stationary Energy-only capability registry.
@@ -831,8 +875,8 @@ blocked and does not interfere with the current app behavior.
 
 - Resolved: the decisions and review URLs render one staged chat/artifact
   component. The review route is a deep link into the final review stage.
-- Whether manual override commits in the first release or stays staged for a
-  later explicit save path.
+- Resolved in code: supported manual overrides commit through explicit save;
+  review alone leaves them staged.
 - Whether a later pilot needs a narrower source allow-list on top of the
   existing CityCatalyst datasource catalog. The first pilot uses the existing CC
   catalog plus applicability filtering as the allow-list.
@@ -1060,7 +1104,7 @@ Backend calls:
   - `GET /v1/stationary-energy-drafts/resume`
   - `POST /v1/stationary-energy-drafts/{run_id}/review`
   - `POST /v1/stationary-energy-drafts/{run_id}/save`
-- Planned next CC internal capability for final save:
+- CC internal capability for explicit final save:
   `ghgi.stationary_energy.commit_accepted`
 
 ### Page 5: Saved Inventory Page
@@ -1094,10 +1138,10 @@ What it calls:
 | CityCatalyst context loader      | Planned: `app/src/backend/agentic/ghgi/stationary-energy/context.ts`                                                                           | Loads bounded city, inventory, sector, current value, and source context.                                   |
 | CityCatalyst existing services   | `DataSourceService`, `PermissionService`, `VersionHistoryService`, inventory models                                                            | Domain logic, permissions, source retrieval, committed writes, and version history.                         |
 | Climate Advisor routes           | `climate-advisor/service/app/routes/stationary_energy_drafts.py`                                                                               | Start/resume draft runs, return review state, and record review decisions.                                  |
-| Climate Advisor workflow service | `climate-advisor/service/app/services/stationary_energy_draft_service.py`                                                                      | Orchestrates context loading, proposal generation, staging, and review.                                     |
-| Climate Advisor draft repository | `climate-advisor/service/app/services/stationary_energy_draft_repository.py`                                                                   | Persists draft runs, source-candidate snapshots, proposals, and review decisions in the CA database.        |
+| Climate Advisor workflow service | `climate-advisor/service/app/services/stationary_energy/stationary_energy_draft_service.py`                                                                      | Orchestrates context loading, proposal generation, staging, and review.                                     |
+| Climate Advisor draft repository | `climate-advisor/service/app/services/stationary_energy/stationary_energy_draft_repository.py`                                                                   | Persists draft runs, source-candidate snapshots, proposals, and review decisions in the CA database.        |
 | Climate Advisor CC client        | `climate-advisor/service/app/services/citycatalyst_client.py`                                                                                  | Calls CC token and capability endpoints using the existing token/client pattern.                            |
-| Climate Advisor LLM runner       | `climate-advisor/service/app/services/stationary_energy_llm_service.py`                                                                        | Runs structured Stationary Energy proposal generation.                                                      |
+| Climate Advisor proposal builder       | `climate-advisor/service/app/services/stationary_energy/stationary_energy_proposal_builder.py`                                                                        | Builds deterministic proposals; model-assisted review lives separately in `stationary_energy_agent_review.py`.                                                      |
 | LangSmith tracing                | CA tracing configuration and draft-run trace references                                                                                        | Captures context, tool calls, model output, and proposal ids for debugging and audit review.                |
 | Climate Advisor database models  | `climate-advisor/service/app/models/db/stationary_energy_draft.py`                                                                             | Defines CA-owned tables for draft runs, source candidates, proposals, and review decisions.                 |
 | MCP                              | Documentation/discovery context only                                                                                                           | Not used for runtime calls in this Stationary Energy workflow.                                              |

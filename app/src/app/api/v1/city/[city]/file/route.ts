@@ -73,7 +73,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { LANGUAGES } from "@/util/types";
 import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
 
-// TODO: use these variables to configure file size and format
 const MAX_FILE_SIZE = 5000000;
 const ACCEPTED_FILE_FORMATS = ["csv", "xlsx", "json"]; // file formats types to be parsed and refined later
 

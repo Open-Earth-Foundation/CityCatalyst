@@ -45,8 +45,8 @@
  *                     type: boolean
  *                     description: If two factor authorization is enabled for security
  *                 description: User object with project membership details
- *       401:
- *         description: Unauthorized - user lacks admin privileges for the project.
+ *       403:
+ *         description: Access denied - user lacks admin privileges for the project.
  *       404:
  *         description: Project not found.
  *   delete:
@@ -106,12 +106,9 @@ export const GET = apiHandler(async (_req, { params, session }) => {
   return NextResponse.json(users);
 });
 
-// --- NEW DELETE Handler ---
 export const DELETE = apiHandler(async (req, { params, session }) => {
-  // 2. Get Path Parameter (projectId)
   const { project: projectId } = params;
 
-  // 3. Get Query Parameter (email) from the URL
   const url = new URL(req.url);
   const email = url.searchParams.get("email");
 

@@ -1,5 +1,17 @@
 # City Action Report Endpoint Implementation Plan
 
+## Historical Scope And Verified Current Status
+
+This document preserves the implementation plan and its planning decisions. The sections below describe the design at that stage, including proposed modules and frontend migration work; they are not a current implementation checklist. The Notion template description records the review used for the plan, not a fresh verification of that external page.
+
+Repository audit (2026-12-10):
+
+- The endpoint is implemented in [`api.py`](app/modules/prioritizer/api.py), with DTOs in [`models.py`](app/modules/prioritizer/models.py), pure builders in [`report_context.py`](app/modules/prioritizer/report_context.py), and internal models in [`report_models.py`](app/modules/prioritizer/report_models.py). Live enrichment uses `build_report_context_with_live_enrichment()` in [`services/report_context_enrichment.py`](app/modules/prioritizer/services/report_context_enrichment.py), rather than the proposed provider classes. Chapters share `ReportChapterInput` rather than separate input model classes per chapter. Finance catalogue enrichment is already implemented; references below to adding it later are historical.
+- The current language flow supersedes independent per-language generation below: request normalization includes English first, [`services/report_generation.py`](app/modules/prioritizer/services/report_generation.py) generates the eight English chapters concurrently, and [`services/report_translation.py`](app/modules/prioritizer/services/report_translation.py) translates the completed report into all requested non-English languages in one structured call, with validation and retry. `debugContextOnly=true` uses deterministic chapter rendering without LLM calls.
+- Frontend integration is now inside this monorepo. [`MeedApiService.ts`](../app/src/backend/MeedApiService.ts) stores ranking snapshots in `MeedRankSnapshot`, sends the saved request/response snapshot to the report endpoint, and stores generated reports in `MeedActionReport`. Browser local storage and future migration language below describe the earlier standalone prototype. `hiap-meed` still does not own product report persistence.
+- Ranking snapshot and live enrichment remain separate metadata bases. `staleness_evaluated` still defaults to `false`; product-defined comparison and warning rules remain deferred.
+- The focused test files below exist, alongside translation, artifact, and concurrency tests. This audit inspected source and test assertions; it did not run tests, models, upstream services, or deployments. See [`README.md`](README.md#4-call-the-output-plan-report-endpoint) for current request behavior and operational details.
+
 ## Goal
 
 Add a new `hiap-meed` endpoint that generates a City Action Report for ranked mitigation actions. The report is a per `(city x action)` output plan based on the current City Action Report Notion template and should be technically usable before the final wording, prompts, and chapter details are locked.

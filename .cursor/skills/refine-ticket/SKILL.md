@@ -32,10 +32,10 @@ Search the repository to build a technical picture:
    - External services (global-api, hiap, climate-advisor)
 
 2. **Find implementation anchor points** — Locate the specific files where changes will be made:
-   - Use `Glob` to find relevant models: `app/src/models/<Entity>.ts`
-   - Use `Grep` to find related API routes: pattern in `app/src/app/api/v1/`
-   - Use `Grep` to find related components: pattern in `app/src/components/`
-   - Use `Grep` for RTK Query endpoints: pattern in `app/src/services/api.ts`
+   - Use file search (for example, `rg --files`) to find relevant models: `app/src/models/<Entity>.ts`
+   - Use content search (for example, `rg`) to find related API routes: pattern in `app/src/app/api/v1/`
+   - Use content search (for example, `rg`) to find related components: pattern in `app/src/components/`
+   - Use content search (for example, `rg`) for RTK Query endpoints: pattern in `app/src/services/api.ts`
 
 3. **Identify reusable patterns** — Find existing code that solves similar problems:
    - Similar API handlers with the same auth/validation pattern
@@ -59,20 +59,20 @@ Decompose the ticket into implementation sub-tasks. Follow this layer order to a
 
 Each sub-task should be:
 - Independently reviewable (could be its own PR)
-- Estimated separately if useful
+- Left unpointed as a sub-task; the parent Story/Task carries the estimate (separately scoped Story/Task tickets may carry their own estimates)
 - Linked to specific files
 
 ### Step 4: Estimate
 
-Provide estimation rationale using the team's Fibonacci scale:
+Provide estimation rationale using the Fibonacci policy in the ticket reference. Confirm the target team's estimation settings before applying it. Points express effort, complexity, and uncertainty, not calendar time:
 
 | Points | Guideline |
 |--------|-----------|
-| 1 | Single file change, trivial logic, <1h work |
-| 2 | 2-3 files, straightforward pattern, <half day |
-| 3 | Multiple files, some decisions required, ~1 day |
-| 5 | Cross-layer work, new patterns needed, 2-3 days |
-| 8 | Significant feature, multiple PRs likely, ~1 week |
+| 1 | Small, well-understood change with trivial logic |
+| 2 | Straightforward change following an established pattern |
+| 3 | Multiple files with some implementation decisions |
+| 5 | Cross-layer work requiring new patterns |
+| 8 | Significant feature, multiple PRs likely |
 | 13 | Large scope, architectural decisions, should consider splitting |
 
 Factors to weigh:
@@ -84,7 +84,7 @@ Factors to weigh:
 
 ### Step 5: Generate Enriched Output
 
-Append or replace the technical sections of the ticket:
+Append or replace the technical sections of the ticket. The paths and symbols below are illustrative placeholders, not assertions that those files exist. Replace them with verified paths (or explicitly label proposed new files):
 
 ```markdown
 ### Technical Breakdown
@@ -113,12 +113,12 @@ Brief description of the recommended approach, referencing existing patterns.
 
 ### Sub-tasks
 
-- [ ] **[DB]** Create migration for <entity> table — *1 pt*
-- [ ] **[API]** Add validation schema and route handler — *2 pts*
-- [ ] **[RTK]** Add query and mutation endpoints — *1 pt*
-- [ ] **[UI]** Build <component> with form/list — *3 pts*
-- [ ] **[i18n]** Add translation keys — *1 pt*
-- [ ] **[Test]** Write API and component tests — *2 pts*
+- [ ] **[DB]** Create migration for <entity> table
+- [ ] **[API]** Add validation schema and route handler
+- [ ] **[RTK]** Add query and mutation endpoints
+- [ ] **[UI]** Build <component> with form/list
+- [ ] **[i18n]** Add translation keys
+- [ ] **[Test]** Write API and component tests
 
 ### Estimation
 
@@ -139,5 +139,5 @@ Brief description of the recommended approach, referencing existing patterns.
 - Reference the [full-feature skill](../full-feature/SKILL.md) layer order for consistency.
 - Sub-tasks should map to potential PRs (reviewable independently).
 - If total estimate exceeds 13 points, recommend splitting into multiple tickets.
-- For Spikes: instead of sub-tasks, output a list of investigation steps and expected deliverables (decision doc, PoC, etc.).
+- For Spikes: instead of sub-tasks, output investigation steps, expected deliverables (decision doc, PoC, etc.), and a timebox; do not assign story points.
 - For Bugs: include a "Root Cause" section describing where the defect likely lives based on code analysis.

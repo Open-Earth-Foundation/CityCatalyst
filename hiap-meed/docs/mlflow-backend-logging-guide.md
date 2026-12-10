@@ -2,7 +2,7 @@
 
 This guide describes the current CityCatalyst pattern for adding MLflow logging to backend services.
 
-Right now the reference implementation lives in `hiap-meed`. Other services should follow the same shape so runs, traces, tags, and artifacts stay aligned in the shared MLflow backend.
+The synchronous reference implementation lives in `hiap-meed`. Climate Advisor also integrates MLflow, using task-local run IDs and async I/O helpers for concurrent service flows. Services should align telemetry while choosing a lifecycle suited to their concurrency model. HIAP-MEED example paths below are relative to `hiap-meed/`.
 
 ## Purpose
 
@@ -30,11 +30,11 @@ It is not the guide for:
 - PVC or storage operations
 - CORS or ingress setup
 
-Those belong in the `mlflow` repo.
+Those belong in the separate `mlflow` repository, which is not included in this checkout.
 
 ## Current Shared Defaults
 
-Current CityCatalyst defaults:
+Defaults configured in the checked-in HIAP-MEED and Climate Advisor deployment manifests (not verification of deployed infrastructure):
 
 - tracking URI: `https://mlflow-dev.openearth.dev`
 - one shared backend for multiple services
@@ -55,12 +55,12 @@ MLFLOW_ASYNC_LOGGING_ENABLED=true
 
 Recommended meanings:
 
-- `MLFLOW_ENABLED`: master on/off switch for MLflow logging
+- `MLFLOW_ENABLED`: master on/off switch for MLflow logging; the helper defaults to `false` when unset
 - `MLFLOW_TRACKING_URI`: shared MLflow backend URL
 - `MLFLOW_TRACKING_USERNAME`: shared non-admin service-account username
 - `MLFLOW_TRACKING_PASSWORD`: matching password; keep real values out of Git
-- `MLFLOW_EXPERIMENT_NAME`: usually the service name, for example `hiap-meed`
-- `MLFLOW_ENVIRONMENT`: `dev`, `test`, or `prod`
+- `MLFLOW_EXPERIMENT_NAME`: service experiment; defaults to `hiap-meed` in HIAP-MEED and `Clima` in Climate Advisor
+- `MLFLOW_ENVIRONMENT`: run tag, normally `dev`, `test`, or `prod`; HIAP-MEED defaults to `dev`
 - `GIT_PYTHON_REFRESH=quiet`: suppresses GitPython warnings when the service runtime has no `git` executable
 - `MLFLOW_ASYNC_LOGGING_ENABLED`: enables async logging for tags, params, and metrics where supported
 
@@ -69,6 +69,8 @@ the service's established credential-injection pattern. HIAP-MEED and Climate
 Advisor add them through their existing `kubectl set env` deployment commands.
 Never put a real password in a manifest, example file, container image, or
 README.
+
+For bounded request-path overhead, also configure the MLflow SDK HTTP settings. HIAP-MEED manifests set `MLFLOW_HTTP_REQUEST_TIMEOUT=10`, `MLFLOW_HTTP_REQUEST_MAX_RETRIES=1`, `MLFLOW_HTTP_REQUEST_BACKOFF_FACTOR=1`, and `MLFLOW_HTTP_REQUEST_BACKOFF_JITTER=0`; Climate Advisor uses a timeout of `3`. Fail-open handling still waits for synchronous calls to return or time out.
 
 ## What To Log
 
@@ -123,14 +125,16 @@ Keep artifact naming stable and simple. Prefer predictable names like:
 - `llm/<step>_io.json`
 - `llm/<step>_prompt.txt`
 
+HIAP-MEED’s `ArtifactWriter` forwards JSON/text artifacts to the active MLflow run independently of `LOCAL_ARTIFACTS_ENABLED`, which only controls local file writes. Its local layout is `LOG_DIR/requests/<request_kind>/<UTC timestamp>Z_<request_id>/`; `write_manifest` also uploads the buffered `summary.jsonl`.
+
 The exact artifact contents can remain service-specific. Alignment matters more than identical payload schemas.
 
 ## Reference Pattern
 
 The current `hiap-meed` helper exposes a best-effort wrapper:
 
-- initialize MLflow once per process
-- fail open if MLflow is unavailable
+- initialize MLflow at application import/startup, then reuse successful initialization per process
+- fail open if MLflow is unavailable; request runs retry initialization after a 60-second cooldown following an initialization failure
 - wrap request code in a run context manager
 - log tags, params, and metrics through one helper module
 - log JSON and text artifacts through one helper module
@@ -138,6 +142,8 @@ The current `hiap-meed` helper exposes a best-effort wrapper:
 Recommended shape:
 
 ```python
+from app.utils.mlflow_logging import log_json_artifact, log_metrics, start_run
+
 with start_run(
     run_name="my_request",
     tags={
@@ -185,6 +191,8 @@ Reason:
 - async tags, params, and metrics reduce request-path overhead
 - artifact uploads are still easier to reason about synchronously unless a service introduces a dedicated background queue
 
+The split above describes HIAP-MEED. Async handlers should use task-local run ownership and await blocking telemetry I/O through worker threads, as Climate Advisor does with `async_start_run` and `run_mlflow_io` in `climate-advisor/service/app/utils/mlflow_logging.py`. Its helper uses explicit run IDs rather than fluent active-run state. See `climate-advisor/README.md` for its lifecycle and cancellation contract.
+
 ## LLM Tracing
 
 If a service uses OpenAI, keep the OpenAI client setup centralized and initialize MLflow before those calls happen.
@@ -222,9 +230,7 @@ Do not scatter raw `mlflow.*` calls across many files if you can avoid it.
 
 ## Future Direction
 
-Today, the implementation lives inside `hiap-meed` because it is the only service using this pattern.
-
-If more CityCatalyst services adopt the same MLflow integration, the next step should be:
+HIAP-MEED and Climate Advisor currently maintain separate helper implementations. There is no shared backend logging package in this checkout. A future consolidation should preserve Climate Advisor’s task-local concurrency and async cleanup behavior:
 
 1. move the generic helpers out of `hiap-meed`
 2. create one shared package or shared module for backend logging
@@ -238,7 +244,10 @@ Current implementation references:
 - `hiap-meed/app/utils/artifacts.py`
 - `hiap-meed/app/modules/prioritizer/api.py`
 
-Server-side MLflow deployment references:
+Additional in-repository integration references:
 
-- `mlflow/README.md`
-- `mlflow/k8s/`
+- `climate-advisor/service/app/utils/mlflow_logging.py`
+- `climate-advisor/README.md`
+- `hiap-meed/tests/unit/test_mlflow_logging.py`
+
+Server-side documentation lives in the separate `mlflow` repository (`README.md` and `k8s/` there); these are not paths in this monorepo.

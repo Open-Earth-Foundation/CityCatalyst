@@ -30,7 +30,7 @@ The catalog does not copy module content, grant access, or expose S3 credentials
 1. Registration is idempotent for a non-withdrawn source identity.
 2. A withdrawn source can be registered again with a new immutable catalog ID.
 3. Withdrawal preserves the catalog row for auditability and excludes it from normal active lookup.
-4. Supersession creates a new row, then marks the previous active row as `superseded` and points it to the replacement.
+4. Supersession registers a different source identity (creating or reusing its non-withdrawn row), then atomically marks the previous active row as `superseded` and points it to the replacement. Reusing the same catalog ID is rejected.
 5. Scope validation is enforced in the registration service; future product rules may refine allowed scope combinations.
 6. `kind`, `owning_module`, and `source_type` remain soft strings so new producers do not require a Core migration.
 
@@ -73,7 +73,7 @@ Action-plan deletion withdraws all active versions before the source row is remo
 
 ## Legacy HIAP catalog scope audit (CC-768)
 
-> Superseded by CC-1060 PR 2 (see [Catalog access at city and project](#catalog-access-at-city-and-project-cc-1060-pr-2)): rows are no longer filtered by the creator `userId`, and new rows do not carry it. The text below records the audit as written.
+> Superseded by CC-1060 PR 2 (see [Catalog access at city and project](#catalog-access-at-city-and-project-cc-1060-pr-2)): rows are no longer filtered by the creator `userId`, and new rows do not carry it. The text below records the audit as written. The current legacy registry still declares `requiredResourceScope: ["user", "city", "inventory"]`; this metadata does not restore creator-based catalog authorization.
 
 Audit of the CC-638 producers against the inventory-owned model used by HIAP-MEED. This section documents behavior only; no code or data changes are included. Line references are from `develop` at `4775ca348`.
 
@@ -128,7 +128,21 @@ The first CC-736 slice registers the completed MEED ranking artifact produced by
 
 The catalog stores the parent pointer, digests, action count, language/top-N metadata, and resolved inventory/city/project/organization scope. The requesting user remains audit metadata on `MeedRanking`; it is not part of the catalog scope or ranking identity. It does not copy ranked actions, removed actions, explanations, evidence, or legal payloads. Incomplete, failed, empty, or request-local results are not registered. Inventory and city deletion withdraw active MEED ranking entries while retaining catalog audit rows. The operational `npm run hiap-catalog-backfill` runner scans completed rankings in bounded, resumable pages and retries failed catalog writes using the shared `HiapCatalogBackfillCheckpoint` state.
 
-Report/output-plan artifacts and caller-provided city data, context, preferences, and exclusions remain out of scope until each has a durable, reusable CityCatalyst source record.
+The original CC-736 slice excluded output plans. The current adapter also registers complete, catalog-eligible `MeedActionReport` records as kind/source type `hiap_meed_output_plan`, with `report.id` as the source identity. Registration computes a content digest and resolves inventory/city/project/organization scope; newer reports supersede prior versions for the same inventory, action and normalized language set. The shared backfill runner also scans these output plans. Caller-provided city data, context, preferences and exclusions are not separate catalog artifacts.
+
+## Ingestion and CNB producer mappings
+
+Source-verified in this checkout; these mappings do not imply deployment or that every catalog kind has a read capability.
+
+| Catalog kind | Source identity | Registration boundary |
+|---|---|---|
+| `ingest_document` | `ingest_document` / `IngestDocument.id` | Path B after durable store, before extraction or review; owner `ingest` |
+| `ingest_extract` | `ingest_extract` / `IngestItem.id` | Path A after a committed item; owner is the committing module |
+| `cnb_upload` | `cnb_upload` / Climate Advisor `upload_id` | CNB Path B after CA accepts the upload and Core stores the bytes; owner `cnb` |
+
+The pool reuses an unwithdrawn document with the same hash and city/project/organization scope, preserving its visibility. Extract labels link back to `documentId`. CNB uses its CA upload identity rather than the pool document ID and initially requests `run` visibility; promoting a document enables cross-module reuse. Dry-run ingestion skips pool storage and catalog publication.
+
+Readiness is producer-specific: pool storage initializes it from an explicit value or a Markdown filename, and CNB supplies its initial value. The pool exposes `markMarkdownReady`, but no production caller currently updates it on OCR completion. GHGI OCR instead has its own `pdf_ocr_job` catalog identity described above. See [module interactions in the generic ingestion architecture](../app/docs/GenericFileIngestionArchitecture.md#module-interactions).
 
 ## Climate Advisor read capabilities (CC-1060)
 
@@ -141,7 +155,7 @@ Selected-read capabilities are bounded and read-only. Each capability has its ow
 | `hiap_meed.ranking.context` | `hiap_meed_ranking` | `language`, `limit` (1-50, default 25), `offset` |
 | `hiap_meed.output_plan.context` | `hiap_meed_output_plan` | `language`, `chapters` (stored chapter keys, for example `legal_mandate_delivery`, `financing_precedents_pathway`, `city_fit`) |
 
-- Without `scope`, `hiap.inventory.context` returns the city selection when one exists, else the ranked fallback (the pre-CC-1060 output). `selected` returns every selected action (no selection limit) and does not fall back; `ranked` returns the ranking in rank order, flagging selected actions, 25 per page by default.
+- Without `scope`, `hiap.inventory.context` returns the city selection when one exists, else the ranked fallback (the pre-CC-1060 output). `selected` does not fall back and defaults to all selected actions; explicit `limit`/`offset` and the size budget can truncate that view; `ranked` returns the ranking in rank order, flagging selected actions, 25 per page by default.
 - Paged results carry `counts.total`, `counts.offset`, `counts.returned` and `truncated`; the caller reads the next page with `offset` = `counts.offset` + `counts.returned`. A page is also cut when it would exceed the tool size bound.
 - A plan row's `labels.display_name` is a safe, content-free name shown by discovery: the action name for a HIAP plan and `HIAP-MEED output plan (<languages>)` for a HIAP-MEED plan (MEED stores no action name and its action code must not reach the user, so the plan read, which returns `action_id`, identifies the action). Registration adds a missing name to an existing row, so re-running the existing `npm run hiap-catalog-backfill` (a deployment step that needs David's go-ahead per environment) fills the names of rows registered before CC-1060.
 - `hiap_meed.output_plan.context` changed its default output: chapters are now localized to one language (`language`, default `en`; the stored `title`, `markdown` and `limitations` language maps were returned whole before), `chapter_keys` is always present, and `chapters` keeps the stored array shape. A ranking page and the removed list are each cut to a byte budget (40 KB and 12 KB) so the whole result stays under the 64 KB tool bound; `counts.returned` can then be below `limit` and drives the next `offset`.
@@ -158,17 +172,17 @@ Product decision (Carlos, #hiap-squad, 2026-10-20; confirmed by David): catalog 
 - It then calls `PermissionService.checkAccess` with `{ cityId, projectId }`. A user passes as an organization admin of the project's organization, a project admin of that exact project, a collaborator of that exact city, or a system admin. A project admin of a sibling project in the same organization does not pass.
 - Every inventory and year of that city and project is readable. The chat inventory is the default context; another year is read by discovering with its `inventoryId`.
 - The row `userId` is ignored: the check, the SQL candidate filter and `requestMatchesEntry` no longer use it. The request `userId` still has to equal the session user, and the discovery cursor is still bound to it.
-- The organization-only gate is gone for rows that carry a city. Rows without a city or inventory (none registered today) keep the old per-dimension checks.
-- The inventory is never passed to `PermissionService`, so the public-inventory path of `canAccessInventory` grants nothing here. This is deliberate for HIAP-MEED: its data must not be public or downloadable (legal constraint from Product). Clima interprets MEED data in chat only; no capability, route or tool exports it.
+- The organization-only gate is gone for rows that carry a city. Rows without a city or inventory use per-dimension project/organization checks; rows with neither project nor organization (including user-only rows) fail closed.
+- The inventory is never passed to `PermissionService`, so the public-inventory path of `canAccessInventory` grants nothing here. This is deliberate for HIAP-MEED: its data must not be public or downloadable (legal constraint from Product). This is a product access policy; the catalog implements bounded context reads and does not itself enforce every route, UI or downstream export policy.
 - Unauthorized, withdrawn and nonexistent rows still return the same stable 404 (`capability_unavailable`) from reads and are omitted from discovery (CC-1021 R15).
 
 Producers: `registerHIAPRanking`, `registerHIAPSelections` and `registerHIAPActionPlan` no longer write the creator. `HighImpactActionRanking.userId` and `ActionPlan.createdBy` keep the attribution. HIAP and HIAP-MEED rows already carry `cityId`, `projectId` and `organizationId` from the inventory's city at registration.
 
 GHGI import rows keep the uploader as `userId` for provenance. The access check ignores it, so a colleague with access to the city and project can now discover and read those rows. Review this if uploader-private files are ever wanted.
 
-### Backfill (idempotent, not run anywhere yet)
+### Backfill (idempotent; environment execution not verified)
 
-`npm run native-input-catalog-scope-backfill` (`scripts/native-input-catalog-scope-backfill.ts`, `NativeInputCatalogScopeBackfill.ts`) fills a missing `projectId` on catalog rows from the row's city (or its inventory's city). It writes nothing else: `userId`, `cityId` and `organizationId` stay as they are. Rows without a resolvable city are left alone. `CATALOG_SCOPE_BACKFILL_DRY_RUN` defaults to true; set it to `false` to write. It needs no migration and a second run changes nothing. Run it per environment only with David's go-ahead. Without it, old rows still work: the access check derives the project from the city.
+From `app/`, `npm run native-input-catalog-scope-backfill` (`scripts/native-input-catalog-scope-backfill.ts`, `NativeInputCatalogScopeBackfill.ts`) fills a missing `projectId` on catalog rows from the row's city (or its inventory's city). It writes nothing else: `userId`, `cityId` and `organizationId` stay as they are. Rows without a resolvable city are left alone. `CATALOG_SCOPE_BACKFILL_DRY_RUN` defaults to true; set it to `false` to write. It needs no migration and a second run changes nothing. Run it per environment only with David's go-ahead. Without it, old rows still work: the access check derives the project from the city.
 
 The stored `userId` is not authoritative and is ignored by authorization. Re-registering a source (`registerNativeInput`) returns the existing row and does not touch `userId`; reconciliation compares only the scope fields the new input carries, and new HIAP inputs carry no `userId`, so it neither clears nor rejects an old one. New versions are created without it. Old rows therefore keep a stale creator `userId` until they are superseded; this is harmless.
 

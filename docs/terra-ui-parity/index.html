@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Terra UI ↔ CityCatalyst — parity playground</title>
+<title>Terra UI ↔ CityCatalyst — historical parity snapshot</title>
 <style>
   :root{
     --ink:#18181b; --ink-2:#52525b; --ink-3:#8a8a94;
@@ -90,9 +90,10 @@
 <body>
 <div class="wrap">
 <header>
-  <h1>Terra UI ↔ CityCatalyst</h1>
-  <p class="lede">Structural parity between the <b>CC Terra UI Guidelines</b> Figma library and the Chakra v3 theme in <code>app/src/lib/theme/</code>. Every code-side number is a measured occurrence count across 833 source files; every Figma-side entry was read from the published library.</p>
-  <div class="banner"><b>Scope.</b> This covers the <b>CityCatalyst brand theme</b> only. The five other <code>data-theme</code> palettes are per-organization white-labelling — a product feature, not a design-system concern — and are deliberately out of scope here. Code values shown are the ones that render under the default theme.<br><br>
+  <h1>Terra UI ↔ CityCatalyst — historical snapshot</h1>
+  <p class="lede">Structural parity between the <b>CC Terra UI Guidelines</b> Figma library and the Chakra v3 theme in <code>app/src/lib/theme/</code>. The original audit reported code-side occurrence counts across 833 source files and Figma-side entries from the published library. The findings, tables, values and counts below preserve that hand-authored snapshot; they are not current measurements.</p>
+  <div class="banner"><b>Current source check.</b> See the companion <a href="./README.md#scope-and-current-verification">README: Scope and current verification</a> for source-verified updates and limits. In this checkout, <code>body.lg</code> exists but <code>body.large</code> does not (seven literal modal references remain); <code>caption</code> is consumed; the button recipe contains <code>_disabled</code>; <code>radii.full</code> is now <code>9999px</code> (the original table records <code>50%</code>); and <code>app-theme.ts</code> composes Chakra’s <code>defaultConfig</code> with no custom or commented breakpoint declaration. Its semantic <code>content.tertiary</code> selects a palette (blue defaults to <code>#4B4C63</code>), while the raw token remains <code>#7A7B9A</code>. These checks do not rerun the original counts, Figma extraction, or browser rendering. In particular, the original claims below about unused caption, absent disabled styles, commented breakpoints and browser-default text are historical findings, not verified current behavior.</div>
+  <div class="banner"><b>Original scope.</b> This covers the <b>CityCatalyst brand theme</b> only. The five other <code>data-theme</code> palettes are per-organization white-labelling — a product feature, not a design-system concern — and are deliberately out of scope here. Code values shown are the ones that render under the default theme.<br><br>
   <b>And a limit worth stating:</b> this compares <b>names and structure</b>, not values. The Figma REST search exposes style names and descriptions but not resolved hex or font specs, so <span class="tag t-ok">match</span> means <i>the token exists on both sides under corresponding names</i> — not that the hex agrees. Confirming values needs a Desktop Bridge extraction. Treat green as "wired up", not "verified identical".</div>
 </header>
 
@@ -138,7 +139,7 @@
   <div class="scroll"><table><thead><tr>
     <th>Code token</th><th>Value</th><th>Status</th><th>Assessment</th><th style="text-align:right">Uses</th>
   </tr></thead><tbody id="t-codeonly"></tbody></table></div>
-  <div class="flag"><b><code>semantic.*</code> is a shadow copy of <code>sentiment.*</code>.</b> Six of its seven values are byte-identical to a <code>sentiment.*</code> token that Terra UI actually defines — <code>semantic.danger</code> and <code>sentiment.negativeDefault</code> are both <code>#F23D33</code>; success, successOverlay, dangerOverlay and warningOverlay likewise. Two vocabularies for one concept, 44 usages on the undocumented one.<br><br>And they <b>disagree</b> where it matters: <code>semantic.warning</code> is <code>#C98300</code> while <code>sentiment.warningDefault</code> is <code>#F9A200</code>. Two different warning colors depending on which name a developer reached for. Terra UI has no opinion because it has never seen <code>semantic.*</code>.</div>
+  <div class="flag"><b><code>semantic.*</code> is a shadow copy of <code>sentiment.*</code>.</b> Five of its seven values are byte-identical to a <code>sentiment.*</code> token that Terra UI actually defines — <code>semantic.danger</code> and <code>sentiment.negativeDefault</code> are both <code>#F23D33</code>; success, successOverlay, dangerOverlay and warningOverlay likewise. <code>semantic.info</code> instead matches blue-palette <code>content.link</code>. Two vocabularies for one concept, 44 usages on the undocumented one in the original snapshot.<br><br>And they <b>disagree</b> where it matters: <code>semantic.warning</code> is <code>#C98300</code> while <code>sentiment.warningDefault</code> is <code>#F9A200</code>. Two different warning colors depending on which name a developer reached for. Terra UI has no opinion because it has never seen <code>semantic.*</code>.</div>
 </section>
 
 <!-- ============ TYPE ============ -->
@@ -208,7 +209,7 @@
 </section>
 
 <footer>
-  Generated from the CC Terra UI Guidelines published library and <code>app/src/lib/theme/</code>. Code counts measured per-occurrence with word-boundary matching across 833 <code>.ts</code>/<code>.tsx</code> files, excluding the theme directory itself. Structural parity only — see the scope note at the top.
+  Historical, hand-authored snapshot from the CC Terra UI Guidelines published library and <code>app/src/lib/theme/</code>. Code counts measured per-occurrence with word-boundary matching across 833 <code>.ts</code>/<code>.tsx</code> files, excluding the theme directory itself. Structural parity only — see the scope note at the top.
 </footer>
 </div>
 

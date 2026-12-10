@@ -1,6 +1,6 @@
 # Modular monolith: package map for `app/`
 
-Design for [CC-1183](https://linear.app/openearth/issue/CC-1183). It sets the internal package boundaries inside `app/` so that later extractions into separate services are mechanical. [CC-1184](https://linear.app/openearth/issue/CC-1184) executes it. Nothing here changes runtime behavior.
+Design for [CC-1183](https://linear.app/openearth/issue/CC-1183). It sets the internal package boundaries inside `app/` so that later extractions into separate services are mechanical. [CC-1184](https://linear.app/openearth/issue/CC-1184) executes it. The ownership map and migration rules below describe the target design; they do not imply that the code or tables have moved.
 
 ```
 CC-1183  this document: packages, rules, database ownership
@@ -15,6 +15,16 @@ This document follows the decisions in `core-identity-service`
 [architecture](https://github.com/Open-Earth-Foundation/core-identity-service/blob/main/docs/architecture.md)).
 Where they overlap, those documents win.
 
+## Verified implementation status
+
+At this checkout, `app/src/modules/` contains eleven empty `index.ts` stubs (`export {}`), with no `server.ts` implementations. Business logic, models and API adapters remain in their existing directories. The warning-level boundary rules **are implemented** in `app/eslint.config.mjs`; they do not make legacy imports comply with the target dependency graph.
+
+Database ownership in section 5 is proposed. `app/src/models/index.ts` still initializes one Sequelize connection using `DATABASE_USER`; models such as `Inventory`, `NativeInputCatalog`, `Version` and `WebhookSubscription` use `public`. No migrations establish the proposed package schemas or per-package roles. Webhook delivery already exists in `app/src/backend/webhooks/`, but the proposed general in-process package event bus is not implemented by the empty `events` stub.
+
+OAuth bearer tokens already undergo RS256 signature and token-type verification in `app/src/lib/auth/oauth-signing.ts`, using the locally configured signing key's public half. `makeOAuthUserSession` in `app/src/util/api.ts` then loads the CC user profile. Remote identity-provider JWKS verification and the package extraction remain target work. OAuth authorization codes now use `AuthorizationCode` and `backend/oauth/AuthorizationCodeService.ts`; migration `20261118170100-drop-used-authorization-code.cjs` removes the former `UsedAuthorizationCode` table.
+
+External identity-service and platform-contracts links record design dependencies; their current repository contents, ticket states and deployment status were not verified in this source audit.
+
 ## Contents
 
 1. [Packages](#1-packages)
@@ -28,7 +38,7 @@ Where they overlap, those documents win.
 
 ## 1. Packages
 
-Packages live in `app/src/modules/<package>/` and are imported as `@/modules/<package>`, or `@/modules/<package>/server` for server-only code (section 2, rule 1).
+Target packages live in `app/src/modules/<package>/` and are imported as `@/modules/<package>`, or `@/modules/<package>/server` for server-only code (section 2, rule 1).
 
 | Package     | Owns                                                                                                                                                                                                                                                                                          | Future                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -91,12 +101,13 @@ Key consequences:
 
 ## 3. Where code goes
 
-Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/app/[lng]`, `src/components`, `src/lib`, `src/util`, `src/hooks`, `src/features`, `src/services` and `src/data` is assigned to exactly one package (510 entries). Folders that mix packages (`api/v1/city/[city]`, `api/v1/user`, `api/v1/admin`, `api/v1/cron`, `api/v1/internal/ca`, `components/Modals`) are split one level down.
+The original design inventory assigned every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/app/[lng]`, `src/components`, `src/lib`, `src/util`, `src/hooks`, `src/features`, `src/services` and `src/data` to exactly one package (510 entries in that baseline). Counts in the summaries below are design-time estimates, not a current exhaustive inventory; the mapping is retained and updated for the authorization-code replacement. Folders that mix packages (`api/v1/city/[city]`, `api/v1/user`, `api/v1/admin`, `api/v1/cron`, `api/v1/internal/ca`, `components/Modals`) are split one level down.
 
 <details>
 <summary><strong>identity</strong> (26)</summary>
 
-- **Models:** `OAuthClient.ts`, `OAuthClientAuthz.ts`, `OAuthClientI18N.ts`, `UsedAuthorizationCode.ts`
+- **Backend:** `oauth` (authorization-code storage, discovery, and identity claims; membership-derived claims must use tenancy's front door after extraction)
+- **Models:** `OAuthClient.ts`, `OAuthClientAuthz.ts`, `OAuthClientI18N.ts`, `AuthorizationCode.ts`
 - **API routes:** `auth/2fa`, `auth/code`, `auth/delete`, `auth/forgot`, `auth/password`, `auth/register`, `auth/update-password`, `auth/verify`, `client`, `oauth`, `token`, `user/clients`
 - **Pages:** `[lng]/auth`, `[lng]/authorize`, `.well-known`
 - **Components:** `Modals/disable-2fa-modal.tsx`, `password-input.tsx`
@@ -225,15 +236,15 @@ Mixed entries that CC-1184 has to split rather than move:
 
 - `lib/auth.ts`: the credentials `authorize()` is identity-provider code. `Auth.getServerSession()` and the NextAuth config are CC's session client. Both are `identity`, but only the first leaves CC.
 - `util/api.ts`: `apiHandler` and `errorHandler` are `shared`. `makeOAuthUserSession`, `getBearerToken` and the PAT and service-credential checks are `identity` (OAuth) and `tenancy` (PAT, service keys).
-- `util/types.ts` (1,650 lines) and `models/init-models.ts`: each package takes its own types and its own model registration and associations.
+- `util/types.ts` and `models/init-models.ts`: each package takes its own types and its own model registration and associations.
 - `services/api.ts`: the RTK Query base stays in `shared`. Endpoints move to each package with `injectEndpoints`.
 - `features/city`: `citySlice` is `tenancy`. `inventoryDataSlice` is `ghgi`.
 
 ## 4. Seams to cut first
 
-These numbers come from a read-only scan of `src/` that applied the map above to every import. Treat them as approximate.
+These numbers record the original design-time read-only scan of `src/` that applied the map above to every import. They have not been rerun for this audit; treat them as approximate historical baseline counts.
 
-- **No package has a front door yet,** so every import across packages reaches into internals. Leaving out imports of `shared` and `ui-kit`, about **690** imports go from one package into another's internals.
+- **No package has an implemented front door yet:** the `index.ts` stubs export nothing, so existing cross-package imports still reach legacy internals. Leaving out imports of `shared` and `ui-kit`, about **690** imports go from one package into another's internals.
 - **About 400 imports go in a direction the table in section 2 forbids.** The largest groups:
 
   | From → to                                     | Imports | Main source                                                                                                                        |
@@ -244,18 +255,18 @@ These numbers come from a read-only scan of `src/` that applied the map above to
   | tenancy → ingestion                           | ~17     |                                                                                                                                    |
 
 - **Most-imported internals:** `PermissionService` (54), `UserService` (35), `models/Inventory` (30), `models/City` (28), `models/User` (27), `lib/auth` (25). A `tenancy` front door with `canAccess…` checks and city/project lookups removes the largest group.
-- **The identity coupling to cut:** `makeOAuthUserSession` in `util/api.ts` loads a CC `User` row to "validate" an OAuth token. The core-identity plan replaces this with signature checks against JWKS, plus `sub` for authorization. Until that happens the authorization server cannot leave the process.
+- **The identity coupling to cut:** `getBearerToken` already verifies OAuth signatures and token type; `makeOAuthUserSession` in `util/api.ts` then requires a CC `User` row to build the session. The extraction must separate provider verification (against the identity service JWKS) from CC profile loading and tenancy authorization using `sub`. This is remaining coupling, not an absence of signature validation today.
 - **Small, isolated packages:** `registry` (8 entries) and `records` (2 entries, 11 imports of `VersionHistoryService`) can move early and prove the pattern.
 
 ## 5. Database ownership
 
 ### Schemas
 
-Each package owns one Postgres schema and one role. A package's role can write only its own schema.
+In the target design, each database-owning package owns one Postgres schema and one role. Its role may write only its own schema. These schemas and roles are not established by the current migrations.
 
 | Schema          | Owner     | Tables                                                                                                                                                                                                                                                                                                       |
 | --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sys_identity`  | identity  | `OAuthClient`, `OAuthClientI18N`, `OAuthClientAuthz`, `UsedAuthorizationCode`, the credential columns of `User` (password hash, 2FA). These move to the identity database with core-identity.                                                                                                                |
+| `sys_identity`  | identity  | `OAuthClient`, `OAuthClientI18N`, `OAuthClientAuthz`, `AuthorizationCode`, the credential columns of `User` (password hash, 2FA). These move to the identity database with core-identity.                                                                                                                |
 | `sys_tenancy`   | tenancy   | `User` (profile and role), `Organization`, `OrganizationAdmin`, `OrganizationInvite`, `Project`, `ProjectAdmin`, `ProjectInvite`, `ProjectModules`, `Module`, `City`, `CityUser`, `CityInvite`, `Theme`, `PersonalAccessToken`, `ConsentRecord`, `RetentionActionLog`                                        |
 | `sys_registry`  | registry  | `NativeInputCatalog`                                                                                                                                                                                                                                                                                         |
 | `sys_records`   | records   | `Version`                                                                                                                                                                                                                                                                                                    |
@@ -266,13 +277,13 @@ Each package owns one Postgres schema and one role. A package's role can write o
 
 ### Cross-package foreign keys
 
-These 40 FKs cross a schema boundary. The list combines the model files and the migrations: three of them (`OAuthClientAuthz.user_id`, `UnrankedActionSelection.inventory_id`, `HighImpactActionRanking.user_id`) exist only in migrations. Where the two disagree, the migrations are the source of truth.
+The original design identified 40 FKs that would cross the proposed schema boundaries. This is a migration checklist, not a statement that these boundaries exist today or a freshly recounted total. `AuthorizationCode.user_id` was added subsequently and must also be handled. Some constraints exist only in migrations, including `OAuthClientAuthz.user_id`, `UnrankedActionSelection.inventory_id`, `HighImpactActionRanking.user_id` and `AuthorizationCode.user_id`. Check the full migration history before dropping constraints; model declarations alone are incomplete.
 
 **Default rule: keep the ID column and drop the constraint.** `NativeInputCatalog` already works this way. Whatever the constraint did on delete is replaced by the owner's event or front door, as the strategy column says.
 
 | From (schema) | Column                                                                                                                                                                       | To                        | Strategy                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| identity      | `OAuthClientAuthz.user_id`                                                                                                                                                   | `User`                    | Leaves with identity. Joined by `sub` only.                                                                   |
+| identity      | `OAuthClientAuthz.user_id`, `AuthorizationCode.user_id`                                                                                                                      | `User`                    | Leaves with identity. Joined by `sub` only.                                                                   |
 | ghgi          | `Inventory.city_id`, `Population.city_id`, `GDP.city_id`                                                                                                                     | `City`                    | Tenancy key. Drop FK. Clean up on `city.deleted` (decision 7, events v1.1).                                   |
 | ingestion     | `city_id` / `target_city_id` on `IngestJob`, `IngestItem`, `IngestDocument`, `BulkInventoryImportItem`, `ImportedInventoryFile`, `ImportMappingFeedback`, `UserFile`         | `City`                    | Tenancy key. Drop FK. Clean up on `city.deleted`.                                                             |
 | ingestion     | `organization_id`, `project_id` on `IngestJob`, `IngestDocument`, `BulkInventoryImportJob`                                                                                   | `Organization`, `Project` | Tenancy keys. Drop FK. Clean up on `organization.deleted`.                                                    |
@@ -287,9 +298,9 @@ These 40 FKs cross a schema boundary. The list combines the model files and the 
 
 Notes:
 
-- The many FKs to `User` are cheap. `User.user_id` equals the identity `sub` and CC keeps the `User` row, so the IDs stay valid.
+- The target assumes identity `sub` continues to equal `User.user_id` and CC keeps its profile row. Current OAuth issuance uses the CC user ID; preserving that relationship is an extraction requirement.
 - **Transitional read-only views** are allowed only between schemas in CC's own database, while a package still reads another package's table during a move. A view cannot reach the identity database. Anything core-identity needs from CC, such as `org_ids` at token issue, goes through a CC API call (identity architecture, decision 8).
-- `inventory.deleted`, `city.created` and `organization.updated` are reserved in `events/v1/catalog.json`. `city.deleted` and `organization.deleted` are proposed as an additive events v1.1 in `platform-contracts` ([decision 7](#8-decisions)). The FKs whose cleanup depends on them are dropped only after v1.1 is released.
+- The CC webhook catalog (`app/src/backend/webhooks/events.ts`) reserves `inventory.deleted`, `city.created` and `organization.updated`; it does not emit them. The design also references the external `events/v1/catalog.json`. `city.deleted` and `organization.deleted` are proposed as an additive events v1.1 in `platform-contracts` ([decision 7](#8-decisions)). The FKs whose cleanup depends on them are dropped only after v1.1 is released.
 - User deletion follows [CC-1284](https://linear.app/openearth/issue/CC-1284): user-owned rows are deleted, and rows that must outlive the user keep a null user.
 
 ## 6. Lint enforcement
@@ -303,7 +314,7 @@ Code outside `src/modules/` is not checked against the dependency table, because
 
 ## 7. Execution order
 
-Sub-issues of [CC-1184](https://linear.app/openearth/issue/CC-1184), in order. Each one lists the paths it moves, ends with zero boundary warnings for its package, and keeps tests green. The "blocked by" links in Linear give the exact dependencies.
+Planned sub-issues of [CC-1184](https://linear.app/openearth/issue/CC-1184), in order. Each one lists the paths it moves, ends with zero boundary warnings for its package, and keeps tests green. The "blocked by" links in Linear give the exact dependencies.
 
 | #   | Ticket                                                | What                                                                                                                                    | Blocked by                                    |
 | --- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -320,7 +331,7 @@ Sub-issues of [CC-1184](https://linear.app/openearth/issue/CC-1184), in order. E
 | 11  | [CC-1322](https://linear.app/openearth/issue/CC-1322) | **Enforce:** switch the lint rule to `error`                                                                                            | 2–10                                          |
 | 12  | [CC-1323](https://linear.app/openearth/issue/CC-1323) | **DB groundwork:** per-schema roles, the `SET SCHEMA` migration pattern, and `sys_identity`                                             | 2                                             |
 | 13  | [CC-1324](https://linear.app/openearth/issue/CC-1324) | **DB:** the `sys_tenancy`, `sys_registry`, `sys_records` and `sys_events` schemas                                                       | 3, 4, 5, 6, 12                                |
-| 14  | [CC-1325](https://linear.app/openearth/issue/CC-1325) | **DB:** the `app_ingestion`, `app_ghgi` and `app_plan` schemas, and drop the 40 cross-package FKs                                       | 7, 8, 9, 13, `platform-contracts` events v1.1 |
+| 14  | [CC-1325](https://linear.app/openearth/issue/CC-1325) | **DB:** the `app_ingestion`, `app_ghgi` and `app_plan` schemas, and drop cross-package FKs (original baseline: 40; include subsequent additions)                                       | 7, 8, 9, 13, `platform-contracts` events v1.1 |
 
 ## 8. Decisions
 

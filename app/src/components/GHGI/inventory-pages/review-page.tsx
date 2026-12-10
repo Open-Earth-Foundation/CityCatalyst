@@ -250,7 +250,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show connected third party data */}
-                {/* <ThirdPartyDataCard /> */}
               </Box>
             </Box>
             <Box display="flex" flexDirection="column" gap="24px">
@@ -270,7 +269,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show sector data*/}
-                {/* <ThirdPartyDataCard /> */}
               </Box>
             </Box>
             {stationaryEnergy[0]?.files.length && (
@@ -397,8 +395,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show sector data*/}
-
-                {/* <SubSectorCard isCompleted scopes="1,2" title="on-road" /> */}
               </Box>
               {transportation[0]?.files.length && (
                 <Box display="flex" flexDirection="column" gap="24px">
@@ -525,7 +521,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show connected third party data */}
-                {/* <ThirdPartyDataCard /> */}
               </Box>
               <Text
                 fontSize="label.lg"
@@ -544,8 +539,6 @@ export default function ReviewPage() {
                 gap="8px"
               >
                 {/* TODO: show sector data*/}
-
-                {/* <SubSectorCard isCompleted scopes="1,2" title="on-road" /> */}
               </Box>
               {waterAndWasteWater[0]?.files.length && (
                 <Box display="flex" flexDirection="column" gap="24px">

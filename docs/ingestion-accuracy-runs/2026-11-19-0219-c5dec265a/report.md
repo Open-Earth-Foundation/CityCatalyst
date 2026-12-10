@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:19 UTC
 
+> Historical snapshot of the run and scorer version recorded below; these results do not describe the current import implementation. The per-attempt `results.json` and `extracted-values.json` artifacts were removed before merge and remain in [commit `54b066c8a`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/54b066c8acf67898fe78477b9bb2b153ee904c60/docs/ingestion-accuracy-runs/2026-11-19-0219-c5dec265a). A later [scorer 3 rescore](../2026-11-23-1245-9a7d361aa/report.md) retained the block metrics; it made no OCR or LLM calls.
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Extraction model: openai/gpt-5.6-luna; reasoning effort: provider default; OCR model: mistral-ocr-latest
 - Prompt hash: fa433ff5842e

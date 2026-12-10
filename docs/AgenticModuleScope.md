@@ -4,6 +4,10 @@ This document maps CityCatalyst from the product surface. The goal is to define
 which user-facing workflows should become agentic, and what architecture would
 make that practical without turning the product into one flat tool bag.
 
+This is a product scope and architecture proposal with a source-verified
+implementation snapshot. Agentic directions, examples, and requirements describe
+intended behavior; they do not imply implementation across all modules.
+
 ## Scope Boundary
 
 - In scope: human-facing workflows where the agent reads state, explains gaps,
@@ -115,7 +119,7 @@ gate publish, CDP, and restore actions behind explicit confirmation.
 ### GHGI Preferences
 
 - Current: preference screens exist, but no clear persistence was identified.
-- Surfaces: `app/src/app/[lng]/[inventory]/preferences/*`.
+- Surfaces: `app/src/app/[lng]/cities/[cityId]/GHGI/[inventory]/preferences/*`.
 - Agentic direction: treat as informational until these become real persisted
 inventory settings.
 
@@ -174,8 +178,9 @@ The desired stack is:
 
 ### What Is Already Implemented
 
-Current implementation is partial and concentrated in the Stationary Energy
-vertical slice rather than generalized across all modules.
+Current implementation is partial: Stationary Energy has a draft/review/write
+vertical slice, and additional modules have read-only capability surfaces. There
+is not yet one generalized workflow runtime across all modules.
 
 - Climate Advisor already provides persistent threads/messages, SSE chat
 streaming, token persistence, and token refresh for CityCatalyst access.
@@ -185,8 +190,16 @@ registry for a small read-only subset of CityCatalyst.
 defines capability ids, workflow-step scoping, operation type, required
 resource scope, confirmation behavior, transport exposure, and typed schemas.
 - Internal CityCatalyst capability routes already exist for Stationary Energy
-context loading and accepted-row commit, protected by service-to-service auth
-and normal inventory permission checks.
+context loading, accepted-row commit, and notation-key listing/commit, protected
+by service-to-service auth and normal inventory permission checks.
+- GHGI inventory listing, status, and emissions reads have typed registries and
+internal routes (`app/src/backend/agentic/ghgi/inventory/registry.ts`). HIAP
+persisted inventory/action-plan context and HIAP-MEED ranking/output-plan context
+are exposed through Native Input Catalog discovery/read capabilities. These
+read-only surfaces do not imply agentic generation or mutation support. See
+`app/src/backend/agentic/hiap/registry.ts`,
+`app/src/backend/agentic/hiap-meed/registry.ts`, and
+`app/src/backend/agentic/native-input-catalog/registry.ts`.
 - A scoped context loader already exists for Stationary Energy and returns a
 bounded context payload for city, inventory, taxonomy, current values, source
 candidates, permissions, and guidance.
@@ -606,7 +619,7 @@ stay in the CA database until CC has actually applied a product write. CA can
 still cache references to those objects in thread context so the agent can
 resume the conversation cleanly.
 
-#### 9. Test Surface
+#### 10. Test Surface
 
 We will need:
 
@@ -688,14 +701,14 @@ being proven.
 
 ### Are We Missing Anything?
 
-Yes. The main missing pieces are:
+Yes. The remaining work is to generalize the existing slices:
 
-- capability registry
-- scoped context loaders
-- pending-action and confirmation model
-- shared workflow runtime
-- input/output Pydantic contracts
-- stronger summary contracts for what the model sees at each step
+- unify and extend the module-specific capability registries
+- extend bounded context loaders to additional workflows
+- standardize pending actions and confirmation beyond Stationary Energy
+- provide a shared workflow runtime across modules
+- extend existing typed CA contracts to additional capabilities
+- strengthen summary contracts for what the model sees at each step
 
 The last point matters. We should not pass full raw records when a small,
 structured summary would do.
@@ -741,7 +754,11 @@ general capability microservice.
 
 ## First Capability Pack
 
-Start with a thin vertical slice that proves the architecture:
+The original target pack below remains a rollout direction. Inventory reads and
+the Stationary Energy workflow already cover part of it; this list does not
+claim that import or HIAP mutations are available as agent capabilities.
+
+Extend the thin vertical slices to cover:
 
 - City context queries: current city, accessible cities, city dashboard, module
 list.

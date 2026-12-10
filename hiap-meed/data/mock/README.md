@@ -11,12 +11,15 @@ This payload shape is modeled by:
 This includes:
 
 - locode (city identifier for the prioritization request)
-- population size (potentally updated value from the frontend - will override the value from the city context data API)
+- required country code (`countryCode`) and optional population override (`populationSize`)
 - excluded action IDs (confirmed by the user after the exclusion preview step)
-- city strategic preference other (free text field to provide a strategic preference for the city)
+- strategic co-benefit keys and optional scoring `weightsOverride`
 - city strategic preference sector (list of sectors to prioritize)
 - city strategic preference timeframes (list of preferred implementation horizons)
 - city emissions data (emissions data for the city from CityCatalyst)
+
+The request also sets `requestedLanguages`, `topN`, and `createExplanations`.
+Free-text strategic preferences are not accepted by `FrontendCityInput`.
 
 Single-city and multi-city requests use the same structure (`cityDataList`).
 A single-city request is represented by exactly one item in `cityDataList`.
@@ -103,21 +106,25 @@ It includes:
 
 The embedded prioritization snapshot sets `createExplanations` to `true` and
 uses a stored `/v1/prioritize` response with generated English explanations.
-The mock can still be posted locally in `debugContextOnly` mode without calling
-the output-plan LLM.
+The mock can be posted in `debugContextOnly` mode without calling the output-plan
+LLM. This mode still refetches context through configured data clients; it is not
+an offline mode. For mock sources, set `HIAP_MEED_CITY_DATA_SOURCE`,
+`HIAP_MEED_ACTION_PATHWAYS_DATA_SOURCE`, `HIAP_MEED_LEGAL_DATA_SOURCE`,
+`HIAP_MEED_ACTION_POLICY_SCORES_DATA_SOURCE`,
+`HIAP_MEED_ACTION_MITIGATION_FEASIBILITY_SCORES_DATA_SOURCE`, and
+`HIAP_MEED_ACTION_FINANCIAL_FEASIBILITY_SCORES_DATA_SOURCE` to `mock`.
 
 # output_plan_grouped_city_fit_request_mock.json:
 
 This report request uses the same stored Iquique prioritization snapshot as
-`output_plan_request_mock.json`, but selects action `icare_0121`. The live
-mitigation-feasibility response currently maps its poverty-rate value to
+`output_plan_request_mock.json`, but selects action `icare_0121`. The checked-in
+mitigation-feasibility fixture maps its poverty-rate value to
 cost-effectiveness, distributional effects, and inclusiveness, so this fixture
 exercises the report's grouping of repeated city indicators into one row.
 
-This request depends on the live mitigation-feasibility API for that repeated
-mapping. Synthetic mixed-sign and neutral-contribution cases are covered by
-`tests/unit/test_report_context.py`, because the live response currently has no
-mixed-sign city indicators.
+Use the mock mitigation-feasibility source to reproduce that mapping. API-mode
+results depend on upstream data at request time. Synthetic mixed-sign and
+neutral-contribution cases are covered by `tests/unit/test_report_context.py`.
 
 # city_api_mock.json:
 
@@ -186,7 +193,8 @@ It includes:
 - `data[]` rows keyed by `action_id`
 - `financial_feasibility` used as the financial feasibility component
 - compact route and reason evidence retained for artifacts and explanation input
-- link fields for optional follow-up detail/opportunity/project APIs that hiap-meed does not fetch in the first implementation
+- link fields for follow-up APIs; ranking consumes the compact batch response,
+  while output-plan enrichment fetches finance opportunities and comparable projects
 
 Missing action rows or missing `financial_feasibility` values are expected to score neutrally as `0.5`.
 
@@ -206,28 +214,6 @@ This payload shape is modeled by:
 - `ActionPolicyScoresApiResponse` (envelope)
 - `ActionPolicyScoreApiItem` (`scores[]`)
 - `ActionPolicyEvidence` (nested evidence rows)
-
-# policy_framework_api_mock.json:
-
-This is a mock response from a policy framework API.
-It simulates policy context extracted from plans, targets, and budgets, and links this context to actions.
-The upstream provider is the global-api.
-
-It includes:
-
-- policy context rows
-- action to policy mapping records
-
-# legal_api_mock.json:
-
-This is a mock response from a legal framework API.
-It simulates legal signals that define authority, enablement, restrictions, thresholds, and process requirements.
-The upstream provider is the global-api.
-
-It includes:
-
-- legal signals scoped to national, regional, and municipal actors
-- action to legal requirement mapping records with operator and strength
 
 # actions_legal_api_mock.json:
 
@@ -261,7 +247,9 @@ For ranking validation, the important cases are:
 # projects_api_mock.json:
 
 This is a mock response from a funded projects API.
-It simulates funded projects and supporting evidence used to assess action feasibility, impact, and replicability.
+It contains illustrative funded projects and supporting evidence. The current
+`app/` runtime and tests do not reference this file; it does not supply ranking
+scores or the output-plan finance catalogue.
 The upstream provider is the global-api.
 
 It includes:
@@ -270,3 +258,9 @@ It includes:
 - project metrics and evidence
 - optional supporting project tables (co-benefits, barriers, phases)
 - action to funded project evidence links
+
+# cities_api_mock.json:
+
+Legacy illustrative multi-city list payload (`cities[]`, with metadata identifying
+`GET /v1/cities`). The current `app/` runtime and tests do not reference this file.
+City-context mock mode loads `city_api_mock.json` instead.

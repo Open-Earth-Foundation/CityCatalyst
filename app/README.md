@@ -53,7 +53,7 @@ five seconds per attempt and a 16-second total deadline.
 This guide assumes you have installed and access to the following tools:
 
 1. git command line interface. Please follow [this link](https://git-scm.com/downloads) for installation instructions.
-2. Node.js and the node package manager npm. Please follow [this link](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) for installation instructions.
+2. Node.js 22 (`^22.21.1` in `package.json`) and the node package manager npm. Please follow [this link](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) for installation instructions.
 3. (optional) docker engine. Docker is not strictly necessary but recommended. It makes the setup of the database service much easier. Please follow [this link](https://docs.docker.com/engine/install/) for installation instructions.
 4. (optional, Windows OS only) Windows Subsystem for Linux WSL2. This step is only needed for running the convenience shell scripts below e.g. for setting up the Postgres database via docker. Different Linux subsystems can be installed. The following link is for Ubuntu. Please follow [this link](https://ubuntu.com/desktop/wsl) for installation instructions.
 
@@ -82,11 +82,10 @@ For a quick setup, run `scripts/start-db.sh`, which will launch a PostgreSQL Doc
 
 Note for Windows users only: Make sure you run this script in the WSL2 environment. Since WSL2 does not share the same resources as the Windows host system, you have to configure the integration of docker with the WSL2 system. For this, open Docker Desktop, go to `Settings > Resources > WSL integration` and activate `Enable integration with my default WSL distro` and make sure your Linux distribution is listed and enabled.
 
-Run the following command.
+From `CityCatalyst/app`, run:
 
 ```bash
-cd app/scripts/
-bash start-db.sh
+bash scripts/start-db.sh
 ```
 
 If you use this script, continue at [Environment](#environment). Otherwise continue below ⬇️ with the manual setup of the database service.
@@ -100,7 +99,7 @@ You'll need access to the `psql`, `createuser`, and `createdb` commands.
 Create a database user:
 
 ```bash
-createuser citycatalyst
+createuser --pwprompt citycatalyst
 ```
 
 Then, create the database
@@ -117,7 +116,9 @@ above directions, You should just be able to copy the `env.example` file:
 cp env.example .env
 ```
 
-You can edit the `.env` file to match your database configuration.
+Set `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USER`, and `DATABASE_PASSWORD`
+in `.env` to match your database configuration. The example uses password
+`development`; use the password you chose for manual setup.
 
 Finally, you can run the database migrations:
 
@@ -145,16 +146,18 @@ npm run sync-catalogue
 ### Environment
 
 Copy `env.example` to a file called `.env`.  
-The environment variables `NEXTAUTH_SECRET` and `NEXTAUTH_URL` are required for running unless `NODE_ENV` is set to a value that's different than `production`.
+Set `NEXTAUTH_SECRET` and `NEXTAUTH_URL` for authentication; the example supplies
+local development values. Use a fresh secret and the deployed origin in production.
 
 GHGI inventory PDFs use the durable CC-owned Mistral OCR pipeline. PDF uploads
-require `AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`, and AWS
-credentials because Mistral receives a short-lived presigned URL. Set
+require `AWS_FILE_UPLOAD_S3_BUCKET_ID` and AWS credentials because Mistral
+receives a short-lived presigned URL. Set `AWS_FILE_UPLOAD_REGION` for your bucket
+(defaults to `us-east-1`). Set
 `MISTRAL_API_KEY` and `CC_CRON_JOB_API_KEY`; a separately managed scheduler must
 invoke the processor endpoint. CSV/XLSX imports retain the local BYTEA fallback.
 Outbound webhooks encrypt subscription signing secrets with
 `WEBHOOK_SECRET_ENCRYPTION_KEY` (32-byte AES-256-GCM key, base64) and drain
-deliveries via the same cron auth as PDF OCR. See `docs/WebhooksArchitecture.md`.
+deliveries via the same cron auth as PDF OCR. See [Webhooks architecture](../docs/WebhooksArchitecture.md).
 Source PDFs have one fixed 20 MB product limit
 (`20 * 1024 * 1024` bytes) shared by the upload validator and OCR worker. See
 `env.example` for timeout, lease, concurrency, and model configuration.
@@ -281,9 +284,11 @@ npm run create-admin
 npm run dev
 ```
 
-The standard port is 3000 and the application can be opend at http://localhost:3000. Please check the log outputs, if a different port has been used.
+The standard port is 3000 and the application can be opened at http://localhost:3000. Please check the log outputs, if a different port has been used.
 
-Use `johndoe@example.com` and `password` to login.
+Log in with `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` from `.env`
+after running `npm run create-admin`. The example values are
+`johndoe@example.com` and `password`; the script leaves an existing user unchanged.
 
 #### HIAP
 
@@ -302,8 +307,14 @@ docker build -t ghcr.io/open-earth-foundation/citycatalyst .
 Then, you can run the app in a container:
 
 ```bash
-docker run -p 3000:3000 ghcr.io/open-earth-foundation/citycatalyst
+docker run --env-file .env -p 3000:3000 ghcr.io/open-earth-foundation/citycatalyst
 ```
+
+Configure `DATABASE_HOST` in the supplied environment for a database reachable
+from inside the container. `localhost` inside Docker refers to the container
+itself; use the database container's hostname on a shared Docker network or an
+appropriate host gateway. Run migrations and seeders from the local checkout
+before starting the release image.
 
 ### End to end testing
 
@@ -311,7 +322,10 @@ We use Playwright to run automated E2E tests.
 
 Setup: `npx playwright install --with-deps`
 
-Run: `npm run e2e:test`
+Build first with `npm run build`, then run `npm run e2e:test`. Playwright starts
+`npm run start` (the production server) unless it can reuse an existing local
+server. The suite needs its configured database; global setup creates its test
+admin account.
 
 Concept Note Builder (CNB) tests use `e2e/concept-note-*.spec.ts` filenames.
 The default Playwright configuration excludes these files unless

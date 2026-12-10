@@ -5,14 +5,16 @@ description: Create or update any LLM-related prompt file in this repository usi
 
 # prompt-schema-authoring
 
-Use this skill to keep prompts explicit, contract-driven, and context-efficient.
+Use this skill to keep prompts explicit, contract-driven, and context-efficient. These are authoring requirements, not a claim that every existing prompt already conforms.
+
+Apply the required blocks to complete prompts. Reusable include fragments (for example `climate-advisor/prompts/tools/*.md`) may contain focused policy or argument-contract text without all four blocks, as specified in `climate-advisor/AGENTS.md`; verify the assembled prompt and its runtime contract.
 
 ## Workflow
 
 1. Identify the runtime contract before editing the prompt.
 
-- Open the target prompt in `*/prompts/`.
-- Open the corresponding model in `app/modules/*/models.py` or any other schema we are using for the LLM input/output definitions
+- Open the target prompt and its loader/call site. Prompts can be external files (for example `hiap-meed/app/modules/prioritizer/prompts/` or `climate-advisor/prompts/`) or inline templates (for example `app/src/backend/AIInterpretationService.ts`).
+- Find the actual input/output schema from that call site. Examples include `hiap-meed/app/modules/prioritizer/models.py`, service-local Pydantic classes such as `CoBenefitMappingResponse` in `hiap-meed/app/modules/prioritizer/services/co_benefit_mapping.py`, and registered tool definitions such as `climate-advisor/service/app/tools/firecrawl.py`. Do not assume schemas always live in `models.py`.
 
 2. Write prompt sections in this order.
 
@@ -35,13 +37,13 @@ Use this skill to keep prompts explicit, contract-driven, and context-efficient.
 - List each tool and when to use it.
 - List when not to use it.
 - Keep user-facing formatting rules in `<output>`, not `<tools>`.
-- Keep exact argument schemas in one place: `<output>`. In `<tools>`, focus on usage policy.
+- Keep the registered runtime tool schema authoritative. Describe its argument contract in `<output>` without introducing a competing schema; in `<tools>`, focus on usage policy.
 
 5. Define `<output>` from model contract only.
 
-- State tool invocation requirements explicitly:
-  - pass a JSON object or JSON list depending on the tool definition
-  - return only the desired output
+- Identify whether the runtime expects a structured response, a tool call, or conversational text. Do not require a tool call for a structured-response-only runtime.
+- For tool calls, follow the registered argument schema exactly; an array-valued field does not make the entire argument payload a JSON list. State when a tool call is required and whether text is allowed.
+- For structured responses, return the JSON object or list required by the response schema.
 - Enumerate required and optional fields exactly as expected by the model.
 - Explain field behavior clearly.
 - Exclude internal/auto fields that should not come from the LLM (for example `created_at`).
@@ -84,13 +86,9 @@ Available tools:
 </tools>
 
 <output>
-You must call tool `tool_name` and pass a JSON object (not a JSON string).
-Return only that tool call.
-
-The tool argument must match `ModelName`:
-
-- `field_name` (...)
-  </output>
+Return one JSON object matching `ModelName`, with no extra text:
+- `field_name` (string): purpose
+</output>
 
 <example_output>
 {
@@ -98,3 +96,5 @@ The tool argument must match `ModelName`:
 }
 </example_output>
 ```
+
+For a tool-call prompt, replace the skeleton’s JSON-response instruction with the actual tool invocation requirement and registered argument contract. Omit `<tools>` when no tools are available. For Python `.format()` templates, escape literal JSON braces as `{{` and `}}` so the rendered example is valid JSON (as in `hiap-meed/app/modules/prioritizer/prompts/co_benefit_mapping.md`).

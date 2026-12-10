@@ -8,7 +8,7 @@
 
 ## Executive summary
 
-Legacy HIAP, HIAP-MEED, and the planned Brazil v3 variant share a broad product goal, but they do not currently share interchangeable runtime contracts. They differ in API shape, ranking semantics, task lifecycle, data sources, LLM workflows, dependency sets, resource profiles, deployment configuration, and failure domains.
+Legacy HIAP, HIAP-MEED, and the Brazil v3 scaffold share a broad product goal, but they do not currently share interchangeable runtime contracts. They differ in API shape, ranking semantics, task lifecycle, data sources, LLM workflows, dependency sets, resource profiles, deployment configuration, and failure domains.
 
 The recommended end state is one HIAP microservice with shared functions, separate methodology implementations, and region-specific data sources. A canonical prioritization endpoint should accept explicit `region`, `methodology`, and `methodology_version` fields, look the combination up in a registry of supported combinations, and dispatch to the registered implementation. Unsupported combinations return a clear error. Region-specific compatibility routes may exist during migration, but they should not create separate long-term services.
 
@@ -65,7 +65,7 @@ Ownership summary:
 | Input/output models, calculation steps, formulas, step order | Each methodology (`methodologies/`) | MEED I/F/A pipeline; two-level shift/intervention ranking |
 | Data models, source connections, configuration, test datasets | Each region (`regions/`) | Chile legal and policy sources; Brazil TEF taxonomy and AdaptaBrasil |
 
-This RFC answers CC-720 using the current source tree and a team discussion. It treats `hiap-meed/docs/methodology-variants-and-migration.md` as prior art. That document remains unchanged because it is a draft and contains stale as-built counts and an Anthropic/OpenAI labeling mismatch.
+This RFC answers CC-720 using the current source tree and a team discussion. It treats `hiap-meed/docs/methodology-variants-and-migration.md` as prior art. Its draft methodology proposals are distinct from the implemented behavior described below; its historical as-built diagrams should not be used as the current runtime contract.
 
 ## Investigation scope
 
@@ -115,6 +115,8 @@ This direction does not require a big-bang migration. Existing services can rema
 
 ## Current state
 
+Repository verification note (2026-12-10): this RFC remains a proposal. Brazil v3 now implements part of the proposed folder/registry structure as a standalone mock scaffold; the existing MEED and legacy services have not been consolidated into the unified service. The diagram, folder tree, registry code, and YAML below describe the proposed target, not a deployed API or an implemented MEED v2 registry entry.
+
 ### Legacy `hiap`
 
 `hiap/app/main.py` mounts three feature areas in one FastAPI process:
@@ -139,11 +141,17 @@ API -> orchestrator -> scoring blocks -> injected data clients -> upstream sourc
 
 `app/modules/prioritizer/orchestrator.py` runs a request-scoped pipeline that fetches city data, actions, legal assessments, policy scores, mitigation-feasibility scores, and financial-feasibility scores. It then validates weights, records an input snapshot, applies hard filtering, computes Impact, Alignment, and Feasibility, performs weighted ranking, and optionally generates/translates explanations.
 
-The service uses typed internal models for city data, actions, block results, hard-filter results, scored actions, evidence, and response metadata. The current ranking unit is `Action`.
+The service uses typed internal models for city data, actions, block results, hard-filter results, scored actions, evidence, and response metadata. The current ranking unit is `Action`. Catalogue selection admits only actions with normalized `action_type=mitigation`; other or missing types do not enter scoring. The subsequent hard filter removes confirmed excluded IDs and legal assessments whose normalized `verdict_category` is `blocked`; missing legal assessments and other categories remain eligible.
 
 The data layer exposes separate clients for city, action pathways, legal, policy, mitigation-feasibility, and financial-feasibility data. Most support mock/API selection. Legal data supports S3/mock with a deprecated API guard. Clients are injected through FastAPI dependencies.
 
 The service also has a separate output-plan report path. It validates a supplied prioritization snapshot, enriches source data, generates isolated English chapters concurrently, translates the completed report, and returns structured localized chapters. This path belongs to the service boundary, not the deterministic scoring kernel.
+
+### `hiap-brazilv3` scaffold
+
+`hiap-brazilv3/app/registry.py` registers only `(BR, ccc, v1)`, with separate mitigation and adaptation pipeline selectors. Both currently run the same placeholder three-pillar pipeline over fictitious fixture scores. `app/regions/BR/sources.py` reads local mock JSON fixtures and placeholder YAML parameters; it does not integrate TEF, AdaptaBrasil, financing sources, or two-level shift/intervention ranking. The methodology remains undefined.
+
+The scaffold exposes `POST /v1/prioritize` using a `meta`/`requestData` envelope with camelCase `methodologyVersion` and an explicit `modality`. Unsupported combinations return HTTP 422 with `detail.error.code=unsupported_combination`. Responses flag `meta.mock=true` and `meta.methodologyStatus=scaffold`. These are current scaffold contracts, distinct from the illustrative `/prioritize`, snake_case selection fields, and HTTP 400 example in this RFC.
 
 ## Contract comparison
 
@@ -153,7 +161,7 @@ The service also has a separate output-plan report path. It validates a supplied
 | City input | Population and five sector emissions in request payload | Normalized city/emissions context and source metadata | Map both into an internal domain contract |
 | Ranking unit | Raw action dictionaries | Typed `Action` model | Use a rankable-item protocol; do not force identical DTOs |
 | Ranking method | Pairwise ML comparator plus tournament/quick-select | Deterministic pillar scores plus weighted sum | Preserve behavior until characterization tests measure differences |
-| Filtering | Action-type filtering and request-specific behavior | Legal and confirmed-exclusion hard filter with evidence | Share filter contracts, not assumptions about policy |
+| Filtering | Action-type filtering and request-specific behavior | Mitigation-only catalogue selection, then legal and confirmed-exclusion hard filter with evidence | Share filter contracts, not assumptions about policy |
 | Data access | Global API helpers, city context, CCRA, action catalog, S3/vector artifacts | Six injected clients with mock/API/S3 variants | Adapters own normalization, source policy, and provenance |
 | LLM workflows | Per-action explanations plus two LangGraph plan creators | Exclusion resolution, explanations, translations, reports | Keep LLM orchestration outside deterministic kernel |
 | State | In-memory task storage and background workers | Request-scoped artifacts and stateless report snapshots | Keep state/lifecycle service-specific |
@@ -174,7 +182,7 @@ Standardized contracts should cover rankable items, score vectors, scoring polic
 
 **MEED adapter:** translate typed `Action`, city context, six data-client results, legal evidence, policy scores, feasibility components, and request artifacts. MEED is the best first consumer because its scoring and client boundaries already exist.
 
-**Brazil v3 adapter:** remain proposed until methodology and data contracts are approved. It will likely need transition-element taxonomy, shift/intervention ranking, adaptation risk inputs, financing feasibility, policy exclusions, and partner-owned parameters.
+**Brazil v3 adapter:** a fixture-backed adapter now exists in the scaffold; production methodology and data contracts remain proposed until approved. It will likely need transition-element taxonomy, shift/intervention ranking, adaptation risk inputs, financing feasibility, policy exclusions, and partner-owned parameters.
 
 ### What data and configuration differences complicate unification?
 
@@ -182,7 +190,7 @@ The main differences are:
 
 - legacy camelCase/raw dictionary payloads versus MEED typed snake_case internal models;
 - legacy city-context/CCRA helpers versus MEED injected clients;
-- legacy action-type filtering versus MEED legal and confirmed-exclusion filtering;
+- legacy action-type filtering versus MEED mitigation-only catalogue selection followed by legal and confirmed-exclusion filtering;
 - legacy pairwise/tournament ranking versus MEED I/F/A weighted scoring;
 - legacy in-memory async task state versus MEED request artifacts and stateless report snapshots;
 - legacy vector-store startup and LangGraph dependencies versus MEED MLflow, S3 legal data, and report concurrency controls;
@@ -228,6 +236,8 @@ The smallest defensible core contains:
 The core must support action, transition-element outcome, shift, intervention, and future adaptation items. It must not own HTTP routes, S3 keys, upstream URLs, partner taxonomy, prompts, LLM selection, task storage, or region-specific policy.
 
 ### Proposed folder structure
+
+This is the unified target layout, not the current `hiap/` tree. Brazil v3 has adopted a subset under `hiap-brazilv3/app/`; it has no MEED or legacy registrations.
 
 ```text
 hiap/                                  # unified service (final name open)
@@ -411,6 +421,10 @@ These ranges are planning guidance, not an implementation estimate.
 - MEED orchestrator: `hiap-meed/app/modules/prioritizer/orchestrator.py`
 - MEED scoring: `hiap-meed/app/modules/prioritizer/blocks/`, `scoring_config.py`
 - MEED data clients: `hiap-meed/app/services/data_clients.py`
+- Brazil scaffold: `hiap-brazilv3/app/main.py`, `hiap-brazilv3/app/api/models.py`, `hiap-brazilv3/app/api/prioritize.py`, `hiap-brazilv3/app/registry.py`
+- Brazil placeholder pipeline and sources: `hiap-brazilv3/app/methodologies/ccc/v1/pipeline.py`, `hiap-brazilv3/app/regions/BR/sources.py`
+- MEED catalogue selection: `hiap-meed/app/services/action_pathways_api.py`
+- MEED report generation: `hiap-meed/app/modules/prioritizer/services/report_generation.py`
 - MEED LLM configuration: `hiap-meed/llm_config.yaml`, `app/config/llm_settings.py`
 - MEED service architecture: `hiap-meed/docs/service-architecture.md`
 - Prior art: `hiap-meed/docs/methodology-variants-and-migration.md`

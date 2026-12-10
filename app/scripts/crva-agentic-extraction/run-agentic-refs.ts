@@ -5,7 +5,7 @@
  *
  * Default (vote 2/3, 2026-11-20): three single jobs in parallel, each converted on
  * its own, then combined by combine.ts vote 2 of 3 (part-<k>.json keeps each run).
- * --runs 1 runs one job (waves 2.5-2.7); --combine union (2 or 3 runs) is for
+ * --runs 1 runs one job (waves 2.5-2.7); --combine union (2–5 runs) is for
  * experiments. Each single job uses the full 12-field schema and prompt from
  * inputs.ts, unchanged from wave 1.5. A1.2a: the reference pass plus the job's own
  * A1.2a items no reference item covers (--reference-mode union, wave 2.6), or the
@@ -157,7 +157,7 @@ async function fingerprintInputs(
 /**
  * How many pipeline jobs to run per report and how to combine them. Default since
  * 2026-11-20: 3 runs, vote 2 of 3. --runs 1 gives one uncombined run (waves up to
- * 2.7); --combine union (2 or 3 runs) is for experiments. Group mode runs once.
+ * 2.7); --combine union (2–5 runs) is for experiments. Group mode runs once.
  */
 export function runPlan(argv: string[]): RunPlan {
   const value = (flag: string) => {

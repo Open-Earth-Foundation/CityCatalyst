@@ -402,27 +402,43 @@ function isRate(text: string, unit: string, tm: TextMatch): boolean {
 }
 
 /**
- * Whether the unit is printed right after the value, with only whitespace
- * between, and not as a rate. Anything between them may scale the value:
- * "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e.
+ * Whether the unit is printed in the quote right after the value, with only
+ * whitespace between, and not as a rate. Anything between them may scale the
+ * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e. What follows the
+ * unit is read from the page, past the end of the quote, at every place the
+ * quote is printed: a quote that stops at "1.2 tCO2e" may hide "per capita".
  */
 function unitFollowsValue(
   quote: string,
+  pageText: string,
   value: string,
   unit: string,
   tm: TextMatch,
 ): boolean {
   const q = tm.normalize(quote);
   const u = tm.normalize(unit);
-  return valueRuns(q, value, tm).some((r) => {
-    const rest = q.slice(r.end).replace(/^\s*/, "");
-    return (
-      u !== "" &&
-      rest.startsWith(u) &&
-      !/[\p{L}\p{N}]/u.test(rest.charAt(u.length)) &&
-      !RATE.test(rest.slice(u.length))
-    );
+  const text = tm.normalize(pageText);
+  if (u === "" || q === "") return false;
+  // Offsets in the quote where the unit ends, one per value run.
+  const unitEnds = valueRuns(q, value, tm).map((r) => {
+    const start = r.end + (/^\s*/.exec(q.slice(r.end))?.[0].length ?? 0);
+    return q.startsWith(u, start) ? start + u.length : -1;
   });
+  const starts: number[] = [];
+  for (let i = text.indexOf(q); i !== -1; i = text.indexOf(q, i + 1))
+    starts.push(i);
+  return (
+    unitEnds.length > 0 &&
+    starts.length > 0 &&
+    unitEnds.every(
+      (end) =>
+        end !== -1 &&
+        starts.every((s) => {
+          const after = text.slice(s + end);
+          return !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(after);
+        }),
+    )
+  );
 }
 
 function verifyContext(
@@ -436,7 +452,7 @@ function verifyContext(
   const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
   const inQuote =
     c.field === "unit"
-      ? unitFollowsValue(ev.quote, c.value, c.claim, tm)
+      ? unitFollowsValue(ev.quote, page.text, c.value, c.claim, tm)
       : occurs(ev.quote, c.claim, tm);
   return c.evidenceId === valueEvidenceId &&
     inQuote &&

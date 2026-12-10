@@ -1115,3 +1115,82 @@ describe("a quote that names a second scope", () => {
     });
   });
 });
+
+describe("page text after the quote (R30, R32)", () => {
+  const check = (
+    text: string,
+    quote: string,
+    value: string,
+    unit = "tCO2e",
+    extra: Partial<ObsInput> = {},
+  ) =>
+    verifyObservations(
+      obs({ value, unit, quote, ...extra }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    [
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "Residential: 1.2 tCO2e",
+      "1.2",
+    ],
+    [
+      "Residential 1,200 tCO2e/yr in Scope 1",
+      "Residential 1,200 tCO2e",
+      "1,200",
+    ],
+    [
+      "Scope 1 residential: 1.2 tCO2e per capita",
+      "Scope 1 residential: 1.2 tCO2e",
+      "1.2",
+    ],
+  ])(
+    "sends the unit to review for a rate printed after the quote in %j",
+    (text, quote, value) => {
+      const v = check(text, quote, value);
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+      expect(v.status).not.toBe("verified");
+    },
+  );
+
+  it.each([
+    ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200", "tCO2e", null],
+    ["Residential buildings Scope1 1200.5 tCO2e", "1200.5", "tCO2e", null],
+    ["Scope 1 1,200 tCO2e", "1,200", "tCO2e", null],
+    ["In 2022 Scope 1 residential was 1,200 tCO2e", "1,200", "tCO2e", "2022"],
+    ["Residential Scope 1 1,200 t CO2e", "1,200", "t CO2e", null],
+    ["Residential Scope 1 1,200 tCO2e-eq", "1,200", "tCO2e", null],
+  ])("keeps every field verified for %j", (text, value, unit, year) => {
+    const scope = text.includes("Scope1") ? "Scope1" : "Scope 1";
+    const v = check(text, text, value, unit, { scope, year });
+    expect(v.status).toBe("verified");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("keeps the unit verified when a new sentence follows the quote", () => {
+    const v = check(
+      "Residential Scope 1 1,200 tCO2e. Per the 2019 method, totals rose.",
+      "Residential Scope 1 1,200 tCO2e",
+      "1,200",
+    );
+    expect(v.status).toBe("verified");
+  });
+
+  it("does not verify a unit the page continues past the quote end", () => {
+    const v = check(
+      "Residential Scope 1 1,200 tCO2e in total",
+      "Residential Scope 1 1,200 tCO2",
+      "1,200",
+      "tCO2",
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});

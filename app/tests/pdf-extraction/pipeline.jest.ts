@@ -426,3 +426,82 @@ describe("pipeline", () => {
     });
   });
 });
+
+describe("adapter check issues reach the status (R26)", () => {
+  const text =
+    "Total Scope 1 emissions: 100 tCO2e in 2022.\nI.1.1 Residential Scope 1: 40 tCO2e here.\nZ.9.9 Commercial Scope 1: 35 tCO2e here.";
+  const quotes = [
+    "Total Scope 1 emissions: 100 tCO2e",
+    "I.1.1 Residential Scope 1: 40 tCO2e",
+    "Z.9.9 Commercial Scope 1: 35 tCO2e",
+  ];
+  const rows: Array<[string, number | null, string | null]> = [
+    ["100", null, null],
+    ["40", 0, "I.1.1"],
+    ["35", 0, "Z.9.9"],
+  ];
+  const saved: SavedResponse = {
+    ...sampleResponse,
+    envelope: {
+      data: {
+        observations: rows.map(([value, componentOf, reference], i) => ({
+          fieldId: `row_${i + 1}`,
+          printed: {
+            value,
+            unit: "tCO2e",
+            scope: "Scope 1",
+            year: null,
+            rowLabel: null,
+            reference,
+          },
+          claimEvidence: {
+            value: `e${i}`,
+            unit: `e${i}`,
+            scope: `e${i}`,
+            ...(reference ? { reference: `e${i}` } : {}),
+          },
+          componentOf,
+        })),
+        evidence: quotes.map((quote, i) => ({
+          id: `e${i}`,
+          page: 1,
+          printedPageLabel: null,
+          kind: "text",
+          quote,
+        })),
+        pagesReviewed: [1],
+      },
+    },
+  };
+  const pt: PageTextResult = {
+    pages: new Map([[1, { page: 1, text, tables: [] }]]),
+    documentPages: 1,
+    producer: "test",
+  };
+
+  it("flags the unknown reference field and the mismatched total", () => {
+    const result = run(saved, pt);
+    const [total, known, unknown] = result.observations;
+    expect(result.issues.map((i) => [i.code, i.observationId])).toEqual(
+      expect.arrayContaining([
+        ["total_mismatch", "obs_1"],
+        ["unknown_reference", "obs_3"],
+      ]),
+    );
+    expect(total.verification.status).toBe("needs_review");
+    expect(total.verification.fields.value?.status).toBe("verified");
+    expect(total.verification.fields.unit?.status).toBe("verified");
+    expect(unknown.verification.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "unknown_reference",
+    });
+    expect(unknown.verification.status).toBe("needs_review");
+    expect(known.verification.status).toBe("verified");
+    expect(known.verification.fields.reference?.status).toBe("verified");
+    expect(result.qualityStatus).toBe("needs_review");
+    expect(summarize(result)).toMatchObject({
+      reviewRequired: true,
+      counts: { verified: 1, needsReview: 2 },
+    });
+  });
+});

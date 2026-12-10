@@ -191,6 +191,22 @@ export function buildCheckedResult(input: {
   const checkIssues = input.adapter.checks.flatMap((check) =>
     check(observations),
   );
+  // A check issue never leaves its observation verified. An unknown reference
+  // also downgrades the reference field; a total mismatch leaves the fields,
+  // which are still on the page.
+  for (const issue of checkIssues) {
+    const o = observations.find((x) => x.observationId === issue.observationId);
+    if (!o) continue;
+    const { verification } = o;
+    if (issue.code === "unknown_reference") {
+      verification.fields.reference = {
+        status: "needs_review",
+        issue: "unknown_reference",
+      };
+    }
+    if (SEVERITY[verification.status] < SEVERITY.needs_review)
+      verification.status = "needs_review";
+  }
   const issues = [
     ...verification.flatMap((v) => v.issues),
     ...conversion.flatMap((c) => c.issues),

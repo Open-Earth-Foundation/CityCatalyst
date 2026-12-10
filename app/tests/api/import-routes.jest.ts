@@ -315,6 +315,10 @@ describe("Import Routes API", () => {
                 }),
               });
               expect(res.status).toBe(400);
+              const body = await res.json();
+              expect(body.error.issues).toEqual([
+                expect.objectContaining({ validation: "uuid" }),
+              ]);
             },
 
             "should reject request with invalid inventory ID": async () => {
@@ -339,6 +343,10 @@ describe("Import Routes API", () => {
                 }),
               });
               expect(res.status).toBe(400);
+              const body = await res.json();
+              expect(body.error.issues).toEqual([
+                expect.objectContaining({ validation: "uuid" }),
+              ]);
             },
           },
           { reset: clearImportedFiles },
@@ -797,6 +805,13 @@ describe("Import Routes API", () => {
                 }),
               });
               expect(res.status).toBe(400);
+              const body = await res.json();
+              expect(body.error.issues).toEqual([
+                expect.objectContaining({
+                  validation: "uuid",
+                  path: ["importedFileId"],
+                }),
+              ]);
             },
 
             "should reject approval for non-existent file": async () => {

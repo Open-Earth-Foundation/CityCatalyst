@@ -19,8 +19,11 @@ const MARKS: Record<NumberFormat, { group: string; decimal: string }> = {
  * is the decimal mark), one mark repeated (it groups thousands), or one mark
  * that is not followed by exactly three digits (it is the decimal mark).
  * Repeated marks that do not group in threes (dates such as 10.12.2026) prove
- * nothing.
+ * nothing, nor does a grouping whose first group is not 1-999 ("0.500",
+ * "1234,567").
  */
+const GROUP_HEAD = /^[1-9]\d{0,2}$/;
+
 function formatOfToken(token: string): NumberFormat | null {
   const parts = token.split(/[.,]/);
   const marks = token.match(/[.,]/g) ?? [];
@@ -36,6 +39,7 @@ function formatOfToken(token: string): NumberFormat | null {
     const headMarks = head.match(/[.,]/g) ?? [];
     if (
       headMarks.some((m) => m !== groupMark) ||
+      !GROUP_HEAD.test(headParts[0]) ||
       !headParts.slice(1).every((p) => p.length === 3)
     ) {
       return null;
@@ -43,7 +47,7 @@ function formatOfToken(token: string): NumberFormat | null {
     return last === "." ? "en-US" : "de-DE";
   }
   if (marks.length >= 2) {
-    if (!groupsOfThree) return null;
+    if (!groupsOfThree || !GROUP_HEAD.test(parts[0])) return null;
     return marks[0] === "," ? "en-US" : "de-DE";
   }
   if (parts[1].length === 3) return null;
@@ -101,7 +105,10 @@ export function parsePrintedNumber(
   const { group, decimal } = MARKS[format];
   const g = `\\${group}`;
   const d = `\\${decimal}`;
-  const pattern = new RegExp(`^(?:\\d{1,3}(?:${g}\\d{3})+|\\d+)(?:${d}\\d+)?$`);
+  // A grouped number starts with 1-999: "0.500" under de-DE is not 500.
+  const pattern = new RegExp(
+    `^(?:[1-9]\\d{0,2}(?:${g}\\d{3})+|\\d+)(?:${d}\\d+)?$`,
+  );
   if (!pattern.test(body)) return AMBIGUOUS;
 
   const value = new Decimal(body.split(group).join("").replace(decimal, "."));

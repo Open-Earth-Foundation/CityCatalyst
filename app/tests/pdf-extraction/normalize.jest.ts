@@ -126,3 +126,36 @@ describe("units", () => {
     ).toBe("123456789012345678901500");
   });
 });
+
+describe("grouped-number head group (R27)", () => {
+  it.each([
+    ["0.500", "de-DE"],
+    ["0,500", "en-US"],
+    ["0.500,5", "de-DE"],
+    ["01,200", "en-US"],
+    ["1234,567,890", "en-US"],
+    ["1234.567,5", "de-DE"],
+  ] as const)("refuses %s under %s instead of reading it grouped", (p, f) => {
+    expect(parsePrintedNumber(p, f)).toEqual({
+      ok: false,
+      issue: "ambiguous_number_format",
+    });
+  });
+
+  it("still reads a decimal with a zero head", () => {
+    const r = parsePrintedNumber("0,5", "de-DE");
+    expect(r.ok && r.value.toString()).toBe("0.5");
+    const en = parsePrintedNumber("0.500", "en-US");
+    expect(en.ok && en.value.toString()).toBe("0.5");
+  });
+
+  it.each([["1234,567,890"], ["1234.567,5"], ["0,500.5"], ["01.200.300"]])(
+    "%s is no evidence of a format",
+    (token) => {
+      expect(inferNumberFormat([token])).toEqual({
+        format: null,
+        basis: "none",
+      });
+    },
+  );
+});

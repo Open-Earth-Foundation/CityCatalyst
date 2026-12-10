@@ -202,6 +202,12 @@ describe("pipeline", () => {
       null,
       null,
     ]);
+    const mismatch = result.issues.find((i) => i.code === "total_mismatch");
+    expect(mismatch).toMatchObject({ observationId: "obs_1" });
+    expect(mismatch?.id).toMatch(/^i\d+$/);
+    expect(result.issues.map((i) => i.id)).toEqual(
+      result.issues.map((_, i) => `i${i + 1}`),
+    );
   });
 
   it("gives unsupported_unit for a verified unit that is not a CO2e unit, without throwing", () => {
@@ -288,5 +294,135 @@ describe("pipeline", () => {
       numberFormat: "de-DE",
     });
     expect(result.observations[0].normalized?.value).toBe("1200.5");
+  });
+  it("needs review, with an issue, when the unit is null", () => {
+    const saved = clone(sampleResponse);
+    (
+      saved.envelope.data as {
+        observations: Array<{ printed: { unit: string | null } }>;
+      }
+    ).observations[0].printed.unit = null;
+    const result = run(saved);
+    const first = result.observations[0];
+    expect(first.verification.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "unsupported_unit",
+    });
+    expect(first.verification.status).toBe("needs_review");
+    expect(first.parsed).toBeNull();
+    expect(first.normalized).toBeNull();
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "unsupported_unit",
+          observationId: "obs_1",
+          field: "unit",
+        }),
+      ]),
+    );
+    expect(summarize(result).reviewRequired).toBe(true);
+  });
+
+  describe("with a printed amount that has no deciding number format", () => {
+    const ambiguousRun = (unit: string, quote: string) => {
+      const saved = singleRow("1,200", unit, quote);
+      return run(saved, textPage(quote));
+    };
+    const singleRow = (
+      value: string,
+      unit: string,
+      quote: string,
+    ): SavedResponse => ({
+      ...sampleResponse,
+      envelope: {
+        data: {
+          observations: [
+            {
+              fieldId: "row_1",
+              printed: {
+                value,
+                unit,
+                scope: "Scope1",
+                year: null,
+                rowLabel: "Residential buildings",
+                reference: null,
+              },
+              claimEvidence: {
+                value: "e1",
+                unit: "e1",
+                scope: "e1",
+                rowLabel: "e1",
+              },
+              componentOf: null,
+            },
+          ],
+          evidence: [
+            {
+              id: "e1",
+              page: 1,
+              printedPageLabel: null,
+              kind: "text",
+              quote,
+            },
+          ],
+          pagesReviewed: [1],
+        },
+      },
+    });
+    const textPage = (text: string): PageTextResult => ({
+      pages: new Map([[1, { page: 1, text, tables: [] }]]),
+      documentPages: 1,
+      producer: "test",
+    });
+
+    it("keeps the value verified, needs review, and counts the page", () => {
+      const result = ambiguousRun(
+        "tCO2e",
+        "Residential buildings Scope1 1,200 tCO2e",
+      );
+      const o = result.observations[0];
+      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.status).toBe("needs_review");
+      expect(o.normalized).toBeNull();
+      expect(o.parsed).toBeNull();
+      expect(result.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "ambiguous_number_format",
+            observationId: "obs_1",
+            field: "value",
+          }),
+        ]),
+      );
+      expect(result.coverage.pagesWithVerifiedEvidence).toBe(1);
+      expect(result.qualityStatus).toBe("needs_review");
+    });
+
+    it("does not convert when the value is verified but the unit needs review, and adds no issue", () => {
+      const parsed = parseCandidates(
+        ghgiAdapter,
+        singleRow("1200.5", "tCO2e", "Residential buildings 1200.5 tCO2e")
+          .envelope.data,
+      );
+      const verification = verifyObservations(
+        parsed.output,
+        textPage("Residential buildings 1200.5 tCO2e").pages,
+        ccTextMatch,
+      ).map((v) => ({
+        ...v,
+        fields: { ...v.fields, unit: { status: "needs_review" as const } },
+      }));
+      const conversion = convertObservations(
+        parsed,
+        verification,
+        new Map(),
+        ghgiAdapter,
+      );
+      expect(conversion[0]).toMatchObject({
+        parsed: null,
+        normalized: null,
+        issues: [],
+      });
+    });
   });
 });

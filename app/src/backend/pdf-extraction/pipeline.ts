@@ -95,10 +95,19 @@ export function convertObservations(
       normalized: null,
       issues: [],
     };
-    if (!isVerified(verification[index])) return record;
-
     const issue = (code: IssueCode, field: "value" | "unit") =>
       record.issues.push({ id: "", code, observationId, field });
+
+    // Verification skips a null unit without an outcome; a value with no unit
+    // is not an amount anyone can use.
+    if (
+      obs.printed.unit === null &&
+      verification[index].fields.value?.status === "verified"
+    ) {
+      issue("unsupported_unit", "unit");
+      return record;
+    }
+    if (!isVerified(verification[index])) return record;
 
     const unit = canonicalUnit(obs.printed.unit);
     if (!unit) {
@@ -153,10 +162,12 @@ export function buildCheckedResult(input: {
     const conv = conversion[index];
     const fields: Partial<Record<ClaimField, FieldOutcome>> = { ...v.fields };
     let status = v.status;
-    // A conversion refusal never leaves the observation verified.
+    // A conversion issue never leaves the observation verified. A unit problem
+    // also downgrades the unit field; an unreadable number format does not
+    // touch the value field, which is still verified on the page.
     for (const issue of conv.issues) {
-      if (issue.field) {
-        fields[issue.field] = { status: "needs_review", issue: issue.code };
+      if (issue.field === "unit") {
+        fields.unit = { status: "needs_review", issue: issue.code };
       }
       if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
     }

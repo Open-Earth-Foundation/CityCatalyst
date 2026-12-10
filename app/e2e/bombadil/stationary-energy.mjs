@@ -1,4 +1,5 @@
 import { always } from "@antithesishq/bombadil";
+export { noUncaughtExceptions } from "@antithesishq/bombadil/browser/defaults/properties";
 import {
   actions,
   extract,

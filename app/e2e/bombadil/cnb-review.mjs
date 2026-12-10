@@ -1,11 +1,12 @@
 import { always } from "@antithesishq/bombadil";
+export { noUncaughtExceptions } from "@antithesishq/bombadil/browser/defaults/properties";
 import {
   actions,
   extract,
   getFingerprint,
 } from "@antithesishq/bombadil/browser";
 
-const state = extract(({ document }) => {
+const state = extract(({ document, window }) => {
   const dialog = document.querySelector('[role="dialog"]');
   const text = dialog?.textContent ?? "";
   const buttons = [...(dialog?.querySelectorAll("button") ?? [])];
@@ -27,7 +28,11 @@ const state = extract(({ document }) => {
     const label = button.textContent?.trim() ?? "";
     if (!allowed.test(label) || button.disabled) return [];
     // Inspect the incomplete review and its export controls before retrying.
-    if (label.startsWith("Retry") && !pdf) return [];
+    if (
+      label.startsWith("Retry") &&
+      (!pdf || !window.bombadilScenario.allowRetry)
+    )
+      return [];
     const r = button.getBoundingClientRect();
     const point = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     const hit = document.elementFromPoint(point.x, point.y);

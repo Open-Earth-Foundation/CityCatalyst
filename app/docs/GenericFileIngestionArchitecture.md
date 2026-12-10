@@ -61,27 +61,7 @@ Define an architecture where:
 
 Verified against this checkout on 2026-12-10; this is source verification, not a deployment claim. The runner, GHGI plugin, shared column mapping, durable review drafts, from-document reuse, withdraw/supersede, CNB promotion, retention, and `IngestAgent` helper exist under `app/src/backend/ingest/`. Deterministic wizard approval and Chile bulk use `ingestGhgiBuffer`. The default plugin factory registers `ghgi` and `test` only. `CcraIngestPlugin` exists for direct callers but is not registered for generic HTTP enqueue; CNB uses its separate Path B integration.
 
-The following service inventory and dated paragraphs preserve the implementation sequence. Statements about pending cutover describe that earlier baseline; the source-backed summary above takes precedence.
-
-| Behavior on `develop` | Where |
-| --- | --- |
-| GHGI validate / adapt | `FileValidatorService`, `FormatAdapterService`, `ECRFImportService` |
-| GHGI commit | `InventoryImportService.importECRFData` |
-| Single-file and bulk share classify → adapt → commit | `InventoryFileAutoImportService` |
-| Bulk job, items, city/year match | `BulkInventoryImport*` services, models, and `BulkInventoryImportMatcher` |
-| Catalog register, withdraw, supersede | `NativeInputCatalog`, `NativeInputCatalogService` |
-| GHGI source file and inventory pointers | `GHGINativeInputCatalogService` |
-| CNB / HIAP / MEED catalog pointers | module catalog services next to the GHGI one |
-
-GHGI today registers the **source file** at the start of approve (`syncGHGIImportedInventorySource`) and the **inventory extract** after commit (`syncGHGIInventory`). The target below moves the source-file registration earlier, to durable store, and leaves the extract registration after commit.
-
-On [PR #3344](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3344): `IngestJob` / `IngestItem`, the stage runner, the plugin contract, and a test plugin that does not write a module SoT. Core `detectCoarseFileKind` ([CC-959](https://linear.app/openearth/issue/CC-959/split-coarse-file-detect-core-from-format-detect-plugin)) maps files to `pdf | xlsx | csv | md | zip | unknown` and passes that into `plugin.detect`. Plugins do not MIME-allowlist. The GHGI wizard still uses `FileValidatorService` (`xlsx` / `csv` / `pdf`) until the GHGI plugin wraps it.
-
-[CC-955](https://linear.app/openearth/issue/CC-955/document-pool-early-path-b-nativeinputcatalog-registration) adds `IngestDocument` and Path B catalog rows (`kind = ingest_document`, `owningModule = ingest`) at the store stage. Dry-run skips the pool and Path B. [CC-991](https://linear.app/openearth/issue/CC-991/add-ghgiingestplugin-over-the-existing-ghgi-import-services) wraps eCRF / near-eCRF / NICCDIES classify → adapt → `importECRFData` in `GhgiIngestPlugin`. CIRIS with an `eCRF_3` sheet is supported; other CIRIS/BIOMATEC formats stay `unknown_format`, with no OpenAI. Core rejects PDF before plugin detection. [CC-956](https://linear.app/openearth/issue/CC-956/persist-multi-session-ingest-review-drafts-in-core) stores a versioned review envelope on `awaiting_review` items (`serializeReviewDraft` / `hydrateReviewDraft`). GET/PATCH `/api/v1/ingest/items/{id}/review-draft` and POST `.../review-draft/approve` resume and commit that envelope; city collaborators share the draft with a five-minute editor lock. [CC-957](https://linear.app/openearth/issue/CC-957/ingest-from-existing-document-cross-module-reuse) reuses a pool id (`POST /api/v1/modules/{module}/ingest/from-document/{documentId}`): no new bytes, skip store/Path B, Path A `ingest_extract` on commit, refuse withdrawn/superseded/run-scoped attachments. [CC-958](https://linear.app/openearth/issue/CC-958/deletesupersede-ingest-documents-and-sync-nativeinputcatalog) withdraws or supersedes Path B (`DELETE /api/v1/ingest/documents/{id}`, `POST …/supersede`) without cascade-deleting imported values; Path A auto-withdraw is module opt-in. [CC-990](https://linear.app/openearth/issue/CC-990/verify-imported-values-against-the-source-file-and-record-row) runs source reconciliation after validate: plugins supply occupancy and pointers; Core blocks commit on extra, missing, or unreasoned skips and leaves the item reviewable with the report.
-
-[CC-1220](https://linear.app/openearth/issue/CC-1220/register-cnb-uploads-on-the-ingest-document-pool-path-b) registers a concept-note upload on the pool after Climate Advisor accepts the id (`kind = cnb_upload`, `sourceId` = CA `upload_id`, visibility `run`). `POST /api/v1/ingest/documents/{id}/promote` marks it a city document. [CC-1221](https://linear.app/openearth/issue/CC-1221/ingest-document-s3-retention-and-delete-including-data) stamps `withdrawnAt` and the retention cron drops bytes after `INGEST_WITHDRAWN_DOCUMENT_DAYS` (default 365) while keeping the catalog row. `DELETE` with `{ "deleteImportedData": true }` removes inventory values tagged with that document and writes version history.
-
-HTTP enqueue of new bytes is `POST /api/v1/modules/{module}/ingest` ([CC-1219](https://linear.app/openearth/issue/CC-1219/add-http-enqueue-for-module-ingest-multipart-file-post)). Chile bulk and wizard eCRF/near-eCRF approve commit through `ingestGhgiBuffer` ([CC-1218](https://linear.app/openearth/issue/CC-1218/switch-ghgi-wizard-and-chile-bulk-onto-the-ingest-runner)); GHGI `/import` upload still stores `ImportedInventoryFile` so the human gate stays WAITING_FOR_APPROVAL. GHGI PDF occupancy is [CC-1128](https://linear.app/openearth/issue/CC-1128/preserve-and-verify-source-evidence-for-extracted-pdf-values); PDF Path B registers at store, then Core rejects the item with `unsupported_extension` before GHGI plugin detection. The separate GHGI PDF extraction path is not a runner plugin.
+Current module behavior and sequence diagrams are in [Module interactions](#module-interactions). Delivery history remains in [Migration plan](#migration-plan) and [Document history](#document-history).
 
 ### Shared lessons from GHGI
 
@@ -212,7 +192,7 @@ Path B is published at store time. Path A is published at commit time. A second 
 | Approval policy | **Module plugin** | Auto vs review vs reject |
 | Commit / replace / versioning of **module rows** | **Module plugin** | Writes the module SoT only |
 | Path B registration | **Core** | After durable store. Not after module commit |
-| Path A registration | **Module plugin**, via existing catalog services | After that module’s commit |
+| Path A registration | **Core runner** for `ingest_extract`; other producers use module catalog services | After that module’s commit; runner identity is the ingest item |
 | UI copy, wizards, mapping screens | Module product UI | May share generic progress components |
 
 **Hard rule:** Core never interprets domain columns. A preview is a sanitized summary DTO from the plugin. Core stores that DTO so the review screen and the agent read the same object.
@@ -264,7 +244,7 @@ The table describes lifecycle responsibilities. In the implemented runner, optio
 | 7b. **Map** (only if the plugin asks) | Hold the proposed column map on the review draft. Do not commit | Ask for the shared mapping stage. [CC-992](https://linear.app/openearth/issue/CC-992/add-a-shared-column-mapping-stage-with-user-confirmation) |
 | 8. **Decide** | Apply plugin policy and job flags (`dryRun`, `autoApprove`) | `auto` \| `review` \| `reject` |
 | 9. **Commit** | Replay the **stored** bundle on review approval. The plugin owns its write transaction; Core does not wrap all stages in one transaction. Idempotent approve | Write the module SoT |
-| 10. **Publish Path A** | — | Register the extract. One Path A row per module commit |
+| 10. **Publish Path A** | Register `ingest_extract` per committed item | Other module producers own their catalog integrations |
 
 ### Canonical intermediate (module-defined)
 
@@ -335,6 +315,7 @@ Retention implementation and deletion policy:
 
 - **Retention.** `purgeWithdrawnDocumentBytes` uses `INGEST_WITHDRAWN_DOCUMENT_DAYS` (default 365). It runs only with `GDPR_RETENTION_ENABLED=true`; `GDPR_RETENTION_DRY_RUN=true` logs without purging. It clears pool/item bytes and non-`pdf-ocr/` S3 objects; `pdf-ocr/` objects are exempt. Catalog rows remain. See `app/src/backend/ingest/document-retention.ts` and `app/src/util/gdpr/retention-config.ts`.
 - **Who can delete.** Map “city admins and the uploader” to Org Admin, Project Admin, and author. Collaborators should not get “delete including data.”
+- **Data-delete boundary.** Confirmed deletion withdraws all module extracts and removes inventory values sourced only from that document, with their activities/gases, while recording the deletion in version history. Accumulated values shared with another source are rejected with `ambiguous_imported_data`.
 
 ---
 
@@ -344,18 +325,29 @@ v1 does **not** accept one zip that several plugins consume (D3). Reuse is expli
 
 `POST …/modules/{module}/ingest/from-document/{documentId}`
 
-- No new multipart body. The runner resolves the pool object and starts at coarse detect.
+- No new multipart body or Path B publication. The runner resolves the pool object, skips store, and runs optional matching before coarse detect. The target module needs a registered plugin; withdrawn, superseded, or unavailable documents are refused.
 - The document must be a city document, or an org/project document inside that scope. A concept-note working attachment is refused until a user marks it as a city document.
 - Auth is access to the city, org, or project that owns the document.
-- The committing module owns the conversion. A CAP stored as a city document in CNB can later be ingested by GHGI. GHGI’s plugin writes GHGI rows and GHGI’s Path A pointer.
+- The committing module owns the conversion. Reuse by GHGI requires a format its plugin supports; a CNB PDF cannot pass the current GHGI runner gate. The plugin writes GHGI rows, then Core publishes the Path A pointer.
 - The Path B row stays the one created at first store. The second module adds a Path A row with the same content hash.
 - If the document's covered years differ from the target inventory year, the review summary says so. Clima does the same when it cites the row. See [Year coverage](#year-coverage).
+
+```mermaid
+flowchart TD
+  doc["Existing IngestDocument"] --> vis{Visibility}
+  vis -->|run| refuse["Refused until promote"]
+  vis -->|city, org, or project| reuse["from-document"]
+  reuse --> detect["Coarse detect, then the module plugin"]
+  detect --> commit["Module commit"]
+  commit --> pathA["New Path A row<br/>same content hash"]
+  pathB["Original Path B row"] --- doc
+```
 
 ---
 
 ## CC and Climate Advisor
 
-Concept-note uploads already have an identity. The spine must not replace it. The city still owns the file. Climate Advisor owns the upload record. A working attachment stays inside the concept note until a user marks it as a city document. A city document uploaded in CNB, such as an action plan or a report, is discoverable by other modules immediately. Wiring that onto the document pool is [CC-1220](https://linear.app/openearth/issue/CC-1220/register-cnb-uploads-on-the-ingest-document-pool-path-b). See [Document ownership](#document-ownership).
+Concept-note uploads keep the Climate Advisor identity and use a separate Path B integration, outside the runner. New attachments are run-scoped until promoted. Deduplication can reuse an already promoted document without demoting it. See [Document ownership](#document-ownership).
 
 | Record | Authoritative owner | Identity |
 | --- | --- | --- |
@@ -365,6 +357,31 @@ Concept-note uploads already have an identity. The spine must not replace it. Th
 | Chapter text and other CNB product rows | **Climate Advisor** workflow, after user confirm | Out of the ingest spine |
 
 `IngestJob` / `IngestItem` may **reference** `upload_id`. They are not a second upload table and they do not mint a replacement id. Agent and UI reads of a concept-note file keep using the authenticated `upload_id` path.
+
+### Concept-note upload sequence
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant CC as CityCatalyst upload route
+  participant CA as Climate Advisor
+  participant Pool as IngestDocument
+  participant Cat as NativeInputCatalog
+
+  User->>CC: POST /concept-notes/{runId}/uploads
+  CC->>CA: Create upload
+  CA-->>CC: upload_id accepted
+  CC->>CC: Store PDF in S3 and enqueue OCR, or register Markdown
+  CC->>Pool: store bytes, visibility run
+  CC->>Cat: Path B kind cnb_upload
+  Note over Cat: sourceId is the CA upload_id<br/>owningModule cnb
+  CC->>CA: Continue upload workflow
+  Note over Pool,CA: Chapter text stays in Climate Advisor.<br/>No Path A row.
+```
+
+A later upload of the same bytes reuses an unwithdrawn pool row only within the same city/project/organization scope. Reuse preserves existing visibility; requesting `run` does not demote a previously promoted row. The new catalog row still uses its own `upload_id`. `catalogId` on the pool row is set only when it is empty, so a second catalog row does not replace the first link.
+
+`markdownReady` is stored with the file at registration. For a PDF that flag is false. Finishing OCR does not update it.
 
 Partial failure:
 
@@ -483,48 +500,76 @@ Keep module-facing URLs. Implement them as thin wrappers over the core runner.
 
 ---
 
-## First plugins
+## Module interactions
 
-The GHGI comparison preserves the pre-cutover baseline versus the spine design. Deterministic wizard approval and Chile bulk already call `ingestGhgiBuffer`. CCRA is a direct-call PDF draft producer; CNB uses `cnb-path-b.ts`, not a registered CNB plugin.
+Current behavior verified in source on 2026-12-10; deployment was not checked. Modules share `IngestDocument` and `NativeInputCatalog`, while retaining their own systems of record. Generic uploads publish `ingest_document` at durable store; CNB publishes `cnb_upload` under its CA upload id. The runner publishes `ingest_extract` after commit, once per ingest item (`sourceId = item.id`).
 
-### GHGI (reference — wrap, do not rewrite)
+### Greenhouse gas inventory
 
-| Piece | On `develop` today | On the spine |
-| --- | --- | --- |
-| Coarse kind | extension checks inside validation | Core `CoarseFileKind` ([CC-959](https://linear.app/openearth/issue/CC-959/split-coarse-file-detect-core-from-format-detect-plugin)) |
-| Format detect | `FileValidatorService` + `FormatAdapterService` | Plugin `detect` |
-| Adapt | `ECRFImportService` / `FormatAdapterService` | Plugin `adapt` |
-| Commit | `InventoryImportService.importECRFData` | Plugin `commit` |
-| Bulk match | `BulkInventoryImportMatcher` | Plugin `matchFile` |
-| Auto policy | eCRF + near-eCRF only. Other formats `not_ecrf` on bulk | `approvalPolicy` |
-| Path B | Source file registered at approve | Core registers it at store. The plugin does not wait until commit to publish the file |
-| Path A | Inventory extract registered after commit | Plugin `registerExtract` after commit. Unchanged timing |
+`GhgiIngestPlugin` is the registered runner plugin (`createIngestPlugin("ghgi")`). It accepts eCRF (including CIRIS with an eCRF sheet), near-eCRF, and NICCDIES, commits through `InventoryImportService.importECRFData`, and tags new `InventoryValue` rows with `sourceDocumentId`. Core then publishes Path A `ingest_extract`.
 
-[CC-991](https://linear.app/openearth/issue/CC-991/add-ghgiingestplugin-over-the-existing-ghgi-import-services) is this façade. Signed CO2e stays. There is no bulk-only writer. Chile bulk ([CC-878](https://linear.app/openearth/issue/CC-878/bulk-import-inventory-files-for-380-chilean-cities)) is not blocked on the rename. Switching the live wizard and bulk worker onto the runner is [CC-1218](https://linear.app/openearth/issue/CC-1218/switch-ghgi-wizard-and-chile-bulk-onto-the-ingest-runner).
+Wizard eCRF and near-eCRF approval, and Chile bulk, commit through `ingestGhgiBuffer`. The `/import` upload still stores `ImportedInventoryFile` and waits for approval. A non-dry-run PDF submitted to the runner stores Path B, then Core rejects it with `unsupported_extension` before calling the GHGI plugin. Dry-run skips the pool and both catalog publications.
 
-### CCRA (greenfield consumer)
+```mermaid
+sequenceDiagram
+  actor Caller
+  participant Runner as Ingest runner
+  participant Pool as IngestDocument
+  participant Cat as NativeInputCatalog
+  participant Plugin as GhgiIngestPlugin
+  participant SoT as InventoryValue
 
-CC-1156 is the CCRA plugin ticket. `CcraIngestPlugin` drafts CRVA fields from a PDF and stops at review, because no CCRA SoT exists yet. The slot is reserved so the runner does not grow a GHGI-only row type.
+  Caller->>Runner: Enqueue ghgi item
+  Runner->>Pool: Store bytes
+  Runner->>Cat: Path B kind ingest_document
+  Runner->>Plugin: detect, adapt, validate
+  alt Supported structured format passes validation and approval policy
+    Plugin->>SoT: importECRFData
+    Runner->>Cat: Path A kind ingest_extract
+  else Structured format fails detection or validation
+    Plugin-->>Runner: reject
+    Note over Pool,Cat: Path B remains. No inventory rows.
+  end
+```
 
-| Piece | Direction |
-| --- | --- |
-| Scope | City, plus optional assessment year / scenario |
-| Inputs | Hazard/risk workbooks and known CSV templates. Formats still TBD with product/data (D5) |
-| Canonical | Rows aligned to the proposed CCRA tables |
-| Policy | Review, or auto for an agreed template. No silent LLM invent |
-| Catalog | Path B at store. Path A when the assessment commit succeeds |
+### Climate risk
 
-City-file ingest complements Global API sync. It does not replace the geospatial pipeline.
+`CcraIngestPlugin` implements the plugin contract for a CRVA PDF. `approvalPolicy` is `review`. `commit` throws because there is no CRVA system of record. `createIngestPlugin` does not return this plugin, so generic HTTP enqueue cannot select `ccra` through the default registry. Direct callers can supply the plugin explicitly.
 
-### CNB (Path B–heavy)
+```mermaid
+flowchart TD
+  pdf["CRVA PDF"] --> detect["detect: PDF only, 20 MiB"]
+  detect --> draft["parse and adapt to a review draft"]
+  draft --> hold["awaiting_review"]
+  hold --> stop["commit throws"]
+  stop --> none["No Path A row"]
+```
 
-| Piece | Direction |
-| --- | --- |
-| Scope | City / org, plus CA `upload_id` as the run binding |
-| Inputs | PDF, native Markdown |
-| Canonical | File identity + OCR/markdown readiness. Not GHGI rows |
-| Commit | CC store and OCR. CA remains the upload SoT. Spine stops at Path B plus markdown readiness |
-| Agent | Evidence mapped into chapters stays in the CA workflow |
+Future CCRA direction: hazard/risk workbooks and agreed CSV templates, normalized rows in proposed assessment tables, and Path A only after an assessment writer exists. Template selection and auto-approval remain product/data decisions (D5). City-file ingest complements Global API sync.
+
+### Concept notes
+
+CNB uses `cnb-path-b.ts` outside the runner. Its upload sequence, deduplication, and readiness limitations are in [CC and Climate Advisor](#cc-and-climate-advisor). Chapters remain in the CA workflow; this integration creates no Path A extract.
+
+### Where each module stops
+
+```mermaid
+flowchart LR
+  s1["1 Receive"] --> s2["2 Store"]
+  s2 --> s3["3 Path B"]
+  s3 --> s4["4 Detect"]
+  s4 --> s5["5 Adapt"]
+  s5 --> s6["6 Validate"]
+  s6 --> s7["7 Decide"]
+  s7 --> s8["8 Commit SoT"]
+  s8 --> s9["9 Path A"]
+
+  cnbStop["Concept notes stop at 3"] -.-> s3
+  crvaStop["Climate risk plugin stops at 7 (not registered)"] -.-> s7
+  ghgiStop["GHGI eCRF can reach 9"] -.-> s9
+```
+
+HIAP and MEED catalog rows (`hiap_ranking`, `hiap_meed_artifact`, and the related kinds) are lookup pointers. They are not files in this pool and they do not use the runner.
 
 ---
 
@@ -545,14 +590,14 @@ sequenceDiagram
   Plugin-->>Core: policy = review or auto
   alt auto
     Core->>Plugin: commit stored bundle
-    Plugin->>Plugin: Path A after commit
+    Core->>Core: Publish Path A after commit
   else review
     Core->>Core: Persist review draft
     CC->>CA: Optional explanation from the summary DTO
     User->>CC: Confirm
     CC->>Core: approve item version
     Core->>Plugin: commit the stored bundle
-    Plugin->>Plugin: Path A after commit
+    Core->>Core: Publish Path A after commit
   end
 ```
 

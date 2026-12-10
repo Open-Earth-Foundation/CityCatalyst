@@ -19,7 +19,7 @@ The desired outcome is:
 - the new reference-data routes, prioritization, exclusion preview, and output-plan generation reuse the same internal Python services
 - the existing processing APIs keep their current request/response contracts and behavior
 
-Implementation status: the strict public contracts, seven GET routes, reuse of existing data-client operations, and automated tests are implemented on the CC-603 branch. Deployment and CityCatalyst consumer integration remain separate work. The lightweight product contract is in [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md); full example payloads are in [`frontend-data-endpoint-examples.md`](frontend-data-endpoint-examples.md).
+Implementation status: the strict public contracts, seven GET routes, reuse of existing data-client operations, and automated tests are implemented on the CC-603 branch. Deployment and CityCatalyst consumer integration remain separate work. The product contract and full example payloads are in [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md).
 
 ### Governing implementation rule
 

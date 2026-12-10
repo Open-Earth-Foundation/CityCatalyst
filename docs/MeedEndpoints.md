@@ -145,3 +145,38 @@ errors, allowing empty states. Route-level validation and access errors still fa
   returning i18n maps separately (`global-api/routes/legacy/actions_pathway.py`).
   It does not implement a special `lang=all` map-valued name contract. The frontend
   resolves separate maps using the page language.
+
+## 4. Frontend integration and persistence
+
+The frontend lives under `app/src/app/[lng]/cities/[cityId]/MEED/`, with
+inventory screens in `[inventory]/`. `MEEDClientLayout.tsx` gates access through
+`useModuleAccessLayout` and `Modules.MEED.id`; there is no `MEED_MODULE` feature
+flag. `MEED_MOCK_RANKING` remains a local-review option, not an access control.
+
+Keep ranking reads in `useMeedRanking.ts`. It fetches the server ranking through
+RTK Query, normalizes it with `meedRankingAdapter.ts`, and combines it with the
+local input fingerprint to detect staleness. A stored ranking remains a fallback;
+mock mode skips the server query. `MeedRankSnapshot` stores the upstream
+request/response used for report generation, and `MeedActionReport` stores
+generated report versions.
+
+Wizard preferences, exclusions, step acknowledgements and input fingerprints
+still use `meedLocalState.ts` and inventory-keyed browser storage. The database
+`MeedState` model and state GET/POST routes exist, but those routes have not
+replaced the wizard helpers. Their existence does not make the entire workflow
+portable across browsers.
+
+`scoringWeights.ts` supplies initial slider defaults. Displayed result weights
+come from the ranking's `metadata.weights`, read by `readRankingWeights` in
+`[inventory]/results/components/rankingFacts.ts`; they must not be inferred
+from slider defaults.
+
+### Remaining implementation boundaries
+
+Full migration of wizard state to the database and background report jobs are
+not implemented; report generation is synchronous as described above. The
+shared module-provider contract remains a separate
+[interoperability proposal](MeedModuleMigration-Interop.md). The repository
+does not establish completion of the old bulk municipality-onboarding plan or
+retirement of the external prototype. Removing those migration notes does not
+mark their remaining proposals as delivered.

@@ -9,7 +9,7 @@
 >
 > **Formula compatibility:** the legacy `CcraService` applies `max(0, V − (1 − R) / indicatorCount)` when `R` is truthy, then recalculates hazard × exposure × vulnerability and normalizes. It does not implement the proposed V′ formula below. `CcraIngestPlugin` separately produces CRVA review drafts and explicitly refuses commit because there is no CRVA system of record; that capability does not implement the proposed native module.
 
-**Companion docs:** [`MeedModuleMigration.md`](./MeedModuleMigration.md) (native-module scaffolding precedent this proposal follows) · [`AgenticModuleScope.md`](./AgenticModuleScope.md) (future `ccra.capabilities.ts` / MCP integration this proposal leaves room for)
+**Companion docs:** [`MeedEndpoints.md`](./MeedEndpoints.md#4-frontend-integration-and-persistence) (current MEED native-module integration and persistence boundaries) · [`AgenticModuleScope.md`](./AgenticModuleScope.md) (future `ccra.capabilities.ts` / MCP integration this proposal leaves room for)
 
 > **When to use this file:**
 > - Consult before starting any implementation work on the native CCRA module

@@ -4,7 +4,7 @@
 
 This is the product-facing contract for the seven HIAP-MEED reference-data APIs. It shows which data each endpoint provides, the complete caller-controlled input shape, a representative response containing every public field, and the backend-owned filtering.
 
-This contract covers only the `hiap-meed` backend. For full example payloads, see [`frontend-data-endpoint-examples.md`](frontend-data-endpoint-examples.md). For implementation details, see [`implementation-plan-proposal.md`](implementation-plan-proposal.md).
+This contract covers only the `hiap-meed` backend. Complete request and response examples are included below. Values are illustrative, not live API observations. For implementation details, see [`implementation-plan-proposal.md`](implementation-plan-proposal.md).
 
 ## Shared contract rules
 
@@ -12,7 +12,7 @@ This contract covers only the `hiap-meed` backend. For full example payloads, se
 - HIAP-MEED owns Global API URL construction, technical parameters, limits, validation, normalization, ordering, and post-filtering.
 - Callers cannot provide `top_evidence_limit`, `eligible_actor`, catalogue limits, Global API URLs, or arbitrary upstream parameters.
 - Public routes and existing processing workflows use the same internal HIAP-MEED operations.
-- The guarantee is **same rules and current data**, not reuse of an exact earlier Global API snapshot.
+- The guarantee is **same rules and current data**, not reuse of an exact earlier Global API snapshot. Responses contain no snapshot identifier; a later prioritize or output-plan request may observe newer Global API data. An exact-snapshot guarantee would require a separately approved contract change.
 
 Every successful response also contains:
 
@@ -43,6 +43,8 @@ The JSON examples below are complete for the public contracts: every response fi
 | Comparable projects | `GET /v1/climate-finance/projects` | `country_code`, `action_id` | `projects[]` |
 
 ## 1. City attributes
+
+Maps Global API `GET /api/v0/city_attributes/{locode}`.
 
 ### Request
 
@@ -89,6 +91,8 @@ GET /v1/cities/CL%20IQQ/attributes
 - **Backend logic:** normalize the locode and map the current city-attributes response into a stable city record.
 
 ## 2. Action pathways
+
+Maps Global API `GET /api/v1/action-pathways`.
 
 ### Request
 
@@ -150,12 +154,14 @@ No `language` returns all available localizations. Repeating it, for example `?l
 }
 ```
 
-- **Backend logic:** fetch the canonical catalogue with all languages, then apply the same prioritizable-action rule used by exclusion preview, prioritization, and output-plan generation. Only actions whose normalized `action_type` is `mitigation` are included. The language parameter only changes which localizations are returned. Production uses Global API; configured mocks remain test/local behavior only.
-- **Data-quality signal:** a warning reports malformed upstream rows excluded
-  because `action_type` was missing. Valid non-mitigation actions are
+- **Backend logic:** fetch the canonical catalogue with `lang=all`, then apply the same prioritizable-action rule used by exclusion preview, prioritization, and output-plan generation. Only actions whose normalized `action_type` is `mitigation` are included. The language parameter only changes which localizations are returned. Production uses Global API; configured mocks remain test/local behavior only.
+- **Data-quality signal:** a warning reports the count of malformed upstream rows excluded
+  because `action_type` was missing. `missing_action_type_count` stays internal and is not a public response field. Valid non-mitigation actions are
   intentionally excluded and do not produce this warning.
 
 ## 3. Action policy scores
+
+Maps Global API `GET /api/v1/cities/{locode}/action-policy-scores`.
 
 ### Request
 
@@ -209,11 +215,13 @@ GET /v1/cities/CL%20IQQ/action-policy-scores
 }
 ```
 
-- **Backend logic:** use the current HIAP-MEED evidence query and calculate the agreed evidence-scope aggregates from the same normalized result. Pass through `document_type`, `signal_type`, `signal_relation`, `signal_strength`, `doc_relevance`, and `evidence_strength` using the Global API field names and values; do not combine them into a separate relevance classification. Derive `scope` only for recognized document types (`framework` and `sector_plan` as national, `parcc` as regional, and `paccc` as municipal), using case-insensitive matching. Keep evidence with a missing or unknown type, return its `scope` as `null`, and exclude it only from regional and municipal aggregates.
+- **Backend logic:** use the current HIAP-MEED evidence query and calculate the agreed evidence-scope aggregates from the same normalized result. Pass through `document_type`, `signal_type`, `signal_relation`, `signal_strength`, `doc_relevance`, and `evidence_strength` using the Global API field names and values; do not combine them into a separate relevance classification. Derive `scope` only for recognized document types (`framework` and `sector_plan` as national, `parcc` as regional, and `paccc` as municipal), ignoring case and surrounding whitespace. Keep evidence with a missing or unknown type, return its `scope` as `null`, and exclude it only from regional and municipal aggregates.
 - **Aggregates:** `national` is the mean of non-null action policy scores. For each regional/municipal scope, take the strongest evidence per action, then average those values. Use numeric `evidence_strength` when present; otherwise map `signal_strength` high/medium/low to `0.7`/`0.4`/`0.2`, defaulting to `0.2`. A scope with no contributing values returns `null`.
 - **Not a caller knob:** `top_evidence_limit`; HIAP-MEED does not add the prototype's value of five.
 
 ## 4. Action mitigation-feasibility scores
+
+Maps Global API `GET /api/v1/cities/{locode}/action-mitigation-feasibility-scores?country_code={CC}`.
 
 ### Request
 
@@ -254,10 +262,12 @@ GET /v1/cities/CL%20IQQ/action-mitigation-feasibility-scores?country_code=CL
 }
 ```
 
-- **Backend logic:** validate and normalize the caller scope, then reuse the current action-ID mapping and missing-release behavior.
+- **Backend logic:** trim and uppercase the caller-selected locode and country code, validate the country as two letters, and forward both upstream. The route does not check whether the locode belongs to that country. Reuse the current action-ID mapping and missing-release behavior.
 - **Important:** missing action scores remain absent; the prioritizer's neutral `0.5` fallback is not returned as source data.
 
 ## 5. Financial-feasibility scores
+
+Maps Global API `GET /api/v1/cities/{locode}/climate-finance/feasibility?country_code={CC}`.
 
 ### Request
 
@@ -337,10 +347,12 @@ GET /v1/cities/CL%20IQQ/climate-finance/feasibility?country_code=CL
 }
 ```
 
-- **Backend logic:** reuse the current action-ID mapping and missing-release behavior and retain every normalized row. Numeric scores are ordered from highest to lowest, followed by rows with `financial_feasibility: null`. The response passes through the typed score-explanation `inputs` while keeping unknown diagnostics and upstream links private.
+- **Backend logic:** validate and forward the caller-selected city and country scope, reuse the current action-ID mapping and missing-release behavior, and retain every normalized row. Numeric scores are ordered from highest to lowest, followed by rows with `financial_feasibility: null`. The response passes through the typed score-explanation `inputs` while keeping unknown diagnostics and upstream links private.
 - **Important:** `null` means that Global API did not provide a score. Prioritization may apply its existing neutral `0.5` algorithm fallback, but the GET response does not present that fallback as source data.
 
 ## 6. Climate-finance opportunities
+
+Maps Global API `GET /api/v1/climate-finance/opportunities`.
 
 ### Request
 
@@ -388,11 +400,13 @@ GET /v1/climate-finance/opportunities?country_code=CL&sector=stationary_energy&r
 }
 ```
 
-- **Backend logic:** force municipal eligibility and a screening limit of 50; exclude inactive rows from the current list; keep recurring closed rows for monitoring; prefer explicit climate relevance, direct municipal application, and technical assistance; narrow current rows to technical assistance when that route is requested and matching rows exist; return up to five current and five monitoring entries.
+- **Backend logic:** forward country and sector upstream with `eligible_actor=municipality` and `limit=50`, then select the route locally; exclude inactive rows from the current list; keep recurring closed rows for monitoring; prefer explicit climate relevance, direct municipal application, and technical assistance; narrow current rows to technical assistance when that route is requested and matching rows exist; return up to five current and five monitoring entries.
 - **Missing sector:** preserve the current backend behavior—skip the upstream fetch and return an empty result with a warning.
 - **Not caller knobs:** `eligible_actor` and `limit`.
 
 ## 7. Climate-finance projects
+
+Maps Global API `GET /api/v1/climate-finance/projects`.
 
 ### Request
 
@@ -458,12 +472,12 @@ GET /v1/climate-finance/projects?country_code=CL&action_id=c40_0012
 
 ## Empty and error behavior
 
-- Malformed or unsupported inputs use the existing FastAPI/Pydantic `422` behavior.
-- Unknown required city/action resources use `404` where that is the current endpoint convention.
+- Malformed or unsupported inputs use the existing FastAPI/Pydantic `422` behavior with `detail`.
+- A city lookup `ValueError` returns `404` with `detail.error`. Other upstream failures use the shared HTTP client mapping below.
 - Invalid upstream payloads and other unmapped upstream HTTP failures return `502`. Exhausted retryable upstream HTTP failures and connection errors return `503`; timeouts and upstream HTTP `408` return `504`. The routes preserve the shared HTTP client's status mapping.
-- Data families with current “no release” semantics return `200`, an empty data section, and a warning.
+- Policy, mitigation, and financial score clients treat upstream `404` as an unavailable release and return `200`, an empty data section, and a warning.
 - Unsupported query keys return `422` on routes using strict query models (action pathways, mitigation/financial scores, opportunities, and projects). The city-attributes and policy-score routes have no query model and ignore extra query keys; those keys cannot alter upstream selection.
-- No new error envelope is introduced.
+- Upstream errors use `detail` containing `request_id`, `error`, and optional `upstream_status_code`. Source URLs remain in logs. No new error envelope is introduced.
 
 ## Implemented product decisions
 

@@ -387,6 +387,8 @@ The Hard Filter removes actions before scoring begins.
 
 This block does not give a numeric score. Its role is simply to decide which actions are still allowed to continue.
 
+Biome filtering is not implemented. Legal assessments are selected by request `countryCode`; failure to fetch the S3 source raises an upstream dependency error. The missing-row behavior below applies only after the source has been loaded successfully.
+
 ### 4.1 Inputs
 
 From the caller request:
@@ -509,6 +511,33 @@ Business interpretation:
 - `valid_actions` move into scoring.
 - Any action removed here never receives an Impact, Alignment, Feasibility, or Final score.
 
+### 4.5 Architecture diagram
+
+```mermaid
+graph TD
+  ActionTbl[(Action)]
+  Confirmed[(Frontend excludedActionIds)]
+  LegalTbl[(ActionLegalAssessment<br/>country filtered)]
+
+  Excl{Excluded by city?}
+  Legal{Verdict category blocked?}
+
+  DiscardExcl((Discarded<br/>Excluded))
+  DiscardLegal((Discarded<br/>Legally blocked))
+  Valid[Valid Actions for Scoring]
+
+  ActionTbl --> Excl
+  Confirmed -.-> Excl
+
+  Excl -- Yes --> DiscardExcl
+  Excl -- No --> Legal
+
+  LegalTbl -.-> Legal
+
+  Legal -- Yes --> DiscardLegal
+  Legal -- No --> Valid
+```
+
 ## 5. Impact Block
 
 The Impact block estimates how much emissions-reduction benefit an action could deliver for the city.
@@ -527,6 +556,8 @@ Score semantics used in this document:
   - Current examples: the Alignment other-preference co-benefit component and missing Feasibility legal, mitigation, or financial component rows.
 - Not every component uses `0.5` as neutral.
   - Example: a missing policy support score remains `0.0` because that component measures support, not beneficial-versus-harmful effect.
+
+Only `valid_actions` from the Hard Filter enter this block; the same eligible set feeds Alignment and Feasibility. No run-relative max-normalization is applied to Impact.
 
 ### 5.1 Inputs
 
@@ -692,6 +723,38 @@ Key evidence fields:
 - `impact_block_score`
 - `subsector_contributors`
 
+### 5.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  CityReq[(Frontend city emissions by GPC ref)]
+  MitMap[(Action.emissions)]
+  ActionTbl[(Action)]
+
+  Rel[Matched subsector emissions]
+  Band[Reduction band multiplier]
+  Time[Timeline component]
+
+  Combine[Impact Score]
+  ImpactOut[Impact Scores]
+  ImpactExplain[Impact Evidence optional]
+
+  Valid --> Rel
+  CityReq -.-> Rel
+  MitMap -.-> Rel
+
+  MitMap -.-> Band
+  ActionTbl -.-> Time
+
+  Rel --> Combine
+  Band --> Combine
+  Time --> Combine
+
+  Combine --> ImpactOut
+  Combine -.-> ImpactExplain
+```
+
 ## 6. Alignment Block
 
 The Alignment block measures how well each action fits the city's strategic priorities.
@@ -718,10 +781,12 @@ From the action catalog:
 - `actions[].timelineForImplementation`
 - `actions[].coBenefits`
 
-From the action policy scores file:
+From city-scoped `GET /api/v1/cities/{locode}/action-policy-scores`, or
+`data/mock/action_policy_scores_api_mock.json` in mock mode:
 
 - `scores[].src_action_id`
 - `scores[].policy_support_score`
+- `scores[].policy_evidence[]` (policy signals retained as evidence)
 
 ### 6.2 Logic
 
@@ -899,6 +964,38 @@ Key evidence fields:
 - `policy_score_present`
 - `policy_evidence`
 
+Alignment evidence also records selected/scored co-benefits and per-selection impact/match diagnostics. Preference keys are used directly, without LLM preference mapping.
+
+### 6.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  PolicyScore[(ActionPolicyScore)]
+  Pref[(CityStrategicPreferences)]
+  ActionTbl[(Action)]
+
+  Policy[Policy alignment score]
+  PrefBoost[Preference boost score]
+
+  Combine[Alignment Score]
+  AlignOut[Alignment Scores]
+  AlignExplain[Alignment Evidence optional]
+
+  Valid --> Policy
+  PolicyScore -.-> Policy
+
+  Valid --> PrefBoost
+  Pref -.-> PrefBoost
+  ActionTbl -.-> PrefBoost
+
+  Policy --> Combine
+  PrefBoost --> Combine
+
+  Combine --> AlignOut
+  Combine -.-> AlignExplain
+```
+
 ## 7. Feasibility Block
 
 The Feasibility block measures how practical the action looks for the city.
@@ -927,7 +1024,8 @@ Fields returned mainly as evidence:
 - `[].analysis_date`
 - `[].generation_method`
 
-From the mitigation feasibility scores endpoint:
+From the mitigation feasibility scores endpoint, or
+`data/mock/action_mitigation_feasibility_scores_api_mock.json` in mock mode:
 
 - `scores[].src_action_id`
 - `scores[].action_score`
@@ -938,7 +1036,8 @@ From the mitigation feasibility scores endpoint:
 - `scores[].breakdown`
 - `scores[].rank_within_city`
 
-From the climate-finance feasibility endpoint:
+From the climate-finance feasibility endpoint, or
+`data/mock/action_financial_feasibility_scores_api_mock.json` in mock mode:
 
 - `data[].action_id`
 - `data[].financial_feasibility`
@@ -1028,7 +1127,7 @@ If financial_feasibility is missing, financial feasibility component = 0.5
 Important details:
 
 - The first implementation consumes only the compact batch evidence.
-- The upstream row can include links to detail, opportunities, and projects; hiap-meed preserves those links in evidence but does not fetch the additional detail endpoints yet.
+- Ranking preserves upstream links to detail, opportunities, and projects without fetching those detail endpoints. The separate action-report flow fetches named finance opportunities and comparable projects through `app/modules/prioritizer/services/report_context_enrichment.py`.
 - Route and reason are retained as compact evidence and can be transformed by the explanation layer into UI-friendly wording.
 
 #### Final Feasibility formula
@@ -1056,7 +1155,7 @@ Main output:
 
 - `feasibility_score`
 
-Key evidence fields in `012_feasibility.json` are grouped per component:
+The full diagnostics artifact uses the event-indexed filename `NNN_feasibility.json`; resolve the actual filename through `manifest.json` → `artifact_pointers.block_evidence.feasibility`. Its evidence fields are grouped per component:
 
 - `legal`
   - `assessment_present`
@@ -1107,9 +1206,45 @@ Key evidence fields in `012_feasibility.json` are grouped per component:
   - `links`
 - `feasibility_score`
 
+### 7.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  LegalRows[(Action legal assessments)]
+  MitRows[(Action mitigation feasibility scores)]
+  FinRows[(Action financial feasibility scores)]
+
+  LegalSoft[Legal verdict component<br/>weight 0.34]
+  MitFit[Mitigation feasibility component<br/>weight 0.33]
+  FinFit[Financial feasibility component<br/>weight 0.33]
+
+  Combine[Feasibility Score]
+  FeasOut[Feasibility Scores]
+  FeasExplain[Feasibility Evidence optional]
+
+  Valid --> LegalSoft
+  LegalRows -.-> LegalSoft
+
+  Valid --> MitFit
+  MitRows -.-> MitFit
+
+  Valid --> FinFit
+  FinRows -.-> FinFit
+
+  LegalSoft --> Combine
+  MitFit --> Combine
+  FinFit --> Combine
+
+  Combine --> FeasOut
+  Combine -.-> FeasExplain
+```
+
 ## 8. Final Scoring Block
 
 The Final Scoring block turns the three block scores into one overall score and then creates the final ranked list.
+
+Default weights and component mappings are defined in `app/modules/prioritizer/scoring_config.py`.
 
 ### 8.1 Inputs
 
@@ -1207,7 +1342,7 @@ For each ranked action, the output includes:
 
 Important current behavior:
 
-- `evidence_summary.feasibility` keeps `feasibility_score` at the top level and groups detailed component evidence under `legal`, `mitigation_feasibility`, and `financial_feasibility`
+- `evidence_summary.feasibility` keeps `feasibility_score` at the top level and groups the compact response subset under `legal`, `mitigation_feasibility`, and `financial_feasibility`; the diagnostics artifact contains the full component breakdown
 - `evidence_summary.feasibility.legal` includes the public legal authority/restriction categories and scores, plain-language ownership and restriction descriptions in English and Spanish, legal justification in Spanish and English, and normalized legal reference strings from the S3 legal classification source when a row is available.
 - `explanations` is `{}` unless `requestData.createExplanations=true` and the explanation call succeeds
 - Explanations are generated only after ranking is finished; they do not change scores or ranks
@@ -1248,6 +1383,31 @@ Spanish and English legal justification, and normalized legal reference strings
 from the legal classification source. The metadata
 `hard_filter_evidence_by_action_id` map remains available as the diagnostic
 hard-filter trace.
+
+### 8.5 Architecture diagram
+
+```mermaid
+graph TD
+  Valid[(Valid Actions for Scoring)]
+  Impact[Impact Scores]
+  Align[Alignment Scores]
+  Feas[Feasibility Scores]
+  Weights[(Weights)]
+
+  Final[Final Score]
+  Rank[Rank actions]
+  Out[Final Prioritized Action List]
+
+  Impact --> Final
+  Align --> Final
+  Feas --> Final
+  Weights -.-> Final
+
+  Final --> Rank
+  Valid -.-> Rank
+
+  Rank --> Out
+```
 
 ## 9. How the Final Ranked List Is Created
 

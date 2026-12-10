@@ -288,9 +288,7 @@ call these HTTP routes. `select_prioritizable_actions()` defines the action
 membership used by all four action consumers.
 See
 [`reference-data-api-product-contract.md`](reference-data-api-product-contract.md)
-for the request/response contract and
-[`frontend-data-endpoint-examples.md`](frontend-data-endpoint-examples.md) for
-complete examples.
+for the request/response contract and complete examples.
 
 Where the reference-data rules live:
 

@@ -142,7 +142,7 @@ Source-verified in this checkout; these mappings do not imply deployment or that
 
 The pool reuses an unwithdrawn document with the same hash and city/project/organization scope, preserving its visibility. Extract labels link back to `documentId`. CNB uses its CA upload identity rather than the pool document ID and initially requests `run` visibility; promoting a document enables cross-module reuse. Dry-run ingestion skips pool storage and catalog publication.
 
-Readiness is producer-specific: pool storage initializes it from an explicit value or a Markdown filename, and CNB supplies its initial value. The pool exposes `markMarkdownReady`, but no production caller currently updates it on OCR completion. GHGI OCR instead has its own `pdf_ocr_job` catalog identity described above. See [module interaction](../app/docs/IngestSpineModuleInteraction.md) and [generic ingestion architecture](../app/docs/GenericFileIngestionArchitecture.md).
+Readiness is producer-specific: pool storage initializes it from an explicit value or a Markdown filename, and CNB supplies its initial value. The pool exposes `markMarkdownReady`, but no production caller currently updates it on OCR completion. GHGI OCR instead has its own `pdf_ocr_job` catalog identity described above. See [module interactions in the generic ingestion architecture](../app/docs/GenericFileIngestionArchitecture.md#module-interactions).
 
 ## Climate Advisor read capabilities (CC-1060)
 

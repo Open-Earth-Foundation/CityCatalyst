@@ -1,6 +1,8 @@
 # Module interoperability — a contract for modules reading each other's data
 
-Companion to [`MeedModuleMigration.md`](./MeedModuleMigration.md).
+Historical interoperability proposal. See [`MeedEndpoints.md`](./MeedEndpoints.md)
+for the current MEED integration; this document retains the separate proposal
+for a shared module-provider contract.
 **Status:** historical interoperability proposal; not an implementation inventory.
 
 ## Verified implementation status (2026-12-10)

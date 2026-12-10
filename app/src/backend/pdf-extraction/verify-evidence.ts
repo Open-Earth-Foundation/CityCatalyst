@@ -66,15 +66,26 @@ const NUMBER_RUN =
 /**
  * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
  * "CH4", "I.1"), is part of a name, not a number. A following letter is
- * allowed: OCR prints "1,200tCO2e".
+ * allowed: OCR prints "1,200tCO2e". The glued token is skipped and matching
+ * resumes after it, so "Scope1 850.2" yields "850.2", not "1 850.2".
  */
+const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
+
 function rawRuns(text: string): Run[] {
-  return [...text.matchAll(NUMBER_RUN)]
-    .map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }))
-    .filter(
-      (r) =>
-        !/\p{L}[.,]?$/u.test(text.slice(Math.max(0, r.start - 2), r.start)),
+  const runs: Run[] = [];
+  const re = new RegExp(NUMBER_RUN.source, "g");
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    const glued = /\p{L}[.,]?$/u.test(
+      text.slice(Math.max(0, m.index - 2), m.index),
     );
+    if (!glued) {
+      runs.push({ text: m[0], start: m.index, end: m.index + m[0].length });
+      continue;
+    }
+    const token = LEADING_TOKEN.exec(m[0])?.[0] ?? m[0];
+    re.lastIndex = m.index + token.length;
+  }
+  return runs;
 }
 
 /**

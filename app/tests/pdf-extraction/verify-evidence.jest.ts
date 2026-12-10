@@ -808,3 +808,26 @@ describe("issues", () => {
     ]);
   });
 });
+
+describe("verifyObservations, number glued to a label", () => {
+  const text = "Residential Scope1 850.2 tCO2e";
+  const page = pageMap({ page: 1, text, tables: [] });
+  const value = (claim: string) =>
+    verifyObservations(
+      obs({ value: claim, scope: null, quote: text }),
+      page,
+      ccTextMatch,
+    )[0].fields.value;
+
+  it("starts the number after the digit glued to the label", () => {
+    expect(value("850.2")?.status).toBe("verified");
+  });
+
+  it("does not read the glued digit as part of the number", () => {
+    expect(value("1 850.2")?.status).not.toBe("verified");
+  });
+
+  it("still treats the 2 in tCO2e as part of the unit", () => {
+    expect(value("2")?.status).toBe("failed");
+  });
+});

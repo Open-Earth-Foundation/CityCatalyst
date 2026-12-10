@@ -1,0 +1,275 @@
+// Shared contracts for the PDF extraction service. Files in this folder import
+// each other by relative path and nothing from the rest of the app.
+import * as z from "zod/v4";
+
+export const CONTRACT_VERSION = "1";
+export const CLAIM_FIELDS = [
+  "value",
+  "unit",
+  "scope",
+  "year",
+  "rowLabel",
+  "reference",
+] as const;
+export type ClaimField = (typeof CLAIM_FIELDS)[number];
+export type FieldStatus = "verified" | "needs_review" | "failed";
+export type IssueCode =
+  | "quote_not_on_page"
+  | "quote_too_short"
+  | "number_not_in_quote"
+  | "context_mismatch"
+  | "ambiguous_number_format"
+  | "unsupported_unit"
+  | "scope_unresolved"
+  | "visual_review_required"
+  | "unknown_reference"
+  | "total_mismatch";
+export type NumberFormat = "en-US" | "de-DE";
+export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type FailureCode =
+  | "no_saved_response"
+  | "invalid_model_output"
+  | "source_unavailable"
+  | "source_changed"
+  | "page_text_failed"
+  | "attempts_exhausted"
+  | "internal_error";
+
+export const extractionRequestSchema = z.object({
+  contractVersion: z.literal(CONTRACT_VERSION),
+  requestingModule: z.string().min(1),
+  ingestItemId: z.string().optional(),
+  idempotencyKey: z.uuid(),
+  source: z.object({
+    documentId: z.uuid(),
+    version: z.number().int().positive(),
+  }),
+  requestedCategories: z.array(z.string().min(1)).min(1),
+  documentType: z.string().optional(),
+  scope: z.object({ mode: z.literal("full_document") }),
+  // The adapter validates the context against its own schema.
+  context: z.unknown(),
+});
+export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
+
+// No lower bound on page: a bad page must not fail the whole run, verification
+// flags it later.
+export const candidateEvidenceSchema = z.object({
+  id: z.string().min(1),
+  page: z.number().int(),
+  printedPageLabel: z.string().nullish(),
+  kind: z.enum(["text", "table"]),
+  quote: z.string(),
+  locator: z
+    .object({
+      rowLabel: z.string().optional(),
+      columnHeader: z.string().optional(),
+    })
+    .optional(),
+});
+
+export const candidateObservationSchema = z.object({
+  fieldId: z.string().min(1),
+  printed: z.object({
+    value: z.string(),
+    unit: z.string().nullable(),
+    scope: z.string().nullable(),
+    year: z.string().nullable(),
+    rowLabel: z.string().nullable(),
+    reference: z.string().nullable(),
+  }),
+  claimEvidence: z.partialRecord(z.enum(CLAIM_FIELDS), z.string()),
+  componentOf: z.number().int().nullable(),
+});
+
+export const candidateOutputSchema = z.object({
+  observations: z.array(candidateObservationSchema),
+  evidence: z.array(candidateEvidenceSchema),
+  pagesReviewed: z.array(z.number().int()),
+});
+export type CandidateOutput = z.infer<typeof candidateOutputSchema>;
+
+export interface SourceRef {
+  documentId: string;
+  version: number;
+}
+
+export interface FieldOutcome {
+  status: FieldStatus;
+  method?:
+    | "exact_text"
+    | "normalized_text"
+    | "exact_cell"
+    | "column_header"
+    | "row_label"
+    | "in_quote";
+  issue?: IssueCode;
+}
+
+export interface Issue {
+  id: string;
+  code: IssueCode;
+  observationId?: string;
+  field?: ClaimField;
+  detail?: Record<string, string | number | null>;
+}
+
+export interface CheckedObservation {
+  /** "obs_<n>", n from 1, by position in candidates. */
+  observationId: string;
+  fieldId: string;
+  printed: CandidateOutput["observations"][number]["printed"];
+  claimEvidence: Partial<Record<ClaimField, string>>;
+  parsed: {
+    value: string;
+    unit: string;
+    numberFormat: NumberFormat | "none";
+  } | null;
+  normalized: { value: string; unit: string; rule: string } | null;
+  verification: {
+    status: FieldStatus;
+    fields: Partial<Record<ClaimField, FieldOutcome>>;
+    ruleVersion: string;
+  };
+}
+
+export interface CheckedResult {
+  contractVersion: "1";
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  observations: CheckedObservation[];
+  evidence: Array<
+    CandidateOutput["evidence"][number] & {
+      documentId: string;
+      version: number;
+    }
+  >;
+  coverage: {
+    requestedScope: string;
+    documentPages: number | null;
+    modelReportedReviewed: number;
+    pagesWithVerifiedEvidence: number;
+  };
+  issues: Issue[];
+  qualityStatus: FieldStatus;
+  lineage: {
+    rawOutputRef: string;
+    verificationRef: string;
+    conversionRef: string;
+  };
+}
+
+export interface UsageRecord {
+  model: string | null;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostUsd: string | null;
+  priceTableVersion: string;
+}
+
+export interface AcceptedResponse {
+  source: SourceRef;
+  jobs: Array<{
+    runId: string;
+    categories: string[];
+    adapter: { id: string; version: string };
+    status: JobStatus;
+  }>;
+}
+
+export interface RunStatus {
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  status: JobStatus;
+  resultRef: string | null;
+  reviewRequired: boolean | null;
+  counts: {
+    candidates: number;
+    verified: number;
+    needsReview: number;
+    failed: number;
+  } | null;
+  coverage: CheckedResult["coverage"] | null;
+  failure: { code: FailureCode; message: string } | null;
+  timings: {
+    queuedAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    queueWaitMs: number | null;
+    activeMs: number | null;
+  };
+  usage: UsageRecord | null;
+}
+
+export interface ExtractionAdapter<Ctx = unknown> {
+  id: string;
+  version: string;
+  /** Absolute path of the adapter's folder; `prompt` and `additionalPrompts` resolve against it. */
+  resourceDir: string;
+  matches: Array<{ module: string; category: string }>;
+  contextSchema: z.ZodType<Ctx>;
+  outputSchema: typeof candidateOutputSchema;
+  /** Paths relative to `resourceDir`. */
+  prompt: string;
+  additionalPrompts: string[];
+  targetUnit: "t_CO2e";
+  checks: Array<(observations: CheckedObservation[]) => Issue[]>;
+}
+
+/** "<stage>:<jobId>:<attempt>" */
+export type ArtifactRef = string;
+
+export interface ExtractionMethodInput {
+  source: SourceRef;
+  contentHash: string;
+  adapter: { id: string; version: string };
+  scope: ExtractionRequest["scope"];
+  context: unknown;
+}
+
+export type MethodCheckpoint = Record<string, unknown>;
+
+export interface ExtractionIssue {
+  code: FailureCode;
+  message: string;
+}
+
+// rawOutput is the raw value; the runner stores it and turns it into an ArtifactRef.
+export type ExtractionStep =
+  | { state: "pending"; checkpoint: MethodCheckpoint }
+  | {
+      state: "complete";
+      rawOutput: unknown;
+      candidates: unknown;
+      usage: {
+        model: string | null;
+        promptTokens: number;
+        completionTokens: number;
+      };
+    }
+  | { state: "failed"; issue: ExtractionIssue; rawOutput?: unknown };
+
+export interface PdfDataExtractionMethod {
+  id: string;
+  version: string;
+  start(
+    input: ExtractionMethodInput,
+    submissionKey: string,
+  ): Promise<ExtractionStep>;
+  resume(
+    input: ExtractionMethodInput,
+    checkpoint: MethodCheckpoint,
+  ): Promise<ExtractionStep>;
+}
+
+export class ExtractionStageError extends Error {
+  constructor(
+    public code: FailureCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ExtractionStageError";
+  }
+}

@@ -1,0 +1,99 @@
+import { describe, expect, it } from "@jest/globals";
+import * as z from "zod/v4";
+import {
+  candidateEvidenceSchema,
+  candidateOutputSchema,
+  CONTRACT_VERSION,
+  ExtractionStageError,
+  extractionRequestSchema,
+} from "@/backend/pdf-extraction/contracts";
+
+const validRequest = {
+  contractVersion: "1",
+  requestingModule: "ghgi",
+  ingestItemId: "item_41",
+  idempotencyKey: "02df9383-aeed-4523-86b8-33c085e01851",
+  source: { documentId: "9b2f6c1e-7d4a-4f0b-8a55-0c1d2e3f4a5b", version: 1 },
+  requestedCategories: ["inventory_emissions"],
+  documentType: "inventory_report",
+  scope: { mode: "full_document" },
+  context: { reportingYear: 2024, inventoryBoundary: "citywide" },
+};
+
+const validEvidence = {
+  id: "ev_1",
+  page: 3,
+  printedPageLabel: null,
+  kind: "text",
+  quote: "Total emissions were 1,200 tCO2e",
+};
+
+describe("PDF extraction contracts", () => {
+  it("accepts the architecture doc request payload", () => {
+    const parsed = extractionRequestSchema.safeParse(validRequest);
+    expect(parsed.success).toBe(true);
+    expect(CONTRACT_VERSION).toBe("1");
+  });
+
+  it("rejects an empty category list and a non-UUID idempotency key", () => {
+    expect(
+      extractionRequestSchema.safeParse({
+        ...validRequest,
+        requestedCategories: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      extractionRequestSchema.safeParse({
+        ...validRequest,
+        idempotencyKey: "not-a-uuid",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a non-integer evidence page", () => {
+    expect(
+      candidateEvidenceSchema.safeParse({ ...validEvidence, page: 1.5 })
+        .success,
+    ).toBe(false);
+    expect(candidateEvidenceSchema.safeParse(validEvidence).success).toBe(true);
+  });
+
+  it("accepts a candidate output and rejects one missing printed fields", () => {
+    const observation = {
+      fieldId: "stationary_energy.total",
+      printed: {
+        value: "1,200",
+        unit: "tCO2e",
+        scope: null,
+        year: "2024",
+        rowLabel: null,
+        reference: null,
+      },
+      claimEvidence: { value: "ev_1" },
+      componentOf: null,
+    };
+    const output = {
+      observations: [observation],
+      evidence: [validEvidence],
+      pagesReviewed: [3],
+    };
+    expect(candidateOutputSchema.safeParse(output).success).toBe(true);
+    const { printed: _printed, ...rest } = observation;
+    expect(
+      candidateOutputSchema.safeParse({ ...output, observations: [rest] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("converts the candidate schema to JSON Schema", () => {
+    expect(z.toJSONSchema(candidateOutputSchema).type).toBe("object");
+  });
+
+  it("exposes the failure code on ExtractionStageError", () => {
+    const error = new ExtractionStageError("source_changed", "hash differs");
+    expect(error).toBeInstanceOf(Error);
+    expect(error.code).toBe("source_changed");
+    expect(error.name).toBe("ExtractionStageError");
+    expect(error.message).toBe("hash differs");
+  });
+});

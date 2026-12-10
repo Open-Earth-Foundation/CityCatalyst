@@ -15,6 +15,7 @@ import {
   type NumberFormat,
   type RunStatus,
   type SourceRef,
+  toSourceRef,
 } from "./contracts";
 import {
   canonicalUnit,
@@ -234,12 +235,7 @@ export function buildCheckedResult(input: {
   return {
     contractVersion: "1",
     runId: input.runId,
-    // Copied field by field so a request source carrying the signed URL cannot
-    // leak it into the result.
-    source: {
-      documentId: input.source.documentId,
-      version: input.source.version,
-    },
+    source: toSourceRef(input.source),
     adapter: { id: input.adapter.id, version: input.adapter.version },
     observations,
     evidence: evidence.map((e) => ({

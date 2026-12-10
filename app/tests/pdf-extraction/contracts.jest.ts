@@ -6,6 +6,7 @@ import {
   CONTRACT_VERSION,
   ExtractionStageError,
   extractionRequestSchema,
+  toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
 
 const validRequest = {
@@ -64,6 +65,33 @@ describe("PDF extraction contracts", () => {
     expect(withUrl("http://bucket.s3.amazonaws.com/inventory.pdf")).toBe(false);
     expect(withUrl("file:///etc/passwd")).toBe(false);
     expect(withUrl("not a url")).toBe(false);
+  });
+
+  it("rejects source URLs that could reach a host other than the named storage host", () => {
+    const withUrl = (url: string) =>
+      extractionRequestSchema.safeParse({
+        ...validRequest,
+        source: { ...validRequest.source, url },
+      }).success;
+    expect(withUrl("https://1.2.3.4/inventory.pdf")).toBe(false);
+    expect(withUrl("https://[::1]/inventory.pdf")).toBe(false);
+    expect(withUrl("https://localhost/inventory.pdf")).toBe(false);
+    expect(
+      withUrl("https://user:pw@bucket.s3.amazonaws.com/inventory.pdf"),
+    ).toBe(false);
+    expect(withUrl("https://bucket.s3.amazonaws.com:8443/inventory.pdf")).toBe(
+      false,
+    );
+    expect(
+      withUrl(`https://bucket.s3.amazonaws.com/${"a".repeat(5000)}.pdf`),
+    ).toBe(false);
+  });
+
+  it("toSourceRef keeps only documentId and version", () => {
+    expect(toSourceRef(validRequest.source)).toEqual({
+      documentId: validRequest.source.documentId,
+      version: 1,
+    });
   });
 
   it("rejects a non-integer evidence page", () => {

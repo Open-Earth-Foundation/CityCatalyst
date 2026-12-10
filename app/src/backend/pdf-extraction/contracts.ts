@@ -39,6 +39,19 @@ export type FailureCode =
   | "attempts_exhausted"
   | "internal_error";
 
+// A domain name only (no IP literal, no localhost), no credentials in the URL
+// and the default HTTPS port. The runner still checks the host against its
+// allowlist before downloading.
+const sourceUrlSchema = z
+  .url({ protocol: /^https$/, hostname: z.regexes.domain })
+  .max(4096)
+  .refine((value) => {
+    // Zod runs refinements even after the URL check failed.
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return url.username === "" && url.password === "" && url.port === "";
+  }, "source.url must not carry credentials or a port");
+
 export const extractionRequestSchema = z.object({
   contractVersion: z.literal(CONTRACT_VERSION),
   requestingModule: z.string().min(1),
@@ -51,7 +64,7 @@ export const extractionRequestSchema = z.object({
   source: z.object({
     documentId: z.uuid(),
     version: z.number().int().positive(),
-    url: z.url({ protocol: /^https$/ }),
+    url: sourceUrlSchema,
   }),
   requestedCategories: z.array(z.string().min(1)).min(1),
   documentType: z.string().optional(),
@@ -101,6 +114,11 @@ export type CandidateOutput = z.infer<typeof candidateOutputSchema>;
 export interface SourceRef {
   documentId: string;
   version: number;
+}
+
+/** Drops the signed URL, which must never leave the download step. */
+export function toSourceRef(source: SourceRef): SourceRef {
+  return { documentId: source.documentId, version: source.version };
 }
 
 export interface FieldOutcome {

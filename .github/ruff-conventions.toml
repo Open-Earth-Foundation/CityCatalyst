@@ -9,3 +9,7 @@ ban-relative-imports = "all"
 [lint.per-file-ignores]
 "**/scripts/**" = ["T201"]
 "hiap-brazilv3/**" = ["PTH"]
+
+# Match hiap/ruff.toml: these existing progress-output tools may print.
+"hiap/app/cap_off_app/**" = ["T201"]
+"hiap/app/plan_creator_bundle/plan_creator_legacy/**" = ["T201"]

@@ -96,7 +96,7 @@ describe("migration conventions (app/migrations)", () => {
   it("exports up and a non-empty down from every migration", () => {
     expectConvention({
       rule: "migration-up-down",
-      fix: "Export `async up(queryInterface, Sequelize)` and an `async down(queryInterface, Sequelize)` that reverts it. If the change truly cannot be reverted, make down() throw an Error that says why instead of leaving it empty.",
+      fix: "Export `async up(queryInterface, Sequelize)` and an `async down(queryInterface, Sequelize)` that reverts it. New migrations must be reversible: CI runs down() and up() for every added migration. Preserve data needed for rollback instead of using an empty or throwing down().",
       violations: violationMap(
         migrations.flatMap(({ name, code }): [string, string][] => {
           const up = migrationMember(code, "up");

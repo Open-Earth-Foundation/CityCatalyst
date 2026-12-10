@@ -9,37 +9,17 @@ on:
   pull_request:
     branches: ["develop"]
     paths:
-      - climate-advisor/service/**
-      - climate-advisor/pyproject.toml
-      - climate-advisor/uv.lock
-      - climate-advisor/llm_config.yaml
-      - climate-advisor/ruff.toml
-      - climate-advisor/ruff-baseline.json
+      - climate-advisor/**
       - tools/ruff_ratchet.py
-      - climate-advisor/prompts/**
-      - climate-advisor/k8s/deployment-dev.yml
-      - climate-advisor/k8s/migrate-dev.yml
-      - climate-advisor/k8s/cnb-migrate-dev.yml
-      - climate-advisor/k8s/service-dev.yml
-      - climate-advisor/k8s/db-configmap-dev.yml
+      - .github/workflows/cnb-benchmark-live.yml
       - k8s/cc-ca-smoke-fixture.yml
       - .github/scripts/cc-ca-post-deploy-smoke.sh
       - .github/workflows/climate-advisor-develop.yml
   push:
     paths:
-      - climate-advisor/service/**
-      - climate-advisor/pyproject.toml
-      - climate-advisor/uv.lock
-      - climate-advisor/llm_config.yaml
-      - climate-advisor/ruff.toml
-      - climate-advisor/ruff-baseline.json
+      - climate-advisor/**
       - tools/ruff_ratchet.py
-      - climate-advisor/prompts/**
-      - climate-advisor/k8s/deployment-dev.yml
-      - climate-advisor/k8s/migrate-dev.yml
-      - climate-advisor/k8s/cnb-migrate-dev.yml
-      - climate-advisor/k8s/service-dev.yml
-      - climate-advisor/k8s/db-configmap-dev.yml
+      - .github/workflows/cnb-benchmark-live.yml
       - k8s/cc-ca-smoke-fixture.yml
       - .github/scripts/cc-ca-post-deploy-smoke.sh
       - .github/workflows/climate-advisor-develop.yml
@@ -73,6 +53,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -97,8 +79,10 @@ jobs:
           uv sync --locked --group dev
 
       - name: Ruff ratchet (no new lint violations)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python tools/ruff_ratchet.py climate-advisor
+          python tools/ruff_ratchet.py climate-advisor --base "${BASE_SHA:-HEAD^}" --allow-initial-baseline
 
       - name: Validate OpenRouter API key
         if: github.event_name != 'pull_request'

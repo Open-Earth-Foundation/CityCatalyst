@@ -10,7 +10,7 @@
     "lint": "eslint . --concurrency auto",
     "lint:api-handlers": "node scripts/check-api-handlers.cjs",
     "typecheck": "tsc --noEmit",
-    "test:conventions": "NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" NODE_ENV=\"test\" npx jest tests/conventions --coverage=false",
+    "test:conventions": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js tests/conventions --coverage=false",
     "check": "npm run lint && npm run lint:api-handlers && npm run typecheck && npm run test:conventions",
     "test": "npm run jest & npm run e2e:test",
     "api:test": "npm run jest",

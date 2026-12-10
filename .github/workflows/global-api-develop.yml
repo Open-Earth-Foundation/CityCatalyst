@@ -35,6 +35,8 @@ jobs:
         working-directory: ./global-api
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -51,8 +53,10 @@ jobs:
         uses: astral-sh/setup-uv@v6
 
       - name: Ruff ratchet (no new lint violations)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         working-directory: .
-        run: python tools/ruff_ratchet.py global-api
+        run: python tools/ruff_ratchet.py global-api --base "${BASE_SHA:-HEAD^}" --allow-initial-baseline
 
       # Separate from the coverage step, whose `| tee` hides pytest's exit code.
       - name: Convention tests (no database)

@@ -11,6 +11,7 @@ on:
     paths:
       - "hiap/**"
       - ".github/workflows/hiap-develop.yml"
+      - "tools/ruff_ratchet.py"
   pull_request:
     branches:
       - develop
@@ -57,6 +58,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -83,7 +86,9 @@ jobs:
         run: uv lock --check
 
       - name: Ruff ratchet (no new lint violations)
-        run: python tools/ruff_ratchet.py hiap
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python tools/ruff_ratchet.py hiap --base "${BASE_SHA:-HEAD^}" --allow-initial-baseline
 
       - name: Run non-external tests
         working-directory: hiap

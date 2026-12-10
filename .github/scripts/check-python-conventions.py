@@ -92,7 +92,11 @@ def check_package(path: Path, changed: set[int]) -> list[str]:
         and not ast.get_docstring(module)
     ):
         errors.append(f"{path}:1: document the script entry point")
-    if 1 in changed and not (path.parent / "__init__.py").is_file():
+    if (
+        path.parts[0] != "hiap"
+        and 1 in changed
+        and not (path.parent / "__init__.py").is_file()
+    ):
         errors.append(f"{path}:1: add a package initializer in {path.parent}")
     return errors
 

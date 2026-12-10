@@ -9,6 +9,31 @@
       "count": 1
     }
   },
+  "src/app/[lng]/admin/ManageWebhooksList.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkDownloadTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkHiapPrioritizationTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 6
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkInventoryCreationTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkInventoryFileImportTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    }
+  },
   "src/app/[lng]/admin/feature-flags/page.tsx": {
     "react-hooks/immutability": {
       "count": 1
@@ -37,6 +62,11 @@
   "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/NotationsDefinitionAccordion.tsx": {
     "conventions/ui-wrapper-import": {
       "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/RouteChangeDialog.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
     }
   },
   "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/SectorTabs.tsx": {
@@ -71,6 +101,11 @@
     },
     "react-hooks/purity": {
       "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/DetailPanel.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
     }
   },
   "src/app/[lng]/cities/[cityId]/MEED/meedStatus.ts": {
@@ -111,6 +146,21 @@
       "count": 1
     }
   },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/ActionDrawer.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/ListControls.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/PreferencesSheet.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
   "src/app/[lng]/public/project/[project]/ProjectMap.tsx": {
     "conventions/no-raw-hex-color": {
       "count": 1
@@ -149,7 +199,15 @@
       "count": 1
     }
   },
+  "src/app/[lng]/settings/project/projectList.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
   "src/app/[lng]/settings/team/index.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 3
+    },
     "react-compiler/react-compiler": {
       "count": 1
     },
@@ -248,6 +306,9 @@
   "src/components/Cards/SubSectorCard.tsx": {
     "conventions/no-raw-hex-color": {
       "count": 1
+    },
+    "conventions/ui-wrapper-compound": {
+      "count": 1
     }
   },
   "src/components/Cards/suggested-activities-card.tsx": {
@@ -258,6 +319,11 @@
   "src/components/ChatBot/chat-popover.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
+    }
+  },
+  "src/components/ChatBot/clima-ai-assistant-disclaimer-dialog.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 9
     }
   },
   "src/components/CityDashboard/CityDashboard.tsx": {
@@ -306,7 +372,15 @@
       "count": 1
     }
   },
+  "src/components/GHGI/inventory-pages/SubsectorDatasetFilterSelect.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 6
+    }
+  },
   "src/components/GHGI/inventory-pages/add-data-steps-page.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    },
     "react-compiler/react-compiler": {
       "count": 1
     },
@@ -340,6 +414,9 @@
   "src/components/HIAP/GeneratePlanDrawer.tsx": {
     "conventions/no-console": {
       "count": 4
+    },
+    "conventions/ui-wrapper-compound": {
+      "count": 8
     }
   },
   "src/components/HomePage/JNDrawer.tsx": {
@@ -387,6 +464,11 @@
       "count": 1
     },
     "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/ProgressLoader.tsx": {
+    "conventions/ui-wrapper-compound": {
       "count": 1
     }
   },
@@ -483,9 +565,27 @@
       "count": 2
     }
   },
+  "src/components/steps/GHGI/ThirdPartySourcesDrawer.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/components/steps/GHGI/import/import-review-rows.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    }
+  },
   "src/components/steps/GHGI/import/inventory-mapping-step.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    },
     "i18next/no-literal-string": {
       "count": 1
+    }
+  },
+  "src/components/steps/GHGI/import/niccdies-inventory-field-table.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
     }
   },
   "src/components/steps/GHGI/import/review-confirm-step.tsx": {

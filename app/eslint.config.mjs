@@ -191,7 +191,6 @@ const UI_WRAPPERS = {
     "NumberInputScrubber",
   ],
   "progress-circle": ["ProgressCircleRoot", "ProgressCircleValueText"],
-  radio: ["RadioGroup"],
   select: [
     "SelectContent",
     "SelectItem",
@@ -208,8 +207,69 @@ const UI_WRAPPERS = {
   tooltip: ["Tooltip"],
 };
 
+// These Chakra exports are namespaces. Check their members individually so
+// callers can still use parts that the project does not wrap.
+const CHAKRA_NAMESPACES = new Set(["Avatar", "Slider", "Switch", "Tooltip"]);
+const COMPOUND_UI_WRAPPERS = new Map(
+  Object.entries(UI_WRAPPERS).map(([wrapper, names]) => [
+    wrapper.replace(/(^|-)([a-z])/g, (_, _separator, letter) =>
+      letter.toUpperCase(),
+    ),
+    { wrapper, names: new Set(names) },
+  ]),
+);
+COMPOUND_UI_WRAPPERS.set("RadioGroup", {
+  wrapper: "radio",
+  names: new Set(["RadioGroupRoot"]),
+});
+
+conventionRules["ui-wrapper-compound"] = {
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "@chakra-ui/react") return;
+        const bindings = context.sourceCode.getDeclaredVariables(node);
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== "ImportSpecifier") continue;
+          const family = specifier.imported.name ?? specifier.imported.value;
+          const equivalent = COMPOUND_UI_WRAPPERS.get(family);
+          if (!equivalent) continue;
+
+          const binding = bindings.find(
+            ({ name }) => name === specifier.local.name,
+          );
+          for (const { identifier } of binding?.references ?? []) {
+            const member = identifier.parent;
+            if (
+              !["JSXMemberExpression", "MemberExpression"].includes(
+                member.type,
+              ) ||
+              member.object !== identifier ||
+              (member.computed && member.property.type !== "Literal") ||
+              member.parent.type === "JSXClosingElement"
+            ) {
+              continue;
+            }
+            const part = member.property.name ?? member.property.value;
+            if (!equivalent.names.has(family + part)) continue;
+            const replacement =
+              family === "RadioGroup" ? family : family + part;
+            context.report({
+              node: member,
+              message: `Import ${replacement} from "@/components/ui/${equivalent.wrapper}", the project wrapper.`,
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 const HEX_COLOR =
   "/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/";
+const COLOR_PROPS =
+  "/^(color|bg|background|bgColor|backgroundColor|border[A-Z][A-Za-z]*Color|borderColor|borderBlockColor|borderInlineColor|outlineColor|ringColor|focusRingColor|accentColor|caretColor|textDecorationColor|fill|stroke|stopColor|floodColor|lightingColor|scrollbarColor|columnRuleColor|textShadowColor|WebkitTextFillColor|WebkitTextStrokeColor)$/";
+const COLOR_VALUE = `:matches(Literal[value=${HEX_COLOR}], TemplateLiteral:has(TemplateElement[value.raw=${HEX_COLOR}]))`;
 const HEX_COLOR_MESSAGE =
   'Do not hard-code hex colours in JSX props. Use a Chakra semantic token (e.g. color="content.primary", defined in src/lib/theme/recipes/app-theme.ts), or add one there.';
 const FEATURE_FLAG_KEYS = "/^(NEXT_PUBLIC_FEATURE_FLAGS|qa_feature_flags)$/";
@@ -241,14 +301,24 @@ const conventions = [
     files: [SRC],
     ignores: ["src/components/ui/**"],
     rules: {
+      "conventions/ui-wrapper-compound": "error",
       "conventions/ui-wrapper-import": [
         "error",
         {
-          paths: Object.entries(UI_WRAPPERS).map(([wrapper, importNames]) => ({
-            name: "@chakra-ui/react",
-            importNames,
-            message: `Import this component from "@/components/ui/${wrapper}", the project wrapper, not from "@chakra-ui/react".`,
-          })),
+          paths: Object.entries(UI_WRAPPERS).flatMap(([wrapper, names]) => {
+            const importNames = names.filter(
+              (name) => !CHAKRA_NAMESPACES.has(name),
+            );
+            return importNames.length
+              ? [
+                  {
+                    name: "@chakra-ui/react",
+                    importNames,
+                    message: `Import this component from "@/components/ui/${wrapper}", the project wrapper, not from "@chakra-ui/react".`,
+                  },
+                ]
+              : [];
+          }),
         },
       ],
     },
@@ -350,7 +420,7 @@ const conventions = [
     },
   },
   {
-    files: ["src/app/api/**/route.ts"],
+    files: ["src/app/api/**/route.{js,jsx,ts,tsx}"],
     rules: {
       "conventions/api-route": [
         "error",
@@ -369,18 +439,26 @@ const conventions = [
     },
   },
   {
-    files: ["src/**/*.tsx"],
+    files: ["src/**/*.{jsx,tsx}"],
     // Emails are rendered for mail clients, which cannot resolve Chakra tokens.
     ignores: ["src/lib/theme/**", "src/lib/emails/**"],
     rules: {
       "conventions/no-raw-hex-color": [
         "error",
         {
-          selector: `JSXAttribute Literal[value=${HEX_COLOR}]`,
+          selector: `JSXAttribute[name.name=${COLOR_PROPS}] Literal[value=${HEX_COLOR}]`,
           message: HEX_COLOR_MESSAGE,
         },
         {
-          selector: `JSXAttribute TemplateElement[value.raw=${HEX_COLOR}]`,
+          selector: `JSXAttribute[name.name=${COLOR_PROPS}] TemplateElement[value.raw=${HEX_COLOR}]`,
+          message: HEX_COLOR_MESSAGE,
+        },
+        {
+          selector: `JSXAttribute[name.name=/^(style|css|svgAttributes|_[a-z][A-Za-z0-9]*)$/] Property:matches([key.name=${COLOR_PROPS}], [key.value=${COLOR_PROPS}]) > ${COLOR_VALUE}`,
+          message: HEX_COLOR_MESSAGE,
+        },
+        {
+          selector: `JSXAttribute AssignmentExpression[left.object.property.name='style'][left.property.name=${COLOR_PROPS}] > ${COLOR_VALUE}`,
           message: HEX_COLOR_MESSAGE,
         },
       ],

@@ -84,7 +84,7 @@ const GAS_FORMULA_PREFIX: Record<string, string> = {
 
 function isLabelToken(before: string, token: string, after: string): boolean {
   if (/(?<!\p{L})scope$/iu.test(before)) return /^[123]$/.test(token);
-  if (/(?<![\p{L}\p{N}])(?:VII|VI|V|IV|III|II|I)\.$/.test(before))
+  if (/(?<![\p{L}\p{N}])(?:VII|VI|V|IV|III|II|I)\.$/u.test(before))
     return /^\d+(?:\.\d+)*$/.test(token);
   const gas = /(?<!\p{L})(CO|CH|N|SF|NF)$/u.exec(before)?.[1];
   if (gas === undefined || GAS_FORMULA_PREFIX[gas] !== token) return false;

@@ -836,6 +836,12 @@ describe("verifyObservations, number glued to a label", () => {
     ["Emissions in tCO2e per year", "2"],
     ["Gas CH4 emissions rose", "4"],
     ["Row I.1 emissions rose", "1"],
+    ["Row VIII.1 200 tCO2e", "200"],
+    ["Row xI.1 200 tCO2e", "200"],
+    ["Gas CO21 200 tCO2e", "200"],
+    ["Gas SF6 1 200 tCO2e", "200"],
+    ["Residential Scope1 1 200 tCO2e", "200"],
+    ["Residential scope1200 tCO2e", "200"],
   ])("does not verify a number inside a label: %s claim %s", (text, claim) => {
     expect(status(text, claim)).not.toBe("verified");
   });

@@ -200,6 +200,15 @@ describe("containsWholeNumber", () => {
     expect(containsWholeNumber("Total 1 200 tCO2e", "200")).toBe(false);
     expect(containsWholeNumber("Total was 1,200.", "1,200")).toBe(true);
   });
+
+  it("ends a run at a space once a separator mark appeared", () => {
+    expect(
+      containsWholeNumber("I.1 Residential 196,407 196,407", "196,407"),
+    ).toBe(true);
+    expect(containsWholeNumber("1 200,5 t", "1 200,5")).toBe(true);
+    expect(containsWholeNumber("1 200 300 t", "1 200 300")).toBe(true);
+    expect(containsWholeNumber("1 200 300 t", "200 300")).toBe(false);
+  });
 });
 
 describe("verifyObservations, prose context", () => {
@@ -462,6 +471,25 @@ describe("table context", () => {
       issue: "visual_review_required",
     });
     expect(v.status).toBe("needs_review");
+  });
+
+  it("reads a table row flattened into text as separate numbers", () => {
+    const row = "I.1 Residential buildings 196,407 196,407";
+    const page = pageMap({ page: 46, text: row, tables: [] });
+    const [asText] = verifyObservations(
+      tableObs({ kind: "text", quote: row }),
+      page,
+      ccTextMatch,
+    );
+    expect(asText.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    const [asTable] = verifyObservations(tableObs({}), page, ccTextMatch);
+    expect(asTable.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
   });
 
   it("records quote_not_on_page when the table quote equals no cell", () => {

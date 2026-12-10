@@ -50,10 +50,11 @@ const SEVERITY: Record<FieldStatus, number> = {
   failed: 2,
 };
 
-// A sign, digits, then groups joined by `.` or `,`, or by a space before
-// exactly three digits (so "Scope1 1200" stays two numbers).
+// A sign, digits, groups joined by a space before exactly three digits (so
+// "Scope1 1200" stays two numbers), then groups joined by `.` or `,`. A space
+// after a `.` or `,` ends the run, so "196,407 196,407" is two numbers.
 const NUMBER_RUN =
-  /[-\u2212]?\d+(?:[.,]\d+|[ \u00a0\u2009\u202f]\d{3}(?!\d))*/g;
+  /[-\u2212]?\d+(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))*(?:[.,]\d+)*/g;
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
 export function containsWholeNumber(

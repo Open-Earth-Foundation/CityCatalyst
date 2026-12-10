@@ -39,7 +39,6 @@ interface Claim {
   contextTexts: string[];
   value: string;
   year: string | null;
-  unit: string | null;
 }
 interface Run {
   text: string;
@@ -367,57 +366,67 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
-  const claimed = canonicalUnit(claim);
-  const cellText = tm.normalize(table.rows[row][col]);
-  const bare = BARE_NUMBER.test(cellText);
-  // A cell can override its header with its own unit, rate or multiplier.
-  if (field === "unit" && !bare && !cellHasUnit(cellText, value, claimed, tm))
-    return review("visual_review_required");
-  // A header that prints a CO2e unit vouches for the claim only when its unit
-  // reads as the claimed one: "tonnes CO2e" also occurs in "thousand tonnes CO2e".
-  const unitReadable = (h: string) =>
-    !CO2E.test(h) || (claimed !== null && headerUnits(h).includes(claimed));
-  if (field === "unit" && !unitReadable(own)) {
-    return claimed && headerUnits(own).length > 0
-      ? fail("context_mismatch")
-      : review("visual_review_required");
-  }
-  // A multiplier scales the unit even where no CO2e is printed ("Scope 1 ('000)").
-  if (
-    field === "unit" &&
-    [own, table.headers[0]].some((h) => MULTIPLIER.test(h))
-  )
-    return review("visual_review_required");
-  // A unit may also head the row-label column. It is lent only to a bare
-  // number in a column headed by a scope, "Total", a year or nothing: any other
-  // header ("Share", "CH4", "EF", "kilotonnes") may put the cell in another
-  // unit. Other data columns say nothing about this cell.
-  const borrows =
-    BORROWING_HEADER.test(
-      own
-        .replace(/[*_[\]]/g, "")
-        .replace(/\s+/g, " ")
+  if (field === "unit") {
+    const claimed = canonicalUnit(claim);
+    const cellText = tm.normalize(table.rows[row][col]);
+    const bare = BARE_NUMBER.test(cellText);
+    const inlineUnit = bare ? null : printedCellUnit(cellText, value, tm);
+    if (!bare && (!claimed || canonicalUnit(inlineUnit) !== claimed))
+      return review("visual_review_required");
+
+    const ownHeader = inspectUnitHeader(tm.normalize(own));
+    const labelHeader = inspectUnitHeader(tm.normalize(table.headers[0]));
+    const compatible = (units: CanonicalUnit[]) =>
+      claimed !== null && units.length > 0 && units.every((u) => u === claimed);
+    if (ownHeader.qualified || labelHeader.scaled)
+      return review("visual_review_required");
+    if (CO2E.test(own) && !compatible(ownHeader.units))
+      return ownHeader.units.length > 0
+        ? fail("context_mismatch")
+        : review("visual_review_required");
+
+    // A row-label unit applies only to an otherwise unqualified data column.
+    const plain = BORROWING_HEADER.test(
+      tm
+        .normalize(own)
+        .replace(/[_[\]]/g, "")
         .trim(),
-    ) && bare;
-  const columns = [col];
-  if (field === "unit" && borrows && col !== 0) columns.push(0);
-  const tied = columns
-    .filter((i) => cites(table.headers[i], i))
-    .map((i) => table.headers[i])
-    .filter((h) => inHeader(h) && (field !== "unit" || unitReadable(h)));
-  // "tCO2e per capita" is a rate, not an amount in tCO2e.
-  if (field === "unit" && tied.some((h) => isRate(h, claim, tm)))
+    );
+    const compatibleLabel =
+      !CO2E.test(table.headers[0]) ||
+      (!labelHeader.qualified && compatible(labelHeader.units));
+    const ownCitesUnit = cites(own, col) && inHeader(own);
+    const labelCitesUnit =
+      plain &&
+      bare &&
+      compatibleLabel &&
+      cites(table.headers[0], 0) &&
+      inHeader(table.headers[0]);
+    if (
+      (ownCitesUnit && !hasOtherNumber(own, contextTexts, null, tm)) ||
+      (labelCitesUnit &&
+        !hasOtherNumber(table.headers[0], contextTexts, null, tm))
+    )
+      return { status: "verified", method: "column_header" };
+
+    const compatibleOwn =
+      compatible(ownHeader.units) &&
+      !hasOtherNumber(own, contextTexts, null, tm);
+    if (
+      inlineUnit === tm.normalize(claim) &&
+      sharesValueCell &&
+      (compatibleOwn || (plain && compatibleLabel))
+    )
+      return { status: "verified", method: "exact_cell" };
     return review("visual_review_required");
-  if (tied.length > 0) {
-    return tied.some((h) => !hasOtherNumber(h, contextTexts, null, tm))
+  }
+  if (cites(own, col) && inHeader(own)) {
+    return !hasOtherNumber(own, contextTexts, null, tm)
       ? { status: "verified", method: "column_header" }
       : review("visual_review_required");
   }
   // The claim names another column of this table: the value belongs to it.
-  if (
-    field !== "unit" &&
-    table.headers.some((h, i) => i !== col && inHeader(h))
-  )
+  if (table.headers.some((h, i) => i !== col && inHeader(h)))
     return fail("context_mismatch");
   return review("visual_review_required");
 }
@@ -427,61 +436,61 @@ const BORROWING_HEADER = /^(?:scope ?[1-3]|total|(?:19|20)\d{2}|)$/i;
 // Digits with an optional sign, grouping and decimal mark: "-1,200.5", "1 200".
 const BARE_NUMBER = /^[-+\u2212]?\d(?:[\d.,\s\u00a0\u2009\u202f]*\d)?$/u;
 
-function cellHasUnit(
+function printedCellUnit(
   cell: string,
   value: string,
-  claimed: CanonicalUnit | null,
   tm: TextMatch,
-): boolean {
+): string | null {
   const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
-  if (!amount || !claimed) return false;
+  if (!amount) return null;
   const suffix = cell.slice(amount.end).trim();
   const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
-  return canonicalUnit(wrapped?.[1] ?? wrapped?.[2] ?? suffix) === claimed;
+  return (wrapped?.[1] ?? wrapped?.[2] ?? suffix).trim();
 }
 
 // "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
-// "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
+// "1000s", "x1000", "x 10^3", "× 10³", and standalone k, Gg or Mg.
 const MULTIPLIER =
-  /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|k|Gg|Mg|['\u2019]0{3}s?|\d*000s|x\s?1,?000)(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|k|Gg|Mg|['\u2019]0{3}s?|\d*000s|(?:[x×]\s*)?10\s*(?:\^\s*[-+\u2212]?\s*\d+|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[x×]\s*\d+(?:[ ,]\d{3})*)(?![\p{L}\p{N}])/iu;
 
 /**
- * Emissions units a header prints, e.g. "kt CO2e" in "Scope 1 (kt CO2e)". None
- * when the header also prints a multiplier ("thousand tonnes CO2e", "'000"):
- * the unit would read 1000 times too small.
+ * Recognize units before looking for a multiplier outside them. The word
+ * "million" belongs to the supported unit "million tonnes CO2e".
  */
-function headerUnits(header: string): CanonicalUnit[] {
-  if (MULTIPLIER.test(header)) return [];
+function inspectUnitHeader(header: string) {
   const units: CanonicalUnit[] = [];
+  let scaleText = header;
+  let qualifiedUnit = false;
   for (const m of header.matchAll(
     /CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?/gi,
   )) {
-    const words = header
-      .slice(0, m.index)
-      .split(/[\s([/,;:]+/)
-      .filter(Boolean);
-    const unit =
-      canonicalUnit(`${words.slice(-2).join(" ")} ${m[0]}`) ??
-      canonicalUnit(`${words.slice(-1).join(" ")} ${m[0]}`);
-    if (unit) units.push(unit);
+    const prefix = /[\p{L}]+(?:\s+[\p{L}]+)?\s*$/u.exec(
+      header.slice(0, m.index),
+    );
+    if (!prefix) continue;
+    const end = m.index + m[0].length;
+    if (/^[\p{L}\p{N}]/u.test(header.slice(end))) continue;
+    const full = canonicalUnit(prefix[0] + m[0]);
+    const last = prefix[0].trim().split(/\s+/).at(-1)!;
+    const unit = full ?? canonicalUnit(last + " " + m[0]);
+    if (!unit) continue;
+    units.push(unit);
+    const start = prefix.index + (full ? 0 : prefix[0].lastIndexOf(last));
+    scaleText =
+      scaleText.slice(0, start) +
+      " ".repeat(end - start) +
+      scaleText.slice(end);
+    qualifiedUnit ||= !absoluteUnitTail(header.slice(end));
   }
-  return units;
+  const scaled = MULTIPLIER.test(scaleText);
+  return { units, scaled, qualified: scaled || qualifiedUnit };
 }
 
-const RATE = /^\s*(?:\/|per(?![\p{L}\p{N}]))/iu;
+const RATE = /^(?:[/⁄∕]|per(?![\p{L}\p{N}]))/iu;
+const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // A multiplier printed right after the unit, bare or in brackets:
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
-const SCALED = new RegExp(
-  `^\\s*[([]?\\s*(?:in\\s+)?${MULTIPLIER.source}`,
-  MULTIPLIER.flags,
-);
-
-/** Whether the unit is printed as a rate: "tCO2e per capita", "tCO2e/yr". */
-function isRate(text: string, unit: string, tm: TextMatch): boolean {
-  const t = tm.normalize(text);
-  const u = tm.normalize(unit);
-  return occurrences(t, u).some((i) => RATE.test(t.slice(i + u.length)));
-}
+const SCALED = new RegExp(`^(?:in\\s+)?${MULTIPLIER.source}`, MULTIPLIER.flags);
 
 function inlineUnitEnd(quote: string, amount: Run, unit: string) {
   const tail = quote.slice(amount.end).trimStart();
@@ -491,41 +500,49 @@ function inlineUnitEnd(quote: string, amount: Run, unit: string) {
 }
 
 function absoluteUnitTail(after: string): boolean {
+  const suffix = after.replace(UNIT_PUNCTUATION, "");
   return (
-    !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(after) && !SCALED.test(after)
+    !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(suffix) && !SCALED.test(suffix)
   );
 }
 
-/**
- * When a year and value print the same digits, choose a year only if exactly
- * one of the two occurrences carries the amount's unit. Check past the quote
- * in case the other occurrence also begins a CO2e measurement.
- */
-function separateYearRun(
+const YEAR_LABEL =
+  /(?<![\p{L}\p{N}])(?:year|reporting period|FY|CY)\s*[:([]?\s*$/iu;
+const YEAR_PREPOSITION = /(?<![\p{L}\p{N}])(?:in|for|during)\s*[(]?\s*$/iu;
+const YEAR_END = /^\s*(?:$|[.,;:)\]]|scope\s*[123]\b)/iu;
+const LABELED_YEAR =
+  /^(?:FY|CY|(?:\p{L}+\s+)?year|reporting period)\s*:?\s*\d{4}$/iu;
+const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
+
+/** Find the explicitly dated period, checking the page beyond the quote. */
+function prosePeriod(
   quote: string,
   pageText: string,
-  { value, year, unit }: Claim,
+  year: string | null,
   tm: TextMatch,
 ): Run | undefined {
-  if (!year || !unit || tm.normalize(year) !== tm.normalize(value)) return;
-  const runs = valueRuns(quote, value, tm);
-  if (runs.length !== 2) return;
-  const normalizedUnit = tm.normalize(unit);
-  if (!normalizedUnit) return;
-  const measurable = runs.filter((run) => {
-    const end = inlineUnitEnd(quote, run, normalizedUnit);
-    return end !== undefined && absoluteUnitTail(quote.slice(end));
+  const target = year === null ? "" : tm.normalize(year);
+  const labeled = LABELED_YEAR.test(target);
+  if (!labeled && !/^\d{4}$/.test(target)) return;
+  const pageStarts = new Set(contextStarts(pageText, target));
+  const quotes = quoteStarts(pageText, quote);
+  const periods = contextStarts(quote, target).filter((start) => {
+    const end = start + target.length;
+    return (
+      quotes.length > 0 &&
+      quotes.every((q) => {
+        const before = pageText.slice(0, q + start);
+        const after = pageText.slice(q + end);
+        const dated =
+          labeled ||
+          YEAR_LABEL.test(before) ||
+          (YEAR_PREPOSITION.test(before) && YEAR_END.test(after));
+        return dated && pageStarts.has(q + start) && !AMOUNT_UNIT.test(after);
+      })
+    );
   });
-  if (measurable.length !== 1) return;
-  const other = runs.find((run) => run !== measurable[0]);
-  if (!other || !standalone(quote, other.start, other.end)) return;
-
-  const text = tm.normalize(pageText);
-  const starts = quoteStarts(text, quote);
-  const otherUnit = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
-  if (starts.some((start) => otherUnit.test(text.slice(start + other.end))))
-    return;
-  return other;
+  if (periods.length === 1)
+    return { text: target, start: periods[0], end: periods[0] + target.length };
 }
 
 /**
@@ -538,45 +555,24 @@ function separateYearRun(
  */
 function unitFollowsValue(
   normalizedQuote: string,
-  pageText: string,
-  value: string,
+  page: string,
+  amounts: Run[],
   unit: string,
-  yearRun: Run | undefined,
   tm: TextMatch,
 ): boolean {
   const u = tm.normalize(unit);
-  const text = tm.normalize(pageText);
   if (u === "" || normalizedQuote === "") return false;
   // Offsets in the quote where the unit ends, one per value run.
-  const unitEnds = valueRuns(normalizedQuote, value, tm)
-    .filter((run) => run.start !== yearRun?.start)
-    .map((run) => inlineUnitEnd(normalizedQuote, run, u));
-  const starts = quoteStarts(text, normalizedQuote);
+  const unitEnds = amounts.map((run) => inlineUnitEnd(normalizedQuote, run, u));
+  const starts = quoteStarts(page, normalizedQuote);
   return (
     unitEnds.length > 0 &&
     starts.length > 0 &&
     unitEnds.every(
       (end) =>
         end !== undefined &&
-        starts.every((s) => absoluteUnitTail(text.slice(s + end))),
+        starts.every((s) => absoluteUnitTail(page.slice(s + end))),
     )
-  );
-}
-
-function yearOutsideValue(
-  quote: string,
-  { claim, value }: Claim,
-  yearRun: Run | undefined,
-  tm: TextMatch,
-): boolean {
-  const year = tm.normalize(claim);
-  const amounts = valueRuns(quote, value, tm).filter(
-    (run) => run.start !== yearRun?.start,
-  );
-  return contextStarts(quote, year).some((start) =>
-    amounts.every(
-      (run) => start >= run.end || start + year.length <= run.start,
-    ),
   );
 }
 
@@ -587,21 +583,37 @@ function verifyContext(
   tm: TextMatch,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
-  if (c.evidence !== ev) return review("visual_review_required");
-  const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
+  const cited = c.evidence;
+  if (
+    cited?.kind !== "text" ||
+    cited.page !== ev.page ||
+    cited.quote !== ev.quote
+  )
+    return review("visual_review_required");
   const quote = tm.normalize(ev.quote);
-  const yearRun =
-    c.field === "year" || c.field === "unit"
-      ? separateYearRun(quote, page.text, c, tm)
-      : undefined;
+  const text = tm.normalize(page.text);
+  if (cited !== ev && quoteStarts(text, quote).length !== 1)
+    return review("visual_review_required");
+  const period = prosePeriod(quote, text, c.year, tm);
+  const amounts = valueRuns(quote, c.value, tm).filter(
+    (run) => !period || run.end <= period.start || run.start >= period.end,
+  );
   const inQuote =
     c.field === "unit"
-      ? unitFollowsValue(quote, page.text, c.value, c.claim, yearRun, tm)
+      ? unitFollowsValue(quote, text, amounts, c.claim, tm)
       : c.field === "year"
-        ? yearOutsideValue(quote, c, yearRun, tm)
+        ? period !== undefined && amounts.length === 1
         : occurs(ev.quote, c.claim, tm);
+  // Only the period occurrence may be masked. Other measurements might
+  // contain the same digits as the year the model reported.
+  const withoutPeriod = period
+    ? quote.slice(0, period.start) + " " + quote.slice(period.end)
+    : quote;
+  const contextTexts = c.contextTexts.filter((t) => t !== c.year);
+  const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
   return inQuote &&
-    !(checksNumbers && hasOtherNumber(ev.quote, c.contextTexts, c.value, tm))
+    amounts.length > 0 &&
+    !(checksNumbers && hasOtherNumber(withoutPeriod, contextTexts, c.value, tm))
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");
 }
@@ -655,7 +667,6 @@ export function verifyObservations(
                 contextTexts,
                 value: obs.printed.value,
                 year: obs.printed.year,
-                unit: obs.printed.unit,
               },
               ev,
               page,

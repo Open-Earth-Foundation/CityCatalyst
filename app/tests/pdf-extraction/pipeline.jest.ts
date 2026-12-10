@@ -127,9 +127,10 @@ describe("checked evidence for a single observation", () => {
       unit: "cell",
     },
     otherEvidence: Evidence[] = [],
+    columnHeader = header,
   ) {
     const text = [
-      "| Sector | " + header + " | Scope 2 (tCO2e) |",
+      "| Sector | " + columnHeader + " | Scope 2 (tCO2e) |",
       "| --- | --- | --- |",
       "| " + rowLabel + " | " + cell + " | 8.75 |",
       "| Commercial buildings | 33.5 | 100 |",
@@ -141,7 +142,7 @@ describe("checked evidence for a single observation", () => {
         page: 1,
         kind: "table",
         quote: cell,
-        locator: { rowLabel, columnHeader: header },
+        locator: { rowLabel, columnHeader },
       },
       printed,
       claimEvidence,
@@ -337,6 +338,140 @@ describe("checked evidence for a single observation", () => {
     );
     expect(observation.verification.status).toBe("verified");
     expect(observation.normalized?.value).toBe("2022.5");
+  });
+
+  it.each([
+    "Scope 1 emissions were 1.25 tCO2e and removals were 2022 kg CO2e.",
+    "Scope 1 emissions were 1.25 tCO2e in 2022 kg CO2e.",
+    "Scope 1 emissions were 1.25 tCO2e in 2022 and removals were 2022 kg CO2e.",
+    "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
+  ])(
+    "keeps a second quantity visible even when it spells the claimed year in %s",
+    (quote) => {
+      const observation = prose(quote, "1.25");
+      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it.each([
+    "(per capita)",
+    ")/person",
+    "– per capita",
+    "(x 10^3)",
+    "[× 10³]",
+    "(10^3)",
+  ])("checks past a prose quote for the unit qualifier %s", (qualifier) => {
+    const quote = "Scope 1 emissions were 1.25 tCO2e";
+    const observation = check(
+      quote + " " + qualifier,
+      { id: "sentence", page: 1, kind: "text", quote },
+      {},
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(observation.verification.fields.unit?.status).toBe("needs_review");
+    expect(observation.normalized).toBeNull();
+  });
+
+  it.each(["Scope 1 (tCO2e) / person", "Scope 1 (tCO2e) (x 10^3)"])(
+    "does not inherit an absolute unit from %s",
+    (columnHeader) => {
+      const observation = table(
+        "1.25",
+        {},
+        { scope: "cell", unit: "cell" },
+        [],
+        columnHeader,
+      );
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it.each(["", "different page", "repeated quote"])(
+    "verifies distinct evidence IDs only for one shared prose occurrence (%s)",
+    (ambiguity) => {
+      const quote = "Scope 1 emissions were 1.25 tCO2e in 2022.";
+      const citation = { page: 1, kind: "text", quote } as const;
+      const observation = check(
+        ambiguity === "repeated quote" ? quote + "\n" + quote : quote,
+        { ...citation, id: "sentence" },
+        { year: "2022" },
+        { scope: "scope", unit: "unit", year: "year" },
+        [
+          { ...citation, id: "scope" },
+          {
+            ...citation,
+            id: "unit",
+            page: ambiguity === "different page" ? 2 : 1,
+          },
+          { ...citation, id: "year" },
+        ],
+      );
+      if (ambiguity) {
+        expect(observation.verification.fields.unit?.status).toBe(
+          "needs_review",
+        );
+        expect(observation.normalized).toBeNull();
+      } else {
+        expect(observation.verification.status).toBe("verified");
+        expect(observation.claimEvidence.unit).toBe("unit");
+        expect(observation.normalized?.value).toBe("1.25");
+      }
+    },
+  );
+
+  it.each([
+    ["Scope 1", "1.25 tCO2e", "tCO2e", "1.25"],
+    [
+      "Scope 1 (million tonnes CO2e)",
+      "1.25 million tonnes CO2e",
+      "million tonnes CO2e",
+      "1250000",
+    ],
+    ["Scope 1 (million tonnes CO2e)", "1.25", "million tonnes CO2e", "1250000"],
+  ])(
+    "verifies the supported unit in %s with cell %s",
+    (columnHeader, cell, unit, normalized) => {
+      const observation = table(
+        cell,
+        { unit },
+        { scope: "cell", unit: "cell" },
+        [],
+        columnHeader,
+      );
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe(normalized);
+    },
+  );
+
+  it.each([
+    ["Scope 1 (kt CO2e)", "1.25 tCO2e"],
+    ["Scope 1 per capita", "1.25 tCO2e"],
+    ["Scope 1 (thousand tonnes CO2e)", "1.25 tCO2e"],
+    ["Scope 1 (million tonnes CO2e)", "1.25 tCO2e"],
+  ])("blocks a cell unit contradicted by %s", (columnHeader, cell) => {
+    const observation = table(
+      cell,
+      {},
+      { scope: "cell", unit: "cell" },
+      [],
+      columnHeader,
+    );
+    expect(observation.verification.fields.unit?.status).not.toBe("verified");
+    expect(observation.normalized).toBeNull();
+  });
+
+  it("requires the printed unit in its own cell citation when the header has no unit", () => {
+    const observation = table(
+      "1.25 tonnes CO2e",
+      {},
+      { scope: "cell", unit: "cell" },
+      [],
+      "Scope 1",
+    );
+    expect(observation.verification.fields.unit?.status).toBe("needs_review");
+    expect(observation.normalized).toBeNull();
   });
 });
 

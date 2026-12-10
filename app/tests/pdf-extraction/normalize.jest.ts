@@ -96,6 +96,10 @@ describe("units", () => {
   it.each([[null], [""], ["MWh"], ["t"], ["tCO2"]])("%s is unsupported", (p) =>
     expect(canonicalUnit(p as string | null)).toBeNull(),
   );
+  it.each(["constructor CO2e", "__proto__ CO2e", "toString CO2e"])(
+    "%s is unsupported (no prototype keys)",
+    (p) => expect(canonicalUnit(p)).toBeNull(),
+  );
   it("converts 100000.00 kg to 100 t with kg_to_t@1", () => {
     expect(
       convertToTarget(new Decimal("100000.00"), "kg_CO2e", "t_CO2e"),

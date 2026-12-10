@@ -112,27 +112,33 @@ export function parsePrintedNumber(
   };
 }
 
-const SYMBOL_UNITS: Record<string, CanonicalUnit> = {
-  t: "t_CO2e",
-  kg: "kg_CO2e",
-  kt: "kt_CO2e",
-  Mt: "Mt_CO2e",
-};
-const WORD_UNITS: Record<string, CanonicalUnit> = {
-  tonne: "t_CO2e",
-  tonnes: "t_CO2e",
-  "metric tonne": "t_CO2e",
-  "metric tonnes": "t_CO2e",
-  "metric ton": "t_CO2e",
-  "metric tons": "t_CO2e",
-  kilogram: "kg_CO2e",
-  kilograms: "kg_CO2e",
-  kilotonne: "kt_CO2e",
-  kilotonnes: "kt_CO2e",
-  megatonne: "Mt_CO2e",
-  megatonnes: "Mt_CO2e",
-  "million tonnes": "Mt_CO2e",
-};
+// Maps, not object literals: unit text comes from PDFs and model output, and a
+// plain object would resolve keys like "constructor" from Object.prototype.
+const SYMBOL_UNITS = new Map<string, CanonicalUnit>(
+  Object.entries({
+    t: "t_CO2e",
+    kg: "kg_CO2e",
+    kt: "kt_CO2e",
+    Mt: "Mt_CO2e",
+  } as Record<string, CanonicalUnit>),
+);
+const WORD_UNITS = new Map<string, CanonicalUnit>(
+  Object.entries({
+    tonne: "t_CO2e",
+    tonnes: "t_CO2e",
+    "metric tonne": "t_CO2e",
+    "metric tonnes": "t_CO2e",
+    "metric ton": "t_CO2e",
+    "metric tons": "t_CO2e",
+    kilogram: "kg_CO2e",
+    kilograms: "kg_CO2e",
+    kilotonne: "kt_CO2e",
+    kilotonnes: "kt_CO2e",
+    megatonne: "Mt_CO2e",
+    megatonnes: "Mt_CO2e",
+    "million tonnes": "Mt_CO2e",
+  } as Record<string, CanonicalUnit>),
+);
 
 /** Only units that print the CO2e basis are supported: a bare "t" or "tCO2" is not. */
 export function canonicalUnit(printed: string | null): CanonicalUnit | null {
@@ -142,7 +148,9 @@ export function canonicalUnit(printed: string | null): CanonicalUnit | null {
   );
   if (!m) return null;
   const prefix = m[1].trim().replace(/\s+/g, " ");
-  return SYMBOL_UNITS[prefix] ?? WORD_UNITS[prefix.toLowerCase()] ?? null;
+  return (
+    SYMBOL_UNITS.get(prefix) ?? WORD_UNITS.get(prefix.toLowerCase()) ?? null
+  );
 }
 
 // Moves the decimal point exactly; Decimal.times would round past 20 digits.
@@ -150,12 +158,23 @@ function shift(value: Decimal, places: number): Decimal {
   return new Decimal(`${value.toFixed()}e${places}`);
 }
 
-const RULES = {
-  t_CO2e: { rule: "identity@1", places: 0 },
-  kg_CO2e: { rule: "kg_to_t@1", places: -3 },
-  kt_CO2e: { rule: "kt_to_t@1", places: 3 },
-  Mt_CO2e: { rule: "Mt_to_t@1", places: 6 },
-} as const;
+const RULES = new Map<
+  CanonicalUnit,
+  { rule: ReturnType<typeof convertToTarget>["rule"]; places: number }
+>(
+  Object.entries({
+    t_CO2e: { rule: "identity@1", places: 0 },
+    kg_CO2e: { rule: "kg_to_t@1", places: -3 },
+    kt_CO2e: { rule: "kt_to_t@1", places: 3 },
+    Mt_CO2e: { rule: "Mt_to_t@1", places: 6 },
+  } as const) as [
+    CanonicalUnit,
+    {
+      rule: "identity@1" | "kg_to_t@1" | "kt_to_t@1" | "Mt_to_t@1";
+      places: number;
+    },
+  ][],
+);
 
 export function convertToTarget(
   value: Decimal,
@@ -166,7 +185,9 @@ export function convertToTarget(
   unit: "t_CO2e";
   rule: "identity@1" | "kg_to_t@1" | "kt_to_t@1" | "Mt_to_t@1";
 } {
-  const { rule, places } = RULES[unit];
+  const entry = RULES.get(unit);
+  if (!entry) throw new Error(`Unsupported unit: ${String(unit)}`);
+  const { rule, places } = entry;
   return {
     value: shift(value, places).toFixed(), // plain notation, no trailing zeros
     unit: "t_CO2e",

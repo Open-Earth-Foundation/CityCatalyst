@@ -1,0 +1,119 @@
+import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
+import {
+  checkComparableTotals,
+  createGpcReferenceCheck,
+} from "@/backend/pdf-extraction/adapters/ghgi-inventory/checks";
+import { ghgiContextSchema } from "@/backend/pdf-extraction/adapters/ghgi-inventory/schemas";
+import { isKnownGpcReference } from "@/backend/pdf-extraction/host/citycatalyst";
+
+function obs(
+  n: number,
+  normalized: string | null,
+  opts: {
+    componentOf?: number | null;
+    scope?: string | null;
+    year?: string | null;
+    reference?: string | null;
+  } = {},
+): CheckedObservation {
+  return {
+    observationId: `obs_${n}`,
+    fieldId: "ghgi.emissions_cell",
+    printed: {
+      value: normalized ?? "x",
+      unit: "t",
+      scope: opts.scope === undefined ? "1" : opts.scope,
+      year: opts.year === undefined ? "2022" : opts.year,
+      rowLabel: null,
+      reference: opts.reference ?? null,
+    },
+    claimEvidence: {},
+    componentOf: opts.componentOf ?? null,
+    parsed: null,
+    normalized: normalized
+      ? { value: normalized, unit: "t_CO2e", rule: "identity" }
+      : null,
+    verification: { status: "verified", fields: {}, ruleVersion: "1" },
+  };
+}
+
+describe("checkComparableTotals", () => {
+  it("flags a gap between a reported total and its components", () => {
+    const issues = checkComparableTotals([
+      obs(1, "100"),
+      obs(2, "40", { componentOf: 0 }),
+      obs(3, "35", { componentOf: 0 }),
+      obs(4, "20", { componentOf: 0 }),
+    ]);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: "total_mismatch",
+        observationId: "obs_1",
+        detail: { reportedTotal: "100", componentSum: "95", difference: "5" },
+      }),
+    ]);
+  });
+
+  it("stays silent when components add up", () => {
+    expect(
+      checkComparableTotals([
+        obs(1, "100"),
+        obs(2, "40", { componentOf: 0 }),
+        obs(3, "35", { componentOf: 0 }),
+        obs(4, "25", { componentOf: 0 }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("skips components that are not normalized or differ in scope or year", () => {
+    expect(
+      checkComparableTotals([
+        obs(1, "100"),
+        obs(2, null, { componentOf: 0 }),
+        obs(3, "20", { componentOf: 0, scope: "2" }),
+        obs(4, "20", { componentOf: 0, year: "2021" }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("compares only the comparable components", () => {
+    expect(
+      checkComparableTotals([
+        obs(1, "100"),
+        obs(2, "60", { componentOf: 0 }),
+        obs(3, "40", { componentOf: 0 }),
+        obs(4, "20", { componentOf: 0, scope: "2" }),
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("createGpcReferenceCheck", () => {
+  const check = createGpcReferenceCheck(isKnownGpcReference);
+
+  it("flags a GPC reference that is not in the reference table", () => {
+    expect(check([obs(1, "1", { reference: "Z.9.9" })])).toEqual([
+      expect.objectContaining({
+        code: "unknown_reference",
+        field: "reference",
+      }),
+    ]);
+  });
+
+  it("accepts I.1.1", () => {
+    expect(check([obs(1, "1", { reference: "I.1.1" })])).toEqual([]);
+  });
+
+  it("ignores observations without a reference", () => {
+    expect(check([obs(1, "1")])).toEqual([]);
+  });
+});
+
+describe("ghgiContextSchema", () => {
+  it("validates context", () => {
+    expect(ghgiContextSchema.safeParse({ reportingYear: 2022 }).success).toBe(
+      true,
+    );
+    expect(ghgiContextSchema.safeParse({}).success).toBe(false);
+  });
+});

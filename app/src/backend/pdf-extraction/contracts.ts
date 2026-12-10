@@ -120,6 +120,8 @@ export interface CheckedObservation {
   fieldId: string;
   printed: CandidateOutput["observations"][number]["printed"];
   claimEvidence: Partial<Record<ClaimField, string>>;
+  /** Position in candidates of the total this value is a component of. */
+  componentOf: number | null;
   parsed: {
     value: string;
     unit: string;

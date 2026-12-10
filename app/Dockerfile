@@ -25,5 +25,7 @@ COPY --from=full-build /app/templates ./templates
 COPY --from=full-build /app/next.config.mjs ./next.config.mjs
 # Read at runtime by src/modules/shared/llm/config.ts. Without it every LLM call fails.
 COPY --from=full-build /app/llm_config.yaml ./llm_config.yaml
+# Read at runtime by src/backend/pdf-extraction/registry.ts (adapter prompts).
+COPY --from=full-build /app/src/backend/pdf-extraction/adapters ./src/backend/pdf-extraction/adapters
 EXPOSE 3000
 CMD ["npm", "run", "start"]

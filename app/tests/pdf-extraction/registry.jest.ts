@@ -1,0 +1,76 @@
+import {
+  checkAdapterRegistration,
+  createRegistry,
+  loadAdapterPrompt,
+} from "@/backend/pdf-extraction/registry";
+import { ExtractionStageError } from "@/backend/pdf-extraction/contracts";
+import {
+  ghgiAdapter,
+  registry,
+} from "@/backend/pdf-extraction/host/citycatalyst";
+
+describe("registry", () => {
+  it("resolves the GHGI adapter", () => {
+    expect(registry.resolveAdapter("ghgi", "inventory_emissions").id).toBe(
+      "ghgi.report_rows",
+    );
+  });
+
+  it("rejects an unknown category with no_adapter_for_category", () => {
+    expect.assertions(2);
+    try {
+      registry.resolveAdapter("ghgi", "nope");
+    } catch (error) {
+      expect(error).toMatchObject({ status: 400 });
+      expect(error).toMatchObject({ code: "no_adapter_for_category" });
+    }
+  });
+
+  it("rejects a category matched by several adapters", () => {
+    const twin = { ...ghgiAdapter, id: "ghgi.twin" };
+    expect(() =>
+      createRegistry([ghgiAdapter, twin]).resolveAdapter(
+        "ghgi",
+        "inventory_emissions",
+      ),
+    ).toThrow(expect.objectContaining({ code: "no_adapter_for_category" }));
+  });
+
+  it("gets an adapter by id and version", () => {
+    expect(registry.getAdapter("ghgi.report_rows", "1.0.0")).toBe(ghgiAdapter);
+  });
+
+  it("throws an internal_error stage error for an unregistered adapter", () => {
+    expect.assertions(2);
+    try {
+      registry.getAdapter("ghgi.report_rows", "9.9.9");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ExtractionStageError);
+      expect((error as ExtractionStageError).code).toBe("internal_error");
+    }
+  });
+});
+
+describe("adapter registration", () => {
+  it("passes for the shipped adapter", () => {
+    expect(checkAdapterRegistration(ghgiAdapter)).toEqual([]);
+  });
+
+  it("reports a missing prompt file", () => {
+    expect(
+      checkAdapterRegistration({ ...ghgiAdapter, prompt: "missing.md" }),
+    ).toEqual([expect.stringContaining("missing.md")]);
+  });
+
+  it("reports an adapter that matches nothing", () => {
+    expect(checkAdapterRegistration({ ...ghgiAdapter, matches: [] })).toEqual([
+      expect.stringContaining("matches"),
+    ]);
+  });
+
+  it("hashes the prompt resources", () => {
+    expect(loadAdapterPrompt(ghgiAdapter).resourceHashes["prompt.md"]).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+  });
+});

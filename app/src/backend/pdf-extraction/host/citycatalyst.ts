@@ -11,6 +11,9 @@ import {
   MIN_QUOTE_CHARS,
   normalizeForQuoteMatch,
 } from "@/backend/ingest/plugins/ccra/verify-quotes";
+import gpcReferenceTable from "@/util/GHGI/data/gpc-reference-table.json";
+import { createGhgiAdapter } from "../adapters/ghgi-inventory/adapter";
+import { createRegistry } from "../registry";
 import {
   buildPageText,
   type PageTextResult,
@@ -52,3 +55,15 @@ export class OcrPageTextSource implements PageTextSource {
     return pageTextFromOcrResult(await this.ocr(url));
   }
 }
+
+const knownGpcReferences = new Set(
+  (gpcReferenceTable as Array<{ gpcRefNo: string }>).map((row) => row.gpcRefNo),
+);
+
+export function isKnownGpcReference(reference: string): boolean {
+  return knownGpcReferences.has(reference);
+}
+
+export const ghgiAdapter = createGhgiAdapter({ isKnownGpcReference });
+
+export const registry = createRegistry([ghgiAdapter]);

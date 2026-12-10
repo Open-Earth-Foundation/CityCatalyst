@@ -2,7 +2,7 @@
 // Summarises a V8 .cpuprofile (node --cpu-prof): self time by package and by function,
 // and inclusive time for frames whose name or URL matches --match.
 //
-//   node scripts/perf/prodlike/profile-summary.mjs file.cpuprofile [--top 40] [--match regex] [--from ms] [--to ms]
+//   node scripts/perf/prodlike/profile-summary.mjs file.cpuprofile [--top 40] [--match text] [--from ms] [--to ms]
 import fs from "node:fs";
 
 const file = process.argv[2];
@@ -11,7 +11,7 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const top = Number(arg("top", "40"));
-const match = arg("match", "") ? new RegExp(arg("match", ""), "i") : null;
+const match = arg("match", "").toLowerCase();
 const profile = JSON.parse(fs.readFileSync(file, "utf8"));
 const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
 const parent = new Map();
@@ -77,7 +77,7 @@ for (const [id, us] of self) {
     for (let cur = id; cur !== undefined; cur = parent.get(cur)) {
       const cf = nodes.get(cur).callFrame;
       const label = `${cf.functionName || "(anonymous)"}  ${pkgOf(cf.url)}:${cf.lineNumber}`;
-      if (match.test(label) && !seen.has(label)) {
+      if (label.toLowerCase().includes(match) && !seen.has(label)) {
         seen.add(label);
         inclusive.set(label, (inclusive.get(label) ?? 0) + us);
       }

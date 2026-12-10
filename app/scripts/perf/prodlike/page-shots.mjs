@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { benchmarkBrowserOptions } from "./browser-options.mjs";
 import { fill, login, parseArgs, storageState } from "./lib.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -24,21 +25,20 @@ const bases = options.bases.split(",").map((pair) => {
   const [name, url] = pair.split(/=(.*)/);
   return { name, url: url.replace(/\/$/, "") };
 });
-if (bases.some((b) => b.url.startsWith("https:")))
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 const pages = JSON.parse(fs.readFileSync(options.pages, "utf8"))
   .map((p) => ({ auth: true, ...p, path: fill(p.path) }))
   .filter((p) => !options.only || options.only.split(",").includes(p.name));
 fs.mkdirSync(options.out, { recursive: true });
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch(
+  benchmarkBrowserOptions(bases.map((base) => base.url)),
+);
 const rows = [];
 for (const base of bases) {
   const state = storageState(base.url, (await login(base.url)).jar);
   for (const p of pages) {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
-      ignoreHTTPSErrors: true,
       storageState: p.auth ? state : undefined,
     });
     const origin = new URL(base.url).origin;

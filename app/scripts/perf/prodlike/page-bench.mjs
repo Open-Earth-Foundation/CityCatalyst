@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { benchmarkBrowserOptions } from "./browser-options.mjs";
 import { fill, login, parseArgs, stats, storageState } from "./lib.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -59,17 +60,15 @@ const NETWORK = {
 const QUIET_MS = 800;
 const TIMEOUT_MS = 90_000;
 
-// The local proxy's HTTPS listener uses a self-signed certificate.
-if (bases.some((b) => b.url.startsWith("https:")))
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 for (const b of bases) b.state = storageState(b.url, (await login(b.url)).jar);
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch(
+  benchmarkBrowserOptions(bases.map((base) => base.url)),
+);
 
 async function run(base, page_, profile) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    ignoreHTTPSErrors: true,
     storageState: page_.auth ? base.state : undefined,
   });
   const origin = new URL(base.url).origin;

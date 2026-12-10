@@ -3,8 +3,6 @@ import jwt from "jsonwebtoken";
 import { NextRequest, NextResponse } from "next/server";
 import type { APIError as OpenAIAPIError } from "openai";
 import { createHash } from "node:crypto";
-import { promisify } from "node:util";
-import { gzip } from "node:zlib";
 import { ForeignKeyConstraintError, ValidationError } from "sequelize";
 import { ZodError } from "zod";
 
@@ -18,7 +16,15 @@ import {
 } from "@/lib/auth/oauth-signing";
 import { verifyAccessToken } from "@/lib/auth/oauth-verify";
 import { AppSession, Auth } from "@/lib/auth";
-import { CustomInviteError, ManualInputValidationError, CustomOrganizationError, logger, FeatureFlags, hasFeatureFlag, hasServerFeatureFlag } from "@/modules/shared";
+import {
+  CustomInviteError,
+  ManualInputValidationError,
+  CustomOrganizationError,
+  logger,
+  FeatureFlags,
+  hasFeatureFlag,
+  hasServerFeatureFlag,
+} from "@/modules/shared";
 import { H } from "@/lib/highlight";
 import { db } from "@/models";
 import { Organization } from "@/models/Organization";
@@ -537,7 +543,9 @@ export function apiHandler(
         session,
       };
 
-      result = await compressJsonResponse(req, await handler(req, context));
+      // Next owns transport compression. Next 16.5 strips route-provided
+      // Content-Encoding, so returning gzip bytes here would double-encode them.
+      result = await handler(req, context);
     } catch (err) {
       error = err as Error;
       result = await errorHandler(err);
@@ -565,97 +573,6 @@ export function apiHandler(
   };
 }
 
-// `next start` compresses pages but never route-handler responses: Next copies
-// their headers with appendHeader, which stores Content-Type as an array, and
-// the compression middleware only accepts a string. Nothing in front of the
-// pods compresses either, so JSON is gzipped here.
-const COMPRESSION_MIN_BYTES = 1024;
-// Measured in a 1-CPU container on real responses. Up to about 100 KB every
-// level takes 1-3 ms, so level 4 is used for its smaller output. A 5 MB
-// activity list takes 75 ms at level 4 and 23 ms at level 1, and the 17 MB
-// sector results 330 ms and 120 ms, for output 2-7% larger: large bodies use
-// level 1.
-const GZIP_LEVEL = 4;
-const GZIP_LEVEL_LARGE = 1;
-const LARGE_BODY_BYTES = 1024 * 1024;
-const gzipAsync = promisify(gzip);
-
-function acceptsGzip(acceptEncoding: string | null): boolean {
-  if (!acceptEncoding) {
-    return false;
-  }
-  let gzipQuality: number | undefined;
-  let wildcardQuality: number | undefined;
-  for (const entry of acceptEncoding.split(",")) {
-    const [rawName, ...params] = entry.split(";");
-    const name = rawName.trim().toLowerCase();
-    let quality = 1;
-    for (const param of params) {
-      const [key, value] = param.split("=");
-      if (key.trim().toLowerCase() === "q") {
-        const parsed = Number(value);
-        quality = Number.isFinite(parsed) ? parsed : 0;
-      }
-    }
-    if (name === "gzip" || name === "x-gzip") {
-      gzipQuality = Math.max(gzipQuality ?? 0, quality);
-    } else if (name === "*") {
-      wildcardQuality = quality;
-    }
-  }
-  return (gzipQuality ?? wildcardQuality ?? 0) > 0;
-}
-
-function isJsonContentType(contentType: string | null): boolean {
-  return contentType?.split(";")[0].trim().toLowerCase() === "application/json";
-}
-
-/**
- * Gzips a successful JSON response when the client accepts gzip. Anything
- * else, including event streams, files, errors, HEAD and bodies that are
- * already encoded, is returned unchanged. JSON bodies are already fully in
- * memory, so buffering them costs nothing extra, and zlib runs on the thread
- * pool so a large body does not block the event loop while it compresses.
- */
-export async function compressJsonResponse(
-  req: Request,
-  response: ApiResponse,
-): Promise<ApiResponse> {
-  if (
-    req.method === "HEAD" ||
-    response.status < 200 ||
-    response.status >= 300 ||
-    response.status === 204 ||
-    response.status === 206 ||
-    !response.body ||
-    response.bodyUsed ||
-    response.headers.has("Content-Encoding") ||
-    !isJsonContentType(response.headers.get("Content-Type")) ||
-    !acceptsGzip(req.headers.get("Accept-Encoding"))
-  ) {
-    return response;
-  }
-
-  const body = new Uint8Array(await response.arrayBuffer());
-  const headers = new Headers(response.headers);
-  const init = {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  };
-  if (body.byteLength < COMPRESSION_MIN_BYTES) {
-    return new Response(body, init);
-  }
-
-  const compressed = await gzipAsync(body, {
-    level: body.byteLength >= LARGE_BODY_BYTES ? GZIP_LEVEL_LARGE : GZIP_LEVEL,
-  });
-  headers.set("Content-Encoding", "gzip");
-  headers.set("Content-Length", String(compressed.byteLength));
-  headers.append("Vary", "Accept-Encoding");
-  return new Response(new Uint8Array(compressed), init);
-}
-
 function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
   if (!ifNoneMatch) {
     return false;
@@ -679,7 +596,11 @@ function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
 export function jsonWithEtag(req: Request, data: unknown): NextResponse {
   const body = JSON.stringify(data);
   const etag = `W/"${createHash("sha1").update(body).digest("base64url")}"`;
-  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  const headers = {
+    ETag: etag,
+    "Cache-Control": "private, no-cache",
+    Vary: "Accept-Encoding",
+  };
   if (etagMatches(req.headers.get("If-None-Match"), etag)) {
     return new NextResponse(null, { status: 304, headers });
   }

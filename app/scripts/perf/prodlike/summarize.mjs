@@ -19,7 +19,10 @@ const runs = Object.fromEntries(
     name,
     fs
       .readdirSync(dir)
-      .filter((f) => new RegExp(`^${prefix}-${name}-\\d+\\.json$`).test(f))
+      .filter((f) => {
+        const start = `${prefix}-${name}-`;
+        return f.startsWith(start) && /^\d+\.json$/.test(f.slice(start.length));
+      })
       .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))),
   ]),
 );

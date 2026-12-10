@@ -1,12 +1,7 @@
-/**
- * apiHandler gzips JSON responses for clients that accept gzip, because
- * `next start` never compresses route-handler responses. These tests pin what
- * is compressed and, more importantly, what is left alone.
- */
+/** Route handlers return plain bodies; Next owns HTTP transport compression. */
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
-import { gunzipSync } from "node:zlib";
 import { APIError } from "openai";
 import { db } from "@/models";
 import { GET as getModules } from "@/app/api/v1/modules/route";
@@ -36,7 +31,7 @@ const largeData = {
 };
 const largeBody = JSON.stringify(largeData);
 
-describe("apiHandler JSON compression", () => {
+describe("apiHandler transport bodies", () => {
   beforeAll(async () => {
     setupTests();
     await db.initialize();
@@ -57,7 +52,7 @@ describe("apiHandler JSON compression", () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 
-  it("gzips a large JSON body to the identical bytes", async () => {
+  it("leaves large JSON unencoded for Next and preserves cookies and headers", async () => {
     const res = await call(
       async () => {
         const response = NextResponse.json(largeData, {
@@ -71,22 +66,17 @@ describe("apiHandler JSON compression", () => {
       request({ "Accept-Encoding": "gzip, deflate, br, zstd" }),
     );
     expect(res.status).toBe(201);
-    expect(res.headers.get("Content-Encoding")).toBe("gzip");
-    expect(res.headers.get("Vary")).toContain("Accept-Encoding");
+    expect(res.headers.get("Content-Encoding")).toBeNull();
     expect(res.headers.get("Content-Type")).toBe("application/json");
     expect(res.headers.get("X-Custom")).toBe("kept");
     expect(res.headers.getSetCookie()).toHaveLength(2);
 
-    const compressed = Buffer.from(await res.arrayBuffer());
-    expect(res.headers.get("Content-Length")).toBe(String(compressed.length));
-    expect(compressed.length).toBeLessThan(largeBody.length / 4);
-    expect(gunzipSync(compressed).toString("utf8")).toBe(largeBody);
+    expect(await res.text()).toBe(largeBody);
   });
 
   it("sends identity when the client sends no Accept-Encoding", async () => {
     const res = await call(async () => NextResponse.json(largeData), request());
     expect(res.headers.get("Content-Encoding")).toBeNull();
-    expect(res.headers.get("Vary")).toBeNull();
     expect(await res.text()).toBe(largeBody);
   });
 
@@ -101,12 +91,12 @@ describe("apiHandler JSON compression", () => {
     }
   });
 
-  it("accepts gzip through a wildcard", async () => {
+  it("leaves wildcard encoding negotiation to Next", async () => {
     const res = await call(
       async () => NextResponse.json(largeData),
       request({ "Accept-Encoding": "*" }),
     );
-    expect(res.headers.get("Content-Encoding")).toBe("gzip");
+    expect(res.headers.get("Content-Encoding")).toBeNull();
   });
 
   it("leaves an event stream untouched and unread", async () => {
@@ -218,6 +208,8 @@ describe("jsonWithEtag", () => {
     const repeat = jsonWithEtag(request({ "If-None-Match": etag! }), largeData);
     expect(repeat.status).toBe(304);
     expect(repeat.headers.get("ETag")).toBe(etag);
+    expect(repeat.headers.get("Vary")).toBe(first.headers.get("Vary"));
+    expect(repeat.headers.get("Vary")).toBe("Accept-Encoding");
     expect(await repeat.text()).toBe("");
 
     // The weak/strong prefix is ignored, as the browser may send either.

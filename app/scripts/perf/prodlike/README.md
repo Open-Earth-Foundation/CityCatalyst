@@ -92,3 +92,7 @@ node scripts/perf/prodlike/summarize.mjs run1 base new
 - Run one measurement at a time. A build or test run on the same machine distorts timings.
   Two containers of the same image can differ by a few percent, so alternate the images and
   use the median of several rounds.
+
+### TLS and profile filtering
+
+Browser runs trust only the public-key fingerprint of `$PERF_HOME/tls/cert.pem` and accept only localhost targets. Run `stack.sh` to generate the local proxy certificate first. Node TLS verification remains enabled, and unrelated browser certificates are not ignored. `profile-summary.mjs --match` accepts case-insensitive literal text, not a regular expression. Result prefixes and build names are matched literally.

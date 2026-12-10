@@ -1,3 +1,5 @@
+> Review update (10 December 2026): the measurements below were taken with Next.js 16.4.3. The merged lockfile uses 16.5.1, which fixes built-in route-response compression and strips route-provided Content-Encoding. The custom JSON gzip wrapper has therefore been removed to prevent double compression. ETags remain. Treat the older timing and memory results as historical until the benchmark is rerun on this version.
+
 # Performance tuning, December 2026
 
 What was changed to make the web app faster and lighter, what each change is worth, what
@@ -202,21 +204,21 @@ burst gain between them.
 The benchmark fixture has no gas values or versions, so the headline numbers show little of
 this. The gain grows with data volume.
 
-### 5. JSON responses are compressed
+### 5. JSON transport compression belongs to Next.js
 
-`src/util/api.ts`
+The original measurements used Next.js 16.4.3, which stored route headers as arrays
+and skipped API JSON compression. The original wrapper reduced large response sizes
+but no longer works with the merged dependency version.
 
-- **Before:** `next start` gzips pages and scripts but never the JSON of API routes: Next
-  copies their headers in a way that stores Content-Type as an array, and its compression
-  filter only accepts a string. The ingress does not compress either.
-- **Now:** `apiHandler` gzips JSON bodies of 1 KB or more when the client accepts gzip.
-  Streams, files, errors and HEAD responses are untouched.
-- **Effect:** on the 10 Mbps profile the dashboard finishes in 9.4 s instead of 23.4 s
-  (it downloads the 17 MB sector response, now 1.3 MB). Progress 91 → 9 KB, dashboard data
-  78 → 9 KB, modules 28 → 10 KB.
-- **Cost:** CPU on the pod. About 1 ms up to 100 KB. Large bodies use gzip level 1
-  (17 MB: 120 ms instead of 330 ms at level 4, output 7% larger). Without network delay
-  the 17 MB response is slower than before; over any real connection it is faster.
+Next.js 16.5.1 fixes the header representation and compresses API responses itself.
+It also removes route-provided `Content-Encoding` and `Content-Length`. Returning
+precompressed bytes from `apiHandler` therefore compressed the payload twice while
+advertising only one gzip layer, breaking inventory JSON parsing and onboarding.
+The wrapper is removed; handlers return plain bodies and Next negotiates the wire
+encoding. Weak ETags remain, including `Vary: Accept-Encoding` on conditional 304s.
+`e2e/api-transport.spec.ts` checks that a large authenticated response decodes once
+through the real server. Compression timing and sizes need a fresh benchmark on
+16.5.1; the older custom compression levels are no longer used.
 
 ### 6. Page loads: requests start earlier and in fewer stages
 
@@ -316,15 +318,15 @@ Measured unless marked otherwise.
 - **The image build ignores its build arguments.** The workflows pass
   `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_OPENCLIMATE_API_URL` as build args; the Dockerfile
   declares no `ARG`.
-- **`next build` ends with a security notice** asking to upgrade Next.js 16.4.3. The build
-  output is complete. The upgrade was out of scope.
+- **The original 16.4.3 build emitted a security notice.** The merged lockfile now uses
+  16.5.1; the earlier warning is not evidence about the current build.
 - **`dataSources[].DataSourceEmissionsFactor` is always `{}`** in the activity list: the
   join alias is 77 characters and PostgreSQL truncates it to 63.
 
 ## Behaviour changes to know about
 
-- API JSON responses of 1 KB or more carry `Content-Encoding: gzip` and
-  `Vary: Accept-Encoding` for clients that accept gzip. Decoded bodies are identical.
+- Next.js negotiates API compression. Route handlers return unencoded bodies; ETags
+  and decoded JSON are independent of the selected wire encoding.
 - City member entries in API responses hold `userId` only; `GET /city/{id}` has no `users`.
 - `/assets/*` is cached for an hour (`max-age=3600, stale-while-revalidate=86400`): a
   replaced asset can show its old version for that long.

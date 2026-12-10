@@ -30,6 +30,14 @@ export interface TextMatch {
 
 type Evidence = CandidateOutput["evidence"][number];
 type ContextField = Exclude<ClaimField, "value">;
+interface Claim {
+  field: ContextField;
+  claim: string;
+  evidenceId: string | undefined;
+  /** Every non-null printed context text of the observation. */
+  contextTexts: string[];
+  value: string;
+}
 interface Cell {
   table: ParsedTable;
   row: number;
@@ -44,7 +52,8 @@ const SEVERITY: Record<FieldStatus, number> = {
 
 // A sign, digits, then groups joined by `.` or `,`, or by a space before
 // exactly three digits (so "Scope1 1200" stays two numbers).
-const NUMBER_RUN = /[-\u2212]?\d+(?:[.,]\d+|[ \u00a0\u2009\u202f]\d{3}(?!\d))*/g;
+const NUMBER_RUN =
+  /[-\u2212]?\d+(?:[.,]\d+|[ \u00a0\u2009\u202f]\d{3}(?!\d))*/g;
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
 export function containsWholeNumber(
@@ -55,22 +64,55 @@ export function containsWholeNumber(
   return value !== "" && (quote.match(NUMBER_RUN)?.includes(value) ?? false);
 }
 
-/** Occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
-function occurs(haystack: string, needle: string, tm: TextMatch): boolean {
-  const text = tm.normalize(haystack);
-  const target = tm.normalize(needle);
-  if (target === "") return false;
+const standalone = (text: string, start: number, end: number) =>
+  !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
+  !/[\p{L}\p{N}]/u.test(text.charAt(end));
+
+/** Start of each occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
+function occurrences(text: string, target: string): number[] {
+  const found: number[] = [];
+  if (target === "") return found;
   for (
     let i = text.indexOf(target);
     i !== -1;
     i = text.indexOf(target, i + 1)
   ) {
-    const before = text.slice(0, i);
-    const after = text.slice(i + target.length);
-    if (!/[\p{L}\p{N}]$/u.test(before) && !/^[\p{L}\p{N}]/u.test(after))
-      return true;
+    if (standalone(text, i, i + target.length)) found.push(i);
   }
-  return false;
+  return found;
+}
+
+const occurs = (haystack: string, needle: string, tm: TextMatch) =>
+  occurrences(tm.normalize(haystack), tm.normalize(needle)).length > 0;
+
+/**
+ * Whether a standalone number other than `allowedValue` is left once the
+ * observation's printed context texts are blanked out. Such a number may be
+ * the one the context belongs to, as in "Scope 1: 1,200; Scope 2: 800" or a
+ * "Scope 1 + 2" header.
+ */
+function hasOtherNumber(
+  haystack: string,
+  contextTexts: string[],
+  allowedValue: string | null,
+  tm: TextMatch,
+): boolean {
+  let text = tm.normalize(haystack);
+  const targets = contextTexts.map((t) => tm.normalize(t));
+  for (const target of targets.sort((a, b) => b.length - a.length)) {
+    let kept = "";
+    let end = 0;
+    for (const i of occurrences(text, target)) {
+      if (i < end) continue; // overlaps the previous occurrence
+      kept += `${text.slice(end, i)} `;
+      end = i + target.length;
+    }
+    text = kept + text.slice(end);
+  }
+  const allowed = allowedValue === null ? null : tm.normalize(allowedValue);
+  return [...text.matchAll(NUMBER_RUN)].some(
+    (m) => m[0] !== allowed && standalone(text, m.index, m.index + m[0].length),
+  );
 }
 
 const fail = (issue: FieldOutcome["issue"]): FieldOutcome => ({
@@ -96,6 +138,10 @@ function tableCells(page: PageText, quote: string, tm: TextMatch): Cell[] {
   return cells;
 }
 
+const hasNumber = (text: string, value: string, tm: TextMatch) =>
+  containsWholeNumber(text, value) ||
+  containsWholeNumber(tm.normalize(text), tm.normalize(value));
+
 function verifyValue(
   ev: Evidence | undefined,
   page: PageText | undefined,
@@ -105,8 +151,12 @@ function verifyValue(
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   let method: FieldOutcome["method"];
   if (ev.kind === "table") {
+    // The number is on the page but in no parsed cell (the table may have
+    // been dropped): a person has to look.
     if (tableCells(page, ev.quote, tm).length === 0)
-      return fail("quote_not_on_page");
+      return hasNumber(page.text, value, tm)
+        ? review("visual_review_required")
+        : fail("quote_not_on_page");
     method = "exact_cell";
   } else {
     if (tm.normalize(ev.quote).length < tm.minQuoteChars)
@@ -116,15 +166,13 @@ function verifyValue(
       method = "normalized_text";
     else return fail("quote_not_on_page");
   }
-  const inQuote =
-    containsWholeNumber(ev.quote, value) ||
-    containsWholeNumber(tm.normalize(ev.quote), tm.normalize(value));
-  return inQuote ? { status: "verified", method } : fail("number_not_in_quote");
+  return hasNumber(ev.quote, value, tm)
+    ? { status: "verified", method }
+    : fail("number_not_in_quote");
 }
 
 function verifyTableContext(
-  field: ContextField,
-  claim: string,
+  { field, claim, contextTexts }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -146,11 +194,13 @@ function verifyTableContext(
       : review("visual_review_required");
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
-  if (
-    inHeader(table.headers[col]) ||
-    (field === "unit" && table.headers.some(inHeader))
-  ) {
-    return { status: "verified", method: "column_header" };
+  const tied = (field === "unit" ? table.headers : [table.headers[col]]).filter(
+    inHeader,
+  );
+  if (tied.length > 0) {
+    return tied.some((h) => !hasOtherNumber(h, contextTexts, null, tm))
+      ? { status: "verified", method: "column_header" }
+      : review("visual_review_required");
   }
   // The claim names another column of this table: the value belongs to it.
   if (table.headers.some((h, i) => i !== col && inHeader(h)))
@@ -159,17 +209,17 @@ function verifyTableContext(
 }
 
 function verifyContext(
-  field: ContextField,
-  claim: string,
-  claimEvidenceId: string | undefined,
+  c: Claim,
   valueEvidenceId: string,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
 ): FieldOutcome {
-  if (ev.kind === "table")
-    return verifyTableContext(field, claim, ev, page, tm);
-  return claimEvidenceId === valueEvidenceId && occurs(ev.quote, claim, tm)
+  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
+  const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
+  return c.evidenceId === valueEvidenceId &&
+    occurs(ev.quote, c.claim, tm) &&
+    !(checksNumbers && hasOtherNumber(ev.quote, c.contextTexts, c.value, tm))
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");
 }
@@ -192,6 +242,9 @@ export function verifyObservations(
       value: verifyValue(ev, page, obs.printed.value, textMatch),
     };
     const valueVerified = fields.value?.status === "verified";
+    const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
+      .map((f) => obs.printed[f])
+      .filter((t): t is string => t !== null);
 
     for (const field of CLAIM_FIELDS) {
       if (field === "value") continue;
@@ -205,9 +258,13 @@ export function verifyObservations(
       fields[field] =
         valueVerified && ev && page && valueEvidenceId
           ? verifyContext(
-              field,
-              claim,
-              obs.claimEvidence[field],
+              {
+                field,
+                claim,
+                evidenceId: obs.claimEvidence[field],
+                contextTexts,
+                value: obs.printed.value,
+              },
               valueEvidenceId,
               ev,
               page,

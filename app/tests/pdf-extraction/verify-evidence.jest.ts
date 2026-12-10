@@ -182,7 +182,9 @@ describe("containsWholeNumber", () => {
   it("treats the sign as part of the number", () => {
     expect(containsWholeNumber("Removals: -1,200 tCO2e", "1,200")).toBe(false);
     expect(containsWholeNumber("Removals: -1,200 tCO2e", "-1,200")).toBe(true);
-    expect(containsWholeNumber("Removals: \u22121,200 tCO2e", "\u22121,200")).toBe(true);
+    expect(
+      containsWholeNumber("Removals: \u22121,200 tCO2e", "\u22121,200"),
+    ).toBe(true);
   });
 
   it("matches decimals and space-grouped thousands as one number", () => {
@@ -192,7 +194,9 @@ describe("containsWholeNumber", () => {
     expect(containsWholeNumber("Residential Scope1 1200.5 tCO2e", "1200")).toBe(
       false,
     );
-    expect(containsWholeNumber("Total 1\u2009200 tCO2e", "1\u2009200")).toBe(true);
+    expect(containsWholeNumber("Total 1\u2009200 tCO2e", "1\u2009200")).toBe(
+      true,
+    );
     expect(containsWholeNumber("Total 1 200 tCO2e", "200")).toBe(false);
     expect(containsWholeNumber("Total was 1,200.", "1,200")).toBe(true);
   });
@@ -238,6 +242,15 @@ describe("verifyObservations, prose context", () => {
     expect(v.status).toBe("needs_review");
   });
 
+  it("sends the unit to review when an unclaimed number stays in the quote", () => {
+    // With scope null, "Scope 1" is not blanked out, so its 1 is another number.
+    const [v] = verifyObservations(obs({ scope: null }), prose, ccTextMatch);
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
   it("asks for review when the claim text is not in the value quote", () => {
     const [v] = verifyObservations(
       obs({ unit: "kt CO2e" }),
@@ -259,6 +272,27 @@ describe("verifyObservations, prose context", () => {
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a scope the quote ties to another number", () => {
+    const text = "Scope 1: 1,200; Scope 2: 800 tCO2e";
+    const [v] = verifyObservations(
+      obs({ value: "800", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.unit).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
     });
@@ -390,6 +424,46 @@ describe("table context", () => {
     });
   });
 
+  it("does not verify Scope 1 from a combined Scope 1 + 2 header", () => {
+    const combined = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1 + 2", "Scope 3"],
+      rows: [["I.1 Residential buildings", "196,407", "12,300"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({}),
+      pageMap({ page: 46, text: "...", tables: [combined] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a table value to review when only the page text has the number", () => {
+    const [v] = verifyObservations(
+      tableObs({}),
+      pageMap({
+        page: 46,
+        // A dropped table keeps its Markdown in the page text.
+        text: "| I.1 Residential buildings | 196,407 | 196,407 |",
+        tables: [],
+      }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).toBe("needs_review");
+  });
+
   it("records quote_not_on_page when the table quote equals no cell", () => {
     const [v] = verifyObservations(
       tableObs({ value: "196,408", quote: "196,408" }),
@@ -406,7 +480,7 @@ describe("table context", () => {
 describe("issues", () => {
   it("numbers issues in output order across observations", () => {
     const candidate = obs({ value: "1,800" });
-    candidate.observations.push(observation({ scope: null }));
+    candidate.observations.push(observation({ unit: null, scope: null }));
     const [first, second] = verifyObservations(candidate, prose, ccTextMatch);
     expect(first.issues).toEqual([
       {

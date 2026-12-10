@@ -87,28 +87,28 @@
           "page": 1,
           "printedPageLabel": null,
           "kind": "text",
-          "quote": "Stationary Energy Residential buildings Scope1: 1200.5 tCO2e"
+          "quote": "Stationary Energy Residential buildings Scope1 1200.5 tCO2e"
         },
         {
           "id": "e2",
           "page": 1,
           "printedPageLabel": null,
           "kind": "text",
-          "quote": "Stationary Energy Commercial buildings Scope1: 850.2 tCO2e"
+          "quote": "Stationary Energy Commercial buildings Scope1 850.2 tCO2e"
         },
         {
           "id": "e3",
           "page": 1,
           "printedPageLabel": null,
           "kind": "text",
-          "quote": "Transportation On-road Scope1: 3400.0 tCO2e"
+          "quote": "Transportation On-road Scope1 3400.0 tCO2e"
         },
         {
           "id": "e4",
           "page": 1,
           "printedPageLabel": null,
           "kind": "text",
-          "quote": "Waste Solid waste disposal Scope1: 410.8 tCO2e"
+          "quote": "Waste Solid waste disposal Scope1 410.8 tCO2e"
         }
       ],
       "pagesReviewed": [1]

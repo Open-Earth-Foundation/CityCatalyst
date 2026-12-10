@@ -18,14 +18,14 @@ The saved response itself lives next to the replay method, at
 `src/backend/pdf-extraction/methods/replay/responses/<contentHash>.ghgi.report_rows@1.0.0.json`.
 It has `synthetic: true`, `model: null` and zero token usage.
 
-Deviations from the PDF, kept on purpose:
+Notes:
 
-- `sample-ocr.json` prints `Scope1: 850.2` where the PDF prints `Scope1 850.2`.
-  The evidence verifier reads `1 850.2` as one number (a space before exactly
-  three digits joins groups) and rejects the value, so the colon keeps `850.2`
-  and `410.8` readable. Real OCR output may hit that verifier edge case.
-- `printed.year` is `null`: the year is printed in a heading line, not in any
-  row's quote, so the verifier could not tie it to a row.
+- `sample-ocr.json` uses the PDF's printed text verbatim, including
+  `Scope1 850.2` (no space or punctuation between the label and the number).
+- `printed.year` is `null` on every row: the year is only in the "Inventory
+  Year 2022" heading, not in any row's quote, and the verifier ties year to the
+  value's quote. This keeps the unresolved-scope variant at exactly one
+  needs-review observation (Commercial).
 
 To replace these with a real capture, run the OCR and the extraction once with
 provider credentials, save them under the same names with `synthetic: false`

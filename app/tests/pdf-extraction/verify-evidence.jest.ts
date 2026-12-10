@@ -1422,3 +1422,81 @@ describe("a ratio column (R34)", () => {
     });
   });
 });
+
+describe("columns that may borrow the row-label unit (R35)", () => {
+  const unitFor = (header: string, cell = "12.5") =>
+    verifyObservations(
+      obs({
+        value: cell.replace(/\*/g, ""),
+        unit: "tCO2e",
+        scope: null,
+        quote: cell,
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", cell]],
+          },
+        ],
+      }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    ["Scope 1 percentage"],
+    ["Scope 1 pct"],
+    ["Scope 1 fraction"],
+    ["Scope 1 factor"],
+    ["Scope 1 EF"],
+    ["Scope 1 kilotonnes"],
+    ["Scope 1 ktonnes"],
+    ["Scope 1 Mtonnes"],
+    ["Scope 1 lbs"],
+    ["Scope 1 MMBtu"],
+    ["CH4"],
+    ["N2O"],
+    ["HFCs"],
+    ["Scope 1 total"],
+    ["Notes"],
+  ])("does not lend the row-label unit to a column headed %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["Scope 1"],
+    ["Scope 2"],
+    ["scope3"],
+    ["Total"],
+    ["2022"],
+    ["**Scope 1**"],
+    ["_Total_"],
+    [""],
+  ])("lends the row-label unit to a column headed %j", (header) => {
+    expect(unitFor(header).fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it.each([["**12.5**"], ["-12.5"]])(
+    "lends the row-label unit to the bare cell %j",
+    (cell) => {
+      expect(unitFor("Scope 1", cell).fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
+});

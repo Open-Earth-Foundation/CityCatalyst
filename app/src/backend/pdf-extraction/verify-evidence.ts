@@ -332,19 +332,20 @@ function verifyTableContext(
     [own, table.headers[0]].some((h) => MULTIPLIER.test(h))
   )
     return review("visual_review_required");
-  // A unit may also head the row-label column, but only for a column and a
-  // cell that print no unit of their own ("Share (%)" or a "12.5%" cell is not
-  // in tCO2e). Any letter in the cell counts as a unit. Other data columns say
-  // nothing about this cell.
-  const cell = table.rows[row][col];
-  const ownUnit =
-    OWN_UNIT.test(own) ||
-    RATIO.test(own) ||
-    OWN_UNIT.test(cell) ||
-    /\p{L}/u.test(cell);
+  // A unit may also head the row-label column. It is lent only to a bare
+  // number in a column headed by a scope, "Total", a year or nothing: any other
+  // header ("Share", "CH4", "EF", "kilotonnes") may put the cell in another
+  // unit. Other data columns say nothing about this cell.
+  const borrows =
+    BORROWING_HEADER.test(
+      own
+        .replace(/[*_[\]]/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    ) && BARE_NUMBER.test(table.rows[row][col].replace(/\*/g, "").trim());
   const tied = (
     field === "unit"
-      ? [...new Set([own, ...(ownUnit ? [] : [table.headers[0]])])].filter(
+      ? [...new Set([own, ...(borrows ? [table.headers[0]] : [])])].filter(
           unitReadable,
         )
       : [own]
@@ -367,15 +368,9 @@ function verifyTableContext(
 }
 
 const CO2E = /CO[2\u2082][\s-]?e/i;
-// A header declares its own unit with %, a parenthesis or bracket, a rate, any
-// CO2 unit (with or without "e"), or a known mass, energy or volume unit word
-// such as kt, Mt, Gg, kWh, GJ or Nm3.
-const OWN_UNIT =
-  /[%(/[]|CO[2\u2082]|(?<![\p{L}\p{N}])(?:per|percent|[kMGT]Wh|[kMGTP]J|km|N?m3|N?m\u00b3|litres?|liters?|tonnes?|tons?|[kMGT]?t|[kMG]?g)(?![\p{L}\p{N}])/iu;
-// A header naming a ratio ("Scope 1 share", "intensity") is not in the
-// row-label header's unit even when it prints no unit.
-const RATIO =
-  /(?<![\p{L}\p{N}])(?:shares?|percent|per\s?cent|proportions?|ratios?|rates?|intensity|intensities|index|indices)(?![\p{L}\p{N}])/iu;
+const BORROWING_HEADER = /^(?:scope ?[1-3]|total|(?:19|20)\d{2}|)$/i;
+// Digits with an optional sign, grouping and decimal mark: "-1,200.5", "1 200".
+const BARE_NUMBER = /^[-+\u2212]?\d(?:[\d.,\s\u00a0\u2009\u202f]*\d)?$/u;
 // "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
 // "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
 const MULTIPLIER =

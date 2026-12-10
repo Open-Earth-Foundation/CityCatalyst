@@ -1368,3 +1368,57 @@ describe("a table cell that prints its own unit (R33)", () => {
     });
   });
 });
+
+describe("a ratio column (R34)", () => {
+  const unitFor = (header: string) =>
+    verifyObservations(
+      obs({
+        value: "12.5",
+        unit: "tCO2e",
+        scope: null,
+        quote: "12.5",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", "12.5"]],
+          },
+        ],
+      }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    ["Scope 1 share"],
+    ["Scope 1 Share"],
+    ["Scope 1 shares"],
+    ["Percent of Scope 1"],
+    ["Scope 1 per cent"],
+    ["Scope 1 proportion"],
+    ["Scope 1 ratio"],
+    ["Scope 1 growth rate"],
+    ["Scope 1 intensity"],
+    ["Scope 1 index"],
+  ])("does not lend the row-label header's unit to %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("still lends tCO2e to a plain Scope 1 column", () => {
+    expect(unitFor("Scope 1").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});

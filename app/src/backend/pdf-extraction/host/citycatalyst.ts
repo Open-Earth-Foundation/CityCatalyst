@@ -8,10 +8,21 @@ import {
 } from "@/backend/MistralOcrService";
 import { splitOcrPages } from "@/backend/ingest/plugins/ccra/extract-crva-fields";
 import {
+  MIN_QUOTE_CHARS,
+  normalizeForQuoteMatch,
+} from "@/backend/ingest/plugins/ccra/verify-quotes";
+import {
   buildPageText,
   type PageTextResult,
   type PageTextSource,
 } from "../page-text";
+import type { TextMatch } from "../verify-evidence";
+
+/** Quote matching shared with the CRVA plugin, so both accept the same quotes. */
+export const ccTextMatch: TextMatch = {
+  normalize: normalizeForQuoteMatch,
+  minQuoteChars: MIN_QUOTE_CHARS,
+};
 
 /**
  * Tables are parsed from the split page text, not from `ocr.structured`:

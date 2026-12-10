@@ -1,0 +1,441 @@
+import { describe, expect, it } from "@jest/globals";
+import type {
+  CandidateOutput,
+  ClaimField,
+} from "@/backend/pdf-extraction/contracts";
+import type { PageText } from "@/backend/pdf-extraction/page-text";
+import {
+  containsWholeNumber,
+  verifyObservations,
+} from "@/backend/pdf-extraction/verify-evidence";
+import { ccTextMatch } from "@/backend/pdf-extraction/host/citycatalyst";
+
+type Evidence = CandidateOutput["evidence"][number];
+type Observation = CandidateOutput["observations"][number];
+
+interface ObsInput {
+  value?: string;
+  unit?: string | null;
+  scope?: string | null;
+  year?: string | null;
+  rowLabel?: string | null;
+  reference?: string | null;
+  quote?: string;
+  page?: number;
+  kind?: Evidence["kind"];
+  locator?: Evidence["locator"];
+  /** Overrides the default claimEvidence (every non-null claim cites ev_1). */
+  claimEvidence?: Partial<Record<ClaimField, string>>;
+  extraEvidence?: Evidence[];
+}
+
+const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
+
+function observation(input: ObsInput): Observation {
+  const printed = {
+    value: input.value ?? "1,200",
+    unit: input.unit === undefined ? "tCO2e" : input.unit,
+    scope: input.scope === undefined ? "Scope 1" : input.scope,
+    year: input.year ?? null,
+    rowLabel: input.rowLabel ?? null,
+    reference: input.reference ?? null,
+  };
+  const claimEvidence: Partial<Record<ClaimField, string>> = {};
+  for (const [field, text] of Object.entries(printed)) {
+    if (text !== null) claimEvidence[field as ClaimField] = "ev_1";
+  }
+  return {
+    fieldId: "residential",
+    printed,
+    claimEvidence: input.claimEvidence ?? claimEvidence,
+    componentOf: null,
+  };
+}
+
+function obs(input: ObsInput): CandidateOutput {
+  return {
+    observations: [observation(input)],
+    evidence: [
+      {
+        id: "ev_1",
+        page: input.page ?? 1,
+        kind: input.kind ?? "text",
+        quote: input.quote ?? PROSE_QUOTE,
+        ...(input.locator ? { locator: input.locator } : {}),
+      },
+      ...(input.extraEvidence ?? []),
+    ],
+    pagesReviewed: [input.page ?? 1],
+  };
+}
+
+function pageMap(...pages: PageText[]): Map<number, PageText> {
+  return new Map(pages.map((p) => [p.page, p]));
+}
+
+const prose = pageMap({ page: 1, text: PROSE_QUOTE, tables: [] });
+
+describe("verifyObservations, value", () => {
+  it("verifies 1,200 with its unit and scope inside the quote", () => {
+    const [v] = verifyObservations(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        scope: "Scope 1",
+        quote: PROSE_QUOTE,
+        page: 1,
+        kind: "text",
+      }),
+      prose,
+      ccTextMatch,
+    );
+    expect(v.observationId).toBe("obs_1");
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.year).toBeUndefined();
+    expect(v.status).toBe("verified");
+    expect(v.issues).toEqual([]);
+  });
+
+  it("records number_not_in_quote for a claimed 1,800", () => {
+    const [v] = verifyObservations(obs({ value: "1,800" }), prose, ccTextMatch);
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("records normalized_text when only the normalized quote is on the page", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Residential  buildings:\n1,200 tCO2e in **Scope 1**",
+      tables: [],
+    });
+    const [v] = verifyObservations(obs({}), pages, ccTextMatch);
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "normalized_text",
+    });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("records quote_not_on_page for a missing quote, page 0 and a page beyond the document", () => {
+    const cases = [
+      obs({ quote: "Commercial buildings: 1,200 tCO2e in Scope 1" }),
+      obs({ page: 0 }),
+      obs({ page: -3 }),
+      obs({ page: 5 }),
+    ];
+    for (const candidate of cases) {
+      const [v] = verifyObservations(candidate, prose, ccTextMatch);
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+    }
+  });
+
+  it("records quote_not_on_page when the value cites no evidence or an unknown id", () => {
+    const noClaim = obs({ claimEvidence: { unit: "ev_1" } });
+    const unknownId = obs({ claimEvidence: { value: "ev_9", unit: "ev_1" } });
+    for (const candidate of [noClaim, unknownId]) {
+      const [v] = verifyObservations(candidate, prose, ccTextMatch);
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+    }
+  });
+
+  it("records quote_too_short for a 5-character prose quote", () => {
+    const [v] = verifyObservations(obs({ quote: "1,200" }), prose, ccTextMatch);
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_too_short",
+    });
+  });
+
+  it("never verifies on a near match", () => {
+    const [v] = verifyObservations(
+      obs({ quote: "Residential buildings: 1,280 tCO2e in Scope 1" }),
+      prose,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+});
+
+describe("containsWholeNumber", () => {
+  it("rejects 200 against 1,200", () =>
+    expect(
+      containsWholeNumber("Residential buildings: 1,200 tCO2e", "200"),
+    ).toBe(false));
+
+  it("treats the sign as part of the number", () => {
+    expect(containsWholeNumber("Removals: -1,200 tCO2e", "1,200")).toBe(false);
+    expect(containsWholeNumber("Removals: -1,200 tCO2e", "-1,200")).toBe(true);
+    expect(containsWholeNumber("Removals: \u22121,200 tCO2e", "\u22121,200")).toBe(true);
+  });
+
+  it("matches decimals and space-grouped thousands as one number", () => {
+    expect(
+      containsWholeNumber("Residential Scope1 1200.5 tCO2e", "1200.5"),
+    ).toBe(true);
+    expect(containsWholeNumber("Residential Scope1 1200.5 tCO2e", "1200")).toBe(
+      false,
+    );
+    expect(containsWholeNumber("Total 1\u2009200 tCO2e", "1\u2009200")).toBe(true);
+    expect(containsWholeNumber("Total 1 200 tCO2e", "200")).toBe(false);
+    expect(containsWholeNumber("Total was 1,200.", "1,200")).toBe(true);
+  });
+});
+
+describe("verifyObservations, prose context", () => {
+  it("flags a year printed in a heading outside the quote", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Inventory Year 2022\nResidential Scope1 1200.5 tCO2e",
+      tables: [],
+    });
+    const [v] = verifyObservations(
+      obs({
+        value: "1200.5",
+        unit: "tCO2e",
+        scope: null,
+        year: "2022",
+        quote: "Residential Scope1 1200.5 tCO2e",
+        claimEvidence: { value: "ev_1", unit: "ev_1", year: "ev_2" },
+        extraEvidence: [
+          { id: "ev_2", page: 1, kind: "text", quote: "Inventory Year 2022" },
+        ],
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.year).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("keeps the amount and flags a null scope", () => {
+    const [v] = verifyObservations(obs({ scope: null }), prose, ccTextMatch);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "scope_unresolved",
+    });
+    expect(v.status).toBe("needs_review");
+  });
+
+  it("asks for review when the claim text is not in the value quote", () => {
+    const [v] = verifyObservations(
+      obs({ unit: "kt CO2e" }),
+      prose,
+      ccTextMatch,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not match Scope 1 inside Scope 12", () => {
+    const text = "Residential buildings: 1,200 tCO2e in Scope 12";
+    const [v] = verifyObservations(
+      obs({ quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends context to review when the value failed", () => {
+    const [v] = verifyObservations(
+      obs({ value: "1,800", year: null }),
+      prose,
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("failed");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.year).toBeUndefined();
+  });
+});
+
+describe("table context", () => {
+  const table = {
+    id: "p46_t1",
+    headers: ["Sector", "Scope 1", "Scope 2"],
+    rows: [["I.1 Residential buildings", "196,407", "196,407"]],
+  };
+  const pages = pageMap({ page: 46, text: "...", tables: [table] });
+  const tableObs = (input: ObsInput) =>
+    obs({
+      value: "196,407",
+      unit: null,
+      quote: "196,407",
+      page: 46,
+      kind: "table",
+      ...input,
+    });
+
+  it("verifies Scope 1 from the column header", () => {
+    const [v] = verifyObservations(
+      tableObs({
+        rowLabel: "I.1 Residential buildings",
+        locator: {
+          rowLabel: "I.1 Residential buildings",
+          columnHeader: "Scope 1",
+        },
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.rowLabel).toEqual({
+      status: "verified",
+      method: "row_label",
+    });
+    expect(v.status).toBe("verified");
+  });
+
+  it("records context_mismatch when a Scope 1 claim cites the Scope 2 cell", () => {
+    const [v] = verifyObservations(
+      tableObs({
+        locator: {
+          rowLabel: "I.1 Residential buildings",
+          columnHeader: "Scope 2",
+        },
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("asks for visual review when two cells match and the locator is missing", () => {
+    const [v] = verifyObservations(tableObs({}), pages, ccTextMatch);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("asks for visual review when the locator matches no cell", () => {
+    const [v] = verifyObservations(
+      tableObs({
+        locator: { rowLabel: "I.2 Commercial", columnHeader: "Scope 1" },
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("verifies a unit printed in another header of the same table", () => {
+    const withUnit = {
+      id: "p46_t1",
+      headers: ["Sector (tCO2e)", "Scope 1", "Scope 2"],
+      rows: [["I.1 Residential buildings", "196,407", "12,300"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [withUnit] }),
+      ccTextMatch,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("records quote_not_on_page when the table quote equals no cell", () => {
+    const [v] = verifyObservations(
+      tableObs({ value: "196,408", quote: "196,408" }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+});
+
+describe("issues", () => {
+  it("numbers issues in output order across observations", () => {
+    const candidate = obs({ value: "1,800" });
+    candidate.observations.push(observation({ scope: null }));
+    const [first, second] = verifyObservations(candidate, prose, ccTextMatch);
+    expect(first.issues).toEqual([
+      {
+        id: "i1",
+        code: "number_not_in_quote",
+        observationId: "obs_1",
+        field: "value",
+      },
+      {
+        id: "i2",
+        code: "visual_review_required",
+        observationId: "obs_1",
+        field: "unit",
+      },
+      {
+        id: "i3",
+        code: "visual_review_required",
+        observationId: "obs_1",
+        field: "scope",
+      },
+    ]);
+    expect(second.observationId).toBe("obs_2");
+    expect(second.issues).toEqual([
+      {
+        id: "i4",
+        code: "scope_unresolved",
+        observationId: "obs_2",
+        field: "scope",
+      },
+    ]);
+  });
+});

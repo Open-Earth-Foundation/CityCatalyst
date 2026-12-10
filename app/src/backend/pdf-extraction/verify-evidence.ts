@@ -332,11 +332,14 @@ function verifyTableContext(
     [own, table.headers[0]].some((h) => MULTIPLIER.test(h))
   )
     return review("visual_review_required");
-  // A unit may also head the row-label column; other data columns say nothing
-  // about this cell.
+  // A unit may also head the row-label column, but only for a column that
+  // prints no unit of its own ("Share (%)" is not in tCO2e). Other data
+  // columns say nothing about this cell.
   const tied = (
     field === "unit"
-      ? [...new Set([own, table.headers[0]])].filter(unitReadable)
+      ? [
+          ...new Set([own, ...(OWN_UNIT.test(own) ? [] : [table.headers[0]])]),
+        ].filter(unitReadable)
       : [own]
   ).filter(inHeader);
   // "tCO2e per capita" is a rate, not an amount in tCO2e.
@@ -357,6 +360,10 @@ function verifyTableContext(
 }
 
 const CO2E = /CO[2\u2082][\s-]?e/i;
+// A header declares its own unit with %, a parenthesis, a rate, a CO2e unit or
+// a known non-CO2e unit word.
+const OWN_UNIT =
+  /[%(/]|CO[2\u2082][\s-]?e|(?<![\p{L}\p{N}])(?:per|percent|[kMGT]Wh|[GTP]J|km|m3|m\u00b3|litres?|liters?|tonnes?|tons?|kg|t)(?![\p{L}\p{N}])/iu;
 // "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
 // "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
 const MULTIPLIER =

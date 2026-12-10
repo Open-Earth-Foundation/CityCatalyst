@@ -999,3 +999,64 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     });
   });
 });
+
+describe("table unit from the row-label header (R24)", () => {
+  it.each([
+    ["Scope 1 share (%)"],
+    ["Scope 1 energy (MWh)"],
+    ["Scope 1 per capita"],
+    ["Scope 1 GWh"],
+    ["Scope 1 / capita"],
+  ])(
+    "does not lend the row-label header's unit to a column headed %j",
+    (header) => {
+      const table = {
+        id: "p46_t1",
+        headers: ["Sector (tCO2e)", "Scope 1 total", header],
+        rows: [["Residential", "1,200", "12.5"]],
+      };
+      const [v] = verifyObservations(
+        obs({
+          value: "12.5",
+          unit: "tCO2e",
+          scope: null,
+          quote: "12.5",
+          page: 46,
+          kind: "table",
+          locator: { rowLabel: "Residential", columnHeader: header },
+        }),
+        pageMap({ page: 46, text: "...", tables: [table] }),
+        ccTextMatch,
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("does not verify the reviewer's share-column case", () => {
+    const table = {
+      id: "p1_t1",
+      headers: ["Sector (tCO2e)", "Scope 1", "Scope 1 share (%)"],
+      rows: [["Residential", "1,200", "12.5"]],
+    };
+    const [v] = verifyObservations(
+      obs({
+        value: "12.5",
+        unit: "tCO2e",
+        quote: "12.5",
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: "Scope 1 share (%)" },
+      }),
+      pageMap({ page: 1, text: "| t |", tables: [table] }),
+      ccTextMatch,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
+  });
+});

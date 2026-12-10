@@ -26,7 +26,7 @@ import {
 import { extractInventoryFromDocument } from "@/backend/InventoryExtractionService";
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   syncGHGIImportedInventorySource,
   syncGHGIOcrArtifact,

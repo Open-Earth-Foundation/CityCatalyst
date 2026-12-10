@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import env from "@next/env";
 import { CcraIngestPlugin } from "@/backend/ingest/plugins/CcraIngestPlugin";
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
-import { loadLLMConfig } from "@/backend/llm";
+import { loadLLMConfig } from "@/modules/shared/llm";
 import { readOcrCache, type OcrCache } from "../crva-eval/ocr-cache";
 import {
   APP_DIR,

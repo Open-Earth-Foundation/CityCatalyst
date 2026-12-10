@@ -7,8 +7,8 @@ import {
   loadLLMFileConfig,
   resetLLMConfigCache,
   resolveLLMConfigPath,
-} from "@/backend/llm/config";
-import { LLMError, LLMErrorCode } from "@/backend/llm/types";
+} from "@/modules/shared/llm/config";
+import { LLMError, LLMErrorCode } from "@/modules/shared/llm/types";
 
 const ROLE = "    name: gpt-5.6-luna\n";
 

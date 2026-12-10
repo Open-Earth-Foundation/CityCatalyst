@@ -70,7 +70,7 @@ import {
 } from "@/backend/chat/climate-advisor";
 import { issueClimateAdvisorUserToken } from "@/backend/climate-advisor-token";
 import { buildClimateAdvisorMessagePayload } from "@/backend/chat/message-payload";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 
 // Conflict codes the Concept Note chat handles; other CA errors stay opaque.

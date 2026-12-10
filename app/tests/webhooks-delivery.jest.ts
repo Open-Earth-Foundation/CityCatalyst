@@ -33,7 +33,7 @@ jest.unstable_mockModule("@/backend/webhooks/WebhookService", () => ({
   },
 }));
 
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: {
     error: jest.fn(),
     info: jest.fn(),

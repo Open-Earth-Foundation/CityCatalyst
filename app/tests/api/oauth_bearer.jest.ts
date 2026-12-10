@@ -1,12 +1,9 @@
 /**
- * CC-1273: characterization tests for how apiHandler treats an OAuth access
- * token (getBearerToken and makeOAuthUserSession in util/api.ts).
+ * CC-1273 / CC-1283: characterization tests for how apiHandler treats an OAuth
+ * access token (getBearerToken and makeOAuthUserSession in util/api.ts).
  *
- * These pin behavior that must survive moving token checks out of this app
- * (CC-1278, CC-1281): which tokens are accepted, which scope each HTTP method
- * needs, revocation, and what the session carries. They use the local signing
- * key. Behavior that is meant to change is left out on purpose: the session's
- * `expires`, the status for a deleted user, and the separate client lookup.
+ * After CC-1283, local grant/client tables are gone — JWKS-verified scope
+ * claims are trusted without an OAuthClientAuthz lookup.
  */
 import {
   afterAll,
@@ -20,11 +17,9 @@ import {
 } from "@jest/globals";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/models";
-import { OAuthClient } from "@/models/OAuthClient";
-import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
 import { OAuthTokenType, signOAuthToken } from "@/lib/auth/oauth-signing";
 import { apiHandler } from "@/util/api";
-import { FeatureFlags, setFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, setFeatureFlag } from "@/modules/shared/feature-flags";
 import {
   expectStatusCode,
   setupOAuthSigningKey,
@@ -39,8 +34,6 @@ const CLIENT_ID = "oauth-bearer-test-client";
 describe("OAuth access tokens in apiHandler", () => {
   const saved: Record<string, string | undefined> = {};
   let oldFeatureFlag: boolean;
-  let grantUpdate: ReturnType<typeof jest.fn>;
-  let findGrant: ReturnType<typeof jest.spyOn>;
   let findUser: ReturnType<typeof jest.spyOn>;
 
   // Reports the session, so tests can see what a token turned into.
@@ -93,14 +86,6 @@ describe("OAuth access tokens in apiHandler", () => {
     process.env.HOST = ORIGIN;
     setupOAuthSigningKey();
 
-    // No database: the client, the grant and the user are stubbed.
-    jest
-      .spyOn(OAuthClient, "findByPk")
-      .mockResolvedValue({ clientId: CLIENT_ID } as never);
-    grantUpdate = jest.fn(async () => undefined);
-    findGrant = jest
-      .spyOn(OAuthClientAuthz, "findOne")
-      .mockResolvedValue({ update: grantUpdate } as never);
     findUser = jest.spyOn(db.models.User, "findOne").mockResolvedValue({
       userId: USER_ID,
       name: "Bearer Tester",
@@ -142,16 +127,6 @@ describe("OAuth access tokens in apiHandler", () => {
       const res = await call(accessToken());
       expect((await res.json()).user.role).toBe("user");
     });
-
-    it("looks up the grant for this client and user, and records that it was used", async () => {
-      await call(accessToken());
-      expect(findGrant).toHaveBeenCalledWith({
-        where: { clientId: CLIENT_ID, userId: USER_ID },
-      });
-      expect(grantUpdate).toHaveBeenCalledTimes(1);
-      const [update] = grantUpdate.mock.calls[0] as [{ lastUsed: Date }];
-      expect(update.lastUsed).toBeInstanceOf(Date);
-    });
   });
 
   describe("tokens that are refused", () => {
@@ -170,13 +145,6 @@ describe("OAuth access tokens in apiHandler", () => {
       expect((await res.json()).error.message).toBe("Token missing scope");
     });
 
-    it("answers 401 once the user has revoked the app, even though the token has not expired", async () => {
-      findGrant.mockResolvedValue(null as never);
-      const res = await call(accessToken());
-      await expectStatusCode(res, 401);
-      expect((await res.json()).error.message).toBe("Authorization revoked");
-    });
-
     it("answers 401 when OAuth is switched off, even for a valid token", async () => {
       setFeatureFlag(FeatureFlags.OAUTH_ENABLED, false);
       try {
@@ -186,9 +154,8 @@ describe("OAuth access tokens in apiHandler", () => {
       }
     });
 
-    it("does not look up the grant or the user for a token it refuses", async () => {
+    it("does not look up the user for a token it refuses", async () => {
       await call(accessToken({ expiresIn: -60 }));
-      expect(findGrant).not.toHaveBeenCalled();
       expect(findUser).not.toHaveBeenCalled();
     });
   });

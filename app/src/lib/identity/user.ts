@@ -1,7 +1,7 @@
 import { UniqueConstraintError } from "sequelize";
 import { db } from "@/models";
 import { Roles } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export type OidcProfileClaims = {
   sub: string;

@@ -1,6 +1,6 @@
 import { Op, Sequelize, type Transaction, type WhereOptions } from "sequelize";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InviteStatus } from "@/util/types";
 import {
   cutoffDate,
@@ -131,10 +131,6 @@ async function anonymizeInactiveAccounts(
             email: anonymizedEmail(user.userId),
             pictureUrl: null,
             title: null,
-            passwordHash: null,
-            twoFactorEnabled: false,
-            twoFactorSecret: null,
-            twoFactorRecoveryHashes: [],
             anonymizedAt: now,
           } as unknown as Parameters<typeof user.update>[0],
           { transaction },

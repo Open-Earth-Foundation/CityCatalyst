@@ -65,25 +65,46 @@ const NUMBER_RUN =
 
 /**
  * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
- * "CH4", "I.1"), is part of a name, not a number. A following letter is
- * allowed: OCR prints "1,200tCO2e". The glued token is skipped and matching
- * resumes after it, so "Scope1 850.2" yields "850.2", not "1 850.2".
+ * "CH4", "I.1", "Total1 200"), is part of a name, not a number, and is dropped
+ * whole. A following letter is allowed: OCR prints "1,200tCO2e".
+ *
+ * Exception: when the glued token is a known label digit (see
+ * `isLabelToken`), only that token is skipped and matching resumes after it,
+ * so "Scope1 850.2" yields "850.2". Any other glued label could hide a
+ * space-grouped number ("Total1 200" is 1 200), so its run is not restarted.
  */
 const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
+const GAS_FORMULA_PREFIX: Record<string, string> = {
+  CO: "2",
+  CH: "4",
+  N: "2",
+  SF: "6",
+  NF: "3",
+};
+
+function isLabelToken(before: string, token: string, after: string): boolean {
+  if (/(?<!\p{L})scope$/iu.test(before)) return /^[123]$/.test(token);
+  if (/(?<![\p{L}\p{N}])(?:VII|VI|V|IV|III|II|I)\.$/.test(before))
+    return /^\d+(?:\.\d+)*$/.test(token);
+  const gas = /(?<!\p{L})(CO|CH|N|SF|NF)$/u.exec(before)?.[1];
+  if (gas === undefined || GAS_FORMULA_PREFIX[gas] !== token) return false;
+  return gas !== "N" || after.startsWith("O");
+}
 
 function rawRuns(text: string): Run[] {
   const runs: Run[] = [];
   const re = new RegExp(NUMBER_RUN.source, "g");
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    const glued = /\p{L}[.,]?$/u.test(
-      text.slice(Math.max(0, m.index - 2), m.index),
-    );
-    if (!glued) {
+    const before = text.slice(0, m.index);
+    if (!/\p{L}[.,]?$/u.test(before.slice(-2))) {
       runs.push({ text: m[0], start: m.index, end: m.index + m[0].length });
       continue;
     }
     const token = LEADING_TOKEN.exec(m[0])?.[0] ?? m[0];
-    re.lastIndex = m.index + token.length;
+    const after = text.slice(m.index + token.length);
+    if (isLabelToken(before, token, after)) {
+      re.lastIndex = m.index + token.length;
+    }
   }
   return runs;
 }

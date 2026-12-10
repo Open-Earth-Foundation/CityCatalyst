@@ -810,24 +810,33 @@ describe("issues", () => {
 });
 
 describe("verifyObservations, number glued to a label", () => {
-  const text = "Residential Scope1 850.2 tCO2e";
-  const page = pageMap({ page: 1, text, tables: [] });
-  const value = (claim: string) =>
+  const status = (text: string, claim: string) =>
     verifyObservations(
-      obs({ value: claim, scope: null, quote: text }),
-      page,
+      obs({ value: claim, scope: null, unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
       ccTextMatch,
-    )[0].fields.value;
+    )[0].fields.value?.status;
 
-  it("starts the number after the digit glued to the label", () => {
-    expect(value("850.2")?.status).toBe("verified");
+  it.each([
+    ["Residential Scope1 850.2 tCO2e", "850.2"],
+    ["Residential SCOPE3 410.8 tCO2e", "410.8"],
+    ["Emissions CO2 850 per year", "850"],
+    ["Row I.1 200 tCO2e", "200"],
+    ["Row II.1.2 300 tCO2e", "300"],
+  ])("starts the number after a known label digit: %s", (text, claim) => {
+    expect(status(text, claim)).toBe("verified");
   });
 
-  it("does not read the glued digit as part of the number", () => {
-    expect(value("1 850.2")?.status).not.toBe("verified");
-  });
-
-  it("still treats the 2 in tCO2e as part of the unit", () => {
-    expect(value("2")?.status).toBe("failed");
+  it.each([
+    ["Total1 200 tCO2e", "200"],
+    ["Residential1 200 tCO2e", "200"],
+    ["Value A1 200,5 tCO2e", "200,5"],
+    ["Residential Scope12 300 tCO2e", "300"],
+    ["Residential Scope1 850.2 tCO2e", "1 850.2"],
+    ["Emissions in tCO2e per year", "2"],
+    ["Gas CH4 emissions rose", "4"],
+    ["Row I.1 emissions rose", "1"],
+  ])("does not verify a number inside a label: %s claim %s", (text, claim) => {
+    expect(status(text, claim)).not.toBe("verified");
   });
 });

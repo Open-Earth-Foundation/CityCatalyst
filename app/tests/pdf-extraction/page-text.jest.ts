@@ -76,6 +76,29 @@ describe("parseMarkdownTables", () => {
       "p3_t2",
     ]);
   });
+
+  it("splits two tables that OCR printed without a blank line between them", () => {
+    const md = [
+      "| Sector | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| Waste | 9.00 |",
+      "| Sector | Scope 2 (tCO2e) |",
+      "| --- | --- |",
+      "| Buildings | 1.25 |",
+    ].join("\n");
+    expect(parseMarkdownTables(md, 1)).toEqual([
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [["Waste", "9.00"]],
+      },
+      {
+        id: "p1_t2",
+        headers: ["Sector", "Scope 2 (tCO2e)"],
+        rows: [["Buildings", "1.25"]],
+      },
+    ]);
+  });
 });
 
 describe("buildPageText", () => {

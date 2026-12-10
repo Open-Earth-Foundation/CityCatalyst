@@ -66,7 +66,12 @@ function findTableBlocks(lines: string[]): TableBlock[] {
     const headers = splitRow(lines[i]);
     const rows: string[][] = [];
     i += 2;
-    while (i < lines.length && CELL_PIPE.test(lines[i])) {
+    // A row followed by a separator is the header of the next table.
+    while (
+      i < lines.length &&
+      CELL_PIPE.test(lines[i]) &&
+      !(i + 1 < lines.length && isSeparator(splitRow(lines[i + 1])))
+    ) {
       rows.push(splitRow(lines[i]));
       i += 1;
     }

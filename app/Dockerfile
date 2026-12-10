@@ -27,5 +27,6 @@ COPY --from=full-build /app/next.config.mjs ./next.config.mjs
 COPY --from=full-build /app/llm_config.yaml ./llm_config.yaml
 # Read at runtime by src/backend/pdf-extraction/registry.ts (adapter prompts).
 COPY --from=full-build /app/src/backend/pdf-extraction/adapters ./src/backend/pdf-extraction/adapters
+COPY --from=full-build /app/src/backend/pdf-extraction/methods/replay/responses ./src/backend/pdf-extraction/methods/replay/responses
 EXPOSE 3000
 CMD ["npm", "run", "start"]

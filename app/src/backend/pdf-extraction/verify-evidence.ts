@@ -164,9 +164,11 @@ function numberOutcome(
   method: FieldOutcome["method"],
 ): FieldOutcome {
   // OCR emphasis and soft hyphens may sit between the number and a bracket.
-  const enclosed = (r: Run) =>
-    text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "").endsWith("(") &&
-    text.slice(r.end).replace(/^[\s*\u00ad]+/u, "").startsWith(")");
+  const enclosed = (r: Run) => {
+    const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
+    const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
+    return before.endsWith("(") && after.startsWith(")");
+  };
   if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
   return runs.length > 0
     ? review("visual_review_required")
@@ -337,6 +339,9 @@ function verifyTableContext(
       ? [...new Set([own, table.headers[0]])].filter(unitReadable)
       : [own]
   ).filter(inHeader);
+  // "tCO2e per capita" is a rate, not an amount in tCO2e.
+  if (field === "unit" && tied.some((h) => isRate(h, claim, tm)))
+    return review("visual_review_required");
   if (tied.length > 0) {
     return tied.some((h) => !hasOtherNumber(h, contextTexts, null, tm))
       ? { status: "verified", method: "column_header" }
@@ -380,6 +385,39 @@ function headerUnits(header: string): CanonicalUnit[] {
   return units;
 }
 
+const RATE = /^\s*(?:\/|per(?![\p{L}\p{N}]))/iu;
+
+/** Whether the unit is printed as a rate: "tCO2e per capita", "tCO2e/yr". */
+function isRate(text: string, unit: string, tm: TextMatch): boolean {
+  const t = tm.normalize(text);
+  const u = tm.normalize(unit);
+  return occurrences(t, u).some((i) => RATE.test(t.slice(i + u.length)));
+}
+
+/**
+ * Whether the unit is printed right after the value, with only whitespace
+ * between, and not as a rate. Anything between them may scale the value:
+ * "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e.
+ */
+function unitFollowsValue(
+  quote: string,
+  value: string,
+  unit: string,
+  tm: TextMatch,
+): boolean {
+  const q = tm.normalize(quote);
+  const u = tm.normalize(unit);
+  return valueRuns(q, value, tm).some((r) => {
+    const rest = q.slice(r.end).replace(/^\s*/, "");
+    return (
+      u !== "" &&
+      rest.startsWith(u) &&
+      !/[\p{L}\p{N}]/u.test(rest.charAt(u.length)) &&
+      !RATE.test(rest.slice(u.length))
+    );
+  });
+}
+
 function verifyContext(
   c: Claim,
   valueEvidenceId: string,
@@ -389,8 +427,12 @@ function verifyContext(
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
   const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
+  const inQuote =
+    c.field === "unit"
+      ? unitFollowsValue(ev.quote, c.value, c.claim, tm)
+      : occurs(ev.quote, c.claim, tm);
   return c.evidenceId === valueEvidenceId &&
-    occurs(ev.quote, c.claim, tm) &&
+    inQuote &&
     !(checksNumbers && hasOtherNumber(ev.quote, c.contextTexts, c.value, tm))
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");

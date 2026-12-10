@@ -895,3 +895,107 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
     expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1")).toBe(false);
   });
 });
+
+describe("verifyObservations, unit tied to the value (R22)", () => {
+  const prosePage = (
+    text: string,
+    quote: string,
+    value: string,
+    unit: string,
+  ) =>
+    verifyObservations(
+      obs({ value, unit, quote }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    [
+      "Scope 1 emissions were 1.2 million tonnes CO2e in 2022.",
+      "Scope 1 emissions were 1.2 million tonnes CO2e",
+      "1.2",
+      "tonnes CO2e",
+    ],
+    [
+      "Scope 1 emissions were 1,200 thousand tCO2e in 2022.",
+      "Scope 1 emissions were 1,200 thousand tCO2e",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "1.2",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1,200 kg CO2e Per Person in Scope 1",
+      "Residential: 1,200 kg CO2e Per Person in Scope 1",
+      "1,200",
+      "kg CO2e",
+    ],
+    [
+      "Residential: 1,200 tCO2e/yr in Scope 1",
+      "Residential: 1,200 tCO2e/yr in Scope 1",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1,200 tCO2e / resident in Scope 1",
+      "Residential: 1,200 tCO2e / resident in Scope 1",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Scope 1 tCO2e for residential: 1,200 in 2022",
+      "Scope 1 tCO2e for residential: 1,200",
+      "1,200",
+      "tCO2e",
+    ],
+  ])("sends the unit to review in %j", (text, quote, value, unit) => {
+    const v = prosePage(text, quote, value, unit);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200"],
+    ["Residential buildings: 1,200tCO2e in Scope 1", "1,200"],
+    ["Residential buildings Scope 1 1200.5 tCO2e", "1200.5"],
+  ])("verifies a unit printed right after the value: %j", (text, value) => {
+    const v = prosePage(text, text, value, "tCO2e");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it.each([
+    [["Sector", "Scope 1 (tCO2e per capita)"]],
+    [["Sector", "Scope 1 (tCO2e/cap)"]],
+    [["Sector (tCO2e per capita)", "Scope 1"]],
+  ])("sends a per-unit header to review: %j", (headers) => {
+    const table = {
+      id: "p46_t1",
+      headers,
+      rows: [["Residential", "1.2"]],
+    };
+    const [v] = verifyObservations(
+      obs({
+        value: "1.2",
+        unit: "tCO2e",
+        quote: "1.2",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: headers[1] },
+      }),
+      pageMap({ page: 46, text: "...", tables: [table] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});

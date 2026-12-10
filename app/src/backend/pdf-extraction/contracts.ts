@@ -30,6 +30,10 @@ export type FailureCode =
   | "no_saved_response"
   | "invalid_model_output"
   | "source_unavailable"
+  // The signed URL was refused (HTTP 401 or 403), usually because it expired
+  // while the job waited. Retrying cannot help: the caller resubmits with a
+  // new URL and a new idempotency key.
+  | "source_url_expired"
   | "source_changed"
   | "page_text_failed"
   | "attempts_exhausted"
@@ -40,9 +44,14 @@ export const extractionRequestSchema = z.object({
   requestingModule: z.string().min(1),
   ingestItemId: z.string().optional(),
   idempotencyKey: z.uuid(),
+  // The calling app passes a short-lived signed HTTPS URL to the PDF. The URL is
+  // a bearer credential: it is used to download the file and is never copied
+  // into results, artifacts or logs. documentId and version stay the stable
+  // reference for idempotency and provenance.
   source: z.object({
     documentId: z.uuid(),
     version: z.number().int().positive(),
+    url: z.url({ protocol: /^https$/ }),
   }),
   requestedCategories: z.array(z.string().min(1)).min(1),
   documentType: z.string().optional(),

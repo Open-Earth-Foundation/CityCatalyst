@@ -17,6 +17,7 @@ import { savedResponseName } from "@/backend/pdf-extraction/methods/replay";
 import type { SavedResponse } from "@/backend/pdf-extraction/methods/replay";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
+import type { SourceRef } from "@/backend/pdf-extraction/contracts";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
 const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
@@ -47,6 +48,7 @@ function run(
   saved: SavedResponse,
   pt: PageTextResult = pageText,
   hint?: "en-US" | "de-DE",
+  source: SourceRef = { documentId: "doc-1", version: 1 },
 ) {
   const parsed = parseCandidates(ghgiAdapter, saved.envelope.data);
   const verification = verifyObservations(parsed.output, pt.pages, ccTextMatch);
@@ -59,7 +61,7 @@ function run(
   );
   return buildCheckedResult({
     runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
+    source,
     adapter: ghgiAdapter,
     parsed,
     verification,
@@ -73,6 +75,19 @@ const clone = (saved: SavedResponse): SavedResponse =>
   JSON.parse(JSON.stringify(saved));
 
 describe("pipeline", () => {
+  it("never copies the signed source URL into the result", () => {
+    // The request's source carries a signed URL, a bearer credential. A caller
+    // that passes it through as the SourceRef must not leak it into the result.
+    const requestSource = {
+      documentId: "doc-1",
+      version: 1,
+      url: "https://bucket.s3.amazonaws.com/inventory.pdf?X-Amz-Signature=abc",
+    };
+    const result = run(sampleResponse, pageText, undefined, requestSource);
+    expect(result.source).toEqual({ documentId: "doc-1", version: 1 });
+    expect(JSON.stringify(result)).not.toContain("X-Amz-Signature");
+  });
+
   it("returns the Residential value verified, with evidence, normalized to tonnes", () => {
     const result = run(sampleResponse);
     const residential = result.observations.find((o) =>

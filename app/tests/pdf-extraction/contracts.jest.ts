@@ -13,7 +13,11 @@ const validRequest = {
   requestingModule: "ghgi",
   ingestItemId: "item_41",
   idempotencyKey: "02df9383-aeed-4523-86b8-33c085e01851",
-  source: { documentId: "9b2f6c1e-7d4a-4f0b-8a55-0c1d2e3f4a5b", version: 1 },
+  source: {
+    documentId: "9b2f6c1e-7d4a-4f0b-8a55-0c1d2e3f4a5b",
+    version: 1,
+    url: "https://bucket.s3.amazonaws.com/inventory.pdf?X-Amz-Signature=abc",
+  },
   requestedCategories: ["inventory_emissions"],
   documentType: "inventory_report",
   scope: { mode: "full_document" },
@@ -48,6 +52,18 @@ describe("PDF extraction contracts", () => {
         idempotencyKey: "not-a-uuid",
       }).success,
     ).toBe(false);
+  });
+
+  it("requires an HTTPS source URL", () => {
+    const withUrl = (url: unknown) =>
+      extractionRequestSchema.safeParse({
+        ...validRequest,
+        source: { ...validRequest.source, url },
+      }).success;
+    expect(withUrl(undefined)).toBe(false);
+    expect(withUrl("http://bucket.s3.amazonaws.com/inventory.pdf")).toBe(false);
+    expect(withUrl("file:///etc/passwd")).toBe(false);
+    expect(withUrl("not a url")).toBe(false);
   });
 
   it("rejects a non-integer evidence page", () => {

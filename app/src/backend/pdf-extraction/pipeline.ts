@@ -234,7 +234,12 @@ export function buildCheckedResult(input: {
   return {
     contractVersion: "1",
     runId: input.runId,
-    source: input.source,
+    // Copied field by field so a request source carrying the signed URL cannot
+    // leak it into the result.
+    source: {
+      documentId: input.source.documentId,
+      version: input.source.version,
+    },
     adapter: { id: input.adapter.id, version: input.adapter.version },
     observations,
     evidence: evidence.map((e) => ({

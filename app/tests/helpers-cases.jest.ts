@@ -42,8 +42,8 @@ describe("cases helper", () => {
     expect(order).toEqual(["c", "d", "e"]);
     expect(resets).toEqual([1, 2]);
 
-    // One failure: the original assertion error is rethrown with the case
-    // named, so Jest still shows its matcher diff and code frame.
+    // One failure: retain the matcher diff and original stack while leaving
+    // a reusable assertion error unchanged.
     order.length = 0;
     let original: unknown;
     const single = await cases({
@@ -59,7 +59,10 @@ describe("cases helper", () => {
       h: body("h"),
     }).catch((error: unknown) => error);
     expect(order).toEqual(["f", "g", "h"]);
-    expect(single).toBe(original);
+    expect(single).not.toBe(original);
+    expect((single as Error).cause).toBe(original);
+    expect((original as Error).message).not.toContain('Case "g":');
+    expect((original as Error).stack).not.toMatch(/^Case "g":/);
     expect((single as Error).message).toMatch(/^Case "g": [^]*toBe/);
     expect((single as Error).stack).toMatch(/^Case "g": /);
     expect(single).toHaveProperty("matcherResult");
@@ -84,7 +87,9 @@ describe("cases helper", () => {
     const named = await cases({ o: () => Promise.reject(foreign) }).catch(
       (error: unknown) => error,
     );
-    expect(named).toBe(foreign);
+    expect(named).not.toBe(foreign);
+    expect((named as Error).cause).toBe(foreign);
+    expect(foreign.message).toBe("from another realm");
     expect((named as Error).message).toBe('Case "o": from another realm');
 
     // Several failures: one error that names each failing case.
@@ -113,3 +118,51 @@ describe("cases helper", () => {
     ).rejects.toThrow('Case "m": reset broke');
   });
 });
+
+// Exercise actual Jest timeouts. The following test releases the old promise
+// after teardown; the old group must not touch the new test's mocks or state.
+for (const phase of ["body", "reset"] as const) {
+  describe(`cases timeout during ${phase}`, () => {
+    let release: () => void;
+    let pending: Promise<void>;
+    let laterBodies = 0;
+    let resets = 0;
+
+    it.failing(
+      "times out while a case is pending",
+      () => {
+        const blocked = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        pending = cases(
+          {
+            first: () => (phase === "body" ? blocked : undefined),
+            second: () => {
+              laterBodies++;
+            },
+          },
+          {
+            reset: () => {
+              resets++;
+              return blocked;
+            },
+          },
+        );
+        return pending;
+      },
+      100,
+    );
+
+    // Deliberately reuse the name: identity cannot rely on currentTestName alone.
+    it("times out while a case is pending", async () => {
+      const mock = jest.fn();
+      mock();
+      mock();
+      release();
+      await pending;
+      expect(mock).toHaveBeenCalledTimes(2);
+      expect(laterBodies).toBe(0);
+      expect(resets).toBe(phase === "reset" ? 1 : 0);
+    });
+  });
+}

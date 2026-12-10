@@ -40,8 +40,8 @@ const config: JestConfigWithTsJest = {
   // Workers are child processes that Jest replaces once their heap passes this limit.
   // A test file's modules are never freed (Node vm modules), and starting V8 coverage for
   // the next file costs time for every script still loaded, so in a long-lived worker each
-  // file took seconds longer than the one before. With this limit a worker serves roughly
-  // one heavy file, and the full suite takes less than half the time it did.
+  // file can take longer than the one before. This limit bounds that accumulation
+  // by recycling workers between files; it is not a measured speedup guarantee.
   // Child processes, not worker threads: recycled threads sometimes failed to resolve
   // modules ("Could not locate module @/models"). BigInt values, the reason threads were
   // turned on under Jest 29, cross the process boundary fine since Jest 30.

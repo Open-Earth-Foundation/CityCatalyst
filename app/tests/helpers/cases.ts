@@ -1,5 +1,12 @@
-import { jest } from "@jest/globals";
+import { afterEach, expect, jest } from "@jest/globals";
 import { types } from "node:util";
+
+// A timeout does not cancel the test's promises. Invalidate their continuations
+// during teardown, even when the next test has the same name.
+let testGeneration = 0;
+afterEach(() => {
+  testGeneration++;
+});
 
 type CaseBody = () => void | Promise<void>;
 
@@ -29,40 +36,39 @@ function describeFailure(label: string, error: unknown): string {
   return `Case "${label}": ${String(error)}`;
 }
 
-// Names the case on the original error, so Jest still shows its diff and
-// code frame. Some errors (ZodError, DOMException) have a getter-only
-// `message`; those are wrapped in a new error with the original as `cause`.
+// Keep Jest's matcher details and original stack without changing an error
+// that a mock or another test may reuse. Getter-only errors work here too.
 function labelFailure(label: string, error: unknown): Error {
   const description = describeFailure(label, error);
-  if (isError(error)) {
-    const message = `Case "${label}": ${error.message}`;
-    try {
-      error.message = message;
-      error.stack = description;
-      if (error.message === message) {
-        return error;
-      }
-    } catch {
-      // Fall through to the wrapper below.
-    }
+  const labelled = new Error(
+    isError(error) ? `Case "${label}": ${error.message}` : description,
+    { cause: error },
+  );
+  labelled.stack = description;
+  if (isError(error) && "matcherResult" in error) {
+    Object.defineProperty(labelled, "matcherResult", {
+      value: error.matcherResult,
+      enumerable: true,
+    });
   }
-  return Object.assign(new Error(description), { cause: error });
+  return labelled;
 }
 
 /**
  * Runs several labelled cases inside one Jest test.
  *
  * Use it where several checks cover the same unit and differ only in input.
- * Every case runs even when an earlier one fails, and the error names each
- * failing case, so a failure is reported as precisely as with separate tests.
+ * Cases continue after assertion failures and the error names each failing
+ * case. Jest reports timing and name filters for the enclosing test only.
  *
  * Mock calls are cleared before each later case, which is what `clearMocks`
  * in jest.config.ts does between tests. Anything else a `beforeEach` or
  * `afterEach` would do belongs in `options.reset`.
  *
- * Cases share the enclosing test's timeout. A case that never settles times
- * out the whole test: Jest's timeout message names no case, and the later
- * cases do not run.
+ * Cases share the enclosing test's timeout. Jest cannot cancel an in-flight
+ * body or reset. After teardown, or once Jest starts the next test, a resumed
+ * group stops before clearing mocks or starting another reset/body. In-flight
+ * work still needs its own cleanup; Jest's timeout message names no case.
  */
 export function cases(list: CaseEntries, options?: CasesOptions): Promise<void>;
 export function cases(
@@ -78,19 +84,27 @@ export async function cases(
     : Object.entries(list);
   const failures: Array<{ label: string; error: unknown }> = [];
 
+  const generation = testGeneration;
+  const testName = expect.getState().currentTestName;
+  const isActive = () =>
+    generation === testGeneration &&
+    testName === expect.getState().currentTestName;
+
   for (const [index, [label, body]] of entries.entries()) {
+    if (!isActive()) return;
     try {
       if (index > 0) {
         jest.clearAllMocks();
         await options.reset?.();
       }
+      if (!isActive()) return;
       await body();
     } catch (error) {
       failures.push({ label, error });
     }
   }
 
-  if (failures.length === 0) {
+  if (!isActive() || failures.length === 0) {
     return;
   }
 

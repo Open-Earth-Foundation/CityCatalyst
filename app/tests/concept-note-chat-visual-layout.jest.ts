@@ -56,21 +56,26 @@ describe("prepareVisualDocument", () => {
     cases({
       "parses the model HTML once and adapts the sanitized DOM": () => {
         const parse = jest.spyOn(DOMParser.prototype, "parseFromString");
-        const visual = prepareVisualDocument(
-          `<table onclick="steal()"><tbody><tr><td>D01</td><td>1 ktCO₂e</td></tr></tbody></table><script>alert(1)</script>`,
-        );
-        expect(parse).toHaveBeenCalledTimes(1);
-        parse.mockRestore();
+        try {
+          const visual = prepareVisualDocument(
+            `<table onclick="steal()"><tbody><tr><td>D01</td><td>1 ktCO₂e</td></tr></tbody></table><script>alert(1)</script>`,
+          );
+          expect(parse).toHaveBeenCalledTimes(1);
 
-        expect(visual.hasContent).toBe(true);
-        expect(
-          visual.srcDoc.startsWith(
-            '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"',
-          ),
-        ).toBe(true);
-        expect(visual.srcDoc).not.toMatch(/script|onclick/);
-        expect(visual.srcDoc).toContain('<div class="cc-visual-table-scroll">');
-        expect(visual.srcDoc).toContain("<td>D01</td><td>1 ktCO₂e</td>");
+          expect(visual.hasContent).toBe(true);
+          expect(
+            visual.srcDoc.startsWith(
+              '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"',
+            ),
+          ).toBe(true);
+          expect(visual.srcDoc).not.toMatch(/script|onclick/);
+          expect(visual.srcDoc).toContain(
+            '<div class="cc-visual-table-scroll">',
+          );
+          expect(visual.srcDoc).toContain("<td>D01</td><td>1 ktCO₂e</td>");
+        } finally {
+          parse.mockRestore();
+        }
       },
       "reports a blank document after sanitizing": () => {
         expect(

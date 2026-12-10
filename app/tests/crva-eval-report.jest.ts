@@ -309,18 +309,21 @@ describe("report hardening", () => {
       },
       "parseLog skips an unparsable last line but not an earlier one": () => {
         const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
-        const ok = JSON.stringify({ fieldId: "A", ok: true });
-        expect(
-          parseLog(`${ok}
+        try {
+          const ok = JSON.stringify({ fieldId: "A", ok: true });
+          expect(
+            parseLog(`${ok}
 {"fieldId":`),
-        ).toHaveLength(1);
-        expect(warn).toHaveBeenCalled();
-        expect(() =>
-          parseLog(`{bad
+          ).toHaveLength(1);
+          expect(warn).toHaveBeenCalled();
+          expect(() =>
+            parseLog(`{bad
 ${ok}
 `),
-        ).toThrow();
-        warn.mockRestore();
+          ).toThrow();
+        } finally {
+          warn.mockRestore();
+        }
       },
     }));
 });

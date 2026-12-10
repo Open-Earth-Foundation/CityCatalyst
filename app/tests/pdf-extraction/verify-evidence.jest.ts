@@ -228,6 +228,47 @@ describe("verifyObservations, value", () => {
     });
   });
 
+  it.each([
+    [
+      "a line break",
+      "Emissions Scope 1\n200 tCO2e. Total 1 200 t",
+      "Scope 1 200 tCO2e",
+      "1 200",
+    ],
+    [
+      "a soft hyphen",
+      "Residential: 1\u00ad200 tCO2e here. Total 1200",
+      "Residential: 1200 tCO2e here",
+      "1200",
+    ],
+  ])(
+    "does not verify a number joined across %s, even if it is elsewhere on the page",
+    (_case, text, quote, value) => {
+      const [v] = verifyObservations(
+        obs({ value, quote }),
+        pageMap({ page: 1, text, tables: [] }),
+        ccTextMatch,
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
+
+  it("sends a number in spaced parentheses to review", () => {
+    const text = "Removals ( 196,407 ) tCO2e";
+    const [v] = verifyObservations(
+      obs({ value: "196,407", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
   it("sends a parenthesized number to review", () => {
     const text = "Removals (196,407) tCO2e";
     const [v] = verifyObservations(
@@ -624,6 +665,32 @@ describe("table context", () => {
       issue: "context_mismatch",
     });
   });
+
+  it.each([
+    [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
+    [["Sector (tCO2e)", "Scope 1 (Gg CO2e)"], "tCO2e"],
+    [["Sector", "Scope 1 ('000 tCO2e)"], "tCO2e"],
+    [["Sector (thousand tonnes CO2e)", "Scope 1"], "tonnes CO2e"],
+  ])(
+    "does not verify a unit from the unreadable header in %j",
+    (headers, unit) => {
+      const table = {
+        id: "p46_t1",
+        headers,
+        rows: [["I.1 Residential buildings", "196,407"]],
+      };
+      const [v] = verifyObservations(
+        tableObs({ unit }),
+        pageMap({ page: 46, text: "...", tables: [table] }),
+        ccTextMatch,
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
 
   it("records quote_not_on_page when the table quote equals no cell", () => {
     const [v] = verifyObservations(

@@ -86,18 +86,10 @@ export function containsWholeNumber(
   return value !== "" && numberRuns(quote).some((r) => r.text === value);
 }
 
-/** Runs equal to the value (space kinds aside) lying wholly within [from, to). */
-function valueRuns(
-  text: string,
-  value: string,
-  tm: TextMatch,
-  from = 0,
-  to = text.length,
-): Run[] {
+/** Runs equal to the value, space kinds aside. */
+function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
   const target = tm.normalize(value);
-  return numberRuns(text).filter(
-    (r) => r.start >= from && r.end <= to && tm.normalize(r.text) === target,
-  );
+  return numberRuns(text).filter((r) => tm.normalize(r.text) === target);
 }
 
 /** Verified only by a bare run: "(196,407)" may be a negative in accounting notation. */
@@ -107,7 +99,8 @@ function numberOutcome(
   method: FieldOutcome["method"],
 ): FieldOutcome {
   const enclosed = (r: Run) =>
-    text.charAt(r.start - 1) === "(" && text.charAt(r.end) === ")";
+    text.slice(0, r.start).trimEnd().endsWith("(") &&
+    text.slice(r.end).trimStart().startsWith(")");
   if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
   return runs.length > 0
     ? review("visual_review_required")
@@ -211,14 +204,23 @@ function verifyValue(
   const text = raw ? page.text : tm.normalize(page.text);
   const quote = raw ? ev.quote : tm.normalize(ev.quote);
   if (!text.includes(quote)) return fail("quote_not_on_page");
-  // Normalizing joins lines, so the value must also be one number in the raw page.
-  if (!raw && valueRuns(page.text, value, tm).length === 0)
-    return fail("number_not_in_quote");
-  // Runs are read from the page, so a quote that cuts into a number ("1,200"
-  // out of "-1,200", "11,200" or "1,200.75") does not count.
-  const runs: Run[] = [];
+  const starts: number[] = [];
   for (let i = text.indexOf(quote); i !== -1; i = text.indexOf(quote, i + 1))
-    runs.push(...valueRuns(text, value, tm, i, i + quote.length));
+    starts.push(i);
+  // Runs are read from the raw page, where line breaks and soft hyphens still
+  // split numbers, and must lie inside a quote occurrence, so a quote that cuts
+  // into a number ("1,200" out of "-1,200" or "1,200.75") does not count. On
+  // the normalized path each run is mapped to its normalized offset; the "x"
+  // keeps normalize from trimming at the cut.
+  const at = (i: number) =>
+    raw ? i : tm.normalize(`${page.text.slice(0, i)}x`).length - 1;
+  const runs = valueRuns(page.text, value, tm)
+    .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
+    .filter(
+      (r) =>
+        text.slice(r.start, r.end) === (raw ? r.text : tm.normalize(r.text)) &&
+        starts.some((i) => r.start >= i && r.end <= i + quote.length),
+    );
   return numberOutcome(runs, text, raw ? "exact_text" : "normalized_text");
 }
 
@@ -246,16 +248,22 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
-  if (field === "unit") {
-    const claimed = canonicalUnit(claim);
-    const printed = headerUnits(own);
-    if (claimed && printed.length > 0 && !printed.includes(claimed))
-      return fail("context_mismatch");
+  const claimed = canonicalUnit(claim);
+  // A header that prints a CO2e unit vouches for the claim only when its unit
+  // reads as the claimed one: "tonnes CO2e" also occurs in "thousand tonnes CO2e".
+  const unitReadable = (h: string) =>
+    !CO2E.test(h) || (claimed !== null && headerUnits(h).includes(claimed));
+  if (field === "unit" && !unitReadable(own)) {
+    return claimed && headerUnits(own).length > 0
+      ? fail("context_mismatch")
+      : review("visual_review_required");
   }
   // A unit may also head the row-label column; other data columns say nothing
   // about this cell.
   const tied = (
-    field === "unit" ? [...new Set([own, table.headers[0]])] : [own]
+    field === "unit"
+      ? [...new Set([own, table.headers[0]])].filter(unitReadable)
+      : [own]
   ).filter(inHeader);
   if (tied.length > 0) {
     return tied.some((h) => !hasOtherNumber(h, contextTexts, null, tm))
@@ -271,8 +279,16 @@ function verifyTableContext(
   return review("visual_review_required");
 }
 
-/** Emissions units a header prints, e.g. "kt CO2e" in "Scope 1 (kt CO2e)". */
+const CO2E = /CO[2\u2082][\s-]?e/i;
+const MULTIPLIER = /^(?:thousands?|millions?|billions?|'000|k|Gg|Mg)$/i;
+
+/**
+ * Emissions units a header prints, e.g. "kt CO2e" in "Scope 1 (kt CO2e)". None
+ * when the header also prints a multiplier ("thousand tonnes CO2e", "'000"):
+ * the unit would read 1000 times too small.
+ */
 function headerUnits(header: string): CanonicalUnit[] {
+  if (header.split(/[\s()[\]/,;:]+/).some((w) => MULTIPLIER.test(w))) return [];
   const units: CanonicalUnit[] = [];
   for (const m of header.matchAll(
     /CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?/gi,

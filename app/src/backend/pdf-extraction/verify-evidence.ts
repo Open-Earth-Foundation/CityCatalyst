@@ -360,10 +360,11 @@ function verifyTableContext(
 }
 
 const CO2E = /CO[2\u2082][\s-]?e/i;
-// A header declares its own unit with %, a parenthesis, a rate, a CO2e unit or
-// a known non-CO2e unit word.
+// A header declares its own unit with %, a parenthesis or bracket, a rate, any
+// CO2 unit (with or without "e"), or a known mass, energy or volume unit word
+// such as kt, Mt, Gg, kWh, GJ or Nm3.
 const OWN_UNIT =
-  /[%(/]|CO[2\u2082][\s-]?e|(?<![\p{L}\p{N}])(?:per|percent|[kMGT]Wh|[GTP]J|km|m3|m\u00b3|litres?|liters?|tonnes?|tons?|kg|t)(?![\p{L}\p{N}])/iu;
+  /[%(/[]|CO[2\u2082]|(?<![\p{L}\p{N}])(?:per|percent|[kMGT]Wh|[kMGTP]J|km|N?m3|N?m\u00b3|litres?|liters?|tonnes?|tons?|[kMGT]?t|[kMG]?g)(?![\p{L}\p{N}])/iu;
 // "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
 // "1000s", "x1000", "x 1,000", and the prefixes k, Gg, Mg standing alone.
 const MULTIPLIER =

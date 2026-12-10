@@ -1194,3 +1194,67 @@ describe("page text after the quote (R30, R32)", () => {
     });
   });
 });
+
+describe("a column header with its own unit (R31)", () => {
+  const unitFor = (header: string) =>
+    verifyObservations(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        quote: "1,200",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+      ccTextMatch,
+    )[0];
+
+  it.each([
+    ["Scope 1 kt"],
+    ["Scope 1 [kt]"],
+    ["Scope 1 Mt"],
+    ["Scope 1 Gt"],
+    ["Scope 1 Gg"],
+    ["Scope 1 g"],
+    ["Scope 1 ktCO2"],
+    ["Scope 1 [ktCO2]"],
+    ["Scope 1 tCO2"],
+    ["Scope 1 Nm3"],
+    ["Scope 1 m3"],
+    ["Scope 1 kWh"],
+    ["Scope 1 MWh"],
+    ["Scope 1 GJ"],
+  ])("does not lend the row-label header's unit to %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("records context_mismatch for a column headed MtCO2e", () => {
+    expect(unitFor("Scope 1 MtCO2e").fields.unit).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
+    });
+  });
+
+  it("still lends tCO2e to a plain Scope 1 column", () => {
+    expect(unitFor("Scope 1").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});

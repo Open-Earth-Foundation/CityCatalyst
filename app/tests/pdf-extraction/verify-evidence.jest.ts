@@ -171,6 +171,75 @@ describe("verifyObservations, value", () => {
       issue: "quote_not_on_page",
     });
   });
+
+  // The quote is on the page, but the page number it cuts into is not the
+  // claimed one: number_not_in_quote.
+  it.each([
+    ["Removals: -1,200 tCO2e in Scope 1", "1,200 tCO2e in Scope 1"],
+    ["Residential: 11,200 tCO2e in Scope 1", "1,200 tCO2e in Scope 1"],
+    ["Residential buildings: 1,200.75 tCO2e", "Residential buildings: 1,200"],
+  ])("does not verify 1,200 from a quote cut out of %j", (text, quote) => {
+    const [v] = verifyObservations(
+      obs({ value: "1,200", quote }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("does not verify a digit that belongs to a unit", () => {
+    const text = "Residential: 1,200 tCO2e total";
+    const [v] = verifyObservations(
+      obs({ value: "2", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("verifies a number with the unit printed right after it", () => {
+    const text = "Residential: 1,200tCO2e in Scope 1";
+    const [v] = verifyObservations(
+      obs({ value: "1,200", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it("does not join numbers across a line break", () => {
+    const [v] = verifyObservations(
+      obs({ value: "1 200", quote: "Scope 1 200 tCO2e" }),
+      pageMap({ page: 1, text: "Emissions Scope 1\n200 tCO2e", tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("sends a parenthesized number to review", () => {
+    const text = "Removals (196,407) tCO2e";
+    const [v] = verifyObservations(
+      obs({ value: "196,407", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
 });
 
 describe("containsWholeNumber", () => {
@@ -208,6 +277,15 @@ describe("containsWholeNumber", () => {
     expect(containsWholeNumber("1 200,5 t", "1 200,5")).toBe(true);
     expect(containsWholeNumber("1 200 300 t", "1 200 300")).toBe(true);
     expect(containsWholeNumber("1 200 300 t", "200 300")).toBe(false);
+  });
+
+  it("ignores digits glued to a preceding letter", () => {
+    expect(containsWholeNumber("Residential: 1,200 tCO2e total", "2")).toBe(
+      false,
+    );
+    expect(containsWholeNumber("CH4 emissions", "4")).toBe(false);
+    expect(containsWholeNumber("I.1 Residential", "1")).toBe(false);
+    expect(containsWholeNumber("Residential: 1,200tCO2e", "1,200")).toBe(true);
   });
 });
 
@@ -489,6 +567,61 @@ describe("table context", () => {
     expect(asTable.fields.value).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
+    });
+  });
+
+  it("sends a parenthesized cell to review", () => {
+    const negative = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1"],
+      rows: [["I.1 Residential buildings", "(196,407)"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({ quote: "(196,407)" }),
+      pageMap({ page: 46, text: "...", tables: [negative] }),
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a unit from another data column's header", () => {
+    const share = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1", "Share (%)"],
+      rows: [["I.1 Residential buildings", "196,407", "12"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({ unit: "%" }),
+      pageMap({ page: 46, text: "...", tables: [share] }),
+      ccTextMatch,
+    );
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("records context_mismatch for a different unit in the cell's header", () => {
+    const kilotonnes = {
+      id: "p46_t1",
+      headers: ["Sector (tCO2e)", "Scope 1 (kt CO2e)"],
+      rows: [["I.1 Residential buildings", "196,407"]],
+    };
+    const [v] = verifyObservations(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [kilotonnes] }),
+      ccTextMatch,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
     });
   });
 

@@ -12,6 +12,7 @@ import type {
   Issue,
 } from "./contracts";
 import { CLAIM_FIELDS } from "./contracts";
+import { canonicalUnit, type CanonicalUnit } from "./normalize";
 import type { PageText, ParsedTable } from "./page-text";
 
 export const VERIFY_RULE_VERSION = "1";
@@ -38,6 +39,11 @@ interface Claim {
   contextTexts: string[];
   value: string;
 }
+interface Run {
+  text: string;
+  start: number;
+  end: number;
+}
 interface Cell {
   table: ParsedTable;
   row: number;
@@ -52,9 +58,24 @@ const SEVERITY: Record<FieldStatus, number> = {
 
 // A sign, digits, groups joined by a space before exactly three digits (so
 // "Scope1 1200" stays two numbers), then groups joined by `.` or `,`. A space
-// after a `.` or `,` ends the run, so "196,407 196,407" is two numbers.
+// after a `.` or `,` ends the run, so "196,407 196,407" is two numbers. Line
+// breaks never join groups.
 const NUMBER_RUN =
   /[-\u2212]?\d+(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))*(?:[.,]\d+)*/g;
+
+/**
+ * Whole-number runs of a text. A run glued to a preceding letter, directly or
+ * through `.`/`,` ("CO2", "CH4", "I.1"), is part of a name, not a number. A
+ * following letter is allowed: OCR prints "1,200tCO2e".
+ */
+function numberRuns(text: string): Run[] {
+  return [...text.matchAll(NUMBER_RUN)]
+    .map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }))
+    .filter(
+      (r) =>
+        !/\p{L}[.,]?$/u.test(text.slice(Math.max(0, r.start - 2), r.start)),
+    );
+}
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
 export function containsWholeNumber(
@@ -62,7 +83,35 @@ export function containsWholeNumber(
   printedValue: string,
 ): boolean {
   const value = printedValue.trim();
-  return value !== "" && (quote.match(NUMBER_RUN)?.includes(value) ?? false);
+  return value !== "" && numberRuns(quote).some((r) => r.text === value);
+}
+
+/** Runs equal to the value (space kinds aside) lying wholly within [from, to). */
+function valueRuns(
+  text: string,
+  value: string,
+  tm: TextMatch,
+  from = 0,
+  to = text.length,
+): Run[] {
+  const target = tm.normalize(value);
+  return numberRuns(text).filter(
+    (r) => r.start >= from && r.end <= to && tm.normalize(r.text) === target,
+  );
+}
+
+/** Verified only by a bare run: "(196,407)" may be a negative in accounting notation. */
+function numberOutcome(
+  runs: Run[],
+  text: string,
+  method: FieldOutcome["method"],
+): FieldOutcome {
+  const enclosed = (r: Run) =>
+    text.charAt(r.start - 1) === "(" && text.charAt(r.end) === ")";
+  if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
+  return runs.length > 0
+    ? review("visual_review_required")
+    : fail("number_not_in_quote");
 }
 
 const standalone = (text: string, start: number, end: number) =>
@@ -139,10 +188,6 @@ function tableCells(page: PageText, quote: string, tm: TextMatch): Cell[] {
   return cells;
 }
 
-const hasNumber = (text: string, value: string, tm: TextMatch) =>
-  containsWholeNumber(text, value) ||
-  containsWholeNumber(tm.normalize(text), tm.normalize(value));
-
 function verifyValue(
   ev: Evidence | undefined,
   page: PageText | undefined,
@@ -150,26 +195,31 @@ function verifyValue(
   tm: TextMatch,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
-  let method: FieldOutcome["method"];
   if (ev.kind === "table") {
     // The number is on the page but in no parsed cell (the table may have
     // been dropped): a person has to look.
     if (tableCells(page, ev.quote, tm).length === 0)
-      return hasNumber(page.text, value, tm)
+      return valueRuns(page.text, value, tm).length > 0
         ? review("visual_review_required")
         : fail("quote_not_on_page");
-    method = "exact_cell";
-  } else {
-    if (tm.normalize(ev.quote).length < tm.minQuoteChars)
-      return fail("quote_too_short");
-    if (page.text.includes(ev.quote)) method = "exact_text";
-    else if (tm.normalize(page.text).includes(tm.normalize(ev.quote)))
-      method = "normalized_text";
-    else return fail("quote_not_on_page");
+    const cell = tm.normalize(ev.quote);
+    return numberOutcome(valueRuns(cell, value, tm), cell, "exact_cell");
   }
-  return hasNumber(ev.quote, value, tm)
-    ? { status: "verified", method }
-    : fail("number_not_in_quote");
+  if (tm.normalize(ev.quote).length < tm.minQuoteChars)
+    return fail("quote_too_short");
+  const raw = page.text.includes(ev.quote);
+  const text = raw ? page.text : tm.normalize(page.text);
+  const quote = raw ? ev.quote : tm.normalize(ev.quote);
+  if (!text.includes(quote)) return fail("quote_not_on_page");
+  // Normalizing joins lines, so the value must also be one number in the raw page.
+  if (!raw && valueRuns(page.text, value, tm).length === 0)
+    return fail("number_not_in_quote");
+  // Runs are read from the page, so a quote that cuts into a number ("1,200"
+  // out of "-1,200", "11,200" or "1,200.75") does not count.
+  const runs: Run[] = [];
+  for (let i = text.indexOf(quote); i !== -1; i = text.indexOf(quote, i + 1))
+    runs.push(...valueRuns(text, value, tm, i, i + quote.length));
+  return numberOutcome(runs, text, raw ? "exact_text" : "normalized_text");
 }
 
 function verifyTableContext(
@@ -195,18 +245,48 @@ function verifyTableContext(
       : review("visual_review_required");
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
-  const tied = (field === "unit" ? table.headers : [table.headers[col]]).filter(
-    inHeader,
-  );
+  const own = table.headers[col];
+  if (field === "unit") {
+    const claimed = canonicalUnit(claim);
+    const printed = headerUnits(own);
+    if (claimed && printed.length > 0 && !printed.includes(claimed))
+      return fail("context_mismatch");
+  }
+  // A unit may also head the row-label column; other data columns say nothing
+  // about this cell.
+  const tied = (
+    field === "unit" ? [...new Set([own, table.headers[0]])] : [own]
+  ).filter(inHeader);
   if (tied.length > 0) {
     return tied.some((h) => !hasOtherNumber(h, contextTexts, null, tm))
       ? { status: "verified", method: "column_header" }
       : review("visual_review_required");
   }
   // The claim names another column of this table: the value belongs to it.
-  if (table.headers.some((h, i) => i !== col && inHeader(h)))
+  if (
+    field !== "unit" &&
+    table.headers.some((h, i) => i !== col && inHeader(h))
+  )
     return fail("context_mismatch");
   return review("visual_review_required");
+}
+
+/** Emissions units a header prints, e.g. "kt CO2e" in "Scope 1 (kt CO2e)". */
+function headerUnits(header: string): CanonicalUnit[] {
+  const units: CanonicalUnit[] = [];
+  for (const m of header.matchAll(
+    /CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?/gi,
+  )) {
+    const words = header
+      .slice(0, m.index)
+      .split(/[\s([/,;:]+/)
+      .filter(Boolean);
+    const unit =
+      canonicalUnit(`${words.slice(-2).join(" ")} ${m[0]}`) ??
+      canonicalUnit(`${words.slice(-1).join(" ")} ${m[0]}`);
+    if (unit) units.push(unit);
+  }
+  return units;
 }
 
 function verifyContext(

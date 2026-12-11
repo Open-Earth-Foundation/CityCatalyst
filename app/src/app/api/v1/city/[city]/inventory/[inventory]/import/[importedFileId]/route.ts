@@ -190,6 +190,7 @@
 
 import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
+import PopulationService from "@/backend/PopulationService";
 import ImportMappingService from "@/backend/ImportMappingService";
 import { buildImportResult } from "@/backend/ImportResultBuilder";
 import { previewImportRows } from "@/backend/ImportRowPreviewService";
@@ -768,6 +769,22 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
         )
       : null;
 
+  // City master data for CIRIS review compare (file values stay on cityContext).
+  const city = await db.models.City.findByPk(cityId, {
+    attributes: ["cityId", "area"],
+  });
+  const cityPopulation = inventory.year
+    ? await PopulationService.getPopulationDataForCityYear(
+        cityId,
+        inventory.year,
+      )
+    : await PopulationService.getMostRecentPopulationDataForCity(cityId);
+  const cityMasterData = {
+    areaKm2: city?.area ?? null,
+    population: cityPopulation.population ?? null,
+    populationYear: cityPopulation.year ?? null,
+  };
+
   // Return response structured by step
   return NextResponse.json({
     data: {
@@ -794,6 +811,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
       // Year inferred from file data (eCRF); used for target-year mismatch check
       inferredYearFromFile,
       rowsOutsideInventoryType,
+      cityMasterData,
       // Legacy fields (for backwards compatibility)
       rowCount: importedFile.rowCount,
       processedRowCount: importedFile.processedRowCount,

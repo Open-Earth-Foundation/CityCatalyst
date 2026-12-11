@@ -6,7 +6,7 @@
  *       - organizations
  *     operationId: patchOrganizationRole
  *     summary: Promote a user to organization admin or invite by email
- *     description: Promotes an existing user to organization admin role or sends an invitation email if the user doesn't exist. If the user exists, creates an OrganizationAdmin record and removes their city-level associations. If the user doesn't exist, creates or updates a pending organization invitation. Sends appropriate notification emails. Requires admin privileges.
+ *     description: Promotes an existing user to organization admin role or sends an invitation email if the user doesn't exist. If the user exists, creates an OrganizationAdmin record and removes their city memberships and city invites in this organization's cities; cities in other organizations are not touched. If the user doesn't exist, creates or updates a pending organization invitation and removes that email's city invites in this organization's cities. Sends appropriate notification emails. Requires admin privileges.
  *     parameters:
  *       - in: path
  *         name: organization
@@ -80,6 +80,7 @@ export const PATCH = apiHandler(async (req, { params, session }) => {
           {
             model: db.models.City,
             as: "city",
+            required: true,
             include: [
               {
                 model: db.models.Project,
@@ -93,10 +94,12 @@ export const PATCH = apiHandler(async (req, { params, session }) => {
       });
 
       const cityInviteRecords = await db.models.CityInvite.findAll({
+        where: { email },
         include: [
           {
             model: db.models.City,
             as: "city",
+            required: true,
             include: [
               {
                 model: db.models.Project,
@@ -170,10 +173,12 @@ export const PATCH = apiHandler(async (req, { params, session }) => {
 
       // Clean up city-level invites
       const cityInviteRecords = await db.models.CityInvite.findAll({
+        where: { email },
         include: [
           {
             model: db.models.City,
             as: "city",
+            required: true,
             include: [
               {
                 model: db.models.Project,

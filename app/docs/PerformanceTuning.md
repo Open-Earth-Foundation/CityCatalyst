@@ -225,7 +225,7 @@ burst gain between them.
 
 | Change                                   | Before → now                                                                                                                                                                                                                                                                                                                              | Effect                                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Permission check in two queries          | A check ran 3 to 7 sequential queries (inventory, city with its boundary geometry, project, then three role lookups). Now one lean join for the inventory's organization and one statement with three `EXISTS` for the role. Same decision order and outcomes for every role; a role-matrix test passes against the old and the new code. | `GET /inventory/{id}` 17 → 5 queries, 60.7 → 31.2 ms. `/user/permissions` 7 → 2 queries, 28.5 → 17.7 ms. |
+| Permission check in two queries          | A check ran 3 to 7 sequential queries (inventory, city with its boundary geometry, project, then three role lookups). Now one lean join for the inventory's organization and one statement with three `EXISTS` for the role. Same decision order and outcomes for every role, with one exception: a collaborator no longer gets the role in another organization (see "Found along the way"). A role-matrix test covers every outcome. | `GET /inventory/{id}` 17 → 5 queries, 60.7 → 31.2 ms. `/user/permissions` 7 → 2 queries, 28.5 → 17.7 ms. |
 | Membership checked in memory first       | `findUserCity` and `findUserInventory` ran the organization-admin and project-admin queries before looking at the member list they had already loaded.                                                                                                                                                                                    | 3 → 1 query for a city member, on about 36 call sites.                                                   |
 | City members reduced to their id         | The member list joined full user rows, and they were serialised into responses: see "Found along the way".                                                                                                                                                                                                                                | Smaller rows and responses (`GET /city/{id}` 1,698 → 838 bytes).                                         |
 | `/user/projects`                         | An unused user lookup removed; cities no longer load their boundary geometry.                                                                                                                                                                                                                                                             | 4 → 3 queries.                                                                                           |
@@ -348,16 +348,19 @@ Measured unless marked otherwise.
   (`20261123120000-cc-1283-drop-as-and-credentials`), but each entry still carries the
   member's name, email, role, title and preferences. Fixed here: member entries hold
   `userId` only. No client code read the removed fields.
-- **A collaborator of any city passes inventory checks in other organizations.**
+- **A collaborator of any city passed inventory checks in other organizations.**
   `RoleChecker.isCollaboratorInOrg` never filtered by organization: the filter sat on a
   nested include that Sequelize turns into an outer join. In inventory, project and
-  organization contexts, a user with any city membership gets the collaborator role, so
-  `canAccessInventory` and `canEditInventory` grant read and write on private inventories
-  of other organizations. **Not changed here** (this work must not change who may do
-  what): the new SQL reproduces it, a comment marks it, and a test pins it. The fix is to
-  join City and Project and filter on the organization; #3533 does that on `develop`.
-  Whichever of the two merges second must carry the filter into the SQL here and flip the
-  pinning test to 403.
+  organization contexts, a user with any city membership got the collaborator role, so
+  `canAccessInventory` and `canEditInventory` granted read and write on private inventories
+  of other organizations. **Fixed here.** This is the one authorization change in this
+  work. The collaborator check in the role SQL now joins CityUser to City and Project and
+  keeps only cities of the organization being checked. The role-matrix test expects 403
+  for a collaborator of another organization's city.
+- **`GET /api/v1/bulk-locations` listed every city for an organization.** It had the same
+  nested-include mistake: the organization filter sat on Project inside an include that was
+  not required. Fixed here: the include is required, and the route checks access to the
+  scope whose cities it lists (the project when one is given).
 - **`GET /api/v1/city/{id}` has no access check** (`findUserCity(..., isReadOnly=true)`).
   Public dashboards may rely on it, so it is reported, not changed.
 - **The Highlight server SDK runs in every environment**, with a hard-coded default
@@ -376,6 +379,9 @@ Measured unless marked otherwise.
 - Next.js negotiates API compression. Route handlers return unencoded bodies; ETags
   and decoded JSON are independent of the selected wire encoding.
 - City member entries in API responses hold `userId` only; `GET /city/{id}` has no `users`.
+- A city collaborator no longer gets the collaborator role in other organizations. Calls
+  that relied on it now get 403.
+- `GET /bulk-locations` lists only the cities of the organization or project it checks.
 - `/assets/*` is cached for an hour (`max-age=3600, stale-while-revalidate=86400`): a
   replaced asset can show its old version for that long.
 - City boundaries are cached in the browser for a day.

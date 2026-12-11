@@ -114,8 +114,8 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
  *       - data
  *       - sources
  *     operationId: getDatasourceInventoryIdDatasource
- *     summary: Get a single data source with scaled data for an inventory (edit access).
- *     description: Retrieves a single data source for an inventory with scaled data based on population factors. The data is automatically scaled using country and region population scale factors to match the inventory's geographic context. Returns the data source with processed data, scaling factors, and any population-related issues. Requires edit access to the inventory.
+ *     summary: Get a single data source with scaled data for an inventory (read access).
+ *     description: Retrieves a single data source for an inventory with scaled data based on population factors. The data is automatically scaled using country and region population scale factors to match the inventory's geographic context. Returns the data source with processed data, scaling factors, and any population-related issues. Requires read access to the inventory (members, or anyone for public inventories).
  *     parameters:
  *       - in: path
  *         name: inventoryId
@@ -167,12 +167,12 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
  *                   type: number
  *                   description: Scaling factor for region population
  *       401:
- *         description: Unauthorized - user lacks edit access to the inventory.
+ *         description: Unauthorized - sign-in required for a private inventory.
  *       404:
  *         description: Inventory or data source not found.
  */
 export const GET = apiHandler(async (_req, { params, session }) => {
-  await PermissionService.canEditInventory(session, params.inventoryId);
+  await PermissionService.canAccessInventory(session, params.inventoryId);
 
   const inventory = await db.models.Inventory.findOne({
     where: { inventoryId: params.inventoryId },

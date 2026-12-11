@@ -382,13 +382,17 @@ export class PermissionService {
   }
 
   /**
-   * Legacy inventory permission check. Use a membership check for scoped writes.
+   * Writes need a real role on the inventory. Public read access never grants
+   * edit access, so a public inventory still rejects anonymous callers (401)
+   * and signed-in non-members (403).
    */
   static async canEditInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    return this.canAccessInventory(session, inventoryId);
+    return this.canAccessInventory(session, inventoryId, {
+      allowPublicRead: false,
+    });
   }
 
   /**

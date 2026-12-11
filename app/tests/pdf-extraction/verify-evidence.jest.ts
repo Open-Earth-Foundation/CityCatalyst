@@ -1,0 +1,2002 @@
+import { describe, expect, it } from "@jest/globals";
+import {
+  type AdapterField,
+  type CandidateOutput,
+  CLAIM_FIELDS,
+  type ClaimField,
+} from "@/backend/pdf-extraction/contracts";
+import type { PageText } from "@/backend/pdf-extraction/page-text";
+import {
+  containsWholeNumber,
+  verifyObservations,
+} from "@/backend/pdf-extraction/verify-evidence";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
+
+type Evidence = CandidateOutput["evidence"][number];
+type Observation = CandidateOutput["observations"][number];
+
+interface ObsInput {
+  value?: string;
+  valueKind?: Observation["valueKind"];
+  unit?: string | null;
+  scope?: string | null;
+  year?: string | null;
+  rowLabel?: string | null;
+  reference?: string | null;
+  quote?: string;
+  page?: number;
+  kind?: Evidence["kind"];
+  locator?: Evidence["locator"];
+  /** Overrides the default claimEvidence (every non-null claim cites ev_1); claims left out cite null. */
+  claimEvidence?: Partial<Record<ClaimField, string>>;
+  extraEvidence?: Evidence[];
+}
+
+const verify = (
+  output: CandidateOutput,
+  pages: Map<number, PageText>,
+  fields: readonly AdapterField[] = ghgiAdapter.fields,
+) => verifyObservations(output, pages, defaultTextMatch, fields);
+
+const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
+
+function observation(input: ObsInput): Observation {
+  const printed = {
+    value: input.value ?? "1,200",
+    unit: input.unit === undefined ? "tCO2e" : input.unit,
+    scope: input.scope === undefined ? "Scope 1" : input.scope,
+    year: input.year ?? null,
+    rowLabel: input.rowLabel ?? null,
+    reference: input.reference ?? null,
+  };
+  const claimEvidence = Object.fromEntries(
+    CLAIM_FIELDS.map((field) => [
+      field,
+      input.claimEvidence
+        ? (input.claimEvidence[field] ?? null)
+        : printed[field] === null
+          ? null
+          : "ev_1",
+    ]),
+  );
+  return {
+    fieldId: "ghgi.emissions_cell",
+    valueKind: input.valueKind ?? "value",
+    printed,
+    claimEvidence,
+    componentOf: null,
+  };
+}
+
+function obs(input: ObsInput): CandidateOutput {
+  return {
+    observations: [observation(input)],
+    evidence: [
+      {
+        id: "ev_1",
+        page: input.page ?? 1,
+        printedPageLabel: null,
+        kind: input.kind ?? "text",
+        quote: input.quote ?? PROSE_QUOTE,
+        locator: input.locator ?? null,
+      },
+      ...(input.extraEvidence ?? []),
+    ],
+    pagesReviewed: [
+      { fieldId: "ghgi.emissions_cell", pages: [input.page ?? 1] },
+    ],
+  };
+}
+
+function pageMap(...pages: PageText[]): Map<number, PageText> {
+  return new Map(pages.map((p) => [p.page, p]));
+}
+
+const prose = pageMap({ page: 1, text: PROSE_QUOTE, tables: [] });
+
+describe("verifyObservations, value", () => {
+  it("verifies 1,200 with its unit and scope inside the quote", () => {
+    const [v] = verify(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        scope: "Scope 1",
+        quote: PROSE_QUOTE,
+        page: 1,
+        kind: "text",
+      }),
+      prose,
+    );
+    expect(v.observationId).toBe("obs_1");
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.year).toBeUndefined();
+    expect(v.status).toBe("verified");
+    expect(v.issues).toEqual([]);
+  });
+
+  it("records number_not_in_quote for a claimed 1,800", () => {
+    const [v] = verify(obs({ value: "1,800" }), prose);
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("records normalized_text when only the normalized quote is on the page", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Residential  buildings:\n1,200 tCO2e in **Scope 1**",
+      tables: [],
+    });
+    const [v] = verify(obs({}), pages);
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "normalized_text",
+    });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("records quote_not_on_page for a missing quote, page 0 and a page beyond the document", () => {
+    const cases = [
+      obs({ quote: "Commercial buildings: 1,200 tCO2e in Scope 1" }),
+      obs({ page: 0 }),
+      obs({ page: -3 }),
+      obs({ page: 5 }),
+    ];
+    for (const candidate of cases) {
+      const [v] = verify(candidate, prose);
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+    }
+  });
+
+  it("records quote_not_on_page when the value cites no evidence or an unknown id", () => {
+    const noClaim = obs({ claimEvidence: { unit: "ev_1" } });
+    const unknownId = obs({ claimEvidence: { value: "ev_9", unit: "ev_1" } });
+    for (const candidate of [noClaim, unknownId]) {
+      const [v] = verify(candidate, prose);
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+    }
+  });
+
+  it("verifies the amount and unit of a 9-character quote", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Fleet emissions\nBus: 42 t\nTrain: 17 t",
+      tables: [],
+    });
+    const [v] = verify(
+      obs({
+        value: "42",
+        unit: "t",
+        scope: null,
+        rowLabel: "Bus",
+        quote: "Bus: 42 t",
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.rowLabel).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  // Code cannot tell which amount a label in running text belongs to, so a
+  // prose row label always goes to review; tables tie labels by structure.
+  it.each([
+    ["Bus: 42 t", "42", "Bus"],
+    [
+      "Stationary Energy Residential buildings Scope 1 1200.5 t",
+      "1200.5",
+      "Residential buildings",
+    ],
+    ["Commercial: 1,200 t", "1,200", "Commercial"],
+    ["Scope 1 Bus plus Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus as well as Train: 17 t", "17", "Train"],
+    ["Scope 1 Residential (incl. Commercial): 17 t", "17", "Commercial"],
+    ["Scope 1 Bus: 17 t (excl. Train)", "17", "Train"],
+    ["Scope 1 Bus and Train: 17 t", "17", "Bus"],
+    ["Scope 1 Bus: 42 t; Train: 17 t", "17", "Bus"],
+    ["Scope 1 Bus and Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus & Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus/Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus, Train: 17 t", "17", "Train"],
+    ["Scope 1 Non-Residential: 40 t", "40", "Residential"],
+  ])("sends the prose label to review in %j", (quote, value, rowLabel) => {
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verify(
+      obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
+      pages,
+    );
+    expect(v.fields.rowLabel).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
+  });
+
+  it("sends the reference to review when another row's words sit before the amount", () => {
+    const quote = "Scope 1 I.1.1 Residential: not estimated. Commercial: 40 t";
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verify(
+      obs({
+        value: "40",
+        unit: "t",
+        scope: "Scope 1",
+        reference: "I.1.1",
+        quote,
+      }),
+      pages,
+    );
+    expect(v.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    "I.1.1 Residential Scope 1: 40 t",
+    "I.1.1 Residential\nCommercial: 40 t",
+  ])("sends a prose reference to review in %j", (quote) => {
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verify(
+      obs({
+        value: "40",
+        unit: "t",
+        scope: "Scope 1",
+        reference: "I.1.1",
+        quote,
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends the label to review when a bare-number quote is printed for two rows", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Fleet emissions\nBus: 42 t\nTrain: 42 t",
+      tables: [],
+    });
+    const [v] = verify(
+      obs({
+        value: "42",
+        unit: null,
+        scope: null,
+        rowLabel: "Bus",
+        quote: "42",
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.rowLabel).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
+  });
+
+  it("never verifies on a near match", () => {
+    const [v] = verify(
+      obs({ quote: "Residential buildings: 1,280 tCO2e in Scope 1" }),
+      prose,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+
+  // The quote is on the page, but the page number it cuts into is not the
+  // claimed one: number_not_in_quote.
+  it.each([
+    ["Removals: -1,200 tCO2e in Scope 1", "1,200 tCO2e in Scope 1"],
+    ["Residential: 11,200 tCO2e in Scope 1", "1,200 tCO2e in Scope 1"],
+    ["Residential buildings: 1,200.75 tCO2e", "Residential buildings: 1,200"],
+  ])("does not verify 1,200 from a quote cut out of %j", (text, quote) => {
+    const [v] = verify(
+      obs({ value: "1,200", quote }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("does not verify a digit that belongs to a unit", () => {
+    const text = "Residential: 1,200 tCO2e total";
+    const [v] = verify(
+      obs({ value: "2", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("verifies a number with the unit printed right after it", () => {
+    const text = "Residential: 1,200tCO2e in Scope 1";
+    const [v] = verify(
+      obs({ value: "1,200", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it("does not join numbers across a line break", () => {
+    const [v] = verify(
+      obs({ value: "1 200", quote: "Scope 1 200 tCO2e" }),
+      pageMap({ page: 1, text: "Emissions Scope 1\n200 tCO2e", tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it.each([
+    [
+      "a line break",
+      "Emissions Scope 1\n200 tCO2e. Total 1 200 t",
+      "Scope 1 200 tCO2e",
+      "1 200",
+    ],
+    [
+      "a soft hyphen",
+      "Residential: 1\u00ad200 tCO2e here. Total 1200",
+      "Residential: 1200 tCO2e here",
+      "1200",
+    ],
+  ])(
+    "does not verify a number joined across %s, even if it is elsewhere on the page",
+    (_case, text, quote, value) => {
+      const [v] = verify(
+        obs({ value, quote }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
+
+  // Normalizing removes * and soft hyphens, which can glue a raw fragment to
+  // the rest of its number; the fragment must not verify on either path.
+  it.each([
+    ["Removals:\n-**1,200** tCO2e", "Removals: -1,200 tCO2e", "1,200"],
+    ["Total: 1,**200** tCO2e", "Total: 1,200 tCO2e", "200"],
+    ["Total: 1,200.**75** tCO2e", "Total: 1,200.75 tCO2e", "1,200"],
+    ["Removals: -\u00ad1,200 tCO2e", "Removals: -1,200 tCO2e", "1,200"],
+    ["Total: 1\u00ad200 tCO2e", "Total: 1200 tCO2e", "200"],
+    ["Total: 1 *200 tCO2e", "Total: 1 200 tCO2e", "200"],
+    ["Residential tCO**2**e total", "Residential tCO2e total", "2"],
+    ["Removals: -**1,200** tCO2e", "Removals: -**1,200** tCO2e", "1,200"],
+  ])(
+    "does not verify a fragment glued by removed marks in %j",
+    (text, quote, value) => {
+      const [v] = verify(
+        obs({ value, quote }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
+
+  it("still splits numbers at a line break", () => {
+    const text = "Emissions Scope 1\n200 tCO2e";
+    const [v] = verify(
+      obs({ value: "200", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it("sends a number in spaced parentheses to review", () => {
+    const text = "Removals ( 196,407 ) tCO2e";
+    const [v] = verify(
+      obs({ value: "196,407", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a parenthesized number to review", () => {
+    const text = "Removals (196,407) tCO2e";
+    const [v] = verify(
+      obs({ value: "196,407", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});
+
+describe("containsWholeNumber", () => {
+  it("rejects 200 against 1,200", () =>
+    expect(
+      containsWholeNumber("Residential buildings: 1,200 tCO2e", "200"),
+    ).toBe(false));
+
+  it("treats the sign as part of the number", () => {
+    expect(containsWholeNumber("Removals: -1,200 tCO2e", "1,200")).toBe(false);
+    expect(containsWholeNumber("Removals: -1,200 tCO2e", "-1,200")).toBe(true);
+    expect(
+      containsWholeNumber("Removals: \u22121,200 tCO2e", "\u22121,200"),
+    ).toBe(true);
+  });
+
+  it("matches decimals and space-grouped thousands as one number", () => {
+    expect(
+      containsWholeNumber("Residential Scope1 1200.5 tCO2e", "1200.5"),
+    ).toBe(true);
+    expect(containsWholeNumber("Residential Scope1 1200.5 tCO2e", "1200")).toBe(
+      false,
+    );
+    expect(containsWholeNumber("Total 1\u2009200 tCO2e", "1\u2009200")).toBe(
+      true,
+    );
+    expect(containsWholeNumber("Total 1 200 tCO2e", "200")).toBe(false);
+    expect(containsWholeNumber("Total was 1,200.", "1,200")).toBe(true);
+  });
+
+  it("ends a run at a space once a separator mark appeared", () => {
+    expect(
+      containsWholeNumber("I.1 Residential 196,407 196,407", "196,407"),
+    ).toBe(true);
+    expect(containsWholeNumber("1 200,5 t", "1 200,5")).toBe(true);
+    expect(containsWholeNumber("1 200 300 t", "1 200 300")).toBe(true);
+    expect(containsWholeNumber("1 200 300 t", "200 300")).toBe(false);
+  });
+
+  it("ignores digits glued to a preceding letter", () => {
+    expect(containsWholeNumber("Residential: 1,200 tCO2e total", "2")).toBe(
+      false,
+    );
+    expect(containsWholeNumber("CH4 emissions", "4")).toBe(false);
+    expect(containsWholeNumber("I.1 Residential", "1")).toBe(false);
+    expect(containsWholeNumber("Residential: 1,200tCO2e", "1,200")).toBe(true);
+  });
+});
+
+describe("verifyObservations, prose context", () => {
+  it("flags a year printed in a heading outside the quote", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Inventory Year 2022\nResidential Scope1 1200.5 tCO2e",
+      tables: [],
+    });
+    const [v] = verify(
+      obs({
+        value: "1200.5",
+        unit: "tCO2e",
+        scope: null,
+        year: "2022",
+        quote: "Residential Scope1 1200.5 tCO2e",
+        claimEvidence: { value: "ev_1", unit: "ev_1", year: "ev_2" },
+        extraEvidence: [
+          {
+            id: "ev_2",
+            page: 1,
+            printedPageLabel: null,
+            kind: "text",
+            quote: "Inventory Year 2022",
+            locator: null,
+          },
+        ],
+      }),
+      pages,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.year).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("skips a null scope like any null claim", () => {
+    const [v] = verify(obs({ scope: null }), prose);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toBeUndefined();
+    expect(v.issues.filter((i) => i.field === "scope")).toEqual([]);
+  });
+
+  it("sends the unit to review when an unclaimed number stays in the quote", () => {
+    // With scope null, "Scope 1" is not blanked out, so its 1 is another number.
+    const [v] = verify(obs({ scope: null }), prose);
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("asks for review when the claim text is not in the value quote", () => {
+    const [v] = verify(obs({ unit: "kt CO2e" }), prose);
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not match Scope 1 inside Scope 12", () => {
+    const text = "Residential buildings: 1,200 tCO2e in Scope 12";
+    const [v] = verify(
+      obs({ quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a scope the quote ties to another number", () => {
+    const text = "Scope 1: 1,200; Scope 2: 800 tCO2e";
+    const [v] = verify(
+      obs({ value: "800", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends context to review when the value failed", () => {
+    const [v] = verify(obs({ value: "1,800", year: null }), prose);
+    expect(v.fields.value?.status).toBe("failed");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.year).toBeUndefined();
+  });
+});
+
+describe("table value read from the cited cell", () => {
+  const pages = pageMap({
+    page: 1,
+    text: "...",
+    tables: [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [
+          ["Residential", "850"],
+          ["Commercial", "1,200"],
+        ],
+      },
+    ],
+  });
+  const cellObs = (input: ObsInput) =>
+    obs({
+      value: "1,200",
+      unit: null,
+      scope: null,
+      page: 1,
+      kind: "table",
+      quote: "1,200",
+      ...input,
+    });
+
+  it("fails a value whose quote is another row's cell", () => {
+    const [v] = verify(
+      cellObs({
+        rowLabel: "Residential",
+        locator: { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("verifies the value in the cell its row and column locate", () => {
+    const [v] = verify(
+      cellObs({
+        rowLabel: "Commercial",
+        locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+  });
+
+  it("sends the value to review when the evidence does not locate one cell", () => {
+    for (const locator of [
+      { rowLabel: "Residential", columnHeader: null },
+      { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
+    ]) {
+      const [v] = verify(cellObs({ locator }), pages);
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    }
+  });
+
+  it("sends the value to review when the located cell is not the quoted text", () => {
+    const withNote = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Sector", "Scope 1 (tCO2e)"],
+          rows: [
+            ["Residential", "850"],
+            ["Commercial", "1,200 (a)"],
+          ],
+        },
+      ],
+    });
+    const [v] = verify(
+      cellObs({
+        quote: "850",
+        value: "1,200",
+        locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      withNote,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends the value to review when the locator names two cells", () => {
+    const twoCells = [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,200", "1,300"]],
+      },
+    ];
+    const twoTables = [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,200"]],
+      },
+      {
+        id: "p1_t2",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,300"]],
+      },
+    ];
+    for (const tables of [twoCells, twoTables]) {
+      const [v] = verify(
+        cellObs({
+          locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+        }),
+        pageMap({ page: 1, text: "...", tables }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    }
+  });
+
+  it("never reads a value from the row-label column", () => {
+    const years = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Year", "Scope 1 (tCO2e)"],
+          rows: [
+            ["2019", "850"],
+            ["2020", "900"],
+          ],
+        },
+      ],
+    });
+    for (const locator of [
+      null,
+      { rowLabel: "2019", columnHeader: null },
+      { rowLabel: null, columnHeader: "Year" },
+      { rowLabel: "2019", columnHeader: "Year" },
+    ]) {
+      const [v] = verify(
+        cellObs({ value: "2019", quote: "2019", locator }),
+        years,
+      );
+      expect(v.fields.value?.status).not.toBe("verified");
+    }
+  });
+});
+
+describe("table context", () => {
+  const table = {
+    id: "p46_t1",
+    headers: ["Sector", "Scope 1", "Scope 2"],
+    rows: [["I.1 Residential buildings", "196,407", "196,407"]],
+  };
+  const pages = pageMap({ page: 46, text: "...", tables: [table] });
+  const tableObs = (input: ObsInput) =>
+    obs({
+      value: "196,407",
+      unit: null,
+      quote: "196,407",
+      page: 46,
+      kind: "table",
+      ...input,
+    });
+
+  it("verifies Scope 1 from the column header", () => {
+    const [v] = verify(
+      tableObs({
+        rowLabel: "I.1 Residential buildings",
+        locator: {
+          rowLabel: "I.1 Residential buildings",
+          columnHeader: "Scope 1",
+        },
+      }),
+      pages,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.rowLabel).toEqual({
+      status: "verified",
+      method: "row_label",
+    });
+    expect(v.status).toBe("verified");
+  });
+
+  it("records context_mismatch when a Scope 1 claim cites the Scope 2 cell", () => {
+    const [v] = verify(
+      tableObs({
+        locator: {
+          rowLabel: "I.1 Residential buildings",
+          columnHeader: "Scope 2",
+        },
+      }),
+      pages,
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("asks for visual review when two cells match and the locator is missing", () => {
+    const [v] = verify(tableObs({}), pages);
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("asks for visual review when the locator matches no cell", () => {
+    const [v] = verify(
+      tableObs({
+        locator: { rowLabel: "I.2 Commercial", columnHeader: "Scope 1" },
+      }),
+      pages,
+    );
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("verifies a unit printed in another header of the same table", () => {
+    const withUnit = {
+      id: "p46_t1",
+      headers: ["Sector (tCO2e)", "Scope 1", "Scope 2"],
+      rows: [["I.1 Residential buildings", "196,407", "12,300"]],
+    };
+    const [v] = verify(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [withUnit] }),
+    );
+    expect(v.fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("does not verify Scope 1 from a combined Scope 1 + 2 header", () => {
+    const combined = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1 + 2", "Scope 3"],
+      rows: [["I.1 Residential buildings", "196,407", "12,300"]],
+    };
+    const [v] = verify(
+      tableObs({}),
+      pageMap({ page: 46, text: "...", tables: [combined] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a table value to review when only the page text has the number", () => {
+    const [v] = verify(
+      tableObs({}),
+      pageMap({
+        page: 46,
+        // A dropped table keeps its Markdown in the page text.
+        text: "| I.1 Residential buildings | 196,407 | 196,407 |",
+        tables: [],
+      }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).toBe("needs_review");
+  });
+
+  it("reads a table row flattened into text as separate numbers", () => {
+    const row = "I.1 Residential buildings 196,407 196,407";
+    const page = pageMap({ page: 46, text: row, tables: [] });
+    const [asText] = verify(tableObs({ kind: "text", quote: row }), page);
+    expect(asText.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    const [asTable] = verify(tableObs({}), page);
+    expect(asTable.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a parenthesized cell to review", () => {
+    const negative = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1"],
+      rows: [["I.1 Residential buildings", "(196,407)"]],
+    };
+    const [v] = verify(
+      tableObs({ quote: "(196,407)" }),
+      pageMap({ page: 46, text: "...", tables: [negative] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a unit from another data column's header", () => {
+    const share = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1", "Share (%)"],
+      rows: [["I.1 Residential buildings", "196,407", "12"]],
+    };
+    const [v] = verify(
+      tableObs({ unit: "%" }),
+      pageMap({ page: 46, text: "...", tables: [share] }),
+    );
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("records context_mismatch for a different unit in the cell's header", () => {
+    const kilotonnes = {
+      id: "p46_t1",
+      headers: ["Sector (tCO2e)", "Scope 1 (kt CO2e)"],
+      rows: [["I.1 Residential buildings", "196,407"]],
+    };
+    const [v] = verify(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [kilotonnes] }),
+    );
+    expect(v.fields.unit).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
+    });
+  });
+
+  it.each([
+    [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
+    [["Sector (tCO2e)", "Scope 1 (Gg CO2e)"], "tCO2e"],
+    [["Sector", "Scope 1 ('000 tCO2e)"], "tCO2e"],
+    [["Sector (thousand tonnes CO2e)", "Scope 1"], "tonnes CO2e"],
+  ])(
+    "does not verify a unit from the unreadable header in %j",
+    (headers, unit) => {
+      const table = {
+        id: "p46_t1",
+        headers,
+        rows: [["I.1 Residential buildings", "196,407"]],
+      };
+      const [v] = verify(
+        tableObs({ unit }),
+        pageMap({ page: 46, text: "...", tables: [table] }),
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it.each([
+    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
+    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
+    [["Sector", "Scope 1 (000s tCO2e)"]],
+    [["Sector", "Scope 1 (1000s tCO2e)"]],
+    [["Sector", "Scope 1 (x1000 tCO2e)"]],
+    [["Sector (tCO2e)", "Scope 1 ('000)"]],
+    [["Sector (tCO2e)", "Scope 1 (thousand)"]],
+    [["Sector (tCO2e)", "Scope 1 (in thousands)"]],
+    [["Sector ('000)", "Scope 1 (tCO2e)"]],
+  ])("does not verify tCO2e under a multiplier in %j", (headers) => {
+    const table = {
+      id: "p46_t1",
+      headers,
+      rows: [["I.1 Residential buildings", "196,407"]],
+    };
+    const [v] = verify(
+      tableObs({ unit: "tCO2e" }),
+      pageMap({ page: 46, text: "...", tables: [table] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("records quote_not_on_page when the table quote equals no cell", () => {
+    const [v] = verify(tableObs({ value: "196,408", quote: "196,408" }), pages);
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+});
+
+describe("issues", () => {
+  it("numbers issues in output order across observations", () => {
+    const candidate = obs({ value: "1,800" });
+    candidate.observations.push(observation({ unit: null, scope: null }));
+    const [first, second] = verify(candidate, prose);
+    expect(first.issues).toEqual([
+      {
+        id: "i1",
+        code: "number_not_in_quote",
+        observationId: "obs_1",
+        field: "value",
+      },
+      {
+        id: "i2",
+        code: "visual_review_required",
+        observationId: "obs_1",
+        field: "unit",
+      },
+      {
+        id: "i3",
+        code: "visual_review_required",
+        observationId: "obs_1",
+        field: "scope",
+      },
+    ]);
+    expect(second.observationId).toBe("obs_2");
+    expect(second.issues).toEqual([]);
+  });
+});
+
+describe("verifyObservations, number glued to a label", () => {
+  const status = (text: string, claim: string) =>
+    verify(
+      obs({ value: claim, scope: null, unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0].fields.value?.status;
+
+  it.each([
+    ["Residential Scope1 850.2 tCO2e", "850.2"],
+    ["Residential SCOPE3 410.8 tCO2e", "410.8"],
+    ["Emissions CO2 850 per year", "850"],
+    ["Row I.1 200 tCO2e", "200"],
+    ["Row II.1.2 300 tCO2e", "300"],
+  ])("starts the number after a known label digit: %s", (text, claim) => {
+    expect(status(text, claim)).toBe("verified");
+  });
+
+  it.each([
+    ["Total1 200 tCO2e", "200"],
+    ["Residential1 200 tCO2e", "200"],
+    ["Value A1 200,5 tCO2e", "200,5"],
+    ["Residential Scope12 300 tCO2e", "300"],
+    ["Residential Scope1 850.2 tCO2e", "1 850.2"],
+    ["Emissions in tCO2e per year", "2"],
+    ["Gas CH4 emissions rose", "4"],
+    ["Row I.1 emissions rose", "1"],
+    ["Row VIII.1 200 tCO2e", "200"],
+    ["Row xI.1 200 tCO2e", "200"],
+    ["Gas CO21 200 tCO2e", "200"],
+    ["Gas SF6 1 200 tCO2e", "200"],
+    ["Residential Scope1 1 200 tCO2e", "200"],
+    ["Residential scope1200 tCO2e", "200"],
+  ])("does not verify a number inside a label: %s claim %s", (text, claim) => {
+    expect(status(text, claim)).not.toBe("verified");
+  });
+});
+
+describe("verifyObservations, spaced scope label and marks (R23)", () => {
+  const value = (text: string, claim: string) =>
+    verify(
+      obs({ value: claim, scope: null, unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0].fields.value;
+
+  it.each([
+    ["Commercial Scope 1 850.2 tCO2e", "850.2"],
+    ["Scope 2 800 tCO2e in total", "800"],
+    ["Residential SCOPE 3 410.8 tCO2e", "410.8"],
+    ["Emissions Scope 1\n200 tCO2e", "200"],
+  ])("starts the number after a spaced scope label: %j", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it.each([
+    ["Commercial Scope 1 850.2 tCO2e", "1 850.2"],
+    ["Scope 1 emissions total: 1,200 tCO2e", "1"],
+    ["Scope 2 800 tCO2e in total", "2 800"],
+    ["Share of total (.5) per cent", "5"],
+    ["Share of total 0,.5 per cent", "5"],
+  ])("does not verify %j claim %s", (text, claim) => {
+    expect(value(text, claim)?.status).not.toBe("verified");
+  });
+
+  it.each([
+    ["Removals (**196,407**) tCO2e"],
+    ["Removals ( **196,407** ) tCO2e"],
+    ["Removals **(196,407)** tCO2e"],
+    ["Removals (\u00ad196,407\u00ad) tCO2e"],
+  ])("sends a parenthesized number to review through marks: %j", (text) => {
+    expect(value(text, "196,407")).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("agrees with containsWholeNumber", () => {
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "850.2")).toBe(true);
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1 850.2")).toBe(false);
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1")).toBe(false);
+  });
+});
+
+describe("verifyObservations, unit tied to the value (R22)", () => {
+  const prosePage = (
+    text: string,
+    quote: string,
+    value: string,
+    unit: string,
+  ) =>
+    verify(
+      obs({ value, unit, quote }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0];
+
+  it.each([
+    [
+      "Scope 1 emissions were 1.2 million tonnes CO2e in 2022.",
+      "Scope 1 emissions were 1.2 million tonnes CO2e",
+      "1.2",
+      "tonnes CO2e",
+    ],
+    [
+      "Scope 1 emissions were 1,200 thousand tCO2e in 2022.",
+      "Scope 1 emissions were 1,200 thousand tCO2e",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "1.2",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1,200 kg CO2e Per Person in Scope 1",
+      "Residential: 1,200 kg CO2e Per Person in Scope 1",
+      "1,200",
+      "kg CO2e",
+    ],
+    [
+      "Residential: 1,200 tCO2e/yr in Scope 1",
+      "Residential: 1,200 tCO2e/yr in Scope 1",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Residential: 1,200 tCO2e / resident in Scope 1",
+      "Residential: 1,200 tCO2e / resident in Scope 1",
+      "1,200",
+      "tCO2e",
+    ],
+    [
+      "Scope 1 tCO2e for residential: 1,200 in 2022",
+      "Scope 1 tCO2e for residential: 1,200",
+      "1,200",
+      "tCO2e",
+    ],
+  ])("sends the unit to review in %j", (text, quote, value, unit) => {
+    const v = prosePage(text, quote, value, unit);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200"],
+    ["Residential buildings: 1,200tCO2e in Scope 1", "1,200"],
+    ["Residential buildings Scope 1 1200.5 tCO2e", "1200.5"],
+  ])("verifies a unit printed right after the value: %j", (text, value) => {
+    const v = prosePage(text, text, value, "tCO2e");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it.each([
+    [["Sector", "Scope 1 (tCO2e per capita)"]],
+    [["Sector", "Scope 1 (tCO2e/cap)"]],
+    [["Sector (tCO2e per capita)", "Scope 1"]],
+  ])("sends a per-unit header to review: %j", (headers) => {
+    const table = {
+      id: "p46_t1",
+      headers,
+      rows: [["Residential", "1.2"]],
+    };
+    const [v] = verify(
+      obs({
+        value: "1.2",
+        unit: "tCO2e",
+        quote: "1.2",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: headers[1] },
+      }),
+      pageMap({ page: 46, text: "...", tables: [table] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});
+
+describe("table unit from the row-label header (R24)", () => {
+  it.each([
+    ["Scope 1 share (%)"],
+    ["Scope 1 energy (MWh)"],
+    ["Scope 1 per capita"],
+    ["Scope 1 GWh"],
+    ["Scope 1 / capita"],
+  ])(
+    "does not lend the row-label header's unit to a column headed %j",
+    (header) => {
+      const table = {
+        id: "p46_t1",
+        headers: ["Sector (tCO2e)", "Scope 1 total", header],
+        rows: [["Residential", "1,200", "12.5"]],
+      };
+      const [v] = verify(
+        obs({
+          value: "12.5",
+          unit: "tCO2e",
+          scope: null,
+          quote: "12.5",
+          page: 46,
+          kind: "table",
+          locator: { rowLabel: "Residential", columnHeader: header },
+        }),
+        pageMap({ page: 46, text: "...", tables: [table] }),
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("does not verify the reviewer's share-column case", () => {
+    const table = {
+      id: "p1_t1",
+      headers: ["Sector (tCO2e)", "Scope 1", "Scope 1 share (%)"],
+      rows: [["Residential", "1,200", "12.5"]],
+    };
+    const [v] = verify(
+      obs({
+        value: "12.5",
+        unit: "tCO2e",
+        quote: "12.5",
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: "Scope 1 share (%)" },
+      }),
+      pageMap({ page: 1, text: "| t |", tables: [table] }),
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
+  });
+});
+
+describe("a scope claim has no special rule in the verifier", () => {
+  it.each([["Scope 1+2"], ["Other"], ["Scope 4"], ["1"]])(
+    "verifies the scope %j like any context claim",
+    (scope) => {
+      const text = `${scope} emissions: 1,200 tCO2e`;
+      const [v] = verify(
+        obs({ value: "1,200", scope, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
+      expect(v.issues.map((i) => i.code)).not.toContain("scope_unresolved");
+    },
+  );
+});
+
+describe("a quote that names a second scope", () => {
+  it("does not verify Scope 1 for a value printed after Scope 1 and Scope 2", () => {
+    const text = "Scope 1 and Scope 2 emissions were 800 tCO2e";
+    const [v] = verify(
+      obs({ value: "800", quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});
+
+describe("page text after the quote (R30, R32)", () => {
+  const check = (
+    text: string,
+    quote: string,
+    value: string,
+    unit = "tCO2e",
+    extra: Partial<ObsInput> = {},
+  ) =>
+    verify(
+      obs({ value, unit, quote, ...extra }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0];
+
+  it.each([
+    [
+      "Residential: 1.2 tCO2e per capita in Scope 1",
+      "Residential: 1.2 tCO2e",
+      "1.2",
+    ],
+    [
+      "Residential 1,200 tCO2e/yr in Scope 1",
+      "Residential 1,200 tCO2e",
+      "1,200",
+    ],
+    [
+      "Scope 1 residential: 1.2 tCO2e per capita",
+      "Scope 1 residential: 1.2 tCO2e",
+      "1.2",
+    ],
+  ])(
+    "sends the unit to review for a rate printed after the quote in %j",
+    (text, quote, value) => {
+      const v = check(text, quote, value);
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+      expect(v.status).not.toBe("verified");
+    },
+  );
+
+  it.each([
+    ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200", "tCO2e", null],
+    ["Residential buildings Scope1 1200.5 tCO2e", "1200.5", "tCO2e", null],
+    ["Scope 1 1,200 tCO2e", "1,200", "tCO2e", null],
+    ["In 2022 Scope 1 residential was 1,200 tCO2e", "1,200", "tCO2e", "2022"],
+    ["Residential Scope 1 1,200 t CO2e", "1,200", "t CO2e", null],
+    ["Residential Scope 1 1,200 tCO2e-eq", "1,200", "tCO2e", null],
+  ])("keeps every field verified for %j", (text, value, unit, year) => {
+    const scope = text.includes("Scope1") ? "Scope1" : "Scope 1";
+    const v = check(text, text, value, unit, { scope, year });
+    expect(v.status).toBe("verified");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("keeps the unit verified when a new sentence follows the quote", () => {
+    const v = check(
+      "Residential Scope 1 1,200 tCO2e. Per the 2019 method, totals rose.",
+      "Residential Scope 1 1,200 tCO2e",
+      "1,200",
+    );
+    expect(v.status).toBe("verified");
+  });
+
+  it("does not verify a unit the page continues past the quote end", () => {
+    const v = check(
+      "Residential Scope 1 1,200 tCO2e in total",
+      "Residential Scope 1 1,200 tCO2",
+      "1,200",
+      "tCO2",
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});
+
+describe("a column header with its own unit (R31)", () => {
+  const unitFor = (header: string) =>
+    verify(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        quote: "1,200",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+    )[0];
+
+  it.each([
+    ["Scope 1 kt"],
+    ["Scope 1 [kt]"],
+    ["Scope 1 Mt"],
+    ["Scope 1 Gt"],
+    ["Scope 1 Gg"],
+    ["Scope 1 g"],
+    ["Scope 1 ktCO2"],
+    ["Scope 1 [ktCO2]"],
+    ["Scope 1 tCO2"],
+    ["Scope 1 Nm3"],
+    ["Scope 1 m3"],
+    ["Scope 1 kWh"],
+    ["Scope 1 MWh"],
+    ["Scope 1 GJ"],
+  ])("does not lend the row-label header's unit to %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("records context_mismatch for a column headed MtCO2e", () => {
+    expect(unitFor("Scope 1 MtCO2e").fields.unit).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
+    });
+  });
+
+  it("still lends tCO2e to a plain Scope 1 column", () => {
+    expect(unitFor("Scope 1").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});
+
+describe("a multiplier right after the unit (R32)", () => {
+  const prose = (text: string, quote: string) =>
+    verify(
+      obs({ value: "1,200", unit: "tCO2e", quote }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0];
+
+  it.each([
+    [
+      "Residential 1,200 tCO2e (thousands)",
+      "Residential 1,200 tCO2e (thousands)",
+    ],
+    ["Residential 1,200 tCO2e (thousands)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e ('000) in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e (000s) in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e [in thousands]", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e thousand in Scope 1", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e (millions)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e \u2019000 in Scope 1", "Residential 1,200 tCO2e"],
+  ])("sends the unit to review for %j quoted as %j", (text, quote) => {
+    const v = prose(text, quote);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    [["Sector", "Scope 1 (tCO2e) (thousands)"]],
+    [["Sector", "Scope 1 tCO2e ('000)"]],
+    [["Sector (tCO2e) (000s)", "Scope 1"]],
+  ])("sends a header multiplier after the unit to review: %j", (headers) => {
+    const [v] = verify(
+      obs({
+        value: "1,200",
+        unit: "tCO2e",
+        quote: "1,200",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: headers[1] },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [{ id: "p46_t1", headers, rows: [["Residential", "1,200"]] }],
+      }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+});
+
+describe("a table cell that prints its own unit (R33)", () => {
+  const unitForCell = (header: string, cell: string, value: string) =>
+    verify(
+      obs({
+        value,
+        unit: "tCO2e",
+        scope: null,
+        quote: cell,
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", cell]],
+          },
+        ],
+      }),
+    )[0];
+
+  it.each([
+    ["Share", "12.5%", "12.5"],
+    ["Share", "12.5 %", "12.5"],
+    ["Scope 1", "12.5 kt", "12.5"],
+    ["Scope 1", "12.5 MWh", "12.5"],
+    ["Scope 1", "1,200 t", "1,200"],
+  ])(
+    "does not lend the row-label header's unit to %j cell %j",
+    (header, cell, value) => {
+      const v = unitForCell(header, cell, value);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("still lends tCO2e to a plain numeric cell", () => {
+    expect(unitForCell("Scope 1", "1,200", "1,200").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});
+
+describe("a ratio column (R34)", () => {
+  const unitFor = (header: string) =>
+    verify(
+      obs({
+        value: "12.5",
+        unit: "tCO2e",
+        scope: null,
+        quote: "12.5",
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", "12.5"]],
+          },
+        ],
+      }),
+    )[0];
+
+  it.each([
+    ["Scope 1 share"],
+    ["Scope 1 Share"],
+    ["Scope 1 shares"],
+    ["Percent of Scope 1"],
+    ["Scope 1 per cent"],
+    ["Scope 1 proportion"],
+    ["Scope 1 ratio"],
+    ["Scope 1 growth rate"],
+    ["Scope 1 intensity"],
+    ["Scope 1 index"],
+  ])("does not lend the row-label header's unit to %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("still lends tCO2e to a plain Scope 1 column", () => {
+    expect(unitFor("Scope 1").fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+});
+
+describe("columns that may borrow the row-label unit (R35)", () => {
+  const unitFor = (header: string, cell = "12.5") =>
+    verify(
+      obs({
+        value: cell.replace(/\*/g, ""),
+        unit: "tCO2e",
+        scope: null,
+        quote: cell,
+        page: 46,
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers: ["Sector (tCO2e)", header],
+            rows: [["Residential", cell]],
+          },
+        ],
+      }),
+    )[0];
+
+  it.each([
+    ["Scope 1 percentage"],
+    ["Scope 1 pct"],
+    ["Scope 1 fraction"],
+    ["Scope 1 factor"],
+    ["Scope 1 EF"],
+    ["Scope 1 kilotonnes"],
+    ["Scope 1 ktonnes"],
+    ["Scope 1 Mtonnes"],
+    ["Scope 1 lbs"],
+    ["Scope 1 MMBtu"],
+    ["CH4"],
+    ["N2O"],
+    ["HFCs"],
+    ["Scope 1 total"],
+    ["Notes"],
+  ])("does not lend the row-label unit to a column headed %j", (header) => {
+    const v = unitFor(header);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["Scope 1"],
+    ["Scope 2"],
+    ["scope3"],
+    ["Total"],
+    ["2022"],
+    ["**Scope 1**"],
+    ["_Total_"],
+    [""],
+  ])("lends the row-label unit to a column headed %j", (header) => {
+    expect(unitFor(header).fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it.each([["**12.5**"], ["-12.5"]])(
+    "lends the row-label unit to the bare cell %j",
+    (cell) => {
+      expect(unitFor("Scope 1", cell).fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
+});
+
+describe("verifyObservations, unit of a field without conversion (R50)", () => {
+  // Same field ID as the GHGI field, without its CO2e conversion. The core has
+  // no vocabulary to tell where an unknown unit ends or whether it is a rate.
+  const plainFields: AdapterField[] = [
+    { id: "ghgi.emissions_cell", valueKind: "number" },
+  ];
+  const UNIT_REVIEW = {
+    status: "needs_review",
+    issue: "visual_review_required",
+  };
+  const energyTable = (header: string, cell: string) =>
+    pageMap({
+      page: 1,
+      text: `| Sector | ${header} |\n| --- | --- |\n| Residential | ${cell} |`,
+      tables: [
+        {
+          id: "t1",
+          headers: ["Sector", header],
+          rows: [["Residential", cell]],
+        },
+      ],
+    });
+  const energyCell = (header: string, cell: string) =>
+    obs({
+      value: "1,200",
+      unit: "MWh",
+      kind: "table",
+      quote: cell,
+      locator: { rowLabel: "Residential", columnHeader: header },
+      claimEvidence: { value: "ev_1", unit: "ev_1" },
+    });
+
+  // A cell that holds more than the number sends the unconverted value to
+  // review too (R56): code cannot tell whether that text scales it.
+  it.each([
+    ["Energy (MWh/yr)", "1,200", "verified"],
+    ["Energy (MWh per capita)", "1,200", "verified"],
+    ["Energy (MWh)", "1,200", "verified"],
+    ["Energy (MWh)", "1,200 MWh", "needs_review"],
+  ])(
+    "sends the claim MWh under %s, cell %s, to review",
+    (header, cell, value) => {
+      const [v] = verify(
+        energyCell(header, cell),
+        energyTable(header, cell),
+        plainFields,
+      );
+      expect(v.fields.value?.status).toBe(value);
+      expect(v.fields.unit).toEqual(UNIT_REVIEW);
+      expect(v.status).not.toBe("verified");
+    },
+  );
+
+  const scopeProse = "Scope 1: 125,000 t CO2e";
+  const proseObs = (unit: string | null) =>
+    obs({ value: "125,000", unit, quote: scopeProse });
+  const prosePage = pageMap({ page: 1, text: scopeProse, tables: [] });
+
+  it("sends a prose unit that stops before CO2e to review", () => {
+    const [v] = verify(proseObs("t"), prosePage, plainFields);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope?.status).toBe("verified");
+    expect(v.fields.unit).toEqual(UNIT_REVIEW);
+    expect(v.status).toBe("needs_review");
+  });
+
+  it("verifies the same amount without a unit claim", () => {
+    const [v] = verify(proseObs(null), prosePage, plainFields);
+    expect(v.fields.unit).toBeUndefined();
+    expect(v.status).toBe("verified");
+  });
+
+  it("does not verify a unit the GHGI field cannot convert", () => {
+    const [v] = verify(
+      energyCell("Energy (MWh)", "1,200 MWh"),
+      energyTable("Energy (MWh)", "1,200 MWh"),
+    );
+    expect(v.fields.unit).toEqual(UNIT_REVIEW);
+  });
+
+  it("throws for an observation whose field the adapter does not declare", () => {
+    const candidate = obs({});
+    candidate.observations[0].fieldId = "other.field";
+    expect(() => verify(candidate, prose)).toThrow("other.field");
+  });
+});
+
+describe("a reported notation instead of a number", () => {
+  const notation = (value: string, quote: string, input: ObsInput = {}) =>
+    obs({
+      value,
+      valueKind: "notation",
+      unit: null,
+      scope: null,
+      quote,
+      ...input,
+    });
+  const onPage = (text: string) => pageMap({ page: 1, text, tables: [] });
+
+  it.each([
+    ["not estimated", "Residential buildings: not estimated"],
+    ["NE", "Residential buildings: NE"],
+  ])("verifies %j as whole words in its quote", (value, quote) => {
+    const [v] = verify(notation(value, quote), onPage(quote));
+    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.status).toBe("verified");
+  });
+
+  it("fails a notation that is not in its quote", () => {
+    const quote = "Residential buildings: 850.2 tCO2e";
+    const [v] = verify(notation("NO", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("fails a notation that only occurs inside a longer word", () => {
+    const quote = "Residential buildings: NEW";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value?.status).toBe("failed");
+  });
+
+  it("matches the notation case-sensitively", () => {
+    const quote = "Residential buildings: ne";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value?.status).toBe("failed");
+  });
+
+  it.each([
+    ["C", "Average temperature: 25 °C"],
+    ["C", "Sector C-1: 850.2 tCO2e"],
+    ["NE", "Residential buildings: NE (2,400 households)"],
+  ])(
+    "sends the notation %j to review next to a number in %j",
+    (value, quote) => {
+      const [v] = verify(notation(value, quote), onPage(quote));
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("does not count the observation's own context as another number", () => {
+    const quote = "Residential buildings, Scope 1: NE";
+    const [v] = verify(
+      notation("NE", quote, { scope: "Scope 1" }),
+      onPage(quote),
+    );
+    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it.each([
+    ["850.2", "Residential buildings: 850.2"],
+    ["", "Residential buildings: NE"],
+    [" ", "Residential buildings: NE"],
+  ])("sends the notation %j to review", (value, quote) => {
+    const [v] = verify(notation(value, quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a notation printed twice in its quote to review", () => {
+    const quote = "Residential: NE; Commercial: NE";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a notation whose quote is not on the page", () => {
+    const [v] = verify(
+      notation("NE", "Residential buildings: NE"),
+      onPage("Commercial buildings: IE"),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+
+  it("sends a unit claimed with a notation to review", () => {
+    const quote = "Residential buildings: NE tCO2e";
+    const [v] = verify(notation("NE", quote, { unit: "tCO2e" }), onPage(quote));
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).toBe("needs_review");
+  });
+
+  describe("in a table", () => {
+    const header = "Scope 1 (tCO2e)";
+    const pages = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Sector", header],
+          rows: [
+            ["Residential", "NE"],
+            ["Commercial", "1,200"],
+          ],
+        },
+      ],
+    });
+    const cell = (locator: Evidence["locator"]) =>
+      notation("NE", "NE", { kind: "table", locator });
+
+    it("verifies the notation in the cell a full locator points to", () => {
+      const [v] = verify(
+        cell({ rowLabel: "Residential", columnHeader: header }),
+        pages,
+      );
+      expect(v.fields.value).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+    });
+
+    it.each([
+      ["850.2", "Commercial", "850.2"],
+      ["", "Residential", ""],
+    ])(
+      "sends the notation %j in a located cell to review",
+      (value, rowLabel, quote) => {
+        const [v] = verify(
+          notation(value, quote, {
+            kind: "table",
+            locator: { rowLabel, columnHeader: header },
+          }),
+          pageMap({
+            page: 1,
+            text: "...",
+            tables: [
+              {
+                id: "p1_t1",
+                headers: ["Sector", header],
+                rows: [
+                  ["Residential", ""],
+                  ["Commercial", "850.2"],
+                ],
+              },
+            ],
+          }),
+        );
+        expect(v.fields.value).toEqual({
+          status: "needs_review",
+          issue: "visual_review_required",
+        });
+      },
+    );
+
+    it.each([
+      [{ rowLabel: "Residential", columnHeader: null }],
+      [{ rowLabel: "Commercial", columnHeader: header }],
+    ])("sends the notation to review with the locator %j", (locator) => {
+      const [v] = verify(cell(locator), pages);
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    });
+  });
+});

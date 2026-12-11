@@ -1,0 +1,139 @@
+{
+  "capturedAt": "2026-12-09T00:00:00.000Z",
+  "synthetic": true,
+  "model": null,
+  "usage": {
+    "promptTokens": 0,
+    "completionTokens": 0
+  },
+  "envelope": {
+    "data": {
+      "observations": [
+        {
+          "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
+          "printed": {
+            "value": "1200.5",
+            "unit": "tCO2e",
+            "scope": "Scope1",
+            "year": null,
+            "rowLabel": "Residential buildings",
+            "reference": null
+          },
+          "claimEvidence": {
+            "value": "e1",
+            "unit": "e1",
+            "scope": "e1",
+            "year": null,
+            "rowLabel": "e1",
+            "reference": null
+          },
+          "componentOf": null
+        },
+        {
+          "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
+          "printed": {
+            "value": "850.2",
+            "unit": "tCO2e",
+            "scope": "Scope1",
+            "year": null,
+            "rowLabel": "Commercial buildings",
+            "reference": null
+          },
+          "claimEvidence": {
+            "value": "e2",
+            "unit": "e2",
+            "scope": "e2",
+            "year": null,
+            "rowLabel": "e2",
+            "reference": null
+          },
+          "componentOf": null
+        },
+        {
+          "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
+          "printed": {
+            "value": "3400.0",
+            "unit": "tCO2e",
+            "scope": "Scope1",
+            "year": null,
+            "rowLabel": "On-road",
+            "reference": null
+          },
+          "claimEvidence": {
+            "value": "e3",
+            "unit": "e3",
+            "scope": "e3",
+            "year": null,
+            "rowLabel": "e3",
+            "reference": null
+          },
+          "componentOf": null
+        },
+        {
+          "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
+          "printed": {
+            "value": "410.8",
+            "unit": "tCO2e",
+            "scope": "Scope1",
+            "year": null,
+            "rowLabel": "Solid waste disposal",
+            "reference": null
+          },
+          "claimEvidence": {
+            "value": "e4",
+            "unit": "e4",
+            "scope": "e4",
+            "year": null,
+            "rowLabel": "e4",
+            "reference": null
+          },
+          "componentOf": null
+        }
+      ],
+      "evidence": [
+        {
+          "id": "e1",
+          "page": 1,
+          "printedPageLabel": null,
+          "kind": "text",
+          "quote": "Stationary Energy Residential buildings Scope1 1200.5 tCO2e",
+          "locator": null
+        },
+        {
+          "id": "e2",
+          "page": 1,
+          "printedPageLabel": null,
+          "kind": "text",
+          "quote": "Stationary Energy Commercial buildings Scope1 850.2 tCO2e",
+          "locator": null
+        },
+        {
+          "id": "e3",
+          "page": 1,
+          "printedPageLabel": null,
+          "kind": "text",
+          "quote": "Transportation On-road Scope1 3400.0 tCO2e",
+          "locator": null
+        },
+        {
+          "id": "e4",
+          "page": 1,
+          "printedPageLabel": null,
+          "kind": "text",
+          "quote": "Waste Solid waste disposal Scope1 410.8 tCO2e",
+          "locator": null
+        }
+      ],
+      "pagesReviewed": [
+        {
+          "fieldId": "ghgi.emissions_cell",
+          "pages": [1]
+        }
+      ]
+    }
+  }
+}

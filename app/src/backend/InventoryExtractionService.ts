@@ -14,10 +14,8 @@ import { EXTRACTION_RESPONSE_SCHEMA } from "@/backend/extraction-response-schema
 import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
 import { resolveGpcRefNo } from "@/util/GHGI/gpc-ref-resolver";
 import { applyActivityClassRules } from "@/util/GHGI/activity-class-rules";
-import {
-  isQuoteInText,
-  normalizeForQuoteMatch,
-} from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { isQuoteInText } from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { normalizeForQuoteMatch } from "@/backend/pdf-extraction/text-match";
 import {
   GRID_GENERATION_GPC_REF,
   isImportedWasteRef,

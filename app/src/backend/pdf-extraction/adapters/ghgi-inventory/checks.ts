@@ -1,0 +1,105 @@
+import Decimal from "decimal.js";
+import type { CheckedObservation, Issue } from "../../contracts";
+
+/**
+ * Compares each reported total with the sum of its components. A total is
+ * skipped, with no issue, when it cannot be checked completely: the total is not
+ * normalized, or any of its components is not normalized, prints a different
+ * scope or year, has a different normalized unit, or points at itself. A partial
+ * sum would raise a false mismatch. A notation (NE, IE) is never normalized,
+ * so a total that is one, or has one as a component, is skipped: a notation is
+ * neither a number nor zero.
+ * Issue ids are `i<n>` in output order; the caller assigns final ids.
+ */
+export function checkComparableTotals(
+  observations: CheckedObservation[],
+): Issue[] {
+  const componentsByTotal = new Map<
+    number,
+    Array<{ index: number; observation: CheckedObservation }>
+  >();
+  observations.forEach((observation, index) => {
+    if (observation.componentOf == null) return;
+    const list = componentsByTotal.get(observation.componentOf) ?? [];
+    list.push({ index, observation });
+    componentsByTotal.set(observation.componentOf, list);
+  });
+
+  const issues: Issue[] = [];
+  for (const [totalIndex, components] of componentsByTotal) {
+    const total = observations[totalIndex];
+    if (!total?.normalized) continue;
+    const comparable = components.every(
+      ({ index, observation: c }) =>
+        index !== totalIndex &&
+        c.normalized &&
+        c.normalized.unit === total.normalized!.unit &&
+        (c.printed.scope ?? null) === (total.printed.scope ?? null) &&
+        (c.printed.year ?? null) === (total.printed.year ?? null),
+    );
+    if (!comparable) continue;
+    const reportedTotal = new Decimal(total.normalized.value);
+    const componentSum = components.reduce(
+      (sum, c) => sum.plus(c.observation.normalized!.value),
+      new Decimal(0),
+    );
+    if (reportedTotal.equals(componentSum)) continue;
+    issues.push({
+      id: `i${issues.length + 1}`,
+      code: "total_mismatch",
+      observationId: total.observationId,
+      detail: {
+        reportedTotal: reportedTotal.toString(),
+        componentSum: componentSum.toString(),
+        difference: reportedTotal.minus(componentSum).toString(),
+        componentIds: components
+          .map((c) => c.observation.observationId)
+          .join(","),
+      },
+    });
+  }
+  return issues;
+}
+
+export function createGpcReferenceCheck(
+  isKnownReference: (reference: string) => boolean,
+): (observations: CheckedObservation[]) => Issue[] {
+  return (observations) => {
+    const issues: Issue[] = [];
+    for (const o of observations) {
+      const reference = o.printed.reference ?? null;
+      if (reference === null || isKnownReference(reference)) continue;
+      issues.push({
+        id: `i${issues.length + 1}`,
+        code: "unknown_reference",
+        observationId: o.observationId,
+        field: "reference",
+        detail: { reference },
+      });
+    }
+    return issues;
+  };
+}
+
+const SCOPE = /^scope\s?[1-3]$/i;
+
+/**
+ * Only Scope 1, 2 or 3 is an emissions scope; a missing scope, "Scope 1+2" or
+ * "Other" cannot be placed in an inventory, so a person resolves it.
+ */
+export function checkScopeResolved(
+  observations: CheckedObservation[],
+): Issue[] {
+  const issues: Issue[] = [];
+  for (const o of observations) {
+    const scope = o.printed.scope ?? null;
+    if (scope !== null && SCOPE.test(scope.trim())) continue;
+    issues.push({
+      id: `i${issues.length + 1}`,
+      code: "scope_unresolved",
+      observationId: o.observationId,
+      field: "scope",
+    });
+  }
+  return issues;
+}

@@ -162,6 +162,8 @@
   "recent-searches-title": "Recent Searches",
   "recent-searches-no-results": "You have no recent searches",
   "failed-to-add-city": "Failed to add city",
+  "failed-to-save-population": "Failed to save population",
+  "population-data-incomplete": "Population values and years are required before continuing.",
   "failed-to-create-inventory": "Failed to create inventory",
   "project": "Project",
   "select-project": "Select Project",

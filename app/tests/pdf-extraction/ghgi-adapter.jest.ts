@@ -1,9 +1,12 @@
+import Decimal from "decimal.js";
 import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
+import { convert } from "@/backend/pdf-extraction/normalize";
 import {
   checkComparableTotals,
   createGpcReferenceCheck,
 } from "@/backend/pdf-extraction/adapters/ghgi-inventory/checks";
 import { ghgiContextSchema } from "@/backend/pdf-extraction/adapters/ghgi-inventory/schemas";
+import { co2eConversion } from "@/backend/pdf-extraction/adapters/ghgi-inventory/units";
 import {
   ghgiAdapter,
   isKnownGpcReference,
@@ -188,6 +191,56 @@ describe("ghgi adapter output schema", () => {
     expect(observation.properties.fieldId.enum).toEqual([
       "ghgi.emissions_cell",
     ]);
+  });
+});
+
+describe("co2eConversion", () => {
+  it("is the conversion of the GHGI emissions field", () => {
+    expect(ghgiAdapter.fields[0].conversion).toBe(co2eConversion);
+    expect(co2eConversion.target).toBe("t_CO2e");
+  });
+  it.each([
+    ["tCO2e", "t_CO2e"],
+    ["t CO₂e", "t_CO2e"],
+    ["tonnes CO2-eq", "t_CO2e"],
+    ["metric tonnes CO₂e", "t_CO2e"],
+    ["kg CO2e", "kg_CO2e"],
+    ["ktCO2e", "kt_CO2e"],
+    ["MtCO2e", "Mt_CO2e"],
+  ])("%s -> %s", (p, u) => expect(co2eConversion.canonicalUnit(p)).toBe(u));
+  it.each([[null], [""], ["MWh"], ["t"], ["tCO2"]])("%s is unsupported", (p) =>
+    expect(co2eConversion.canonicalUnit(p as string | null)).toBeNull(),
+  );
+  it.each(["constructor CO2e", "__proto__ CO2e", "toString CO2e"])(
+    "%s is unsupported (no prototype keys)",
+    (p) => expect(co2eConversion.canonicalUnit(p)).toBeNull(),
+  );
+  it("converts 100000.00 kg to 100 t with kg_to_t@1", () => {
+    expect(
+      convert(new Decimal("100000.00"), "kg_CO2e", co2eConversion),
+    ).toEqual({ value: "100", unit: "t_CO2e", rule: "kg_to_t@1" });
+  });
+  it("converts kt and Mt", () => {
+    expect(convert(new Decimal("1.5"), "kt_CO2e", co2eConversion).value).toBe(
+      "1500",
+    );
+    expect(convert(new Decimal("2"), "Mt_CO2e", co2eConversion).value).toBe(
+      "2000000",
+    );
+  });
+  it("keeps tonnes unchanged and does not lose digits on large values", () => {
+    expect(convert(new Decimal("7"), "t_CO2e", co2eConversion).rule).toBe(
+      "identity@1",
+    );
+    expect(
+      convert(new Decimal("123456789012345678901.5"), "kt_CO2e", co2eConversion)
+        .value,
+    ).toBe("123456789012345678901500");
+  });
+  it("refuses a canonical unit outside its rules", () => {
+    expect(() => convert(new Decimal("1"), "MWh", co2eConversion)).toThrow(
+      "Unsupported unit: MWh",
+    );
   });
 });
 

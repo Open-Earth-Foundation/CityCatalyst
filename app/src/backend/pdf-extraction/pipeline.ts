@@ -8,6 +8,7 @@ import {
   type CheckedResult,
   type ClaimField,
   type ExtractionAdapter,
+  fieldById,
   type FieldCoverage,
   type FieldCoverageState,
   type FieldOutcome,
@@ -20,11 +21,11 @@ import {
   toSourceRef,
 } from "./contracts";
 import {
-  canonicalUnit,
-  convertToTarget,
+  convert,
   inferNumberFormat,
   NORMALIZE_RULE_VERSION,
   parsePrintedNumber,
+  plainUnit,
 } from "./normalize";
 import type { PageText, PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
@@ -78,15 +79,19 @@ export function convertObservations(
   adapter: ExtractionAdapter,
   numberFormatHint?: NumberFormat,
 ): ConversionRecord[] {
-  const isVerified = (v: ObservationVerification) =>
-    v.fields.value?.status === "verified" &&
-    v.fields.unit?.status === "verified";
+  const fields = parsed.output.observations.map((obs) =>
+    fieldById(adapter.fields, obs.fieldId),
+  );
 
-  // Only printed values that were verified on the page say which number format
-  // the document uses. Section numbers and versions ("2.1", "v7.0") in the page
-  // text are not quantities and must not decide it.
+  // Only printed amounts that were verified on the page say which number
+  // format the document uses. Section numbers and versions ("2.1", "v7.0") in
+  // the page text are not quantities and must not decide it, nor is text.
   const verifiedValues = parsed.output.observations
-    .filter((_, i) => verification[i]?.fields.value?.status === "verified")
+    .filter(
+      (_, i) =>
+        fields[i].valueKind === "number" &&
+        verification[i]?.fields.value?.status === "verified",
+    )
     .map((obs) => obs.printed.value);
   const { format } = inferNumberFormat(verifiedValues, numberFormatHint);
 
@@ -101,19 +106,29 @@ export function convertObservations(
     const issue = (code: IssueCode, field: "value" | "unit") =>
       record.issues.push({ id: "", code, observationId, field });
 
-    // Verification skips a null unit without an outcome; a value with no unit
-    // is not an amount anyone can use.
-    if (
-      (obs.printed.unit ?? null) === null &&
-      verification[index].fields.value?.status === "verified"
-    ) {
+    const { valueKind, conversion } = fields[index];
+    if (valueKind === "text") return record;
+    const printedUnit = obs.printed.unit ?? null;
+    const outcomes = verification[index].fields;
+    const valueVerified = outcomes.value?.status === "verified";
+
+    // Verification skips a null unit without an outcome. A converted amount
+    // with no unit is not an amount anyone can use; a field without
+    // conversion may print none.
+    if (conversion && printedUnit === null && valueVerified) {
       issue("unsupported_unit", "unit");
       return record;
     }
-    if (!isVerified(verification[index])) return record;
+    if (
+      !valueVerified ||
+      (printedUnit !== null && outcomes.unit?.status !== "verified")
+    )
+      return record;
 
-    const unit = canonicalUnit(obs.printed.unit ?? null);
-    if (!unit) {
+    const unit = conversion
+      ? conversion.canonicalUnit(printedUnit)
+      : plainUnit(printedUnit);
+    if (conversion && unit === null) {
       issue("unsupported_unit", "unit");
       return record;
     }
@@ -122,21 +137,19 @@ export function convertObservations(
       issue(number.issue, "value");
       return record;
     }
-    try {
-      record.normalized = convertToTarget(
-        number.value as Decimal,
-        unit,
-        "t_CO2e",
-      );
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message.startsWith("Unsupported unit:")
-      ) {
-        issue("unsupported_unit", "unit");
-        return record;
+    if (conversion && unit !== null) {
+      try {
+        record.normalized = convert(number.value as Decimal, unit, conversion);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.startsWith("Unsupported unit:")
+        ) {
+          issue("unsupported_unit", "unit");
+          return record;
+        }
+        throw error;
       }
-      throw error;
     }
     record.parsed = {
       value: number.value.toFixed(),

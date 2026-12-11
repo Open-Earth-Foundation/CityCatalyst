@@ -217,7 +217,12 @@ describe("saved fixtures", () => {
         "3400.0",
         "410.8",
       ]);
-      const results = verifyObservations(output, pages, defaultTextMatch);
+      const results = verifyObservations(
+        output,
+        pages,
+        defaultTextMatch,
+        ghgiAdapter.fields,
+      );
       for (const r of results) {
         expect([r.observationId, r.fields.value]).toEqual([
           r.observationId,

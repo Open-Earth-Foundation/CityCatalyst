@@ -1,12 +1,11 @@
-// Turns printed numbers into exact decimals and converts emissions units to
-// tonnes CO2e. A wrong parse produces a wrong "verified" value, so anything
-// that cannot be read with certainty is refused instead of guessed.
+// Turns printed numbers into exact decimals and runs the unit conversion a
+// field selects; the unit tables belong to the adapters. A wrong parse
+// produces a wrong "verified" value, so anything that cannot be read with
+// certainty is refused instead of guessed.
 import Decimal from "decimal.js";
-import type { NumberFormat } from "./contracts";
+import type { NumberFormat, UnitConversion } from "./contracts";
 
 export const NORMALIZE_RULE_VERSION = "1";
-
-export type CanonicalUnit = "t_CO2e" | "kg_CO2e" | "kt_CO2e" | "Mt_CO2e";
 
 const MARKS: Record<NumberFormat, { group: string; decimal: string }> = {
   "en-US": { group: ",", decimal: "." },
@@ -119,45 +118,13 @@ export function parsePrintedNumber(
   };
 }
 
-// Maps, not object literals: unit text comes from PDFs and model output, and a
-// plain object would resolve keys like "constructor" from Object.prototype.
-const SYMBOL_UNITS = new Map<string, CanonicalUnit>(
-  Object.entries({
-    t: "t_CO2e",
-    kg: "kg_CO2e",
-    kt: "kt_CO2e",
-    Mt: "Mt_CO2e",
-  } as Record<string, CanonicalUnit>),
-);
-const WORD_UNITS = new Map<string, CanonicalUnit>(
-  Object.entries({
-    tonne: "t_CO2e",
-    tonnes: "t_CO2e",
-    "metric tonne": "t_CO2e",
-    "metric tonnes": "t_CO2e",
-    "metric ton": "t_CO2e",
-    "metric tons": "t_CO2e",
-    kilogram: "kg_CO2e",
-    kilograms: "kg_CO2e",
-    kilotonne: "kt_CO2e",
-    kilotonnes: "kt_CO2e",
-    megatonne: "Mt_CO2e",
-    megatonnes: "Mt_CO2e",
-    "million tonnes": "Mt_CO2e",
-  } as Record<string, CanonicalUnit>),
-);
-
-/** Only units that print the CO2e basis are supported: a bare "t" or "tCO2" is not. */
-export function canonicalUnit(printed: string | null): CanonicalUnit | null {
-  if (!printed) return null;
-  const m = /^(.*?)\s*CO[2₂][\s-]?e(?:q(?:uivalents?)?)?$/i.exec(
-    printed.trim(),
-  );
-  if (!m) return null;
-  const prefix = m[1].trim().replace(/\s+/g, " ");
-  return (
-    SYMBOL_UNITS.get(prefix) ?? WORD_UNITS.get(prefix.toLowerCase()) ?? null
-  );
+/**
+ * The unit vocabulary of a field without conversion: the printed text with its
+ * whitespace collapsed. Two units match only when this text is equal.
+ */
+export function plainUnit(printed: string | null): string | null {
+  const unit = printed?.trim().replace(/\s+/g, " ") ?? "";
+  return unit === "" ? null : unit;
 }
 
 // Moves the decimal point exactly; Decimal.times would round past 20 digits.
@@ -165,39 +132,17 @@ function shift(value: Decimal, places: number): Decimal {
   return new Decimal(`${value.toFixed()}e${places}`);
 }
 
-const RULES = new Map<
-  CanonicalUnit,
-  { rule: ReturnType<typeof convertToTarget>["rule"]; places: number }
->(
-  Object.entries({
-    t_CO2e: { rule: "identity@1", places: 0 },
-    kg_CO2e: { rule: "kg_to_t@1", places: -3 },
-    kt_CO2e: { rule: "kt_to_t@1", places: 3 },
-    Mt_CO2e: { rule: "Mt_to_t@1", places: 6 },
-  } as const) as [
-    CanonicalUnit,
-    {
-      rule: "identity@1" | "kg_to_t@1" | "kt_to_t@1" | "Mt_to_t@1";
-      places: number;
-    },
-  ][],
-);
-
-export function convertToTarget(
+/** `canonical` is a unit the conversion's `canonicalUnit` returned. */
+export function convert(
   value: Decimal,
-  unit: CanonicalUnit,
-  _target: "t_CO2e",
-): {
-  value: string;
-  unit: "t_CO2e";
-  rule: "identity@1" | "kg_to_t@1" | "kt_to_t@1" | "Mt_to_t@1";
-} {
-  const entry = RULES.get(unit);
-  if (!entry) throw new Error(`Unsupported unit: ${String(unit)}`);
-  const { rule, places } = entry;
+  canonical: string,
+  conversion: UnitConversion,
+): { value: string; unit: string; rule: string } {
+  const entry = conversion.rules.get(canonical);
+  if (!entry) throw new Error(`Unsupported unit: ${canonical}`);
   return {
-    value: shift(value, places).toFixed(), // plain notation, no trailing zeros
-    unit: "t_CO2e",
-    rule,
+    value: shift(value, entry.places).toFixed(), // plain notation, no trailing zeros
+    unit: conversion.target,
+    rule: entry.rule,
   };
 }

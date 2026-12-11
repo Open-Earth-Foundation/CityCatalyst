@@ -5,14 +5,15 @@
  * resolves to needs_review or failed, never to verified.
  */
 import type {
+  AdapterField,
   CandidateOutput,
   ClaimField,
   FieldOutcome,
   FieldStatus,
   Issue,
 } from "./contracts";
-import { CLAIM_FIELDS } from "./contracts";
-import { canonicalUnit, type CanonicalUnit } from "./normalize";
+import { CLAIM_FIELDS, fieldById } from "./contracts";
+import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 
 export const VERIFY_RULE_VERSION = "1";
@@ -27,6 +28,13 @@ export interface ObservationVerification {
 export interface TextMatch {
   normalize(text: string): string;
 }
+
+/**
+ * The units of one field: printed unit text to its canonical unit, or null when
+ * the field does not know it. Two printed units agree when they map to the
+ * same canonical unit.
+ */
+type UnitVocabulary = (printed: string | null) => string | null;
 
 type Evidence = CandidateOutput["evidence"][number];
 type ContextField = Exclude<ClaimField, "value">;
@@ -174,7 +182,12 @@ const BETWEEN_JOIN =
   /^(?:\s*[\p{L}\s]*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)?\s+and\s+$/iu;
 const BETWEEN_PREFIX = /(?<![\p{L}\p{N}])between\s*$/iu;
 
-function qualifiedNumber(text: string, neighbors: Run[], run: Run): boolean {
+function qualifiedNumber(
+  text: string,
+  neighbors: Run[],
+  run: Run,
+  units: UnitVocabulary,
+): boolean {
   const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
   if (LIMIT_PREFIX.test(before)) return true;
   const range = (left: Run, right: Run) => {
@@ -189,8 +202,8 @@ function qualifiedNumber(text: string, neighbors: Run[], run: Run): boolean {
       !leftIsPeriod &&
       (RANGE_JOIN.test(gap) ||
         (unit !== undefined &&
-          canonicalUnit(unit) !== null &&
-          canonicalUnit(
+          units(unit) !== null &&
+          units(
             DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
           ) !== null) ||
         (gap === "" && /^[-\u2212]/u.test(right.text)) ||
@@ -210,12 +223,13 @@ function numberOutcome(
   runs: Run[],
   text: string,
   method: FieldOutcome["method"],
+  units: UnitVocabulary,
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return review("ambiguous_number_format");
   if (runs.length > 0) {
     const neighbors = numberRuns(text);
-    if (runs.some((r) => qualifiedNumber(text, neighbors, r)))
+    if (runs.some((r) => qualifiedNumber(text, neighbors, r, units)))
       return review("visual_review_required");
   }
   // OCR emphasis and soft hyphens may sit between the number and a bracket.
@@ -365,6 +379,7 @@ function verifyValue(
   prose: string | undefined,
   value: string,
   tm: TextMatch,
+  units: UnitVocabulary,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   if (ev.kind === "table") {
@@ -390,6 +405,7 @@ function verifyValue(
       valueRuns(cell, value, tm),
       cell,
       "exact_cell",
+      units,
     );
     return outcome.status === "verified" && cell !== tm.normalize(ev.quote)
       ? review("visual_review_required")
@@ -418,7 +434,12 @@ function verifyValue(
         text.slice(r.start, r.end) === (raw ? r.text : tm.normalize(r.text)) &&
         starts.some((i) => r.start >= i && r.end <= i + quote.length),
     );
-  return numberOutcome(runs, text, raw ? "exact_text" : "normalized_text");
+  return numberOutcome(
+    runs,
+    text,
+    raw ? "exact_text" : "normalized_text",
+    units,
+  );
 }
 
 function verifyTableContext(
@@ -426,6 +447,7 @@ function verifyTableContext(
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
+  units: UnitVocabulary,
 ): FieldOutcome {
   if (evidence?.kind !== "table" || evidence.page !== ev.page)
     return review("visual_review_required");
@@ -462,17 +484,20 @@ function verifyTableContext(
   if (field === "scope" && tm.normalize(own).search(COMBINED_SCOPE) >= 0)
     return review("visual_review_required");
   if (field === "unit") {
-    const claimed = canonicalUnit(claim);
+    const claimed = units(claim);
     const cellText = tm.normalize(table.rows[row][col]);
     const bare = BARE_NUMBER.test(cellText);
     const inlineUnit = bare ? null : printedCellUnit(cellText, value, tm);
-    if (!bare && (!claimed || canonicalUnit(inlineUnit) !== claimed))
+    if (!bare && (!claimed || units(inlineUnit) !== claimed))
       return review("visual_review_required");
 
-    const ownHeader = inspectUnitHeader(tm.normalize(own));
-    const labelHeader = inspectUnitHeader(tm.normalize(table.headers[0]));
-    const compatible = (units: CanonicalUnit[]) =>
-      claimed !== null && units.length > 0 && units.every((u) => u === claimed);
+    const ownHeader = inspectUnitHeader(tm.normalize(own), units);
+    const labelHeader = inspectUnitHeader(
+      tm.normalize(table.headers[0]),
+      units,
+    );
+    const compatible = (found: string[]) =>
+      claimed !== null && found.length > 0 && found.every((u) => u === claimed);
     if (ownHeader.qualified || labelHeader.scaled)
       return review("visual_review_required");
     if (CO2E.test(own) && !compatible(ownHeader.units))
@@ -552,8 +577,8 @@ const MULTIPLIER =
  * Recognize units before looking for a multiplier outside them. The word
  * "million" belongs to the supported unit "million tonnes CO2e".
  */
-function inspectUnitHeader(header: string) {
-  const units: CanonicalUnit[] = [];
+function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
+  const units: string[] = [];
   let scaleText = header;
   let qualifiedUnit = false;
   for (const m of header.matchAll(
@@ -565,9 +590,9 @@ function inspectUnitHeader(header: string) {
     if (!prefix) continue;
     const end = m.index + m[0].length;
     if (/^[\p{L}\p{N}]/u.test(header.slice(end))) continue;
-    const full = canonicalUnit(prefix[0] + m[0]);
+    const full = vocabulary(prefix[0] + m[0]);
     const last = prefix[0].trim().split(/\s+/).at(-1)!;
-    const unit = full ?? canonicalUnit(last + " " + m[0]);
+    const unit = full ?? vocabulary(last + " " + m[0]);
     if (!unit) continue;
     units.push(unit);
     const start = prefix.index + (full ? 0 : prefix[0].lastIndexOf(last));
@@ -721,8 +746,9 @@ function verifyContext(
   page: PageText,
   prose: string | undefined,
   tm: TextMatch,
+  units: UnitVocabulary,
 ): FieldOutcome {
-  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
+  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm, units);
   // In running text, code cannot tell which amount a row label or reference
   // belongs to ("Bus and Train: 17 t", a quote that starts at the label, a
   // label on the next line). Tables tie them by row and column instead.
@@ -831,6 +857,7 @@ export function verifyObservations(
   output: CandidateOutput,
   pages: Map<number, PageText>,
   textMatch: TextMatch,
+  fields: readonly AdapterField[],
 ): ObservationVerification[] {
   const evidence = new Map<string, Evidence | undefined>();
   const prosePages = new Map<number, string>();
@@ -842,6 +869,11 @@ export function verifyObservations(
 
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
+    const conversion = fieldById(fields, obs.fieldId).conversion;
+    // Each field reads units in its own vocabulary, never in another field's.
+    const units: UnitVocabulary = conversion
+      ? (printed) => conversion.canonicalUnit(printed)
+      : plainUnit;
     const valueEvidenceId = obs.claimEvidence.value;
     const ev =
       valueEvidenceId === undefined ? undefined : evidence.get(valueEvidenceId);
@@ -849,10 +881,10 @@ export function verifyObservations(
     if (ev?.kind === "text" && page && !prosePages.has(ev.page))
       prosePages.set(ev.page, proseFromPage(page));
     const prose = ev ? prosePages.get(ev.page) : undefined;
-    const fields: Partial<Record<ClaimField, FieldOutcome>> = {
-      value: verifyValue(ev, page, prose, obs.printed.value, textMatch),
+    const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
+      value: verifyValue(ev, page, prose, obs.printed.value, textMatch, units),
     };
-    const valueVerified = fields.value?.status === "verified";
+    const valueVerified = outcomes.value?.status === "verified";
     const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
       .map((f) => obs.printed[f] ?? null)
       .filter((t): t is string => t !== null);
@@ -862,13 +894,13 @@ export function verifyObservations(
       const claim = obs.printed[field] ?? null;
       // Only Scope 1, 2 or 3 is a scope; "Scope 1+2" or "Other" is unresolved.
       if (field === "scope" && (claim === null || !SCOPE.test(claim.trim()))) {
-        fields.scope = review("scope_unresolved");
+        outcomes.scope = review("scope_unresolved");
         continue;
       }
       if (claim === null) continue;
       // Context is only tied to a value that is on the page; without one,
       // nothing on the page can confirm it.
-      fields[field] =
+      outcomes[field] =
         valueVerified && ev && page
           ? verifyContext(
               {
@@ -883,6 +915,7 @@ export function verifyObservations(
               page,
               prose,
               textMatch,
+              units,
             )
           : review("visual_review_required");
     }
@@ -890,7 +923,7 @@ export function verifyObservations(
     const issues: Issue[] = [];
     let status: FieldStatus = "verified";
     for (const field of CLAIM_FIELDS) {
-      const outcome = fields[field];
+      const outcome = outcomes[field];
       if (!outcome) continue;
       if (SEVERITY[outcome.status] > SEVERITY[status]) status = outcome.status;
       if (outcome.issue) {
@@ -903,6 +936,6 @@ export function verifyObservations(
         });
       }
     }
-    return { observationId, status, fields, issues };
+    return { observationId, status, fields: outcomes, issues };
   });
 }

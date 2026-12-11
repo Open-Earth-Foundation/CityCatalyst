@@ -149,6 +149,19 @@ export interface AdapterField {
   conversion?: UnitConversion;
 }
 
+/**
+ * The field an observation names. The strict output schema already rejects
+ * other IDs, so a miss is a programming error, not bad model output.
+ */
+export function fieldById(
+  fields: readonly AdapterField[],
+  fieldId: string,
+): AdapterField {
+  const field = fields.find((f) => f.id === fieldId);
+  if (!field) throw new Error(`Unknown adapter field: ${fieldId}`);
+  return field;
+}
+
 export interface SourceRef {
   documentId: string;
   version: number;
@@ -189,7 +202,8 @@ export interface CheckedObservation {
   componentOf: number | null;
   parsed: {
     value: string;
-    unit: string;
+    /** The field's canonical unit, or the printed unit when it has no conversion. */
+    unit: string | null;
     numberFormat: NumberFormat | "none";
   } | null;
   normalized: { value: string; unit: string; rule: string } | null;

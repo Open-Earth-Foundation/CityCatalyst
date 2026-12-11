@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import type {
+  AdapterField,
   CandidateOutput,
   ClaimField,
 } from "@/backend/pdf-extraction/contracts";
@@ -9,6 +10,7 @@ import {
   verifyObservations,
 } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
 
 type Evidence = CandidateOutput["evidence"][number];
 type Observation = CandidateOutput["observations"][number];
@@ -29,6 +31,12 @@ interface ObsInput {
   extraEvidence?: Evidence[];
 }
 
+const verify = (
+  output: CandidateOutput,
+  pages: Map<number, PageText>,
+  fields: readonly AdapterField[] = ghgiAdapter.fields,
+) => verifyObservations(output, pages, defaultTextMatch, fields);
+
 const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
 
 function observation(input: ObsInput): Observation {
@@ -45,7 +53,7 @@ function observation(input: ObsInput): Observation {
     if (text !== null) claimEvidence[field as ClaimField] = "ev_1";
   }
   return {
-    fieldId: "residential",
+    fieldId: "ghgi.emissions_cell",
     printed,
     claimEvidence: input.claimEvidence ?? claimEvidence,
     componentOf: null,
@@ -77,7 +85,7 @@ const prose = pageMap({ page: 1, text: PROSE_QUOTE, tables: [] });
 
 describe("verifyObservations, value", () => {
   it("verifies 1,200 with its unit and scope inside the quote", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "1,200",
         unit: "tCO2e",
@@ -87,7 +95,6 @@ describe("verifyObservations, value", () => {
         kind: "text",
       }),
       prose,
-      defaultTextMatch,
     );
     expect(v.observationId).toBe("obs_1");
     expect(v.fields.value).toEqual({
@@ -102,11 +109,7 @@ describe("verifyObservations, value", () => {
   });
 
   it("records number_not_in_quote for a claimed 1,800", () => {
-    const [v] = verifyObservations(
-      obs({ value: "1,800" }),
-      prose,
-      defaultTextMatch,
-    );
+    const [v] = verify(obs({ value: "1,800" }), prose);
     expect(v.fields.value).toEqual({
       status: "failed",
       issue: "number_not_in_quote",
@@ -120,7 +123,7 @@ describe("verifyObservations, value", () => {
       text: "Residential  buildings:\n1,200 tCO2e in **Scope 1**",
       tables: [],
     });
-    const [v] = verifyObservations(obs({}), pages, defaultTextMatch);
+    const [v] = verify(obs({}), pages);
     expect(v.fields.value).toEqual({
       status: "verified",
       method: "normalized_text",
@@ -136,7 +139,7 @@ describe("verifyObservations, value", () => {
       obs({ page: 5 }),
     ];
     for (const candidate of cases) {
-      const [v] = verifyObservations(candidate, prose, defaultTextMatch);
+      const [v] = verify(candidate, prose);
       expect(v.fields.value).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
@@ -148,7 +151,7 @@ describe("verifyObservations, value", () => {
     const noClaim = obs({ claimEvidence: { unit: "ev_1" } });
     const unknownId = obs({ claimEvidence: { value: "ev_9", unit: "ev_1" } });
     for (const candidate of [noClaim, unknownId]) {
-      const [v] = verifyObservations(candidate, prose, defaultTextMatch);
+      const [v] = verify(candidate, prose);
       expect(v.fields.value).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
@@ -162,7 +165,7 @@ describe("verifyObservations, value", () => {
       text: "Fleet emissions\nBus: 42 t\nTrain: 17 t",
       tables: [],
     });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "42",
         unit: "t",
@@ -171,7 +174,6 @@ describe("verifyObservations, value", () => {
         quote: "Bus: 42 t",
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -207,10 +209,9 @@ describe("verifyObservations, value", () => {
     ["Scope 1 Non-Residential: 40 t", "40", "Residential"],
   ])("sends the prose label to review in %j", (quote, value, rowLabel) => {
     const pages = pageMap({ page: 1, text: quote, tables: [] });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.rowLabel).toEqual({
       status: "needs_review",
@@ -222,7 +223,7 @@ describe("verifyObservations, value", () => {
   it("sends the reference to review when another row's words sit before the amount", () => {
     const quote = "Scope 1 I.1.1 Residential: not estimated. Commercial: 40 t";
     const pages = pageMap({ page: 1, text: quote, tables: [] });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "40",
         unit: "t",
@@ -231,7 +232,6 @@ describe("verifyObservations, value", () => {
         quote,
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.reference).toEqual({
       status: "needs_review",
@@ -244,7 +244,7 @@ describe("verifyObservations, value", () => {
     "I.1.1 Residential\nCommercial: 40 t",
   ])("sends a prose reference to review in %j", (quote) => {
     const pages = pageMap({ page: 1, text: quote, tables: [] });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "40",
         unit: "t",
@@ -253,7 +253,6 @@ describe("verifyObservations, value", () => {
         quote,
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -271,7 +270,7 @@ describe("verifyObservations, value", () => {
       text: "Fleet emissions\nBus: 42 t\nTrain: 42 t",
       tables: [],
     });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "42",
         unit: null,
@@ -280,7 +279,6 @@ describe("verifyObservations, value", () => {
         quote: "42",
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -294,10 +292,9 @@ describe("verifyObservations, value", () => {
   });
 
   it("never verifies on a near match", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ quote: "Residential buildings: 1,280 tCO2e in Scope 1" }),
       prose,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -312,10 +309,9 @@ describe("verifyObservations, value", () => {
     ["Residential: 11,200 tCO2e in Scope 1", "1,200 tCO2e in Scope 1"],
     ["Residential buildings: 1,200.75 tCO2e", "Residential buildings: 1,200"],
   ])("does not verify 1,200 from a quote cut out of %j", (text, quote) => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "1,200", quote }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -325,10 +321,9 @@ describe("verifyObservations, value", () => {
 
   it("does not verify a digit that belongs to a unit", () => {
     const text = "Residential: 1,200 tCO2e total";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "2", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -338,10 +333,9 @@ describe("verifyObservations, value", () => {
 
   it("verifies a number with the unit printed right after it", () => {
     const text = "Residential: 1,200tCO2e in Scope 1";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "1,200", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -350,10 +344,9 @@ describe("verifyObservations, value", () => {
   });
 
   it("does not join numbers across a line break", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "1 200", quote: "Scope 1 200 tCO2e" }),
       pageMap({ page: 1, text: "Emissions Scope 1\n200 tCO2e", tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -377,10 +370,9 @@ describe("verifyObservations, value", () => {
   ])(
     "does not verify a number joined across %s, even if it is elsewhere on the page",
     (_case, text, quote, value) => {
-      const [v] = verifyObservations(
+      const [v] = verify(
         obs({ value, quote }),
         pageMap({ page: 1, text, tables: [] }),
-        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "failed",
@@ -403,10 +395,9 @@ describe("verifyObservations, value", () => {
   ])(
     "does not verify a fragment glued by removed marks in %j",
     (text, quote, value) => {
-      const [v] = verifyObservations(
+      const [v] = verify(
         obs({ value, quote }),
         pageMap({ page: 1, text, tables: [] }),
-        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "failed",
@@ -417,10 +408,9 @@ describe("verifyObservations, value", () => {
 
   it("still splits numbers at a line break", () => {
     const text = "Emissions Scope 1\n200 tCO2e";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "200", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -430,10 +420,9 @@ describe("verifyObservations, value", () => {
 
   it("sends a number in spaced parentheses to review", () => {
     const text = "Removals ( 196,407 ) tCO2e";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -443,10 +432,9 @@ describe("verifyObservations, value", () => {
 
   it("sends a parenthesized number to review", () => {
     const text = "Removals (196,407) tCO2e";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -509,7 +497,7 @@ describe("verifyObservations, prose context", () => {
       text: "Inventory Year 2022\nResidential Scope1 1200.5 tCO2e",
       tables: [],
     });
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "1200.5",
         unit: "tCO2e",
@@ -522,7 +510,6 @@ describe("verifyObservations, prose context", () => {
         ],
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
@@ -533,11 +520,7 @@ describe("verifyObservations, prose context", () => {
   });
 
   it("keeps the amount and flags a null scope", () => {
-    const [v] = verifyObservations(
-      obs({ scope: null }),
-      prose,
-      defaultTextMatch,
-    );
+    const [v] = verify(obs({ scope: null }), prose);
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
       status: "needs_review",
@@ -548,11 +531,7 @@ describe("verifyObservations, prose context", () => {
 
   it("sends the unit to review when an unclaimed number stays in the quote", () => {
     // With scope null, "Scope 1" is not blanked out, so its 1 is another number.
-    const [v] = verifyObservations(
-      obs({ scope: null }),
-      prose,
-      defaultTextMatch,
-    );
+    const [v] = verify(obs({ scope: null }), prose);
     expect(v.fields.unit).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -560,11 +539,7 @@ describe("verifyObservations, prose context", () => {
   });
 
   it("asks for review when the claim text is not in the value quote", () => {
-    const [v] = verifyObservations(
-      obs({ unit: "kt CO2e" }),
-      prose,
-      defaultTextMatch,
-    );
+    const [v] = verify(obs({ unit: "kt CO2e" }), prose);
     expect(v.fields.unit).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -573,10 +548,9 @@ describe("verifyObservations, prose context", () => {
 
   it("does not match Scope 1 inside Scope 12", () => {
     const text = "Residential buildings: 1,200 tCO2e in Scope 12";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -587,10 +561,9 @@ describe("verifyObservations, prose context", () => {
 
   it("does not verify a scope the quote ties to another number", () => {
     const text = "Scope 1: 1,200; Scope 2: 800 tCO2e";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "800", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -607,11 +580,7 @@ describe("verifyObservations, prose context", () => {
   });
 
   it("sends context to review when the value failed", () => {
-    const [v] = verifyObservations(
-      obs({ value: "1,800", year: null }),
-      prose,
-      defaultTextMatch,
-    );
+    const [v] = verify(obs({ value: "1,800", year: null }), prose);
     expect(v.fields.value?.status).toBe("failed");
     expect(v.fields.unit).toEqual({
       status: "needs_review",
@@ -652,13 +621,12 @@ describe("table value read from the cited cell", () => {
     });
 
   it("fails a value whose quote is another row's cell", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       cellObs({
         rowLabel: "Residential",
         locator: { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" },
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -668,13 +636,12 @@ describe("table value read from the cited cell", () => {
   });
 
   it("verifies the value in the cell its row and column locate", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       cellObs({
         rowLabel: "Commercial",
         locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -687,11 +654,7 @@ describe("table value read from the cited cell", () => {
       { rowLabel: "Residential" },
       { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
     ]) {
-      const [v] = verifyObservations(
-        cellObs({ locator }),
-        pages,
-        defaultTextMatch,
-      );
+      const [v] = verify(cellObs({ locator }), pages);
       expect(v.fields.value).toEqual({
         status: "needs_review",
         issue: "visual_review_required",
@@ -714,14 +677,13 @@ describe("table value read from the cited cell", () => {
         },
       ],
     });
-    const [v] = verifyObservations(
+    const [v] = verify(
       cellObs({
         quote: "850",
         value: "1,200",
         locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
       }),
       withNote,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -750,12 +712,11 @@ describe("table value read from the cited cell", () => {
       },
     ];
     for (const tables of [twoCells, twoTables]) {
-      const [v] = verifyObservations(
+      const [v] = verify(
         cellObs({
           locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
         }),
         pageMap({ page: 1, text: "...", tables }),
-        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "needs_review",
@@ -785,10 +746,9 @@ describe("table value read from the cited cell", () => {
       { columnHeader: "Year" },
       { rowLabel: "2019", columnHeader: "Year" },
     ]) {
-      const [v] = verifyObservations(
+      const [v] = verify(
         cellObs({ value: "2019", quote: "2019", locator }),
         years,
-        defaultTextMatch,
       );
       expect(v.fields.value?.status).not.toBe("verified");
     }
@@ -813,7 +773,7 @@ describe("table context", () => {
     });
 
   it("verifies Scope 1 from the column header", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({
         rowLabel: "I.1 Residential buildings",
         locator: {
@@ -822,7 +782,6 @@ describe("table context", () => {
         },
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -840,7 +799,7 @@ describe("table context", () => {
   });
 
   it("records context_mismatch when a Scope 1 claim cites the Scope 2 cell", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({
         locator: {
           rowLabel: "I.1 Residential buildings",
@@ -848,7 +807,6 @@ describe("table context", () => {
         },
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -859,7 +817,7 @@ describe("table context", () => {
   });
 
   it("asks for visual review when two cells match and the locator is missing", () => {
-    const [v] = verifyObservations(tableObs({}), pages, defaultTextMatch);
+    const [v] = verify(tableObs({}), pages);
     expect(v.fields.value).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -871,12 +829,11 @@ describe("table context", () => {
   });
 
   it("asks for visual review when the locator matches no cell", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({
         locator: { rowLabel: "I.2 Commercial", columnHeader: "Scope 1" },
       }),
       pages,
-      defaultTextMatch,
     );
     expect(v.fields.scope).toEqual({
       status: "needs_review",
@@ -890,10 +847,9 @@ describe("table context", () => {
       headers: ["Sector (tCO2e)", "Scope 1", "Scope 2"],
       rows: [["I.1 Residential buildings", "196,407", "12,300"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [withUnit] }),
-      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "verified",
@@ -911,10 +867,9 @@ describe("table context", () => {
       headers: ["Sector", "Scope 1 + 2", "Scope 3"],
       rows: [["I.1 Residential buildings", "196,407", "12,300"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({}),
       pageMap({ page: 46, text: "...", tables: [combined] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -924,7 +879,7 @@ describe("table context", () => {
   });
 
   it("sends a table value to review when only the page text has the number", () => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({}),
       pageMap({
         page: 46,
@@ -932,7 +887,6 @@ describe("table context", () => {
         text: "| I.1 Residential buildings | 196,407 | 196,407 |",
         tables: [],
       }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -948,16 +902,12 @@ describe("table context", () => {
   it("reads a table row flattened into text as separate numbers", () => {
     const row = "I.1 Residential buildings 196,407 196,407";
     const page = pageMap({ page: 46, text: row, tables: [] });
-    const [asText] = verifyObservations(
-      tableObs({ kind: "text", quote: row }),
-      page,
-      defaultTextMatch,
-    );
+    const [asText] = verify(tableObs({ kind: "text", quote: row }), page);
     expect(asText.fields.value).toEqual({
       status: "verified",
       method: "exact_text",
     });
-    const [asTable] = verifyObservations(tableObs({}), page, defaultTextMatch);
+    const [asTable] = verify(tableObs({}), page);
     expect(asTable.fields.value).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -970,10 +920,9 @@ describe("table context", () => {
       headers: ["Sector", "Scope 1"],
       rows: [["I.1 Residential buildings", "(196,407)"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({ quote: "(196,407)" }),
       pageMap({ page: 46, text: "...", tables: [negative] }),
-      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -987,10 +936,9 @@ describe("table context", () => {
       headers: ["Sector", "Scope 1", "Share (%)"],
       rows: [["I.1 Residential buildings", "196,407", "12"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({ unit: "%" }),
       pageMap({ page: 46, text: "...", tables: [share] }),
-      defaultTextMatch,
     );
     expect(v.fields.scope).toEqual({
       status: "verified",
@@ -1008,10 +956,9 @@ describe("table context", () => {
       headers: ["Sector (tCO2e)", "Scope 1 (kt CO2e)"],
       rows: [["I.1 Residential buildings", "196,407"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [kilotonnes] }),
-      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "failed",
@@ -1032,10 +979,9 @@ describe("table context", () => {
         headers,
         rows: [["I.1 Residential buildings", "196,407"]],
       };
-      const [v] = verifyObservations(
+      const [v] = verify(
         tableObs({ unit }),
         pageMap({ page: 46, text: "...", tables: [table] }),
-        defaultTextMatch,
       );
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual({
@@ -1061,10 +1007,9 @@ describe("table context", () => {
       headers,
       rows: [["I.1 Residential buildings", "196,407"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [table] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1074,11 +1019,7 @@ describe("table context", () => {
   });
 
   it("records quote_not_on_page when the table quote equals no cell", () => {
-    const [v] = verifyObservations(
-      tableObs({ value: "196,408", quote: "196,408" }),
-      pages,
-      defaultTextMatch,
-    );
+    const [v] = verify(tableObs({ value: "196,408", quote: "196,408" }), pages);
     expect(v.fields.value).toEqual({
       status: "failed",
       issue: "quote_not_on_page",
@@ -1090,11 +1031,7 @@ describe("issues", () => {
   it("numbers issues in output order across observations", () => {
     const candidate = obs({ value: "1,800" });
     candidate.observations.push(observation({ unit: null, scope: null }));
-    const [first, second] = verifyObservations(
-      candidate,
-      prose,
-      defaultTextMatch,
-    );
+    const [first, second] = verify(candidate, prose);
     expect(first.issues).toEqual([
       {
         id: "i1",
@@ -1129,10 +1066,9 @@ describe("issues", () => {
 
 describe("verifyObservations, number glued to a label", () => {
   const status = (text: string, claim: string) =>
-    verifyObservations(
+    verify(
       obs({ value: claim, scope: null, unit: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     )[0].fields.value?.status;
 
   it.each([
@@ -1167,10 +1103,9 @@ describe("verifyObservations, number glued to a label", () => {
 
 describe("verifyObservations, spaced scope label and marks (R23)", () => {
   const value = (text: string, claim: string) =>
-    verifyObservations(
+    verify(
       obs({ value: claim, scope: null, unit: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     )[0].fields.value;
 
   it.each([
@@ -1221,10 +1156,9 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     value: string,
     unit: string,
   ) =>
-    verifyObservations(
+    verify(
       obs({ value, unit, quote }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1298,7 +1232,7 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
       headers,
       rows: [["Residential", "1.2"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "1.2",
         unit: "tCO2e",
@@ -1308,7 +1242,6 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
         locator: { rowLabel: "Residential", columnHeader: headers[1] },
       }),
       pageMap({ page: 46, text: "...", tables: [table] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1333,7 +1266,7 @@ describe("table unit from the row-label header (R24)", () => {
         headers: ["Sector (tCO2e)", "Scope 1 total", header],
         rows: [["Residential", "1,200", "12.5"]],
       };
-      const [v] = verifyObservations(
+      const [v] = verify(
         obs({
           value: "12.5",
           unit: "tCO2e",
@@ -1344,7 +1277,6 @@ describe("table unit from the row-label header (R24)", () => {
           locator: { rowLabel: "Residential", columnHeader: header },
         }),
         pageMap({ page: 46, text: "...", tables: [table] }),
-        defaultTextMatch,
       );
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual({
@@ -1360,7 +1292,7 @@ describe("table unit from the row-label header (R24)", () => {
       headers: ["Sector (tCO2e)", "Scope 1", "Scope 1 share (%)"],
       rows: [["Residential", "1,200", "12.5"]],
     };
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "12.5",
         unit: "tCO2e",
@@ -1369,7 +1301,6 @@ describe("table unit from the row-label header (R24)", () => {
         locator: { rowLabel: "Residential", columnHeader: "Scope 1 share (%)" },
       }),
       pageMap({ page: 1, text: "| t |", tables: [table] }),
-      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "needs_review",
@@ -1386,10 +1317,9 @@ describe("unsupported scope (R25)", () => {
     ["Scope 4", "Scope 4 emissions: 1,200 tCO2e"],
     ["1", "Scope 1 emissions: 1,200 tCO2e"],
   ])("gives scope_unresolved for scope %j", (scope, text) => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "1,200", scope, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -1408,10 +1338,9 @@ describe("unsupported scope (R25)", () => {
     "accepts the scope %j",
     (scope) => {
       const text = `Residential ${scope.trim()} 1,200 tCO2e`;
-      const [v] = verifyObservations(
+      const [v] = verify(
         obs({ value: "1,200", scope, quote: text }),
         pageMap({ page: 1, text, tables: [] }),
-        defaultTextMatch,
       );
       expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
     },
@@ -1421,10 +1350,9 @@ describe("unsupported scope (R25)", () => {
 describe("a quote that names a second scope", () => {
   it("does not verify Scope 1 for a value printed after Scope 1 and Scope 2", () => {
     const text = "Scope 1 and Scope 2 emissions were 800 tCO2e";
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({ value: "800", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -1442,10 +1370,9 @@ describe("page text after the quote (R30, R32)", () => {
     unit = "tCO2e",
     extra: Partial<ObsInput> = {},
   ) =>
-    verifyObservations(
+    verify(
       obs({ value, unit, quote, ...extra }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1515,7 +1442,7 @@ describe("page text after the quote (R30, R32)", () => {
 
 describe("a column header with its own unit (R31)", () => {
   const unitFor = (header: string) =>
-    verifyObservations(
+    verify(
       obs({
         value: "1,200",
         unit: "tCO2e",
@@ -1535,7 +1462,6 @@ describe("a column header with its own unit (R31)", () => {
           },
         ],
       }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1579,10 +1505,9 @@ describe("a column header with its own unit (R31)", () => {
 
 describe("a multiplier right after the unit (R32)", () => {
   const prose = (text: string, quote: string) =>
-    verifyObservations(
+    verify(
       obs({ value: "1,200", unit: "tCO2e", quote }),
       pageMap({ page: 1, text, tables: [] }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1611,7 +1536,7 @@ describe("a multiplier right after the unit (R32)", () => {
     [["Sector", "Scope 1 tCO2e ('000)"]],
     [["Sector (tCO2e) (000s)", "Scope 1"]],
   ])("sends a header multiplier after the unit to review: %j", (headers) => {
-    const [v] = verifyObservations(
+    const [v] = verify(
       obs({
         value: "1,200",
         unit: "tCO2e",
@@ -1625,7 +1550,6 @@ describe("a multiplier right after the unit (R32)", () => {
         text: "...",
         tables: [{ id: "p46_t1", headers, rows: [["Residential", "1,200"]] }],
       }),
-      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1637,7 +1561,7 @@ describe("a multiplier right after the unit (R32)", () => {
 
 describe("a table cell that prints its own unit (R33)", () => {
   const unitForCell = (header: string, cell: string, value: string) =>
-    verifyObservations(
+    verify(
       obs({
         value,
         unit: "tCO2e",
@@ -1658,7 +1582,6 @@ describe("a table cell that prints its own unit (R33)", () => {
           },
         ],
       }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1689,7 +1612,7 @@ describe("a table cell that prints its own unit (R33)", () => {
 
 describe("a ratio column (R34)", () => {
   const unitFor = (header: string) =>
-    verifyObservations(
+    verify(
       obs({
         value: "12.5",
         unit: "tCO2e",
@@ -1710,7 +1633,6 @@ describe("a ratio column (R34)", () => {
           },
         ],
       }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1743,7 +1665,7 @@ describe("a ratio column (R34)", () => {
 
 describe("columns that may borrow the row-label unit (R35)", () => {
   const unitFor = (header: string, cell = "12.5") =>
-    verifyObservations(
+    verify(
       obs({
         value: cell.replace(/\*/g, ""),
         unit: "tCO2e",
@@ -1764,7 +1686,6 @@ describe("columns that may borrow the row-label unit (R35)", () => {
           },
         ],
       }),
-      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1817,4 +1738,73 @@ describe("columns that may borrow the row-label unit (R35)", () => {
       });
     },
   );
+});
+
+describe("verifyObservations, unit vocabulary of the field", () => {
+  // Same field ID as the GHGI field, without its CO2e conversion.
+  const plainFields: AdapterField[] = [
+    { id: "ghgi.emissions_cell", valueKind: "number" },
+  ];
+  const energyTable = (cell: string): Map<number, PageText> =>
+    pageMap({
+      page: 1,
+      text: `| Sector | Energy (MWh) |\n| --- | --- |\n| Residential | ${cell} |`,
+      tables: [
+        {
+          id: "t1",
+          headers: ["Sector", "Energy (MWh)"],
+          rows: [["Residential", cell]],
+        },
+      ],
+    });
+  const energyCell = (cell: string, unit: string) =>
+    obs({
+      value: "1,200",
+      unit,
+      kind: "table",
+      quote: cell,
+      locator: { rowLabel: "Residential", columnHeader: "Energy (MWh)" },
+      claimEvidence: { value: "ev_1", unit: "ev_1" },
+    });
+
+  it("verifies a printed unit by its text for a field without conversion", () => {
+    const [v] = verify(
+      energyCell("1,200 MWh", "MWh"),
+      energyTable("1,200 MWh"),
+      plainFields,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("does not verify a unit the GHGI field cannot convert", () => {
+    const [v] = verify(
+      energyCell("1,200 MWh", "MWh"),
+      energyTable("1,200 MWh"),
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a different inline unit to review for a field without conversion", () => {
+    const [v] = verify(
+      energyCell("1,200 kWh", "MWh"),
+      energyTable("1,200 kWh"),
+      plainFields,
+    );
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("throws for an observation whose field the adapter does not declare", () => {
+    const candidate = obs({});
+    candidate.observations[0].fieldId = "other.field";
+    expect(() => verify(candidate, prose)).toThrow("other.field");
+  });
 });

@@ -6,6 +6,7 @@ import {
 } from "../../contracts";
 import { checkComparableTotals, createGpcReferenceCheck } from "./checks";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
+import { co2eConversion } from "./units";
 
 /**
  * The folder is resolved from the working directory, like llm_config.yaml and
@@ -34,9 +35,7 @@ export function createGhgiAdapter(deps: {
     }),
     prompt: "prompt.md",
     additionalPrompts: [],
-    // convertObservations still converts it to t CO2e until the conversion
-    // moves into the field.
-    fields: [{ id: FIELD_ID, valueKind: "number" }],
+    fields: [{ id: FIELD_ID, valueKind: "number", conversion: co2eConversion }],
     claims: CLAIM_FIELDS,
     checks: [
       checkComparableTotals,

@@ -19,6 +19,7 @@ import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type {
   CandidateOutput,
+  ExtractionAdapter,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
 
@@ -52,24 +53,26 @@ function run(
   pt: PageTextResult = pageText,
   hint?: "en-US" | "de-DE",
   source: SourceRef = { documentId: "doc-1", version: 1 },
+  adapter: ExtractionAdapter = ghgiAdapter,
 ) {
-  const parsed = parseCandidates(ghgiAdapter, saved.envelope.data);
+  const parsed = parseCandidates(adapter, saved.envelope.data);
   const verification = verifyObservations(
     parsed.output,
     pt.pages,
     defaultTextMatch,
+    adapter.fields,
   );
   const conversion = convertObservations(
     parsed,
     verification,
     pt.pages,
-    ghgiAdapter,
+    adapter,
     hint,
   );
   return buildCheckedResult({
     runId: "run-1",
     source,
-    adapter: ghgiAdapter,
+    adapter,
     parsed,
     verification,
     conversion,
@@ -1182,6 +1185,143 @@ describe("pipeline", () => {
     });
     expect(result.observations[0].normalized?.value).toBe("1200.5");
   });
+  describe("conversion chosen by the field", () => {
+    const scopeRow = (
+      value: string,
+      unit: string | null,
+      quote: string,
+    ): SavedResponse => ({
+      ...sampleResponse,
+      envelope: {
+        data: {
+          observations: [
+            {
+              fieldId: "ghgi.emissions_cell",
+              printed: {
+                value,
+                unit,
+                scope: "Scope 1",
+                year: null,
+                rowLabel: null,
+                reference: null,
+              },
+              claimEvidence: {
+                value: "e1",
+                scope: "e1",
+                ...(unit === null ? {} : { unit: "e1" }),
+              },
+              componentOf: null,
+            },
+          ],
+          evidence: [
+            {
+              id: "e1",
+              page: 1,
+              printedPageLabel: null,
+              kind: "text",
+              quote,
+            },
+          ],
+          pagesReviewed: [1],
+        },
+      },
+    });
+    const onPage = (text: string): PageTextResult => ({
+      pages: new Map([[1, { page: 1, text, tables: [] }]]),
+      documentPages: 1,
+      producer: "test",
+    });
+    // The real two-field test adapter comes later; this one keeps the GHGI
+    // schema and prompt but its field converts nothing.
+    const unconverted: ExtractionAdapter = {
+      ...ghgiAdapter,
+      fields: [{ id: "ghgi.emissions_cell", valueKind: "number" }],
+    };
+
+    it("converts 100.000,00 kg CO2e to 100 t_CO2e through the GHGI field", () => {
+      const quote = "Scope 1 emissions: 100.000,00 kg CO2e";
+      const result = run(
+        scopeRow("100.000,00", "kg CO2e", quote),
+        onPage(quote),
+      );
+      const o = result.observations[0];
+      expect(o.verification.status).toBe("verified");
+      expect(o.parsed).toEqual({
+        value: "100000",
+        unit: "kg_CO2e",
+        numberFormat: "de-DE",
+      });
+      expect(o.normalized).toEqual({
+        value: "100",
+        unit: "t_CO2e",
+        rule: "kg_to_t@1",
+      });
+    });
+
+    it("keeps the parsed number and no normalized value for a field without conversion", () => {
+      const quote = "Scope 1 emissions: 125,000";
+      const result = run(
+        scopeRow("125,000", null, quote),
+        onPage(quote),
+        "en-US",
+        undefined,
+        unconverted,
+      );
+      const o = result.observations[0];
+      expect(o.parsed).toEqual({
+        value: "125000",
+        unit: null,
+        numberFormat: "en-US",
+      });
+      expect(o.normalized).toBeNull();
+      expect(o.verification.status).toBe("verified");
+      expect(result.issues).toEqual([]);
+    });
+
+    it("sends the same unitless amount to review for the GHGI field", () => {
+      const quote = "Scope 1 emissions: 125,000";
+      const o = run(scopeRow("125,000", null, quote), onPage(quote), "en-US")
+        .observations[0];
+      expect(o.verification.fields.unit).toEqual({
+        status: "needs_review",
+        issue: "unsupported_unit",
+      });
+      expect(o.parsed).toBeNull();
+    });
+
+    it("keeps a printed unit as text for a field without conversion", () => {
+      const quote = "Scope 1 emissions: 125,000 MWh";
+      const o = run(
+        scopeRow("125,000", "MWh", quote),
+        onPage(quote),
+        "en-US",
+        undefined,
+        unconverted,
+      ).observations[0];
+      expect(o.verification.status).toBe("verified");
+      expect(o.parsed).toEqual({
+        value: "125000",
+        unit: "MWh",
+        numberFormat: "en-US",
+      });
+      expect(o.normalized).toBeNull();
+    });
+
+    it("parses nothing when the printed unit of a field without conversion is not verified", () => {
+      const quote = "Scope 1 emissions: 125,000 MWh";
+      const o = run(
+        scopeRow("125,000", "kWh", quote),
+        onPage(quote),
+        "en-US",
+        undefined,
+        unconverted,
+      ).observations[0];
+      expect(o.verification.fields.unit?.status).toBe("needs_review");
+      expect(o.parsed).toBeNull();
+      expect(o.normalized).toBeNull();
+    });
+  });
+
   it("needs review, with an issue, when the unit is null", () => {
     const saved = clone(sampleResponse);
     (
@@ -1295,6 +1435,7 @@ describe("pipeline", () => {
         parsed.output,
         textPage("Residential buildings 1200.5 tCO2e").pages,
         defaultTextMatch,
+        ghgiAdapter.fields,
       ).map((v) => ({
         ...v,
         fields: { ...v.fields, unit: { status: "needs_review" as const } },

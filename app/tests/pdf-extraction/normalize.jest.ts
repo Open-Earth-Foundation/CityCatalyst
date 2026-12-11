@@ -1,9 +1,7 @@
-import Decimal from "decimal.js";
 import {
-  canonicalUnit,
-  convertToTarget,
   inferNumberFormat,
   parsePrintedNumber,
+  plainUnit,
 } from "@/backend/pdf-extraction/normalize";
 
 describe("inferNumberFormat", () => {
@@ -83,48 +81,14 @@ describe("parsePrintedNumber", () => {
   });
 });
 
-describe("units", () => {
-  it.each([
-    ["tCO2e", "t_CO2e"],
-    ["t CO₂e", "t_CO2e"],
-    ["tonnes CO2-eq", "t_CO2e"],
-    ["metric tonnes CO₂e", "t_CO2e"],
-    ["kg CO2e", "kg_CO2e"],
-    ["ktCO2e", "kt_CO2e"],
-    ["MtCO2e", "Mt_CO2e"],
-  ])("%s -> %s", (p, u) => expect(canonicalUnit(p)).toBe(u));
-  it.each([[null], [""], ["MWh"], ["t"], ["tCO2"]])("%s is unsupported", (p) =>
-    expect(canonicalUnit(p as string | null)).toBeNull(),
+describe("plainUnit", () => {
+  it("trims and collapses whitespace", () => {
+    expect(plainUnit("  MWh ")).toBe("MWh");
+    expect(plainUnit("t\u00a0 CO2e")).toBe("t CO2e");
+  });
+  it.each([[null], [""], ["   "]])("%j is no unit", (p) =>
+    expect(plainUnit(p)).toBeNull(),
   );
-  it.each(["constructor CO2e", "__proto__ CO2e", "toString CO2e"])(
-    "%s is unsupported (no prototype keys)",
-    (p) => expect(canonicalUnit(p)).toBeNull(),
-  );
-  it("converts 100000.00 kg to 100 t with kg_to_t@1", () => {
-    expect(
-      convertToTarget(new Decimal("100000.00"), "kg_CO2e", "t_CO2e"),
-    ).toEqual({ value: "100", unit: "t_CO2e", rule: "kg_to_t@1" });
-  });
-  it("converts kt and Mt", () => {
-    expect(convertToTarget(new Decimal("1.5"), "kt_CO2e", "t_CO2e").value).toBe(
-      "1500",
-    );
-    expect(convertToTarget(new Decimal("2"), "Mt_CO2e", "t_CO2e").value).toBe(
-      "2000000",
-    );
-  });
-  it("keeps tonnes unchanged and does not lose digits on large values", () => {
-    expect(convertToTarget(new Decimal("7"), "t_CO2e", "t_CO2e").rule).toBe(
-      "identity@1",
-    );
-    expect(
-      convertToTarget(
-        new Decimal("123456789012345678901.5"),
-        "kt_CO2e",
-        "t_CO2e",
-      ).value,
-    ).toBe("123456789012345678901500");
-  });
 });
 
 describe("grouped-number head group (R27)", () => {

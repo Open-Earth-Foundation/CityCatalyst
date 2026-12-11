@@ -4,7 +4,7 @@
  *   post:
  *     operationId: ingestFromDocument
  *     summary: Ingest an existing city document into a module
- *     description: Enqueues a job from pooled bytes. Does not accept a new file. Skips store and Path B; Path A is registered on commit.
+ *     description: Enqueues a job from pooled bytes. Does not accept a new file. Skips store and Path B; Path A is registered on commit. The caller must be able to access the document and, when the body names an inventory, city, project or organization, that target too.
  *     tags:
  *       - ingest
  *     parameters:
@@ -32,18 +32,31 @@
  *               cityId:
  *                 type: string
  *                 format: uuid
+ *               projectId:
+ *                 type: string
+ *                 format: uuid
+ *               organizationId:
+ *                 type: string
+ *                 format: uuid
  *               dryRun:
  *                 type: boolean
  *     responses:
  *       200:
  *         description: Job finished (or awaiting review)
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Caller cannot access the document or the target scope named in the body
  *       404:
  *         description: document_not_found
  *       409:
  *         description: document_withdrawn, document_superseded, or document_unavailable
  */
 
-import { assertCanAccessIngestDocument } from "@/backend/ingest/access";
+import {
+  assertCanAccessIngestDocument,
+  assertCanEnqueueIngest,
+} from "@/backend/ingest/access";
 import { createIngestRunner } from "@/backend/ingest/http";
 import { SequelizeIngestDocumentPool } from "@/backend/ingest/IngestDocumentPoolService";
 import { createIngestPlugin } from "@/backend/ingest/registry";
@@ -75,6 +88,23 @@ export const POST = apiHandler(async (req, { session, params }) => {
   }
   await assertCanAccessIngestDocument(session, document);
 
+  // The body can point the job at another inventory, city, project or org.
+  // Check that target the same way a new upload is checked.
+  const scope = {
+    inventoryId: body.inventoryId,
+    cityId: body.cityId,
+    projectId: body.projectId,
+    organizationId: body.organizationId,
+  };
+  if (
+    scope.inventoryId ||
+    scope.cityId ||
+    scope.projectId ||
+    scope.organizationId
+  ) {
+    await assertCanEnqueueIngest(session, scope);
+  }
+
   let plugin;
   try {
     plugin = createIngestPlugin(moduleId);
@@ -90,12 +120,7 @@ export const POST = apiHandler(async (req, { session, params }) => {
     documentId: params.documentId,
     dryRun: body.dryRun,
     uploadedByUserId: session.user.id,
-    scope: {
-      inventoryId: body.inventoryId,
-      cityId: body.cityId,
-      projectId: body.projectId,
-      organizationId: body.organizationId,
-    },
+    scope,
   });
   const finished = await runner.run(job.id, plugin);
   return NextResponse.json({ data: finished });

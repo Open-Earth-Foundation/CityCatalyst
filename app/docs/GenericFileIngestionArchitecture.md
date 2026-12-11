@@ -342,7 +342,7 @@ v1 does **not** accept one zip that several plugins consume (D3). Reuse is expli
 
 - No new multipart body. The runner resolves the pool object and starts at coarse detect.
 - The document must be a city document, or an org/project document inside that scope. A concept-note working attachment is refused until a user marks it as a city document.
-- Auth is access to the city, org, or project that owns the document.
+- Auth is access to the city, org, or project that owns the document. When the body names an `inventoryId`, `cityId`, `projectId`, or `organizationId`, the caller must also pass the same scope check as a new upload for that target.
 - The committing module owns the conversion. A CAP stored as a city document in CNB can later be ingested by GHGI. GHGI’s plugin writes GHGI rows and GHGI’s Path A pointer.
 - The Path B row stays the one created at first store. The second module adds a Path A row with the same content hash.
 - If the document's covered years differ from the target inventory year, the review summary says so. Clima does the same when it cites the row. See [Year coverage](#year-coverage).

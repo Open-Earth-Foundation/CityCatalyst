@@ -4,6 +4,7 @@ import createHttpError from "http-errors";
 import { db } from "@/models";
 import { logger } from "@/modules/shared";
 import { z } from "zod";
+import UserService from "@/backend/UserService";
 
 // Type for HighImpactActionRanking with included associations
 type HighImpactActionRankingWithIncludes = {
@@ -40,7 +41,7 @@ const hiapJobsQuerySchema = z.object({
  *       - admin
  *     operationId: getProjectHiapJobs
  *     summary: Get all HIAP prioritization jobs for a project
- *     description: Returns all HIAP prioritization jobs (both completed and in-progress) for all cities in a project
+ *     description: Returns all HIAP prioritization jobs (both completed and in-progress) for all cities in a project. Requires a system admin session.
  *     parameters:
  *       - in: path
  *         name: projectId
@@ -100,10 +101,17 @@ const hiapJobsQuerySchema = z.object({
  *         description: Bad Request - Invalid parameters (invalid UUID, year out of range, invalid actionType)
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - requires a system admin session
  *       404:
  *         description: Project not found
  */
-export const GET = apiHandler(async (req: NextRequest, { params }) => {
+export const GET = apiHandler(async (req: NextRequest, { params, session }) => {
+  if (!session) {
+    throw new createHttpError.Unauthorized("Unauthorized");
+  }
+  UserService.validateIsAdmin(session);
+
   const { projectId } = params;
   const { searchParams } = new URL(req.url);
   const year = searchParams.get("year");

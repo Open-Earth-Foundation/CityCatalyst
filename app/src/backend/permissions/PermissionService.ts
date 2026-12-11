@@ -396,13 +396,18 @@ export class PermissionService {
   }
 
   /**
-   * Only ORG_ADMINs can delete inventories
+   * Only ORG_ADMINs can delete inventories. Public read access is skipped so
+   * the owning org admin gets their real role on a public inventory too.
    */
   static async canDeleteInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    const access = await this.checkAccess(session, { inventoryId });
+    const access = await this.checkAccess(
+      session,
+      { inventoryId },
+      { allowPublicRead: false },
+    );
 
     if (access.userRole !== UserRole.ORG_ADMIN) {
       logger.warn(

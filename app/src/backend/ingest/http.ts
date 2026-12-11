@@ -35,9 +35,11 @@ export function createIngestRuntime(): {
   };
 }
 
+/** Pass `forWrite` from handlers that change the item or commit its data. */
 export async function loadIngestReviewContext(
   itemId: string,
   session: AppSession | null,
+  forWrite = false,
 ) {
   const store = new SequelizeIngestStore();
   const item = await store.getItem(itemId);
@@ -48,7 +50,7 @@ export async function loadIngestReviewContext(
   if (!job) {
     throw new createHttpError.NotFound("Ingest job not found");
   }
-  await assertCanAccessIngestItem(session, job, item);
+  await assertCanAccessIngestItem(session, job, item, forWrite);
   return { store, item, job, runner: createIngestRunner() };
 }
 

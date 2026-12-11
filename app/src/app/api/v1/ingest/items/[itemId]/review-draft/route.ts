@@ -87,7 +87,11 @@ export const PATCH = apiHandler(async (req, { session, params }) => {
     throw new createHttpError.Unauthorized("Unauthorized");
   }
   const body = patchIngestReviewDraftRequest.parse(await req.json());
-  const { runner } = await loadIngestReviewContext(params.itemId, session);
+  const { runner } = await loadIngestReviewContext(
+    params.itemId,
+    session,
+    true,
+  );
   const draft = await runner.saveReviewDraft(params.itemId, session.user.id, {
     payload: body.payload,
     reviewDraftVersion: body.reviewDraftVersion,

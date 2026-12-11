@@ -23,9 +23,9 @@ from app.routes.extraction import current_status, run_error
 ADAPTER = {"id": "crva.risk_fields", "version": "0.1.0"}
 CATEGORIES = ["crva_risk_fields"]
 MAX_AGE_YEARS = 10
-# Front-end answer on PR #3514 (8 Dec): a handful of documents per CRVA, no pagination; the cap is to confirm with product.
+# Confirmed by product (PR #3514, 10 Dec): cities may upload several finished CRVAs; no pagination.
 MAX_DOCUMENTS = 50
-MAX_FILE_BYTES = 20 * 1024 * 1024  # the prototype accepts files up to 20 MB
+MAX_FILE_BYTES = 20 * 1024 * 1024  # no limit decided yet; 20 MB as in the prototype
 
 router = APIRouter(
     tags=["documents"], dependencies=[Depends(require_bearer), Depends(city_id)]

@@ -271,7 +271,7 @@ describe("ghgi adapter output schema", () => {
       expect(text).toContain(`\`${key}\``);
   });
 
-  it("accepts the known notation keys and any printed notation text", () => {
+  it("declares the notation keys NE, NO, IE, NA and C", () => {
     expect(ghgiAdapter.fields[0].notations).toEqual([
       "NE",
       "NO",

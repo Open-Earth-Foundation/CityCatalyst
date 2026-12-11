@@ -1849,7 +1849,8 @@ describe("a reported notation instead of a number", () => {
   });
 
   it("does not let a notation decide the number format", () => {
-    // "1,5" would prove de-DE and read the amount as 1234.
+    // "1,5" would prove de-DE and read the amount as 1234; a notation that
+    // prints a number never verifies either.
     const notationQuote = "Residential buildings: 1,5";
     const amountQuote = "Commercial buildings: 1.234 tCO2e";
     const result = runRows(
@@ -1866,7 +1867,10 @@ describe("a reported notation instead of a number", () => {
       prosePage(`${notationQuote}\n${amountQuote}`),
     );
     const [notation, amount] = result.observations;
-    expect(notation.verification.fields.value?.status).toBe("verified");
+    expect(notation.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
     expect(amount.verification.fields.value?.status).toBe("verified");
     expect(amount.parsed).toBeNull();
     expect(result.issues).toEqual(
@@ -1877,6 +1881,26 @@ describe("a reported notation instead of a number", () => {
         }),
       ]),
     );
+  });
+
+  it("never verifies an amount labelled as a notation", () => {
+    const table = runRows(
+      [{ ...notationCell, value: "850.2", quote: "850.2" }],
+      tablePage([["Residential", "850.2"]]),
+    );
+    const quote = "Scope 1 Residential buildings: 850.2";
+    const prose = runRows(
+      [{ value: "850.2", valueKind: "notation", quote }],
+      prosePage(quote),
+    );
+    for (const result of [table, prose]) {
+      const [o] = result.observations;
+      expect(o.verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+      expect(o.verification.status).not.toBe("verified");
+    }
   });
 
   it("rejects a notation on a field that does not accept notations", () => {

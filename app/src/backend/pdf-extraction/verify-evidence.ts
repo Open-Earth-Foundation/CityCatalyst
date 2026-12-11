@@ -508,6 +508,38 @@ function verifyTextValue(
     : review("visual_review_required");
 }
 
+/**
+ * A notation replaces an amount, so it never prints one and is never printed
+ * next to one: an empty notation, a notation with a digit ("850.2" sent as a
+ * notation) or a prose quote that holds a number beyond the observation's own
+ * context ("25 °C", "Sector C-1: 850.2 tCO2e") goes to review. Otherwise it
+ * follows the text rule, and fails like a number when its quote lacks it.
+ */
+function verifyNotation(
+  ev: Evidence | undefined,
+  page: PageText | undefined,
+  prose: string | undefined,
+  value: string,
+  contextTexts: string[],
+  tm: TextMatch,
+): FieldOutcome {
+  if (tm.normalize(value) === "" || /\p{N}/u.test(value))
+    return review("visual_review_required");
+  const outcome = verifyTextValue(
+    ev,
+    page,
+    prose,
+    value,
+    tm,
+    fail("number_not_in_quote"),
+  );
+  return outcome.status === "verified" &&
+    ev?.kind === "text" &&
+    hasOtherNumber(ev.quote, contextTexts, null, tm)
+    ? review("visual_review_required")
+    : outcome;
+}
+
 function verifyTableContext(
   { field, claim, contextTexts, evidence, value }: Claim,
   ev: Evidence,
@@ -948,27 +980,25 @@ export function verifyObservations(
     if (ev?.kind === "text" && page && !prosePages.has(ev.page))
       prosePages.set(ev.page, proseFromPage(page));
     const prose = ev ? prosePages.get(ev.page) : undefined;
+    const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
+      .map((f) => obs.printed[f] ?? null)
+      .filter((t): t is string => t !== null);
+    const value = obs.printed.value;
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
-      value:
-        valueKind === "text" || notation
+      value: notation
+        ? verifyNotation(ev, page, prose, value, contextTexts, textMatch)
+        : valueKind === "text"
           ? verifyTextValue(
               ev,
               page,
               prose,
-              obs.printed.value,
+              value,
               textMatch,
-              // A number missing from its quote fails, and so does a notation
-              // printed in its place.
-              notation
-                ? fail("number_not_in_quote")
-                : review("visual_review_required"),
+              review("visual_review_required"),
             )
-          : verifyValue(ev, page, prose, obs.printed.value, textMatch, units),
+          : verifyValue(ev, page, prose, value, textMatch, units),
     };
     const valueVerified = outcomes.value?.status === "verified";
-    const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
-      .map((f) => obs.printed[f] ?? null)
-      .filter((t): t is string => t !== null);
 
     for (const field of CLAIM_FIELDS) {
       if (field === "value") continue;

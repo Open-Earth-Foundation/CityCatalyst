@@ -1853,6 +1853,42 @@ describe("a reported notation instead of a number", () => {
     expect(v.fields.value?.status).toBe("failed");
   });
 
+  it.each([
+    ["C", "Average temperature: 25 °C"],
+    ["C", "Sector C-1: 850.2 tCO2e"],
+    ["NE", "Residential buildings: NE (2,400 households)"],
+  ])(
+    "sends the notation %j to review next to a number in %j",
+    (value, quote) => {
+      const [v] = verify(notation(value, quote), onPage(quote));
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it("does not count the observation's own context as another number", () => {
+    const quote = "Residential buildings, Scope 1: NE";
+    const [v] = verify(
+      notation("NE", quote, { scope: "Scope 1" }),
+      onPage(quote),
+    );
+    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it.each([
+    ["850.2", "Residential buildings: 850.2"],
+    ["", "Residential buildings: NE"],
+    [" ", "Residential buildings: NE"],
+  ])("sends the notation %j to review", (value, quote) => {
+    const [v] = verify(notation(value, quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
   it("sends a notation printed twice in its quote to review", () => {
     const quote = "Residential: NE; Commercial: NE";
     const [v] = verify(notation("NE", quote), onPage(quote));
@@ -1913,6 +1949,39 @@ describe("a reported notation instead of a number", () => {
         method: "exact_cell",
       });
     });
+
+    it.each([
+      ["850.2", "Commercial", "850.2"],
+      ["", "Residential", ""],
+    ])(
+      "sends the notation %j in a located cell to review",
+      (value, rowLabel, quote) => {
+        const [v] = verify(
+          notation(value, quote, {
+            kind: "table",
+            locator: { rowLabel, columnHeader: header },
+          }),
+          pageMap({
+            page: 1,
+            text: "...",
+            tables: [
+              {
+                id: "p1_t1",
+                headers: ["Sector", header],
+                rows: [
+                  ["Residential", ""],
+                  ["Commercial", "850.2"],
+                ],
+              },
+            ],
+          }),
+        );
+        expect(v.fields.value).toEqual({
+          status: "needs_review",
+          issue: "visual_review_required",
+        });
+      },
+    );
 
     it.each([
       [{ rowLabel: "Residential", columnHeader: null }],

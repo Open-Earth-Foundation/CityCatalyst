@@ -382,23 +382,32 @@ export class PermissionService {
   }
 
   /**
-   * Legacy inventory permission check. Use a membership check for scoped writes.
+   * Writes need a real role on the inventory. Public read access never grants
+   * edit access, so a public inventory still rejects anonymous callers (401)
+   * and signed-in non-members (403).
    */
   static async canEditInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    return this.canAccessInventory(session, inventoryId);
+    return this.canAccessInventory(session, inventoryId, {
+      allowPublicRead: false,
+    });
   }
 
   /**
-   * Only ORG_ADMINs can delete inventories
+   * Only ORG_ADMINs can delete inventories. Public read access is skipped so
+   * the owning org admin gets their real role on a public inventory too.
    */
   static async canDeleteInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    const access = await this.checkAccess(session, { inventoryId });
+    const access = await this.checkAccess(
+      session,
+      { inventoryId },
+      { allowPublicRead: false },
+    );
 
     if (access.userRole !== UserRole.ORG_ADMIN) {
       logger.warn(

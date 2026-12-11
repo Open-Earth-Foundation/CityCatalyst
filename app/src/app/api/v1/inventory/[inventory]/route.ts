@@ -347,6 +347,8 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
  *                       nullable: true
  *       400:
  *         description: Invalid request body
+ *       401:
+ *         description: Unauthorized - sign-in required, also for public inventories
  *       403:
  *         description: Forbidden - insufficient permissions
  *       404:

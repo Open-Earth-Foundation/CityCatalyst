@@ -7,7 +7,7 @@
  *       - values
  *     operationId: getInventoryValueSubcategory
  *     summary: Get inventory value for a subcategory
- *     description: Retrieves a single inventory value for a specific subcategory within an inventory. Returns detailed information including associated data sources, activity values, gas values, and emissions factors. Requires edit access to the inventory.
+ *     description: Retrieves a single inventory value for a specific subcategory within an inventory. Returns detailed information including associated data sources, activity values, gas values, and emissions factors. Requires read access to the inventory (members, or anyone for public inventories).
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -43,7 +43,7 @@ import { randomUUID } from "node:crypto";
 import { Op } from "sequelize";
 
 export const GET = apiHandler(async (_req, { params, session }) => {
-  const { resource } = await PermissionService.canEditInventory(
+  const { resource } = await PermissionService.canAccessInventory(
     session,
     params.inventory,
   );

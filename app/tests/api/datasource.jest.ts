@@ -412,5 +412,57 @@ describe("DataSource API", () => {
       );
       await expectStatusCode(await getAll(inventory.inventoryId), 401);
     });
+
+    it("lets anonymous callers read a single source of a public inventory", async () => {
+      currentSession = null;
+      const source = await db.models.DataSource.findOne({
+        where: { sectorId: sector.sectorId, geographicalLocation: "EARTH" },
+      });
+      const res = await getSingleDataSource(mockRequest(), {
+        params: Promise.resolve({
+          inventoryId: publicInventory.inventoryId,
+          datasourceId: source!.datasourceId,
+        }),
+      });
+      await expectStatusCode(res, 200);
+    });
+
+    it.each([
+      ["anonymous", null, 401],
+      ["unrelated user", unrelatedSession, 403],
+    ] as const)(
+      "does not let %s disconnect a source from a public inventory",
+      async (_label, session, status) => {
+        currentSession = session;
+        const source = await db.models.DataSource.findOne({
+          where: { sectorId: sector.sectorId, geographicalLocation: "EARTH" },
+        });
+        const res = await deleteInventoryValue(mockRequest(), {
+          params: Promise.resolve({
+            inventoryId: publicInventory.inventoryId,
+            datasourceId: source!.datasourceId,
+          }),
+        });
+        await expectStatusCode(res, status);
+        const value = await db.models.InventoryValue.findByPk(publicValueId);
+        expect(value).not.toBeNull();
+      },
+    );
+
+    it("lets a member disconnect a source from a public inventory", async () => {
+      currentSession = mockSession;
+      const source = await db.models.DataSource.findOne({
+        where: { sectorId: sector.sectorId, geographicalLocation: "EARTH" },
+      });
+      const res = await deleteInventoryValue(mockRequest(), {
+        params: Promise.resolve({
+          inventoryId: publicInventory.inventoryId,
+          datasourceId: source!.datasourceId,
+        }),
+      });
+      await expectStatusCode(res, 200);
+      const value = await db.models.InventoryValue.findByPk(publicValueId);
+      expect(value).toBeNull();
+    });
   });
 });

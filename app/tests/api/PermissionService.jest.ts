@@ -482,6 +482,101 @@ describe("PermissionService", () => {
     });
   });
 
+  describe("canEditInventory", () => {
+    let publicInventoryId: string;
+    let privateInventoryId: string;
+
+    beforeAll(async () => {
+      const publicInventory = await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        inventoryName: "Public edit test inventory",
+        year: 2024,
+        cityId: testData.cityId,
+        isPublic: true,
+      });
+      publicInventoryId = publicInventory.inventoryId;
+      const privateInventory = await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        inventoryName: "Private edit test inventory",
+        year: 2024,
+        cityId: testData.cityId,
+      });
+      privateInventoryId = privateInventory.inventoryId;
+    });
+
+    it("rejects a request without a session on a public inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(null, publicInventoryId),
+      ).rejects.toMatchObject({ status: 401 });
+    });
+
+    it("rejects a request without a session on a private inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(null, privateInventoryId),
+      ).rejects.toMatchObject({ status: 401 });
+    });
+
+    it("rejects a signed-in non-member on a public inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(otherOrgAdminUserId),
+          publicInventoryId,
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it("rejects a signed-in non-member on a private inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(otherOrgAdminUserId),
+          privateInventoryId,
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it("gives a collaborator their real role on a public inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(collaboratorUserId),
+          publicInventoryId,
+        ),
+      ).resolves.toMatchObject({ userRole: UserRole.COLLABORATOR });
+    });
+
+    it("gives a collaborator their real role on a private inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(collaboratorUserId),
+          privateInventoryId,
+        ),
+      ).resolves.toMatchObject({ userRole: UserRole.COLLABORATOR });
+    });
+
+    it("gives an org admin their real role on a public inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(orgAdminUserId),
+          publicInventoryId,
+        ),
+      ).resolves.toMatchObject({ userRole: UserRole.ORG_ADMIN });
+    });
+
+    it("lets a system admin edit a public inventory", async () => {
+      await expect(
+        PermissionService.canEditInventory(
+          createSession(systemAdminUserId, Roles.Admin),
+          publicInventoryId,
+        ),
+      ).resolves.toMatchObject({ userRole: UserRole.ORG_ADMIN });
+    });
+
+    it("still lets a request without a session read a public inventory", async () => {
+      await expect(
+        PermissionService.canAccessInventory(null, publicInventoryId),
+      ).resolves.toMatchObject({ userRole: UserRole.PUBLIC_READER });
+    });
+  });
+
   describe("canDeleteInventory", () => {
     let inventoryId: string;
 
@@ -522,6 +617,26 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.canDeleteInventory(session, inventoryId),
       ).rejects.toThrow("You do not have permission to delete this inventory");
+    });
+
+    it("lets the owning org admin delete a public inventory", async () => {
+      const publicInventory = await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        inventoryName: "Public delete test inventory",
+        year: 2023,
+        cityId: testData.cityId,
+        isPublic: true,
+      });
+
+      await expect(
+        PermissionService.canDeleteInventory(
+          createSession(orgAdminUserId),
+          publicInventory.inventoryId,
+        ),
+      ).resolves.toMatchObject({ userRole: UserRole.ORG_ADMIN });
+      await expect(
+        PermissionService.canDeleteInventory(null, publicInventory.inventoryId),
+      ).rejects.toMatchObject({ status: 401 });
     });
   });
 

@@ -175,13 +175,16 @@ describe("HTTP ingest enqueue access (CC-1219)", () => {
     expect(spy).toHaveBeenCalledWith(session, CITY_ID);
   });
 
-  it("checks inventory access when inventoryId is set", async () => {
+  it("checks inventory edit access when inventoryId is set", async () => {
     const spy = jest
-      .spyOn(PermissionService, "canAccessInventory")
+      .spyOn(PermissionService, "canEditInventory")
       .mockResolvedValue({} as never);
     await assertCanEnqueueIngest(session, {
       inventoryId: "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa",
     });
-    expect(spy).toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith(
+      session,
+      "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa",
+    );
   });
 });

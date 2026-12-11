@@ -33,6 +33,25 @@ migrations. Median of the five rounds, range in brackets.
 Page loads (five per page and profile, interleaved): content ready 18% sooner without network
 delay and 20% sooner at 10 Mbps (mean over the eight ordinary pages).
 
+How to read these:
+
+- **Start-up is not a reliable gain.** The ranges overlap, and the branch came out in two
+  groups: 8.5-10.0 s in rounds 1-3 and 6.0-6.3 s in rounds 4-5. Five rounds do not show which
+  is typical.
+- **Idle memory is sampled before any route is loaded.** The branch loads routes on first
+  use and `develop` preloads them, so the two servers hold different amounts of code at that
+  moment. After every route has been used once the comparison is like for like: 262 MiB
+  (240-269) against 201 MiB (194-208), 23% less. The branch's idle figure is also 80 or about
+  110 MiB depending on whether V8's idle collection ran first.
+- **Start-up and memory include the Dockerfile changes**, not only application code: the
+  branch starts `node` directly instead of through `npm` (one process fewer) and uses
+  jemalloc.
+
+Against the goals: a typical API call takes 49% less time (the goal was 50%), the server
+handles 2.8 times the load, an idle pod holds 29% less memory and a pod that has served
+every route 23% less (the goal was 33%). The verdicts in the "Results" table below were
+written for the 16.4.3 numbers and no longer hold as stated.
+
 The sections below are historical results from Next.js 16.4.3, when this branch compressed
 API JSON and the base did not.
 
@@ -336,7 +355,9 @@ Measured unless marked otherwise.
   `canAccessInventory` and `canEditInventory` grant read and write on private inventories
   of other organizations. **Not changed here** (this work must not change who may do
   what): the new SQL reproduces it, a comment marks it, and a test pins it. The fix is to
-  join City and Project and filter on the organization.
+  join City and Project and filter on the organization; #3533 does that on `develop`.
+  Whichever of the two merges second must carry the filter into the SQL here and flip the
+  pinning test to 403.
 - **`GET /api/v1/city/{id}` has no access check** (`findUserCity(..., isReadOnly=true)`).
   Public dashboards may rely on it, so it is reported, not changed.
 - **The Highlight server SDK runs in every environment**, with a hard-coded default

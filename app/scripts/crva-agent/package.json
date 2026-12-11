@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@openai/agents": "0.22.0"
+    "@openai/agents": "0.23.2"
   }
 }

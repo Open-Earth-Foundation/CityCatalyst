@@ -353,8 +353,8 @@ Measured unless marked otherwise.
   nested include that Sequelize turns into an outer join. In inventory, project and
   organization contexts, a user with any city membership got the collaborator role, so
   `canAccessInventory` and `canEditInventory` granted read and write on private inventories
-  of other organizations. **Fixed here.** This is the one authorization change in this
-  work. The collaborator check in the role SQL now joins CityUser to City and Project and
+  of other organizations. **Fixed here.** This and the bulk-locations fix below are the
+  authorization changes in this work. The collaborator check in the role SQL now joins CityUser to City and Project and
   keeps only cities of the organization being checked. The role-matrix test expects 403
   for a collaborator of another organization's city.
 - **`GET /api/v1/bulk-locations` listed every city for an organization.** It had the same
@@ -382,6 +382,8 @@ Measured unless marked otherwise.
 - A city collaborator no longer gets the collaborator role in other organizations. Calls
   that relied on it now get 403.
 - `GET /bulk-locations` lists only the cities of the organization or project it checks.
+  With a `projectId`, access is checked on that project, so an `organizationId` plus
+  another organization's `projectId` now gets 403.
 - `/assets/*` is cached for an hour (`max-age=3600, stale-while-revalidate=86400`): a
   replaced asset can show its old version for that long.
 - City boundaries are cached in the browser for a day.

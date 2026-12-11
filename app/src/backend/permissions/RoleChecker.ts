@@ -59,6 +59,9 @@ export class RoleChecker {
       include: [{
         model: db.models.City,
         as: 'city',
+        // Without required, City is a LEFT JOIN and the organization filter
+        // on Project never removes a CityUser row from another organization.
+        required: true,
         include: [{
           model: db.models.Project,
           as: 'project',

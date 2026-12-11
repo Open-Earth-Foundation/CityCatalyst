@@ -480,6 +480,27 @@ describe("PermissionService", () => {
         ),
       ).resolves.toMatchObject({ userRole: UserRole.ORG_ADMIN });
     });
+
+    it("should deny a collaborator access to a private inventory of another organization", async () => {
+      const otherInventory = await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        inventoryName: "Other Org Private Inventory",
+        year: 2023,
+        cityId: otherTestData.cityId,
+        isPublic: false,
+      });
+      const session = createSession(collaboratorUserId);
+
+      await expect(
+        PermissionService.canAccessInventory(
+          session,
+          otherInventory.inventoryId,
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        PermissionService.canEditInventory(session, otherInventory.inventoryId),
+      ).rejects.toMatchObject({ status: 403 });
+    });
   });
 
   describe("canDeleteInventory", () => {

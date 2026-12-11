@@ -443,6 +443,9 @@ function verifyValue(
   );
 }
 
+const LINE_BREAK_HYPHEN_AFTER = /^[-‐‑]\s/u;
+const LINE_BREAK_HYPHEN_BEFORE = /[-‐‑]\s$/u;
+
 /**
  * A text value is a name, not an amount: number parsing and the number guards
  * do not apply. In prose it has to occur exactly once in the quote as whole
@@ -484,11 +487,17 @@ function verifyTextValue(
       ? review("visual_review_required")
       : fail("quote_not_on_page");
   // Whole words also on the page, at every place the quote is printed, so a
-  // quote cut inside a word ("Flood" out of "Flooding") does not count.
+  // quote cut inside a word ("Flood" out of "Flooding") does not count. A
+  // hyphen with whitespace on its far side may break a word over two lines
+  // ("Flood-\ning"), so it is no word boundary here; "Flood-prone" still is.
   const inQuote = occurrences(quote, claim);
+  const wholeWord = (from: number, to: number) =>
+    standalone(text, from, to) &&
+    !LINE_BREAK_HYPHEN_AFTER.test(text.slice(to)) &&
+    !LINE_BREAK_HYPHEN_BEFORE.test(text.slice(0, from));
   return inQuote.length === 1 &&
     starts.every((q) =>
-      standalone(text, q + inQuote[0], q + inQuote[0] + claim.length),
+      wholeWord(q + inQuote[0], q + inQuote[0] + claim.length),
     )
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");

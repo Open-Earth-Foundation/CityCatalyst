@@ -273,6 +273,52 @@ describe("text values in prose", () => {
     ).toEqual({ status: "verified", method: "in_quote" });
   });
 
+  it("never verifies a word that a line-break hyphen splits", () => {
+    // OCR prints "Flooding" broken over two lines; normalized, "Flood- ing".
+    const page = "Flood-\ning affects the eastern districts.";
+    for (const [value, quote] of [
+      ["Flood", "Flood-\ning affects"],
+      ["Flood", "Flood-"],
+      ["ing", "Flood-\ning affects"],
+    ]) {
+      expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    }
+  });
+
+  it("keeps a hyphenated compound as a word boundary: Flood in Flood-prone", () => {
+    const quote = "Flood-prone districts lie to the east.";
+    expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+  });
+
+  it("sends a prose quote found only inside a table cell to review", () => {
+    const page =
+      "Hazards by district.\n\n| District | Main hazard |\n| --- | --- |\n| East | Flooding |";
+    const o = run(
+      {
+        observations: [observation("hazard", "Flooding", "ev_1")],
+        evidence: [textEvidence("ev_1", "Flooding")],
+        pagesReviewed: [1],
+      },
+      onPage(page, [
+        {
+          id: "t1",
+          headers: ["District", "Main hazard"],
+          rows: [["East", "Flooding"]],
+        },
+      ]),
+    ).observations[0];
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
   it("ignores other numbers in the quote, which do not change a name", () => {
     const quote = "Flooding affects 3 districts.";
     expect(
@@ -298,6 +344,7 @@ describe("text values in a table", () => {
     value: string,
     quote: string,
     locator?: Evidence["locator"],
+    pageText: PageTextResult = page,
   ) =>
     run(
       {
@@ -305,7 +352,7 @@ describe("text values in a table", () => {
         evidence: [{ id: "ev_1", page: 1, kind: "table", quote, locator }],
         pagesReviewed: [1],
       },
-      page,
+      pageText,
     ).observations[0].verification.fields.value;
 
   it("verifies the one cell a full locator points to when it equals the value", () => {
@@ -341,4 +388,40 @@ describe("text values in a table", () => {
       }),
     ).toEqual({ status: "needs_review", issue: "visual_review_required" });
   });
+
+  it.each([
+    [
+      "two rows with the same label",
+      [
+        {
+          id: "t1",
+          headers: ["District", "Main hazard"],
+          rows: [
+            ["East", "Flooding"],
+            ["East", "Flooding"],
+          ],
+        },
+      ],
+    ],
+    [
+      "two tables",
+      ["t1", "t2"].map((id) => ({
+        id,
+        headers: ["District", "Main hazard"],
+        rows: [["East", "Flooding"]],
+      })),
+    ],
+  ])(
+    "sends a full locator that matches more than one cell (%s) to review",
+    (_, tables) => {
+      expect(
+        hazardCell(
+          "Flooding",
+          "Flooding",
+          { rowLabel: "East", columnHeader: "Main hazard" },
+          onPage("| District | Main hazard |", tables),
+        ),
+      ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+    },
+  );
 });

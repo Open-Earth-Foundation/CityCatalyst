@@ -223,7 +223,15 @@ describe("saved fixtures", () => {
         ]);
       }
       if (name === "base") {
-        for (const r of results) expect(r.status).toBe("verified");
+        // Prose row labels always go to review; the other claims verify.
+        for (const r of results) {
+          expect(r.fields.unit?.status).toBe("verified");
+          expect(r.fields.scope?.status).toBe("verified");
+          expect(r.fields.rowLabel).toEqual({
+            status: "needs_review",
+            issue: "visual_review_required",
+          });
+        }
       } else {
         expect(results[1].fields.scope).toEqual({
           status: "needs_review",

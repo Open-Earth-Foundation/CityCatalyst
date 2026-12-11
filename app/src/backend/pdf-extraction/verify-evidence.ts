@@ -715,53 +715,6 @@ function unitFollowsValue(
   );
 }
 
-/** Row labels and references are words, so the stray-number guard skips them. */
-const checksNumbersFor = (field: ClaimField) =>
-  field !== "rowLabel" && field !== "reference";
-
-/**
- * Whether the label at `start`..`end` of the quote labels the amount. A row
- * label has to be a whole row name: not the tail of "Bus and Train", "Bus &
- * Train", "Bus/Train", "Bus, Train" or "Non-Residential". Between it and the
- * amount there may be only separators and the observation's other printed
- * context (scope, unit, year): "Bus: 42 t" ties Bus to 42, while "Bus: 42 t;
- * Train: 17 t" and "Bus: 17 t (excl. Train)" tie neither label to 17. A
- * reference code may sit before an unclaimed row label ("I.1.1 Residential
- * Scope 1: 40 t"), so for it words are allowed, but no other number, no
- * sentence break and no colon before the last one.
- */
-function leadsToAmount(
-  quote: string,
-  start: number,
-  end: number,
-  amounts: Array<{ start: number }>,
-  contextTexts: string[],
-  field: "rowLabel" | "reference",
-): boolean {
-  if (
-    field === "rowLabel" &&
-    /(?:(?<![\p{L}\p{N}])(?:and|or)|[&/+,\u2013\u2014-])$/iu.test(
-      quote.slice(0, start).trimEnd(),
-    )
-  )
-    return false;
-  return amounts.some((amount) => {
-    if (amount.start < end) return false;
-    let gap = quote.slice(end, amount.start);
-    for (const text of [...contextTexts].sort((a, b) => b.length - a.length)) {
-      if (text === "") continue;
-      const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      gap = gap.replace(
-        new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu"),
-        " ",
-      );
-    }
-    return field === "rowLabel"
-      ? /^[\s:=,()\u2013\u2014-]*$/u.test(gap)
-      : !/[\p{N};.]|:(?!\s*$)/u.test(gap);
-  });
-}
-
 function verifyContext(
   c: Claim,
   ev: Evidence,
@@ -770,6 +723,11 @@ function verifyContext(
   tm: TextMatch,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
+  // In running text, code cannot tell which amount a row label or reference
+  // belongs to ("Bus and Train: 17 t", a quote that starts at the label, a
+  // label on the next line). Tables tie them by row and column instead.
+  if (c.field === "rowLabel" || c.field === "reference")
+    return review("visual_review_required");
   const cited = c.evidence;
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return review("visual_review_required");
@@ -829,18 +787,6 @@ function verifyContext(
         : occurrences(quote, claim).some(
             (start) =>
               cites(start, start + claim.length) &&
-              (c.field !== "rowLabel" && c.field !== "reference"
-                ? true
-                : leadsToAmount(
-                    quote,
-                    start,
-                    start + claim.length,
-                    amounts,
-                    c.contextTexts
-                      .filter((t) => t !== c.claim)
-                      .map((t) => tm.normalize(t)),
-                    c.field,
-                  )) &&
               starts.every((q) => {
                 const from = q + start;
                 const to = from + claim.length;
@@ -866,10 +812,9 @@ function verifyContext(
         guardText.slice(end);
   }
   const contextTexts = c.contextTexts.filter((t) => t !== c.year);
-  const checksNumbers = checksNumbersFor(c.field);
   return inQuote &&
     amounts.length > 0 &&
-    !(checksNumbers && hasOtherNumber(guardText, contextTexts, c.value, tm))
+    !hasOtherNumber(guardText, contextTexts, c.value, tm)
     ? { status: "verified", method: "in_quote" }
     : review("visual_review_required");
 }

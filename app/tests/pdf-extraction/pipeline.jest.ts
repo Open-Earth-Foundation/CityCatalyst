@@ -1005,7 +1005,13 @@ describe("pipeline", () => {
   });
 
   it("marks the field found when a value is verified and ambiguous when none is", () => {
-    expect(run(sampleResponse).coverage.fields).toEqual([
+    // Without the prose row label claim, the sample observations verify.
+    const noLabels = clone(sampleResponse);
+    for (const o of noLabels.envelope.data.observations) {
+      o.printed.rowLabel = null;
+      delete o.claimEvidence.rowLabel;
+    }
+    expect(run(noLabels).coverage.fields).toEqual([
       { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
     ]);
     const saved = clone(sampleResponse);
@@ -1028,7 +1034,7 @@ describe("pipeline", () => {
   it("summarizes counts", () =>
     expect(summarize(run(unresolvedScopeResponse))).toMatchObject({
       reviewRequired: true,
-      counts: { needsReview: 1 },
+      counts: { candidates: 4, verified: 0, needsReview: 4 },
     }));
 
   it("counts distinct pages cited by a verified value", () => {
@@ -1359,12 +1365,16 @@ describe("adapter check issues reach the status (R26)", () => {
       issue: "unknown_reference",
     });
     expect(unknown.verification.status).toBe("needs_review");
-    expect(known.verification.status).toBe("verified");
-    expect(known.verification.fields.reference?.status).toBe("verified");
+    // A prose reference always goes to review, but only the unknown code is
+    // flagged unknown_reference.
+    expect(known.verification.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
     expect(result.qualityStatus).toBe("needs_review");
     expect(summarize(result)).toMatchObject({
       reviewRequired: true,
-      counts: { verified: 1, needsReview: 2 },
+      counts: { verified: 0, needsReview: 3 },
     });
   });
 });

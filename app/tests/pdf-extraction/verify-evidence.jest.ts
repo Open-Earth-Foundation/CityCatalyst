@@ -152,7 +152,7 @@ describe("verifyObservations, value", () => {
     }
   });
 
-  it("verifies a 9-character quote that carries the label, amount and unit", () => {
+  it("verifies the amount and unit of a 9-character quote", () => {
     const pages = pageMap({
       page: 1,
       text: "Fleet emissions\nBus: 42 t\nTrain: 17 t",
@@ -175,14 +175,24 @@ describe("verifyObservations, value", () => {
     });
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
     expect(v.fields.rowLabel).toEqual({
-      status: "verified",
-      method: "in_quote",
+      status: "needs_review",
+      issue: "visual_review_required",
     });
   });
 
-  // The label has to lead to the amount it labels; a label elsewhere in the
-  // quote does not tie it to that amount.
+  // Code cannot tell which amount a label in running text belongs to, so a
+  // prose row label always goes to review; tables tie labels by structure.
   it.each([
+    ["Bus: 42 t", "42", "Bus"],
+    [
+      "Stationary Energy Residential buildings Scope 1 1200.5 t",
+      "1200.5",
+      "Residential buildings",
+    ],
+    ["Commercial: 1,200 t", "1,200", "Commercial"],
+    ["Scope 1 Bus plus Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus as well as Train: 17 t", "17", "Train"],
+    ["Scope 1 Residential (incl. Commercial): 17 t", "17", "Commercial"],
     ["Scope 1 Bus: 17 t (excl. Train)", "17", "Train"],
     ["Scope 1 Bus and Train: 17 t", "17", "Bus"],
     ["Scope 1 Bus: 42 t; Train: 17 t", "17", "Bus"],
@@ -191,22 +201,19 @@ describe("verifyObservations, value", () => {
     ["Scope 1 Bus/Train: 17 t", "17", "Train"],
     ["Scope 1 Bus, Train: 17 t", "17", "Train"],
     ["Scope 1 Non-Residential: 40 t", "40", "Residential"],
-  ])(
-    "sends the label to review when %j does not tie it to the amount",
-    (quote, value, rowLabel) => {
-      const pages = pageMap({ page: 1, text: quote, tables: [] });
-      const [v] = verifyObservations(
-        obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
-        pages,
-        ccTextMatch,
-      );
-      expect(v.fields.rowLabel).toEqual({
-        status: "needs_review",
-        issue: "visual_review_required",
-      });
-      expect(v.status).not.toBe("verified");
-    },
-  );
+  ])("sends the prose label to review in %j", (quote, value, rowLabel) => {
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verifyObservations(
+      obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.rowLabel).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
+  });
 
   it("sends the reference to review when another row's words sit before the amount", () => {
     const quote = "Scope 1 I.1.1 Residential: not estimated. Commercial: 40 t";
@@ -228,8 +235,10 @@ describe("verifyObservations, value", () => {
     });
   });
 
-  it("verifies a reference printed before its row label and scope", () => {
-    const quote = "I.1.1 Residential Scope 1: 40 t";
+  it.each([
+    "I.1.1 Residential Scope 1: 40 t",
+    "I.1.1 Residential\nCommercial: 40 t",
+  ])("sends a prose reference to review in %j", (quote) => {
     const pages = pageMap({ page: 1, text: quote, tables: [] });
     const [v] = verifyObservations(
       obs({
@@ -242,28 +251,13 @@ describe("verifyObservations, value", () => {
       pages,
       ccTextMatch,
     );
-    expect(v.fields.reference).toEqual({
+    expect(v.fields.value).toEqual({
       status: "verified",
-      method: "in_quote",
+      method: "exact_text",
     });
-  });
-
-  it("verifies a label separated from its amount only by the claimed scope", () => {
-    const quote = "Stationary Energy Residential buildings Scope1 1200.5 tCO2e";
-    const pages = pageMap({ page: 1, text: quote, tables: [] });
-    const [v] = verifyObservations(
-      obs({
-        value: "1200.5",
-        scope: "Scope1",
-        rowLabel: "Residential buildings",
-        quote,
-      }),
-      pages,
-      ccTextMatch,
-    );
-    expect(v.fields.rowLabel).toEqual({
-      status: "verified",
-      method: "in_quote",
+    expect(v.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
     });
   });
 

@@ -166,6 +166,11 @@ describe("POST /api/v1/modules/{module}/ingest/from-document/{documentId}", () =
 
     expect(res.status).toBe(403);
     expect(importEcrf).not.toHaveBeenCalled();
+    expect(
+      await db.models.IngestJob.count({
+        where: { uploadedByUserId: projectAdminId },
+      }),
+    ).toBe(0);
   });
 
   it("imports into the caller's own inventory", async () => {

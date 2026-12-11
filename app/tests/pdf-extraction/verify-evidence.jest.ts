@@ -1740,66 +1740,79 @@ describe("columns that may borrow the row-label unit (R35)", () => {
   );
 });
 
-describe("verifyObservations, unit vocabulary of the field", () => {
-  // Same field ID as the GHGI field, without its CO2e conversion.
+describe("verifyObservations, unit of a field without conversion (R50)", () => {
+  // Same field ID as the GHGI field, without its CO2e conversion. The core has
+  // no vocabulary to tell where an unknown unit ends or whether it is a rate.
   const plainFields: AdapterField[] = [
     { id: "ghgi.emissions_cell", valueKind: "number" },
   ];
-  const energyTable = (cell: string): Map<number, PageText> =>
+  const UNIT_REVIEW = {
+    status: "needs_review",
+    issue: "visual_review_required",
+  };
+  const energyTable = (header: string, cell: string) =>
     pageMap({
       page: 1,
-      text: `| Sector | Energy (MWh) |\n| --- | --- |\n| Residential | ${cell} |`,
+      text: `| Sector | ${header} |\n| --- | --- |\n| Residential | ${cell} |`,
       tables: [
         {
           id: "t1",
-          headers: ["Sector", "Energy (MWh)"],
+          headers: ["Sector", header],
           rows: [["Residential", cell]],
         },
       ],
     });
-  const energyCell = (cell: string, unit: string) =>
+  const energyCell = (header: string, cell: string) =>
     obs({
       value: "1,200",
-      unit,
+      unit: "MWh",
       kind: "table",
       quote: cell,
-      locator: { rowLabel: "Residential", columnHeader: "Energy (MWh)" },
+      locator: { rowLabel: "Residential", columnHeader: header },
       claimEvidence: { value: "ev_1", unit: "ev_1" },
     });
 
-  it("verifies a printed unit by its text for a field without conversion", () => {
+  it.each([
+    ["Energy (MWh/yr)", "1,200"],
+    ["Energy (MWh per capita)", "1,200"],
+    ["Energy (MWh)", "1,200"],
+    ["Energy (MWh)", "1,200 MWh"],
+  ])("sends the claim MWh under %s, cell %s, to review", (header, cell) => {
     const [v] = verify(
-      energyCell("1,200 MWh", "MWh"),
-      energyTable("1,200 MWh"),
+      energyCell(header, cell),
+      energyTable(header, cell),
       plainFields,
     );
-    expect(v.fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
-    });
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual(UNIT_REVIEW);
+    expect(v.status).not.toBe("verified");
+  });
+
+  const scopeProse = "Scope 1: 125,000 t CO2e";
+  const proseObs = (unit: string | null) =>
+    obs({ value: "125,000", unit, quote: scopeProse });
+  const prosePage = pageMap({ page: 1, text: scopeProse, tables: [] });
+
+  it("sends a prose unit that stops before CO2e to review", () => {
+    const [v] = verify(proseObs("t"), prosePage, plainFields);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope?.status).toBe("verified");
+    expect(v.fields.unit).toEqual(UNIT_REVIEW);
+    expect(v.status).toBe("needs_review");
+  });
+
+  it("verifies the same amount without a unit claim", () => {
+    const [v] = verify(proseObs(null), prosePage, plainFields);
+    expect(v.fields.unit).toBeUndefined();
+    expect(v.status).toBe("verified");
   });
 
   it("does not verify a unit the GHGI field cannot convert", () => {
     const [v] = verify(
-      energyCell("1,200 MWh", "MWh"),
-      energyTable("1,200 MWh"),
+      energyCell("Energy (MWh)", "1,200 MWh"),
+      energyTable("Energy (MWh)", "1,200 MWh"),
     );
-    expect(v.fields.unit).toEqual({
-      status: "needs_review",
-      issue: "visual_review_required",
-    });
-  });
-
-  it("sends a different inline unit to review for a field without conversion", () => {
-    const [v] = verify(
-      energyCell("1,200 kWh", "MWh"),
-      energyTable("1,200 kWh"),
-      plainFields,
-    );
-    expect(v.fields.unit).toEqual({
-      status: "needs_review",
-      issue: "visual_review_required",
-    });
+    expect(v.fields.unit).toEqual(UNIT_REVIEW);
   });
 
   it("throws for an observation whose field the adapter does not declare", () => {

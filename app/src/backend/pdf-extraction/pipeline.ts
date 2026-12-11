@@ -112,18 +112,19 @@ export function convertObservations(
     const outcomes = verification[index].fields;
     const valueVerified = outcomes.value?.status === "verified";
 
-    // Verification skips a null unit without an outcome. A converted amount
-    // with no unit is not an amount anyone can use; a field without
-    // conversion may print none.
-    if (conversion && printedUnit === null && valueVerified) {
-      issue("unsupported_unit", "unit");
+    if (conversion) {
+      // Verification skips a null unit without an outcome; a converted amount
+      // with no unit is not an amount anyone can use.
+      if (printedUnit === null && valueVerified) {
+        issue("unsupported_unit", "unit");
+        return record;
+      }
+      if (!valueVerified || outcomes.unit?.status !== "verified") return record;
+    } else if (!valueVerified) {
+      // Without a conversion the unit is kept as printed; verification
+      // already sends a printed unit to review.
       return record;
     }
-    if (
-      !valueVerified ||
-      (printedUnit !== null && outcomes.unit?.status !== "verified")
-    )
-      return record;
 
     const unit = conversion
       ? conversion.canonicalUnit(printedUnit)

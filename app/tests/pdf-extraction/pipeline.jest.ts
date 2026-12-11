@@ -1289,37 +1289,35 @@ describe("pipeline", () => {
       expect(o.parsed).toBeNull();
     });
 
-    it("keeps a printed unit as text for a field without conversion", () => {
-      const quote = "Scope 1 emissions: 125,000 MWh";
-      const o = run(
-        scopeRow("125,000", "MWh", quote),
-        onPage(quote),
-        "en-US",
-        undefined,
-        unconverted,
-      ).observations[0];
-      expect(o.verification.status).toBe("verified");
-      expect(o.parsed).toEqual({
-        value: "125000",
-        unit: "MWh",
-        numberFormat: "en-US",
-      });
-      expect(o.normalized).toBeNull();
-    });
-
-    it("parses nothing when the printed unit of a field without conversion is not verified", () => {
-      const quote = "Scope 1 emissions: 125,000 MWh";
-      const o = run(
-        scopeRow("125,000", "kWh", quote),
-        onPage(quote),
-        "en-US",
-        undefined,
-        unconverted,
-      ).observations[0];
-      expect(o.verification.fields.unit?.status).toBe("needs_review");
-      expect(o.parsed).toBeNull();
-      expect(o.normalized).toBeNull();
-    });
+    it.each([
+      ["MWh", "Scope 1 emissions: 125,000 MWh"],
+      ["kWh", "Scope 1 emissions: 125,000 MWh"],
+    ])(
+      "keeps the printed unit %s as text and sends it to review for a field without conversion",
+      (unit, quote) => {
+        const result = run(
+          scopeRow("125,000", unit, quote),
+          onPage(quote),
+          "en-US",
+          undefined,
+          unconverted,
+        );
+        const o = result.observations[0];
+        expect(o.verification.fields.value?.status).toBe("verified");
+        expect(o.verification.fields.unit).toEqual({
+          status: "needs_review",
+          issue: "visual_review_required",
+        });
+        expect(o.verification.status).toBe("needs_review");
+        expect(o.parsed).toEqual({
+          value: "125000",
+          unit,
+          numberFormat: "en-US",
+        });
+        expect(o.normalized).toBeNull();
+        expect(result.qualityStatus).toBe("needs_review");
+      },
+    );
   });
 
   it("needs review, with an issue, when the unit is null", () => {

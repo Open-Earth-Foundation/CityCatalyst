@@ -32,7 +32,8 @@ export interface TextMatch {
 /**
  * The units of one field: printed unit text to its canonical unit, or null when
  * the field does not know it. Two printed units agree when they map to the
- * same canonical unit.
+ * same canonical unit. Unit claims are checked only against a conversion's
+ * vocabulary; `plainUnit` serves the range guard of fields without one.
  */
 type UnitVocabulary = (printed: string | null) => string | null;
 
@@ -871,6 +872,8 @@ export function verifyObservations(
     const observationId = `obs_${index + 1}`;
     const conversion = fieldById(fields, obs.fieldId).conversion;
     // Each field reads units in its own vocabulary, never in another field's.
+    // Without a conversion any unit text counts as a unit, so a range such as
+    // "100 MWh to 200 MWh" still sends its amounts to review.
     const units: UnitVocabulary = conversion
       ? (printed) => conversion.canonicalUnit(printed)
       : plainUnit;
@@ -898,6 +901,12 @@ export function verifyObservations(
         continue;
       }
       if (claim === null) continue;
+      // Without a conversion the core cannot tell where a unit ends ("t" of
+      // "t CO2e") or whether it is a rate ("MWh/yr"): a person checks it.
+      if (field === "unit" && !conversion) {
+        outcomes.unit = review("visual_review_required");
+        continue;
+      }
       // Context is only tied to a value that is on the page; without one,
       // nothing on the page can confirm it.
       outcomes[field] =

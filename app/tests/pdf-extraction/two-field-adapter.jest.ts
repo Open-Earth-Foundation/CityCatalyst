@@ -85,13 +85,7 @@ function run(
     defaultTextMatch,
     adapter.fields,
   );
-  const conversion = convertObservations(
-    parsed,
-    verification,
-    pageText.pages,
-    adapter,
-    hint,
-  );
+  const conversion = convertObservations(parsed, verification, adapter, hint);
   return buildCheckedResult({
     runId: "run-1",
     source: { documentId: "doc-1", version: 1 },

@@ -64,13 +64,7 @@ function run(
     defaultTextMatch,
     adapter.fields,
   );
-  const conversion = convertObservations(
-    parsed,
-    verification,
-    pt.pages,
-    adapter,
-    hint,
-  );
+  const conversion = convertObservations(parsed, verification, adapter, hint);
   return buildCheckedResult({
     runId: "run-1",
     source,
@@ -1619,12 +1613,7 @@ describe("pipeline", () => {
         ...v,
         fields: { ...v.fields, unit: { status: "needs_review" as const } },
       }));
-      const conversion = convertObservations(
-        parsed,
-        verification,
-        new Map(),
-        ghgiAdapter,
-      );
+      const conversion = convertObservations(parsed, verification, ghgiAdapter);
       expect(conversion[0]).toMatchObject({
         parsed: null,
         normalized: null,

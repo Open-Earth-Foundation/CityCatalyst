@@ -75,7 +75,7 @@ export const candidateEvidenceSchema = z.strictObject({
 /**
  * What `printed.value` holds: the field's own kind of value (a number or a
  * text), or a notation the document prints instead of it ("NE", "not
- * estimated"). Only fields that declare `notations` accept a notation.
+ * estimated"). Only fields that list `notations` accept a notation.
  */
 export type ObservationValueKind = "value" | "notation";
 
@@ -152,15 +152,16 @@ export interface AdapterField {
   valueKind: "number" | "text";
   conversion?: UnitConversion;
   /**
-   * Declared when the document may print a notation instead of a value. Lists
-   * the known keys for the prompt; any other printed notation text is
-   * accepted too ("not estimated").
+   * The known notation keys the document may print instead of a value ("NE").
+   * A non-empty list lets the field accept a notation, and any other printed
+   * notation text is accepted too ("not estimated"). Nothing generates the
+   * prompt from it: the adapter's prompt documents the same keys by hand.
    */
   notations?: readonly string[];
 }
 
 export function acceptsNotation(field: AdapterField): boolean {
-  return field.notations !== undefined;
+  return (field.notations?.length ?? 0) > 0;
 }
 
 /**
@@ -264,7 +265,7 @@ export interface CheckedResult {
     documentPages: number | null;
     modelReportedReviewed: number;
     pagesWithVerifiedEvidence: number;
-    /** One entry per requested field: what was searched, separate from verification. */
+    /** One entry per adapter field: what was searched, separate from verification. */
     fields: FieldCoverage[];
   };
   issues: Issue[];

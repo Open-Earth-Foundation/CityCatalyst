@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import * as z from "zod/v4";
 import {
+  acceptsNotation,
   candidateEvidenceSchema,
   buildCandidateSchema,
   CONTRACT_VERSION,
@@ -194,3 +195,12 @@ describe("PDF extraction contracts", () => {
 
 // Loose view of the generated JSON Schema, enough to read it in assertions.
 type JsonSchemaNode = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe("acceptsNotation", () => {
+  it("accepts notations only for a field that lists at least one key", () => {
+    const field = { id: "a", valueKind: "number" } as const;
+    expect(acceptsNotation(field)).toBe(false);
+    expect(acceptsNotation({ ...field, notations: [] })).toBe(false);
+    expect(acceptsNotation({ ...field, notations: ["NE"] })).toBe(true);
+  });
+});

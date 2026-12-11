@@ -1,6 +1,5 @@
 // Composes the checked result from the candidates, their verification and the
 // unit conversion. Pure functions: no I/O, and nothing here logs PDF content.
-import Decimal from "decimal.js";
 import {
   acceptsNotation,
   ExtractionStageError,
@@ -28,7 +27,7 @@ import {
   parsePrintedNumber,
   plainUnit,
 } from "./normalize";
-import type { PageText, PageTextResult } from "./page-text";
+import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
 
@@ -89,7 +88,6 @@ export function parseCandidates(
 export function convertObservations(
   parsed: ParsedStage,
   verification: ObservationVerification[],
-  _pages: Map<number, PageText>,
   adapter: ExtractionAdapter,
   numberFormatHint?: NumberFormat,
 ): ConversionRecord[] {
@@ -155,9 +153,10 @@ export function convertObservations(
       issue(number.issue, "value");
       return record;
     }
+    // `unit !== null` narrows the type; the check above already returned.
     if (conversion && unit !== null) {
       try {
-        record.normalized = convert(number.value as Decimal, unit, conversion);
+        record.normalized = convert(number.value, unit, conversion);
       } catch (error) {
         if (
           error instanceof Error &&

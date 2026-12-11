@@ -24,8 +24,7 @@ assert(Number.isInteger(browserRuns) && browserRuns > 0);
 const populated = "5eed0000-0000-4000-8000-000000000004";
 const empty = "5eed0000-0000-4000-8000-000000000005";
 const tmp = mkdtempSync(join(tmpdir(), "dashboard-perf-"));
-// STORAGE_STATE reuses a signed-in session, so repeated short invocations do not
-// run into the login rate limit.
+// STORAGE_STATE reuses a session file; without it, login.mjs mints one per invocation.
 const storageState = process.env.STORAGE_STATE ?? join(tmp, "session.json");
 const isSlow = mode === "slow";
 

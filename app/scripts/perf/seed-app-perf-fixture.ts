@@ -18,7 +18,6 @@
  */
 import { db } from "@/models";
 import env from "@next/env";
-import bcrypt from "bcrypt";
 import fs from "node:fs";
 import { QueryTypes, type Transaction } from "sequelize";
 
@@ -38,7 +37,6 @@ const MODULE_IDS = [
   "3d1a4b2c-8e7f-4d5a-9c6b-1f2e3d4c5b6a", // CCRA
 ];
 const EMAIL = "perf-user@citycatalyst.local";
-const PASSWORD = process.env.PERF_FIXTURE_PASSWORD ?? "PerfUser!2026";
 const LOCODE = "BR RIO";
 const FIRST_YEAR = 2015;
 const LAST_YEAR = 2024;
@@ -92,7 +90,6 @@ async function resetFixture(transaction: Transaction) {
 }
 
 async function seedTenancy(transaction: Transaction) {
-  const passwordHash = await bcrypt.hash(PASSWORD, 10);
   await run(
     `INSERT INTO "Organization" (organization_id, name, contact_email, theme_id, active, plan_type, created, last_updated)
      VALUES (:organization, 'ZZ Perf Organization', :email, :theme, true, 'paid', now(), now())`,
@@ -124,10 +121,10 @@ async function seedTenancy(transaction: Transaction) {
     },
   );
   await run(
-    `INSERT INTO "User" (user_id, name, email, password_hash, role, preferred_language, created, last_updated)
-     VALUES (:user, 'ZZ Perf User', :email, :passwordHash, 'user', 'en', now(), now())`,
+    `INSERT INTO "User" (user_id, name, email, role, preferred_language, created, last_updated)
+     VALUES (:user, 'ZZ Perf User', :email, 'user', 'en', now(), now())`,
     transaction,
-    { user: IDS.user, email: EMAIL, passwordHash },
+    { user: IDS.user, email: EMAIL },
   );
   await run(
     `INSERT INTO "CityUser" (city_user_id, user_id, city_id, created, last_updated)
@@ -326,7 +323,7 @@ async function summarize() {
   )) as Record<string, unknown>[];
   return {
     database: process.env.DATABASE_NAME,
-    login: { email: EMAIL, password: PASSWORD },
+    login: { email: EMAIL },
     userId: IDS.user,
     organizationId: IDS.organization,
     projectId: IDS.project,

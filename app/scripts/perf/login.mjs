@@ -1,80 +1,74 @@
 #!/usr/bin/env node
-// Signs the perf fixture user in through NextAuth credentials and prints the session cookie.
+// Mints a NextAuth session for the perf fixture user and prints the session cookie.
 //
-//   node scripts/perf/login.mjs http://localhost:3000              -> prints "name=value; name=value" (Cookie header)
+//   node scripts/perf/login.mjs http://localhost:3000              -> prints "name=value" (Cookie header)
 //   node scripts/perf/login.mjs http://localhost:3000 state.json   -> also writes a Playwright storageState file
 //
-// Credentials default to the user created by seed-app-perf-fixture.ts; override with
-// PERF_LOGIN_EMAIL and PERF_LOGIN_PASSWORD. Repeated logins hit the auth rate limit,
-// so write the storageState once and reuse it.
+// Credentials login is gone (CC-1283) and Identity owns sign-in, so, like the E2E suite,
+// this signs the JWT with the server's NEXTAUTH_SECRET instead of logging in. It reads
+// NEXTAUTH_SECRET and NEXTAUTH_URL from the environment, or else from PERF_ENV_FILE
+// (default: app/.env); use the values the measured server was started with. The user is
+// the one created by seed-app-perf-fixture.ts; override with PERF_LOGIN_USER_ID and
+// PERF_LOGIN_EMAIL. Only localhost is supported.
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { parse } from "dotenv";
+import { encode } from "next-auth/jwt";
 
-const fixtures = {
-  login: {
-    email: process.env.PERF_LOGIN_EMAIL ?? "perf-user@citycatalyst.local",
-    password: process.env.PERF_LOGIN_PASSWORD ?? "PerfUser!2026",
-  },
-};
 const baseUrl = (process.argv[2] ?? "http://localhost:3100").replace(/\/$/, "");
 const statePath = process.argv[3];
 
-const jar = new Map();
-function absorb(response) {
-  for (const line of response.headers.getSetCookie()) {
-    const [pair] = line.split(";");
-    const index = pair.indexOf("=");
-    jar.set(pair.slice(0, index).trim(), pair.slice(index + 1));
-  }
-}
-const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-
-const csrfResponse = await fetch(`${baseUrl}/api/auth/csrf/`);
-absorb(csrfResponse);
-const { csrfToken } = await csrfResponse.json();
-
-const loginResponse = await fetch(`${baseUrl}/api/auth/callback/credentials/`, {
-  method: "POST",
-  redirect: "manual",
-  headers: {
-    "content-type": "application/x-www-form-urlencoded",
-    cookie: cookieHeader(),
-  },
-  body: new URLSearchParams({
-    csrfToken,
-    email: fixtures.login.email,
-    password: fixtures.login.password,
-    callbackUrl: `${baseUrl}/en/`,
-    json: "true",
-  }),
-});
-absorb(loginResponse);
-
-const sessionCookie = [...jar.keys()].find((name) =>
-  name.includes("session-token"),
-);
-if (!sessionCookie) {
-  console.error(
-    `Login failed: HTTP ${loginResponse.status} ${await loginResponse.text()}`,
-  );
+const { hostname } = new URL(baseUrl);
+if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+  console.error("Benchmark sessions are only supported on localhost");
   process.exit(1);
 }
 
+const envFile =
+  process.env.PERF_ENV_FILE ?? new URL("../../.env", import.meta.url);
+const fileEnv = fs.existsSync(envFile)
+  ? parse(fs.readFileSync(envFile, "utf8"))
+  : {};
+const secret = process.env.NEXTAUTH_SECRET ?? fileEnv.NEXTAUTH_SECRET;
+const nextAuthUrl = process.env.NEXTAUTH_URL ?? fileEnv.NEXTAUTH_URL ?? "";
+if (!secret) {
+  console.error("NEXTAUTH_SECRET is required to mint the benchmark session");
+  process.exit(1);
+}
+
+const token = await encode({
+  secret,
+  maxAge: 24 * 60 * 60,
+  token: {
+    sub:
+      process.env.PERF_LOGIN_USER_ID ?? "5eed0000-0000-4000-8000-000000000001",
+    name: "ZZ Perf User",
+    email: process.env.PERF_LOGIN_EMAIL ?? "perf-user@citycatalyst.local",
+    role: "user",
+    csrfSecret: randomBytes(32).toString("hex"),
+  },
+});
+// NextAuth prefixes the cookie with __Secure- when NEXTAUTH_URL is HTTPS.
+const secure = nextAuthUrl.startsWith("https:");
+const name = `${secure ? "__Secure-" : ""}next-auth.session-token`;
+
 if (statePath) {
-  const { hostname } = new URL(baseUrl);
   fs.writeFileSync(
     statePath,
     JSON.stringify(
       {
-        cookies: [...jar].map(([name, value]) => ({
-          name,
-          value,
-          domain: hostname,
-          path: "/",
-          expires: -1,
-          httpOnly: true,
-          secure: false,
-          sameSite: "Lax",
-        })),
+        cookies: [
+          {
+            name,
+            value: token,
+            domain: hostname,
+            path: "/",
+            expires: -1,
+            httpOnly: true,
+            secure,
+            sameSite: "Lax",
+          },
+        ],
         origins: [],
       },
       null,
@@ -82,4 +76,4 @@ if (statePath) {
     ),
   );
 }
-console.log(cookieHeader());
+console.log(`${name}=${token}`);

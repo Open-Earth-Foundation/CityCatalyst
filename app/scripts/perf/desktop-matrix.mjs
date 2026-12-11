@@ -546,7 +546,8 @@ async function runBrowserScenario(browser, profile, scenario, variant) {
 
 async function timedFetch(url) {
   const started = performance.now();
-  // identity: time the server and the body as the browser gets it (API JSON is not compressed).
+  // identity: server time and uncompressed body size. Next.js 16.5+ compresses API JSON,
+  // so the browser downloads fewer bytes than this reports.
   const response = await fetch(url, {
     headers: { cookie, "accept-encoding": "identity" },
   });

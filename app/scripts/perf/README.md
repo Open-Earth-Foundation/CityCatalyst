@@ -29,6 +29,10 @@ DATABASE_NAME=cc_app_perf PLAYWRIGHT_TEST=1 GLOBAL_API_URL=http://127.0.0.1:3210
 node scripts/perf/login.mjs http://localhost:3000 state.json
 ```
 
+`login.mjs` does not sign in: credentials login is gone (CC-1283), so it mints a NextAuth
+session for the fixture user with the server's `NEXTAUTH_SECRET` (from the environment, or
+`app/.env`), as the E2E suite does. It only accepts localhost.
+
 `PLAYWRIGHT_TEST=1` switches off the 200 requests per minute limiter, which otherwise turns
 back-to-back browser runs into timeouts. Pointing `GLOBAL_API_URL` at a closed local port
 keeps the CCRA widget's upstream call deterministic; `dashboard.mjs` starts a stub on that

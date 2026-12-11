@@ -6,6 +6,7 @@ import {
   CONTRACT_VERSION,
   ExtractionStageError,
   extractionRequestSchema,
+  type FailureCode,
   toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
 
@@ -17,7 +18,6 @@ const validRequest = {
   source: {
     documentId: "9b2f6c1e-7d4a-4f0b-8a55-0c1d2e3f4a5b",
     version: 1,
-    url: "https://bucket.s3.amazonaws.com/inventory.pdf?X-Amz-Signature=abc",
   },
   requestedCategories: ["inventory_emissions"],
   documentType: "inventory_report",
@@ -55,36 +55,36 @@ describe("PDF extraction contracts", () => {
     ).toBe(false);
   });
 
-  it("requires an HTTPS source URL", () => {
-    const withUrl = (url: unknown) =>
-      extractionRequestSchema.safeParse({
-        ...validRequest,
-        source: { ...validRequest.source, url },
-      }).success;
-    expect(withUrl(undefined)).toBe(false);
-    expect(withUrl("http://bucket.s3.amazonaws.com/inventory.pdf")).toBe(false);
-    expect(withUrl("file:///etc/passwd")).toBe(false);
-    expect(withUrl("not a url")).toBe(false);
+  it("takes the document by reference and rejects a leftover source.url", () => {
+    expect(extractionRequestSchema.safeParse(validRequest).success).toBe(true);
+    const withUrl = extractionRequestSchema.safeParse({
+      ...validRequest,
+      source: {
+        ...validRequest.source,
+        url: "https://bucket.s3.amazonaws.com/inventory.pdf?X-Amz-Signature=abc",
+      },
+    });
+    expect(withUrl.success).toBe(false);
   });
 
-  it("rejects source URLs that could reach a host other than the named storage host", () => {
-    const withUrl = (url: string) =>
-      extractionRequestSchema.safeParse({
-        ...validRequest,
-        source: { ...validRequest.source, url },
-      }).success;
-    expect(withUrl("https://1.2.3.4/inventory.pdf")).toBe(false);
-    expect(withUrl("https://[::1]/inventory.pdf")).toBe(false);
-    expect(withUrl("https://localhost/inventory.pdf")).toBe(false);
-    expect(
-      withUrl("https://user:pw@bucket.s3.amazonaws.com/inventory.pdf"),
-    ).toBe(false);
-    expect(withUrl("https://bucket.s3.amazonaws.com:8443/inventory.pdf")).toBe(
+  it("requires a UUID documentId and a positive integer version", () => {
+    const withSource = (source: unknown) =>
+      extractionRequestSchema.safeParse({ ...validRequest, source }).success;
+    expect(withSource({ documentId: "doc-1", version: 1 })).toBe(false);
+    expect(withSource({ documentId: validRequest.source.documentId })).toBe(
       false,
     );
     expect(
-      withUrl(`https://bucket.s3.amazonaws.com/${"a".repeat(5000)}.pdf`),
+      withSource({ documentId: validRequest.source.documentId, version: 0 }),
     ).toBe(false);
+  });
+
+  it("has no source_url_expired failure code", () => {
+    const code: FailureCode = "source_unavailable";
+    expect(code).toBe("source_unavailable");
+    // @ts-expect-error The caller no longer supplies a URL that could expire.
+    const removed: FailureCode = "source_url_expired";
+    expect(removed).toBeDefined();
   });
 
   it("toSourceRef keeps only documentId and version", () => {

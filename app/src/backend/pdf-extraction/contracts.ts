@@ -29,41 +29,22 @@ export type FailureCode =
   | "no_saved_response"
   | "invalid_model_output"
   | "source_unavailable"
-  // The signed URL was refused (HTTP 401 or 403), usually because it expired
-  // while the job waited. Retrying cannot help: the caller resubmits with a
-  // new URL and a new idempotency key.
-  | "source_url_expired"
   | "source_changed"
   | "page_text_failed"
   | "attempts_exhausted"
   | "internal_error";
-
-// A domain name only (no IP literal, no localhost), no credentials in the URL
-// and the default HTTPS port. The runner still checks the host against its
-// allowlist before downloading.
-const sourceUrlSchema = z
-  .url({ protocol: /^https$/, hostname: z.regexes.domain })
-  .max(4096)
-  .refine((value) => {
-    // Zod runs refinements even after the URL check failed.
-    if (!URL.canParse(value)) return false;
-    const url = new URL(value);
-    return url.username === "" && url.password === "" && url.port === "";
-  }, "source.url must not carry credentials or a port");
 
 export const extractionRequestSchema = z.object({
   contractVersion: z.literal(CONTRACT_VERSION),
   requestingModule: z.string().min(1),
   ingestItemId: z.string().optional(),
   idempotencyKey: z.uuid(),
-  // The calling app passes a short-lived signed HTTPS URL to the PDF. The URL is
-  // a bearer credential: it is used to download the file and is never copied
-  // into results, artifacts or logs. documentId and version stay the stable
-  // reference for idempotency and provenance.
-  source: z.object({
+  // The caller names the document version. The extractor obtains download
+  // access from CC Core when its worker runs, so a signed URL never appears in
+  // stored requests, results, artifacts, logs or errors.
+  source: z.strictObject({
     documentId: z.uuid(),
     version: z.number().int().positive(),
-    url: sourceUrlSchema,
   }),
   requestedCategories: z.array(z.string().min(1)).min(1),
   documentType: z.string().optional(),
@@ -167,7 +148,7 @@ export interface SourceRef {
   version: number;
 }
 
-/** Drops the signed URL, which must never leave the download step. */
+/** Copies only the reference fields, so nothing else on a source object reaches a result. */
 export function toSourceRef(source: SourceRef): SourceRef {
   return { documentId: source.documentId, version: source.version };
 }

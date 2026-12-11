@@ -1014,9 +1014,9 @@ describe("checked evidence for a single observation", () => {
 });
 
 describe("pipeline", () => {
-  it("never copies the signed source URL into the result", () => {
-    // The request's source carries a signed URL, a bearer credential. A caller
-    // that passes it through as the SourceRef must not leak it into the result.
+  it("copies only the document reference into the result", () => {
+    // A source object that somehow carries extra fields (a download credential,
+    // say) must not leak them into the result.
     const requestSource = {
       documentId: "doc-1",
       version: 1,

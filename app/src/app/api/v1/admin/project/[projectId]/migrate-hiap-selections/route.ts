@@ -4,6 +4,7 @@ import createHttpError from "http-errors";
 import { db } from "@/models";
 import { logger } from "@/modules/shared";
 import { z } from "zod";
+import UserService from "@/backend/UserService";
 import { migrateProjectActionSelections } from "@/backend/hiap/HiapService";
 
 const migrateSelectionsSchema = z.object({
@@ -19,7 +20,7 @@ const migrateSelectionsSchema = z.object({
  *       - admin
  *     operationId: migrateHiapSelections
  *     summary: Migrate HIAP action selections for a project
- *     description: Reads selected action files from S3 and updates the database for all cities in the project
+ *     description: Reads selected action files from S3 and updates the database for all cities in the project. Requires a system admin session.
  *     parameters:
  *       - in: path
  *         name: projectId
@@ -44,12 +45,19 @@ const migrateSelectionsSchema = z.object({
  *         description: Bad Request - Invalid project ID
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - requires a system admin session
  *       404:
  *         description: Project not found
  *       500:
  *         description: Internal server error during migration
  */
-export const POST = apiHandler(async (req: NextRequest, { params }) => {
+export const POST = apiHandler(async (req: NextRequest, { params, session }) => {
+  if (!session) {
+    throw new createHttpError.Unauthorized("Unauthorized");
+  }
+  UserService.validateIsAdmin(session);
+
   const { projectId } = params;
   const body = await req.json();
 

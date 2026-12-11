@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   CRVA_CAPACITY_CATEGORIES,
   CRVA_FIELD_IDS,
@@ -35,6 +37,10 @@ import {
   CRVA_AGENTIC_SHAPES,
   crvaJsonSchema,
   crvaUserPrompt,
+  CRVA_V1_RULES,
+  exampleGoldRows,
+  v1RulesMarkdown,
+  type CrvaPromptRule,
 } from "../scripts/crva-agentic-extraction/inputs";
 
 // Schema JSON is read by path in assertions.
@@ -452,7 +458,7 @@ describe("crvaUserPrompt", () => {
   });
 
   it("adds the detail and granularity rules", () => {
-    const prompt = crvaUserPrompt("<role>Default</role>");
+    const prompt = crvaUserPrompt("<role>Default</role>", { v1Rules: false });
     expect(CRVA_DETAIL_RULES.length).toBeGreaterThan(0);
     expect(granularityRules().length).toBeGreaterThan(0);
     for (const rule of [...CRVA_DETAIL_RULES, ...granularityRules()]) {
@@ -463,7 +469,7 @@ describe("crvaUserPrompt", () => {
   });
 
   it("guides every field without including example answers", () => {
-    const prompt = crvaUserPrompt("<role>Default</role>");
+    const prompt = crvaUserPrompt("<role>Default</role>", { v1Rules: false });
     expect(prompt).toContain("<field_guide>");
     expect(prompt.includes("Example item (from another report)")).toBe(false);
     for (const id of CRVA_FIELD_IDS as CrvaFieldId[]) {
@@ -692,5 +698,356 @@ describe("review fixes", () => {
     expect(failureNote(null)).toContain("uncertain");
     expect(failureNote(null)).not.toContain("not submitted");
     expect(failureNote("job_1")).toContain("job_1");
+  });
+});
+
+describe("v1 rules block", () => {
+  const baseline = readFileSync(
+    path.join(
+      process.cwd(),
+      "tests",
+      "fixtures",
+      "crva-agentic-baseline-prompt.md",
+    ),
+    "utf8",
+  );
+  const FAKE: CrvaPromptRule[] = [
+    {
+      id: "R1",
+      kind: "do",
+      rule: "Return one item per named drought.",
+      fixes: "P3 short items omitted",
+      examples: [
+        {
+          city: "seattle",
+          fieldId: "B1.2a",
+          page: 12,
+          passage: "Droughts reduce the water supply.",
+          expected: [
+            { name: "Drought", description: "Droughts reduce supply." },
+          ],
+          goldRows: ["B1.2a/Drought", "B1.2a/Aaa"],
+        },
+        {
+          city: "buenos-aires",
+          fieldId: "A2.4a",
+          page: 3,
+          passage: "El puerto es clave.",
+          expected: [{ name: "Puerto", description: "Clave." }],
+          goldRows: ["A2.4/Zed"],
+        },
+      ],
+    },
+    {
+      id: "R2",
+      kind: "dont",
+      rule: "Do not return a heading as a value.",
+      fixes: "P7 heading as a value",
+      examples: [
+        {
+          city: "seattle",
+          fieldId: "A2.4a",
+          page: 5,
+          passage: "Public Health focus area.",
+          expected: [],
+          goldRows: ["B1.2a/Drought", "A2.4/Public Health"],
+        },
+      ],
+    },
+  ];
+
+  function withRules(rules: CrvaPromptRule[], fn: () => void) {
+    const saved = CRVA_V1_RULES.splice(0, CRVA_V1_RULES.length, ...rules);
+    try {
+      fn();
+    } finally {
+      CRVA_V1_RULES.splice(0, CRVA_V1_RULES.length, ...saved);
+    }
+  }
+
+  it("v1Rules false gives the baseline prompt byte for byte", () => {
+    withRules(FAKE, () => {
+      expect(crvaUserPrompt("<role>Default</role>", { v1Rules: false })).toBe(
+        baseline,
+      );
+    });
+  });
+
+  it("omits the block when there are no rules", () => {
+    withRules([], () => {
+      expect(crvaUserPrompt("<role>Default</role>")).not.toContain(
+        "<dos_and_donts",
+      );
+    });
+  });
+
+  it("renders the block between granularity_rules and field_guide", () => {
+    withRules(FAKE, () => {
+      const prompt = crvaUserPrompt("<role>Default</role>");
+      const granularity = prompt.indexOf("</granularity_rules>");
+      const block = prompt.indexOf('<dos_and_donts version="v1">');
+      const guide = prompt.indexOf("<field_guide>");
+      expect(granularity).toBeGreaterThan(-1);
+      expect(block).toBeGreaterThan(granularity);
+      expect(guide).toBeGreaterThan(block);
+      expect(prompt).toContain("</dos_and_donts>");
+    });
+  });
+
+  it("renders passage and expected items, and never the city, gold rows or fixes", () => {
+    withRules(FAKE, () => {
+      const text = v1RulesMarkdown();
+      expect(text).toContain("Return one item per named drought.");
+      expect(text).toContain("Droughts reduce the water supply.");
+      expect(text).toContain("Page 12");
+      expect(text).toContain(
+        'Expected B1.2a: [{"name":"Drought","description":"Droughts reduce supply."}]',
+      );
+      expect(text).toContain("Expected A2.4a: []");
+      for (const hidden of [
+        "seattle",
+        "buenos-aires",
+        "B1.2a/Aaa",
+        "A2.4/Zed",
+        "P3 short items omitted",
+      ]) {
+        expect(text).not.toContain(hidden);
+      }
+    });
+  });
+
+  it("exampleGoldRows returns the sorted unique rows of one city", () => {
+    expect(exampleGoldRows("seattle", FAKE)).toEqual([
+      "A2.4/Public Health",
+      "B1.2a/Aaa",
+      "B1.2a/Drought",
+    ]);
+    expect(exampleGoldRows("buenos-aires", FAKE)).toEqual(["A2.4/Zed"]);
+  });
+});
+
+describe("CRVA_V1_RULES (CC-1290)", () => {
+  // Gold rows per v0 field in each city, counted once from the baseline scored runs.
+  const GOLD_ROWS_PER_FIELD: Record<string, Record<string, number>> = {
+    "buenos-aires": {
+      "A1.1": 1,
+      "A1.2a": 53,
+      "A2.1a": 1,
+      "A2.4": 13,
+      "A2.1b": 6,
+      "A2.5a": 7,
+      "B1.2a": 6,
+      "C1.1a": 2,
+      "C1.2a": 11,
+      "D1.1a": 6,
+      "D1.2a": 4,
+      "E1.1a": 11,
+    },
+    seattle: {
+      "A1.1": 1,
+      "A1.2a": 216,
+      "A2.1a": 1,
+      "A2.1b": 7,
+      "A2.4": 12,
+      "A2.5a": 15,
+      "B1.2a": 10,
+      "C1.1a": 7,
+      "C1.2a": 13,
+      "D1.1a": 17,
+      "D1.2a": 17,
+      "E1.1a": 6,
+    },
+  };
+  const examples = CRVA_V1_RULES.flatMap((r) => r.examples);
+
+  it("has at least one rule and unique ids", () => {
+    expect(CRVA_V1_RULES.length).toBeGreaterThan(0);
+    const ids = CRVA_V1_RULES.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("gives every rule at least one and at most 2 examples", () => {
+    for (const rule of CRVA_V1_RULES) {
+      expect(rule.examples.length).toBeGreaterThanOrEqual(1);
+      expect(rule.examples.length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("names no city or place in a rule", () => {
+    const place =
+      /buenos aires|caba\b|seattle|puget|river plate|río de la plata|king county|belgrano|duwamish/i;
+    for (const rule of CRVA_V1_RULES) expect(rule.rule).not.toMatch(place);
+  });
+
+  it("gives each expected item exactly the keys of its field's schema", () => {
+    for (const e of examples) {
+      const schema = CRVA_ITEM_SCHEMAS[e.fieldId] as JsonObject;
+      for (const item of e.expected) {
+        if (schema.type === "string") {
+          expect(typeof item).toBe("string");
+        } else {
+          expect(Object.keys(item as object).sort()).toEqual(
+            [...schema.required].sort(),
+          );
+        }
+        const category = (item as JsonObject).category;
+        if (category !== undefined) {
+          expect(CRVA_CAPACITY_CATEGORIES as readonly string[]).toContain(
+            category,
+          );
+        }
+      }
+    }
+  });
+
+  it("takes every number of an expected item from its passage", () => {
+    for (const e of examples) {
+      const numbers = JSON.stringify(e.expected).match(/\d[\d.,]*\d|\d/g) ?? [];
+      for (const n of numbers) {
+        expect({ n, found: e.passage.includes(n) }).toEqual({
+          n,
+          found: true,
+        });
+      }
+    }
+  });
+
+  it("writes gold row keys with gold field ids", () => {
+    for (const e of examples) {
+      for (const key of e.goldRows) {
+        expect({ key, adapterId: key.startsWith("A2.4a/") }).toEqual({
+          key,
+          adapterId: false,
+        });
+        expect(key).toMatch(/^[A-E]\d\.\d[ab]?\/.+/);
+      }
+    }
+  });
+
+  it("keeps example rows within the limits per field and city", () => {
+    for (const city of ["buenos-aires", "seattle"] as const) {
+      const perField: Record<string, number> = {};
+      for (const key of exampleGoldRows(city)) {
+        const field = key.slice(0, key.indexOf("/"));
+        perField[field] = (perField[field] ?? 0) + 1;
+      }
+      for (const [field, used] of Object.entries(perField)) {
+        const total = GOLD_ROWS_PER_FIELD[city][field];
+        expect({ city, field, known: total !== undefined }).toEqual({
+          city,
+          field,
+          known: true,
+        });
+        // Under 10 rows: one. Otherwise 10% rounded up. Never the field's only row.
+        const cap = total < 10 ? 1 : Math.ceil(total / 10);
+        expect({ city, field, ok: used <= cap && used < total }).toEqual({
+          city,
+          field,
+          ok: true,
+        });
+      }
+    }
+  });
+
+  it("pins the example gold rows", () => {
+    expect(exampleGoldRows("buenos-aires")).toEqual([
+      "A1.2a/Ecosistema de Gobierno Abierto BA Data",
+      "A1.2a/Información geoespacial del IGN",
+      "A1.2a/Infraestructura de Datos Espaciales CABA",
+      "A2.5a/Población con IVSD alto y muy alto",
+      "B1.2a/Sequías",
+      "C1.2a/Inundaciones fluviales y pluviales × Hábitat urbano",
+      "C1.2a/Inundaciones fluviales y pluviales × Industria y comercio",
+      "E1.1a/Inundaciones costeras (sudestadas) × Educación",
+    ]);
+    expect(exampleGoldRows("seattle")).toEqual([
+      "A1.2a/Appendix A: Extreme precipitation, 2040-2069 and 2070-2099",
+      "A1.2a/Appendix A: Sea level rise",
+      "A2.1b/Steep slopes (Delridge, Interbay)",
+      "A2.5a/Older adults",
+      "C1.2a/Wastewater × Coastal flooding and heavy rain (2017 West Point)",
+      "D1.1a/Air conditioning and cooling capacity",
+      "D1.1a/Transmission system redundancy and design",
+      "D1.2a/Lack of air conditioning",
+    ]);
+  });
+
+  it("numbers each rule after the pattern of the CC-1290 error doc it fixes", () => {
+    // P9 (reference step code) is not a prompt problem and has no rule.
+    expect(CRVA_V1_RULES.map((r) => r.id)).toEqual([
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+    ]);
+    for (const rule of CRVA_V1_RULES) {
+      expect(rule.fixes.startsWith(`P${rule.id.slice(1)} `)).toBe(true);
+    }
+  });
+});
+
+// Magdalena's answer keys of 2026-12-03 read without the PDF open, and she accepted a more
+// general capacity rule (2026-12-04).
+describe("v1 answer style and capacity scope (CC-1290)", () => {
+  const v1 = crvaUserPrompt("x");
+  const base = crvaUserPrompt("x", { v1Rules: false });
+
+  it("asks for values readable without the PDF, with no table, figure or page numbers", () => {
+    expect(v1).toMatch(/without the PDF open/);
+    expect(v1).toMatch(/Do not cite table, figure or page numbers/);
+    for (const old of [
+      "cite its number and title",
+      "figure or table reference",
+      "number and title of the boundary or location map",
+      "number and title of the location map",
+    ]) {
+      expect(base).toContain(old);
+      expect(v1).not.toContain(old);
+    }
+    expect(v1).toMatch(/one cell/);
+  });
+
+  it("takes capacity statements the report does not call capacity", () => {
+    const rule = CRVA_V1_RULES.find((r) => r.id === "R2");
+    expect(rule?.rule).toMatch(/does not call it/);
+    for (const old of [
+      "as the report's adaptive capacity analysis presents it",
+      "as the report's adaptive capacity analysis presents them",
+      "does not present as adaptive capacity",
+      "does not present as a limit to adaptive capacity",
+    ]) {
+      expect(base).toContain(old);
+      expect(v1).not.toContain(old);
+    }
+    expect(v1).toMatch(/whether or not the report calls/);
+  });
+
+  // Gold owner, 2026-12-04: a source reads as author, name and year, one line per source.
+  it("asks for one data source per item, not one item per table row", () => {
+    const rule = CRVA_V1_RULES.find((r) => r.id === "R3");
+    expect(rule?.rule).toMatch(/one item per source/);
+    expect(rule?.rule).not.toMatch(/one item per row/);
+  });
+
+  // R3 asks for sources outside the reference list, so the A1.2a guide must not exclude them.
+  it("lets A1.2a take the sources named outside the reference list", () => {
+    const excluded = "without a reference entry";
+    expect(base).toContain(excluded);
+    expect(v1).not.toContain(excluded);
+    expect(v1).toMatch(/appendix table, a source line .* or the methods/);
+  });
+
+  it("has no expected example value that cites a table, figure or page", () => {
+    for (const rule of CRVA_V1_RULES) {
+      for (const e of rule.examples) {
+        expect(JSON.stringify(e.expected)).not.toMatch(
+          /\b(tabla|figura|table|figure|fig\.|page|página)\s*\d/i,
+        );
+      }
+    }
   });
 });

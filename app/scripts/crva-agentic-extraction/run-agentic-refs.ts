@@ -11,13 +11,16 @@
  * A1.2a items no reference item covers (--reference-mode union, wave 2.6), or the
  * reference pass only (replace, wave 2.5). The C1 split rules (inputs.ts
  * PromptOptions.c1Split) are on by default; --no-c1-split gives the wave 2.6 prompt.
+ * Prompt v1 (CC-1290, PromptOptions.v1Rules) is on by default: its do's, don'ts and
+ * examples, the answer style without table and figure numbers, and the wider capacity
+ * fields. --no-v1-rules gives the prompt without any of it; --groups prompts never have it.
  * --groups (wave 2): five jobs, one per field group (groups.ts), in parallel; the
  * A1 job keeps A1.2a for non-reference sources, and E1 adds risk table rows.
  *
  *   npx tsx scripts/crva-agentic-extraction/run-agentic-refs.ts --city <slug> --pdf <report.pdf> \
  *     --ocr reports/crva-eval/<city>/ocr --pipeline-dir <path to pdf-extraction> \
  *     [--runs 1-5] [--combine vote|union] [--groups]
- *     [--reference-mode union|replace] [--no-c1-split] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
+ *     [--reference-mode union|replace] [--no-c1-split] [--no-v1-rules] [--base-url http://127.0.0.1:8080] [--reference-model gpt-5.6-luna]
  *
  * Recovery, no new jobs: --results-dir <run folder> converts the result-<job>.json
  * files there again, using its run-plan.json and references.json. If the reference
@@ -443,6 +446,7 @@ async function main() {
             ? groupUserPrompt(defaultPrompt, spec, options)
             : crvaUserPrompt(defaultPrompt, {
                 c1Split: !process.argv.includes("--no-c1-split"),
+                v1Rules: !process.argv.includes("--no-v1-rules"),
               }),
         );
         const logPath = path.join(outDir, `client-${group.id}.log`);

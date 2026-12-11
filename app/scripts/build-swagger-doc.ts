@@ -111,6 +111,10 @@ function generateOpenAPISpec() {
               "Authenticated CityCatalyst and Climate Advisor integration contracts",
           },
           {
+            name: "crva",
+            description: "CRVA module proxy",
+          },
+          {
             name: "cron",
             description: "Cron job operations",
           },

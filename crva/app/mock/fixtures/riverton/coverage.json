@@ -1,0 +1,101 @@
+[
+  {
+    "n": 1,
+    "status": "provided",
+    "matchedDocs": [],
+    "notFoundIn": []
+  },
+  {
+    "n": 2,
+    "status": "provided",
+    "matchedDocs": [],
+    "notFoundIn": []
+  },
+  {
+    "n": 3,
+    "status": "pending",
+    "matchedDocs": [],
+    "notFoundIn": []
+  },
+  {
+    "n": 4,
+    "status": "notFound",
+    "matchedDocs": [],
+    "notFoundIn": [
+      "climate_action_plan_2020.pdf"
+    ]
+  },
+  {
+    "n": 5,
+    "status": "covered",
+    "matchedDocs": [
+      "climate_action_plan_2020.pdf"
+    ],
+    "notFoundIn": []
+  },
+  {
+    "n": 6,
+    "status": "covered",
+    "matchedDocs": [
+      "climate_action_plan_2020.pdf"
+    ],
+    "notFoundIn": [
+      "public_transport_2021.pdf"
+    ]
+  },
+  {
+    "n": 7,
+    "status": "covered",
+    "matchedDocs": [
+      "weather_station_records_2024.pdf"
+    ],
+    "notFoundIn": [
+      "climate_projections_2022.pdf"
+    ]
+  },
+  {
+    "n": 8,
+    "status": "limited",
+    "matchedDocs": [
+      "climate_projections_2022.pdf"
+    ],
+    "notFoundIn": []
+  },
+  {
+    "n": 9,
+    "status": "limited",
+    "matchedDocs": [
+      "public_transport_2021.pdf"
+    ],
+    "notFoundIn": []
+  },
+  {
+    "n": 10,
+    "status": "covered",
+    "matchedDocs": [
+      "heat_health_report.pdf",
+      "social_vulnerability_index.pdf"
+    ],
+    "notFoundIn": []
+  },
+  {
+    "n": 11,
+    "status": "covered",
+    "matchedDocs": [
+      "heat_health_report.pdf"
+    ],
+    "notFoundIn": []
+  },
+  {
+    "n": 12,
+    "status": "pending",
+    "matchedDocs": [],
+    "notFoundIn": []
+  },
+  {
+    "n": 13,
+    "status": "pending",
+    "matchedDocs": [],
+    "notFoundIn": []
+  }
+]

@@ -52,7 +52,8 @@
     "bulk:create-inventories": "tsx scripts/create-bulk-inventories.ts",
     "bulk:connect-inventories": "tsx scripts/connect-bulk-inventories.ts",
     "openapi:build": "tsx scripts/build-swagger-doc.ts",
-    "openapi:lint": "spectral lint public/openapi-spec.json"
+    "openapi:lint": "spectral lint public/openapi-spec.json",
+    "crva:types": "npx --yes openapi-typescript@7.13.0 ../crva/openapi.json -o src/backend/crva/contract.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1092.0",

@@ -1,0 +1,135 @@
+[
+  {
+    "file": "climate_action_plan_2020.pdf",
+    "details": {
+      "title": "Climate Action Plan 2020",
+      "publisher": "City of Riverton",
+      "year": 2020,
+      "area": "riverton_city",
+      "language": "en",
+      "licence": "public",
+      "covers": [
+        4,
+        5,
+        6
+      ]
+    },
+    "found": [
+      {
+        "n": 5,
+        "note": "The city’s Climate Action Plan (whole document)"
+      },
+      {
+        "n": 6,
+        "note": "Floods and heatwaves 2016–2020, with dates and effects (p. 30–35)"
+      }
+    ]
+  },
+  {
+    "file": "heat_health_report.pdf",
+    "details": {
+      "title": "Heat and health in Riverton",
+      "publisher": "Ministry of Health, Riverton",
+      "year": 2023,
+      "area": "riverton_city",
+      "language": "en",
+      "licence": "public",
+      "covers": [
+        10,
+        11
+      ]
+    },
+    "found": [
+      {
+        "n": 11,
+        "note": "Hospital visits during the 2022 and 2023 heatwaves (p. 12–15)"
+      },
+      {
+        "n": 10,
+        "note": "Chronic illness by age group (p. 8). Doesn’t cover poverty or informal settlements."
+      }
+    ]
+  },
+  {
+    "file": "weather_station_records_2024.pdf",
+    "details": {
+      "title": "Weather station records 2015–2024",
+      "publisher": "National Weather Service",
+      "year": 2024,
+      "area": "riverton_city",
+      "language": "en",
+      "licence": "open_cc_by",
+      "covers": [
+        7
+      ]
+    },
+    "found": [
+      {
+        "n": 7,
+        "note": "Daily temperature and rainfall, with extremes (p. 3–40)"
+      }
+    ]
+  },
+  {
+    "file": "climate_projections_2022.pdf",
+    "details": {
+      "title": "Climate projections to 2050",
+      "publisher": "National Weather Service",
+      "year": 2022,
+      "area": "meridia",
+      "language": "en",
+      "licence": "open_cc_by",
+      "covers": [
+        7,
+        8
+      ]
+    },
+    "found": [
+      {
+        "n": 8,
+        "note": "Medium and high scenarios for the delta region (p. 22–31)"
+      }
+    ]
+  },
+  {
+    "file": "public_transport_2021.pdf",
+    "details": {
+      "title": "Public transport network report",
+      "publisher": "Riverton Transport Authority",
+      "year": 2021,
+      "area": "riverton_city",
+      "language": "en",
+      "licence": "internal",
+      "covers": [
+        6,
+        9
+      ]
+    },
+    "found": [
+      {
+        "n": 9,
+        "note": "Bus and rail network, depots and stations (p. 5–18)"
+      }
+    ]
+  },
+  {
+    "file": "social_vulnerability_index.pdf",
+    "details": {
+      "title": "Social vulnerability index",
+      "publisher": "Social Development Ministry, Riverton",
+      "year": 2023,
+      "area": "riverton_city",
+      "language": "en",
+      "licence": "public",
+      "covers": [
+        10
+      ]
+    },
+    "found": [
+      {
+        "n": 10,
+        "note": "Poverty and informal settlements by district (p. 4–11)"
+      }
+    ]
+  }
+]

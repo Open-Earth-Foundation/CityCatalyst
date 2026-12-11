@@ -1,5 +1,6 @@
 import path from "node:path";
 import {
+  type AdapterField,
   buildCandidateSchema,
   CLAIM_FIELDS,
   type ExtractionAdapter,
@@ -22,7 +23,17 @@ export const GHGI_ADAPTER_DIR = path.join(
   "src/backend/pdf-extraction/adapters/ghgi-inventory",
 );
 
-const FIELD_ID = "ghgi.emissions_cell";
+// Inventories print a notation key instead of an amount that is not estimated
+// (NE), not occurring (NO), included elsewhere (IE), not applicable (NA) or
+// confidential (C).
+const FIELDS: readonly AdapterField[] = [
+  {
+    id: "ghgi.emissions_cell",
+    valueKind: "number",
+    conversion: co2eConversion,
+    notations: ["NE", "NO", "IE", "NA", "C"],
+  },
+];
 
 export function createGhgiAdapter(deps: {
   isKnownGpcReference: (reference: string) => boolean;
@@ -34,12 +45,12 @@ export function createGhgiAdapter(deps: {
     matches: [{ module: "ghgi", category: "inventory_emissions" }],
     contextSchema: ghgiContextSchema,
     outputSchema: buildCandidateSchema({
-      fieldIds: [FIELD_ID],
+      fields: FIELDS,
       claims: CLAIM_FIELDS,
     }),
     prompt: "prompt.md",
     additionalPrompts: [],
-    fields: [{ id: FIELD_ID, valueKind: "number", conversion: co2eConversion }],
+    fields: FIELDS,
     claims: CLAIM_FIELDS,
     checks: [
       checkComparableTotals,

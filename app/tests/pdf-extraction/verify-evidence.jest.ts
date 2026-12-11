@@ -18,6 +18,7 @@ type Observation = CandidateOutput["observations"][number];
 
 interface ObsInput {
   value?: string;
+  valueKind?: Observation["valueKind"];
   unit?: string | null;
   scope?: string | null;
   year?: string | null;
@@ -61,6 +62,7 @@ function observation(input: ObsInput): Observation {
   );
   return {
     fieldId: "ghgi.emissions_cell",
+    valueKind: input.valueKind ?? "value",
     printed,
     claimEvidence,
     componentOf: null,
@@ -1805,5 +1807,122 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
     const candidate = obs({});
     candidate.observations[0].fieldId = "other.field";
     expect(() => verify(candidate, prose)).toThrow("other.field");
+  });
+});
+
+describe("a reported notation instead of a number", () => {
+  const notation = (value: string, quote: string, input: ObsInput = {}) =>
+    obs({
+      value,
+      valueKind: "notation",
+      unit: null,
+      scope: null,
+      quote,
+      ...input,
+    });
+  const onPage = (text: string) => pageMap({ page: 1, text, tables: [] });
+
+  it.each([
+    ["not estimated", "Residential buildings: not estimated"],
+    ["NE", "Residential buildings: NE"],
+  ])("verifies %j as whole words in its quote", (value, quote) => {
+    const [v] = verify(notation(value, quote), onPage(quote));
+    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.status).toBe("verified");
+  });
+
+  it("fails a notation that is not in its quote", () => {
+    const quote = "Residential buildings: 850.2 tCO2e";
+    const [v] = verify(notation("NO", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("fails a notation that only occurs inside a longer word", () => {
+    const quote = "Residential buildings: NEW";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value?.status).toBe("failed");
+  });
+
+  it("matches the notation case-sensitively", () => {
+    const quote = "Residential buildings: ne";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value?.status).toBe("failed");
+  });
+
+  it("sends a notation printed twice in its quote to review", () => {
+    const quote = "Residential: NE; Commercial: NE";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a notation whose quote is not on the page", () => {
+    const [v] = verify(
+      notation("NE", "Residential buildings: NE"),
+      onPage("Commercial buildings: IE"),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+
+  it("sends a unit claimed with a notation to review", () => {
+    const quote = "Residential buildings: NE tCO2e";
+    const [v] = verify(notation("NE", quote, { unit: "tCO2e" }), onPage(quote));
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).toBe("needs_review");
+  });
+
+  describe("in a table", () => {
+    const header = "Scope 1 (tCO2e)";
+    const pages = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Sector", header],
+          rows: [
+            ["Residential", "NE"],
+            ["Commercial", "1,200"],
+          ],
+        },
+      ],
+    });
+    const cell = (locator: Evidence["locator"]) =>
+      notation("NE", "NE", { kind: "table", locator });
+
+    it("verifies the notation in the cell a full locator points to", () => {
+      const [v] = verify(
+        cell({ rowLabel: "Residential", columnHeader: header }),
+        pages,
+      );
+      expect(v.fields.value).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+    });
+
+    it.each([
+      [{ rowLabel: "Residential", columnHeader: null }],
+      [{ rowLabel: "Commercial", columnHeader: header }],
+    ])("sends the notation to review with the locator %j", (locator) => {
+      const [v] = verify(cell(locator), pages);
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    });
   });
 });

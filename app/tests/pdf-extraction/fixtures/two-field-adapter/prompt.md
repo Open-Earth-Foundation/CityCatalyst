@@ -9,4 +9,5 @@ For each observation:
 
 - `printed.unit` and `printed.year` only when the report prints them next to the value. Use `null` when it does not.
 - `componentOf` is always `null`.
-- `claimEvidence`: for each claim (value, unit, year) the id of the evidence item that supports it.
+- `valueKind` is always `"value"`.
+- `claimEvidence`: for each claim (value, unit, year) the id of the evidence item that supports it, or `null` when the claim is `null` or no evidence item supports it.

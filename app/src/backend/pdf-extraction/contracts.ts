@@ -72,9 +72,17 @@ export const candidateEvidenceSchema = z.strictObject({
     .nullable(),
 });
 
+/**
+ * What `printed.value` holds: the field's own kind of value (a number or a
+ * text), or a notation the document prints instead of it ("NE", "not
+ * estimated"). Only fields that declare `notations` accept a notation.
+ */
+export type ObservationValueKind = "value" | "notation";
+
 export interface CandidateOutput {
   observations: Array<{
     fieldId: string;
+    valueKind: ObservationValueKind;
     printed: { value: string } & Partial<
       Record<Exclude<ClaimField, "value">, string | null>
     >;
@@ -92,10 +100,12 @@ export interface CandidateOutput {
  * declares. Every object is strict and requires every property it declares, so
  * the JSON Schema has `additionalProperties: false` and a full `required` list
  * at every level, as strict structured-output modes need. A claim the page does
- * not give, and the evidence id of such a claim, are null.
+ * not give, and the evidence id of such a claim, are null. `valueKind` offers
+ * "notation" only when a field accepts one; with several fields, parsing
+ * rejects a notation on a field that does not.
  */
 export function buildCandidateSchema(input: {
-  fieldIds: [string, ...string[]];
+  fields: readonly AdapterField[];
   claims: readonly ClaimField[];
 }): z.ZodType<CandidateOutput> {
   const printed: Record<string, z.ZodType> = {};
@@ -104,9 +114,15 @@ export function buildCandidateSchema(input: {
     printed[claim] = claim === "value" ? z.string() : z.string().nullable();
     claimEvidence[claim] = z.string().nullable();
   }
-  const fieldId = z.enum(input.fieldIds);
+  const fieldId = z.enum(
+    input.fields.map((f) => f.id) as [string, ...string[]],
+  );
+  const valueKinds: ObservationValueKind[] = input.fields.some(acceptsNotation)
+    ? ["value", "notation"]
+    : ["value"];
   const observation = z.strictObject({
     fieldId,
+    valueKind: z.enum(valueKinds),
     printed: z.strictObject(printed),
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
@@ -135,6 +151,16 @@ export interface AdapterField {
   id: string;
   valueKind: "number" | "text";
   conversion?: UnitConversion;
+  /**
+   * Declared when the document may print a notation instead of a value. Lists
+   * the known keys for the prompt; any other printed notation text is
+   * accepted too ("not estimated").
+   */
+  notations?: readonly string[];
+}
+
+export function acceptsNotation(field: AdapterField): boolean {
+  return field.notations !== undefined;
 }
 
 /**
@@ -188,6 +214,8 @@ export interface CheckedObservation {
   claimEvidence: CandidateOutput["observations"][number]["claimEvidence"];
   /** Position in candidates of the total this value is a component of. */
   componentOf: number | null;
+  /** The printed notation when the document gives one instead of a value; it is never parsed or converted. */
+  notation: string | null;
   parsed: {
     value: string;
     /** The field's canonical unit, or the printed unit when it has no conversion. */

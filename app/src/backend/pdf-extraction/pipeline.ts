@@ -2,6 +2,7 @@
 // unit conversion. Pure functions: no I/O, and nothing here logs PDF content.
 import Decimal from "decimal.js";
 import {
+  acceptsNotation,
   ExtractionStageError,
   type CandidateOutput,
   type CheckedObservation,
@@ -66,6 +67,19 @@ export function parseCandidates(
       `Candidates do not match the ${adapter.id} output schema (${detail})`,
     );
   }
+  // The schema offers "notation" when any field accepts one; the field named
+  // must accept it too.
+  const misplaced = result.data.observations.findIndex(
+    (obs) =>
+      obs.valueKind === "notation" &&
+      !acceptsNotation(fieldById(adapter.fields, obs.fieldId)),
+  );
+  if (misplaced >= 0) {
+    throw new ExtractionStageError(
+      "invalid_model_output",
+      `Candidates do not match the ${adapter.id} output schema (observations.${misplaced}.valueKind: notation not accepted by the field)`,
+    );
+  }
   return {
     output: result.data,
     observationIds: result.data.observations.map((_, i) => `obs_${i + 1}`),
@@ -85,11 +99,13 @@ export function convertObservations(
 
   // Only printed amounts that were verified on the page say which number
   // format the document uses. Section numbers and versions ("2.1", "v7.0") in
-  // the page text are not quantities and must not decide it, nor is text.
+  // the page text are not quantities and must not decide it, nor are text and
+  // notations.
   const verifiedValues = parsed.output.observations
     .filter(
-      (_, i) =>
+      (obs, i) =>
         fields[i].valueKind === "number" &&
+        obs.valueKind === "value" &&
         verification[i]?.fields.value?.status === "verified",
     )
     .map((obs) => obs.printed.value);
@@ -107,7 +123,8 @@ export function convertObservations(
       record.issues.push({ id: "", code, observationId, field });
 
     const { valueKind, conversion } = fields[index];
-    if (valueKind === "text") return record;
+    // Text and notations are no amounts: nothing to parse or convert.
+    if (valueKind === "text" || obs.valueKind === "notation") return record;
     const printedUnit = obs.printed.unit ?? null;
     const outcomes = verification[index].fields;
     const valueVerified = outcomes.value?.status === "verified";
@@ -194,6 +211,7 @@ export function buildCheckedResult(input: {
       printed: c.printed,
       claimEvidence: c.claimEvidence,
       componentOf: c.componentOf,
+      notation: c.valueKind === "notation" ? c.printed.value : null,
       parsed: conv.parsed,
       normalized: conv.normalized,
       verification: {

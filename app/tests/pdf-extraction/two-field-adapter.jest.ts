@@ -48,7 +48,13 @@ function observation(
       text === null ? null : evidenceId,
     ]),
   );
-  return { fieldId, printed: claims, claimEvidence, componentOf: null };
+  return {
+    fieldId,
+    valueKind: "value",
+    printed: claims,
+    claimEvidence,
+    componentOf: null,
+  };
 }
 
 const textEvidence = (id: string, quote: string): Evidence => ({
@@ -279,6 +285,38 @@ describe("coverage per field", () => {
       },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(3);
+  });
+
+  it("counts a page once when two fields searched it", () => {
+    const result = run(
+      {
+        observations: [],
+        evidence: [],
+        pagesReviewed: [
+          { fieldId: "population", pages: [1] },
+          { fieldId: "hazard", pages: [1, 2] },
+        ],
+      },
+      longDocument,
+    );
+    expect(result.coverage.modelReportedReviewed).toBe(2);
+  });
+});
+
+describe("a notation on a field that does not accept one", () => {
+  it.each([
+    ["population", POPULATION_QUOTE],
+    ["hazard", HAZARD_QUOTE],
+  ])("rejects a notation for %s as invalid model output", (fieldId, quote) => {
+    expect(() =>
+      run({
+        observations: [
+          { ...observation(fieldId, "NE", "ev_1"), valueKind: "notation" },
+        ],
+        evidence: [textEvidence("ev_1", quote)],
+        pagesReviewed: BOTH_ON_PAGE_1,
+      }),
+    ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
   });
 });
 

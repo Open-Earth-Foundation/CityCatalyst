@@ -1,6 +1,7 @@
 import path from "node:path";
 import * as z from "zod/v4";
 import {
+  type AdapterField,
   buildCandidateSchema,
   type ClaimField,
   type ExtractionAdapter,
@@ -12,6 +13,10 @@ import {
  * around the GHGI adapter.
  */
 const CLAIMS: readonly ClaimField[] = ["value", "unit", "year"];
+const FIELDS: readonly AdapterField[] = [
+  { id: "population", valueKind: "number" },
+  { id: "hazard", valueKind: "text" },
+];
 
 export const twoFieldAdapter: ExtractionAdapter = {
   id: "test.two_fields",
@@ -22,16 +27,10 @@ export const twoFieldAdapter: ExtractionAdapter = {
   ),
   matches: [{ module: "test", category: "two_fields" }],
   contextSchema: z.unknown(),
-  outputSchema: buildCandidateSchema({
-    fieldIds: ["population", "hazard"],
-    claims: CLAIMS,
-  }),
+  outputSchema: buildCandidateSchema({ fields: FIELDS, claims: CLAIMS }),
   prompt: "prompt.md",
   additionalPrompts: [],
-  fields: [
-    { id: "population", valueKind: "number" },
-    { id: "hazard", valueKind: "text" },
-  ],
+  fields: FIELDS,
   claims: CLAIMS,
   checks: [],
 };

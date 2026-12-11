@@ -11,6 +11,7 @@
       "observations": [
         {
           "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
           "printed": {
             "value": "1200.5",
             "unit": "tCO2e",
@@ -31,6 +32,7 @@
         },
         {
           "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
           "printed": {
             "value": "850.2",
             "unit": "tCO2e",
@@ -51,6 +53,7 @@
         },
         {
           "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
           "printed": {
             "value": "3400.0",
             "unit": "tCO2e",
@@ -71,6 +74,7 @@
         },
         {
           "fieldId": "ghgi.emissions_cell",
+          "valueKind": "value",
           "printed": {
             "value": "410.8",
             "unit": "tCO2e",

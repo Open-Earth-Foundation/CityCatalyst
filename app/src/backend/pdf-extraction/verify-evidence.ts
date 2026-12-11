@@ -451,7 +451,9 @@ const LINE_BREAK_HYPHEN_BEFORE = /[-‐‑]\s$/u;
  * A text value is a name, not an amount: number parsing and the number guards
  * do not apply. In prose it has to occur exactly once in the quote as whole
  * words ("Flood" is not in "Flooding"); in a table it has to be the whole cell
- * that a full locator points to.
+ * that a full locator points to. A notation printed instead of a number ("NE",
+ * "not estimated") follows the same rule. `absent` is the outcome when the
+ * quote is on the page but the value is nowhere in it as whole words.
  */
 function verifyTextValue(
   ev: Evidence | undefined,
@@ -459,6 +461,7 @@ function verifyTextValue(
   prose: string | undefined,
   value: string,
   tm: TextMatch,
+  absent: FieldOutcome,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   const claim = tm.normalize(value);
@@ -492,6 +495,7 @@ function verifyTextValue(
   // hyphen with whitespace on its far side may break a word over two lines
   // ("Flood-\ning"), so it is no word boundary here; "Flood-prone" still is.
   const inQuote = occurrences(quote, claim);
+  if (inQuote.length === 0) return absent;
   const wholeWord = (from: number, to: number) =>
     standalone(text, from, to) &&
     !LINE_BREAK_HYPHEN_AFTER.test(text.slice(to)) &&
@@ -931,6 +935,7 @@ export function verifyObservations(
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
     const { valueKind, conversion } = fieldById(fields, obs.fieldId);
+    const notation = obs.valueKind === "notation";
     // Each field reads units in its own vocabulary, never in another field's.
     // Without a conversion any unit text counts as a unit, so a range such as
     // "100 MWh to 200 MWh" still sends its amounts to review.
@@ -945,8 +950,19 @@ export function verifyObservations(
     const prose = ev ? prosePages.get(ev.page) : undefined;
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
       value:
-        valueKind === "text"
-          ? verifyTextValue(ev, page, prose, obs.printed.value, textMatch)
+        valueKind === "text" || notation
+          ? verifyTextValue(
+              ev,
+              page,
+              prose,
+              obs.printed.value,
+              textMatch,
+              // A number missing from its quote fails, and so does a notation
+              // printed in its place.
+              notation
+                ? fail("number_not_in_quote")
+                : review("visual_review_required"),
+            )
           : verifyValue(ev, page, prose, obs.printed.value, textMatch, units),
     };
     const valueVerified = outcomes.value?.status === "verified";
@@ -959,8 +975,9 @@ export function verifyObservations(
       const claim = obs.printed[field] ?? null;
       if (claim === null) continue;
       // Without a conversion the core cannot tell where a unit ends ("t" of
-      // "t CO2e") or whether it is a rate ("MWh/yr"): a person checks it.
-      if (field === "unit" && !conversion) {
+      // "t CO2e") or whether it is a rate ("MWh/yr"): a person checks it. A
+      // notation has no unit at all.
+      if (field === "unit" && (!conversion || notation)) {
         outcomes.unit = review("visual_review_required");
         continue;
       }

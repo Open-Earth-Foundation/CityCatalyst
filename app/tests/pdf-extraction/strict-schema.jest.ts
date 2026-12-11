@@ -27,11 +27,11 @@ function objectNodes(
 }
 
 describe.each([
-  ["GHGI", ghgiAdapter],
-  ["two-field", twoFieldAdapter],
+  ["GHGI", ghgiAdapter, ["value", "notation"]],
+  ["two-field", twoFieldAdapter, ["value"]],
 ] as const)(
   "the %s candidate schema in OpenAI strict mode",
-  (_, adapter: ExtractionAdapter) => {
+  (_, adapter: ExtractionAdapter, valueKinds: readonly string[]) => {
     const nodes = objectNodes(z.toJSONSchema(adapter.outputSchema));
 
     it("closes every object and requires every property it declares", () => {
@@ -64,6 +64,13 @@ describe.each([
         [...adapter.claims].sort(),
       );
     });
+
+    it("offers a notation only when a field accepts one", () => {
+      const [observation] = [...nodes]
+        .filter(([at]) => at.endsWith(".observations.items"))
+        .map(([, node]) => node);
+      expect(observation.properties.valueKind.enum).toEqual(valueKinds);
+    });
   },
 );
 
@@ -80,6 +87,7 @@ describe("strict candidate output", () => {
     observations: [
       {
         fieldId: "population",
+        valueKind: "value",
         printed: { value: "125,000", unit: null, year: "2024" },
         claimEvidence: { value: "ev_1", unit: null, year: "ev_1" },
         componentOf: null,
@@ -109,6 +117,13 @@ describe("strict candidate output", () => {
     expect(() =>
       parse({ ...output, evidence: [{ ...evidence, locator }] }),
     ).toThrow(invalid);
+  });
+
+  it("rejects an observation that omits valueKind", () => {
+    const { valueKind: _omitted, ...observation } = output.observations[0];
+    expect(() => parse({ ...output, observations: [observation] })).toThrow(
+      invalid,
+    );
   });
 
   it("rejects claimEvidence that omits a declared claim", () => {

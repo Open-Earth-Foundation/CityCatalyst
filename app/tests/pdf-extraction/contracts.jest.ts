@@ -104,13 +104,14 @@ describe("PDF extraction contracts", () => {
   });
 
   const candidateOutputSchema = buildCandidateSchema({
-    fieldIds: ["stationary_energy.total"],
+    fields: [{ id: "stationary_energy.total", valueKind: "number" }],
     claims: ["value", "unit", "scope", "year", "rowLabel", "reference"],
   });
 
   it("accepts a candidate output and rejects one missing printed fields", () => {
     const observation = {
       fieldId: "stationary_energy.total",
+      valueKind: "value",
       printed: {
         value: "1,200",
         unit: "tCO2e",
@@ -156,13 +157,14 @@ describe("PDF extraction contracts", () => {
 
   it("builds printed from the declared claims only", () => {
     const schema = buildCandidateSchema({
-      fieldIds: ["a"],
+      fields: [{ id: "a", valueKind: "number" }],
       claims: ["value", "year"],
     });
     const observation = (printed: object) => ({
       observations: [
         {
           fieldId: "a",
+          valueKind: "value",
           printed,
           claimEvidence: { value: "ev_1", year: null },
           componentOf: null,

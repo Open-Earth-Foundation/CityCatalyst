@@ -111,6 +111,7 @@ describe("checked evidence for a single observation", () => {
       observations: [
         {
           fieldId: "ghgi.emissions_cell",
+          valueKind: "value",
           printed: {
             value: "1.25",
             unit: "tCO2e",
@@ -1177,7 +1178,7 @@ describe("pipeline", () => {
     ]);
   });
 
-  it("counts each page once across the fields that searched it", () => {
+  it("counts a page once when one field reports it in several entries", () => {
     const saved = clone(sampleResponse);
     (saved.envelope.data as CandidateOutput).pagesReviewed = [
       { fieldId: "ghgi.emissions_cell", pages: [3, 1] },
@@ -1307,6 +1308,7 @@ describe("pipeline", () => {
           observations: [
             {
               fieldId: "ghgi.emissions_cell",
+              valueKind: "value",
               printed: {
                 value: "1.200,5",
                 unit: "tCO2e",
@@ -1367,6 +1369,7 @@ describe("pipeline", () => {
           observations: [
             {
               fieldId: "ghgi.emissions_cell",
+              valueKind: "value",
               printed: {
                 value,
                 unit,
@@ -1538,6 +1541,7 @@ describe("pipeline", () => {
           observations: [
             {
               fieldId: "ghgi.emissions_cell",
+              valueKind: "value",
               printed: {
                 value,
                 unit,
@@ -1649,6 +1653,7 @@ describe("adapter check issues reach the status (R26)", () => {
       data: {
         observations: rows.map(([value, componentOf, reference], i) => ({
           fieldId: "ghgi.emissions_cell",
+          valueKind: "value",
           printed: {
             value,
             unit: "tCO2e",
@@ -1713,5 +1718,177 @@ describe("adapter check issues reach the status (R26)", () => {
       reviewRequired: true,
       counts: { verified: 0, needsReview: 3 },
     });
+  });
+});
+
+describe("a reported notation instead of a number", () => {
+  const FIELD = "ghgi.emissions_cell";
+  const HEADER = "Scope 1 (tCO2e)";
+  interface Row {
+    value: string;
+    valueKind: "value" | "notation";
+    quote: string;
+    kind?: "text" | "table";
+    unit?: string | null;
+    scope?: string | null;
+  }
+  const tablePage = (rows: Array<[string, string]>): PageTextResult => ({
+    pages: new Map([
+      [
+        1,
+        {
+          page: 1,
+          text: "...",
+          tables: [{ id: "t1", headers: ["Sector", HEADER], rows }],
+        },
+      ],
+    ]),
+    documentPages: 1,
+    producer: "test",
+  });
+  const prosePage = (text: string): PageTextResult => ({
+    pages: new Map([[1, { page: 1, text, tables: [] }]]),
+    documentPages: 1,
+    producer: "test",
+  });
+  const candidates = (rows: Row[]): CandidateOutput => ({
+    observations: rows.map((row, i) => ({
+      fieldId: FIELD,
+      valueKind: row.valueKind,
+      printed: {
+        value: row.value,
+        unit: row.unit ?? null,
+        scope: row.scope === undefined ? "Scope 1" : row.scope,
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      claimEvidence: {
+        value: `e${i}`,
+        unit: row.unit ? `e${i}` : null,
+        scope: row.scope === null ? null : `e${i}`,
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      componentOf: null,
+    })),
+    evidence: rows.map((row, i) => ({
+      id: `e${i}`,
+      page: 1,
+      printedPageLabel: null,
+      kind: row.kind ?? "text",
+      quote: row.quote,
+      locator:
+        row.kind === "table"
+          ? { rowLabel: "Residential", columnHeader: HEADER }
+          : null,
+    })),
+    pagesReviewed: [{ fieldId: FIELD, pages: [1] }],
+  });
+  const runRows = (
+    rows: Row[],
+    pt: PageTextResult,
+    adapter: ExtractionAdapter = ghgiAdapter,
+  ) =>
+    run(
+      { ...sampleResponse, envelope: { data: candidates(rows) } },
+      pt,
+      undefined,
+      undefined,
+      adapter,
+    );
+  const notationCell: Row = {
+    value: "NE",
+    valueKind: "notation",
+    quote: "NE",
+    kind: "table",
+  };
+
+  it("keeps a verified notation without parsing or converting it", () => {
+    const result = runRows([notationCell], tablePage([["Residential", "NE"]]));
+    const [o] = result.observations;
+    expect(o.notation).toBe("NE");
+    expect(o.parsed).toBeNull();
+    expect(o.normalized).toBeNull();
+    expect(o.verification.status).toBe("verified");
+    // A number without a unit would raise unsupported_unit; a notation has none.
+    expect(result.issues).toEqual([]);
+    expect(result.coverage.pagesWithVerifiedEvidence).toBe(1);
+  });
+
+  it("gives a number observation no notation", () => {
+    const { observations } = run(sampleResponse);
+    expect(observations.length).toBeGreaterThan(0);
+    for (const o of observations) expect(o.notation).toBeNull();
+  });
+
+  it("still applies the scope check to a notation", () => {
+    const result = runRows(
+      [{ ...notationCell, scope: null }],
+      tablePage([["Residential", "NE"]]),
+    );
+    expect(result.issues.map((i) => [i.code, i.field])).toEqual([
+      ["scope_unresolved", "scope"],
+    ]);
+    expect(result.observations[0].verification.status).toBe("needs_review");
+  });
+
+  it("marks the field found when the only candidate is a notation", () => {
+    const result = runRows(
+      [{ value: "NO", valueKind: "notation", quote: "Waste: 850.2 tCO2e" }],
+      prosePage("Waste: 850.2 tCO2e"),
+    );
+    expect(result.observations[0].verification.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(result.coverage.fields).toEqual([
+      { fieldId: FIELD, state: "found", pagesSearched: [1] },
+    ]);
+  });
+
+  it("does not let a notation decide the number format", () => {
+    // "1,5" would prove de-DE and read the amount as 1234.
+    const notationQuote = "Residential buildings: 1,5";
+    const amountQuote = "Commercial buildings: 1.234 tCO2e";
+    const result = runRows(
+      [
+        { value: "1,5", valueKind: "notation", quote: notationQuote },
+        {
+          value: "1.234",
+          valueKind: "value",
+          quote: amountQuote,
+          unit: "tCO2e",
+          scope: null,
+        },
+      ],
+      prosePage(`${notationQuote}\n${amountQuote}`),
+    );
+    const [notation, amount] = result.observations;
+    expect(notation.verification.fields.value?.status).toBe("verified");
+    expect(amount.verification.fields.value?.status).toBe("verified");
+    expect(amount.parsed).toBeNull();
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "ambiguous_number_format",
+          observationId: "obs_2",
+        }),
+      ]),
+    );
+  });
+
+  it("rejects a notation on a field that does not accept notations", () => {
+    const withoutNotations: ExtractionAdapter = {
+      ...ghgiAdapter,
+      fields: ghgiAdapter.fields.map(({ notations: _n, ...field }) => field),
+    };
+    expect(() =>
+      parseCandidates(withoutNotations, candidates([notationCell])),
+    ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
+    expect(() =>
+      parseCandidates(ghgiAdapter, candidates([notationCell])),
+    ).not.toThrow();
   });
 });

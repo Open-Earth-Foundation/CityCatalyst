@@ -12,6 +12,7 @@ import {
   ghgiAdapter,
   isKnownGpcReference,
 } from "@/backend/pdf-extraction/host/citycatalyst";
+import { loadAdapterPrompt } from "@/backend/pdf-extraction/registry";
 import * as z from "zod/v4";
 
 function obs(
@@ -22,13 +23,14 @@ function obs(
     scope?: string | null;
     year?: string | null;
     reference?: string | null;
+    notation?: string;
   } = {},
 ): CheckedObservation {
   return {
     observationId: `obs_${n}`,
     fieldId: "ghgi.emissions_cell",
     printed: {
-      value: normalized ?? "x",
+      value: opts.notation ?? normalized ?? "x",
       unit: "t",
       scope: opts.scope === undefined ? "1" : opts.scope,
       year: opts.year === undefined ? "2022" : opts.year,
@@ -37,6 +39,7 @@ function obs(
     },
     claimEvidence: {},
     componentOf: opts.componentOf ?? null,
+    notation: opts.notation ?? null,
     parsed: null,
     normalized: normalized
       ? { value: normalized, unit: "t_CO2e", rule: "identity" }
@@ -143,6 +146,23 @@ describe("checkComparableTotals", () => {
     ]);
   });
 
+  it("neither adds a notation component nor counts it as zero", () => {
+    // 100 against 60 would be a mismatch if NE counted as zero.
+    expect(
+      checkComparableTotals([
+        obs(1, "100"),
+        obs(2, "60", { componentOf: 0 }),
+        obs(3, null, { componentOf: 0, notation: "NE" }),
+      ]),
+    ).toEqual([]);
+    expect(
+      checkComparableTotals([
+        obs(1, null, { notation: "IE" }),
+        obs(2, "60", { componentOf: 0 }),
+      ]),
+    ).toEqual([]);
+  });
+
   it("does not throw for a componentOf index that does not exist", () => {
     expect(
       checkComparableTotals([obs(1, "100"), obs(2, "5", { componentOf: 9 })]),
@@ -164,6 +184,12 @@ describe("createGpcReferenceCheck", () => {
 
   it("accepts I.1.1", () => {
     expect(check([obs(1, "1", { reference: "I.1.1" })])).toEqual([]);
+  });
+
+  it("checks the reference of a notation", () => {
+    expect(
+      check([obs(1, null, { notation: "NE", reference: "Z.9.9" })]),
+    ).toEqual([expect.objectContaining({ code: "unknown_reference" })]);
   });
 
   it("ignores observations without a reference", () => {
@@ -231,6 +257,27 @@ describe("ghgi adapter output schema", () => {
     expect(observation.properties.printed.additionalProperties).toBe(false);
     expect(observation.properties.fieldId.enum).toEqual([
       "ghgi.emissions_cell",
+    ]);
+    expect(observation.properties.valueKind.enum).toEqual([
+      "value",
+      "notation",
+    ]);
+  });
+
+  it("tells the model to report each known notation key", () => {
+    const { text } = loadAdapterPrompt(ghgiAdapter);
+    expect(text).toContain('valueKind: "notation"');
+    for (const key of ghgiAdapter.fields[0].notations ?? [])
+      expect(text).toContain(`\`${key}\``);
+  });
+
+  it("accepts the known notation keys and any printed notation text", () => {
+    expect(ghgiAdapter.fields[0].notations).toEqual([
+      "NE",
+      "NO",
+      "IE",
+      "NA",
+      "C",
     ]);
   });
 });

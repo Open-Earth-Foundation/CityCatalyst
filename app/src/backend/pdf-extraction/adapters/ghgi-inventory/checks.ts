@@ -6,7 +6,9 @@ import type { CheckedObservation, Issue } from "../../contracts";
  * skipped, with no issue, when it cannot be checked completely: the total is not
  * normalized, or any of its components is not normalized, prints a different
  * scope or year, has a different normalized unit, or points at itself. A partial
- * sum would raise a false mismatch.
+ * sum would raise a false mismatch. A notation (NE, IE) is never normalized,
+ * so a total that is one, or has one as a component, is skipped: a notation is
+ * neither a number nor zero.
  * Issue ids are `i<n>` in output order; the caller assigns final ids.
  */
 export function checkComparableTotals(

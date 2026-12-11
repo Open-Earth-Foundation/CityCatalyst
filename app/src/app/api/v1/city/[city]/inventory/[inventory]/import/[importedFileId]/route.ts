@@ -770,20 +770,34 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
       : null;
 
   // City master data for CIRIS review compare (file values stay on cityContext).
-  const city = await db.models.City.findByPk(cityId, {
-    attributes: ["cityId", "area"],
-  });
-  const cityPopulation = inventory.year
-    ? await PopulationService.getPopulationDataForCityYear(
-        cityId,
-        inventory.year,
-      )
-    : await PopulationService.getMostRecentPopulationDataForCity(cityId);
-  const cityMasterData = {
-    areaKm2: city?.area ?? null,
-    population: cityPopulation.population ?? null,
-    populationYear: cityPopulation.year ?? null,
-  };
+  let cityMasterData: {
+    areaKm2: number | null;
+    population: number | null;
+    populationYear: number | null;
+  } = { areaKm2: null, population: null, populationYear: null };
+  try {
+    if (db.models.City?.findByPk) {
+      const city = await db.models.City.findByPk(cityId, {
+        attributes: ["cityId", "area"],
+      });
+      const cityPopulation = inventory.year
+        ? await PopulationService.getPopulationDataForCityYear(
+            cityId,
+            inventory.year,
+          )
+        : await PopulationService.getMostRecentPopulationDataForCity(cityId);
+      cityMasterData = {
+        areaKm2: city?.area ?? null,
+        population: cityPopulation.population ?? null,
+        populationYear: cityPopulation.year ?? null,
+      };
+    }
+  } catch (err) {
+    logger.warn(
+      { err, cityId, inventoryId },
+      "Failed to load city master data for import review",
+    );
+  }
 
   // Return response structured by step
   return NextResponse.json({

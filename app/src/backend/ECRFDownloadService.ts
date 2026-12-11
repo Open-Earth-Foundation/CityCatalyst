@@ -652,13 +652,17 @@ export default class ECRFDownloadService {
         row,
         worksheet,
         "activity data - source",
-        notationActivity?.activity_data_source,
+        typeof notationActivity?.activity_data_source === "string"
+          ? notationActivity.activity_data_source
+          : null,
       );
       this.writeHeaderCell(
         row,
         worksheet,
         "activity data - data quality",
-        notationActivity?.activity_data_quality,
+        typeof notationActivity?.activity_data_quality === "string"
+          ? notationActivity.activity_data_quality
+          : null,
       );
       return;
     }

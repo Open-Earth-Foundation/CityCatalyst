@@ -1,4 +1,4 @@
-> Review update (10 December 2026): the measurements below were taken with Next.js 16.4.3. The merged lockfile uses 16.5.1, which fixes built-in route-response compression and strips route-provided Content-Encoding. The custom JSON gzip wrapper has therefore been removed to prevent double compression. ETags remain. Treat the older timing and memory results as historical until the benchmark is rerun on this version.
+> Review update (10 December 2026): the measurements below were taken with Next.js 16.4.3. The merged lockfile uses 16.5.1, which fixes built-in route-response compression and strips route-provided Content-Encoding. This branch's own JSON gzip wrapper (added in `3a9cfd9d9`) then compressed API responses a second time once `develop` was merged; the wrapper has been removed. The weak ETag on `/api/v1/modules` is added by this PR. The benchmark was rerun on 16.5.1: see "Re-measured on 2026-12-11".
 
 # Performance tuning, December 2026
 
@@ -10,7 +10,31 @@ The results below describe the pre-merge build against `94eb1b2df`. After mergin
 `develop`, login uses OpenEarth Identity, local password/2FA code is removed, and
 translation preloading lives in `modules/shared/i18n/client.ts`. The benchmark now
 mints a local fixture session; the historical form-login timings do not describe the
-Identity login flow. Performance measurements have not been repeated after the merge.
+Identity login flow. The measurements were repeated after the merge; see the next section.
+
+## Re-measured on 2026-12-11
+
+Base `develop` at `015406976` (the merge base of this PR) against this branch at `f5b951fc0`,
+both built with the Dockerfile's `release` target and both on Next.js 16.5.1, which gzips API
+JSON in both images (checked: one gzip layer, body decodes once). Five server rounds per
+image, alternating, on the production-like stack. Each image ran against its own migrated
+copy of the same fixture: `develop`'s migrations, or those plus this PR's three index
+migrations. Median of the five rounds, range in brackets.
+
+|                                                        | `develop`             | Branch                 | Change |
+| ------------------------------------------------------ | --------------------- | ---------------------- | ------ |
+| Typical API call, warm (median of 29 endpoints)        | 51.5 ms (50.9-52.6)   | 26.2 ms (21.9-26.6)    | −49%   |
+| Ready after container start                            | 9.7 s (9.1-12.0)      | 8.5 s (6.0-10.0)       | −12%   |
+| Memory held, idle 20 s after start                     | 156 MiB (155-157)     | 110 MiB (80-112)       | −29%   |
+| First request to each of 36 routes after start, total  | 19.1 s (18.1-21.8)    | 12.7 s (11.8-15.3)     | −33%   |
+| Throughput, 8 concurrent clients                       | 11.5 req/s (9.6-12.9) | 32.5 req/s (31.0-37.8) | +183%  |
+| 12 parallel requests of one page after 20 idle seconds | 1,164 ms (871-1,875)  | 434 ms (368-487)       | −63%   |
+
+Page loads (five per page and profile, interleaved): content ready 18% sooner without network
+delay and 20% sooner at 10 Mbps (mean over the eight ordinary pages).
+
+The sections below are historical results from Next.js 16.4.3, when this branch compressed
+API JSON and the base did not.
 
 ## Results
 
@@ -27,8 +51,8 @@ profile.
 
 |                                                             | `develop`  | Branch     | Change |
 | ----------------------------------------------------------- | ---------- | ---------- | ------ |
-| Typical API call, warm (median of 31 endpoints)             | 48.9 ms    | 20.2 ms    | −59%   |
-| The same 31 calls, one after another                        | 1,638 ms   | 773 ms     | −53%   |
+| Typical API call, warm (median of 29 endpoints)             | 48.9 ms    | 20.2 ms    | −59%   |
+| The same 29 calls, one after another                        | 1,638 ms   | 773 ms     | −53%   |
 | Page HTML (median of 4 pages)                               | 102 ms     | 67 ms      | −35%   |
 | Throughput, 8 concurrent clients                            | 16.3 req/s | 36.1 req/s | +121%  |
 | Latency under that load, median                             | 343 ms     | 150 ms     | −56%   |
@@ -211,14 +235,15 @@ and skipped API JSON compression. The original wrapper reduced large response si
 but no longer works with the merged dependency version.
 
 Next.js 16.5.1 fixes the header representation and compresses API responses itself.
-It also removes route-provided `Content-Encoding` and `Content-Length`. Returning
-precompressed bytes from `apiHandler` therefore compressed the payload twice while
-advertising only one gzip layer, breaking inventory JSON parsing and onboarding.
-The wrapper is removed; handlers return plain bodies and Next negotiates the wire
-encoding. Weak ETags remain, including `Vary: Accept-Encoding` on conditional 304s.
+It also removes route-provided `Content-Encoding` and `Content-Length`. This branch's
+own wrapper (added in `3a9cfd9d9`) kept returning precompressed bytes from `apiHandler`,
+so once `develop`'s 16.5.1 was merged the payload was compressed twice while advertising
+only one gzip layer, breaking inventory JSON parsing and onboarding. The wrapper is
+removed; handlers return plain bodies and Next negotiates the wire encoding. This PR adds
+a weak ETag to `/api/v1/modules`, with `Vary: Accept-Encoding`, also on conditional 304s.
 `e2e/api-transport.spec.ts` checks that a large authenticated response decodes once
-through the real server. Compression timing and sizes need a fresh benchmark on
-16.5.1; the older custom compression levels are no longer used.
+through the real server. The custom compression levels are no longer used; the
+2026-12-11 re-measurement above has Next's own gzip in both builds.
 
 ### 6. Page loads: requests start earlier and in fewer stages
 
@@ -297,11 +322,13 @@ Measured unless marked otherwise.
 
 ## Found along the way
 
-- **Password hashes left the server.** City members were loaded as full user rows and
-  serialised into responses of `GET /city/{id}`, `/inventory/{id}/progress`,
+- **Other members' user rows leave the server.** City members are loaded as full user
+  rows and serialised into responses of `GET /city/{id}`, `/inventory/{id}/progress`,
   `/organization`, `/hiap`, `/hiap/status`, `/populations`, `/notation-keys`, `/cdp` and
-  the city file routes: password hash, two-factor secret, recovery hashes, email. Fixed
-  here: member entries now hold `userId` only. No client code read the removed fields.
+  the city file routes. On `develop` the password and two-factor columns are already gone
+  (`20261123120000-cc-1283-drop-as-and-credentials`), but each entry still carries the
+  member's name, email, role, title and preferences. Fixed here: member entries hold
+  `userId` only. No client code read the removed fields.
 - **A collaborator of any city passes inventory checks in other organizations.**
   `RoleChecker.isCollaboratorInOrg` never filtered by organization: the filter sat on a
   nested include that Sequelize turns into an outer join. In inventory, project and

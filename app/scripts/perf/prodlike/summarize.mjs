@@ -31,6 +31,10 @@ const light = (run) =>
     .filter(([name]) => !/Heavy|Medium|^page/.test(name))
     .map(([, v]) => v.median);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
+// Labels count what the filter keeps (29 of the 36 entries in endpoints.json today).
+const sample = Object.values(runs).flat()[0];
+const lightCount = sample ? light(sample).length : 0;
+const routeCount = sample ? Object.keys(sample.first).length : 0;
 const rows = [
   ["Ready after start (s)", (r) => r.readyMs / 1000],
   [
@@ -49,14 +53,17 @@ const rows = [
     (r) => r.memory.settledAfterLoad.processRssMiB,
   ],
   [
-    "First request to each of 36 routes, total (s)",
+    `First request to each of ${routeCount} routes, total (s)`,
     (r) => r.firstTotalMs / 1000,
   ],
   [
-    "Typical API call, warm, median of 31 endpoints (ms)",
+    `Typical API call, warm, median of ${lightCount} endpoints (ms)`,
     (r) => median(light(r)),
   ],
-  ["31 typical API calls, sum of medians (ms)", (r) => sum(light(r))],
+  [
+    `${lightCount} typical API calls, sum of medians (ms)`,
+    (r) => sum(light(r)),
+  ],
   [
     "Page HTML, median of 4 (ms)",
     (r) =>

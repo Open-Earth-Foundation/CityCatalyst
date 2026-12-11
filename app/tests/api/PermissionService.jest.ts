@@ -500,6 +500,14 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.canEditInventory(session, otherInventory.inventoryId),
       ).rejects.toMatchObject({ status: 403 });
+      for (const context of [
+        { organizationId: otherTestData.organizationId },
+        { projectId: otherTestData.projectId },
+      ]) {
+        await expect(
+          PermissionService.checkAccess(session, context),
+        ).rejects.toMatchObject({ status: 403 });
+      }
     });
   });
 

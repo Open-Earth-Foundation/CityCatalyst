@@ -3,8 +3,7 @@ import { Box, Button, Icon, Text, VStack } from "@chakra-ui/react";
 import { InventoryResponse } from "@/util/types";
 import type { Locale } from "date-fns";
 import { enUS, pt, de, es } from "date-fns/locale";
-import { formatDistance } from "date-fns";
-import { toZonedTime } from "date-fns-tz";
+import { formatDistanceToNow } from "date-fns";
 import { FiExternalLink } from "react-icons/fi";
 
 export function PublishedView({
@@ -31,9 +30,11 @@ export function PublishedView({
     }
   };
 
+  // Compare absolute instants only. toZonedTime(now, "GMT") shifted "now" by the
+  // browser offset (e.g. UTC+2 → "in about 2 hours" right after publish).
   const relativeTime =
     inventory.publishedAt &&
-    formatDistance(inventory.publishedAt, toZonedTime(new Date(), "GMT"), {
+    formatDistanceToNow(new Date(inventory.publishedAt), {
       addSuffix: true,
       locale: getLocale(lng),
     });

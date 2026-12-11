@@ -152,12 +152,60 @@ describe("verifyObservations, value", () => {
     }
   });
 
-  it("records quote_too_short for a 5-character prose quote", () => {
-    const [v] = verifyObservations(obs({ quote: "1,200" }), prose, ccTextMatch);
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_too_short",
+  it("verifies a 9-character quote that carries the label, amount and unit", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Fleet emissions\nBus: 42 t\nTrain: 17 t",
+      tables: [],
     });
+    const [v] = verifyObservations(
+      obs({
+        value: "42",
+        unit: "t",
+        scope: null,
+        rowLabel: "Bus",
+        quote: "Bus: 42 t",
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.rowLabel).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+  });
+
+  it("sends the label to review when a bare-number quote is printed for two rows", () => {
+    const pages = pageMap({
+      page: 1,
+      text: "Fleet emissions\nBus: 42 t\nTrain: 42 t",
+      tables: [],
+    });
+    const [v] = verifyObservations(
+      obs({
+        value: "42",
+        unit: null,
+        scope: null,
+        rowLabel: "Bus",
+        quote: "42",
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.rowLabel).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(v.status).not.toBe("verified");
   });
 
   it("never verifies on a near match", () => {
@@ -484,6 +532,77 @@ describe("verifyObservations, prose context", () => {
   });
 });
 
+describe("table value read from the cited cell", () => {
+  const pages = pageMap({
+    page: 1,
+    text: "...",
+    tables: [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [
+          ["Residential", "850"],
+          ["Commercial", "1,200"],
+        ],
+      },
+    ],
+  });
+  const cellObs = (input: ObsInput) =>
+    obs({
+      value: "1,200",
+      unit: null,
+      scope: null,
+      page: 1,
+      kind: "table",
+      quote: "1,200",
+      ...input,
+    });
+
+  it("fails a value whose quote is another row's cell", () => {
+    const [v] = verifyObservations(
+      cellObs({
+        rowLabel: "Residential",
+        locator: { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(v.status).toBe("failed");
+  });
+
+  it("verifies the value in the cell its row and column locate", () => {
+    const [v] = verifyObservations(
+      cellObs({
+        rowLabel: "Commercial",
+        locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+  });
+
+  it("sends the value to review when the evidence does not locate one cell", () => {
+    for (const locator of [
+      { rowLabel: "Residential" },
+      { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
+    ]) {
+      const [v] = verifyObservations(cellObs({ locator }), pages, ccTextMatch);
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    }
+  });
+});
+
 describe("table context", () => {
   const table = {
     id: "p46_t1",
@@ -549,7 +668,10 @@ describe("table context", () => {
 
   it("asks for visual review when two cells match and the locator is missing", () => {
     const [v] = verifyObservations(tableObs({}), pages, ccTextMatch);
-    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
     expect(v.fields.scope).toEqual({
       status: "needs_review",
       issue: "visual_review_required",

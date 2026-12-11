@@ -980,6 +980,43 @@ describe("pipeline", () => {
     expect(result.observations).toEqual([]);
     expect(result.qualityStatus).toBe("verified");
     expect(result.coverage.pagesWithVerifiedEvidence).toBe(0);
+    expect(result.coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        state: "not_found_in_scope",
+        pagesSearched: [1],
+      },
+    ]);
+    expect(summarize(result).reviewRequired).toBe(false);
+  });
+
+  it("marks the field not_searched when no page was reviewed", () => {
+    const saved = clone(sampleResponse);
+    saved.envelope.data = { observations: [], evidence: [], pagesReviewed: [] };
+    const result = run(saved);
+    expect(result.coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        state: "not_searched",
+        pagesSearched: [],
+      },
+    ]);
+    expect(summarize(result).reviewRequired).toBe(true);
+  });
+
+  it("marks the field found when a value is verified and ambiguous when none is", () => {
+    expect(run(sampleResponse).coverage.fields).toEqual([
+      { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
+    ]);
+    const saved = clone(sampleResponse);
+    for (const o of saved.envelope.data.observations) o.printed.value = "9999";
+    expect(run(saved).coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        state: "ambiguous",
+        pagesSearched: [1],
+      },
+    ]);
   });
 
   it("throws invalid_model_output when the candidates do not match the adapter schema", () => {

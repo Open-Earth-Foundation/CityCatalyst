@@ -8,6 +8,8 @@ import {
   type CheckedResult,
   type ClaimField,
   type ExtractionAdapter,
+  type FieldCoverage,
+  type FieldCoverageState,
   type FieldOutcome,
   type FieldStatus,
   type Issue,
@@ -224,6 +226,24 @@ export function buildCheckedResult(input: {
     }
   }
 
+  const documentPages = input.pageText.documentPages;
+  const pagesSearched = [...new Set(parsed.output.pagesReviewed)]
+    .filter((p) => p >= 1 && (documentPages === null || p <= documentPages))
+    .sort((a, b) => a - b);
+  const fieldCoverage = (fieldId: string): FieldCoverage => {
+    const own = observations.filter((o) => o.fieldId === fieldId);
+    const state: FieldCoverageState = own.some(
+      (o) => o.verification.status === "verified",
+    )
+      ? "found"
+      : own.length > 0
+        ? "ambiguous"
+        : pagesSearched.length > 0
+          ? "not_found_in_scope"
+          : "not_searched";
+    return { fieldId, state, pagesSearched };
+  };
+
   const qualityStatus = observations.reduce<FieldStatus>(
     (worst, o) =>
       SEVERITY[o.verification.status] > SEVERITY[worst]
@@ -248,6 +268,7 @@ export function buildCheckedResult(input: {
       documentPages: input.pageText.documentPages,
       modelReportedReviewed: new Set(parsed.output.pagesReviewed).size,
       pagesWithVerifiedEvidence: verifiedPages.size,
+      fields: [fieldCoverage(input.adapter.fieldId)],
     },
     issues,
     qualityStatus,
@@ -273,6 +294,9 @@ export function summarize(result: CheckedResult): {
   }
   return {
     counts,
-    reviewRequired: counts.needsReview + counts.failed > 0,
+    // A field that was never searched needs a person even with no observation.
+    reviewRequired:
+      counts.needsReview + counts.failed > 0 ||
+      result.coverage.fields.some((f) => f.state === "not_searched"),
   };
 }

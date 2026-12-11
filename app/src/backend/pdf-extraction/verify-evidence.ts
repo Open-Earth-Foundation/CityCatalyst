@@ -26,7 +26,6 @@ export interface ObservationVerification {
 
 export interface TextMatch {
   normalize(text: string): string;
-  minQuoteChars: number;
 }
 
 type Evidence = CandidateOutput["evidence"][number];
@@ -332,6 +331,28 @@ function matchesLocator(
   );
 }
 
+/** Cells at the cited row label and column header, whatever they contain. */
+function cellsAtLocator(
+  page: PageText,
+  rowLabel: string,
+  columnHeader: string,
+  tm: TextMatch,
+): Cell[] {
+  const cells: Cell[] = [];
+  for (const table of page.tables) {
+    table.headers.forEach((header, col) => {
+      // Column 0 holds the row labels, not values.
+      if (col === 0 || tm.normalize(header) !== tm.normalize(columnHeader))
+        return;
+      table.rows.forEach((rowCells, row) => {
+        if (tm.normalize(rowCells[0]) === tm.normalize(rowLabel))
+          cells.push({ table, row, col });
+      });
+    });
+  }
+  return cells;
+}
+
 function locatedCells(page: PageText, ev: Evidence, tm: TextMatch): Cell[] {
   return tableCells(page, ev.quote, tm).filter((cell) =>
     matchesLocator(ev, cell, tm),
@@ -353,11 +374,27 @@ function verifyValue(
       return valueRuns(page.text, value, tm).length > 0
         ? review("visual_review_required")
         : fail("quote_not_on_page");
-    const cell = tm.normalize(ev.quote);
-    return numberOutcome(valueRuns(cell, value, tm), cell, "exact_cell");
+    // The value is read from the cell the cited row and column locate, not
+    // from any cell equal to the quote: a quote taken from another row would
+    // otherwise verify the amount for the wrong row. Without a full locator,
+    // the quote has to equal exactly one cell.
+    const cells =
+      ev.locator?.rowLabel !== undefined &&
+      ev.locator?.columnHeader !== undefined
+        ? cellsAtLocator(page, ev.locator.rowLabel, ev.locator.columnHeader, tm)
+        : locatedCells(page, ev, tm);
+    if (cells.length !== 1) return review("visual_review_required");
+    const { table, row, col } = cells[0];
+    const cell = tm.normalize(table.rows[row][col]);
+    const outcome = numberOutcome(
+      valueRuns(cell, value, tm),
+      cell,
+      "exact_cell",
+    );
+    return outcome.status === "verified" && cell !== tm.normalize(ev.quote)
+      ? review("visual_review_required")
+      : outcome;
   }
-  if (tm.normalize(ev.quote).length < tm.minQuoteChars)
-    return fail("quote_too_short");
   const source = prose ?? page.text;
   const raw = source.includes(ev.quote);
   const text = raw ? source : tm.normalize(source);
@@ -700,11 +737,7 @@ function verifyContext(
   if (cited !== ev) {
     // Independent citations must identify one overlapping occurrence on the page.
     const citedStarts = quoteStarts(text, fragment);
-    if (
-      starts.length !== 1 ||
-      citedStarts.length !== 1 ||
-      fragment.length < tm.minQuoteChars
-    )
+    if (starts.length !== 1 || citedStarts.length !== 1)
       return review("visual_review_required");
     offset = citedStarts[0] - starts[0];
     if (offset >= quote.length || offset + fragment.length <= 0)

@@ -15,7 +15,6 @@ export type ClaimField = (typeof CLAIM_FIELDS)[number];
 export type FieldStatus = "verified" | "needs_review" | "failed";
 export type IssueCode =
   | "quote_not_on_page"
-  | "quote_too_short"
   | "number_not_in_quote"
   | "context_mismatch"
   | "ambiguous_number_format"
@@ -162,6 +161,21 @@ export interface CheckedObservation {
   };
 }
 
+/**
+ * `found`: at least one verified observation. `ambiguous`: observations, none
+ * verified. `not_found_in_scope`: the pages in `pagesSearched` were read and
+ * gave no observation. `not_searched`: no page was read.
+ */
+export type FieldCoverageState =
+  "found" | "ambiguous" | "not_found_in_scope" | "not_searched";
+
+export interface FieldCoverage {
+  fieldId: string;
+  state: FieldCoverageState;
+  /** Physical pages the method reports it read, sorted. */
+  pagesSearched: number[];
+}
+
 export interface CheckedResult {
   contractVersion: "1";
   runId: string;
@@ -179,6 +193,8 @@ export interface CheckedResult {
     documentPages: number | null;
     modelReportedReviewed: number;
     pagesWithVerifiedEvidence: number;
+    /** One entry per requested field: what was searched, separate from verification. */
+    fields: FieldCoverage[];
   };
   issues: Issue[];
   qualityStatus: FieldStatus;

@@ -1,7 +1,7 @@
 import type { CrvaDraftValue, CrvaDroppedValue } from "./draft-schema";
 
 /** A shorter quote matches by chance, so it proves nothing about the value. */
-export const MIN_QUOTE_CHARS = 10;
+const MIN_QUOTE_CHARS = 10;
 
 /**
  * Composes accents, and folds ligatures only: full NFKC would also fold

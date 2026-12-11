@@ -36,6 +36,13 @@ import GhgiImportWizard from "@/components/steps/GHGI/import/ghgi-import-wizard"
 type Inputs = GHGIFormInputs;
 type OnboardingData = GHGIOnboardingData;
 
+/** Coerce form/OpenClimate values to a finite number, or null if unusable. */
+function toFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 export default function OnboardingSetup(props: {
   params: Promise<{ lng: string; cityId: string }>;
 }) {
@@ -230,12 +237,6 @@ export default function OnboardingSetup(props: {
   const cityPopulationYear = watch("cityPopulationYear");
   const regionPopulationYear = watch("regionPopulationYear");
   const countryPopulationYear = watch("countryPopulationYear");
-
-  const toFiniteNumber = (value: unknown): number | null => {
-    if (value === null || value === undefined || value === "") return null;
-    const n = typeof value === "number" ? value : Number(value);
-    return Number.isFinite(n) ? n : null;
-  };
 
   // Autofill can lag behind the Continue click (CC-1154). Gate until all six
   // population fields are finite numbers.

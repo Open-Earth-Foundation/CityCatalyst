@@ -74,6 +74,21 @@ export function shouldSkipInferredNotationOverwrite(
   return Boolean(existingUnavailableReason) && refSource === "inferred";
 }
 
+/**
+ * Mixed notation keys on one GPC ref (e.g. Nairobi IV.2: NE then NO).
+ * First applied notation wins; later conflicting keys warn and do not overwrite.
+ */
+export function shouldSkipConflictingNotationOverwrite(
+  existingUnavailableReason?: string | null,
+  incomingUnavailableReason?: string | null,
+): boolean {
+  return (
+    Boolean(existingUnavailableReason) &&
+    Boolean(incomingUnavailableReason) &&
+    existingUnavailableReason !== incomingUnavailableReason
+  );
+}
+
 /** Options for import (e.g. PDF): default data source from file name. */
 export type ImportECRFDataOptions = {
   /** When set (e.g. file name), used as activity data source when row does not provide one. */
@@ -1008,6 +1023,19 @@ export default class InventoryImportService {
               ) {
                 rowWarnings.push(
                   `Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: Notation key "${row.notationKey}" was not applied because ${row.gpcRefNo} already has a notation from a stated GPC row`,
+                );
+                return "skipped";
+              }
+
+              // CC-1406: first notation on a ref wins when later rows mix NE/NO/IE.
+              if (
+                shouldSkipConflictingNotationOverwrite(
+                  existingValue?.unavailableReason,
+                  unavailableReason,
+                )
+              ) {
+                rowWarnings.push(
+                  `Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: Notation key "${row.notationKey}" was not applied because ${row.gpcRefNo} already has notation "${existingValue?.unavailableReason}" (first notation wins)`,
                 );
                 return "skipped";
               }

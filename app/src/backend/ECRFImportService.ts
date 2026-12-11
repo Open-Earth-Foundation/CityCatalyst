@@ -16,6 +16,7 @@ import type { ImportRowIssue, ParentSupersededDetail } from "@/util/types";
 import { supersedeParentRows } from "./import/parent-child-rows";
 import { resolveImportedTotalCO2e } from "./InventoryImportService";
 import {
+  isNonGpcStructuralReference,
   isOmittedGPCReference,
   isUnsplitSubsectorRef,
 } from "@/util/GHGI/reported-totals";
@@ -325,6 +326,7 @@ export default class ECRFImportService {
     );
 
     let rowsSkippedEmptyEmissions = 0;
+    let rowsSkippedNonGpc = 0;
 
     // Process each row
     for (let i = 0; i < sheet.rows.length; i++) {
@@ -343,6 +345,11 @@ export default class ECRFImportService {
         ? row[headers[detectedColumns.gpcRefNo!]]?.toString().trim()
         : undefined;
       if (gpcRefNo === "") gpcRefNo = undefined;
+      // CC-1406: I.7.3 / IV.x.3 / V.x.3 are not GPC boxes — skip before taxonomy lookup.
+      if (isNonGpcStructuralReference(gpcRefNo)) {
+        rowsSkippedNonGpc += 1;
+        continue;
+      }
       const statedReference = gpcRefNo;
       const statedScope = scopeHeader
         ? row[scopeHeader]?.toString()
@@ -921,6 +928,11 @@ export default class ECRFImportService {
         warnings.push(`Row ${n}: ${row.errors[0]}`);
       }
     }
+    if (rowsSkippedNonGpc > 0) {
+      warnings.push(
+        `${rowsSkippedNonGpc} non-GPC structural row${rowsSkippedNonGpc === 1 ? "" : "s"} skipped`,
+      );
+    }
 
     const inferredYearFromFile =
       rows.find((r) => r.year != null)?.year ??
@@ -931,7 +943,7 @@ export default class ECRFImportService {
       requiresReferenceReview: true,
       errors,
       warnings,
-      rowCount: rows.length + rowsSkippedEmptyEmissions,
+      rowCount: rows.length + rowsSkippedEmptyEmissions + rowsSkippedNonGpc,
       validRowCount: validRows.length,
       rowsSkippedEmptyEmissions,
       inferredYearFromFile,
@@ -1191,6 +1203,11 @@ export default class ECRFImportService {
             `Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`,
           ],
         });
+        continue;
+      }
+
+      // CC-1406: structural non-GPC refs — skip silently (no red "doesn't exist").
+      if (isNonGpcStructuralReference(gpcRefNo)) {
         continue;
       }
 

@@ -141,8 +141,26 @@ export default function ReviewConfirmStep({
         }
       | undefined
   )?.cityContext;
+  const cityMasterData = data?.cityMasterData;
   const formatTonnes = (value: number) =>
     Math.round(value).toLocaleString(lng);
+  const formatCityMetric = (value?: number | null) =>
+    value != null && Number.isFinite(value)
+      ? value.toLocaleString(lng)
+      : t("import-ciris-value-na");
+  const hasFileCityContext =
+    cityContext?.landAreaKm2 != null || cityContext?.population != null;
+  const cityAndFileDiffer =
+    hasFileCityContext &&
+    ((cityContext?.landAreaKm2 != null &&
+      cityMasterData?.areaKm2 != null &&
+      cityContext.landAreaKm2 !== cityMasterData.areaKm2) ||
+      (cityContext?.population != null &&
+        cityMasterData?.population != null &&
+        cityContext.population !== cityMasterData.population) ||
+      (cityContext?.landAreaKm2 != null && cityMasterData?.areaKm2 == null) ||
+      (cityContext?.population != null &&
+        cityMasterData?.population == null));
   const {
     reconciliation,
     reconciledPages,
@@ -331,9 +349,14 @@ export default function ReviewConfirmStep({
           {!isNiccdies && extractionSummary?.importedSum != null && (
             <HStack w="174px" alignItems="flex-start">
               <VStack alignItems="flex-start" gap="4px">
-                <Text fontSize="headline.sm" fontWeight="bold">
-                  {formatTonnes(extractionSummary.importedSum)}
-                </Text>
+                <HStack alignItems="flex-start" gap="4px">
+                  <Text fontSize="headline.sm" fontWeight="bold">
+                    {formatTonnes(extractionSummary.importedSum)}
+                  </Text>
+                  <Text fontSize="headline.sm" fontWeight="bold">
+                    tCO₂e
+                  </Text>
+                </HStack>
                 <Text fontSize="body.sm" color="content.tertiary">
                   {t("import-total-to-import")}
                 </Text>
@@ -354,13 +377,31 @@ export default function ReviewConfirmStep({
             })}
           </Text>
         )}
-      {cityContext?.landAreaKm2 != null && (
+      {hasFileCityContext && cityAndFileDiffer && (
         <Text fontSize="body.sm" color="content.secondary" mb={4}>
-          {t("import-ciris-city-data", {
-            area: cityContext.landAreaKm2.toLocaleString(lng),
-          })}
+          {cityMasterData?.areaKm2 != null ||
+          cityMasterData?.population != null
+            ? t("import-ciris-city-compare", {
+                fileArea: formatCityMetric(cityContext?.landAreaKm2),
+                filePopulation: formatCityMetric(cityContext?.population),
+                cityArea: formatCityMetric(cityMasterData?.areaKm2),
+                cityPopulation: formatCityMetric(cityMasterData?.population),
+              })
+            : t("import-ciris-city-compare-file-only", {
+                fileArea: formatCityMetric(cityContext?.landAreaKm2),
+                filePopulation: formatCityMetric(cityContext?.population),
+              })}
         </Text>
       )}
+      {hasFileCityContext &&
+        !cityAndFileDiffer &&
+        cityContext?.landAreaKm2 != null && (
+          <Text fontSize="body.sm" color="content.secondary" mb={4}>
+            {t("import-ciris-city-data", {
+              area: cityContext.landAreaKm2.toLocaleString(lng),
+            })}
+          </Text>
+        )}
       {reconciliation?.mismatch && (
         <Box
           bg="sentiment.warningOverlay"

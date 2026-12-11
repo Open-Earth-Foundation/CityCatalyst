@@ -31,6 +31,7 @@ describe("Organization role API", () => {
   const promotedUserId = randomUUID();
   const promotedEmail = "org-role-promoted@example.com";
   const invitedEmail = "org-role-invited@example.com";
+  const bystanderEmail = "org-role-bystander@example.com";
 
   const params = (organization: string) => ({
     params: Promise.resolve({ organization }),
@@ -95,7 +96,7 @@ describe("Organization role API", () => {
   afterAll(async () => {
     jest.restoreAllMocks();
     await db.models.CityInvite.destroy({
-      where: { email: [promotedEmail, invitedEmail] },
+      where: { email: [promotedEmail, invitedEmail, bystanderEmail] },
     });
     await db.models.CityUser.destroy({ where: { userId: promotedUserId } });
     await db.models.OrganizationInvite.destroy({
@@ -124,6 +125,7 @@ describe("Organization role API", () => {
       });
       await createCityInvite(cityId, promotedEmail);
     }
+    await createCityInvite(cityBId, bystanderEmail);
 
     const res = await promoteToOrgAdmin(
       mockRequest({ contactEmail: promotedEmail }),
@@ -139,6 +141,10 @@ describe("Organization role API", () => {
       where: { email: promotedEmail },
     });
     expect(cityInvites.map((invite) => invite.cityId)).toEqual([cityAId]);
+    const bystanderInvites = await db.models.CityInvite.findAll({
+      where: { email: bystanderEmail },
+    });
+    expect(bystanderInvites.map((invite) => invite.cityId)).toEqual([cityBId]);
   });
 
   it("only removes city invites inside the organization when inviting a new email", async () => {

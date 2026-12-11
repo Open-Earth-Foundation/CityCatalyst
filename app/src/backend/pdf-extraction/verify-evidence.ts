@@ -33,7 +33,8 @@ export interface TextMatch {
  * The units of one field: printed unit text to its canonical unit, or null when
  * the field does not know it. Two printed units agree when they map to the
  * same canonical unit. Unit claims are checked only against a conversion's
- * vocabulary; `plainUnit` serves the range guard of fields without one.
+ * vocabulary. Fields without one read unit text through `plainUnit`, but
+ * their range, scale and percent guards do not depend on it.
  */
 type UnitVocabulary = (printed: string | null) => string | null;
 
@@ -182,12 +183,17 @@ const DIRECT_EMISSIONS_UNIT =
 const BETWEEN_JOIN =
   /^(?:\s*[\p{L}\s]*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)?\s+and\s+$/iu;
 const BETWEEN_PREFIX = /(?<![\p{L}\p{N}])between\s*$/iu;
+// Without a conversion no unit is known, so "to" or a dash joins a range
+// whatever unit text sits before it: "100 MWh to 200 MWh", "From 100
+// residents to 200 residents".
+const UNKNOWN_UNIT_RANGE_JOIN = /(?:(?<![\p{L}\p{N}])to|[-–—−])[\p{Zs}\t]*$/iu;
 
 function qualifiedNumber(
   text: string,
   neighbors: Run[],
   run: Run,
   units: UnitVocabulary,
+  unconverted: boolean,
 ): boolean {
   const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
   if (LIMIT_PREFIX.test(before)) return true;
@@ -202,6 +208,7 @@ function qualifiedNumber(
     return (
       !leftIsPeriod &&
       (RANGE_JOIN.test(gap) ||
+        (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
         (unit !== undefined &&
           units(unit) !== null &&
           units(
@@ -219,20 +226,41 @@ function qualifiedNumber(
   );
 }
 
-/** Verified only by a bare run: "(196,407)" may be a negative in accounting notation. */
+/**
+ * Verified only by a bare run: "(196,407)" may be a negative in accounting
+ * notation. An unconverted amount is kept as printed, with no unit to carry a
+ * scale, so a multiplier or percent sign after it ("1.2 million", "12.5%") or
+ * a scale in its own label ("Population (thousands): 125") sends it to review.
+ * The text after the run is read past the end of the quote.
+ */
 function numberOutcome(
   runs: Run[],
   text: string,
   method: FieldOutcome["method"],
   units: UnitVocabulary,
+  unconverted: boolean,
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return review("ambiguous_number_format");
   if (runs.length > 0) {
     const neighbors = numberRuns(text);
-    if (runs.some((r) => qualifiedNumber(text, neighbors, r, units)))
+    if (
+      runs.some((r) => qualifiedNumber(text, neighbors, r, units, unconverted))
+    )
       return review("visual_review_required");
   }
+  if (
+    unconverted &&
+    runs.some((r) => {
+      const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
+      return (
+        SCALED.test(after) ||
+        PERCENT_AFTER.test(after) ||
+        scaleSignal(ownLabel(text.slice(0, r.start)))
+      );
+    })
+  )
+    return review("visual_review_required");
   // OCR emphasis and soft hyphens may sit between the number and a bracket.
   const enclosed = (r: Run) => {
     const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
@@ -382,6 +410,7 @@ function verifyValue(
   value: string,
   tm: TextMatch,
   units: UnitVocabulary,
+  unconverted: boolean,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   if (ev.kind === "table") {
@@ -408,8 +437,18 @@ function verifyValue(
       cell,
       "exact_cell",
       units,
+      unconverted,
     );
-    return outcome.status === "verified" && cell !== tm.normalize(ev.quote)
+    // An unconverted amount verifies only as a bare cell whose own headers
+    // and row label carry no scale: "125" under "Population ('000)" is not 125.
+    const scaledCell =
+      unconverted &&
+      (!BARE_NUMBER.test(cell) ||
+        [table.headers[col], table.rows[row][0], table.headers[0]].some((h) =>
+          scaleSignal(tm.normalize(h)),
+        ));
+    return outcome.status === "verified" &&
+      (cell !== tm.normalize(ev.quote) || scaledCell)
       ? review("visual_review_required")
       : outcome;
   }
@@ -441,6 +480,7 @@ function verifyValue(
     text,
     raw ? "exact_text" : "normalized_text",
     units,
+    unconverted,
   );
 }
 
@@ -710,6 +750,25 @@ const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // A multiplier printed right after the unit, bare or in brackets:
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
 const SCALED = new RegExp(`^(?:in\\s+)?${MULTIPLIER.source}`, MULTIPLIER.flags);
+const PERCENT = /%|(?<!\p{L})per\s?cent(?:age)?(?!\p{L})/iu;
+const PERCENT_AFTER = new RegExp(`^(?:${PERCENT.source})`, PERCENT.flags);
+
+/** Whether a label or header scales or qualifies the amounts it names. */
+function scaleSignal(label: string): boolean {
+  return (
+    MULTIPLIER.test(label) ||
+    PERCENT.test(label) ||
+    inspectUnitHeader(label, plainUnit).qualified
+  );
+}
+
+/** The text of the clause before an amount, which labels it in prose. */
+function ownLabel(before: string): string {
+  let start = 0;
+  for (const m of before.matchAll(/[.!?;]\s+|\n\s*\n/gu))
+    start = m.index + m[0].length;
+  return before.slice(start);
+}
 
 function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
   const tail = quote.slice(amountEnd).trimStart();
@@ -969,11 +1028,12 @@ export function verifyObservations(
     const { valueKind, conversion } = fieldById(fields, obs.fieldId);
     const notation = obs.valueKind === "notation";
     // Each field reads units in its own vocabulary, never in another field's.
-    // Without a conversion any unit text counts as a unit, so a range such as
-    // "100 MWh to 200 MWh" still sends its amounts to review.
+    // A number field without a conversion knows no unit, so its range, scale
+    // and percent guards do not depend on one.
     const units: UnitVocabulary = conversion
       ? (printed) => conversion.canonicalUnit(printed)
       : plainUnit;
+    const unconverted = valueKind === "number" && !conversion;
     // A null evidence id cites nothing, like an absent one.
     const ev = evidence.get(obs.claimEvidence.value ?? "");
     const page = ev ? pages.get(ev.page) : undefined;
@@ -996,7 +1056,7 @@ export function verifyObservations(
               textMatch,
               review("visual_review_required"),
             )
-          : verifyValue(ev, page, prose, value, textMatch, units),
+          : verifyValue(ev, page, prose, value, textMatch, units, unconverted),
     };
     const valueVerified = outcomes.value?.status === "verified";
 

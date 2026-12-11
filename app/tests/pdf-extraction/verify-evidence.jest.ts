@@ -1760,21 +1760,26 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
       claimEvidence: { value: "ev_1", unit: "ev_1" },
     });
 
+  // A cell that holds more than the number sends the unconverted value to
+  // review too (R56): code cannot tell whether that text scales it.
   it.each([
-    ["Energy (MWh/yr)", "1,200"],
-    ["Energy (MWh per capita)", "1,200"],
-    ["Energy (MWh)", "1,200"],
-    ["Energy (MWh)", "1,200 MWh"],
-  ])("sends the claim MWh under %s, cell %s, to review", (header, cell) => {
-    const [v] = verify(
-      energyCell(header, cell),
-      energyTable(header, cell),
-      plainFields,
-    );
-    expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.unit).toEqual(UNIT_REVIEW);
-    expect(v.status).not.toBe("verified");
-  });
+    ["Energy (MWh/yr)", "1,200", "verified"],
+    ["Energy (MWh per capita)", "1,200", "verified"],
+    ["Energy (MWh)", "1,200", "verified"],
+    ["Energy (MWh)", "1,200 MWh", "needs_review"],
+  ])(
+    "sends the claim MWh under %s, cell %s, to review",
+    (header, cell, value) => {
+      const [v] = verify(
+        energyCell(header, cell),
+        energyTable(header, cell),
+        plainFields,
+      );
+      expect(v.fields.value?.status).toBe(value);
+      expect(v.fields.unit).toEqual(UNIT_REVIEW);
+      expect(v.status).not.toBe("verified");
+    },
+  );
 
   const scopeProse = "Scope 1: 125,000 t CO2e";
   const proseObs = (unit: string | null) =>

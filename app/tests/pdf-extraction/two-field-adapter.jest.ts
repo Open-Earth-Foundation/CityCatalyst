@@ -529,3 +529,87 @@ describe("text values in a table", () => {
     },
   );
 });
+
+describe("an unconverted population amount", () => {
+  // Without a conversion `unit: null` is the only way to a verified amount, so
+  // a scale, a percentage or a range printed around the number must not hide
+  // behind it.
+  const populationIn = (
+    value: string,
+    evidence: Evidence,
+    page: string,
+    tables: ParsedTable[] = [],
+  ) =>
+    run(
+      {
+        observations: [observation("population", value, "ev_1")],
+        evidence: [evidence],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage(page, tables),
+      "en-US",
+    ).observations[0];
+  const REVIEW = { status: "needs_review", issue: "visual_review_required" };
+
+  it.each([
+    [
+      "1.2",
+      "The city had 1.2 million residents",
+      "The city had 1.2 million residents in 2024.",
+    ],
+    ["1.2", "The city had 1.2", "The city had 1.2 million residents in 2024."],
+    ["125", "Population: 125 thousand.", "Population: 125 thousand."],
+    ["125", "Population (thousands): 125", "Population (thousands): 125"],
+    ["12.5", "Share: 12.5% of residents", "Share: 12.5% of residents"],
+    ["12.5", "Share: 12.5 percent", "Share: 12.5 percent of residents"],
+    ["12.5", "Share (%): 12.5", "Share (%): 12.5"],
+    [
+      "100",
+      "Use was 100 MWh to 200 MWh per year.",
+      "Use was 100 MWh to 200 MWh per year.",
+    ],
+    [
+      "100",
+      "From 100 residents to 200 residents.",
+      "From 100 residents to 200 residents.",
+    ],
+  ])("never verifies %s in %j", (value, quote, page) => {
+    const o = populationIn(value, textEvidence("ev_1", quote), page);
+    expect(o.verification.fields.value).toEqual(REVIEW);
+    expect(o.verification.status).not.toBe("verified");
+    expect(o.parsed).toBeNull();
+  });
+
+  it("never verifies a cell under the header Population ('000)", () => {
+    const header = "Population ('000)";
+    const o = populationIn(
+      "125",
+      {
+        id: "ev_1",
+        page: 1,
+        printedPageLabel: null,
+        kind: "table",
+        quote: "125",
+        locator: { rowLabel: "Springfield", columnHeader: header },
+      },
+      `| City | ${header} |\n| --- | --- |\n| Springfield | 125 |`,
+      [{ id: "t1", headers: ["City", header], rows: [["Springfield", "125"]] }],
+    );
+    expect(o.verification.fields.value).toEqual(REVIEW);
+    expect(o.verification.status).not.toBe("verified");
+    expect(o.parsed).toBeNull();
+  });
+
+  it("verifies a plain count without a unit", () => {
+    const o = populationIn(
+      "125,000",
+      textEvidence("ev_1", POPULATION_QUOTE),
+      PAGE,
+    );
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(o.verification.status).toBe("verified");
+  });
+});

@@ -762,23 +762,23 @@ Cities with `status = EXCLUDED`:
 
 ### Network-Level Protection
 
-The cron endpoint `/api/cron/check-hiap-jobs` and the versioned `/api/v1/cron/*` routes are **blocked at the ingress level**.
+`k8s/cc-ingress.yml` is configured to return 403 for paths matching `^/api/v1/cron/`:
 
-**Ingress Configuration** (`k8s/cc-ingress.yml`):
 ```yaml
 metadata:
   annotations:
     nginx.ingress.kubernetes.io/server-snippet: |
-      location ~ /api/v1/cron/ {
+      location ~ ^/api/v1/cron/ {
         deny all;
         return 403;
       }
 ```
 
-**Result:**
-- ✅ External requests to `/api/v1/cron/*` → 403 Forbidden
-- ✅ Internal Kubernetes services can call it
-- ✅ No application-level authentication needed
+This rule does not cover every path to the cron routes:
+- `app/next.config.mjs` rewrites `/api/cron/:path*` and `/api/v0/:path*` to `/api/v1/...`, so `/api/cron/check-hiap-jobs` and `/api/v0/cron/check-hiap-jobs` reach the same handler and do not match the ingress rule.
+- Callers inside the cluster reach the service directly, without the ingress.
+
+The application-level check is therefore the real control: the endpoint requires `Authorization: Bearer $CC_CRON_JOB_API_KEY`, and a missing, empty or wrong token, or an unset key, gets 401.
 
 ### Authentication for Public Endpoints
 

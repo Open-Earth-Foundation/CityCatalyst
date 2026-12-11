@@ -4,6 +4,15 @@
 
 export { logger } from "./logger";
 export { baseApi } from "./base-api";
+export {
+  EARLY_DATA_GLOBAL,
+  EARLY_DATA_MAX_AGE_MS,
+  earlyDataPaths,
+  earlyDataScript,
+  fetchWithEarlyData,
+  takeEarlyResponse,
+  type EarlyDataStore,
+} from "./early-data";
 export * from "./feature-flags";
 export {
   env,
@@ -17,3 +26,4 @@ export * from "./errors/organization-error";
 export { fallbackLng, languages, defaultNS, getOptions } from "./i18n/settings";
 export { getTranslationFromDict } from "./i18n/dict";
 export * from "./types";
+export { namespacesForPath } from "./i18n/preload";

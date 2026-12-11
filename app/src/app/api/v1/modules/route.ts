@@ -49,12 +49,15 @@
  *                       last_updated:
  *                         type: string
  *                         format: date-time
+ *       304:
+ *         description: Not modified. Sent without a body when the ETag in If-None-Match still matches.
  */
 import { db } from "@/models";
-import { apiHandler } from "@/util/api";
-import { NextResponse } from "next/server";
+import { apiHandler, jsonWithEtag } from "@/util/api";
 
-export const GET = apiHandler(async () => {
+// Every page load asks for this list, and it rarely changes. The ETag turns
+// the repeat requests into empty 304s.
+export const GET = apiHandler(async (req) => {
   const modules = await db.models.Module.findAll();
-  return NextResponse.json({ data: modules });
+  return jsonWithEtag(req, { data: modules });
 });

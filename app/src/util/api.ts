@@ -1,15 +1,13 @@
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
-import OpenAI from "openai";
 import { NextRequest, NextResponse } from "next/server";
+import type { APIError as OpenAIAPIError } from "openai";
+import { createHash } from "node:crypto";
 import { ForeignKeyConstraintError, ValidationError } from "sequelize";
 import { ZodError } from "zod";
 
 import "@/util/big_int_json";
-import {
-  IngestItemError,
-  ingestItemErrorStatus,
-} from "@/backend/ingest/types";
+import { IngestItemError, ingestItemErrorStatus } from "@/backend/ingest/types";
 import { isPATToken, validatePAT } from "@/lib/auth/access-token-validator";
 import { getOAuthJwksUri } from "@/lib/auth/oauth-config";
 import {
@@ -18,7 +16,15 @@ import {
 } from "@/lib/auth/oauth-signing";
 import { verifyAccessToken } from "@/lib/auth/oauth-verify";
 import { AppSession, Auth } from "@/lib/auth";
-import { CustomInviteError, ManualInputValidationError, CustomOrganizationError, logger, FeatureFlags, hasFeatureFlag, hasServerFeatureFlag } from "@/modules/shared";
+import {
+  CustomInviteError,
+  ManualInputValidationError,
+  CustomOrganizationError,
+  logger,
+  FeatureFlags,
+  hasFeatureFlag,
+  hasServerFeatureFlag,
+} from "@/modules/shared";
 import { H } from "@/lib/highlight";
 import { db } from "@/models";
 import { Organization } from "@/models/Organization";
@@ -537,10 +543,12 @@ export function apiHandler(
         session,
       };
 
+      // Next owns transport compression. Next 16.5 strips route-provided
+      // Content-Encoding, so returning gzip bytes here would double-encode them.
       result = await handler(req, context);
     } catch (err) {
       error = err as Error;
-      result = errorHandler(err);
+      result = await errorHandler(err);
     }
 
     const record = {
@@ -565,7 +573,54 @@ export function apiHandler(
   };
 }
 
-function errorHandler(err: unknown) {
+function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) {
+    return false;
+  }
+  const opaque = etag.replace(/^W\//, "");
+  return ifNoneMatch
+    .split(",")
+    .map((candidate) => candidate.trim())
+    .some(
+      (candidate) =>
+        candidate === "*" || candidate.replace(/^W\//, "") === opaque,
+    );
+}
+
+/**
+ * A JSON response with a weak ETag, answered with 304 when the browser
+ * already has the same body. `no-cache` keeps the browser asking every time,
+ * so the data is never older than with no caching headers. Only the body
+ * transfer is saved.
+ */
+export function jsonWithEtag(req: Request, data: unknown): NextResponse {
+  const body = JSON.stringify(data);
+  const etag = `W/"${createHash("sha1").update(body).digest("base64url")}"`;
+  const headers = {
+    ETag: etag,
+    "Cache-Control": "private, no-cache",
+    Vary: "Accept-Encoding",
+  };
+  if (etagMatches(req.headers.get("If-None-Match"), etag)) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+  return new NextResponse(body, {
+    headers: { ...headers, "Content-Type": "application/json" },
+  });
+}
+
+// openai is loaded only to recognise its errors. Such an error can only exist
+// once a route has loaded the package itself, so the check imports it lazily
+// and only for errors shaped like one, keeping it out of every other route.
+async function asOpenAIApiError(err: unknown): Promise<OpenAIAPIError | null> {
+  if (!(err instanceof Error) || !("status" in err) || !("headers" in err)) {
+    return null;
+  }
+  const { APIError } = await import("openai");
+  return err instanceof APIError ? err : null;
+}
+
+async function errorHandler(err: unknown): Promise<NextResponse> {
   logger.error(err);
   if (err instanceof ManualInputValidationError) {
     return NextResponse.json(
@@ -638,10 +693,12 @@ function errorHandler(err: unknown) {
       },
       { status: 409 },
     );
-  } else if (err instanceof OpenAI.APIError) {
-    const { name, status, headers, message } = err;
-    return NextResponse.json({ name, status, headers, message }, { status });
   } else {
+    const openAIError = await asOpenAIApiError(err);
+    if (openAIError) {
+      const { name, status, headers, message } = openAIError;
+      return NextResponse.json({ name, status, headers, message }, { status });
+    }
     const errorMessage = err instanceof Error ? err.message : String(err);
     return NextResponse.json(
       { error: { message: "Internal server error", error: errorMessage } },

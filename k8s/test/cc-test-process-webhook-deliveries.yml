@@ -30,4 +30,4 @@ spec:
                   curl --fail --location --max-time 585 \
                     --request POST \
                     --header "Authorization: Bearer $CC_CRON_JOB_API_KEY" \
-                    http://cc-test-web:3000/api/v1/cron/process-webhook-deliveries
+                    http://cc-test-web:3000/api/v1/cron/process-webhook-deliveries/

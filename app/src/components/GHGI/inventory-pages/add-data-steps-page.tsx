@@ -100,6 +100,7 @@ import { UseErrorToast, UseSuccessToast } from "@/hooks/Toasts";
 import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
 import { getApiErrorMessage, getParamValueRequired } from "@/util/helpers";
 import { Tooltip } from "@/components/ui/tooltip";
+import { DataPageBoundary } from "@/components/GHGI/inventory-pages/data-page-boundary";
 
 function getMailURI(locode?: string, sector?: string, year?: number): string {
   const emails =
@@ -208,6 +209,18 @@ function NoDataSourcesMessage({
 }
 
 export default function AddDataSteps() {
+  const params = useParams();
+  const lng = getParamValueRequired(params.lng);
+  // Same argument as the content's progress query, so it is one request
+  api.useGetInventoryProgressQuery(getParamValueRequired(params.inventory));
+  return (
+    <DataPageBoundary lng={lng}>
+      <AddDataStepsContent />
+    </DataPageBoundary>
+  );
+}
+
+function AddDataStepsContent() {
   const params = useParams();
   const lng = getParamValueRequired(params.lng);
   const step = getParamValueRequired(params.step);

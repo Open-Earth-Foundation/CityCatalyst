@@ -20,7 +20,6 @@ import { TitleLarge } from "@/components/package/Texts/Title";
 import { BodyLarge } from "@/components/package/Texts/Body";
 import { HeadlineMedium } from "@/components/package/Texts/Headline";
 import { useActionPlan } from "@/hooks/use-action-plan";
-import { PDFExportService } from "@/services/PDFExportService";
 import { toaster } from "@/components/ui/toaster";
 
 export const GeneratePlanDrawer = ({
@@ -98,7 +97,10 @@ export const GeneratePlanDrawer = ({
         planToDisplay.metadata?.cityName || cityLocode || "Unknown City";
       const actionTitle = planToDisplay.metadata?.actionName || action.name;
 
-      // Generate PDF using frontend jsPDF service
+      // jsPDF and its autotable plugin are large and only needed here, so
+      // they load on the first export instead of with every page that shows
+      // an action card.
+      const { PDFExportService } = await import("@/services/PDFExportService");
       await PDFExportService.generateActionPlanPDF(
         planToDisplay,
         actionTitle,

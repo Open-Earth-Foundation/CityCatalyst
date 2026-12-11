@@ -16,6 +16,11 @@ CMD ["npm", "start"]
 
 # Production stage
 FROM base AS release
+# musl's allocator is slow for Node's allocation pattern. Measured on a 1-CPU container
+# (app/docs/PerformanceTuning.md): with jemalloc the server handled about 25% more
+# requests per second, started in about 6 s instead of 10 and held about 25% less
+# memory when idle.
+RUN apk add --no-cache jemalloc
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=full-build /app/.next ./.next
 COPY --from=full-build /app/public ./public
@@ -25,5 +30,13 @@ COPY --from=full-build /app/templates ./templates
 COPY --from=full-build /app/next.config.mjs ./next.config.mjs
 # Read at runtime by src/modules/shared/llm/config.ts. Without it every LLM call fails.
 COPY --from=full-build /app/llm_config.yaml ./llm_config.yaml
+# narenas: jemalloc sizes its arena count from the host's CPUs, not the pod's CPU limit.
+# background_thread and the decay times hand freed pages back while the server is idle.
+ENV LD_PRELOAD=/usr/lib/libjemalloc.so.2 \
+    MALLOC_CONF=narenas:2,background_thread:true,dirty_decay_ms:5000,muzzy_decay_ms:5000
 EXPOSE 3000
-CMD ["npm", "run", "start"]
+# node directly, not `npm run start`: npm stays alive as a parent process (about 12 MiB
+# of the pod's memory) and adds its start-up time to every pod start.
+# keepAliveTimeout above the ingress controller's 60 s upstream keep-alive, so nginx
+# never reuses a connection that Node has just closed (Node's default is 5 s).
+CMD ["node", "node_modules/next/dist/bin/next", "start", "--keepAliveTimeout", "65000"]

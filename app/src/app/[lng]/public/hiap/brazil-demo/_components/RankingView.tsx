@@ -11,7 +11,6 @@ import { FullRanking } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/result
 import { RankingTable } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/RankingTable";
 import { ResultsHeader } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/ResultsHeader";
 import { TopPicks } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/TopPicks";
-import { buildReportPdf } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf";
 import type { DemoTrack } from "../_lib/types";
 import { useTrack } from "../_lib/useTrack";
 import { useDemoT, useTrackT } from "../_lib/useDemoT";
@@ -67,6 +66,9 @@ export function RankingView({
     setIsGenerating(true);
     try {
       const documents = buildDemoReport(selectedIds, data, lng, t);
+      // jsPDF loads on the first export rather than with the page.
+      const { buildReportPdf } =
+        await import("@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf");
       const pdf = await buildReportPdf(documents, {
         title: tResults("report-title"),
         cityName: `${city.name}, ${city.state}`,

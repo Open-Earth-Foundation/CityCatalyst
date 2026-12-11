@@ -161,6 +161,12 @@ export class ActivityValue
             unique: true,
             fields: [{ name: "id" }],
           },
+          {
+            // The migration also INCLUDEs datasource_id and co2eq, which
+            // Sequelize index options can't express.
+            name: "idx_activity_value_inventory_value_id_created",
+            fields: [{ name: "inventory_value_id" }, { name: "created" }],
+          },
         ],
       },
     );

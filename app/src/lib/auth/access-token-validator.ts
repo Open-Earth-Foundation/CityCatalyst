@@ -5,6 +5,7 @@ import { Roles } from "@/util/types";
 import createHttpError from "http-errors";
 
 const PAT_PREFIX = "cc_pat_";
+const LAST_USED_UPDATE_INTERVAL_MS = 60 * 1000;
 
 export function isPATToken(token: string): boolean {
   return token.startsWith(PAT_PREFIX);
@@ -66,9 +67,22 @@ export async function validatePAT(
     }
   }
 
-  pat.update({ lastUsedAt: new Date() }).catch(() => {
-    // Silently ignore errors when updating lastUsedAt
-  });
+  // MCP clients send bursts of requests, and writing the row on each one
+  // costs a WAL record and a dead tuple. lastUsedAt (and updatedAt) is
+  // therefore accurate to one minute: settings, GET /api/v1/user/tokens and
+  // the GDPR export can show a value up to 60 s old, and the date-only
+  // settings column can show the previous day just after midnight. Retention
+  // counts in days, so it is unaffected.
+  const now = new Date();
+  if (
+    !pat.lastUsedAt ||
+    now.getTime() - new Date(pat.lastUsedAt).getTime() >=
+      LAST_USED_UPDATE_INTERVAL_MS
+  ) {
+    pat.update({ lastUsedAt: now }).catch(() => {
+      // Silently ignore errors when updating lastUsedAt
+    });
+  }
 
   const user = pat.user;
   if (!user) {

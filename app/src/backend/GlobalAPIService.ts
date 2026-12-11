@@ -1,5 +1,5 @@
 import { ACTION_TYPES, EmissionsForecastData } from "@/util/types";
-import { GLOBAL_API_URL } from "@/services/api";
+import { GLOBAL_API_URL } from "@/util/global-api-url";
 import { logger } from "@/modules/shared";
 
 export type GrowthRatesResponse = Omit<EmissionsForecastData, "forecast">;

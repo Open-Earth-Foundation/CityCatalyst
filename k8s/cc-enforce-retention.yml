@@ -32,4 +32,4 @@ spec:
                   curl --fail --location --max-time 540 \
                     --request POST \
                     --header "Authorization: Bearer $CC_CRON_JOB_API_KEY" \
-                    http://cc-web:3000/api/v1/cron/enforce-retention
+                    http://cc-web:3000/api/v1/cron/enforce-retention/

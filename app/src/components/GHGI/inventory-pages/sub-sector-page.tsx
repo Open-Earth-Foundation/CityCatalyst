@@ -42,6 +42,7 @@ import {
   BreadcrumbRoot,
 } from "@/components/ui/breadcrumb";
 import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
+import { DataPageBoundary } from "@/components/GHGI/inventory-pages/data-page-boundary";
 
 const MotionBox = motion.create(
   // the display name is added below, but the linter isn't picking it up
@@ -60,14 +61,46 @@ const kebab = (str: string | undefined): string =>
         .toLowerCase()
     : "";
 
-function SubSectorPage(props: {
+type SubSectorPageProps = {
   params: Promise<{
     lng: string;
     step: string;
     inventory: string;
     subsector: string;
   }>;
-}) {
+};
+
+// The page and its content both call this, so the requests the page starts
+// early have exactly the content's cache keys.
+function useSubSectorPageQueries(inventoryId: string, subsector: string) {
+  const inventory = api.useGetInventoryQuery(inventoryId);
+  // ActivityTab reads progress for the URL inventory too, so this is one
+  // shared request.
+  const progress = api.useGetInventoryProgressQuery(inventoryId);
+  // The URL subsector is the id the page looks up in progress, so the values
+  // need not wait for progress.
+  const activityValues = api.useGetActivityValuesQuery(
+    { inventoryId, subSectorId: subsector },
+    { skip: !subsector }, // request fails without a subSectorId
+  );
+  const inventoryValues = useGetInventoryValuesBySubsectorQuery(
+    { inventoryId, subSectorId: subsector },
+    { skip: !subsector },
+  );
+  return { inventory, progress, activityValues, inventoryValues };
+}
+
+function SubSectorPage(props: SubSectorPageProps) {
+  const { lng, inventory: inventoryId, subsector } = use(props.params);
+  useSubSectorPageQueries(inventoryId, subsector);
+  return (
+    <DataPageBoundary lng={lng}>
+      <SubSectorPageContent params={props.params} />
+    </DataPageBoundary>
+  );
+}
+
+function SubSectorPageContent(props: SubSectorPageProps) {
   const { lng, step, inventory: inventoryId, subsector } = use(props.params);
 
   const router = useRouter();
@@ -105,15 +138,18 @@ function SubSectorPage(props: {
     setIsVisible(latest < 50);
   });
 
-  const { data: userInfo, isLoading: isUserInfoLoading } =
-    api.useGetUserInfoQuery();
-  const defaultInventoryId = userInfo?.defaultInventoryId;
-  const { data: inventoryData } = api.useGetInventoryQuery(inventoryId);
-
-  const { data: inventoryProgress, isLoading: isInventoryProgressLoading } =
-    api.useGetInventoryProgressQuery(defaultInventoryId!, {
-      skip: !defaultInventoryId,
-    });
+  const {
+    inventory: { data: inventoryData },
+    progress: {
+      data: inventoryProgress,
+      isLoading: isInventoryProgressLoading,
+    },
+    activityValues: { data: activityData, isLoading: isActivityDataLoading },
+    inventoryValues: {
+      data: inventoryValues,
+      isLoading: isInventoryValueLoading,
+    },
+  } = useSubSectorPageQueries(inventoryId, subsector);
 
   // map subsector to sector by reference number
 
@@ -177,23 +213,6 @@ function SubSectorPage(props: {
   );
   MotionTabList.displayName = "MotionTabList";
 
-  const subSectorId = subSectorData?.subsectorId;
-
-  const { data: activityData, isLoading: isActivityDataLoading } =
-    api.useGetActivityValuesQuery(
-      { inventoryId, subSectorId },
-      { skip: !subSectorId }, // request fails without a subSectorId
-    );
-
-  // fetch the inventoryValue for the selected scope
-  const { data: inventoryValues, isLoading: isInventoryValueLoading } =
-    useGetInventoryValuesBySubsectorQuery(
-      {
-        inventoryId,
-        subSectorId: subSectorId ?? "",
-      },
-      { skip: !subSectorId },
-    );
   const getFilteredInventoryValues = (
     referenceNumber: string,
   ): InventoryValueAttributes[] => {
@@ -207,8 +226,7 @@ function SubSectorPage(props: {
   const loadingState =
     isActivityDataLoading ||
     isInventoryValueLoading ||
-    isInventoryProgressLoading ||
-    isUserInfoLoading;
+    isInventoryProgressLoading;
 
   return (
     <Tabs.Root defaultValue="0">

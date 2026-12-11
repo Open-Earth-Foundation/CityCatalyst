@@ -158,7 +158,7 @@ export type RunRankingRequest = Omit<
 export const POST = apiHandler(async (req, { session }) => {
   const body = runRankingRequest.parse(await req.json());
   const { inventoryId, ...requestBody } = body;
-  await PermissionService.canAccessInventory(session, inventoryId);
+  await PermissionService.canEditInventory(session, inventoryId);
 
   const result = await MeedApiService.runRanking(
     inventoryId,

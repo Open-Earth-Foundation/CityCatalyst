@@ -157,7 +157,7 @@ export const POST = apiHandler(
 
     const validatedData = createActionPlanSchema.parse(body);
 
-    await PermissionService.canAccessInventory(
+    await PermissionService.canEditInventory(
       session,
       validatedData.inventoryId,
     );

@@ -27,7 +27,7 @@ import {
   CRVA_FIELD_IDS,
   type CrvaDraftBundle,
 } from "@/backend/ingest/plugins/ccra/draft-schema";
-import { createLLMClient, loadLLMConfig } from "@/backend/llm";
+import { createLLMClient, loadLLMConfig } from "@/modules/shared/llm";
 import { readGoldWorkbook } from "./gold";
 import {
   hasUsableJudgeVerdict,

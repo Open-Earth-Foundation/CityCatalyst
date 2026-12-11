@@ -63,7 +63,7 @@ import {
 } from "@/util/types";
 import { NextRequest } from "next/server";
 import UserService from "@/backend/UserService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import ActionService from "@/backend/hiap/ActionService";
 
 export const GET = apiHandler(async (req: NextRequest, { params, session }) => {

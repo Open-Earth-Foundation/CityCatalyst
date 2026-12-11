@@ -112,7 +112,7 @@ import {
 } from "@/backend/hiap/HiapService";
 import { NextRequest, NextResponse } from "next/server";
 import UserService from "@/backend/UserService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import { z } from "zod";
 import GlobalAPIService from "@/backend/GlobalAPIService";

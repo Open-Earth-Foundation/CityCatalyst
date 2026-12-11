@@ -9,8 +9,8 @@
  * Embeds the same GPC schema (sector/subsector hierarchy and name mappings) so the LLM knows what to look for.
  */
 
-import { createLLMClient } from "@/backend/llm";
-import { logger } from "@/services/logger";
+import { createLLMClient } from "@/modules/shared/server";
+import { logger } from "@/modules/shared";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import gpcReferenceTable from "@/util/GHGI/data/gpc-reference-table.json";
 import gpcNameMappings from "@/util/GHGI/data/gpc-name-mappings.json";

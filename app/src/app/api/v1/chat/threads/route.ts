@@ -42,7 +42,7 @@ import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import { requireExistingChatUser } from "@/backend/chat/authorization";
 import { createClimateAdvisorThread } from "@/backend/chat/climate-advisor";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 import { createChatThreadRequest } from "@/util/validation";
 

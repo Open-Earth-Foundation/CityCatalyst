@@ -1,6 +1,6 @@
 ---
 description: Redux Toolkit Query patterns for API data fetching and state management
-globs: app/src/services/api.ts,app/src/features/**/*.ts,app/src/lib/store.ts
+globs: app/src/services/api.ts,app/src/modules/shared/base-api.ts,app/src/features/**/*.ts,app/src/lib/store.ts
 alwaysApply: false
 ---
 
@@ -8,15 +8,22 @@ alwaysApply: false
 
 ## API Definition (src/services/api.ts)
 
-The main API is defined with `createApi` using `fetchBaseQuery` to `/api/v1/`:
+The base API (`fetchBaseQuery` to `/api/v1/` and the `tagTypes` list) is in
+`src/modules/shared/base-api.ts`. `src/services/api.ts` adds the endpoints to it:
 
 ```typescript
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-
-export const api = createApi({
+// src/modules/shared/base-api.ts
+export const baseApi = createApi({
   reducerPath: "api",
   tagTypes: ["UserInfo", "InventoryProgress", "CityData", /* ... */],
   baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+  endpoints: () => ({}),
+});
+
+// src/services/api.ts
+import { baseApi } from "@/modules/shared";
+
+export const api = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // Query example
     getInventory: builder.query<InventoryResponse, string>({
@@ -35,7 +42,7 @@ export const api = createApi({
 ## Adding a New Endpoint
 
 1. Add the endpoint inside `endpoints: (builder) => ({...})` in `src/services/api.ts`
-2. Add appropriate `tagTypes` if introducing a new cache domain
+2. Add appropriate `tagTypes` in `src/modules/shared/base-api.ts` if introducing a new cache domain
 3. Use `providesTags` on queries and `invalidatesTags` on mutations for cache sync
 4. Export the auto-generated hook: `export const { useGetInventoryQuery } = api;`
 

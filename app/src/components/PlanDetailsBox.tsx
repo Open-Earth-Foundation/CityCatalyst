@@ -5,7 +5,7 @@ import { BodyLarge } from "@/components/package/Texts/Body";
 import { TitleLarge } from "@/components/package/Texts/Title";
 import { useParams } from "next/navigation";
 import { OrganizationResponse } from "@/util/types";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import { CitiesBuildingIcon, CityLimitIcon, PlanFolderIcon } from "./icons";
 import { PlanBadge } from "@/components/PlanBadge";
 import { getOrganizationPlanDisplay } from "@/util/plan-details";

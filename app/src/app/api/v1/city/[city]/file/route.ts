@@ -71,7 +71,7 @@ import { randomUUID } from "crypto";
 import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { LANGUAGES } from "@/util/types";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 // TODO: use these variables to configure file size and format
 const MAX_FILE_SIZE = 5000000;

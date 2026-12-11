@@ -22,7 +22,7 @@ import {
   syncGHGIImportedInventorySource,
   syncGHGIInventory,
 } from "@/backend/GHGINativeInputCatalogService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { findPendingRows } from "@/backend/ImportRowPreviewService";
 
 export class BulkInventoryImportAutoImportError extends Error {

@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import { InventoryService } from "@/backend/InventoryService";
 import { Op } from "sequelize";

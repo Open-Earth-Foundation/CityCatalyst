@@ -14,7 +14,7 @@ import {
   useGetMeedActionsQuery,
   useRunMeedRankingMutation,
 } from "@/services/api";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import { getMeedPath } from "../../steps";
 import {
   getMeedConfirmedExclusions,

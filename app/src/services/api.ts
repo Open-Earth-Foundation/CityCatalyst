@@ -1,4 +1,4 @@
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import {
   type CityAttributes,
   type InventoryAttributes,
@@ -122,14 +122,8 @@ import type {
   MeedRunRankingRequest,
 } from "@/util/types/meed";
 import type { GeoJSON } from "geojson";
-import {
-  createApi,
-  fetchBaseQuery,
-  type BaseQueryFn,
-  type FetchArgs,
-  type FetchBaseQueryError,
-} from "@reduxjs/toolkit/query/react";
-import { withTrailingSlash } from "@/util/trailing-slash";
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { baseApi } from "@/modules/shared";
 
 export interface BulkInventoryImportItemCountsDto {
   total: number;
@@ -175,85 +169,7 @@ export interface BulkInventoryImportJobDetailDto extends BulkInventoryImportJobD
   items: BulkInventoryImportItemDto[];
 }
 
-const rawBaseQuery = fetchBaseQuery({
-  baseUrl: "/api/v1/",
-  credentials: "include",
-});
-
-// Every endpoint goes out on its canonical, slash-terminated path so that
-// Next.js does not answer with a 308 redirect before the real response.
-const canonicalPathBaseQuery: BaseQueryFn<
-  string | FetchArgs,
-  unknown,
-  FetchBaseQueryError
-> = (args, queryApi, extraOptions) =>
-  rawBaseQuery(
-    typeof args === "string"
-      ? withTrailingSlash(args)
-      : { ...args, url: withTrailingSlash(args.url) },
-    queryApi,
-    extraOptions,
-  );
-
-export const api = createApi({
-  reducerPath: "api",
-  tagTypes: [
-    "UserInfo",
-    "UserPermissions",
-    "InventoryProgress",
-    "UserInventories",
-    "SubSectorValue",
-    "InventoryValue",
-    "ActivityValue",
-    "UserData",
-    "FileData",
-    "CityData",
-    "ReportResults",
-    "YearlyReportResults",
-    "SectorBreakdown",
-    "Inventory",
-    "CitiesAndInventories",
-    "Inventories",
-    "Invites",
-    "Organizations",
-    "OrganizationInvite",
-    "Projects",
-    "Organization",
-    "Project",
-    "ProjectUsers",
-    "UserAccessStatus",
-    "Cities",
-    "Hiap",
-    "HiapJobs",
-    "Themes",
-    "Client",
-    "CityDashboard",
-    "Modules",
-    "GHGIDashboard",
-    "HiapDashboard",
-    "Authz",
-    "CCRADashboard",
-    "ProjectModules",
-    "Modules",
-    "ActionPlan",
-    "VersionHistory",
-    "PersonalAccessToken",
-    "Webhook",
-    "AdminModules",
-    "Meed",
-    "MeedRanking",
-    "MeedPlan",
-    "ConceptNoteRuns",
-    "ConceptNoteChatThreads",
-    "ConceptNoteUpload",
-    "ConceptNoteDraft",
-    "ConceptNoteEdits",
-    "BulkInventoryImport",
-    "ConceptNoteApplicationContext",
-    "ConceptNoteFundingCatalogue",
-    "ConceptNoteFunderImport",
-  ],
-  baseQuery: canonicalPathBaseQuery,
+export const api = baseApi.injectEndpoints({
   endpoints: (builder) => {
     return {
       getCitiesAndYears: builder.query<CityAndYearsResponse[], void>({
@@ -2183,51 +2099,6 @@ export const api = createApi({
         transformResponse: (response: { data: CityLocationResponse[] }) =>
           response.data,
       }),
-      getClients: builder.query<Client[], void>({
-        query: () => `client/`,
-        transformResponse: (response: { data: Client[] }) => response.data,
-        providesTags: ["Client"],
-      }),
-      addClient: builder.mutation({
-        query: ({
-          redirectUri,
-          name,
-          description,
-        }: {
-          redirectUri: string;
-          name: Record<string, string>;
-          description: Record<string, string>;
-        }) => ({
-          method: "POST",
-          url: `/client/`,
-          body: {
-            redirectUri,
-            name,
-            description,
-          },
-        }),
-        transformResponse: (response: { data: Client }) => response.data,
-        invalidatesTags: ["Client"],
-      }),
-      deleteClient: builder.mutation<void, string>({
-        query: (clientId: string) => ({
-          method: "DELETE",
-          url: `/client/${clientId}`,
-        }),
-        invalidatesTags: ["Client"],
-      }),
-      getAuthzs: builder.query<Authz[], void>({
-        query: () => `/user/clients/`,
-        transformResponse: (response: { data: Authz[] }) => response.data,
-        providesTags: ["Authz"],
-      }),
-      revokeAuthz: builder.mutation<void, string>({
-        query: (clientId: string) => ({
-          method: "DELETE",
-          url: `/user/clients/${clientId}/`,
-        }),
-        invalidatesTags: ["Authz"],
-      }),
       enableProjectModuleAccess: builder.mutation({
         query: (data: { projectId: string; moduleId: string }) => ({
           method: "POST",
@@ -3176,12 +3047,7 @@ export const {
   useGetCityHIAPDashboardQuery,
   useGetCityCCRADashboardQuery,
   useGetCityDashboardQuery,
-  useGetClientQuery,
-  useGenerateCodeMutation,
   useGetUserPermissionsQuery,
-  useGetClientsQuery,
-  useAddClientMutation,
-  useDeleteClientMutation,
   useEnableProjectModuleAccessMutation,
   useDisableProjectModuleAccessMutation,
   useGetHiapJobsQuery,

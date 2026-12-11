@@ -12,7 +12,7 @@ jest.unstable_mockModule("next/navigation", () => ({
 jest.unstable_mockModule("next/server", () => ({
   connection: connectionMock,
 }));
-jest.unstable_mockModule("@/util/feature-flags", () => ({
+jest.unstable_mockModule("@/modules/shared/feature-flags", () => ({
   FeatureFlags: {
     CA_SERVICE_INTEGRATION: "CA_SERVICE_INTEGRATION",
     CONCEPT_NOTE_BUILDER: "CONCEPT_NOTE_BUILDER",

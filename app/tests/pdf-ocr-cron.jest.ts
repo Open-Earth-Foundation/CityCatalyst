@@ -23,7 +23,7 @@ jest.unstable_mockModule("@/backend/PdfOcrDeliveryService", () => ({
   processPdfOcrDeliveries: processDeliveries,
   resolvePdfOcrDeliverySource: jest.fn(),
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 

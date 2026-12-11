@@ -4,7 +4,7 @@
  */
 import { db } from "@/models";
 import env from "@next/env";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { Transaction } from "sequelize";
 
 async function deleteUserDependents(userId: string, transaction: Transaction) {
@@ -19,7 +19,6 @@ async function deleteUserDependents(userId: string, transaction: Transaction) {
   await models.CityUser.destroy({ where: { userId }, transaction });
   await models.ProjectInvite.destroy({ where: { userId }, transaction });
   await models.OrganizationInvite.destroy({ where: { userId }, transaction });
-  await models.OAuthClientAuthz.destroy({ where: { userId }, transaction });
   await models.CityInvite.destroy({ where: { invitingUserId: userId }, transaction });
   await models.CityInvite.destroy({ where: { userId }, transaction });
   await models.HighImpactActionRanking.destroy({ where: { userId }, transaction });

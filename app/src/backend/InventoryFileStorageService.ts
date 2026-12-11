@@ -9,7 +9,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "node:stream";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 // Reuses the shared file-upload bucket already provisioned across envs
 // (citycatalyst-files / citycatalyst-files-prod) instead of a dedicated

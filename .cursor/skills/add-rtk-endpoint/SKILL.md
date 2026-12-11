@@ -61,7 +61,7 @@ deleteWidget: builder.mutation<void, string>({
 
 ### Step 3: Add Tag Type (if new)
 
-Add to the `tagTypes` array at the top of `createApi`:
+Add to the `tagTypes` array in `src/modules/shared/base-api.ts`:
 
 ```typescript
 tagTypes: [

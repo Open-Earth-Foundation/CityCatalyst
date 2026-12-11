@@ -22,10 +22,10 @@ const mockDb = {
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
 jest.mock("@/models", () => ({ db: mockDb }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
-jest.mock("@/services/logger", () => ({
+jest.mock("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 jest.unstable_mockModule("@/backend/PopulationService", () => ({

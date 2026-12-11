@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { PdfOcrAnnotationMode } from "@/models/PdfOcrJob";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   parseVisualAnnotation,
   type VisualAnnotation,

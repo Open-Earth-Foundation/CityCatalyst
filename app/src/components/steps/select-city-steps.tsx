@@ -54,8 +54,7 @@ import {
   SelectTrigger,
   SelectValueText,
 } from "@/components/ui/select";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
-import { logger } from "@/services/logger";
+import { hasFeatureFlag, FeatureFlags, logger } from "@/modules/shared";
 
 const CityMap = dynamic(() => import("@/components/CityMap"), { ssr: false });
 

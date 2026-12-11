@@ -1,4 +1,4 @@
-import { createLLMClient, type LLMClient } from "@/backend/llm";
+import { createLLMClient, type LLMClient } from "@/modules/shared/server";
 import {
   convertPdfUrlToMarkdown,
   type MistralOcrResult,

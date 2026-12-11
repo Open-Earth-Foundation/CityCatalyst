@@ -3,7 +3,7 @@ import {
   resolvePdfOcrDeliverySource,
 } from "@/backend/PdfOcrDeliveryService";
 import { processPdfOcrJobs } from "@/backend/PdfOcrService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 let processing = false;
 let rerunRequested = false;

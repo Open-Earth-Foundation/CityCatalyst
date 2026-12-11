@@ -88,7 +88,7 @@ import {
   GlobalWarmingPotentialTypeEnum,
   InventoryTypeEnum,
 } from "@/util/enums";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /** Unpacking a Chile-sized zip of eCRF files can exceed the default 30s. */
 export const maxDuration = 120;

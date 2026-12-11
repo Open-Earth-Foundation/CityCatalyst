@@ -8,7 +8,7 @@ import { callClimateAdvisorChat } from "@/backend/chat/climate-advisor";
 import { issueClimateAdvisorUserToken } from "@/backend/climate-advisor-token";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import type { AppSession } from "@/lib/auth";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const upstreamRunSchema = z.object({ city_id: z.string().uuid() });
 

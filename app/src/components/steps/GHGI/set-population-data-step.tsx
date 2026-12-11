@@ -17,7 +17,7 @@ import { Box, Heading, HStack, Icon, Text } from "@chakra-ui/react";
 import FormattedThousandsNumber from "@/components/FormattedThousandsNumberInput";
 import { MdErrorOutline, MdInfoOutline } from "react-icons/md";
 import { Field } from "@/components/ui/field";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   NativeSelectField,
   NativeSelectRoot,

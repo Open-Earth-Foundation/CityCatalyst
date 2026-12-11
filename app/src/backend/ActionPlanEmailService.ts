@@ -2,7 +2,7 @@ import { render } from "react-email";
 import ActionPlanReadyTemplate from "@/lib/emails/ActionPlanReadyTemplate";
 import NotificationService from "@/backend/NotificationService";
 import { User } from "@/models/User";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import i18next from "@/i18n/server";
 import { LANGUAGES } from "@/util/types";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";

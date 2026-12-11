@@ -15,7 +15,7 @@ import { useTransferCitiesMutation } from "@/services/api";
 import { UseErrorToast, UseSuccessToast } from "@/hooks/Toasts";
 import { MdCheck, MdKeyboardArrowRight } from "react-icons/md";
 import SearchInput from "@/components/SearchInput";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 interface MoveCityModalProps {
   isOpen: boolean;

@@ -129,7 +129,7 @@ import { createCityRequest } from "@/util/validation";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { DEFAULT_PROJECT_ID, Modules } from "@/util/constants";
 import EmailService from "@/backend/EmailService";
 import UserService from "@/backend/UserService";

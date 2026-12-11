@@ -1,5 +1,4 @@
-import { env } from "@/lib/runtime-env";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { env, FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 /**
  * Server-side counterpart to trackPageView in analytics.ts, called from proxy.ts

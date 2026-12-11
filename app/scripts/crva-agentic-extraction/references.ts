@@ -5,7 +5,7 @@
  * named under tables and figures. Nothing here reads the gold.
  */
 import { z } from "zod";
-import { LLMError, LLMErrorCode } from "@/backend/llm/types";
+import { LLMError, LLMErrorCode } from "@/modules/shared/llm/types";
 import { redactSecrets } from "../crva-agent/run-stats";
 import type { AgenticItem } from "./convert";
 

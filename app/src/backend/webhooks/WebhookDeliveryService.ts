@@ -3,7 +3,7 @@ import { Op } from "sequelize";
 import { db } from "@/models";
 import type { WebhookDelivery } from "@/models/WebhookDelivery";
 import type { WebhookSubscription } from "@/models/WebhookSubscription";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import WebhookService from "@/backend/webhooks/WebhookService";
 import {
   buildWebhookHeaders,

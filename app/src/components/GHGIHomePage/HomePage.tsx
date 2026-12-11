@@ -31,7 +31,7 @@ import ProgressLoader from "@/components/ProgressLoader";
 import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { UserRole } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { useInventoryOrganization } from "@/hooks/use-inventory-organization";
 import InventoryVersions from "@/components/GHGI/inventory-versions/InventoryVersions";
 

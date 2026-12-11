@@ -1,4 +1,31 @@
-import type { Sequelize } from "sequelize";
+﻿import type { Sequelize } from "sequelize";
+// The composition root for the package model registrations (CC-1312). It is
+// the only code outside a package allowed to import a package's models.ts.
+/* eslint-disable no-restricted-imports */
+import {
+  initIdentityModels,
+  associateIdentityModels,
+} from "@/modules/identity/models";
+import {
+  initEventsModels,
+  associateEventsModels,
+} from "@/modules/events/models";
+import {
+  initTenancyModels,
+  associateTenancyModels,
+} from "@/modules/tenancy/models";
+import { initRegistryModels } from "@/modules/registry/models";
+import {
+  initRecordsModels,
+  associateRecordsModels,
+} from "@/modules/records/models";
+import { initGhgiModels, associateGhgiModels } from "@/modules/ghgi/models";
+import {
+  initIngestionModels,
+  associateIngestionModels,
+} from "@/modules/ingestion/models";
+import { initPlanModels, associatePlanModels } from "@/modules/plan/models";
+/* eslint-enable no-restricted-imports */
 import type {
   ActionPlanAttributes,
   ActionPlanCreationAttributes,
@@ -286,31 +313,6 @@ import {
 } from "./UnrankedActionSelection";
 
 import {
-  OAuthClient as _OAuthClient,
-  OAuthClientAttributes,
-  OAuthClientCreationAttributes,
-  OAuthClientOptionalAttributes,
-} from "./OAuthClient";
-import {
-  OAuthClientI18N as _OAuthClientI18N,
-  OAuthClientI18NAttributes,
-  OAuthClientI18NCreationAttributes,
-  OAuthClientI18NOptionalAttributes,
-} from "./OAuthClientI18N";
-
-import { OAuthClientAuthz as _OAuthClientAuthz } from "./OAuthClientAuthz";
-import {
-  OAuthClientAuthzAttributes,
-  OAuthClientAuthzCreationAttributes,
-  OAuthClientAuthzOptionalAttributes,
-} from "./OAuthClientAuthz";
-import {
-  AuthorizationCode as _AuthorizationCode,
-  AuthorizationCodeAttributes,
-  AuthorizationCodeCreationAttributes,
-  AuthorizationCodeOptionalAttributes,
-} from "./AuthorizationCode";
-import {
   PersonalAccessToken as _PersonalAccessToken,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
@@ -392,10 +394,6 @@ export {
   _UnrankedActionSelection as UnrankedActionSelection,
   _Module as Module,
   _ProjectModules as ProjectModules,
-  _OAuthClient as OAuthClient,
-  _OAuthClientI18N as OAuthClientI18N,
-  _OAuthClientAuthz as OAuthClientAuthz,
-  _AuthorizationCode as AuthorizationCode,
   _PersonalAccessToken as PersonalAccessToken,
   _ConsentRecord as ConsentRecord,
   _RetentionActionLog as RetentionActionLog,
@@ -526,18 +524,6 @@ export type {
   ModuleCreationAttributes,
   ProjectModulesAttributes,
   ProjectModulesCreationAttributes,
-  OAuthClientAttributes,
-  OAuthClientCreationAttributes,
-  OAuthClientOptionalAttributes,
-  OAuthClientI18NAttributes,
-  OAuthClientI18NCreationAttributes,
-  OAuthClientI18NOptionalAttributes,
-  OAuthClientAuthzAttributes,
-  OAuthClientAuthzCreationAttributes,
-  OAuthClientAuthzOptionalAttributes,
-  AuthorizationCodeAttributes,
-  AuthorizationCodeCreationAttributes,
-  AuthorizationCodeOptionalAttributes,
   PersonalAccessTokenAttributes,
   PersonalAccessTokenCreationAttributes,
   PersonalAccessTokenOptionalAttributes,
@@ -548,1143 +534,93 @@ export type {
 };
 
 export function initModels(sequelize: Sequelize) {
-  const ActionPlan = _ActionPlan.initModel(sequelize);
-  const ActivityData = _ActivityData.initModel(sequelize);
-  const ActivityValue = _ActivityValue.initModel(sequelize);
-  const Catalogue = _Catalogue.initModel(sequelize);
-  const City = _City.initModel(sequelize);
-  const CityUser = _CityUser.initModel(sequelize);
-  const DataSource = _DataSource.initModel(sequelize);
-  const DataSourceActivityData = _DataSourceActivityData.initModel(sequelize);
-  const DataSourceEmissionsFactor =
-    _DataSourceEmissionsFactor.initModel(sequelize);
-  const DataSourceFormulaInput = _DataSourceFormulaInput.initModel(sequelize);
-  const DataSourceGHGs = _DataSourceGHGs.initModel(sequelize);
-  const DataSourceMethodology = _DataSourceMethodology.initModel(sequelize);
-  const DataSourceReportingLevel =
-    _DataSourceReportingLevel.initModel(sequelize);
-  const DataSourceScope = _DataSourceScope.initModel(sequelize);
-  const EmissionsFactor = _EmissionsFactor.initModel(sequelize);
-  const FormulaInput = _FormulaInput.initModel(sequelize);
-  const GasValue = _GasValue.initModel(sequelize);
-  const GasToCO2Eq = _GasToCO2Eq.initModel(sequelize);
-  const GDP = _GDP.initModel(sequelize);
-  const GHGs = _GHGs.initModel(sequelize);
-  const Inventory = _Inventory.initModel(sequelize);
-  const ImportedInventoryFile = _ImportedInventoryFile.initModel(sequelize);
-  const BulkInventoryImportJob = _BulkInventoryImportJob.initModel(sequelize);
-  const BulkInventoryImportItem = _BulkInventoryImportItem.initModel(sequelize);
-  const IngestJob = _IngestJob.initModel(sequelize);
-  const IngestItem = _IngestItem.initModel(sequelize);
-  const IngestDocument = _IngestDocument.initModel(sequelize);
-  const PdfOcrJob = _PdfOcrJob.initModel(sequelize);
-  const WebhookSubscription = _WebhookSubscription.initModel(sequelize);
-  const WebhookDelivery = _WebhookDelivery.initModel(sequelize);
-  const NativeInputCatalog = _NativeInputCatalog.initModel(sequelize);
-  const ImportMappingFeedback = _ImportMappingFeedback.initModel(sequelize);
-  const MeedActionRanked = _MeedActionRanked.initModel(sequelize);
-  const MeedActionRemoved = _MeedActionRemoved.initModel(sequelize);
-  const MeedRanking = _MeedRanking.initModel(sequelize);
-  const MeedActionReport = _MeedActionReport.initModel(sequelize);
-  const MeedRankSnapshot = _MeedRankSnapshot.initModel(sequelize);
-  const MeedState = _MeedState.initModel(sequelize);
-  const Methodology = _Methodology.initModel(sequelize);
-  const Organization = _Organization.initModel(sequelize);
-  const Project = _Project.initModel(sequelize);
-  const Population = _Population.initModel(sequelize);
-  const Publisher = _Publisher.initModel(sequelize);
-  const ReportingLevel = _ReportingLevel.initModel(sequelize);
-  const Scope = _Scope.initModel(sequelize);
-  const Sector = _Sector.initModel(sequelize);
-  const SubCategory = _SubCategory.initModel(sequelize);
-  const InventoryValue = _InventoryValue.initModel(sequelize);
-  const SubSector = _SubSector.initModel(sequelize);
-  const SubSectorReportingLevel = _SubSectorReportingLevel.initModel(sequelize);
-  const User = _User.initModel(sequelize);
-  const Version = _Version.initModel(sequelize);
-  const UserFile = _UserFile.initModel(sequelize);
-  const CityInvite = _CityInvite.initModel(sequelize);
-  const OrganizationInvite = _OrganizationInvite.initModel(sequelize);
-  const OrganizationAdmin = _OrganizationAdmin.initModel(sequelize);
-  const ProjectAdmin = _ProjectAdmin.initModel(sequelize);
-  const ProjectInvite = _ProjectInvite.initModel(sequelize);
-  const Theme = _Theme.initModel(sequelize);
-  const HighImpactActionRankingModel =
-    _HighImpactActionRanking.initModel(sequelize);
-  const HighImpactActionRankedModel =
-    _HighImpactActionRanked.initModel(sequelize);
-  const UnrankedActionSelectionModel =
-    _UnrankedActionSelection.initModel(sequelize);
-  const Module = _Module.initModel(sequelize);
-  const ProjectModules = _ProjectModules.initModel(sequelize);
-  const OAuthClient = _OAuthClient.initModel(sequelize);
-  const OAuthClientI18N = _OAuthClientI18N.initModel(sequelize);
-  const OAuthClientAuthz = _OAuthClientAuthz.initModel(sequelize);
-  const AuthorizationCode = _AuthorizationCode.initModel(sequelize);
-  const PersonalAccessToken = _PersonalAccessToken.initModel(sequelize);
-  const ConsentRecord = _ConsentRecord.initModel(sequelize);
-  const RetentionActionLog = _RetentionActionLog.initModel(sequelize);
-
-  ActionPlan.belongsTo(HighImpactActionRankedModel, {
-    foreignKey: "highImpactActionRankedId",
-    as: "highImpactActionRanked",
-  });
-
-  ActivityData.belongsToMany(DataSource, {
-    as: "datasourceIdDataSources",
-    through: DataSourceActivityData,
-    foreignKey: "activitydataId",
-    otherKey: "datasourceId",
-  });
-  DataSource.belongsToMany(ActivityData, {
-    as: "activitydataIdActivityData",
-    through: DataSourceActivityData,
-    foreignKey: "datasourceId",
-    otherKey: "activitydataId",
-  });
-  GasValue.belongsTo(ActivityValue, {
-    as: "activityValue",
-    foreignKey: "activityValueId",
-  });
-  ActivityValue.hasMany(GasValue, {
-    as: "gasValues",
-    foreignKey: "activityValueId",
-  });
-  ActivityValue.belongsTo(DataSource, {
-    as: "dataSource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(ActivityValue, {
-    as: "activityValues",
-    foreignKey: "datasourceId",
-  });
-  ActivityValue.belongsTo(InventoryValue, {
-    as: "inventoryValue",
-    foreignKey: "inventoryValueId",
-  });
-  InventoryValue.hasMany(ActivityValue, {
-    as: "activityValues",
-    foreignKey: "inventoryValueId",
-  });
-  DataSource.belongsToMany(EmissionsFactor, {
-    as: "emissionsFactorIdEmissionsFactors",
-    through: DataSourceEmissionsFactor,
-    foreignKey: "datasourceId",
-    otherKey: "emissionsFactorId",
-  });
-  DataSource.belongsToMany(FormulaInput, {
-    as: "formulaInputIdFormulaInputs",
-    through: DataSourceFormulaInput,
-    foreignKey: "datasourceId",
-    otherKey: "formulaInputId",
-  });
-  DataSource.belongsToMany(GHGs, {
-    as: "ghgIdGhgs",
-    through: DataSourceGHGs,
-    foreignKey: "datasourceId",
-    otherKey: "ghgId",
-  });
-  DataSource.belongsToMany(Methodology, {
-    as: "methodologyIdMethodologies",
-    through: DataSourceMethodology,
-    foreignKey: "datasourceId",
-    otherKey: "methodologyId",
-  });
-  DataSource.belongsToMany(ReportingLevel, {
-    as: "reportinglevelIdReportingLevels",
-    through: DataSourceReportingLevel,
-    foreignKey: "datasourceId",
-    otherKey: "reportinglevelId",
-  });
-  DataSource.belongsToMany(Scope, {
-    as: "scopes",
-    through: DataSourceScope,
-    foreignKey: "datasourceId",
-    otherKey: "scopeId",
-  });
-  DataSource.belongsTo(Sector, {
-    as: "sector",
-    foreignKey: "sectorId",
-  });
-  DataSource.belongsTo(SubCategory, {
-    as: "subCategory",
-    foreignKey: "subcategoryId",
-  });
-  DataSource.belongsTo(SubSector, {
-    as: "subSector",
-    foreignKey: "subsectorId",
-  });
-  InventoryValue.belongsTo(DataSource, {
-    as: "dataSource",
-    foreignKey: "datasourceId",
-  });
-  EmissionsFactor.belongsToMany(DataSource, {
-    as: "dataSources",
-    through: DataSourceEmissionsFactor,
-    foreignKey: "emissionsFactorId",
-    otherKey: "datasourceId",
-  });
-  GHGs.belongsToMany(DataSource, {
-    as: "datasourceIdDataSourceDataSourceGhgs",
-    through: DataSourceGHGs,
-    foreignKey: "ghgId",
-    otherKey: "datasourceId",
-  });
-  Methodology.belongsToMany(DataSource, {
-    as: "datasourceIdDataSourceDataSourceMethodologies",
-    through: DataSourceMethodology,
-    foreignKey: "methodologyId",
-    otherKey: "datasourceId",
-  });
-  ReportingLevel.belongsToMany(DataSource, {
-    as: "datasourceIdDataSourceDataSourceReportingLevels",
-    through: DataSourceReportingLevel,
-    foreignKey: "reportinglevelId",
-    otherKey: "datasourceId",
-  });
-  ReportingLevel.belongsToMany(SubSector, {
-    as: "subsectorIdSubSectorSubSectorReportingLevels",
-    through: SubSectorReportingLevel,
-    foreignKey: "reportinglevelId",
-    otherKey: "subsectorId",
-  });
-  Scope.belongsToMany(DataSource, {
-    as: "dataSources",
-    through: DataSourceScope,
-    foreignKey: "scopeId",
-    otherKey: "datasourceId",
-  });
-  Sector.hasMany(DataSource, {
-    as: "dataSources",
-    foreignKey: "sectorId",
-  });
-  SubCategory.hasMany(DataSource, {
-    as: "dataSources",
-    foreignKey: "subcategoryId",
-  });
-  SubSector.hasMany(DataSource, {
-    as: "dataSources",
-    foreignKey: "subsectorId",
-  });
-  SubSector.belongsToMany(ReportingLevel, {
-    as: "reportinglevelIdReportingLevelSubSectorReportingLevels",
-    through: SubSectorReportingLevel,
-    foreignKey: "subsectorId",
-    otherKey: "reportinglevelId",
-  });
-  SubSector.hasOne(Scope, {
-    as: "scope",
-    foreignKey: "scopeId",
-  });
-  DataSourceActivityData.belongsTo(ActivityData, {
-    as: "activitydatum",
-    foreignKey: "activitydataId",
-  });
-  ActivityData.hasMany(DataSourceActivityData, {
-    as: "dataSourceActivityData",
-    foreignKey: "activitydataId",
-  });
-  User.belongsTo(City, { as: "defaultCity", foreignKey: "defaultCityId" });
-  City.hasMany(User, {
-    as: "usersWithDefaultCity",
-    foreignKey: "defaultCityId",
-  });
-  User.belongsToMany(City, {
-    through: CityUser,
-    as: "cities",
-    foreignKey: "userId",
-    otherKey: "cityId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  CityInvite.belongsTo(User, {
-    foreignKey: "userId",
-    as: "user",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  CityInvite.belongsTo(City, {
-    foreignKey: "cityId",
-    as: "city",
-  });
-  CityInvite.belongsTo(User, {
-    foreignKey: "invitingUserId",
-    as: "invitingUser",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  City.hasMany(CityInvite, {
-    foreignKey: "cityId",
-    as: "cityInvites",
-  });
-  User.hasMany(OrganizationInvite, {
-    foreignKey: "userId",
-    as: "organizationInvites",
-  });
-  OrganizationInvite.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.belongsTo(Inventory, {
-    as: "defaultInventory",
-    foreignKey: "defaultInventoryId",
-  });
-  City.belongsToMany(User, {
-    through: CityUser,
-    as: "users",
-    foreignKey: "cityId",
-    otherKey: "userId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  GDP.belongsTo(City, { as: "city", foreignKey: "cityId" });
-  City.hasMany(GDP, { as: "gdps", foreignKey: "cityId" });
-  Inventory.belongsTo(City, { as: "city", foreignKey: "cityId" });
-  City.hasMany(Inventory, { as: "inventories", foreignKey: "cityId" });
-  Population.belongsTo(City, { as: "city", foreignKey: "cityId" });
-  City.hasMany(Population, { as: "populations", foreignKey: "cityId" });
-  DataSourceActivityData.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceActivityData, {
-    as: "dataSourceActivityData",
-    foreignKey: "datasourceId",
-  });
-  DataSourceEmissionsFactor.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceEmissionsFactor, {
-    as: "dataSourceEmissionsFactors",
-    foreignKey: "datasourceId",
-  });
-  DataSourceFormulaInput.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceFormulaInput, {
-    as: "dataSourceFormulaInputs",
-    foreignKey: "datasourceId",
-  });
-  DataSourceGHGs.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceGHGs, {
-    as: "dataSourceGhgs",
-    foreignKey: "datasourceId",
-  });
-  DataSourceMethodology.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceMethodology, {
-    as: "dataSourceMethodologies",
-    foreignKey: "datasourceId",
-  });
-  DataSourceReportingLevel.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceReportingLevel, {
-    as: "dataSourceReportingLevels",
-    foreignKey: "datasourceId",
-  });
-  DataSourceScope.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(DataSourceScope, {
-    as: "dataSourceScopes",
-    foreignKey: "datasourceId",
-  });
-  GDP.belongsTo(DataSource, { as: "datasource", foreignKey: "datasourceId" });
-  DataSource.hasMany(GDP, { as: "gdps", foreignKey: "datasourceId" });
-  Methodology.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(Methodology, {
-    as: "methodologies",
-    foreignKey: "datasourceId",
-  });
-  Population.belongsTo(DataSource, {
-    as: "datasource",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(Population, {
-    as: "populations",
-    foreignKey: "datasourceId",
-  });
-  DataSource.hasMany(InventoryValue, {
-    as: "inventoryValues",
-    foreignKey: "datasourceId",
-  });
-  DataSourceEmissionsFactor.belongsTo(EmissionsFactor, {
-    as: "emissionsFactor",
-    foreignKey: "emissionsFactorId",
-  });
-  EmissionsFactor.hasMany(DataSourceEmissionsFactor, {
-    as: "dataSourceEmissionsFactors",
-    foreignKey: "emissionsFactorId",
-  });
-  DataSourceFormulaInput.belongsTo(FormulaInput, {
-    as: "formulaInput",
-    foreignKey: "formulaInputId",
-  });
-  FormulaInput.hasMany(DataSourceFormulaInput, {
-    as: "dataSourceFormulaInput",
-    foreignKey: "formulaInputId",
-  });
-  EmissionsFactor.belongsTo(Methodology, {
-    as: "emissionsFactorMethodology",
-    foreignKey: "methodologyId",
-  });
-  FormulaInput.belongsTo(Methodology, {
-    as: "formulaValueMethodology",
-    foreignKey: "methodologyId",
-  });
-  Methodology.hasMany(EmissionsFactor, {
-    as: "emissionsFactors",
-    foreignKey: "methodologyId",
-  });
-  Methodology.hasMany(FormulaInput, {
-    as: "formulaValues",
-    foreignKey: "methodologyId",
-  });
-  DataSourceGHGs.belongsTo(GHGs, { as: "ghg", foreignKey: "ghgId" });
-  GHGs.hasMany(DataSourceGHGs, { as: "dataSourceGhgs", foreignKey: "ghgId" });
-  InventoryValue.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(InventoryValue, {
-    as: "inventoryValues",
-    foreignKey: "inventoryId",
-  });
-  Version.belongsTo(Inventory, { as: "inventory", foreignKey: "inventoryId" });
-  Inventory.hasMany(Version, { as: "versions", foreignKey: "inventoryId" });
-  Version.belongsTo(User, {
-    as: "author",
-    foreignKey: "authorId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(Version, {
-    as: "versions",
-    foreignKey: "authorId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  Version.belongsTo(Version, {
-    as: "previousVersion",
-    foreignKey: "previousVersionId",
-  });
-  DataSourceMethodology.belongsTo(Methodology, {
-    as: "methodology",
-    foreignKey: "methodologyId",
-  });
-  Methodology.hasMany(DataSourceMethodology, {
-    as: "dataSourceMethodologies",
-    foreignKey: "methodologyId",
-  });
-  DataSource.belongsTo(Publisher, {
-    as: "publisher",
-    foreignKey: "publisherId",
-  });
-  Publisher.hasMany(DataSource, {
-    as: "dataSources",
-    foreignKey: "publisherId",
-  });
-  ActivityData.belongsTo(ReportingLevel, {
-    as: "reportinglevel",
-    foreignKey: "reportinglevelId",
-  });
-  ReportingLevel.hasMany(ActivityData, {
-    as: "activityData",
-    foreignKey: "reportinglevelId",
-  });
-  DataSourceReportingLevel.belongsTo(ReportingLevel, {
-    as: "reportinglevel",
-    foreignKey: "reportinglevelId",
-  });
-  ReportingLevel.hasMany(DataSourceReportingLevel, {
-    as: "dataSourceReportingLevels",
-    foreignKey: "reportinglevelId",
-  });
-  SubCategory.belongsTo(ReportingLevel, {
-    as: "reportinglevel",
-    foreignKey: "reportinglevelId",
-  });
-  ReportingLevel.hasMany(SubCategory, {
-    as: "subCategories",
-    foreignKey: "reportinglevelId",
-  });
-  SubSectorReportingLevel.belongsTo(ReportingLevel, {
-    as: "reportinglevel",
-    foreignKey: "reportinglevelId",
-  });
-  ReportingLevel.hasMany(SubSectorReportingLevel, {
-    as: "subSectorReportingLevels",
-    foreignKey: "reportinglevelId",
-  });
-  ActivityData.belongsTo(Scope, { as: "scope", foreignKey: "scopeId" });
-  Scope.hasMany(ActivityData, { as: "activityData", foreignKey: "scopeId" });
-  DataSourceScope.belongsTo(Scope, { as: "scope", foreignKey: "scopeId" });
-  Scope.hasMany(DataSourceScope, {
-    as: "dataSourceScopes",
-    foreignKey: "scopeId",
-  });
-  SubCategory.belongsTo(Scope, { as: "scope", foreignKey: "scopeId" });
-  Scope.hasMany(SubCategory, { as: "subCategories", foreignKey: "scopeId" });
-  SubSector.belongsTo(Sector, { as: "sector", foreignKey: "sectorId" });
-  Sector.hasMany(SubSector, { as: "subSectors", foreignKey: "sectorId" });
-  InventoryValue.belongsTo(SubSector, {
-    as: "subSector",
-    foreignKey: "subSectorId",
-  });
-  SubSector.hasMany(InventoryValue, {
-    as: "inventoryValues",
-    foreignKey: "subSectorId",
-  });
-  InventoryValue.belongsTo(Sector, {
-    as: "sector",
-    foreignKey: "sectorId",
-  });
-  Sector.hasMany(InventoryValue, {
-    as: "inventoryValues",
-    foreignKey: "sectorId",
-  });
-  InventoryValue.belongsTo(SubCategory, {
-    as: "subCategory",
-    foreignKey: "subCategoryId",
-  });
-  SubCategory.hasMany(InventoryValue, {
-    as: "inventoryValues",
-    foreignKey: "subCategoryId",
-  });
-  ActivityData.belongsTo(SubCategory, {
-    as: "subcategory",
-    foreignKey: "subcategoryId",
-  });
-  SubCategory.hasMany(ActivityData, {
-    as: "activityData",
-    foreignKey: "subcategoryId",
-  });
-  SubCategory.belongsTo(SubSector, {
-    as: "subsector",
-    foreignKey: "subsectorId",
-  });
-  SubSector.hasMany(SubCategory, {
-    as: "subCategories",
-    foreignKey: "subsectorId",
-  });
-  SubSectorReportingLevel.belongsTo(SubSector, {
-    as: "subsector",
-    foreignKey: "subsectorId",
-  });
-  SubSector.hasMany(SubSectorReportingLevel, {
-    as: "subSectorReportingLevels",
-    foreignKey: "subsectorId",
-  });
-  User.hasMany(UserFile, {
-    foreignKey: "userId",
-    as: "user",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  UserFile.belongsTo(User, {
-    as: "userFiles",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  UserFile.belongsTo(City, {
-    foreignKey: "cityId",
-    as: "city",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  City.hasMany(UserFile, {
-    foreignKey: "cityId",
-    as: "userFiles",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  City.hasMany(CityInvite, { as: "cityInvite", foreignKey: "cityId" });
-  CityInvite.belongsTo(City, { as: "cityInvites", foreignKey: "cityId" });
-  Organization.hasMany(OrganizationInvite, {
-    as: "organizationInvite",
-    foreignKey: "organizationId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  Organization.belongsTo(Theme, {
-    as: "theme",
-    foreignKey: "themeId",
-  });
-  Theme.hasMany(Organization, {
-    as: "organization",
-    foreignKey: "themeId",
-  });
-  OrganizationInvite.belongsTo(Organization, {
-    as: "organizationInvites",
-    foreignKey: "organizationId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  WebhookSubscription.belongsTo(Organization, {
-    as: "organization",
-    foreignKey: "organizationId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  Organization.hasMany(WebhookSubscription, {
-    as: "webhookSubscriptions",
-    foreignKey: "organizationId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  WebhookSubscription.belongsTo(User, {
-    as: "creator",
-    foreignKey: "createdBy",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(WebhookSubscription, {
-    as: "createdWebhookSubscriptions",
-    foreignKey: "createdBy",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  WebhookDelivery.belongsTo(WebhookSubscription, {
-    as: "subscription",
-    foreignKey: "subscriptionId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  WebhookSubscription.hasMany(WebhookDelivery, {
-    as: "deliveries",
-    foreignKey: "subscriptionId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  GasValue.belongsTo(InventoryValue, {
-    as: "inventoryValue",
-    foreignKey: "inventoryValueId",
-  });
-  InventoryValue.hasMany(GasValue, {
-    as: "gasValues",
-    foreignKey: "inventoryValueId",
-  });
-  GasValue.belongsTo(EmissionsFactor, {
-    as: "emissionsFactor",
-    foreignKey: "emissionsFactorId",
-  });
-  EmissionsFactor.hasMany(GasValue, {
-    as: "gasValues",
-    foreignKey: "emissionsFactorId",
-  });
-  Inventory.hasMany(EmissionsFactor, {
-    as: "emissionsFactors",
-    foreignKey: "inventoryId",
-  });
-  EmissionsFactor.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Organization.hasMany(Project, {
-    as: "projects",
-    foreignKey: "organizationId",
-  });
-  Project.belongsTo(Organization, {
-    as: "organization",
-    foreignKey: "organizationId",
-  });
-  Project.hasMany(City, { as: "cities", foreignKey: "projectId" });
-  City.belongsTo(Project, { as: "project", foreignKey: "projectId" });
-  OrganizationAdmin.belongsTo(Organization, {
-    as: "organization",
-    foreignKey: "organizationId",
-  });
-  Organization.hasMany(OrganizationAdmin, {
-    as: "organizationAdmins",
-    foreignKey: "organizationId",
-  });
-  OrganizationAdmin.belongsTo(User, { as: "user", foreignKey: "userId" });
-  User.hasOne(OrganizationAdmin, {
-    as: "organizationAdmin",
-    foreignKey: "userId",
-  });
-  ProjectAdmin.belongsTo(Project, { as: "project", foreignKey: "projectId" });
-  Project.hasMany(ProjectAdmin, {
-    as: "projectAdmins",
-    foreignKey: "projectId",
-  });
-  User.hasMany(ProjectAdmin, { as: "projectAdmin", foreignKey: "userId" });
-  ProjectAdmin.belongsTo(User, { as: "user", foreignKey: "userId" });
-  CityUser.belongsTo(City, { as: "city", foreignKey: "cityId" });
-  CityUser.belongsTo(User, { as: "user", foreignKey: "userId" });
-  ProjectInvite.belongsTo(User, {
-    foreignKey: "userId",
-    as: "user",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  ProjectInvite.belongsTo(Project, {
-    foreignKey: "projectId",
-    as: "project",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  Project.hasMany(ProjectInvite, {
-    foreignKey: "projectId",
-    as: "projectInvites",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(ProjectInvite, {
-    foreignKey: "userId",
-    as: "projectInvites",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  ProjectModules.belongsTo(Project, {
-    as: "project",
-    foreignKey: "project_id",
-  });
-  Project.hasMany(ProjectModules, {
-    as: "projectModules",
-    foreignKey: "project_id",
-  });
-  ProjectModules.belongsTo(Module, {
-    as: "module",
-    foreignKey: "module_id",
-  });
-  Module.hasMany(ProjectModules, {
-    as: "projectModules",
-    foreignKey: "module_id",
-  });
-
-  // Associations for HighImpactActionRanking and HighImpactActionRanked
-  HighImpactActionRankingModel.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(HighImpactActionRankingModel, {
-    as: "highImpactActionRankings",
-    foreignKey: "inventoryId",
-  });
-
-  HighImpactActionRankedModel.belongsTo(HighImpactActionRankingModel, {
-    as: "highImpactActionRanking",
-    foreignKey: "hiaRankingId",
-  });
-  HighImpactActionRankingModel.hasMany(HighImpactActionRankedModel, {
-    as: "highImpactActionRanked",
-    foreignKey: "hiaRankingId",
-  });
-
-  // Associations for MeedActionRanked and MeedActionRemoved
-  MeedRanking.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedRanking, {
-    as: "meedRankings",
-    foreignKey: "inventoryId",
-  });
-
-  MeedRanking.hasMany(MeedActionRanked, {
-    as: "meedActionRanked",
-    foreignKey: "rankingId",
-  });
-  MeedRanking.hasMany(MeedActionRemoved, {
-    as: "meedActionRemoved",
-    foreignKey: "rankingId",
-  });
-  MeedActionRanked.belongsTo(MeedRanking, {
-    as: "meedRanking",
-    foreignKey: "rankingId",
-  });
-  MeedActionRemoved.belongsTo(MeedRanking, {
-    as: "meedRanking",
-    foreignKey: "rankingId",
-  });
-
-  MeedActionRanked.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedActionRanked, {
-    as: "meedActionRankeds",
-    foreignKey: "inventoryId",
-  });
-  MeedActionRemoved.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedActionRemoved, {
-    as: "meedActionRemoveds",
-    foreignKey: "inventoryId",
-  });
-
-  // Associations for MeedActionReport, MeedRankSnapshot and MeedState
-  MeedActionReport.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedActionReport, {
-    as: "meedActionReports",
-    foreignKey: "inventoryId",
-  });
-  MeedRankSnapshot.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedRankSnapshot, {
-    as: "meedRankSnapshots",
-    foreignKey: "inventoryId",
-  });
-  MeedState.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(MeedState, {
-    as: "meedStates",
-    foreignKey: "inventoryId",
-  });
-
-  // Associations for UnrankedActionSelection
-  UnrankedActionSelectionModel.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-  });
-  Inventory.hasMany(UnrankedActionSelectionModel, {
-    as: "unrankedActionSelections",
-    foreignKey: "inventoryId",
-  });
-  OAuthClient.hasMany(OAuthClientI18N, { as: "i18n", foreignKey: "clientId" });
-
-  OAuthClientAuthz.belongsTo(OAuthClient, {
-    as: "client",
-    foreignKey: "clientId",
-    targetKey: "clientId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  OAuthClientAuthz.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    targetKey: "userId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-
-  // PersonalAccessToken associations
-  PersonalAccessToken.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    targetKey: "userId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(PersonalAccessToken, {
-    as: "personalAccessTokens",
-    foreignKey: "userId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-
-  // Associations for ImportedInventoryFile
-  ImportedInventoryFile.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(ImportedInventoryFile, {
-    as: "importedInventoryFiles",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-
-  ImportedInventoryFile.belongsTo(City, {
-    as: "city",
-    foreignKey: "cityId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  City.hasMany(ImportedInventoryFile, {
-    as: "importedInventoryFiles",
-    foreignKey: "cityId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-
-  ImportedInventoryFile.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  Inventory.hasOne(ImportedInventoryFile, {
-    as: "importedInventoryFile",
-    foreignKey: "inventoryId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-
-  BulkInventoryImportJob.belongsTo(Project, {
-    as: "project",
-    foreignKey: "projectId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  Project.hasMany(BulkInventoryImportJob, {
-    as: "bulkInventoryImportJobs",
-    foreignKey: "projectId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportJob.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(BulkInventoryImportJob, {
-    as: "bulkInventoryImportJobs",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportItem.belongsTo(BulkInventoryImportJob, {
-    as: "job",
-    foreignKey: "jobId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportJob.hasMany(BulkInventoryImportItem, {
-    as: "items",
-    foreignKey: "jobId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  IngestJob.belongsTo(Organization, {
-    as: "organization",
-    foreignKey: "organizationId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestJob.belongsTo(Project, {
-    as: "project",
-    foreignKey: "projectId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestJob.belongsTo(City, {
-    as: "city",
-    foreignKey: "cityId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestJob.belongsTo(User, {
-    as: "uploadedBy",
-    foreignKey: "uploadedByUserId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestItem.belongsTo(IngestJob, {
-    as: "job",
-    foreignKey: "jobId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  IngestJob.hasMany(IngestItem, {
-    as: "items",
-    foreignKey: "jobId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  IngestItem.belongsTo(City, {
-    as: "targetCity",
-    foreignKey: "targetCityId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestItem.belongsTo(Inventory, {
-    as: "targetInventory",
-    foreignKey: "targetInventoryId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestItem.belongsTo(User, {
-    as: "reviewLockedBy",
-    foreignKey: "reviewLockedByUserId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.belongsTo(Organization, {
-    as: "organization",
-    foreignKey: "organizationId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.belongsTo(Project, {
-    as: "project",
-    foreignKey: "projectId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.belongsTo(City, {
-    as: "city",
-    foreignKey: "cityId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.belongsTo(User, {
-    as: "uploadedBy",
-    foreignKey: "uploadedByUserId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.belongsTo(NativeInputCatalog, {
-    as: "catalog",
-    foreignKey: "catalogId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestItem.belongsTo(IngestDocument, {
-    as: "document",
-    foreignKey: "documentId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  IngestDocument.hasMany(IngestItem, {
-    as: "items",
-    foreignKey: "documentId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportItem.belongsTo(City, {
-    as: "city",
-    foreignKey: "cityId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportItem.belongsTo(Inventory, {
-    as: "inventory",
-    foreignKey: "inventoryId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  BulkInventoryImportItem.belongsTo(ImportedInventoryFile, {
-    as: "importedFile",
-    foreignKey: "importedFileId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-
-  ConsentRecord.belongsTo(User, {
-    as: "user",
-    foreignKey: "userId",
-    onDelete: "SET NULL",
-    onUpdate: "CASCADE",
-  });
-  User.hasMany(ConsentRecord, {
-    as: "consentRecords",
-    foreignKey: "userId",
-  });
-
-  ImportMappingFeedback.belongsTo(City, {
-    as: "city",
-    foreignKey: "cityId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
-  City.hasMany(ImportMappingFeedback, {
-    as: "importMappingFeedbacks",
-    foreignKey: "cityId",
-    onDelete: "CASCADE",
-    onUpdate: "CASCADE",
-  });
+  // Each package registers its own models, then its associations, in dependency
+  // order: a package's associations may use models of the packages it imports.
+  const models = {
+    ...initIdentityModels(sequelize),
+    ...initEventsModels(sequelize),
+    ...initTenancyModels(sequelize),
+    ...initRegistryModels(sequelize),
+    ...initRecordsModels(sequelize),
+    ...initGhgiModels(sequelize),
+    ...initIngestionModels(sequelize),
+    ...initPlanModels(sequelize),
+  };
+  associateIdentityModels(models);
+  associateEventsModels(models);
+  associateTenancyModels(models);
+  associateRecordsModels(models);
+  associateGhgiModels(models);
+  associateIngestionModels(models);
+  associatePlanModels(models);
 
   return {
-    ActionPlan: ActionPlan,
-    ActivityData: ActivityData,
-    ActivityValue: ActivityValue,
-    Catalogue: Catalogue,
-    City: City,
-    CityUser: CityUser,
-    DataSource: DataSource,
-    DataSourceActivityData: DataSourceActivityData,
-    DataSourceEmissionsFactor: DataSourceEmissionsFactor,
-    DataSourceFormulaInput: DataSourceFormulaInput,
-    DataSourceGHGs: DataSourceGHGs,
-    DataSourceMethodology: DataSourceMethodology,
-    DataSourceReportingLevel: DataSourceReportingLevel,
-    DataSourceScope: DataSourceScope,
-    EmissionsFactor: EmissionsFactor,
-    GasValue: GasValue,
-    GasToCO2Eq: GasToCO2Eq,
-    GDP: GDP,
-    GHGs: GHGs,
-    Inventory: Inventory,
-    ImportedInventoryFile: ImportedInventoryFile,
-    BulkInventoryImportJob: BulkInventoryImportJob,
-    BulkInventoryImportItem: BulkInventoryImportItem,
-    IngestJob: IngestJob,
-    IngestItem: IngestItem,
-    IngestDocument: IngestDocument,
-    PdfOcrJob: PdfOcrJob,
-    WebhookSubscription: WebhookSubscription,
-    WebhookDelivery: WebhookDelivery,
-    NativeInputCatalog: NativeInputCatalog,
-    ImportMappingFeedback: ImportMappingFeedback,
-    MeedActionRanked: MeedActionRanked,
-    MeedActionRemoved: MeedActionRemoved,
-    MeedRanking: MeedRanking,
-    MeedActionReport: MeedActionReport,
-    MeedRankSnapshot: MeedRankSnapshot,
-    MeedState: MeedState,
-    Methodology: Methodology,
-    Organization: Organization,
-    Project: Project,
-    Population: Population,
-    Publisher: Publisher,
-    ReportingLevel: ReportingLevel,
-    Scope: Scope,
-    Sector: Sector,
-    SubCategory: SubCategory,
-    InventoryValue: InventoryValue,
-    SubSector: SubSector,
-    SubSectorReportingLevel: SubSectorReportingLevel,
-    User: User,
-    Version: Version,
-    UserFile: UserFile,
-    CityInvite: CityInvite,
-    OrganizationInvite: OrganizationInvite,
-    FormulaInput: FormulaInput,
-    OrganizationAdmin: OrganizationAdmin,
-    ProjectAdmin: ProjectAdmin,
-    ProjectInvite: ProjectInvite,
-    Theme: Theme,
-    HighImpactActionRanking: HighImpactActionRankingModel,
-    HighImpactActionRanked: HighImpactActionRankedModel,
-    UnrankedActionSelection: UnrankedActionSelectionModel,
-    Module: Module,
-    ProjectModules: ProjectModules,
-    OAuthClient: OAuthClient,
-    OAuthClientI18N: OAuthClientI18N,
-    OAuthClientAuthz: OAuthClientAuthz,
-    AuthorizationCode: AuthorizationCode,
-    PersonalAccessToken: PersonalAccessToken,
-    ConsentRecord: ConsentRecord,
-    RetentionActionLog: RetentionActionLog,
+    ActionPlan: models.ActionPlan,
+    ActivityData: models.ActivityData,
+    ActivityValue: models.ActivityValue,
+    Catalogue: models.Catalogue,
+    City: models.City,
+    CityUser: models.CityUser,
+    DataSource: models.DataSource,
+    DataSourceActivityData: models.DataSourceActivityData,
+    DataSourceEmissionsFactor: models.DataSourceEmissionsFactor,
+    DataSourceFormulaInput: models.DataSourceFormulaInput,
+    DataSourceGHGs: models.DataSourceGHGs,
+    DataSourceMethodology: models.DataSourceMethodology,
+    DataSourceReportingLevel: models.DataSourceReportingLevel,
+    DataSourceScope: models.DataSourceScope,
+    EmissionsFactor: models.EmissionsFactor,
+    GasValue: models.GasValue,
+    GasToCO2Eq: models.GasToCO2Eq,
+    GDP: models.GDP,
+    GHGs: models.GHGs,
+    Inventory: models.Inventory,
+    ImportedInventoryFile: models.ImportedInventoryFile,
+    BulkInventoryImportJob: models.BulkInventoryImportJob,
+    BulkInventoryImportItem: models.BulkInventoryImportItem,
+    IngestJob: models.IngestJob,
+    IngestItem: models.IngestItem,
+    IngestDocument: models.IngestDocument,
+    PdfOcrJob: models.PdfOcrJob,
+    WebhookSubscription: models.WebhookSubscription,
+    WebhookDelivery: models.WebhookDelivery,
+    NativeInputCatalog: models.NativeInputCatalog,
+    ImportMappingFeedback: models.ImportMappingFeedback,
+    MeedActionRanked: models.MeedActionRanked,
+    MeedActionRemoved: models.MeedActionRemoved,
+    MeedRanking: models.MeedRanking,
+    MeedActionReport: models.MeedActionReport,
+    MeedRankSnapshot: models.MeedRankSnapshot,
+    MeedState: models.MeedState,
+    Methodology: models.Methodology,
+    Organization: models.Organization,
+    Project: models.Project,
+    Population: models.Population,
+    Publisher: models.Publisher,
+    ReportingLevel: models.ReportingLevel,
+    Scope: models.Scope,
+    Sector: models.Sector,
+    SubCategory: models.SubCategory,
+    InventoryValue: models.InventoryValue,
+    SubSector: models.SubSector,
+    SubSectorReportingLevel: models.SubSectorReportingLevel,
+    User: models.User,
+    Version: models.Version,
+    UserFile: models.UserFile,
+    CityInvite: models.CityInvite,
+    OrganizationInvite: models.OrganizationInvite,
+    FormulaInput: models.FormulaInput,
+    OrganizationAdmin: models.OrganizationAdmin,
+    ProjectAdmin: models.ProjectAdmin,
+    ProjectInvite: models.ProjectInvite,
+    Theme: models.Theme,
+    HighImpactActionRanking: models.HighImpactActionRankingModel,
+    HighImpactActionRanked: models.HighImpactActionRankedModel,
+    UnrankedActionSelection: models.UnrankedActionSelectionModel,
+    Module: models.Module,
+    ProjectModules: models.ProjectModules,
+    PersonalAccessToken: models.PersonalAccessToken,
+    ConsentRecord: models.ConsentRecord,
+    RetentionActionLog: models.RetentionActionLog,
   };
 }

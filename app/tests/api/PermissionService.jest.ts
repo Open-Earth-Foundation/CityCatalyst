@@ -480,6 +480,27 @@ describe("PermissionService", () => {
         ),
       ).resolves.toMatchObject({ userRole: UserRole.ORG_ADMIN });
     });
+
+    it("should deny a collaborator access to a private inventory of another organization", async () => {
+      const otherInventory = await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        inventoryName: "Other Org Private Inventory",
+        year: 2023,
+        cityId: otherTestData.cityId,
+        isPublic: false,
+      });
+      const session = createSession(collaboratorUserId);
+
+      await expect(
+        PermissionService.canAccessInventory(
+          session,
+          otherInventory.inventoryId,
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        PermissionService.canEditInventory(session, otherInventory.inventoryId),
+      ).rejects.toMatchObject({ status: 403 });
+    });
   });
 
   describe("canDeleteInventory", () => {
@@ -679,18 +700,18 @@ describe("PermissionService", () => {
       expect(await roleOf(null, context)).toEqual({ status: 401 });
     });
 
-    // Pre-existing behaviour, kept on purpose: without a city in the context
-    // the collaborator check matches a CityUser row in any organization.
-    // Tightening it is an authorization change of its own.
-    it("collaborator of another organization's city on an inventory", async () => {
-      expect(
-        await roleOf(otherOrgCollaboratorId, {
-          inventoryId: privateInventoryId,
-        }),
-      ).toEqual({
-        role: UserRole.COLLABORATOR,
-        organizationId: testData.organizationId,
-      });
+    // Without a city in the context, the collaborator role needs a city in the
+    // same organization. Membership of another organization's city gives none.
+    it("denies a collaborator of another organization's city", async () => {
+      for (const context of [
+        { inventoryId: privateInventoryId },
+        { projectId: testData.projectId },
+        { organizationId: testData.organizationId },
+      ]) {
+        expect(await roleOf(otherOrgCollaboratorId, context)).toEqual({
+          status: 403,
+        });
+      }
     });
 
     it("public inventory", async () => {

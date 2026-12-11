@@ -16,9 +16,8 @@ export class RoleChecker {
    * Get user's role in organization with context awareness.
    *
    * The three membership checks run as one statement so a permission check
-   * costs one round trip instead of up to three sequential ones. Each EXISTS
-   * mirrors the Sequelize lookup it replaced, and the precedence below is
-   * unchanged: ORG_ADMIN, then PROJECT_ADMIN, then COLLABORATOR.
+   * costs one round trip instead of up to three sequential ones. Precedence:
+   * ORG_ADMIN, then PROJECT_ADMIN, then COLLABORATOR.
    */
   static async getUserRoleInOrganization(
     userId: string,
@@ -38,18 +37,20 @@ export class RoleChecker {
         )`;
 
     // A city in the context narrows the collaborator check to that city.
-    // Without one, this matches any CityUser row of the user: the Sequelize
-    // query it replaces put the organization filter on a nested include, which
-    // Sequelize emitted as LEFT OUTER JOIN (City INNER JOIN Project ...), so
-    // the filter never removed a row. Kept as is so this change grants and
-    // denies exactly what it did before; restricting it to the organization
-    // is an authorization change to make on its own.
+    // Without one, the user is a collaborator if they belong to any city of
+    // this organization. CityUser has no organization column, so the check
+    // goes through the city's project to reach the organization.
     const collaboratorCheck = context.cityId
       ? `EXISTS (
           SELECT 1 FROM "CityUser"
           WHERE city_id = :cityId AND user_id = :userId
         )`
-      : `EXISTS (SELECT 1 FROM "CityUser" WHERE user_id = :userId)`;
+      : `EXISTS (
+          SELECT 1 FROM "CityUser" cu
+          JOIN "City" c ON c.city_id = cu.city_id
+          JOIN "Project" p ON p.project_id = c.project_id
+          WHERE cu.user_id = :userId AND p.organization_id = :organizationId
+        )`;
 
     const [facts] = await db.sequelize!.query<RoleFacts>(
       `SELECT

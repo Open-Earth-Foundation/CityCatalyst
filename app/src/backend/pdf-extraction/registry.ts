@@ -45,6 +45,16 @@ export function createRegistry(adapters: ExtractionAdapter[]): AdapterRegistry {
   };
 }
 
+/**
+ * The citation rules every adapter shares. Resolved from the working directory
+ * like the adapter folders; the Dockerfile copies this folder into the release image.
+ */
+const PROVENANCE_PROMPT = path.join(
+  process.cwd(),
+  "src/backend/pdf-extraction/prompts/provenance.md",
+);
+const PROVENANCE_HASH_KEY = "core:prompts/provenance.md";
+
 function promptFiles(adapter: ExtractionAdapter): string[] {
   return [adapter.prompt, ...adapter.additionalPrompts];
 }
@@ -52,6 +62,11 @@ function promptFiles(adapter: ExtractionAdapter): string[] {
 /** Problems that would make the adapter fail at run time; empty when sound. */
 export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   const problems: string[] = [];
+  if (!existsSync(PROVENANCE_PROMPT)) {
+    problems.push(
+      `${adapter.id}: provenance prompt ${PROVENANCE_PROMPT} not found`,
+    );
+  }
   for (const file of promptFiles(adapter)) {
     if (!existsSync(path.join(adapter.resourceDir, file))) {
       problems.push(`${adapter.id}: prompt file ${file} not found`);
@@ -73,16 +88,26 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   return problems;
 }
 
-/** Prompt text (files joined by a blank line) and the sha256 of each file, keyed by relative path. */
+/**
+ * Prompt text (shared provenance prompt first, then the adapter files, joined by
+ * a blank line) and the sha256 of each file, keyed by relative path.
+ */
 export function loadAdapterPrompt(adapter: ExtractionAdapter): {
   text: string;
   resourceHashes: Record<string, string>;
 } {
   const resourceHashes: Record<string, string> = {};
+  const provenance = readFileSync(PROVENANCE_PROMPT);
+  resourceHashes[PROVENANCE_HASH_KEY] = createHash("sha256")
+    .update(provenance)
+    .digest("hex");
   const texts = promptFiles(adapter).map((file) => {
     const bytes = readFileSync(path.join(adapter.resourceDir, file));
     resourceHashes[file] = createHash("sha256").update(bytes).digest("hex");
     return bytes.toString("utf8");
   });
-  return { text: texts.join("\n\n"), resourceHashes };
+  return {
+    text: [provenance.toString("utf8"), ...texts].join("\n\n"),
+    resourceHashes,
+  };
 }

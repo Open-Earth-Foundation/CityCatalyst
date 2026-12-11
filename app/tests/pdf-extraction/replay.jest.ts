@@ -13,10 +13,8 @@ import {
 } from "@/backend/pdf-extraction/pricing";
 import { candidateOutputSchema } from "@/backend/pdf-extraction/contracts";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
-import {
-  ccTextMatch,
-  pageTextFromOcrResult,
-} from "@/backend/pdf-extraction/host/citycatalyst";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { pageTextFromOcrResult } from "@/backend/pdf-extraction/host/citycatalyst";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type { ExtractionMethodInput } from "@/backend/pdf-extraction/contracts";
 
@@ -215,7 +213,7 @@ describe("saved fixtures", () => {
         "3400.0",
         "410.8",
       ]);
-      const results = verifyObservations(output, pages, ccTextMatch);
+      const results = verifyObservations(output, pages, defaultTextMatch);
       for (const r of results) {
         expect([r.observationId, r.fields.value]).toEqual([
           r.observationId,

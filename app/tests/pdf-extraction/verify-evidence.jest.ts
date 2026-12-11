@@ -8,7 +8,7 @@ import {
   containsWholeNumber,
   verifyObservations,
 } from "@/backend/pdf-extraction/verify-evidence";
-import { ccTextMatch } from "@/backend/pdf-extraction/host/citycatalyst";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 
 type Evidence = CandidateOutput["evidence"][number];
 type Observation = CandidateOutput["observations"][number];
@@ -87,7 +87,7 @@ describe("verifyObservations, value", () => {
         kind: "text",
       }),
       prose,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.observationId).toBe("obs_1");
     expect(v.fields.value).toEqual({
@@ -102,7 +102,11 @@ describe("verifyObservations, value", () => {
   });
 
   it("records number_not_in_quote for a claimed 1,800", () => {
-    const [v] = verifyObservations(obs({ value: "1,800" }), prose, ccTextMatch);
+    const [v] = verifyObservations(
+      obs({ value: "1,800" }),
+      prose,
+      defaultTextMatch,
+    );
     expect(v.fields.value).toEqual({
       status: "failed",
       issue: "number_not_in_quote",
@@ -116,7 +120,7 @@ describe("verifyObservations, value", () => {
       text: "Residential  buildings:\n1,200 tCO2e in **Scope 1**",
       tables: [],
     });
-    const [v] = verifyObservations(obs({}), pages, ccTextMatch);
+    const [v] = verifyObservations(obs({}), pages, defaultTextMatch);
     expect(v.fields.value).toEqual({
       status: "verified",
       method: "normalized_text",
@@ -132,7 +136,7 @@ describe("verifyObservations, value", () => {
       obs({ page: 5 }),
     ];
     for (const candidate of cases) {
-      const [v] = verifyObservations(candidate, prose, ccTextMatch);
+      const [v] = verifyObservations(candidate, prose, defaultTextMatch);
       expect(v.fields.value).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
@@ -144,7 +148,7 @@ describe("verifyObservations, value", () => {
     const noClaim = obs({ claimEvidence: { unit: "ev_1" } });
     const unknownId = obs({ claimEvidence: { value: "ev_9", unit: "ev_1" } });
     for (const candidate of [noClaim, unknownId]) {
-      const [v] = verifyObservations(candidate, prose, ccTextMatch);
+      const [v] = verifyObservations(candidate, prose, defaultTextMatch);
       expect(v.fields.value).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
@@ -167,7 +171,7 @@ describe("verifyObservations, value", () => {
         quote: "Bus: 42 t",
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -206,7 +210,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.rowLabel).toEqual({
       status: "needs_review",
@@ -227,7 +231,7 @@ describe("verifyObservations, value", () => {
         quote,
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.reference).toEqual({
       status: "needs_review",
@@ -249,7 +253,7 @@ describe("verifyObservations, value", () => {
         quote,
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -276,7 +280,7 @@ describe("verifyObservations, value", () => {
         quote: "42",
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -293,7 +297,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ quote: "Residential buildings: 1,280 tCO2e in Scope 1" }),
       prose,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -311,7 +315,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "1,200", quote }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -324,7 +328,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "2", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -337,7 +341,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "1,200", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -349,7 +353,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "1 200", quote: "Scope 1 200 tCO2e" }),
       pageMap({ page: 1, text: "Emissions Scope 1\n200 tCO2e", tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -376,7 +380,7 @@ describe("verifyObservations, value", () => {
       const [v] = verifyObservations(
         obs({ value, quote }),
         pageMap({ page: 1, text, tables: [] }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "failed",
@@ -402,7 +406,7 @@ describe("verifyObservations, value", () => {
       const [v] = verifyObservations(
         obs({ value, quote }),
         pageMap({ page: 1, text, tables: [] }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "failed",
@@ -416,7 +420,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "200", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -429,7 +433,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -442,7 +446,7 @@ describe("verifyObservations, value", () => {
     const [v] = verifyObservations(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -518,7 +522,7 @@ describe("verifyObservations, prose context", () => {
         ],
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
@@ -529,7 +533,11 @@ describe("verifyObservations, prose context", () => {
   });
 
   it("keeps the amount and flags a null scope", () => {
-    const [v] = verifyObservations(obs({ scope: null }), prose, ccTextMatch);
+    const [v] = verifyObservations(
+      obs({ scope: null }),
+      prose,
+      defaultTextMatch,
+    );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
       status: "needs_review",
@@ -540,7 +548,11 @@ describe("verifyObservations, prose context", () => {
 
   it("sends the unit to review when an unclaimed number stays in the quote", () => {
     // With scope null, "Scope 1" is not blanked out, so its 1 is another number.
-    const [v] = verifyObservations(obs({ scope: null }), prose, ccTextMatch);
+    const [v] = verifyObservations(
+      obs({ scope: null }),
+      prose,
+      defaultTextMatch,
+    );
     expect(v.fields.unit).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -551,7 +563,7 @@ describe("verifyObservations, prose context", () => {
     const [v] = verifyObservations(
       obs({ unit: "kt CO2e" }),
       prose,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "needs_review",
@@ -564,7 +576,7 @@ describe("verifyObservations, prose context", () => {
     const [v] = verifyObservations(
       obs({ quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -578,7 +590,7 @@ describe("verifyObservations, prose context", () => {
     const [v] = verifyObservations(
       obs({ value: "800", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -598,7 +610,7 @@ describe("verifyObservations, prose context", () => {
     const [v] = verifyObservations(
       obs({ value: "1,800", year: null }),
       prose,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("failed");
     expect(v.fields.unit).toEqual({
@@ -646,7 +658,7 @@ describe("table value read from the cited cell", () => {
         locator: { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" },
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -662,7 +674,7 @@ describe("table value read from the cited cell", () => {
         locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -675,7 +687,11 @@ describe("table value read from the cited cell", () => {
       { rowLabel: "Residential" },
       { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
     ]) {
-      const [v] = verifyObservations(cellObs({ locator }), pages, ccTextMatch);
+      const [v] = verifyObservations(
+        cellObs({ locator }),
+        pages,
+        defaultTextMatch,
+      );
       expect(v.fields.value).toEqual({
         status: "needs_review",
         issue: "visual_review_required",
@@ -705,7 +721,7 @@ describe("table value read from the cited cell", () => {
         locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
       }),
       withNote,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -739,7 +755,7 @@ describe("table value read from the cited cell", () => {
           locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
         }),
         pageMap({ page: 1, text: "...", tables }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value).toEqual({
         status: "needs_review",
@@ -772,7 +788,7 @@ describe("table value read from the cited cell", () => {
       const [v] = verifyObservations(
         cellObs({ value: "2019", quote: "2019", locator }),
         years,
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value?.status).not.toBe("verified");
     }
@@ -806,7 +822,7 @@ describe("table context", () => {
         },
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -832,7 +848,7 @@ describe("table context", () => {
         },
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -843,7 +859,7 @@ describe("table context", () => {
   });
 
   it("asks for visual review when two cells match and the locator is missing", () => {
-    const [v] = verifyObservations(tableObs({}), pages, ccTextMatch);
+    const [v] = verifyObservations(tableObs({}), pages, defaultTextMatch);
     expect(v.fields.value).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -860,7 +876,7 @@ describe("table context", () => {
         locator: { rowLabel: "I.2 Commercial", columnHeader: "Scope 1" },
       }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.scope).toEqual({
       status: "needs_review",
@@ -877,7 +893,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [withUnit] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "verified",
@@ -898,7 +914,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({}),
       pageMap({ page: 46, text: "...", tables: [combined] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -916,7 +932,7 @@ describe("table context", () => {
         text: "| I.1 Residential buildings | 196,407 | 196,407 |",
         tables: [],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -935,13 +951,13 @@ describe("table context", () => {
     const [asText] = verifyObservations(
       tableObs({ kind: "text", quote: row }),
       page,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(asText.fields.value).toEqual({
       status: "verified",
       method: "exact_text",
     });
-    const [asTable] = verifyObservations(tableObs({}), page, ccTextMatch);
+    const [asTable] = verifyObservations(tableObs({}), page, defaultTextMatch);
     expect(asTable.fields.value).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
@@ -957,7 +973,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ quote: "(196,407)" }),
       pageMap({ page: 46, text: "...", tables: [negative] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "needs_review",
@@ -974,7 +990,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ unit: "%" }),
       pageMap({ page: 46, text: "...", tables: [share] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.scope).toEqual({
       status: "verified",
@@ -995,7 +1011,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [kilotonnes] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "failed",
@@ -1019,7 +1035,7 @@ describe("table context", () => {
       const [v] = verifyObservations(
         tableObs({ unit }),
         pageMap({ page: 46, text: "...", tables: [table] }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual({
@@ -1048,7 +1064,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [table] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1061,7 +1077,7 @@ describe("table context", () => {
     const [v] = verifyObservations(
       tableObs({ value: "196,408", quote: "196,408" }),
       pages,
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value).toEqual({
       status: "failed",
@@ -1074,7 +1090,11 @@ describe("issues", () => {
   it("numbers issues in output order across observations", () => {
     const candidate = obs({ value: "1,800" });
     candidate.observations.push(observation({ unit: null, scope: null }));
-    const [first, second] = verifyObservations(candidate, prose, ccTextMatch);
+    const [first, second] = verifyObservations(
+      candidate,
+      prose,
+      defaultTextMatch,
+    );
     expect(first.issues).toEqual([
       {
         id: "i1",
@@ -1112,7 +1132,7 @@ describe("verifyObservations, number glued to a label", () => {
     verifyObservations(
       obs({ value: claim, scope: null, unit: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0].fields.value?.status;
 
   it.each([
@@ -1150,7 +1170,7 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
     verifyObservations(
       obs({ value: claim, scope: null, unit: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0].fields.value;
 
   it.each([
@@ -1204,7 +1224,7 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     verifyObservations(
       obs({ value, unit, quote }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1288,7 +1308,7 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
         locator: { rowLabel: "Residential", columnHeader: headers[1] },
       }),
       pageMap({ page: 46, text: "...", tables: [table] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1324,7 +1344,7 @@ describe("table unit from the row-label header (R24)", () => {
           locator: { rowLabel: "Residential", columnHeader: header },
         }),
         pageMap({ page: 46, text: "...", tables: [table] }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual({
@@ -1349,7 +1369,7 @@ describe("table unit from the row-label header (R24)", () => {
         locator: { rowLabel: "Residential", columnHeader: "Scope 1 share (%)" },
       }),
       pageMap({ page: 1, text: "| t |", tables: [table] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.unit).toEqual({
       status: "needs_review",
@@ -1369,7 +1389,7 @@ describe("unsupported scope (R25)", () => {
     const [v] = verifyObservations(
       obs({ value: "1,200", scope, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -1391,7 +1411,7 @@ describe("unsupported scope (R25)", () => {
       const [v] = verifyObservations(
         obs({ value: "1,200", scope, quote: text }),
         pageMap({ page: 1, text, tables: [] }),
-        ccTextMatch,
+        defaultTextMatch,
       );
       expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
     },
@@ -1404,7 +1424,7 @@ describe("a quote that names a second scope", () => {
     const [v] = verifyObservations(
       obs({ value: "800", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
@@ -1425,7 +1445,7 @@ describe("page text after the quote (R30, R32)", () => {
     verifyObservations(
       obs({ value, unit, quote, ...extra }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1515,7 +1535,7 @@ describe("a column header with its own unit (R31)", () => {
           },
         ],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1562,7 +1582,7 @@ describe("a multiplier right after the unit (R32)", () => {
     verifyObservations(
       obs({ value: "1,200", unit: "tCO2e", quote }),
       pageMap({ page: 1, text, tables: [] }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1605,7 +1625,7 @@ describe("a multiplier right after the unit (R32)", () => {
         text: "...",
         tables: [{ id: "p46_t1", headers, rows: [["Residential", "1,200"]] }],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
@@ -1638,7 +1658,7 @@ describe("a table cell that prints its own unit (R33)", () => {
           },
         ],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1690,7 +1710,7 @@ describe("a ratio column (R34)", () => {
           },
         ],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([
@@ -1744,7 +1764,7 @@ describe("columns that may borrow the row-label unit (R35)", () => {
           },
         ],
       }),
-      ccTextMatch,
+      defaultTextMatch,
     )[0];
 
   it.each([

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   checkAdapterRegistration,
   createRegistry,
@@ -72,6 +74,22 @@ describe("adapter registration", () => {
     expect(checkAdapterRegistration({ ...ghgiAdapter, fieldId: "" })).toEqual([
       expect.stringContaining("fieldId"),
     ]);
+  });
+
+  it("puts the shared citation prompt before the adapter prompt", () => {
+    const provenance = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/backend/pdf-extraction/prompts/provenance.md",
+      ),
+      "utf8",
+    );
+    const { text, resourceHashes } = loadAdapterPrompt(ghgiAdapter);
+    expect(text.startsWith(provenance.split("\n")[0])).toBe(true);
+    expect(text).toContain("You extract reported greenhouse gas emissions");
+    expect(resourceHashes["core:prompts/provenance.md"]).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
   });
 
   it("hashes the prompt resources", () => {

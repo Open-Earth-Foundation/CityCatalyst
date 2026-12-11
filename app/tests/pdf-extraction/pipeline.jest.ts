@@ -8,8 +8,8 @@ import {
   summarize,
 } from "@/backend/pdf-extraction/pipeline";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import {
-  ccTextMatch,
   ghgiAdapter,
   pageTextFromOcrResult,
 } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -54,7 +54,11 @@ function run(
   source: SourceRef = { documentId: "doc-1", version: 1 },
 ) {
   const parsed = parseCandidates(ghgiAdapter, saved.envelope.data);
-  const verification = verifyObservations(parsed.output, pt.pages, ccTextMatch);
+  const verification = verifyObservations(
+    parsed.output,
+    pt.pages,
+    defaultTextMatch,
+  );
   const conversion = convertObservations(
     parsed,
     verification,
@@ -1271,7 +1275,7 @@ describe("pipeline", () => {
       const verification = verifyObservations(
         parsed.output,
         textPage("Residential buildings 1200.5 tCO2e").pages,
-        ccTextMatch,
+        defaultTextMatch,
       ).map((v) => ({
         ...v,
         fields: { ...v.fields, unit: { status: "needs_review" as const } },

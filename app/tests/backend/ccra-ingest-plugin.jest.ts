@@ -5,10 +5,8 @@ import {
   CCRA_MAX_PDF_BYTES,
   CcraIngestPlugin,
 } from "@/backend/ingest/plugins/CcraIngestPlugin";
-import {
-  normalizeForQuoteMatch,
-  verifyQuotes,
-} from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { verifyQuotes } from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { normalizeForQuoteMatch } from "@/backend/pdf-extraction/text-match";
 import { splitOcrPages } from "@/backend/ingest/plugins/ccra/extract-crva-fields";
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import type { IngestPluginContext } from "@/backend/ingest/plugin";

@@ -777,8 +777,8 @@ metadata:
 
 **Result:**
 - ✅ External requests to `/api/v1/cron/*` → 403 Forbidden
-- ✅ Internal Kubernetes services can call it
-- ✅ No application-level authentication needed
+- ✅ Internal Kubernetes services can reach it
+- ✅ The endpoint still requires `Authorization: Bearer $CC_CRON_JOB_API_KEY`; a missing, empty or wrong token, or an unset key, gets 401
 
 ### Authentication for Public Endpoints
 

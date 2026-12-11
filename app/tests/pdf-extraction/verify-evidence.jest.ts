@@ -186,6 +186,11 @@ describe("verifyObservations, value", () => {
     ["Scope 1 Bus: 17 t (excl. Train)", "17", "Train"],
     ["Scope 1 Bus and Train: 17 t", "17", "Bus"],
     ["Scope 1 Bus: 42 t; Train: 17 t", "17", "Bus"],
+    ["Scope 1 Bus and Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus & Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus/Train: 17 t", "17", "Train"],
+    ["Scope 1 Bus, Train: 17 t", "17", "Train"],
+    ["Scope 1 Non-Residential: 40 t", "40", "Residential"],
   ])(
     "sends the label to review when %j does not tie it to the amount",
     (quote, value, rowLabel) => {
@@ -202,6 +207,46 @@ describe("verifyObservations, value", () => {
       expect(v.status).not.toBe("verified");
     },
   );
+
+  it("sends the reference to review when another row's words sit before the amount", () => {
+    const quote = "Scope 1 I.1.1 Residential: not estimated. Commercial: 40 t";
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verifyObservations(
+      obs({
+        value: "40",
+        unit: "t",
+        scope: "Scope 1",
+        reference: "I.1.1",
+        quote,
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.reference).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("verifies a reference printed before its row label and scope", () => {
+    const quote = "I.1.1 Residential Scope 1: 40 t";
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verifyObservations(
+      obs({
+        value: "40",
+        unit: "t",
+        scope: "Scope 1",
+        reference: "I.1.1",
+        quote,
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.reference).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+  });
 
   it("verifies a label separated from its amount only by the claimed scope", () => {
     const quote = "Stationary Energy Residential buildings Scope1 1200.5 tCO2e";

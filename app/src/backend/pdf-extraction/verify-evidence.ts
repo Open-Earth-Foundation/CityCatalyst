@@ -720,23 +720,34 @@ const checksNumbersFor = (field: ClaimField) =>
   field !== "rowLabel" && field !== "reference";
 
 /**
- * Whether a label ending at `from` leads to an amount. Between a row label and
- * its amount there may be only separators and the observation's other printed
- * context (scope, unit, year): "Bus: 42 t" ties Bus to 42, while "Bus and
- * Train: 17 t", "Bus: 42 t; Train: 17 t" and "Bus: 17 t (excl. Train)" tie
- * neither label to 17. A reference code may sit before an unclaimed row label
- * ("I.1.1 Residential: 40 t"), so for it words are allowed but no other number.
+ * Whether the label at `start`..`end` of the quote labels the amount. A row
+ * label has to be a whole row name: not the tail of "Bus and Train", "Bus &
+ * Train", "Bus/Train", "Bus, Train" or "Non-Residential". Between it and the
+ * amount there may be only separators and the observation's other printed
+ * context (scope, unit, year): "Bus: 42 t" ties Bus to 42, while "Bus: 42 t;
+ * Train: 17 t" and "Bus: 17 t (excl. Train)" tie neither label to 17. A
+ * reference code may sit before an unclaimed row label ("I.1.1 Residential
+ * Scope 1: 40 t"), so for it words are allowed, but no other number, no
+ * sentence break and no colon before the last one.
  */
 function leadsToAmount(
   quote: string,
-  from: number,
+  start: number,
+  end: number,
   amounts: Array<{ start: number }>,
   contextTexts: string[],
   field: "rowLabel" | "reference",
 ): boolean {
+  if (
+    field === "rowLabel" &&
+    /(?:(?<![\p{L}\p{N}])(?:and|or)|[&/+,\u2013\u2014-])$/iu.test(
+      quote.slice(0, start).trimEnd(),
+    )
+  )
+    return false;
   return amounts.some((amount) => {
-    if (amount.start < from) return false;
-    let gap = quote.slice(from, amount.start);
+    if (amount.start < end) return false;
+    let gap = quote.slice(end, amount.start);
     for (const text of [...contextTexts].sort((a, b) => b.length - a.length)) {
       if (text === "") continue;
       const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -747,7 +758,7 @@ function leadsToAmount(
     }
     return field === "rowLabel"
       ? /^[\s:=,()\u2013\u2014-]*$/u.test(gap)
-      : !/[\p{N};]/u.test(gap);
+      : !/[\p{N};.]|:(?!\s*$)/u.test(gap);
   });
 }
 
@@ -822,6 +833,7 @@ function verifyContext(
                 ? true
                 : leadsToAmount(
                     quote,
+                    start,
                     start + claim.length,
                     amounts,
                     c.contextTexts

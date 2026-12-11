@@ -48,5 +48,7 @@ describe("CIRIS emission-factor metadata (CC-1329)", () => {
       emissionFactorUnit: "tCO2e/Therm",
       emissionFactorCO2: 0.005306,
     });
+    expect(validation.detectedColumns?.emissionFactorTotalCO2e).toBeDefined();
+    expect(validation.detectedColumns?.emissionFactorQuality).toBeDefined();
   }, 60000);
 });

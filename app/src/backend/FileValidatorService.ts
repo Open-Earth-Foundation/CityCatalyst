@@ -787,6 +787,15 @@ export default class FileValidatorService {
           "ef_total co2e",
         ],
       },
+      {
+        key: "emissionFactorQuality",
+        terms: [
+          "emission factor - data quality",
+          "emission factor data quality",
+          "ef - data quality",
+          "ef data quality",
+        ],
+      },
     ];
 
     for (const column of columnsToDetect) {

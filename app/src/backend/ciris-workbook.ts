@@ -421,11 +421,22 @@ export type CirisCityContext = {
   population?: number;
   populationYear?: number;
   landAreaKm2?: number;
+  /** e.g. "Administrative boundary" from CIRIS eCRF_1. */
+  boundaryType?: string;
+};
+
+/** Inventory-level fields from CIRIS eCRF_1 (kept with the import, not city master). */
+export type CirisInventorySourceMetadata = {
+  gwp?: string;
+  gasesIncluded?: string;
+  inventoryTool?: string;
+  methodology?: string;
+  compiler?: string;
 };
 
 function rowLabelAndNumber(
   row: Record<string, string | number | null>,
-): { label: string; value?: number } {
+): { label: string; value?: number; text?: string } {
   const texts: string[] = [];
   let value: number | undefined;
   for (const cell of Object.values(row)) {
@@ -437,35 +448,93 @@ function rowLabelAndNumber(
     const text = String(cell ?? "").trim();
     if (text) texts.push(text);
   }
-  return { label: texts.join(" ").toLowerCase(), value };
+  // Label cells usually precede the value cell; last non-numeric text is the value.
+  const text =
+    texts.length > 1 ? texts[texts.length - 1] : texts.length === 1 ? texts[0] : undefined;
+  return {
+    label: texts.join(" ").toLowerCase(),
+    value,
+    text,
+  };
 }
 
-/** Population, inventory year, and land area from CIRIS eCRF_1. */
+function ecrf1Sheet(
+  sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
+) {
+  return sheets.find((item) => /^ecrf_1$/i.test(item.name));
+}
+
+/** Population, inventory year, land area, and boundary type from CIRIS eCRF_1. */
 export function extractCirisCityContext(
   sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
 ): CirisCityContext | undefined {
-  const sheet = sheets.find((item) => /^ecrf_1$/i.test(item.name));
+  const sheet = ecrf1Sheet(sheets);
   if (!sheet) return undefined;
   const context: CirisCityContext = {};
   for (const row of sheet.rows) {
-    const { label, value } = rowLabelAndNumber(row);
-    if (value == null) continue;
-    if (/resident population within city boundary/i.test(label)) {
+    const { label, value, text } = rowLabelAndNumber(row);
+    if (/resident population within city boundary/i.test(label) && value != null) {
       context.population = value;
-    } else if (/land area \(km2\) within city boundary/i.test(label)) {
+    } else if (/land area \(km2\) within city boundary/i.test(label) && value != null) {
       context.landAreaKm2 = value;
-    } else if (/^boundary inventory year$|^inventory year$/.test(label)) {
+    } else if (
+      (/^boundary inventory year$|^inventory year$/.test(label) ||
+        /boundary inventory year/i.test(label)) &&
+      value != null
+    ) {
       if (value >= 1900 && value <= 2100) context.populationYear = value;
+    } else if (/boundary type|type of boundary/i.test(label) && text) {
+      context.boundaryType = text;
     }
   }
   if (
     context.population == null &&
     context.landAreaKm2 == null &&
-    context.populationYear == null
+    context.populationYear == null &&
+    context.boundaryType == null
   ) {
     return undefined;
   }
   return context;
+}
+
+/** GWP, gases, tool, methodology, and compiler from CIRIS eCRF_1. */
+export function extractCirisInventorySourceMetadata(
+  sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
+): CirisInventorySourceMetadata | undefined {
+  const sheet = ecrf1Sheet(sheets);
+  if (!sheet) return undefined;
+  const meta: CirisInventorySourceMetadata = {};
+  for (const row of sheet.rows) {
+    const { label, text, value } = rowLabelAndNumber(row);
+    const stringValue =
+      text ?? (value != null ? String(value) : undefined);
+    if (!stringValue) continue;
+    if (/global warming potential|\bgwp\b/i.test(label)) {
+      meta.gwp = stringValue;
+    } else if (/gases included|ghgs included/i.test(label)) {
+      meta.gasesIncluded = stringValue;
+    } else if (/inventory tool|tool used|reporting tool/i.test(label)) {
+      meta.inventoryTool = stringValue;
+    } else if (
+      /methodology|methodologies used|gpc methodology/i.test(label) &&
+      !/activity data/i.test(label)
+    ) {
+      meta.methodology = stringValue;
+    } else if (/compiler|prepared by|contact person/i.test(label)) {
+      meta.compiler = stringValue;
+    }
+  }
+  if (
+    meta.gwp == null &&
+    meta.gasesIncluded == null &&
+    meta.inventoryTool == null &&
+    meta.methodology == null &&
+    meta.compiler == null
+  ) {
+    return undefined;
+  }
+  return meta;
 }
 
 const CIRIS_SECTOR_REPORT_LABELS: Array<{

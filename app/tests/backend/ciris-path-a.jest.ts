@@ -7,6 +7,7 @@ import {
   cirisSheetsToParse,
   extractCirisCityContext,
   extractCirisDifferingSectors,
+  extractCirisInventorySourceMetadata,
   extractCirisWorkbookTotalTonnes,
   isCirisIgnorableHeader,
   isCirisSheetList,
@@ -18,6 +19,7 @@ import { classifyBulkInventoryFile } from "@/backend/InventoryFileAutoImportServ
 import { detectCoarseFileKind } from "@/backend/ingest/coarse-kind";
 import { shouldCommitViaGhgiRunner } from "@/backend/ingest/ghgi-run";
 import { fileTypeOf } from "@/backend/InventoryFileAutoImportService";
+import { isNonGpcStructuralReference } from "@/util/GHGI/reported-totals";
 
 const FIXTURES = path.join(process.cwd(), "tests", "fixtures");
 const DOWNLOADS = path.join(os.homedir(), "Downloads");
@@ -32,6 +34,18 @@ function downloads(name: string): string | null {
 }
 
 describe("CC-1217 CIRIS Path A helpers", () => {
+  it("flags CIRIS structural non-GPC refs for silent skip (CC-1406)", () => {
+    expect(isNonGpcStructuralReference("I.7.3")).toBe(true);
+    expect(isNonGpcStructuralReference("I.8.3")).toBe(true);
+    expect(isNonGpcStructuralReference("IV.1.3")).toBe(true);
+    expect(isNonGpcStructuralReference("IV.2.3")).toBe(true);
+    expect(isNonGpcStructuralReference("V.1.3")).toBe(true);
+    expect(isNonGpcStructuralReference("V.3.3")).toBe(true);
+    expect(isNonGpcStructuralReference("III.1.3")).toBe(false);
+    expect(isNonGpcStructuralReference("II.5.3")).toBe(false);
+    expect(isNonGpcStructuralReference("I.1.1")).toBe(false);
+  });
+
   it("maps xlsm uploads to xlsx coarse kind and fileType", () => {
     expect(detectCoarseFileKind("Boston.xlsm")).toBe("xlsx");
     expect(fileTypeOf("Boston.xlsm")).toBe("xlsx");
@@ -81,6 +95,11 @@ describe("CC-1217 CIRIS Path A helpers", () => {
               c: 125,
             },
             { a: "Boundary", b: "Inventory year", c: 2023 },
+            {
+              a: "Boundary",
+              b: "Boundary type",
+              c: "Administrative boundary",
+            },
           ],
         },
       ]),
@@ -88,6 +107,25 @@ describe("CC-1217 CIRIS Path A helpers", () => {
       population: 706000,
       landAreaKm2: 125,
       populationYear: 2023,
+      boundaryType: "Administrative boundary",
+    });
+    expect(
+      extractCirisInventorySourceMetadata([
+        {
+          name: "eCRF_1",
+          rows: [
+            { a: "GWP", b: "AR5" },
+            { a: "Gases included", b: "CO2, CH4, N2O" },
+            { a: "Inventory tool", b: "CIRIS" },
+            { a: "Compiler", b: "City staff" },
+          ],
+        },
+      ]),
+    ).toEqual({
+      gwp: "AR5",
+      gasesIncluded: "CO2, CH4, N2O",
+      inventoryTool: "CIRIS",
+      compiler: "City staff",
     });
     expect(
       extractCirisDifferingSectors(

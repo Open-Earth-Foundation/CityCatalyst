@@ -846,7 +846,6 @@ function verifyContext(
     : review("visual_review_required");
 }
 
-const SCOPE = /^scope\s?[1-3]$/i;
 const COMBINED_SCOPE =
   /(?<![\p{L}\p{N}])scope\s*[123](?:\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}]))+/giu;
 
@@ -895,11 +894,6 @@ export function verifyObservations(
     for (const field of CLAIM_FIELDS) {
       if (field === "value") continue;
       const claim = obs.printed[field] ?? null;
-      // Only Scope 1, 2 or 3 is a scope; "Scope 1+2" or "Other" is unresolved.
-      if (field === "scope" && (claim === null || !SCOPE.test(claim.trim()))) {
-        outcomes.scope = review("scope_unresolved");
-        continue;
-      }
       if (claim === null) continue;
       // Without a conversion the core cannot tell where a unit ends ("t" of
       // "t CO2e") or whether it is a rate ("MWh/yr"): a person checks it.

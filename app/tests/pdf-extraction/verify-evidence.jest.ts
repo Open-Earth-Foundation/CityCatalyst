@@ -519,14 +519,11 @@ describe("verifyObservations, prose context", () => {
     });
   });
 
-  it("keeps the amount and flags a null scope", () => {
+  it("skips a null scope like any null claim", () => {
     const [v] = verify(obs({ scope: null }), prose);
     expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.scope).toEqual({
-      status: "needs_review",
-      issue: "scope_unresolved",
-    });
-    expect(v.status).toBe("needs_review");
+    expect(v.fields.scope).toBeUndefined();
+    expect(v.issues.filter((i) => i.field === "scope")).toEqual([]);
   });
 
   it("sends the unit to review when an unclaimed number stays in the quote", () => {
@@ -1053,14 +1050,7 @@ describe("issues", () => {
       },
     ]);
     expect(second.observationId).toBe("obs_2");
-    expect(second.issues).toEqual([
-      {
-        id: "i4",
-        code: "scope_unresolved",
-        observationId: "obs_2",
-        field: "scope",
-      },
-    ]);
+    expect(second.issues).toEqual([]);
   });
 });
 
@@ -1310,39 +1300,18 @@ describe("table unit from the row-label header (R24)", () => {
   });
 });
 
-describe("unsupported scope (R25)", () => {
-  it.each([
-    ["Scope 1+2", "Scope 1+2 emissions: 1,200 tCO2e"],
-    ["Other", "Other emissions: 1,200 tCO2e here"],
-    ["Scope 4", "Scope 4 emissions: 1,200 tCO2e"],
-    ["1", "Scope 1 emissions: 1,200 tCO2e"],
-  ])("gives scope_unresolved for scope %j", (scope, text) => {
-    const [v] = verify(
-      obs({ value: "1,200", scope, quote: text }),
-      pageMap({ page: 1, text, tables: [] }),
-    );
-    expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.scope).toEqual({
-      status: "needs_review",
-      issue: "scope_unresolved",
-    });
-    expect(v.status).toBe("needs_review");
-    expect(v.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: "scope_unresolved", field: "scope" }),
-      ]),
-    );
-  });
-
-  it.each([["Scope 1"], ["scope1"], [" SCOPE 3 "]])(
-    "accepts the scope %j",
+describe("a scope claim has no special rule in the verifier", () => {
+  it.each([["Scope 1+2"], ["Other"], ["Scope 4"], ["1"]])(
+    "verifies the scope %j like any context claim",
     (scope) => {
-      const text = `Residential ${scope.trim()} 1,200 tCO2e`;
+      const text = `${scope} emissions: 1,200 tCO2e`;
       const [v] = verify(
         obs({ value: "1,200", scope, quote: text }),
         pageMap({ page: 1, text, tables: [] }),
       );
+      expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
+      expect(v.issues.map((i) => i.code)).not.toContain("scope_unresolved");
     },
   );
 });

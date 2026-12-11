@@ -3,6 +3,7 @@ import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
 import { convert } from "@/backend/pdf-extraction/normalize";
 import {
   checkComparableTotals,
+  checkScopeResolved,
   createGpcReferenceCheck,
 } from "@/backend/pdf-extraction/adapters/ghgi-inventory/checks";
 import { ghgiContextSchema } from "@/backend/pdf-extraction/adapters/ghgi-inventory/schemas";
@@ -167,6 +168,46 @@ describe("createGpcReferenceCheck", () => {
 
   it("ignores observations without a reference", () => {
     expect(check([obs(1, "1")])).toEqual([]);
+  });
+});
+
+describe("checkScopeResolved", () => {
+  it.each([null, "Scope 1+2", "Other", "Scope 4", "1", ""])(
+    "flags the printed scope %j",
+    (scope) => {
+      expect(checkScopeResolved([obs(1, "1", { scope })])).toEqual([
+        {
+          id: "i1",
+          code: "scope_unresolved",
+          observationId: "obs_1",
+          field: "scope",
+        },
+      ]);
+    },
+  );
+
+  it.each(["Scope 1", "scope1", "SCOPE 3", "Scope 2"])(
+    "accepts the printed scope %j",
+    (scope) => {
+      expect(checkScopeResolved([obs(1, "1", { scope })])).toEqual([]);
+    },
+  );
+
+  it("numbers issues in output order", () => {
+    expect(
+      checkScopeResolved([
+        obs(1, "1", { scope: null }),
+        obs(2, "1", { scope: "Scope 1" }),
+        obs(3, "1", { scope: "Other" }),
+      ]).map((i) => [i.id, i.observationId]),
+    ).toEqual([
+      ["i1", "obs_1"],
+      ["i2", "obs_3"],
+    ]);
+  });
+
+  it("is part of the GHGI adapter checks", () => {
+    expect(ghgiAdapter.checks).toContain(checkScopeResolved);
   });
 });
 

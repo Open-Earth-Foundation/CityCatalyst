@@ -19,7 +19,9 @@ import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type {
   CandidateOutput,
+  CheckedObservation,
   ExtractionAdapter,
+  Issue,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
 
@@ -90,12 +92,13 @@ describe("checked evidence for a single observation", () => {
   type Observation = CandidateOutput["observations"][number];
   type Evidence = CandidateOutput["evidence"][number];
 
-  function check(
+  function checkResult(
     markdown: string,
     valueEvidence: Evidence,
     printed: Partial<Observation["printed"]>,
     claimEvidence: Observation["claimEvidence"],
     otherEvidence: Evidence[] = [],
+    adapter: ExtractionAdapter = ghgiAdapter,
   ) {
     const data: CandidateOutput = {
       observations: [
@@ -121,8 +124,47 @@ describe("checked evidence for a single observation", () => {
       ...sampleOcr,
       markdown: "<!-- page: 1 -->\n" + markdown,
     });
-    return run({ ...sampleResponse, envelope: { data } }, pages)
-      .observations[0];
+    return run(
+      { ...sampleResponse, envelope: { data } },
+      pages,
+      undefined,
+      undefined,
+      adapter,
+    );
+  }
+
+  function check(
+    markdown: string,
+    valueEvidence: Evidence,
+    printed: Partial<Observation["printed"]>,
+    claimEvidence: Observation["claimEvidence"],
+    otherEvidence: Evidence[] = [],
+  ) {
+    return checkResult(
+      markdown,
+      valueEvidence,
+      printed,
+      claimEvidence,
+      otherEvidence,
+    ).observations[0];
+  }
+
+  /** One prose observation whose scope claim cites the same sentence. */
+  function scoped(
+    scope: string | null,
+    quote: string,
+    adapter: ExtractionAdapter = ghgiAdapter,
+  ) {
+    return checkResult(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { scope },
+      scope === null
+        ? { unit: "sentence" }
+        : { scope: "sentence", unit: "sentence" },
+      [],
+      adapter,
+    );
   }
 
   function table(
@@ -746,6 +788,85 @@ describe("checked evidence for a single observation", () => {
       "scope_unresolved",
     );
     expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it.each([
+    ["Scope 1+2", "Scope 1+2 emissions: 1.25 tCO2e"],
+    ["Other", "Other emissions: 1.25 tCO2e here"],
+    ["Scope 4", "Scope 4 emissions: 1.25 tCO2e"],
+    ["1", "Scope 1 emissions: 1.25 tCO2e"],
+  ])(
+    "sends the GHGI scope %j to review as scope_unresolved",
+    (scope, quote) => {
+      const result = scoped(scope, quote);
+      const [observation] = result.observations;
+      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.verification.fields.scope).toEqual({
+        status: "needs_review",
+        issue: "scope_unresolved",
+      });
+      expect(observation.verification.status).toBe("needs_review");
+      expect(result.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "scope_unresolved",
+            observationId: "obs_1",
+            field: "scope",
+          }),
+        ]),
+      );
+    },
+  );
+
+  it.each([["Scope 1"], ["scope1"], [" SCOPE 3 "]])(
+    "accepts the GHGI scope %j",
+    (scope) => {
+      const quote = `Residential ${scope.trim()} emissions: 1.25 tCO2e`;
+      expect(scoped(scope, quote).issues.map((i) => i.code)).not.toContain(
+        "scope_unresolved",
+      );
+    },
+  );
+
+  it("leaves a null scope without outcome or issue when the adapter has no scope check", () => {
+    const result = scoped(null, "Scope 1 emissions: 1.25 tCO2e", {
+      ...ghgiAdapter,
+      checks: [],
+    });
+    expect(result.observations[0].verification.fields.scope).toBeUndefined();
+    expect(result.issues.filter((i) => i.field === "scope")).toEqual([]);
+  });
+
+  it("never improves a field the verifier failed when a check flags it", () => {
+    const flagScope = (observations: CheckedObservation[]): Issue[] =>
+      observations.map((o, i) => ({
+        id: `i${i + 1}`,
+        code: "scope_unresolved",
+        observationId: o.observationId,
+        field: "scope",
+      }));
+    const text = [
+      "| Sector | Scope 1 (tCO2e) | Scope 2 (tCO2e) |",
+      "| --- | --- | --- |",
+      "| " + rowLabel + " | 1.25 | 8.75 |",
+    ].join("\n");
+    const result = checkResult(
+      text,
+      {
+        id: "cell",
+        page: 1,
+        kind: "table",
+        quote: "1.25",
+        locator: { rowLabel, columnHeader: "Scope 1 (tCO2e)" },
+      },
+      { scope: "Scope 2" },
+      { scope: "cell", unit: "cell" },
+      [],
+      { ...ghgiAdapter, checks: [flagScope] },
+    );
+    const [observation] = result.observations;
+    expect(observation.verification.fields.scope?.status).toBe("failed");
+    expect(observation.verification.status).toBe("failed");
   });
 
   it("does not normalize a digit drawn from a compound scope label", () => {

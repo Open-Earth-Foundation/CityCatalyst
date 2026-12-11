@@ -4,7 +4,11 @@ import {
   CLAIM_FIELDS,
   type ExtractionAdapter,
 } from "../../contracts";
-import { checkComparableTotals, createGpcReferenceCheck } from "./checks";
+import {
+  checkComparableTotals,
+  checkScopeResolved,
+  createGpcReferenceCheck,
+} from "./checks";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
 import { co2eConversion } from "./units";
 
@@ -39,6 +43,7 @@ export function createGhgiAdapter(deps: {
     claims: CLAIM_FIELDS,
     checks: [
       checkComparableTotals,
+      checkScopeResolved,
       createGpcReferenceCheck(deps.isKnownGpcReference),
     ],
   };

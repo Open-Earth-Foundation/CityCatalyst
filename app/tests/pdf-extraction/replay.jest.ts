@@ -240,10 +240,9 @@ describe("saved fixtures", () => {
           });
         }
       } else {
-        expect(results[1].fields.scope).toEqual({
-          status: "needs_review",
-          issue: "scope_unresolved",
-        });
+        // The verifier skips a null scope; the GHGI scope check flags it
+        // (pipeline.jest.ts).
+        expect(results[1].fields.scope).toBeUndefined();
       }
       expect(variants[name].synthetic).toBe(true);
     },

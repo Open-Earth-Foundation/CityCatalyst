@@ -78,3 +78,26 @@ export function createGpcReferenceCheck(
     return issues;
   };
 }
+
+const SCOPE = /^scope\s?[1-3]$/i;
+
+/**
+ * Only Scope 1, 2 or 3 is an emissions scope; a missing scope, "Scope 1+2" or
+ * "Other" cannot be placed in an inventory, so a person resolves it.
+ */
+export function checkScopeResolved(
+  observations: CheckedObservation[],
+): Issue[] {
+  const issues: Issue[] = [];
+  for (const o of observations) {
+    const scope = o.printed.scope ?? null;
+    if (scope !== null && SCOPE.test(scope.trim())) continue;
+    issues.push({
+      id: `i${issues.length + 1}`,
+      code: "scope_unresolved",
+      observationId: o.observationId,
+      field: "scope",
+    });
+  }
+  return issues;
+}

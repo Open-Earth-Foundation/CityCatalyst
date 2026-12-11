@@ -1005,13 +1005,8 @@ describe("pipeline", () => {
   });
 
   it("marks the field found when a value is verified and ambiguous when none is", () => {
-    // Without the prose row label claim, the sample observations verify.
-    const noLabels = clone(sampleResponse);
-    for (const o of noLabels.envelope.data.observations) {
-      o.printed.rowLabel = null;
-      delete o.claimEvidence.rowLabel;
-    }
-    expect(run(noLabels).coverage.fields).toEqual([
+    // The sample's row labels need review, but its amounts are on the page.
+    expect(run(sampleResponse).coverage.fields).toEqual([
       { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
     ]);
     const saved = clone(sampleResponse);

@@ -232,8 +232,10 @@ export function buildCheckedResult(input: {
     .sort((a, b) => a - b);
   const fieldCoverage = (fieldId: string): FieldCoverage => {
     const own = observations.filter((o) => o.fieldId === fieldId);
+    // Coverage says whether the amount was found on the page; whether every
+    // claim about it holds is the verification's job.
     const state: FieldCoverageState = own.some(
-      (o) => o.verification.status === "verified",
+      (o) => o.verification.fields.value?.status === "verified",
     )
       ? "found"
       : own.length > 0

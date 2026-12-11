@@ -162,8 +162,8 @@ export interface CheckedObservation {
 }
 
 /**
- * `found`: at least one verified observation. `ambiguous`: observations, none
- * verified. `not_found_in_scope`: the pages in `pagesSearched` were read and
+ * `found`: at least one observation whose value is verified on the page.
+ * `ambiguous`: observations, but no verified value. `not_found_in_scope`: the pages in `pagesSearched` were read and
  * gave no observation. `not_searched`: no page was read.
  */
 export type FieldCoverageState =

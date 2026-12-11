@@ -382,7 +382,7 @@ function verifyValue(
       ev.locator?.rowLabel !== undefined &&
       ev.locator?.columnHeader !== undefined
         ? cellsAtLocator(page, ev.locator.rowLabel, ev.locator.columnHeader, tm)
-        : locatedCells(page, ev, tm);
+        : locatedCells(page, ev, tm).filter((cell) => cell.col !== 0);
     if (cells.length !== 1) return review("visual_review_required");
     const { table, row, col } = cells[0];
     const cell = tm.normalize(table.rows[row][col]);
@@ -715,6 +715,42 @@ function unitFollowsValue(
   );
 }
 
+/** Row labels and references are words, so the stray-number guard skips them. */
+const checksNumbersFor = (field: ClaimField) =>
+  field !== "rowLabel" && field !== "reference";
+
+/**
+ * Whether a label ending at `from` leads to an amount. Between a row label and
+ * its amount there may be only separators and the observation's other printed
+ * context (scope, unit, year): "Bus: 42 t" ties Bus to 42, while "Bus and
+ * Train: 17 t", "Bus: 42 t; Train: 17 t" and "Bus: 17 t (excl. Train)" tie
+ * neither label to 17. A reference code may sit before an unclaimed row label
+ * ("I.1.1 Residential: 40 t"), so for it words are allowed but no other number.
+ */
+function leadsToAmount(
+  quote: string,
+  from: number,
+  amounts: Array<{ start: number }>,
+  contextTexts: string[],
+  field: "rowLabel" | "reference",
+): boolean {
+  return amounts.some((amount) => {
+    if (amount.start < from) return false;
+    let gap = quote.slice(from, amount.start);
+    for (const text of [...contextTexts].sort((a, b) => b.length - a.length)) {
+      if (text === "") continue;
+      const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      gap = gap.replace(
+        new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu"),
+        " ",
+      );
+    }
+    return field === "rowLabel"
+      ? /^[\s:=,()\u2013\u2014-]*$/u.test(gap)
+      : !/[\p{N};]/u.test(gap);
+  });
+}
+
 function verifyContext(
   c: Claim,
   ev: Evidence,
@@ -782,6 +818,17 @@ function verifyContext(
         : occurrences(quote, claim).some(
             (start) =>
               cites(start, start + claim.length) &&
+              (c.field !== "rowLabel" && c.field !== "reference"
+                ? true
+                : leadsToAmount(
+                    quote,
+                    start + claim.length,
+                    amounts,
+                    c.contextTexts
+                      .filter((t) => t !== c.claim)
+                      .map((t) => tm.normalize(t)),
+                    c.field,
+                  )) &&
               starts.every((q) => {
                 const from = q + start;
                 const to = from + claim.length;
@@ -807,7 +854,7 @@ function verifyContext(
         guardText.slice(end);
   }
   const contextTexts = c.contextTexts.filter((t) => t !== c.year);
-  const checksNumbers = c.field !== "rowLabel" && c.field !== "reference";
+  const checksNumbers = checksNumbersFor(c.field);
   return inQuote &&
     amounts.length > 0 &&
     !(checksNumbers && hasOtherNumber(guardText, contextTexts, c.value, tm))

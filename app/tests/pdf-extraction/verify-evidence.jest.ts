@@ -180,6 +180,48 @@ describe("verifyObservations, value", () => {
     });
   });
 
+  // The label has to lead to the amount it labels; a label elsewhere in the
+  // quote does not tie it to that amount.
+  it.each([
+    ["Scope 1 Bus: 17 t (excl. Train)", "17", "Train"],
+    ["Scope 1 Bus and Train: 17 t", "17", "Bus"],
+    ["Scope 1 Bus: 42 t; Train: 17 t", "17", "Bus"],
+  ])(
+    "sends the label to review when %j does not tie it to the amount",
+    (quote, value, rowLabel) => {
+      const pages = pageMap({ page: 1, text: quote, tables: [] });
+      const [v] = verifyObservations(
+        obs({ value, unit: "t", scope: "Scope 1", rowLabel, quote }),
+        pages,
+        ccTextMatch,
+      );
+      expect(v.fields.rowLabel).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+      expect(v.status).not.toBe("verified");
+    },
+  );
+
+  it("verifies a label separated from its amount only by the claimed scope", () => {
+    const quote = "Stationary Energy Residential buildings Scope1 1200.5 tCO2e";
+    const pages = pageMap({ page: 1, text: quote, tables: [] });
+    const [v] = verifyObservations(
+      obs({
+        value: "1200.5",
+        scope: "Scope1",
+        rowLabel: "Residential buildings",
+        quote,
+      }),
+      pages,
+      ccTextMatch,
+    );
+    expect(v.fields.rowLabel).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+  });
+
   it("sends the label to review when a bare-number quote is printed for two rows", () => {
     const pages = pageMap({
       page: 1,
@@ -599,6 +641,101 @@ describe("table value read from the cited cell", () => {
         status: "needs_review",
         issue: "visual_review_required",
       });
+    }
+  });
+
+  it("sends the value to review when the located cell is not the quoted text", () => {
+    const withNote = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Sector", "Scope 1 (tCO2e)"],
+          rows: [
+            ["Residential", "850"],
+            ["Commercial", "1,200 (a)"],
+          ],
+        },
+      ],
+    });
+    const [v] = verifyObservations(
+      cellObs({
+        quote: "850",
+        value: "1,200",
+        locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+      }),
+      withNote,
+      ccTextMatch,
+    );
+    expect(v.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends the value to review when the locator names two cells", () => {
+    const twoCells = [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,200", "1,300"]],
+      },
+    ];
+    const twoTables = [
+      {
+        id: "p1_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,200"]],
+      },
+      {
+        id: "p1_t2",
+        headers: ["Sector", "Scope 1 (tCO2e)"],
+        rows: [["Commercial", "1,300"]],
+      },
+    ];
+    for (const tables of [twoCells, twoTables]) {
+      const [v] = verifyObservations(
+        cellObs({
+          locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
+        }),
+        pageMap({ page: 1, text: "...", tables }),
+        ccTextMatch,
+      );
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    }
+  });
+
+  it("never reads a value from the row-label column", () => {
+    const years = pageMap({
+      page: 1,
+      text: "...",
+      tables: [
+        {
+          id: "p1_t1",
+          headers: ["Year", "Scope 1 (tCO2e)"],
+          rows: [
+            ["2019", "850"],
+            ["2020", "900"],
+          ],
+        },
+      ],
+    });
+    for (const locator of [
+      undefined,
+      { rowLabel: "2019" },
+      { columnHeader: "Year" },
+      { rowLabel: "2019", columnHeader: "Year" },
+    ]) {
+      const [v] = verifyObservations(
+        cellObs({ value: "2019", quote: "2019", locator }),
+        years,
+        ccTextMatch,
+      );
+      expect(v.fields.value?.status).not.toBe("verified");
     }
   });
 });

@@ -244,22 +244,25 @@ export function buildCheckedResult(input: {
   }
 
   const documentPages = input.pageText.documentPages;
-  const pagesSearched = [...new Set(parsed.output.pagesReviewed)]
-    .filter((p) => p >= 1 && (documentPages === null || p <= documentPages))
-    .sort((a, b) => a - b);
+  const reviewed = parsed.output.pagesReviewed;
   const fieldCoverage = (fieldId: string): FieldCoverage => {
-    const own = observations.filter((o) => o.fieldId === fieldId);
-    // Coverage says whether the amount was found on the page; whether every
-    // claim about it holds is the verification's job.
-    const state: FieldCoverageState = own.some(
-      (o) => o.verification.fields.value?.status === "verified",
+    // Several entries for one field add up.
+    const pagesSearched = [
+      ...new Set(
+        reviewed.filter((r) => r.fieldId === fieldId).flatMap((r) => r.pages),
+      ),
+    ]
+      .filter((p) => p >= 1 && (documentPages === null || p <= documentPages))
+      .sort((a, b) => a - b);
+    // Coverage says whether the extractor returned something for the field;
+    // whether it holds on the page is the verification's job.
+    const state: FieldCoverageState = observations.some(
+      (o) => o.fieldId === fieldId,
     )
       ? "found"
-      : own.length > 0
-        ? "ambiguous"
-        : pagesSearched.length > 0
-          ? "not_found_in_scope"
-          : "not_searched";
+      : pagesSearched.length > 0
+        ? "not_found_in_scope"
+        : "not_searched";
     return { fieldId, state, pagesSearched };
   };
 
@@ -285,7 +288,7 @@ export function buildCheckedResult(input: {
     coverage: {
       requestedScope: "full_document",
       documentPages: input.pageText.documentPages,
-      modelReportedReviewed: new Set(parsed.output.pagesReviewed).size,
+      modelReportedReviewed: new Set(reviewed.flatMap((r) => r.pages)).size,
       pagesWithVerifiedEvidence: verifiedPages.size,
       fields: input.adapter.fields.map((f) => fieldCoverage(f.id)),
     },

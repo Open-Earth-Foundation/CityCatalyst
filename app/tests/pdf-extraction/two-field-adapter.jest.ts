@@ -42,20 +42,29 @@ function observation(
   printed: { unit?: string | null; year?: string | null } = {},
 ): Observation {
   const claims = { value, unit: null, year: null, ...printed };
-  const claimEvidence: Observation["claimEvidence"] = {};
-  for (const [claim, text] of Object.entries(claims)) {
-    if (text !== null)
-      claimEvidence[claim as keyof typeof claimEvidence] = evidenceId;
-  }
+  const claimEvidence = Object.fromEntries(
+    Object.entries(claims).map(([claim, text]) => [
+      claim,
+      text === null ? null : evidenceId,
+    ]),
+  );
   return { fieldId, printed: claims, claimEvidence, componentOf: null };
 }
 
 const textEvidence = (id: string, quote: string): Evidence => ({
   id,
   page: 1,
+  printedPageLabel: null,
   kind: "text",
   quote,
+  locator: null,
 });
+
+/** Both fields searched on page 1. */
+const BOTH_ON_PAGE_1 = [
+  { fieldId: "population", pages: [1] },
+  { fieldId: "hazard", pages: [1] },
+];
 
 function run(
   candidates: unknown,
@@ -103,7 +112,7 @@ function candidates(hazard: Observation, hazardQuote = HAZARD_QUOTE) {
       textEvidence("ev_1", POPULATION_QUOTE),
       textEvidence("ev_2", hazardQuote),
     ],
-    pagesReviewed: [1],
+    pagesReviewed: BOTH_ON_PAGE_1,
   };
 }
 
@@ -113,7 +122,7 @@ const hazardIn = (value: string, quote: string, page = PAGE) =>
     {
       observations: [observation("hazard", value, "ev_1")],
       evidence: [textEvidence("ev_1", quote)],
-      pagesReviewed: [1],
+      pagesReviewed: [{ fieldId: "hazard", pages: [1] }],
     },
     onPage(page),
   ).observations[0];
@@ -230,6 +239,49 @@ describe("the two-field test adapter", () => {
   });
 });
 
+describe("coverage per field", () => {
+  const longDocument: PageTextResult = { ...onPage(PAGE), documentPages: 20 };
+
+  it("separates a field searched without a find from a field never searched", () => {
+    const result = run(
+      {
+        observations: [],
+        evidence: [],
+        pagesReviewed: [{ fieldId: "hazard", pages: [17] }],
+      },
+      longDocument,
+    );
+    expect(result.coverage.fields).toEqual([
+      { fieldId: "population", state: "not_searched", pagesSearched: [] },
+      { fieldId: "hazard", state: "not_found_in_scope", pagesSearched: [17] },
+    ]);
+    expect(result.coverage.modelReportedReviewed).toBe(1);
+  });
+
+  it("marks a field with a candidate found even when it reports no searched pages", () => {
+    const result = run(
+      {
+        observations: [population()],
+        evidence: [textEvidence("ev_1", POPULATION_QUOTE)],
+        pagesReviewed: [
+          { fieldId: "hazard", pages: [2, 1] },
+          { fieldId: "hazard", pages: [1, 17] },
+        ],
+      },
+      longDocument,
+    );
+    expect(result.coverage.fields).toEqual([
+      { fieldId: "population", state: "found", pagesSearched: [] },
+      {
+        fieldId: "hazard",
+        state: "not_found_in_scope",
+        pagesSearched: [1, 2, 17],
+      },
+    ]);
+    expect(result.coverage.modelReportedReviewed).toBe(3);
+  });
+});
+
 describe("text values in prose", () => {
   it("never verifies a hazard the quote does not name", () => {
     const o = hazardIn("Drought", HAZARD_QUOTE);
@@ -303,7 +355,7 @@ describe("text values in prose", () => {
       {
         observations: [observation("hazard", "Flooding", "ev_1")],
         evidence: [textEvidence("ev_1", "Flooding")],
-        pagesReviewed: [1],
+        pagesReviewed: [{ fieldId: "hazard", pages: [1] }],
       },
       onPage(page, [
         {
@@ -343,14 +395,23 @@ describe("text values in a table", () => {
   const hazardCell = (
     value: string,
     quote: string,
-    locator?: Evidence["locator"],
+    locator: Evidence["locator"],
     pageText: PageTextResult = page,
   ) =>
     run(
       {
         observations: [observation("hazard", value, "ev_1")],
-        evidence: [{ id: "ev_1", page: 1, kind: "table", quote, locator }],
-        pagesReviewed: [1],
+        evidence: [
+          {
+            id: "ev_1",
+            page: 1,
+            printedPageLabel: null,
+            kind: "table",
+            quote,
+            locator,
+          },
+        ],
+        pagesReviewed: [{ fieldId: "hazard", pages: [1] }],
       },
       pageText,
     ).observations[0].verification.fields.value;
@@ -365,7 +426,12 @@ describe("text values in a table", () => {
   });
 
   it("sends a quote without a full locator to review", () => {
-    expect(hazardCell("Flooding", "Flooding", { rowLabel: "East" })).toEqual({
+    expect(
+      hazardCell("Flooding", "Flooding", {
+        rowLabel: "East",
+        columnHeader: null,
+      }),
+    ).toEqual({
       status: "needs_review",
       issue: "visual_review_required",
     });

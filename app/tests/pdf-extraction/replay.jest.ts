@@ -42,7 +42,13 @@ const saved: SavedResponse = {
   synthetic: false,
   model: "test-model",
   usage: { promptTokens: 1200, completionTokens: 300 },
-  envelope: { data: { observations: [], evidence: [], pagesReviewed: [1] } },
+  envelope: {
+    data: {
+      observations: [],
+      evidence: [],
+      pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
+    },
+  },
 };
 
 describe("replay method", () => {

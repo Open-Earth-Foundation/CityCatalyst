@@ -31,6 +31,7 @@ const validEvidence = {
   printedPageLabel: null,
   kind: "text",
   quote: "Total emissions were 1,200 tCO2e",
+  locator: null,
 };
 
 describe("PDF extraction contracts", () => {
@@ -118,13 +119,20 @@ describe("PDF extraction contracts", () => {
         rowLabel: null,
         reference: null,
       },
-      claimEvidence: { value: "ev_1" },
+      claimEvidence: {
+        value: "ev_1",
+        unit: "ev_1",
+        scope: null,
+        year: "ev_1",
+        rowLabel: null,
+        reference: null,
+      },
       componentOf: null,
     };
     const output = {
       observations: [observation],
       evidence: [validEvidence],
-      pagesReviewed: [3],
+      pagesReviewed: [{ fieldId: "stationary_energy.total", pages: [3] }],
     };
     expect(candidateOutputSchema.safeParse(output).success).toBe(true);
     const { printed: _printed, ...rest } = observation;
@@ -156,7 +164,7 @@ describe("PDF extraction contracts", () => {
         {
           fieldId: "a",
           printed,
-          claimEvidence: { value: "ev_1" },
+          claimEvidence: { value: "ev_1", year: null },
           componentOf: null,
         },
       ],

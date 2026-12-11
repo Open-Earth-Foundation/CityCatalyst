@@ -338,8 +338,9 @@ function matchesLocator(
   { table, row, col }: Cell,
   tm: TextMatch,
 ) {
-  const matches = (expected: string | undefined, actual: string) =>
-    expected === undefined || tm.normalize(expected) === tm.normalize(actual);
+  // A locator part that is null or absent does not constrain the cell.
+  const matches = (expected: string | null | undefined, actual: string) =>
+    expected == null || tm.normalize(expected) === tm.normalize(actual);
   return (
     matches(ev.locator?.rowLabel, table.rows[row][0]) &&
     matches(ev.locator?.columnHeader, table.headers[col])
@@ -394,10 +395,10 @@ function verifyValue(
     // from any cell equal to the quote: a quote taken from another row would
     // otherwise verify the amount for the wrong row. Without a full locator,
     // the quote has to equal exactly one cell.
+    const { rowLabel, columnHeader } = ev.locator ?? {};
     const cells =
-      ev.locator?.rowLabel !== undefined &&
-      ev.locator?.columnHeader !== undefined
-        ? cellsAtLocator(page, ev.locator.rowLabel, ev.locator.columnHeader, tm)
+      rowLabel != null && columnHeader != null
+        ? cellsAtLocator(page, rowLabel, columnHeader, tm)
         : locatedCells(page, ev, tm).filter((cell) => cell.col !== 0);
     if (cells.length !== 1) return review("visual_review_required");
     const { table, row, col } = cells[0];
@@ -468,7 +469,7 @@ function verifyTextValue(
         ? review("visual_review_required")
         : fail("quote_not_on_page");
     const { rowLabel, columnHeader } = ev.locator ?? {};
-    if (rowLabel === undefined || columnHeader === undefined)
+    if (rowLabel == null || columnHeader == null)
       return review("visual_review_required");
     const cells = cellsAtLocator(page, rowLabel, columnHeader, tm);
     if (cells.length !== 1) return review("visual_review_required");
@@ -936,9 +937,8 @@ export function verifyObservations(
     const units: UnitVocabulary = conversion
       ? (printed) => conversion.canonicalUnit(printed)
       : plainUnit;
-    const valueEvidenceId = obs.claimEvidence.value;
-    const ev =
-      valueEvidenceId === undefined ? undefined : evidence.get(valueEvidenceId);
+    // A null evidence id cites nothing, like an absent one.
+    const ev = evidence.get(obs.claimEvidence.value ?? "");
     const page = ev ? pages.get(ev.page) : undefined;
     if (ev?.kind === "text" && page && !prosePages.has(ev.page))
       prosePages.set(ev.page, proseFromPage(page));

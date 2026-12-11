@@ -90,7 +90,14 @@ describe("checked evidence for a single observation", () => {
   const header = "Scope 1 (tCO2e)";
   const rowLabel = "Residential buildings";
   type Observation = CandidateOutput["observations"][number];
-  type Evidence = CandidateOutput["evidence"][number];
+  /** Evidence as a test writes it; `checkResult` sets the strict fields it leaves out to null. */
+  type Evidence = Omit<
+    CandidateOutput["evidence"][number],
+    "printedPageLabel" | "locator"
+  > &
+    Partial<
+      Pick<CandidateOutput["evidence"][number], "printedPageLabel" | "locator">
+    >;
 
   function checkResult(
     markdown: string,
@@ -113,12 +120,20 @@ describe("checked evidence for a single observation", () => {
             reference: null,
             ...printed,
           },
-          claimEvidence: { value: valueEvidence.id, ...claimEvidence },
+          claimEvidence: {
+            ...Object.fromEntries(adapter.claims.map((c) => [c, null])),
+            value: valueEvidence.id,
+            ...claimEvidence,
+          },
           componentOf: null,
         },
       ],
-      evidence: [valueEvidence, ...otherEvidence],
-      pagesReviewed: [1],
+      evidence: [valueEvidence, ...otherEvidence].map((e) => ({
+        printedPageLabel: null,
+        locator: null,
+        ...e,
+      })),
+      pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
     };
     const pages = pageTextFromOcrResult({
       ...sampleOcr,
@@ -266,8 +281,8 @@ describe("checked evidence for a single observation", () => {
       "duplicated ID",
       "unit",
       [
-        { id: "unit", page: 1, kind: "table", quote: "8.75" },
-        { id: "unit", page: 1, kind: "table", quote: header },
+        { id: "unit", page: 1, kind: "table", quote: "8.75", locator: null },
+        { id: "unit", page: 1, kind: "table", quote: header, locator: null },
       ],
     ],
   ] satisfies [string, string | undefined, Evidence[]][])(
@@ -300,7 +315,7 @@ describe("checked evidence for a single observation", () => {
           page: 1,
           kind: "table",
           quote: header,
-          locator: { columnHeader: header },
+          locator: { rowLabel: null, columnHeader: header },
         },
         {
           id: "row",
@@ -314,9 +329,11 @@ describe("checked evidence for a single observation", () => {
     expect(observation.verification.status).toBe("verified");
     expect(observation.claimEvidence).toEqual({
       value: "cell",
-      scope: "header",
       unit: "header",
+      scope: "header",
+      year: null,
       rowLabel: "row",
+      reference: null,
     });
   });
 
@@ -1102,7 +1119,7 @@ describe("pipeline", () => {
     saved.envelope.data = {
       observations: [],
       evidence: [],
-      pagesReviewed: [1],
+      pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
     };
     const result = run(saved);
     expect(result.observations).toEqual([]);
@@ -1118,7 +1135,7 @@ describe("pipeline", () => {
     expect(summarize(result).reviewRequired).toBe(false);
   });
 
-  it("marks the field not_searched when no page was reviewed", () => {
+  it("marks the field not_searched when the model reports no searched pages for it", () => {
     const saved = clone(sampleResponse);
     saved.envelope.data = { observations: [], evidence: [], pagesReviewed: [] };
     const result = run(saved);
@@ -1132,18 +1149,47 @@ describe("pipeline", () => {
     expect(summarize(result).reviewRequired).toBe(true);
   });
 
-  it("marks the field found when a value is verified and ambiguous when none is", () => {
-    // The sample's row labels need review, but its amounts are on the page.
+  it("marks the field found when the extractor returned a candidate", () => {
     expect(run(sampleResponse).coverage.fields).toEqual([
       { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
     ]);
+  });
+
+  it("keeps coverage found when the only candidate fails verification", () => {
+    // The model reads 850.2; the page prints 805.2.
     const saved = clone(sampleResponse);
-    for (const o of saved.envelope.data.observations) o.printed.value = "9999";
-    expect(run(saved).coverage.fields).toEqual([
+    const data = saved.envelope.data as CandidateOutput;
+    data.observations = [data.observations[1]];
+    const pt: PageTextResult = {
+      ...pageText,
+      pages: new Map(
+        [...pageText.pages].map(([n, p]) => [
+          n,
+          { ...p, text: p.text.replace("850.2", "805.2") },
+        ]),
+      ),
+    };
+    const result = run(saved, pt);
+    expect(result.observations[0].printed.value).toBe("850.2");
+    expect(result.observations[0].verification.status).toBe("failed");
+    expect(result.coverage.fields).toEqual([
+      { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
+    ]);
+  });
+
+  it("counts each page once across the fields that searched it", () => {
+    const saved = clone(sampleResponse);
+    (saved.envelope.data as CandidateOutput).pagesReviewed = [
+      { fieldId: "ghgi.emissions_cell", pages: [3, 1] },
+      { fieldId: "ghgi.emissions_cell", pages: [1, 2] },
+    ];
+    const result = run(saved, { ...pageText, documentPages: 3 });
+    expect(result.coverage.modelReportedReviewed).toBe(3);
+    expect(result.coverage.fields).toEqual([
       {
         fieldId: "ghgi.emissions_cell",
-        state: "ambiguous",
-        pagesSearched: [1],
+        state: "found",
+        pagesSearched: [1, 2, 3],
       },
     ]);
   });
@@ -1273,7 +1319,9 @@ describe("pipeline", () => {
                 value: "e1",
                 unit: "e1",
                 scope: "e1",
+                year: null,
                 rowLabel: "e1",
+                reference: null,
               },
               componentOf: null,
             },
@@ -1285,9 +1333,10 @@ describe("pipeline", () => {
               printedPageLabel: null,
               kind: "text",
               quote: "Residential buildings Scope1 1.200,5 tCO2e",
+              locator: null,
             },
           ],
-          pagesReviewed: [1],
+          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
         },
       },
     };
@@ -1328,8 +1377,11 @@ describe("pipeline", () => {
               },
               claimEvidence: {
                 value: "e1",
+                unit: unit === null ? null : "e1",
                 scope: "e1",
-                ...(unit === null ? {} : { unit: "e1" }),
+                year: null,
+                rowLabel: null,
+                reference: null,
               },
               componentOf: null,
             },
@@ -1341,9 +1393,10 @@ describe("pipeline", () => {
               printedPageLabel: null,
               kind: "text",
               quote,
+              locator: null,
             },
           ],
-          pagesReviewed: [1],
+          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
         },
       },
     });
@@ -1497,7 +1550,9 @@ describe("pipeline", () => {
                 value: "e1",
                 unit: "e1",
                 scope: "e1",
+                year: null,
                 rowLabel: "e1",
+                reference: null,
               },
               componentOf: null,
             },
@@ -1509,9 +1564,10 @@ describe("pipeline", () => {
               printedPageLabel: null,
               kind: "text",
               quote,
+              locator: null,
             },
           ],
-          pagesReviewed: [1],
+          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
         },
       },
     });
@@ -1605,7 +1661,9 @@ describe("adapter check issues reach the status (R26)", () => {
             value: `e${i}`,
             unit: `e${i}`,
             scope: `e${i}`,
-            ...(reference ? { reference: `e${i}` } : {}),
+            year: null,
+            rowLabel: null,
+            reference: reference ? `e${i}` : null,
           },
           componentOf,
         })),
@@ -1615,8 +1673,9 @@ describe("adapter check issues reach the status (R26)", () => {
           printedPageLabel: null,
           kind: "text",
           quote,
+          locator: null,
         })),
-        pagesReviewed: [1],
+        pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
       },
     },
   };

@@ -54,20 +54,22 @@ export const extractionRequestSchema = z.object({
 });
 export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
 
-// No lower bound on page: a bad page must not fail the whole run, verification
-// flags it later.
+// Strict structured-output modes (OpenAI's included) need every property
+// listed as required and no others: a value that may be unknown is null, never
+// omitted. No lower bound on page: a bad page must not fail the whole run,
+// verification flags it later.
 export const candidateEvidenceSchema = z.strictObject({
   id: z.string().min(1),
   page: z.number().int(),
-  printedPageLabel: z.string().nullish(),
+  printedPageLabel: z.string().nullable(),
   kind: z.enum(["text", "table"]),
   quote: z.string(),
   locator: z
     .strictObject({
-      rowLabel: z.string().optional(),
-      columnHeader: z.string().optional(),
+      rowLabel: z.string().nullable(),
+      columnHeader: z.string().nullable(),
     })
-    .optional(),
+    .nullable(),
 });
 
 export interface CandidateOutput {
@@ -76,40 +78,45 @@ export interface CandidateOutput {
     printed: { value: string } & Partial<
       Record<Exclude<ClaimField, "value">, string | null>
     >;
-    claimEvidence: Partial<Record<ClaimField, string>>;
+    /** An evidence id per declared claim; null when the claim has none. */
+    claimEvidence: Partial<Record<ClaimField, string | null>>;
     componentOf: number | null;
   }>;
   evidence: Array<z.infer<typeof candidateEvidenceSchema>>;
-  pagesReviewed: number[];
+  /** The physical pages the model searched for each field. A field without an entry was not searched. */
+  pagesReviewed: Array<{ fieldId: string; pages: number[] }>;
 }
 
 /**
  * The strict output schema of one adapter: only its field IDs and the claims it
- * declares. Strict objects give the JSON Schema `additionalProperties: false`,
- * and every declared claim is required (strict structured-output modes need
- * every property listed; a claim the page does not give is null).
+ * declares. Every object is strict and requires every property it declares, so
+ * the JSON Schema has `additionalProperties: false` and a full `required` list
+ * at every level, as strict structured-output modes need. A claim the page does
+ * not give, and the evidence id of such a claim, are null.
  */
 export function buildCandidateSchema(input: {
   fieldIds: [string, ...string[]];
   claims: readonly ClaimField[];
 }): z.ZodType<CandidateOutput> {
   const printed: Record<string, z.ZodType> = {};
+  const claimEvidence: Record<string, z.ZodType> = {};
   for (const claim of input.claims) {
     printed[claim] = claim === "value" ? z.string() : z.string().nullable();
+    claimEvidence[claim] = z.string().nullable();
   }
+  const fieldId = z.enum(input.fieldIds);
   const observation = z.strictObject({
-    fieldId: z.enum(input.fieldIds),
+    fieldId,
     printed: z.strictObject(printed),
-    claimEvidence: z.partialRecord(
-      z.enum(input.claims as [ClaimField, ...ClaimField[]]),
-      z.string(),
-    ),
+    claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
   });
   return z.strictObject({
     observations: z.array(observation),
     evidence: z.array(candidateEvidenceSchema),
-    pagesReviewed: z.array(z.number().int()),
+    pagesReviewed: z.array(
+      z.strictObject({ fieldId, pages: z.array(z.number().int()) }),
+    ),
   }) as unknown as z.ZodType<CandidateOutput>;
 }
 
@@ -178,7 +185,7 @@ export interface CheckedObservation {
   observationId: string;
   fieldId: string;
   printed: CandidateOutput["observations"][number]["printed"];
-  claimEvidence: Partial<Record<ClaimField, string>>;
+  claimEvidence: CandidateOutput["observations"][number]["claimEvidence"];
   /** Position in candidates of the total this value is a component of. */
   componentOf: number | null;
   parsed: {
@@ -196,17 +203,19 @@ export interface CheckedObservation {
 }
 
 /**
- * `found`: at least one observation whose value is verified on the page.
- * `ambiguous`: observations, but no verified value. `not_found_in_scope`: the pages in `pagesSearched` were read and
- * gave no observation. `not_searched`: no page was read.
+ * Whether the extractor returned something for a field, apart from whether it
+ * verified. `found`: at least one observation, whatever its verification
+ * status. `not_found_in_scope`: no observation, and the pages in
+ * `pagesSearched` were searched for the field. `not_searched`: no observation
+ * and no page searched for the field.
  */
 export type FieldCoverageState =
-  "found" | "ambiguous" | "not_found_in_scope" | "not_searched";
+  "found" | "not_found_in_scope" | "not_searched";
 
 export interface FieldCoverage {
   fieldId: string;
   state: FieldCoverageState;
-  /** Physical pages the method reports it read, sorted. */
+  /** Physical pages the method reports it searched for this field, sorted. */
   pagesSearched: number[];
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import type {
-  AdapterField,
-  CandidateOutput,
-  ClaimField,
+import {
+  type AdapterField,
+  type CandidateOutput,
+  CLAIM_FIELDS,
+  type ClaimField,
 } from "@/backend/pdf-extraction/contracts";
 import type { PageText } from "@/backend/pdf-extraction/page-text";
 import {
@@ -26,7 +27,7 @@ interface ObsInput {
   page?: number;
   kind?: Evidence["kind"];
   locator?: Evidence["locator"];
-  /** Overrides the default claimEvidence (every non-null claim cites ev_1). */
+  /** Overrides the default claimEvidence (every non-null claim cites ev_1); claims left out cite null. */
   claimEvidence?: Partial<Record<ClaimField, string>>;
   extraEvidence?: Evidence[];
 }
@@ -48,14 +49,20 @@ function observation(input: ObsInput): Observation {
     rowLabel: input.rowLabel ?? null,
     reference: input.reference ?? null,
   };
-  const claimEvidence: Partial<Record<ClaimField, string>> = {};
-  for (const [field, text] of Object.entries(printed)) {
-    if (text !== null) claimEvidence[field as ClaimField] = "ev_1";
-  }
+  const claimEvidence = Object.fromEntries(
+    CLAIM_FIELDS.map((field) => [
+      field,
+      input.claimEvidence
+        ? (input.claimEvidence[field] ?? null)
+        : printed[field] === null
+          ? null
+          : "ev_1",
+    ]),
+  );
   return {
     fieldId: "ghgi.emissions_cell",
     printed,
-    claimEvidence: input.claimEvidence ?? claimEvidence,
+    claimEvidence,
     componentOf: null,
   };
 }
@@ -67,13 +74,16 @@ function obs(input: ObsInput): CandidateOutput {
       {
         id: "ev_1",
         page: input.page ?? 1,
+        printedPageLabel: null,
         kind: input.kind ?? "text",
         quote: input.quote ?? PROSE_QUOTE,
-        ...(input.locator ? { locator: input.locator } : {}),
+        locator: input.locator ?? null,
       },
       ...(input.extraEvidence ?? []),
     ],
-    pagesReviewed: [input.page ?? 1],
+    pagesReviewed: [
+      { fieldId: "ghgi.emissions_cell", pages: [input.page ?? 1] },
+    ],
   };
 }
 
@@ -506,7 +516,14 @@ describe("verifyObservations, prose context", () => {
         quote: "Residential Scope1 1200.5 tCO2e",
         claimEvidence: { value: "ev_1", unit: "ev_1", year: "ev_2" },
         extraEvidence: [
-          { id: "ev_2", page: 1, kind: "text", quote: "Inventory Year 2022" },
+          {
+            id: "ev_2",
+            page: 1,
+            printedPageLabel: null,
+            kind: "text",
+            quote: "Inventory Year 2022",
+            locator: null,
+          },
         ],
       }),
       pages,
@@ -648,7 +665,7 @@ describe("table value read from the cited cell", () => {
 
   it("sends the value to review when the evidence does not locate one cell", () => {
     for (const locator of [
-      { rowLabel: "Residential" },
+      { rowLabel: "Residential", columnHeader: null },
       { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
     ]) {
       const [v] = verify(cellObs({ locator }), pages);
@@ -738,9 +755,9 @@ describe("table value read from the cited cell", () => {
       ],
     });
     for (const locator of [
-      undefined,
-      { rowLabel: "2019" },
-      { columnHeader: "Year" },
+      null,
+      { rowLabel: "2019", columnHeader: null },
+      { rowLabel: null, columnHeader: "Year" },
       { rowLabel: "2019", columnHeader: "Year" },
     ]) {
       const [v] = verify(

@@ -124,7 +124,7 @@ describe("check-hiap-jobs route", () => {
   it("rejects a Bearer token that is only a no-break space", async () => {
     const request = new NextRequest(
       "http://localhost/api/v1/cron/check-hiap-jobs",
-      { headers: { Authorization: "Bearer  " } },
+      { headers: { Authorization: "Bearer \u00a0" } },
     );
 
     const response = await GET(request);
@@ -174,7 +174,7 @@ describe("check-hiap-jobs route", () => {
     delete process.env.CC_CRON_JOB_API_KEY;
     const request = new NextRequest(
       "http://localhost/api/v1/cron/check-hiap-jobs",
-      { headers: { Authorization: "Bearer  " } },
+      { headers: { Authorization: "Bearer \u00a0" } },
     );
 
     const response = await GET(request);

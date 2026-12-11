@@ -25,9 +25,11 @@ import type { Inventory } from "@/models/Inventory";
  *    - Start ONE batch for that project
  * 3. If ANY PENDING jobs exist, skip batch starting (wait for completion)
  * 
- * SECURITY: The ingress blocks /api/v1/cron/* from external access (see k8s/cc-ingress.yml).
- * Callers inside the cluster can still reach the service, so the handler also requires
- * `Authorization: Bearer <CC_CRON_JOB_API_KEY>`. It returns 401 when the header is missing,
+ * SECURITY: k8s/cc-ingress.yml is configured to return 403 for paths matching ^/api/v1/cron/,
+ * but next.config.mjs also serves this handler at /api/cron/check-hiap-jobs and
+ * /api/v0/cron/check-hiap-jobs, which that rule does not match, and in-cluster callers bypass
+ * the ingress. The API key check below is therefore the real control: the handler requires
+ * `Authorization: Bearer <CC_CRON_JOB_API_KEY>` and returns 401 when the header is missing,
  * the token is empty or wrong, or CC_CRON_JOB_API_KEY is not configured.
  * 
  * @swagger

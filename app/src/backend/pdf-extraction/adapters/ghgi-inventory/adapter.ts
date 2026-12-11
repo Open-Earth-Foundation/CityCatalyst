@@ -1,5 +1,9 @@
 import path from "node:path";
-import { candidateOutputSchema, type ExtractionAdapter } from "../../contracts";
+import {
+  buildCandidateSchema,
+  CLAIM_FIELDS,
+  type ExtractionAdapter,
+} from "../../contracts";
 import { checkComparableTotals, createGpcReferenceCheck } from "./checks";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
 
@@ -13,6 +17,8 @@ export const GHGI_ADAPTER_DIR = path.join(
   "src/backend/pdf-extraction/adapters/ghgi-inventory",
 );
 
+const FIELD_ID = "ghgi.emissions_cell";
+
 export function createGhgiAdapter(deps: {
   isKnownGpcReference: (reference: string) => boolean;
 }): ExtractionAdapter<GhgiContext> {
@@ -22,11 +28,16 @@ export function createGhgiAdapter(deps: {
     resourceDir: GHGI_ADAPTER_DIR,
     matches: [{ module: "ghgi", category: "inventory_emissions" }],
     contextSchema: ghgiContextSchema,
-    outputSchema: candidateOutputSchema,
+    outputSchema: buildCandidateSchema({
+      fieldIds: [FIELD_ID],
+      claims: CLAIM_FIELDS,
+    }),
     prompt: "prompt.md",
     additionalPrompts: [],
-    fieldId: "ghgi.emissions_cell",
-    targetUnit: "t_CO2e",
+    // convertObservations still converts it to t CO2e until the conversion
+    // moves into the field.
+    fields: [{ id: FIELD_ID, valueKind: "number" }],
+    claims: CLAIM_FIELDS,
     checks: [
       checkComparableTotals,
       createGpcReferenceCheck(deps.isKnownGpcReference),

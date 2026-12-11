@@ -10,7 +10,7 @@
     "data": {
       "observations": [
         {
-          "fieldId": "row_1",
+          "fieldId": "ghgi.emissions_cell",
           "printed": {
             "value": "1200.5",
             "unit": "tCO2e",
@@ -28,7 +28,7 @@
           "componentOf": null
         },
         {
-          "fieldId": "row_2",
+          "fieldId": "ghgi.emissions_cell",
           "printed": {
             "value": "850.2",
             "unit": "tCO2e",
@@ -45,7 +45,7 @@
           "componentOf": null
         },
         {
-          "fieldId": "row_3",
+          "fieldId": "ghgi.emissions_cell",
           "printed": {
             "value": "3400.0",
             "unit": "tCO2e",
@@ -63,7 +63,7 @@
           "componentOf": null
         },
         {
-          "fieldId": "row_4",
+          "fieldId": "ghgi.emissions_cell",
           "printed": {
             "value": "410.8",
             "unit": "tCO2e",

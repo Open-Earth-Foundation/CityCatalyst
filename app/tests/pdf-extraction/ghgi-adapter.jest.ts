@@ -4,7 +4,11 @@ import {
   createGpcReferenceCheck,
 } from "@/backend/pdf-extraction/adapters/ghgi-inventory/checks";
 import { ghgiContextSchema } from "@/backend/pdf-extraction/adapters/ghgi-inventory/schemas";
-import { isKnownGpcReference } from "@/backend/pdf-extraction/host/citycatalyst";
+import {
+  ghgiAdapter,
+  isKnownGpcReference,
+} from "@/backend/pdf-extraction/host/citycatalyst";
+import * as z from "zod/v4";
 
 function obs(
   n: number,
@@ -171,3 +175,21 @@ describe("ghgiContextSchema", () => {
     expect(ghgiContextSchema.safeParse({}).success).toBe(false);
   });
 });
+
+describe("ghgi adapter output schema", () => {
+  it("declares one number field and a strict JSON Schema", () => {
+    expect(ghgiAdapter.fields.map((f) => f.id)).toEqual([
+      "ghgi.emissions_cell",
+    ]);
+    const json = z.toJSONSchema(ghgiAdapter.outputSchema) as JsonSchemaNode;
+    const observation = json.properties.observations.items;
+    expect(observation.additionalProperties).toBe(false);
+    expect(observation.properties.printed.additionalProperties).toBe(false);
+    expect(observation.properties.fieldId.enum).toEqual([
+      "ghgi.emissions_cell",
+    ]);
+  });
+});
+
+// Loose view of the generated JSON Schema, enough to read it in assertions.
+type JsonSchemaNode = any; // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -32,8 +32,8 @@ export function checkComparableTotals(
         index !== totalIndex &&
         c.normalized &&
         c.normalized.unit === total.normalized!.unit &&
-        c.printed.scope === total.printed.scope &&
-        c.printed.year === total.printed.year,
+        (c.printed.scope ?? null) === (total.printed.scope ?? null) &&
+        (c.printed.year ?? null) === (total.printed.year ?? null),
     );
     if (!comparable) continue;
     const reportedTotal = new Decimal(total.normalized.value);
@@ -65,7 +65,7 @@ export function createGpcReferenceCheck(
   return (observations) => {
     const issues: Issue[] = [];
     for (const o of observations) {
-      const reference = o.printed.reference;
+      const reference = o.printed.reference ?? null;
       if (reference === null || isKnownReference(reference)) continue;
       issues.push({
         id: `i${issues.length + 1}`,

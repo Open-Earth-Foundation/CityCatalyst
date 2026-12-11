@@ -104,7 +104,7 @@ export function convertObservations(
     // Verification skips a null unit without an outcome; a value with no unit
     // is not an amount anyone can use.
     if (
-      obs.printed.unit === null &&
+      (obs.printed.unit ?? null) === null &&
       verification[index].fields.value?.status === "verified"
     ) {
       issue("unsupported_unit", "unit");
@@ -112,7 +112,7 @@ export function convertObservations(
     }
     if (!isVerified(verification[index])) return record;
 
-    const unit = canonicalUnit(obs.printed.unit);
+    const unit = canonicalUnit(obs.printed.unit ?? null);
     if (!unit) {
       issue("unsupported_unit", "unit");
       return record;
@@ -126,7 +126,7 @@ export function convertObservations(
       record.normalized = convertToTarget(
         number.value as Decimal,
         unit,
-        adapter.targetUnit,
+        "t_CO2e",
       );
     } catch (error) {
       if (
@@ -176,8 +176,7 @@ export function buildCheckedResult(input: {
     }
     return {
       observationId: parsed.observationIds[index],
-      // The adapter owns the field ID; the model does not set it reliably.
-      fieldId: input.adapter.fieldId,
+      fieldId: c.fieldId,
       printed: c.printed,
       claimEvidence: c.claimEvidence,
       componentOf: c.componentOf,
@@ -270,7 +269,7 @@ export function buildCheckedResult(input: {
       documentPages: input.pageText.documentPages,
       modelReportedReviewed: new Set(parsed.output.pagesReviewed).size,
       pagesWithVerifiedEvidence: verifiedPages.size,
-      fields: [fieldCoverage(input.adapter.fieldId)],
+      fields: input.adapter.fields.map((f) => fieldCoverage(f.id)),
     },
     issues,
     qualityStatus,

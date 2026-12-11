@@ -82,8 +82,15 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   if (adapter.matches.length === 0) {
     problems.push(`${adapter.id}: matches is empty`);
   }
-  if (!adapter.fieldId) {
-    problems.push(`${adapter.id}: fieldId is empty`);
+  if (adapter.fields.length === 0) {
+    problems.push(`${adapter.id}: fields is empty`);
+  }
+  const ids = adapter.fields.map((f) => f.id);
+  if (new Set(ids).size !== ids.length) {
+    problems.push(`${adapter.id}: duplicate field IDs`);
+  }
+  if (!adapter.claims.includes("value")) {
+    problems.push(`${adapter.id}: claims must include "value"`);
   }
   return problems;
 }

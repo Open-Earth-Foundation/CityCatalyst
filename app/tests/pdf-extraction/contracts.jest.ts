@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import * as z from "zod/v4";
 import {
   candidateEvidenceSchema,
-  candidateOutputSchema,
+  buildCandidateSchema,
   CONTRACT_VERSION,
   ExtractionStageError,
   extractionRequestSchema,
@@ -102,6 +102,11 @@ describe("PDF extraction contracts", () => {
     expect(candidateEvidenceSchema.safeParse(validEvidence).success).toBe(true);
   });
 
+  const candidateOutputSchema = buildCandidateSchema({
+    fieldIds: ["stationary_energy.total"],
+    claims: ["value", "unit", "scope", "year", "rowLabel", "reference"],
+  });
+
   it("accepts a candidate output and rejects one missing printed fields", () => {
     const observation = {
       fieldId: "stationary_energy.total",
@@ -129,8 +134,43 @@ describe("PDF extraction contracts", () => {
     ).toBe(false);
   });
 
-  it("converts the candidate schema to JSON Schema", () => {
-    expect(z.toJSONSchema(candidateOutputSchema).type).toBe("object");
+  it("converts the candidate schema to a strict JSON Schema", () => {
+    const json = z.toJSONSchema(candidateOutputSchema) as JsonSchemaNode;
+    expect(json.type).toBe("object");
+    const observation = json.properties.observations.items;
+    expect(json.additionalProperties).toBe(false);
+    expect(observation.additionalProperties).toBe(false);
+    expect(observation.properties.printed.additionalProperties).toBe(false);
+    expect(observation.properties.printed.required.sort()).toEqual(
+      ["rowLabel", "reference", "scope", "unit", "value", "year"].sort(),
+    );
+  });
+
+  it("builds printed from the declared claims only", () => {
+    const schema = buildCandidateSchema({
+      fieldIds: ["a"],
+      claims: ["value", "year"],
+    });
+    const observation = (printed: object) => ({
+      observations: [
+        {
+          fieldId: "a",
+          printed,
+          claimEvidence: { value: "ev_1" },
+          componentOf: null,
+        },
+      ],
+      evidence: [],
+      pagesReviewed: [],
+    });
+    expect(
+      schema.safeParse(observation({ value: "1", year: null })).success,
+    ).toBe(true);
+    expect(schema.safeParse(observation({ value: "1" })).success).toBe(false);
+    expect(
+      schema.safeParse(observation({ value: "1", year: null, unit: "t" }))
+        .success,
+    ).toBe(false);
   });
 
   it("exposes the failure code on ExtractionStageError", () => {
@@ -141,3 +181,6 @@ describe("PDF extraction contracts", () => {
     expect(error.message).toBe("hash differs");
   });
 });
+
+// Loose view of the generated JSON Schema, enough to read it in assertions.
+type JsonSchemaNode = any; // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -11,10 +11,12 @@ import {
   estimateCost,
   PRICE_TABLE_VERSION,
 } from "@/backend/pdf-extraction/pricing";
-import { candidateOutputSchema } from "@/backend/pdf-extraction/contracts";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
-import { pageTextFromOcrResult } from "@/backend/pdf-extraction/host/citycatalyst";
+import {
+  ghgiAdapter,
+  pageTextFromOcrResult,
+} from "@/backend/pdf-extraction/host/citycatalyst";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type { ExtractionMethodInput } from "@/backend/pdf-extraction/contracts";
 
@@ -206,7 +208,9 @@ describe("saved fixtures", () => {
   it.each(["base", "unresolved"] as const)(
     "%s: candidates validate and every value verifies",
     (name) => {
-      const output = candidateOutputSchema.parse(variants[name].envelope.data);
+      const output = ghgiAdapter.outputSchema.parse(
+        variants[name].envelope.data,
+      );
       expect(output.observations.map((o) => o.printed.value)).toEqual([
         "1200.5",
         "850.2",

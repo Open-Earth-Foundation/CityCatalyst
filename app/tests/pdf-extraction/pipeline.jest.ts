@@ -97,7 +97,7 @@ describe("checked evidence for a single observation", () => {
     const data: CandidateOutput = {
       observations: [
         {
-          fieldId: "row_1",
+          fieldId: "ghgi.emissions_cell",
           printed: {
             value: "1.25",
             unit: "tCO2e",
@@ -1048,12 +1048,31 @@ describe("pipeline", () => {
     expect(ids).toEqual(ids.map((_, i) => `i${i + 1}`));
   });
 
-  it("takes the field ID from the adapter, not the candidate", () => {
+  it("keeps each observation's field ID", () => {
     const result = run(sampleResponse);
     expect(result.observations.length).toBeGreaterThan(0);
     for (const o of result.observations) {
       expect(o.fieldId).toBe("ghgi.emissions_cell");
     }
+  });
+
+  it("throws invalid_model_output for a field ID the adapter does not declare", () => {
+    const saved = clone(sampleResponse);
+    (saved.envelope.data as CandidateOutput).observations[0].fieldId = "row_1";
+    expect(() => parseCandidates(ghgiAdapter, saved.envelope.data)).toThrow(
+      expect.objectContaining({ code: "invalid_model_output" }),
+    );
+  });
+
+  it("throws invalid_model_output for a printed key the adapter does not declare", () => {
+    const saved = clone(sampleResponse);
+    Object.assign(
+      (saved.envelope.data as CandidateOutput).observations[0].printed,
+      { extra: "x" },
+    );
+    expect(() => parseCandidates(ghgiAdapter, saved.envelope.data)).toThrow(
+      expect.objectContaining({ code: "invalid_model_output" }),
+    );
   });
 
   it("copies componentOf from the candidate", () => {
@@ -1117,7 +1136,7 @@ describe("pipeline", () => {
         data: {
           observations: [
             {
-              fieldId: "row_1",
+              fieldId: "ghgi.emissions_cell",
               printed: {
                 value: "1.200,5",
                 unit: "tCO2e",
@@ -1206,7 +1225,7 @@ describe("pipeline", () => {
         data: {
           observations: [
             {
-              fieldId: "row_1",
+              fieldId: "ghgi.emissions_cell",
               printed: {
                 value,
                 unit,
@@ -1313,7 +1332,7 @@ describe("adapter check issues reach the status (R26)", () => {
     envelope: {
       data: {
         observations: rows.map(([value, componentOf, reference], i) => ({
-          fieldId: `row_${i + 1}`,
+          fieldId: "ghgi.emissions_cell",
           printed: {
             value,
             unit: "tCO2e",

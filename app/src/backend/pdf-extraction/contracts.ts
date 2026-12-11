@@ -75,40 +75,79 @@ export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
 
 // No lower bound on page: a bad page must not fail the whole run, verification
 // flags it later.
-export const candidateEvidenceSchema = z.object({
+export const candidateEvidenceSchema = z.strictObject({
   id: z.string().min(1),
   page: z.number().int(),
   printedPageLabel: z.string().nullish(),
   kind: z.enum(["text", "table"]),
   quote: z.string(),
   locator: z
-    .object({
+    .strictObject({
       rowLabel: z.string().optional(),
       columnHeader: z.string().optional(),
     })
     .optional(),
 });
 
-export const candidateObservationSchema = z.object({
-  fieldId: z.string().min(1),
-  printed: z.object({
-    value: z.string(),
-    unit: z.string().nullable(),
-    scope: z.string().nullable(),
-    year: z.string().nullable(),
-    rowLabel: z.string().nullable(),
-    reference: z.string().nullable(),
-  }),
-  claimEvidence: z.partialRecord(z.enum(CLAIM_FIELDS), z.string()),
-  componentOf: z.number().int().nullable(),
-});
+export interface CandidateOutput {
+  observations: Array<{
+    fieldId: string;
+    printed: { value: string } & Partial<
+      Record<Exclude<ClaimField, "value">, string | null>
+    >;
+    claimEvidence: Partial<Record<ClaimField, string>>;
+    componentOf: number | null;
+  }>;
+  evidence: Array<z.infer<typeof candidateEvidenceSchema>>;
+  pagesReviewed: number[];
+}
 
-export const candidateOutputSchema = z.object({
-  observations: z.array(candidateObservationSchema),
-  evidence: z.array(candidateEvidenceSchema),
-  pagesReviewed: z.array(z.number().int()),
-});
-export type CandidateOutput = z.infer<typeof candidateOutputSchema>;
+/**
+ * The strict output schema of one adapter: only its field IDs and the claims it
+ * declares. Strict objects give the JSON Schema `additionalProperties: false`,
+ * and every declared claim is required (strict structured-output modes need
+ * every property listed; a claim the page does not give is null).
+ */
+export function buildCandidateSchema(input: {
+  fieldIds: [string, ...string[]];
+  claims: readonly ClaimField[];
+}): z.ZodType<CandidateOutput> {
+  const printed: Record<string, z.ZodType> = {};
+  for (const claim of input.claims) {
+    printed[claim] = claim === "value" ? z.string() : z.string().nullable();
+  }
+  const observation = z.strictObject({
+    fieldId: z.enum(input.fieldIds),
+    printed: z.strictObject(printed),
+    claimEvidence: z.partialRecord(
+      z.enum(input.claims as [ClaimField, ...ClaimField[]]),
+      z.string(),
+    ),
+    componentOf: z.number().int().nullable(),
+  });
+  return z.strictObject({
+    observations: z.array(observation),
+    evidence: z.array(candidateEvidenceSchema),
+    pagesReviewed: z.array(z.number().int()),
+  }) as unknown as z.ZodType<CandidateOutput>;
+}
+
+/**
+ * Converts a printed amount of one field to the unit the adapter reports it in.
+ * Declared here for the core to consume; fields without one are not converted.
+ */
+export interface UnitConversion {
+  target: string;
+  canonicalUnit(printed: string | null): string | null;
+  rules: ReadonlyMap<string, { rule: string; places: number }>;
+}
+
+/** One value an adapter extracts. */
+export interface AdapterField {
+  id: string;
+  valueKind: "number" | "text";
+  conversion?: UnitConversion;
+}
 
 export interface SourceRef {
   documentId: string;
@@ -255,13 +294,14 @@ export interface ExtractionAdapter<Ctx = unknown> {
   resourceDir: string;
   matches: Array<{ module: string; category: string }>;
   contextSchema: z.ZodType<Ctx>;
-  outputSchema: typeof candidateOutputSchema;
+  outputSchema: z.ZodType<CandidateOutput>;
   /** Paths relative to `resourceDir`. */
   prompt: string;
   additionalPrompts: string[];
-  /** The field every observation of this adapter fills. */
-  fieldId: string;
-  targetUnit: "t_CO2e";
+  /** The fields this adapter extracts; each observation names one. */
+  fields: readonly AdapterField[];
+  /** The claims each observation prints; always includes "value". */
+  claims: readonly ClaimField[];
   checks: Array<(observations: CheckedObservation[]) => Issue[]>;
 }
 

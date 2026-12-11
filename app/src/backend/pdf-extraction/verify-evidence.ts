@@ -854,12 +854,12 @@ export function verifyObservations(
     };
     const valueVerified = fields.value?.status === "verified";
     const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
-      .map((f) => obs.printed[f])
+      .map((f) => obs.printed[f] ?? null)
       .filter((t): t is string => t !== null);
 
     for (const field of CLAIM_FIELDS) {
       if (field === "value") continue;
-      const claim = obs.printed[field];
+      const claim = obs.printed[field] ?? null;
       // Only Scope 1, 2 or 3 is a scope; "Scope 1+2" or "Other" is unresolved.
       if (field === "scope" && (claim === null || !SCOPE.test(claim.trim()))) {
         fields.scope = review("scope_unresolved");
@@ -877,7 +877,7 @@ export function verifyObservations(
                 evidence: evidence.get(obs.claimEvidence[field] ?? ""),
                 contextTexts,
                 value: obs.printed.value,
-                year: obs.printed.year,
+                year: obs.printed.year ?? null,
               },
               ev,
               page,

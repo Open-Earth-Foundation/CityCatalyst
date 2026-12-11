@@ -70,10 +70,23 @@ describe("adapter registration", () => {
     ]);
   });
 
-  it("reports an adapter with an empty field ID", () => {
-    expect(checkAdapterRegistration({ ...ghgiAdapter, fieldId: "" })).toEqual([
-      expect.stringContaining("fieldId"),
+  it("reports an adapter with no fields", () => {
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields: [] })).toEqual([
+      expect.stringContaining("fields"),
     ]);
+  });
+
+  it("reports duplicate field IDs", () => {
+    const [field] = ghgiAdapter.fields;
+    expect(
+      checkAdapterRegistration({ ...ghgiAdapter, fields: [field, field] }),
+    ).toEqual([expect.stringContaining("duplicate")]);
+  });
+
+  it("reports claims without value", () => {
+    expect(
+      checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),
+    ).toEqual([expect.stringContaining("claims")]);
   });
 
   it("puts the shared citation prompt before the adapter prompt", () => {

@@ -186,6 +186,8 @@ export interface ECRFRowData {
   emissionFactorCH4?: number;
   emissionFactorN2O?: number;
   emissionFactorTotalCO2e?: number;
+  /** CIRIS "Emission factor - Data Quality" (high/medium/low). */
+  emissionFactorQuality?: string;
   /** File explanation for a notation key (CIRIS AD / method description). */
   notationExplanation?: string;
   year?: number;
@@ -689,10 +691,9 @@ export default class ECRFImportService {
         : undefined;
 
       const activityDataQualityHeader = this.findHeader(headers, [
+        "activity data - data quality",
         "activity data quality",
         "activity_data_quality",
-        "data quality",
-        "data_quality",
       ]);
       const activityDataQuality = activityDataQualityHeader
         ? row[activityDataQualityHeader]?.toString().trim()
@@ -821,6 +822,23 @@ export default class ECRFImportService {
         ],
       );
 
+      const emissionFactorQualityHeader =
+        detectedColumns.emissionFactorQuality !== undefined
+          ? headers[detectedColumns.emissionFactorQuality]
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - data quality",
+                "emission factor data quality",
+                "ef - data quality",
+                "ef data quality",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
+      const emissionFactorQuality = emissionFactorQualityHeader
+        ? row[emissionFactorQualityHeader]?.toString().trim()
+        : undefined;
+
       // Empty emissions and no notation: silent skip (CIRIS template filler rows).
       const hasEmissions =
         hasSignedNumericValue(co2) ||
@@ -907,6 +925,7 @@ export default class ECRFImportService {
         emissionFactorCH4,
         emissionFactorN2O,
         emissionFactorTotalCO2e,
+        emissionFactorQuality,
         rowIndex: i,
         sourceRowNumber,
         errors: rowErrors.length > 0 ? rowErrors : undefined,
@@ -1343,6 +1362,7 @@ export default class ECRFImportService {
         emissionFactorCH4: num(row.emissionFactorCH4),
         emissionFactorN2O: num(row.emissionFactorN2O),
         emissionFactorTotalCO2e: num(row.emissionFactorTotalCO2e),
+        emissionFactorQuality: row.emissionFactorQuality?.trim() || undefined,
         ...(row.omitFromTotal === true ? { omitFromTotal: true } : {}),
       });
     }

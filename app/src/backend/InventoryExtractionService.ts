@@ -191,6 +191,7 @@ export type ExtractedRow = {
   emissionFactorCH4?: number | null;
   emissionFactorN2O?: number | null;
   emissionFactorTotalCO2e?: number | null;
+  emissionFactorQuality?: string | null;
   /** 1-based Excel row in the source sheet, when the file was parsed from xlsx. */
   sourceRowNumber?: number | null;
 };

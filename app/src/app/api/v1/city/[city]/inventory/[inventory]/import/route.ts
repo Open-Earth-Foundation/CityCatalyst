@@ -94,6 +94,7 @@ import {
   extractCirisWorkbookTotalTonnes,
   extractCirisCityContext,
   extractCirisDifferingSectors,
+  extractCirisInventorySourceMetadata,
   sumCirisEcrfImportedTonnes,
 } from "@/backend/ciris-workbook";
 import { isOmittedGPCReference } from "@/util/GHGI/reported-totals";
@@ -462,7 +463,12 @@ async function runUploadProcessingInBackground(
             }
           : {}),
         ...(isCIRIS
-          ? { cityContext: extractCirisCityContext(parsedData.sheets) }
+          ? {
+              cityContext: extractCirisCityContext(parsedData.sheets),
+              inventorySourceMetadata: extractCirisInventorySourceMetadata(
+                parsedData.sheets,
+              ),
+            }
           : {}),
       },
       lastUpdated: new Date(),

@@ -443,6 +443,57 @@ function verifyValue(
   );
 }
 
+/**
+ * A text value is a name, not an amount: number parsing and the number guards
+ * do not apply. In prose it has to occur exactly once in the quote as whole
+ * words ("Flood" is not in "Flooding"); in a table it has to be the whole cell
+ * that a full locator points to.
+ */
+function verifyTextValue(
+  ev: Evidence | undefined,
+  page: PageText | undefined,
+  prose: string | undefined,
+  value: string,
+  tm: TextMatch,
+): FieldOutcome {
+  if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
+  const claim = tm.normalize(value);
+  const quote = tm.normalize(ev.quote);
+  if (ev.kind === "table") {
+    if (tableCells(page, ev.quote, tm).length === 0)
+      return occurrences(tm.normalize(page.text), claim).length > 0
+        ? review("visual_review_required")
+        : fail("quote_not_on_page");
+    const { rowLabel, columnHeader } = ev.locator ?? {};
+    if (rowLabel === undefined || columnHeader === undefined)
+      return review("visual_review_required");
+    const cells = cellsAtLocator(page, rowLabel, columnHeader, tm);
+    if (cells.length !== 1) return review("visual_review_required");
+    const { table, row, col } = cells[0];
+    const cell = tm.normalize(table.rows[row][col]);
+    // The quote must be that cell too: a quote from another row is no proof.
+    return claim !== "" && cell === claim && cell === quote
+      ? { status: "verified", method: "exact_cell" }
+      : review("visual_review_required");
+  }
+  const source = prose ?? page.text;
+  const text = tm.normalize(source);
+  const starts = quoteStarts(text, quote);
+  if (starts.length === 0)
+    return source !== page.text && tm.normalize(page.text).includes(quote)
+      ? review("visual_review_required")
+      : fail("quote_not_on_page");
+  // Whole words also on the page, at every place the quote is printed, so a
+  // quote cut inside a word ("Flood" out of "Flooding") does not count.
+  const inQuote = occurrences(quote, claim);
+  return inQuote.length === 1 &&
+    starts.every((q) =>
+      standalone(text, q + inQuote[0], q + inQuote[0] + claim.length),
+    )
+    ? { status: "verified", method: "in_quote" }
+    : review("visual_review_required");
+}
+
 function verifyTableContext(
   { field, claim, contextTexts, evidence, value }: Claim,
   ev: Evidence,
@@ -869,7 +920,7 @@ export function verifyObservations(
 
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
-    const conversion = fieldById(fields, obs.fieldId).conversion;
+    const { valueKind, conversion } = fieldById(fields, obs.fieldId);
     // Each field reads units in its own vocabulary, never in another field's.
     // Without a conversion any unit text counts as a unit, so a range such as
     // "100 MWh to 200 MWh" still sends its amounts to review.
@@ -884,7 +935,10 @@ export function verifyObservations(
       prosePages.set(ev.page, proseFromPage(page));
     const prose = ev ? prosePages.get(ev.page) : undefined;
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
-      value: verifyValue(ev, page, prose, obs.printed.value, textMatch, units),
+      value:
+        valueKind === "text"
+          ? verifyTextValue(ev, page, prose, obs.printed.value, textMatch)
+          : verifyValue(ev, page, prose, obs.printed.value, textMatch, units),
     };
     const valueVerified = outcomes.value?.status === "verified";
     const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")

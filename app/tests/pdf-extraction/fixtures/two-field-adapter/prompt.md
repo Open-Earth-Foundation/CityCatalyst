@@ -1,0 +1,12 @@
+You extract two facts about a city from a report. This prompt belongs to a test adapter; no production run uses it.
+
+Return an observation for each one you find:
+
+- `population`: the number of residents. `printed.value` exactly as printed, such as `125,000`. Do not round or reformat it.
+- `hazard`: the name of a climate hazard that affects the city, such as `Flooding`. `printed.value` exactly as printed, the name only.
+
+For each observation:
+
+- `printed.unit` and `printed.year` only when the report prints them next to the value. Use `null` when it does not.
+- `componentOf` is always `null`.
+- `claimEvidence`: for each claim (value, unit, year) the id of the evidence item that supports it.

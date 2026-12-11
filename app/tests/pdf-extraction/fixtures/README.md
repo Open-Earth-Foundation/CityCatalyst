@@ -30,3 +30,8 @@ Notes:
 To replace these with a real capture, run the OCR and the extraction once with
 provider credentials, save them under the same names with `synthetic: false`
 and the reported model and token usage, then fill `PRICE_TABLE` in `pricing.ts`.
+
+`two-field-adapter.ts` and `two-field-adapter/prompt.md` are not about the PDF:
+they define `test.two_fields`, an adapter used only by
+`two-field-adapter.jest.ts` and never registered, with a number field
+(`population`, no conversion) and a text field (`hazard`).

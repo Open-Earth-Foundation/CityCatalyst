@@ -1,0 +1,344 @@
+import { describe, expect, it } from "@jest/globals";
+import {
+  buildCheckedResult,
+  convertObservations,
+  parseCandidates,
+} from "@/backend/pdf-extraction/pipeline";
+import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import {
+  checkAdapterRegistration,
+  loadAdapterPrompt,
+} from "@/backend/pdf-extraction/registry";
+import { registry } from "@/backend/pdf-extraction/host/citycatalyst";
+import type {
+  CandidateOutput,
+  NumberFormat,
+} from "@/backend/pdf-extraction/contracts";
+import type {
+  PageTextResult,
+  ParsedTable,
+} from "@/backend/pdf-extraction/page-text";
+import { twoFieldAdapter } from "./fixtures/two-field-adapter";
+
+type Observation = CandidateOutput["observations"][number];
+type Evidence = CandidateOutput["evidence"][number];
+
+const PAGE =
+  "The city had 125,000 residents in 2024. Flooding affects the eastern districts.";
+const POPULATION_QUOTE = "The city had 125,000 residents in 2024.";
+const HAZARD_QUOTE = "Flooding affects the eastern districts.";
+
+const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult => ({
+  pages: new Map([[1, { page: 1, text, tables }]]),
+  documentPages: 1,
+  producer: "test",
+});
+
+function observation(
+  fieldId: string,
+  value: string,
+  evidenceId: string,
+  printed: { unit?: string | null; year?: string | null } = {},
+): Observation {
+  const claims = { value, unit: null, year: null, ...printed };
+  const claimEvidence: Observation["claimEvidence"] = {};
+  for (const [claim, text] of Object.entries(claims)) {
+    if (text !== null)
+      claimEvidence[claim as keyof typeof claimEvidence] = evidenceId;
+  }
+  return { fieldId, printed: claims, claimEvidence, componentOf: null };
+}
+
+const textEvidence = (id: string, quote: string): Evidence => ({
+  id,
+  page: 1,
+  kind: "text",
+  quote,
+});
+
+function run(
+  candidates: unknown,
+  pageText: PageTextResult = onPage(PAGE),
+  hint?: NumberFormat,
+) {
+  const adapter = twoFieldAdapter;
+  const parsed = parseCandidates(adapter, candidates);
+  const verification = verifyObservations(
+    parsed.output,
+    pageText.pages,
+    defaultTextMatch,
+    adapter.fields,
+  );
+  const conversion = convertObservations(
+    parsed,
+    verification,
+    pageText.pages,
+    adapter,
+    hint,
+  );
+  return buildCheckedResult({
+    runId: "run-1",
+    source: { documentId: "doc-1", version: 1 },
+    adapter,
+    parsed,
+    verification,
+    conversion,
+    pageText,
+    lineage: {
+      rawOutputRef: "extraction:run-1:1",
+      verificationRef: "verification:run-1:1",
+      conversionRef: "conversion:run-1:1",
+    },
+  });
+}
+
+const population = (printed?: { unit?: string | null; year?: string | null }) =>
+  observation("population", "125,000", "ev_1", { year: "2024", ...printed });
+
+function candidates(hazard: Observation, hazardQuote = HAZARD_QUOTE) {
+  return {
+    observations: [population(), hazard],
+    evidence: [
+      textEvidence("ev_1", POPULATION_QUOTE),
+      textEvidence("ev_2", hazardQuote),
+    ],
+    pagesReviewed: [1],
+  };
+}
+
+/** The hazard observation of a run, checked against one prose quote. */
+const hazardIn = (value: string, quote: string, page = PAGE) =>
+  run(
+    {
+      observations: [observation("hazard", value, "ev_1")],
+      evidence: [textEvidence("ev_1", quote)],
+      pagesReviewed: [1],
+    },
+    onPage(page),
+  ).observations[0];
+
+describe("the two-field test adapter", () => {
+  it("is not registered in the production registry", () => {
+    expect(() => registry.getAdapter("test.two_fields", "1.0.0")).toThrow(
+      "not registered",
+    );
+  });
+
+  it("registers soundly and loads its prompt after the provenance prompt", () => {
+    expect(checkAdapterRegistration(twoFieldAdapter)).toEqual([]);
+    const { text, resourceHashes } = loadAdapterPrompt(twoFieldAdapter);
+    expect(text.indexOf("Every claim you return")).toBe(0);
+    expect(text).toContain("`hazard`: the name of a climate hazard");
+    expect(Object.keys(resourceHashes)).toEqual([
+      "core:prompts/provenance.md",
+      "prompt.md",
+    ]);
+  });
+
+  it("verifies a number field and a text field and keeps both field IDs", () => {
+    const result = run(
+      candidates(observation("hazard", "Flooding", "ev_2")),
+      onPage(PAGE),
+      "en-US",
+    );
+    const [pop, hazard] = result.observations;
+    expect(result.observations.map((o) => o.fieldId)).toEqual([
+      "population",
+      "hazard",
+    ]);
+    expect(pop.verification.status).toBe("verified");
+    expect(pop.verification.fields.year).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+    expect(pop.parsed).toEqual({
+      value: "125000",
+      unit: null,
+      numberFormat: "en-US",
+    });
+    expect(pop.normalized).toBeNull();
+    expect(hazard.verification.status).toBe("verified");
+    expect(hazard.verification.fields.value).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+    expect(hazard.parsed).toBeNull();
+    expect(hazard.normalized).toBeNull();
+    expect(result.coverage.fields).toEqual([
+      { fieldId: "population", state: "found", pagesSearched: [1] },
+      { fieldId: "hazard", state: "found", pagesSearched: [1] },
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.qualityStatus).toBe("verified");
+  });
+
+  it("sends the unit claim residents of the unconverted population to review (R50)", () => {
+    const result = run({
+      ...candidates(observation("hazard", "Flooding", "ev_2")),
+      observations: [
+        population({ unit: "residents" }),
+        observation("hazard", "Flooding", "ev_2"),
+      ],
+    });
+    const pop = result.observations[0];
+    expect(pop.verification.fields.value?.status).toBe("verified");
+    expect(pop.verification.fields.unit).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(pop.verification.status).toBe("needs_review");
+  });
+
+  it("does not let a text value decide the number format of population", () => {
+    // "1.000,5" proves de-DE on its own. Read as a number it would turn the
+    // en-US 125,000 into 125.
+    const page = "The city had 125,000 residents in 2024. Hazard code 1.000,5.";
+    const result = run(
+      candidates(
+        observation("hazard", "1.000,5", "ev_2"),
+        "Hazard code 1.000,5.",
+      ),
+      onPage(page),
+      "en-US",
+    );
+    const [pop, hazard] = result.observations;
+    expect(hazard.verification.fields.value?.status).toBe("verified");
+    expect(pop.parsed).toEqual({
+      value: "125000",
+      unit: null,
+      numberFormat: "en-US",
+    });
+  });
+
+  it("rejects an observation with a GHGI field ID", () => {
+    expect(() =>
+      run(candidates(observation("ghgi.emissions_cell", "Flooding", "ev_2"))),
+    ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
+  });
+
+  it("rejects a scope claim, which this adapter does not declare", () => {
+    const hazard = observation("hazard", "Flooding", "ev_2");
+    expect(() =>
+      run(
+        candidates({
+          ...hazard,
+          printed: { ...hazard.printed, scope: null },
+        }),
+      ),
+    ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
+  });
+});
+
+describe("text values in prose", () => {
+  it("never verifies a hazard the quote does not name", () => {
+    const o = hazardIn("Drought", HAZARD_QUOTE);
+    expect(o.verification.fields.value?.status).not.toBe("verified");
+    expect(o.verification.status).not.toBe("verified");
+  });
+
+  it("does not verify Flood inside Flooding", () => {
+    expect(hazardIn("Flood", HAZARD_QUOTE).verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a word the quote cuts out of a longer word", () => {
+    expect(hazardIn("Flood", "Flood").verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("sends a value the quote names twice to review", () => {
+    const page = "Flooding in the east, Flooding in the west.";
+    expect(hazardIn("Flooding", page, page).verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("fails a quote that is not on the page", () => {
+    expect(
+      hazardIn("Flooding", "Flooding affects the north.").verification.fields
+        .value,
+    ).toEqual({ status: "failed", issue: "quote_not_on_page" });
+  });
+
+  it("matches across OCR whitespace and emphasis, as quotes do", () => {
+    const page = "**Flooding**  affects\nthe eastern districts.";
+    expect(
+      hazardIn("Flooding", HAZARD_QUOTE, page).verification.fields.value,
+    ).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("ignores other numbers in the quote, which do not change a name", () => {
+    const quote = "Flooding affects 3 districts.";
+    expect(
+      hazardIn("Flooding", quote, quote).verification.fields.value,
+    ).toEqual({ status: "verified", method: "in_quote" });
+  });
+});
+
+describe("text values in a table", () => {
+  const table: ParsedTable = {
+    id: "t1",
+    headers: ["District", "Main hazard"],
+    rows: [
+      ["East", "Flooding"],
+      ["West", "Flooding risk"],
+    ],
+  };
+  const page = onPage(
+    "| District | Main hazard |\n| --- | --- |\n| East | Flooding |\n| West | Flooding risk |",
+    [table],
+  );
+  const hazardCell = (
+    value: string,
+    quote: string,
+    locator?: Evidence["locator"],
+  ) =>
+    run(
+      {
+        observations: [observation("hazard", value, "ev_1")],
+        evidence: [{ id: "ev_1", page: 1, kind: "table", quote, locator }],
+        pagesReviewed: [1],
+      },
+      page,
+    ).observations[0].verification.fields.value;
+
+  it("verifies the one cell a full locator points to when it equals the value", () => {
+    expect(
+      hazardCell("Flooding", "Flooding", {
+        rowLabel: "East",
+        columnHeader: "Main hazard",
+      }),
+    ).toEqual({ status: "verified", method: "exact_cell" });
+  });
+
+  it("sends a quote without a full locator to review", () => {
+    expect(hazardCell("Flooding", "Flooding", { rowLabel: "East" })).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("does not verify a value that is only part of the located cell", () => {
+    expect(
+      hazardCell("Flooding", "Flooding risk", {
+        rowLabel: "West",
+        columnHeader: "Main hazard",
+      }),
+    ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+  });
+
+  it("does not verify a quote taken from another row than the locator", () => {
+    expect(
+      hazardCell("Flooding", "Flooding", {
+        rowLabel: "West",
+        columnHeader: "Main hazard",
+      }),
+    ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+  });
+});

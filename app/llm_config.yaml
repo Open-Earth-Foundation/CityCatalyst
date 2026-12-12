@@ -5,6 +5,9 @@ models:
   # gpt-4o-mini dropped columns of the Auckland GPC table on 2 calls of 3).
   pdf_extraction:
     name: "gpt-5.6-luna"
+  # Opt-in visual PDF correction and full-document extraction
+  visual_pdf:
+    name: "gpt-6.1-terra"
   # CRVA field extraction (CcraIngestPlugin)
   crva_extraction:
     name: "gpt-5.6-luna"

@@ -71,6 +71,7 @@ describe("LLM file config", () => {
   it("loads the versioned app/llm_config.yaml", () => {
     const config = loadLLMFileConfig();
     expect(config.models.pdf_extraction).toEqual({ name: "gpt-5.6-luna" });
+    expect(config.models.visual_pdf).toEqual({ name: "gpt-6.1-terra" });
     expect(config.models.crva_extraction).toEqual({ name: "gpt-5.6-luna" });
     expect(config.models.file_interpretation).toEqual({
       name: "gpt-4o-mini",

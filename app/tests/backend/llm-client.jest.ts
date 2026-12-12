@@ -21,6 +21,7 @@ const config: LLMConfig = {
   apiKey: "test",
   models: {
     pdf_extraction: { name: "model-pdf" },
+    visual_pdf: { name: "vision" },
     crva_extraction: { name: "model-crva" },
     file_interpretation: { name: "model-interpret", temperature: 0 },
   },

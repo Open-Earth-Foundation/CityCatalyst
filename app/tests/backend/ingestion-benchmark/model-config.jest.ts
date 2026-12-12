@@ -7,6 +7,7 @@ const file = (
 ): LLMFileConfig => ({
   models: {
     pdf_extraction: pdf,
+    visual_pdf: { name: "vision" },
     crva_extraction: { name: "other" },
     file_interpretation: { name: "gpt-4o-mini" },
   },

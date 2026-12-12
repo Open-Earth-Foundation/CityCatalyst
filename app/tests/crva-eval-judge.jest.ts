@@ -805,6 +805,7 @@ describe("judgeClientConfig", () => {
       apiKey: "test",
       models: {
         pdf_extraction: { name: "a" },
+        visual_pdf: { name: "vision" },
         crva_extraction: { name: "b", reasoningEffort: "low" },
         file_interpretation: { name: "c", temperature: 0 },
       },

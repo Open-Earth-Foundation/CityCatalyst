@@ -8,6 +8,8 @@ export type LLMMessageRole = "system" | "user" | "assistant";
 export interface LLMMessage {
   role: LLMMessageRole;
   content: string;
+  /** Optional page image on a user message. */
+  imageDataUrl?: string;
 }
 
 export interface LLMCompleteOptions {
@@ -19,6 +21,9 @@ export interface LLMCompleteOptions {
   maxTokens?: number;
   /** Ask for JSON output; adapter may set response_format / schema hint where supported. Caller still parses. */
   jsonMode?: boolean;
+  /** Request arguments for exactly one named function instead of response_format.
+   * The adapter returns its JSON arguments as content. No function is executed. */
+  functionCall?: { name: string; parameters: Record<string, unknown> };
   /** Strict structured output (OpenAI json_schema); wins over jsonMode. */
   jsonSchema?: { name: string; schema: Record<string, unknown> };
 }
@@ -69,6 +74,7 @@ export class LLMError extends Error {
 /** Roles that pick a model; keys of `models` in llm_config.yaml. */
 export const LLM_USES = [
   "pdf_extraction",
+  "visual_pdf",
   "crva_extraction",
   "file_interpretation",
 ] as const;

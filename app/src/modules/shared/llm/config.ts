@@ -1,6 +1,6 @@
 /**
  * LLM config. The yaml file llm_config.yaml (app root) holds the non-secret settings: per role
- * (pdf_extraction, crva_extraction, file_interpretation) the model name, temperature and
+ * (pdf_extraction, visual_pdf, crva_extraction, file_interpretation) the model name, temperature and
  * reasoning effort, plus api.timeout_ms and api.max_retries. loadLLMFileConfig reads and
  * validates it; the result is cached once per process and the cache is not keyed by path, so
  * changing LLM_CONFIG_PATH after the first load needs resetLLMConfigCache().
@@ -33,6 +33,7 @@ const fileSchema = z
     models: z
       .object({
         pdf_extraction: modelSchema,
+        visual_pdf: modelSchema.default({ name: "gpt-6.1-terra" }),
         crva_extraction: modelSchema,
         file_interpretation: modelSchema,
       })

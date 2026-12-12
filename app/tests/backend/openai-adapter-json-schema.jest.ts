@@ -52,3 +52,23 @@ describe("openaiComplete response_format", () => {
     expect(body.response_format).toEqual({ type: "json_object" });
   });
 });
+
+it("attaches a full page image only to the requesting user message", async () => {
+  const url = "data:image/png;base64,abc";
+  const body = await call({
+    messages: [
+      { role: "system", content: "correct" },
+      { role: "user", content: "ocr", imageDataUrl: url },
+    ],
+  });
+  expect(body.messages).toEqual([
+    { role: "system", content: "correct" },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "ocr" },
+        { type: "image_url", image_url: { url, detail: "high" } },
+      ],
+    },
+  ]);
+});

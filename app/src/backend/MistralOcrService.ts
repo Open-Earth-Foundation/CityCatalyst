@@ -155,11 +155,14 @@ export function buildMistralOcrRequest(
   return request;
 }
 
+// Keep physical page boundaries even when the source text itself contains page markers.
+type PagedOcrResult = MistralOcrResult & { pageMarkdown: string[] };
+
 export function mergeMistralPages(
   response: unknown,
   requestedModel: string,
   annotationMode: PdfOcrAnnotationMode = "none",
-): MistralOcrResult {
+): PagedOcrResult {
   const parsed = responseSchema.safeParse(response);
   if (!parsed.success || parsed.data.pages.length === 0) {
     throw new MistralOcrError(
@@ -212,11 +215,11 @@ export function mergeMistralPages(
       "Mistral OCR returned duplicate table IDs across pages",
     );
   }
-  const markdown = pages
-    .map(
-      (page) =>
-        `<!-- page: ${page.index + 1} -->\n${assemblePageMarkdown(page, tablePages)}`,
-    )
+  const pageMarkdown = pages.map((page) =>
+    assemblePageMarkdown(page, tablePages),
+  );
+  const markdown = pageMarkdown
+    .map((text, i) => `<!-- page: ${i + 1} -->\n${text}`)
     .join("\n\n");
 
   let structured: StructuredDocument;
@@ -234,6 +237,7 @@ export function mergeMistralPages(
 
   return {
     markdown,
+    pageMarkdown,
     pageCount: pages.length,
     model: parsed.data.model || requestedModel,
     structured,
@@ -243,7 +247,7 @@ export function mergeMistralPages(
 export async function convertPdfUrlToMarkdown(
   documentUrl: string,
   annotationMode: PdfOcrAnnotationMode = "none",
-): Promise<MistralOcrResult> {
+): Promise<PagedOcrResult> {
   const config = getPdfOcrConfig();
   const apiKey = process.env.MISTRAL_API_KEY;
   if (!apiKey) {

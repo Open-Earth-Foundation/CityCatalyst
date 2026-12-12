@@ -13,10 +13,20 @@ import type {
 } from "./types";
 import { LLMError, LLMErrorCode } from "./types";
 
-function toOpenAIRole(
-  role: LLMMessage["role"],
-): "system" | "user" | "assistant" {
-  return role;
+function toOpenAIMessage(
+  message: LLMMessage,
+): OpenAI.Chat.ChatCompletionMessageParam {
+  const { role, content, imageDataUrl } = message;
+  if (role === "user" && imageDataUrl) {
+    return {
+      role,
+      content: [
+        { type: "text", text: content },
+        { type: "image_url", image_url: { url: imageDataUrl, detail: "high" } },
+      ],
+    };
+  }
+  return { role, content };
 }
 
 /**
@@ -66,10 +76,7 @@ export async function openaiComplete(
 
   const body: OpenAI.Chat.ChatCompletionCreateParams = {
     model: model.name,
-    messages: options.messages.map((m) => ({
-      role: toOpenAIRole(m.role),
-      content: m.content,
-    })),
+    messages: options.messages.map(toOpenAIMessage),
     ...(model.temperature !== undefined && { temperature: model.temperature }),
     // Newer models (e.g. gpt-4o-mini) require max_completion_tokens; older accept both
     ...(options.maxTokens !== undefined && {

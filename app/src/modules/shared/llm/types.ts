@@ -8,6 +8,8 @@ export type LLMMessageRole = "system" | "user" | "assistant";
 export interface LLMMessage {
   role: LLMMessageRole;
   content: string;
+  /** Optional page image on a user message. */
+  imageDataUrl?: string;
 }
 
 export interface LLMCompleteOptions {
@@ -69,6 +71,7 @@ export class LLMError extends Error {
 /** Roles that pick a model; keys of `models` in llm_config.yaml. */
 export const LLM_USES = [
   "pdf_extraction",
+  "visual_pdf",
   "crva_extraction",
   "file_interpretation",
 ] as const;

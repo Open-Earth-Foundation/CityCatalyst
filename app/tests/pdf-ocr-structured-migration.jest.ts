@@ -78,7 +78,7 @@ describe("structured PDF OCR migration", () => {
     );
   });
 
-  it.each([
+  const readableJobs = [
     ["inventory_import", "queued", null, "worker"],
     ["inventory_import", "running", null, "worker"],
     ["inventory_import", "failed", null, null],
@@ -86,23 +86,29 @@ describe("structured PDF OCR migration", () => {
     ["concept_note_upload", "failed", null, null],
     ["concept_note_upload", "succeeded", null, null],
     ["concept_note_upload", "succeeded", "direct_markdown", null],
-  ] as const)(
-    "leaves %s %s jobs readable at annotation mode none",
-    (sourceType, status, model, leaseOwner) => {
-      expect(
-        migration.transitionExistingJob({
-          sourceType,
-          status,
-          model,
-          leaseOwner,
-        }),
-      ).toEqual({
-        annotationMode: "none",
-        status,
-        leaseOwner,
-      });
-    },
-  );
+  ] as const;
+
+  for (const [label, body] of readableJobs.map(
+    ([sourceType, status, model, leaseOwner]) =>
+      [
+        `leaves ${sourceType} ${status} jobs (model ${model}) readable at annotation mode none`,
+        () => {
+          expect(
+            migration.transitionExistingJob({
+              sourceType,
+              status,
+              model,
+              leaseOwner,
+            }),
+          ).toEqual({
+            annotationMode: "none",
+            status,
+            leaseOwner,
+          });
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("requeues in-flight CNB PDF jobs onto visual context", () => {
     expect(

@@ -1,18 +1,11 @@
 /** @jest-environment jsdom */
 import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { beforeAll, beforeEach, expect, it, jest } from "@jest/globals";
 import type {
   ConceptNoteFunderImport,
   ConceptNoteFunderImportResponse,
 } from "@/util/types";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 import type { FunderImportFlow } from "@/components/ConceptNoteWorkspace/use-funder-import";
 
 const currentImport: ConceptNoteFunderImport = {
@@ -24,6 +17,11 @@ const currentImport: ConceptNoteFunderImport = {
   stage: "converting",
   draft: null,
   error_code: null,
+};
+const funderStart = {
+  runId: "run",
+  uploadId: "upload-1",
+  kind: "funder",
 };
 let serverImport: ConceptNoteFunderImport | null;
 let uploadResult: PromiseWithResolvers<{ uploadId: string }>;
@@ -75,8 +73,8 @@ jest.unstable_mockModule("@/services/api", () => ({
 }));
 
 let useFunderImport: typeof import("@/components/ConceptNoteWorkspace/use-funder-import").useFunderImport;
-let root: Root;
-let container: HTMLDivElement;
+setupDomShims();
+const view = setupTestRoot();
 function Harness({
   runId = "run",
   kind,
@@ -91,7 +89,9 @@ function Harness({
   return null;
 }
 async function render(runId = "run", kind?: "funder" | "template") {
-  await act(async () => root.render(<Harness runId={runId} kind={kind} />));
+  await act(async () =>
+    view.root.render(<Harness runId={runId} kind={kind} />),
+  );
 }
 async function upload(name = "call.pdf", uploadId = "upload-1") {
   await act(async () => {
@@ -102,9 +102,6 @@ async function upload(name = "call.pdf", uploadId = "upload-1") {
 }
 
 beforeAll(async () => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   ({ useFunderImport } =
     await import("@/components/ConceptNoteWorkspace/use-funder-import"));
 });
@@ -120,28 +117,56 @@ beforeEach(async () => {
   discard.mockImplementation(async ({ importId }) => {
     if (serverImport?.import_id === importId) serverImport = null;
   });
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
   await render();
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
-
+// Each merged case starts from a fresh mount, as a separate test would.
 it("starts the import as soon as the file is uploaded and follows its stage", async () => {
   await upload();
-  expect(startImport).toHaveBeenCalledWith({
-    runId: "run",
-    uploadId: "upload-1",
-    kind: "funder",
-  });
+  expect(startImport).toHaveBeenCalledWith(funderStart);
   await render();
   expect(flow.phase).toBe("converting");
   serverImport = { ...currentImport, stage: "reading" };
   await render();
   expect(flow.phase).toBe("reading");
+});
+
+it("ignores a late old upload after choosing a replacement", async () => {
+  let first!: Promise<void>;
+  const oldResult = uploadResult;
+  await act(async () => {
+    first = flow.uploadFile(new File(["pdf"], "old.pdf"));
+  });
+  await act(async () => flow.chooseAnotherFile());
+  uploadResult = Promise.withResolvers();
+  await upload();
+  await act(async () => {
+    oldResult.resolve({ uploadId: "old-upload" });
+    await first;
+  });
+  expect(startImport).toHaveBeenCalledTimes(1);
+  expect(startImport).toHaveBeenCalledWith(funderStart);
+  await render();
+  expect(flow.filename).toBe("call.pdf");
+});
+
+it("reads a template upload and ignores an import of the other kind", async () => {
+  serverImport = currentImport;
+  await render("run", "template");
+  // The funder import belongs to the add-funder flow.
+  expect(flow.phase).toBe("idle");
+  start.mockImplementation(async () => {
+    serverImport = { ...currentImport, kind: "template" };
+    return { funder_import: serverImport };
+  });
+  await upload("form.pdf");
+  expect(startImport).toHaveBeenCalledWith({
+    runId: "run",
+    uploadId: "upload-1",
+    kind: "template",
+  });
+  await render("run", "template");
+  expect(flow.kind).toBe("template");
+  expect(flow.phase).toBe("converting");
 });
 
 it("discards only the late accepted import when cancelled during POST", async () => {
@@ -165,27 +190,37 @@ it("discards only the late accepted import when cancelled during POST", async ()
   expect(flow.phase).toBe("idle");
 });
 
-it("ignores a late old upload after choosing a replacement", async () => {
-  let first!: Promise<void>;
-  const oldResult = uploadResult;
-  await act(async () => {
-    first = flow.uploadFile(new File(["pdf"], "old.pdf"));
-  });
-  await act(async () => flow.chooseAnotherFile());
-  uploadResult = Promise.withResolvers();
-  await upload();
-  await act(async () => {
-    oldResult.resolve({ uploadId: "old-upload" });
-    await first;
+it("preserves a ready draft before uploading into the funder flow", async () => {
+  serverImport = { ...currentImport, status: "ready" };
+  await render("run", "funder");
+  await upload("replacement.pdf");
+  expect(uploadSource).not.toHaveBeenCalled();
+  expect(startImport).not.toHaveBeenCalled();
+  expect(flow.error).toBe("funder-error-draft-pending");
+  expect(serverImport.import_id).toBe("import-1");
+});
+
+it("preserves a ready draft before uploading into the template flow", async () => {
+  serverImport = { ...currentImport, status: "ready" };
+  await render("run", "template");
+  await upload("replacement.pdf");
+  expect(uploadSource).not.toHaveBeenCalled();
+  expect(startImport).not.toHaveBeenCalled();
+  expect(flow.error).toBe("funder-error-draft-pending");
+  expect(serverImport.import_id).toBe("import-1");
+});
+
+it("uploads a replacement after explicitly discarding a ready draft", async () => {
+  serverImport = { ...currentImport, status: "ready" };
+  await render();
+  await act(async () => flow.discard());
+  await render();
+  await upload("replacement.pdf");
+  expect(discardImport).toHaveBeenCalledWith({
+    runId: "run",
+    importId: "import-1",
   });
   expect(startImport).toHaveBeenCalledTimes(1);
-  expect(startImport).toHaveBeenCalledWith({
-    runId: "run",
-    uploadId: "upload-1",
-    kind: "funder",
-  });
-  await render();
-  expect(flow.filename).toBe("call.pdf");
 });
 
 it("keeps a failed start retryable on the same upload", async () => {
@@ -197,11 +232,7 @@ it("keeps a failed start retryable on the same upload", async () => {
   expect(flow.error).toBe("funder-error-import-running");
   await act(async () => flow.retry());
   expect(startImport).toHaveBeenCalledTimes(2);
-  expect(startImport).toHaveBeenLastCalledWith({
-    runId: "run",
-    uploadId: "upload-1",
-    kind: "funder",
-  });
+  expect(startImport).toHaveBeenLastCalledWith(funderStart);
   await render();
   expect(flow.phase).toBe("converting");
 });
@@ -220,57 +251,7 @@ it("retries the conversion before restarting an import whose upload failed", asy
     runId: "run",
     uploadId: "upload-1",
   });
-  expect(startImport).toHaveBeenCalledWith({
-    runId: "run",
-    uploadId: "upload-1",
-    kind: "funder",
-  });
-});
-
-it("reads a template upload and ignores an import of the other kind", async () => {
-  serverImport = currentImport;
-  await render("run", "template");
-  // The funder import belongs to the add-funder flow.
-  expect(flow.phase).toBe("idle");
-  start.mockImplementation(async () => {
-    serverImport = { ...currentImport, kind: "template" };
-    return { funder_import: serverImport };
-  });
-  await upload("form.pdf");
-  expect(startImport).toHaveBeenCalledWith({
-    runId: "run",
-    uploadId: "upload-1",
-    kind: "template",
-  });
-  await render("run", "template");
-  expect(flow.kind).toBe("template");
-  expect(flow.phase).toBe("converting");
-});
-
-it.each(["funder", "template"] as const)(
-  "preserves a ready draft before uploading into the %s flow",
-  async (kind) => {
-    serverImport = { ...currentImport, status: "ready" };
-    await render("run", kind);
-    await upload("replacement.pdf");
-    expect(uploadSource).not.toHaveBeenCalled();
-    expect(startImport).not.toHaveBeenCalled();
-    expect(flow.error).toBe("funder-error-draft-pending");
-    expect(serverImport.import_id).toBe("import-1");
-  },
-);
-
-it("uploads a replacement after explicitly discarding a ready draft", async () => {
-  serverImport = { ...currentImport, status: "ready" };
-  await render();
-  await act(async () => flow.discard());
-  await render();
-  await upload("replacement.pdf");
-  expect(discardImport).toHaveBeenCalledWith({
-    runId: "run",
-    importId: "import-1",
-  });
-  expect(startImport).toHaveBeenCalledTimes(1);
+  expect(startImport).toHaveBeenCalledWith(funderStart);
 });
 
 it("shows the pending-draft conflict if another client created a draft during upload", async () => {

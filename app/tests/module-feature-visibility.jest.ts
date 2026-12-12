@@ -11,28 +11,15 @@ function withFlags(...enabledFlags: FeatureFlags[]) {
 
 describe("Journey Navigator module feature visibility", () => {
   it("shows Concept Note Builder only when both CNB dependencies are enabled", () => {
-    expect(isModuleVisible(Modules.CONCEPT_NOTE_BUILDER.id, withFlags())).toBe(
-      false,
-    );
+    const visible = (...flags: FeatureFlags[]) =>
+      isModuleVisible(Modules.CONCEPT_NOTE_BUILDER.id, withFlags(...flags));
+    expect(visible()).toBe(false);
+    expect(visible(FeatureFlags.CA_SERVICE_INTEGRATION)).toBe(false);
+    expect(visible(FeatureFlags.CONCEPT_NOTE_BUILDER)).toBe(false);
     expect(
-      isModuleVisible(
-        Modules.CONCEPT_NOTE_BUILDER.id,
-        withFlags(FeatureFlags.CA_SERVICE_INTEGRATION),
-      ),
-    ).toBe(false);
-    expect(
-      isModuleVisible(
-        Modules.CONCEPT_NOTE_BUILDER.id,
-        withFlags(FeatureFlags.CONCEPT_NOTE_BUILDER),
-      ),
-    ).toBe(false);
-    expect(
-      isModuleVisible(
-        Modules.CONCEPT_NOTE_BUILDER.id,
-        withFlags(
-          FeatureFlags.CA_SERVICE_INTEGRATION,
-          FeatureFlags.CONCEPT_NOTE_BUILDER,
-        ),
+      visible(
+        FeatureFlags.CA_SERVICE_INTEGRATION,
+        FeatureFlags.CONCEPT_NOTE_BUILDER,
       ),
     ).toBe(true);
   });

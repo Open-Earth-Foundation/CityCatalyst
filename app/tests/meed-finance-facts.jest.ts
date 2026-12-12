@@ -72,7 +72,11 @@ describe("financeFacts", () => {
   });
 
   it("is all zeros for an empty catalog", () => {
-    expect(financeFacts([])).toMatchObject({ total: 0, self: 0, cofinance: 0 });
+    expect(financeFacts([])).toMatchObject({
+      total: 0,
+      self: 0,
+      cofinance: 0,
+    });
   });
 });
 

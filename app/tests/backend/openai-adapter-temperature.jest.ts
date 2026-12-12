@@ -52,13 +52,19 @@ describe("request body", () => {
     expect(body).toHaveProperty("temperature", 0);
   });
 
-  it.each(["gpt-5.6-luna", "gpt-6-luna", "gpt-4o-mini"])(
-    "sends no temperature when the role has none (%s)",
-    async (name) => {
-      const body = await call({ name });
-      expect(body).not.toHaveProperty("temperature");
-    },
-  );
+  for (const [label, caseBody] of (
+    ["gpt-5.6-luna", "gpt-6-luna", "gpt-4o-mini"] as const
+  ).map(
+    (name) =>
+      [
+        `sends no temperature when the role has none (${name})`,
+        async () => {
+          const body = await call({ name });
+          expect(body).not.toHaveProperty("temperature");
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("sends the role's temperature for any model name", async () => {
     const body = await call({ name: "gpt-6-luna", temperature: 1 });

@@ -10,7 +10,9 @@ import { NextRequest } from "next/server";
 
 const enforceRetentionPolicies = jest.fn<() => Promise<{ runId: string }>>();
 const purgeWithdrawnDocumentBytes =
-  jest.fn<() => Promise<{ matched: number; applied: number; failed: number }>>();
+  jest.fn<
+    () => Promise<{ matched: number; applied: number; failed: number }>
+  >();
 const initialize = jest.fn<() => Promise<void>>();
 const emptyBytePurge = { matched: 0, applied: 0, failed: 0 };
 
@@ -35,6 +37,7 @@ beforeAll(async () => {
 });
 
 describe("retention cron authentication", () => {
+  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.CC_CRON_JOB_API_KEY = "cron-secret";
@@ -42,18 +45,25 @@ describe("retention cron authentication", () => {
     purgeWithdrawnDocumentBytes.mockResolvedValue(emptyBytePurge);
   });
 
-  it.each([undefined, "Bearer wrong"])("rejects %s", async (authorization) => {
-    const request = new NextRequest(
-      "http://localhost/api/v1/cron/enforce-retention",
-      {
-        method: "POST",
-        headers: authorization ? { Authorization: authorization } : {},
-      },
-    );
-    expect((await POST(request, routeContext)).status).toBe(401);
-    expect(enforceRetentionPolicies).not.toHaveBeenCalled();
-    expect(purgeWithdrawnDocumentBytes).not.toHaveBeenCalled();
-  });
+  for (const [label, body] of [undefined, "Bearer wrong"].map(
+    (authorization) =>
+      [
+        `rejects ${authorization}`,
+        async () => {
+          const request = new NextRequest(
+            "http://localhost/api/v1/cron/enforce-retention",
+            {
+              method: "POST",
+              headers: authorization ? { Authorization: authorization } : {},
+            },
+          );
+          expect((await POST(request, routeContext)).status).toBe(401);
+          expect(enforceRetentionPolicies).not.toHaveBeenCalled();
+          expect(purgeWithdrawnDocumentBytes).not.toHaveBeenCalled();
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("runs retention for a valid secret", async () => {
     const request = new NextRequest(

@@ -1,6 +1,5 @@
 import {
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -30,11 +29,7 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/backend/NativeInputCatalogService", () => ({
-  registerNativeInput,
-}));
-jest.mock("@/backend/NativeInputCatalogService", () => ({
   registerNativeInput,
 }));
 
@@ -54,11 +49,6 @@ jest.unstable_mockModule("@/backend/GHGINativeInputCatalogService", () => ({
   buildGHGIInventoryInput: jest.fn(),
   buildGHGIOcrArtifactInput: jest.fn(),
 }));
-jest.mock("@/backend/GHGINativeInputCatalogService", () => ({
-  buildGHGIImportedInventorySourceInput: jest.fn(() => ghgiInput),
-  buildGHGIInventoryInput: jest.fn(),
-  buildGHGIOcrArtifactInput: jest.fn(),
-}));
 
 jest.unstable_mockModule(
   "@/backend/hiap/HiapNativeInputCatalogService",
@@ -69,35 +59,24 @@ jest.unstable_mockModule(
     resolveHIAPCatalogScope: jest.fn(),
   }),
 );
-jest.mock("@/backend/hiap/HiapNativeInputCatalogService", () => ({
-  buildHIAPActionPlanInput: jest.fn(),
-  buildHIAPRankingInput: jest.fn(),
-  buildHIAPSelectionInput: jest.fn(),
-  resolveHIAPCatalogScope: jest.fn(),
-}));
 
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn() },
 }));
-jest.mock("@/modules/shared/logger", () => ({
-  logger: { info: jest.fn() },
-}));
 
-let reconcileNativeInputCatalog: typeof import("@/backend/NativeInputCatalogReconciliationService").reconcileNativeInputCatalog;
+const { reconcileNativeInputCatalog } =
+  await import("@/backend/NativeInputCatalogReconciliationService");
 
-beforeAll(async () => {
-  ({ reconcileNativeInputCatalog } =
-    await import("@/backend/NativeInputCatalogReconciliationService"));
-});
+function importedFiles(files: unknown[]) {
+  importedFileModel.findAll.mockImplementation(
+    (options: { where?: unknown }) =>
+      options.where && Object.keys(options.where).length > 0 ? [] : files,
+  );
+}
 
 beforeEach(() => {
   catalogModel.findAll.mockResolvedValue([]);
-  importedFileModel.findAll.mockImplementation(
-    (options: { where?: unknown }) =>
-      options.where && Object.keys(options.where).length > 0
-        ? []
-        : [{ id: "file-1", contentDigest: null }],
-  );
+  importedFiles([{ id: "file-1", contentDigest: null }]);
   ocrJobModel.findAll.mockResolvedValue([]);
   rankingModel.findAll.mockResolvedValue([]);
   actionPlanModel.findAll.mockResolvedValue([]);
@@ -113,6 +92,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+// afterEach work, then beforeEach work, as between separate tests.
 describe("NativeInputCatalog reconciliation", () => {
   it("reports missing registrations without writing in dry-run", async () => {
     const report = await reconcileNativeInputCatalog({
@@ -187,18 +167,9 @@ describe("NativeInputCatalog reconciliation", () => {
   });
 
   it("does not recreate a registration that was withdrawn", async () => {
-    importedFileModel.findAll.mockImplementation(
-      (options: { where?: Record<string, unknown> }) =>
-        options.where && Object.keys(options.where).length > 0
-          ? []
-          : [
-              {
-                id: "file-1",
-                importStatus: "uploaded",
-                contentDigest: null,
-              },
-            ],
-    );
+    importedFiles([
+      { id: "file-1", importStatus: "uploaded", contentDigest: null },
+    ]);
     catalogModel.findAll.mockResolvedValue([
       {
         id: "catalog-withdrawn",
@@ -216,18 +187,9 @@ describe("NativeInputCatalog reconciliation", () => {
   });
 
   it("does not repair a failed GHGI import", async () => {
-    importedFileModel.findAll.mockImplementation(
-      (options: { where?: Record<string, unknown> }) =>
-        options.where && Object.keys(options.where).length > 0
-          ? []
-          : [
-              {
-                id: "file-1",
-                importStatus: "failed",
-                contentDigest: null,
-              },
-            ],
-    );
+    importedFiles([
+      { id: "file-1", importStatus: "failed", contentDigest: null },
+    ]);
 
     const report = await reconcileNativeInputCatalog({ mode: "apply" });
 

@@ -3,22 +3,15 @@
  * jsonMode once per extraction when the provider rejects the schema.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
 
 const complete =
   jest.fn<(args: Record<string, unknown>) => Promise<{ content: string }>>();
 const warn = jest.fn();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "LLM_BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () =>
+  llmModuleMock(complete, "LLM_BAD_REQUEST"),
+);
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { warn, info: jest.fn(), debug: jest.fn(), error: jest.fn() },
 }));
@@ -75,6 +68,16 @@ describe("structured output with jsonMode fallback", () => {
     expect(result.rows.length).toBe(1);
   });
 
+  it("does not treat an unrelated bad request as a schema rejection", async () => {
+    complete.mockRejectedValue(
+      new LLMError("prompt too long", "LLM_BAD_REQUEST" as never),
+    );
+    await expect(extractInventoryFromDocument(SHORT)).rejects.toThrow(
+      "prompt too long",
+    );
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
   it("sends no schema after a rejection and warns once", async () => {
     process.env.LLM_CHUNK_CONCURRENCY = "1";
     try {
@@ -97,15 +100,5 @@ describe("structured output with jsonMode fallback", () => {
     });
     await extractInventoryFromDocument(LONG);
     expect(warn.mock.calls.filter((c) => c[1] === WARNING)).toHaveLength(1);
-  });
-
-  it("does not treat an unrelated bad request as a schema rejection", async () => {
-    complete.mockRejectedValue(
-      new LLMError("prompt too long", "LLM_BAD_REQUEST" as never),
-    );
-    await expect(extractInventoryFromDocument(SHORT)).rejects.toThrow(
-      "prompt too long",
-    );
-    expect(complete).toHaveBeenCalledTimes(1);
   });
 });

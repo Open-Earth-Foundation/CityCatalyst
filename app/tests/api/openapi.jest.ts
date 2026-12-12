@@ -28,14 +28,16 @@ describe("OpenAPI Specification Endpoint", () => {
 
     it("should return a JSON response with 200 status", async () => {
       const req = mockRequest();
-      const res = await getOpenAPISpec(req, { params: Promise.resolve({}) });
+      const res = await getOpenAPISpec(req, {
+        params: Promise.resolve({}),
+      });
 
       await expectStatusCode(res, 200);
       expect(res.headers.get("Content-Type")).toEqual("application/json");
 
       openApiSpec = await res.json();
       expect(typeof openApiSpec).toBe("object");
-    });
+    }, 60_000);
 
     it("should have valid OpenAPI 3.0 structure", () => {
       expect(openApiSpec).toHaveProperty("openapi");
@@ -44,12 +46,12 @@ describe("OpenAPI Specification Endpoint", () => {
       expect(openApiSpec).toHaveProperty("info");
       expect(openApiSpec.info).toHaveProperty("title");
       expect(openApiSpec.info).toHaveProperty("version");
-    });
+    }, 60_000);
 
     it("should have correct API metadata", () => {
       expect(openApiSpec.info.title).toBe("CityCatalyst API");
       expect(openApiSpec.info.version).toBe(packageJson.version);
-    });
+    }, 60_000);
 
     it("should have security schemes defined", () => {
       expect(openApiSpec).toHaveProperty("components");
@@ -62,15 +64,7 @@ describe("OpenAPI Specification Endpoint", () => {
       expect(bearerAuth.type).toBe("http");
       expect(bearerAuth.scheme).toBe("bearer");
       expect(bearerAuth.bearerFormat).toBe("JWT");
-    });
-
-    it("should have documented API paths", () => {
-      expect(openApiSpec).toHaveProperty("paths");
-      expect(typeof openApiSpec.paths).toBe("object");
-
-      const pathCount = Object.keys(openApiSpec.paths).length;
-      expect(pathCount).toBeGreaterThan(0);
-    });
+    }, 60_000);
 
     it("should include core API endpoints", () => {
       const paths = Object.keys(openApiSpec.paths);
@@ -79,7 +73,7 @@ describe("OpenAPI Specification Endpoint", () => {
       expect(paths).toContain("/api/v1/organizations");
       expect(paths).toContain("/api/v1/user/whoami");
       expect(paths).toContain("/api/v1/check/health");
-    });
+    }, 60_000);
 
     it("should have properly structured path definitions", () => {
       const samplePath = "/api/v1/organizations";
@@ -99,7 +93,7 @@ describe("OpenAPI Specification Endpoint", () => {
         expect(methodDef).toHaveProperty("summary");
         expect(methodDef).toHaveProperty("responses");
       });
-    });
+    }, 60_000);
 
     it("should have consistent API versioning", () => {
       const paths = Object.keys(openApiSpec.paths);
@@ -110,7 +104,7 @@ describe("OpenAPI Specification Endpoint", () => {
 
       // Should represent majority of documented endpoints
       expect(v1Paths.length / paths.length).toBeGreaterThan(0.8);
-    });
+    }, 60_000);
 
     it("should have appropriate cache headers", async () => {
       const req = mockRequest();

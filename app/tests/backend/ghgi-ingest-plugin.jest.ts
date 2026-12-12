@@ -47,22 +47,26 @@ async function zipOf(files: Record<string, string>): Promise<Buffer> {
   return Buffer.from(await zip.generateAsync({ type: "uint8array" }));
 }
 
+function recordingImport(imported: number[]) {
+  return async (_inventoryId: string, importResult: ECRFImportResult) => {
+    imported.push(importResult.rows[0]?.totalCO2e ?? 0);
+    return {
+      totalRows: 1,
+      importedRows: 1,
+      skippedRows: 0,
+      errors: [],
+      warnings: [],
+    };
+  };
+}
+
 describe("GhgiIngestPlugin (CC-991)", () => {
   it("auto-imports eCRF/near-eCRF including signed negative CO2e and never calls OpenAI", async () => {
     const imported: number[] = [];
     const plugin = new GhgiIngestPlugin({
       validateStructure: async () => ecrfValidation(),
       buildImportResult: async () => ecrfResult(-12.5),
-      importEcrf: async (_inventoryId, importResult) => {
-        imported.push(importResult.rows[0]?.totalCO2e ?? 0);
-        return {
-          totalRows: 1,
-          importedRows: 1,
-          skippedRows: 0,
-          errors: [],
-          warnings: [],
-        };
-      },
+      importEcrf: recordingImport(imported),
     });
     const store = new MemoryIngestStore();
     const ingest = new IngestRunner(store);
@@ -101,16 +105,7 @@ describe("GhgiIngestPlugin (CC-991)", () => {
     const plugin = new GhgiIngestPlugin({
       validateStructure,
       buildImportResult: async () => ecrfResult(5555289),
-      importEcrf: async (_inventoryId, importResult) => {
-        imported.push(importResult.rows[0]?.totalCO2e ?? 0);
-        return {
-          totalRows: 1,
-          importedRows: 1,
-          skippedRows: 0,
-          errors: [],
-          warnings: [],
-        };
-      },
+      importEcrf: recordingImport(imported),
     });
     const store = new MemoryIngestStore();
     const ingest = new IngestRunner(store);
@@ -146,13 +141,7 @@ describe("GhgiIngestPlugin (CC-991)", () => {
       resolveInventoryId: async () => INVENTORY_ID,
       validateStructure: async () => ecrfValidation(),
       buildImportResult: async () => ecrfResult(1),
-      importEcrf: async () => ({
-        totalRows: 1,
-        importedRows: 1,
-        skippedRows: 0,
-        errors: [],
-        warnings: [],
-      }),
+      importEcrf: recordingImport([]),
     });
     const store = new MemoryIngestStore();
     const ingest = new IngestRunner(store);

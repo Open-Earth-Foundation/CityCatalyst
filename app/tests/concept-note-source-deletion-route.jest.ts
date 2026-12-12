@@ -45,18 +45,24 @@ async function request(ids: string[], key?: string) {
     { params: Promise.resolve({}) },
   );
 }
-test.each([undefined, "wrong-key"])(
-  "rejects missing or invalid service authentication (%s)",
-  async (key) => {
-    expect((await request([upload], key)).status).toBe(401);
-    expect(cleanup).not.toHaveBeenCalled();
-  },
-);
+for (const [label, caseBody] of [undefined, "wrong-key"].map(
+  (key) =>
+    [
+      `rejects missing or invalid service authentication (${key})`,
+      async () => {
+        expect((await request([upload], key)).status).toBe(401);
+        expect(cleanup).not.toHaveBeenCalled();
+      },
+    ] as const,
+))
+  test(label, caseBody);
+
 test("fails closed if service authentication is not configured", async () => {
   delete process.env.CC_SERVICE_API_KEY;
   expect((await request([upload], "test-cnb-key")).status).toBe(401);
   expect(cleanup).not.toHaveBeenCalled();
 });
+
 test("rejects arbitrary paths even from the service", async () => {
   expect((await request(["../../imports"], "test-cnb-key")).status).toBe(400);
   expect(cleanup).not.toHaveBeenCalled();

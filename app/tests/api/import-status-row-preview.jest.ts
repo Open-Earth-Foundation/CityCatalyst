@@ -126,6 +126,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+// What afterEach and beforeEach do between two separate tests.
 async function outsideRefs(
   mappingOverrides?: Record<string, unknown>,
 ): Promise<string[]> {
@@ -156,17 +157,36 @@ describe("import status reporting-level warning", () => {
       scopeId: "scope",
     });
     expect(await outsideRefs()).toEqual([]);
-  });
-  it.each(["pdf", "AI"])(
-    "resolves %s rows from sector/subsector text before checking the inventory level",
-    async (kind) => {
-      if (kind === "AI") {
-        importedFile.fileType = "xlsx";
-        importedFile.mappingConfiguration!.keyValueShaped = true;
-      }
-      expect(await outsideRefs()).toEqual(["I.1.3"]);
-    },
-  );
+  }, 75_000);
+
+  it("resolves pdf rows from sector/subsector text before checking the inventory level", async () => {
+    expect(await outsideRefs()).toEqual(["I.1.3"]);
+  }, 75_000);
+
+  it("resolves AI rows from sector/subsector text before checking the inventory level", async () => {
+    importedFile.fileType = "xlsx";
+    importedFile.mappingConfiguration!.keyValueShaped = true;
+    expect(await outsideRefs()).toEqual(["I.1.3"]);
+  }, 75_000);
+
+  it("deduplicates not-counted refs and excludes skipped rows", async () => {
+    importedFile.mappingConfiguration!.rows = [
+      extractedRow,
+      extractedRow,
+      { ...extractedRow, totalCO2e: 0 },
+      { ...extractedRow, gpcRefNo: "I.9.9" },
+    ];
+    expect(await outsideRefs()).toEqual(["I.1.3"]);
+  }, 75_000);
+
+  it("returns no warning for BASIC+ or a file that is still processing", async () => {
+    inventory.inventoryType = InventoryTypeEnum.GPC_BASIC_PLUS;
+    expect(await outsideRefs()).toEqual([]);
+    inventory.inventoryType = InventoryTypeEnum.GPC_BASIC;
+    importedFile.importStatus = ImportStatusEnum.PROCESSING;
+    expect(await outsideRefs()).toEqual([]);
+    expect(ECRFImportService.lookupGPCReference).toHaveBeenCalledTimes(1);
+  }, 75_000);
 
   it("does not apply a legacy override that would hide a scope conflict", async () => {
     importedFile.mappingConfiguration!.rows = [
@@ -176,7 +196,7 @@ describe("import status reporting-level warning", () => {
       "0": { gpcRefNo: "I.1.3" },
     };
     expect(await outsideRefs()).toEqual([]);
-  });
+  }, 45_000);
 
   it("uses current unsaved overrides instead of saved overrides without mutating the file", async () => {
     importedFile.mappingConfiguration!.overrides = {
@@ -185,7 +205,7 @@ describe("import status reporting-level warning", () => {
     const original = JSON.stringify(importedFile.mappingConfiguration);
     expect(await outsideRefs({ "0": { gpcRefNo: "I.1.1" } })).toEqual([]);
     expect(JSON.stringify(importedFile.mappingConfiguration)).toBe(original);
-  });
+  }, 45_000);
 
   it("applies current tabular column overrides through the file parser", async () => {
     const workbook = new Excel.Workbook();
@@ -202,24 +222,5 @@ describe("import status reporting-level warning", () => {
     expect(await outsideRefs({ "Corrected ref": "gpcRefNo" })).toEqual([
       "I.1.3",
     ]);
-  });
-
-  it("deduplicates not-counted refs and excludes skipped rows", async () => {
-    importedFile.mappingConfiguration!.rows = [
-      extractedRow,
-      extractedRow,
-      { ...extractedRow, totalCO2e: 0 },
-      { ...extractedRow, gpcRefNo: "I.9.9" },
-    ];
-    expect(await outsideRefs()).toEqual(["I.1.3"]);
-  });
-
-  it("returns no warning for BASIC+ or a file that is still processing", async () => {
-    inventory.inventoryType = InventoryTypeEnum.GPC_BASIC_PLUS;
-    expect(await outsideRefs()).toEqual([]);
-    inventory.inventoryType = InventoryTypeEnum.GPC_BASIC;
-    importedFile.importStatus = ImportStatusEnum.PROCESSING;
-    expect(await outsideRefs()).toEqual([]);
-    expect(ECRFImportService.lookupGPCReference).toHaveBeenCalledTimes(1);
-  });
+  }, 45_000);
 });

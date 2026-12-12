@@ -62,7 +62,9 @@ describe("CityBoundaryService", () => {
 
   it("maps HTTP 404 to NotFound without attempting JSON parse of HTML", async () => {
     fetchMock.mockResolvedValue(
-      new Response('{"detail":"City boundary not found"}', { status: 404 }),
+      new Response('{"detail":"City boundary not found"}', {
+        status: 404,
+      }),
     );
 
     await expect(

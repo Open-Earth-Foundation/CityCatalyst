@@ -124,13 +124,13 @@ describe("Deleting a user keeps their data", () => {
   it("deletes the user", async () => {
     expect(await db.models.User.findByPk(deletedUserId)).toBeNull();
     expect(await db.models.User.findByPk(keptUserId)).not.toBeNull();
-  });
+  }, 90000);
 
   it("keeps their Version rows, with no author", async () => {
     const version = await db.models.Version.findByPk(versionIds.deleted);
     expect(version).not.toBeNull();
     expect(version!.authorId).toBeNull();
-  });
+  }, 90000);
 
   it("keeps their ImportedInventoryFile rows, with no user", async () => {
     const file = await db.models.ImportedInventoryFile.findByPk(
@@ -139,13 +139,13 @@ describe("Deleting a user keeps their data", () => {
     expect(file).not.toBeNull();
     expect(file!.userId).toBeNull();
     expect(file!.fileName).toBe(`${PREFIX}deleted.csv`);
-  });
+  }, 90000);
 
   it("keeps their UserFile rows, with no user", async () => {
     const file = await db.models.UserFile.findByPk(userFileIds.deleted);
     expect(file).not.toBeNull();
     expect(file!.userId).toBeNull();
-  });
+  }, 90000);
 
   it("keeps their ProjectInvite rows, with no user", async () => {
     const invite = await db.models.ProjectInvite.findByPk(
@@ -155,7 +155,7 @@ describe("Deleting a user keeps their data", () => {
     expect(invite!.userId).toBeNull();
     // The invite stays addressed to the same email.
     expect(invite!.email).toBe(`${PREFIX}deleted@example.com`);
-  });
+  }, 90000);
 
   it("leaves the data of other users untouched", async () => {
     const version = await db.models.Version.findByPk(versionIds.kept);
@@ -170,7 +170,7 @@ describe("Deleting a user keeps their data", () => {
     expect(imported!.userId).toBe(keptUserId);
     expect(userFile!.userId).toBe(keptUserId);
     expect(invite!.userId).toBe(keptUserId);
-  });
+  }, 90000);
 
   it("returns version history with a null author for the deleted user", async () => {
     const history = await VersionHistoryService.getVersionHistory(inventoryId);

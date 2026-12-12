@@ -1,8 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import type {
-  KeyFile,
-  KeyRow,
-} from "@/backend/ingestion-benchmark/answer-keys";
+import type { KeyFile } from "@/backend/ingestion-benchmark/answer-keys";
 import { PDF_PROFILE } from "@/backend/ingestion-benchmark/profiles";
 import { scoreFile } from "@/backend/ingestion-benchmark/score";
 import {
@@ -10,42 +7,16 @@ import {
   totalTolerance,
   UNIT_TONNES,
 } from "@/backend/ingestion-benchmark/tolerance";
+import {
+  keyFile as baseKeyFile,
+  keyRow,
+  storedValue,
+} from "../../helpers/benchmark-keys";
 
-const row: KeyRow = {
-  row: 1,
-  description: "row",
-  year: 2021,
-  value: 10_000_000,
-  gpc: "I.1.1",
-  scope: "1",
-  ambiguous: false,
-  rowType: "Value",
-  notation: "",
-  scored: true,
-  note: "",
-};
-
-function keyFile(extra: Partial<KeyFile> = {}): KeyFile {
-  return {
-    id: "T-001",
-    city: "Test",
-    country: "Testland",
-    year: 2021,
-    fileName: "test.pdf",
-    expectedTotal: 10_000_000,
-    toleranceText: "±1 t",
-    tolerance: 1,
-    totalTolerance: 1,
-    keyValueRows: 1,
-    rows: [row],
-    distractors: [],
-    ...extra,
-  };
-}
-
-const storedRow = (valueT: number) => [
-  { gpc: "I.1.1", scope: "1", valueT, omit: false, notation: null },
-];
+const row = keyRow({ value: 10_000_000, gpc: "I.1.1", scope: "1" });
+const keyFile = (extra: Partial<KeyFile> = {}) =>
+  baseKeyFile([row], { expectedTotal: 10_000_000, ...extra });
+const storedRow = (valueT: number) => [storedValue("I.1.1", "1", valueT)];
 
 describe("rowTolerance", () => {
   it("whole tonnes give ±0.5 t", () => {

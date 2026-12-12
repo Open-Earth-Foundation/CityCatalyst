@@ -44,29 +44,22 @@ test("removes source artifacts before OCR metadata and scopes to requested CNB i
   );
 });
 
-test.each([
-  { status: "queued" },
-  { status: "running" },
-  { status: "succeeded", deliveryStatus: "pending" },
-  { status: "succeeded", deliveryStatus: "delivering" },
-])("does not delete artifacts while a worker owns the job: %j", async (job) => {
-  findAll.mockResolvedValue([job]);
-  await expect(deleteConceptNoteSources(["upload-1"])).rejects.toMatchObject({
-    statusCode: 409,
-  });
-  expect(deleteSource).not.toHaveBeenCalled();
-  expect(destroy).not.toHaveBeenCalled();
-});
-
-test.each([
+for (const [label, body] of [
   { status: "succeeded", deliveryStatus: "delivered" },
   { status: "failed", deliveryStatus: "failed" },
-])("allows deletion after the pipeline stops: %j", async (job) => {
-  findAll.mockResolvedValue([job]);
-  await deleteConceptNoteSources(["upload-1"]);
-  expect(deleteSource).toHaveBeenCalledWith("upload-1");
-  expect(destroy).toHaveBeenCalledTimes(1);
-});
+].map(
+  (job) =>
+    [
+      `allows deletion after the pipeline stops: ${JSON.stringify(job)}`,
+      async () => {
+        findAll.mockResolvedValue([job]);
+        await deleteConceptNoteSources(["upload-1"]);
+        expect(deleteSource).toHaveBeenCalledWith("upload-1");
+        expect(destroy).toHaveBeenCalledTimes(1);
+      },
+    ] as const,
+))
+  test(label, body);
 
 test("keeps retry metadata on storage failure and permits a subsequent retry", async () => {
   deleteSource.mockRejectedValueOnce(new Error("Storage unavailable"));
@@ -77,3 +70,26 @@ test("keeps retry metadata on storage failure and permits a subsequent retry", a
   await deleteConceptNoteSources(["upload-1"]);
   expect(destroy).toHaveBeenCalledTimes(1);
 });
+
+for (const [label, body] of [
+  { status: "queued" },
+  { status: "running" },
+  { status: "succeeded", deliveryStatus: "pending" },
+  { status: "succeeded", deliveryStatus: "delivering" },
+].map(
+  (job) =>
+    [
+      `does not delete artifacts while a worker owns the job: ${JSON.stringify(job)}`,
+      async () => {
+        findAll.mockResolvedValue([job]);
+        await expect(
+          deleteConceptNoteSources(["upload-1"]),
+        ).rejects.toMatchObject({
+          statusCode: 409,
+        });
+        expect(deleteSource).not.toHaveBeenCalled();
+        expect(destroy).not.toHaveBeenCalled();
+      },
+    ] as const,
+))
+  test(label, body);

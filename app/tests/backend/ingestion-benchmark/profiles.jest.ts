@@ -1,55 +1,14 @@
 import { describe, expect, it } from "@jest/globals";
-import type {
-  KeyFile,
-  KeyRow,
-} from "@/backend/ingestion-benchmark/answer-keys";
 import {
   PDF_PROFILE,
   STRUCTURED_PROFILE,
 } from "@/backend/ingestion-benchmark/profiles";
+import { scoreFile } from "@/backend/ingestion-benchmark/score";
 import {
-  scoreFile,
-  type StoredValue,
-} from "@/backend/ingestion-benchmark/score";
-
-function row(partial: Partial<KeyRow>): KeyRow {
-  return {
-    row: 1,
-    description: "row",
-    year: 2021,
-    value: null,
-    gpc: "",
-    scope: "",
-    ambiguous: false,
-    rowType: "Value",
-    notation: "",
-    scored: true,
-    note: "",
-    ...partial,
-  };
-}
-
-function keyFile(rows: KeyRow[], extra: Partial<KeyFile> = {}): KeyFile {
-  return {
-    id: "T-001",
-    city: "Test",
-    country: "Testland",
-    year: 2021,
-    fileName: "test.pdf",
-    expectedTotal: null,
-    toleranceText: "±1 t",
-    tolerance: 1,
-    totalTolerance: 1,
-    distractors: [],
-    nonGpc: false,
-    rows,
-    ...extra,
-  } as KeyFile;
-}
-
-function stored(gpc: string, scope: string, valueT: number): StoredValue {
-  return { gpc, scope, valueT, omit: false, notation: null };
-}
+  keyFile,
+  keyRow as row,
+  storedValue as stored,
+} from "../../helpers/benchmark-keys";
 
 describe("scoring profiles", () => {
   const parentKey = keyFile([row({ gpc: "I.1", scope: "1", value: 300 })]);

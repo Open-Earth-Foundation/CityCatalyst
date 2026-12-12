@@ -10,19 +10,28 @@ import {
 
 describe("emissions unit formatting (CC-486)", () => {
   describe("resolveEmissionsScale", () => {
-    it.each([
-      [0, "kgCO₂e"],
-      [5e-4, "mgCO₂e"],
-      [0.5, "gCO₂e"],
-      [50, "kgCO₂e"],
-      [5_000, "mtCO₂e"],
-      [5_000_000, "ktCO₂e"],
-      [5e9, "MtCO₂e"],
-      [5e12, "GtCO₂e"],
-      [5e15, "TtCO₂e"],
-    ] as const)("maps %s kg → %s", (kg, unit) => {
-      expect(resolveEmissionsScale(kg).unit).toBe(unit);
-    });
+    for (const [caseLabel, body] of (
+      [
+        [0, "kgCO₂e"],
+        [5e-4, "mgCO₂e"],
+        [0.5, "gCO₂e"],
+        [50, "kgCO₂e"],
+        [5_000, "mtCO₂e"],
+        [5_000_000, "ktCO₂e"],
+        [5e9, "MtCO₂e"],
+        [5e12, "GtCO₂e"],
+        [5e15, "TtCO₂e"],
+      ] as const
+    ).map(
+      ([kg, unit]) =>
+        [
+          `maps ${kg} kg → ${unit}`,
+          () => {
+            expect(resolveEmissionsScale(kg).unit).toBe(unit);
+          },
+        ] as const,
+    ))
+      it(caseLabel, body);
   });
 
   describe("formatEmissions", () => {

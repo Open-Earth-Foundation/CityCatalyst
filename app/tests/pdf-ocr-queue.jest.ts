@@ -1,11 +1,4 @@
-import {
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { createHash } from "node:crypto";
 import { Op } from "sequelize";
 
@@ -108,37 +101,21 @@ jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-let enqueueInventoryPdfOcr: typeof import("@/backend/PdfOcrService").enqueueInventoryPdfOcr;
-let enqueueConceptNotePdfOcr: typeof import("@/backend/PdfOcrService").enqueueConceptNotePdfOcr;
-let conceptNotePdfSourceKey: typeof import("@/backend/PdfOcrService").conceptNotePdfSourceKey;
-let normalizeConceptNoteMarkdown: typeof import("@/backend/PdfOcrService").normalizeConceptNoteMarkdown;
-let registerConceptNoteMarkdownUpload: typeof import("@/backend/PdfOcrService").registerConceptNoteMarkdownUpload;
-let retryConceptNotePdfOcr: typeof import("@/backend/PdfOcrService").retryConceptNotePdfOcr;
-let normalizeConceptNotePdfOcrStatus: typeof import("@/backend/PdfOcrService").normalizeConceptNotePdfOcrStatus;
-let claimPdfOcrJobs: typeof import("@/backend/PdfOcrService").claimPdfOcrJobs;
-let claimInventoryExtractionJobs: typeof import("@/backend/PdfOcrService").claimInventoryExtractionJobs;
-let getInventoryPdfOcrStatus: typeof import("@/backend/PdfOcrService").getInventoryPdfOcrStatus;
-let extractInventoryRowsFromStoredMarkdown: typeof import("@/backend/PdfOcrService").extractInventoryRowsFromStoredMarkdown;
-let processPdfOcrJobs: typeof import("@/backend/PdfOcrService").processPdfOcrJobs;
-let isLegacyMarkdownOnlyPdfJob: typeof import("@/backend/PdfOcrService").isLegacyMarkdownOnlyPdfJob;
-
-beforeAll(async () => {
-  ({
-    enqueueInventoryPdfOcr,
-    enqueueConceptNotePdfOcr,
-    conceptNotePdfSourceKey,
-    normalizeConceptNoteMarkdown,
-    registerConceptNoteMarkdownUpload,
-    retryConceptNotePdfOcr,
-    normalizeConceptNotePdfOcrStatus,
-    claimPdfOcrJobs,
-    claimInventoryExtractionJobs,
-    getInventoryPdfOcrStatus,
-    extractInventoryRowsFromStoredMarkdown,
-    processPdfOcrJobs,
-    isLegacyMarkdownOnlyPdfJob,
-  } = await import("@/backend/PdfOcrService"));
-});
+const {
+  enqueueInventoryPdfOcr,
+  enqueueConceptNotePdfOcr,
+  conceptNotePdfSourceKey,
+  normalizeConceptNoteMarkdown,
+  registerConceptNoteMarkdownUpload,
+  retryConceptNotePdfOcr,
+  normalizeConceptNotePdfOcrStatus,
+  claimPdfOcrJobs,
+  claimInventoryExtractionJobs,
+  getInventoryPdfOcrStatus,
+  extractInventoryRowsFromStoredMarkdown,
+  processPdfOcrJobs,
+  isLegacyMarkdownOnlyPdfJob,
+} = await import("@/backend/PdfOcrService");
 
 describe("PdfOcrJob queue", () => {
   beforeEach(() => {
@@ -152,29 +129,39 @@ describe("PdfOcrJob queue", () => {
     findOne.mockResolvedValue(null);
   });
 
-  it.each(["pending", "delivering", "failed"] as const)(
-    "recognizes a valid pre-feature PDF during %s delivery recovery",
-    (deliveryStatus) => {
-      expect(
-        isLegacyMarkdownOnlyPdfJob({
-          sourceType: "concept_note_upload",
-          status: "succeeded",
-          model: "mistral-ocr-latest",
-          annotationMode: "none",
-          resultS3Key: "original.md",
-          resultSha256: "a".repeat(64),
-          pageCount: 2,
-          structuredS3Key: null,
-          structuredSha256: null,
-          structuredSizeBytes: null,
-          structuredSchemaVersion: null,
-          deliveryStatus,
-        } as never),
-      ).toBe(true);
-    },
-  );
+  const legacyPdfJob = {
+    sourceType: "concept_note_upload",
+    status: "succeeded",
+    model: "mistral-ocr-latest",
+    annotationMode: "none",
+    resultS3Key: "original.md",
+    resultSha256: "a".repeat(64),
+    pageCount: 2,
+    structuredS3Key: null,
+    structuredSha256: null,
+    structuredSizeBytes: null,
+    structuredSchemaVersion: null,
+  };
 
-  it.each([
+  for (const [caseLabel, body] of (
+    ["pending", "delivering", "failed"] as const
+  ).map(
+    (deliveryStatus) =>
+      [
+        `recognizes a valid pre-feature PDF during ${deliveryStatus} delivery recovery`,
+        () => {
+          expect(
+            isLegacyMarkdownOnlyPdfJob({
+              ...legacyPdfJob,
+              deliveryStatus,
+            } as never),
+          ).toBe(true);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
+
+  for (const [caseLabel, body] of [
     { status: "failed" },
     { sourceType: "inventory_import" },
     { model: "direct_markdown" },
@@ -182,38 +169,36 @@ describe("PdfOcrJob queue", () => {
     { structuredSha256: "partial" },
     { resultSha256: "invalid" },
     { pageCount: 0 },
-  ])("does not classify ineligible PDF state as legacy: %o", (patch) => {
-    expect(
-      isLegacyMarkdownOnlyPdfJob({
-        sourceType: "concept_note_upload",
-        status: "succeeded",
-        model: "mistral-ocr-latest",
-        annotationMode: "none",
-        resultS3Key: "original.md",
-        resultSha256: "a".repeat(64),
-        pageCount: 2,
-        structuredS3Key: null,
-        structuredSha256: null,
-        structuredSizeBytes: null,
-        structuredSchemaVersion: null,
-        ...patch,
-      } as never),
-    ).toBe(false);
-  });
+  ].map(
+    (patch) =>
+      [
+        `does not classify ineligible PDF state as legacy: ${JSON.stringify(patch)}`,
+        () => {
+          expect(
+            isLegacyMarkdownOnlyPdfJob({
+              ...legacyPdfJob,
+              ...patch,
+            } as never),
+          ).toBe(false);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
 
   it("uses the composite source identity and idempotent find-or-create", async () => {
     const job = { status: "queued" };
     findOrCreate.mockResolvedValue([job, false]);
     const importedFile = {
       id: "11111111-1111-4111-8111-111111111111",
-      update: jest
-        .fn<(values: Record<string, unknown>) => Promise<void>>()
-        .mockResolvedValue(undefined),
+      update: updateSpy(),
     } as unknown as Parameters<typeof enqueueInventoryPdfOcr>[0];
     await expect(enqueueInventoryPdfOcr(importedFile)).resolves.toBe(job);
     expect(findOrCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { sourceType: "inventory_import", sourceId: importedFile.id },
+        where: {
+          sourceType: "inventory_import",
+          sourceId: importedFile.id,
+        },
         defaults: expect.objectContaining({ annotationMode: "none" }),
       }),
     );
@@ -307,24 +292,23 @@ describe("PdfOcrJob queue", () => {
     expect(findOrCreate).not.toHaveBeenCalled();
   });
 
+  it("rejects an idempotent CNB re-enqueue that would change annotation mode", async () => {
+    findOrCreate.mockResolvedValue([
+      { status: "queued", annotationMode: "none" },
+      false,
+    ]);
+
+    await expect(
+      enqueueConceptNotePdfOcr("22222222-2222-4222-8222-222222222222"),
+    ).rejects.toThrow("annotation mode cannot change");
+  });
+
   it("retries pointer delivery without resetting successful OCR", async () => {
-    const update = jest
-      .fn<(values: Record<string, unknown>) => Promise<void>>()
-      .mockResolvedValue(undefined);
+    const update = updateSpy();
     const job = {
-      status: "succeeded",
+      ...legacyPdfJob,
       attemptCount: 2,
       deliveryStatus: "failed",
-      sourceType: "concept_note_upload",
-      model: "mistral-ocr-latest",
-      annotationMode: "none",
-      resultS3Key: "original.md",
-      resultSha256: "a".repeat(64),
-      pageCount: 2,
-      structuredS3Key: null,
-      structuredSha256: null,
-      structuredSizeBytes: null,
-      structuredSchemaVersion: null,
       update,
     } as unknown as Parameters<typeof retryConceptNotePdfOcr>[0];
 
@@ -343,7 +327,30 @@ describe("PdfOcrJob queue", () => {
     expect(update.mock.calls[0][0]).not.toHaveProperty("structuredS3Key");
   });
 
-  it("distinguishes retryable OCR failure from retryable delivery failure", () => {
+  it("clears stale structured metadata when a failed PDF is explicitly retried", async () => {
+    const update = updateSpy();
+    const job = {
+      status: "failed",
+      model: "mistral-ocr-latest",
+      structuredS3Key: "old/document.structured.json",
+      update,
+    } as unknown as Parameters<typeof retryConceptNotePdfOcr>[0];
+
+    await expect(retryConceptNotePdfOcr(job)).resolves.toBe("ocr");
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "queued",
+        annotationMode: "visual_context",
+        resultS3Key: null,
+        structuredS3Key: null,
+        structuredSha256: null,
+        structuredSchemaVersion: null,
+      }),
+    );
+  });
+
+  it("distinguishes retryable OCR failure from retryable delivery failure", async () => {
     expect(
       normalizeConceptNotePdfOcrStatus({
         status: "failed",
@@ -373,20 +380,36 @@ describe("PdfOcrJob queue", () => {
     });
   });
 
+  it("returns only sanitized public status fields", async () => {
+    findOne.mockResolvedValue({
+      status: "failed",
+      attemptCount: 3,
+      errorCode: "invalid_pdf_source",
+      resultS3Key: "secret/key",
+      resultSha256: "secret",
+      leaseOwner: "secret",
+    });
+    await expect(getInventoryPdfOcrStatus("source")).resolves.toEqual({
+      status: "failed",
+      errorCode: "invalid_pdf_source",
+      canRetry: false,
+    });
+  });
+
   it("claims at most two due jobs atomically with SKIP LOCKED and leases", async () => {
     const jobs = [0, 1].map(() => ({
       attemptCount: 0,
       startedAt: null,
-      update: jest
-        .fn<
-          (values: Record<string, unknown>, options?: unknown) => Promise<void>
-        >()
-        .mockResolvedValue(undefined),
+      update: updateSpy(),
     }));
     findAll.mockResolvedValue(jobs);
     await expect(claimPdfOcrJobs("worker-1")).resolves.toEqual(jobs);
     expect(findAll).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 2, skipLocked: true, lock: "UPDATE" }),
+      expect.objectContaining({
+        limit: 2,
+        skipLocked: true,
+        lock: "UPDATE",
+      }),
     );
     for (const job of jobs) {
       expect(job.update).toHaveBeenCalledWith(
@@ -425,18 +448,7 @@ describe("PdfOcrJob queue", () => {
   });
 
   it("filters extraction eligibility before applying the batch limit", async () => {
-    const jobs = [
-      {
-        update: jest
-          .fn<
-            (
-              values: Record<string, unknown>,
-              options?: unknown,
-            ) => Promise<void>
-          >()
-          .mockResolvedValue(undefined),
-      },
-    ];
+    const jobs = [{ update: updateSpy() }];
     findAll.mockResolvedValue(jobs);
 
     await expect(claimInventoryExtractionJobs("extractor-1")).resolves.toEqual(
@@ -479,22 +491,6 @@ describe("PdfOcrJob queue", () => {
     expect(jobs[0].update.mock.calls[0][0]).not.toHaveProperty("status");
   });
 
-  it("returns only sanitized public status fields", async () => {
-    findOne.mockResolvedValue({
-      status: "failed",
-      attemptCount: 3,
-      errorCode: "invalid_pdf_source",
-      resultS3Key: "secret/key",
-      resultSha256: "secret",
-      leaseOwner: "secret",
-    });
-    await expect(getInventoryPdfOcrStatus("source")).resolves.toEqual({
-      status: "failed",
-      errorCode: "invalid_pdf_source",
-      canRetry: false,
-    });
-  });
-
   it("reuses stored Markdown after downstream failure without calling Mistral again", async () => {
     const importedFile = {
       inventoryId: "inventory-id",
@@ -505,14 +501,7 @@ describe("PdfOcrJob queue", () => {
     importedFile.update.mockImplementation(async (values) => {
       Object.assign(importedFile, values);
     });
-    const job = {
-      sourceType: "inventory_import",
-      sourceId: "source-id",
-      status: "succeeded",
-      resultS3Key: "result.md",
-    } as unknown as Parameters<
-      typeof extractInventoryRowsFromStoredMarkdown
-    >[0];
+    const job = storedExtractionJob();
     importedFindByPk.mockResolvedValue(importedFile);
     inventoryFindByPk.mockResolvedValue({ year: 2024 });
     getTextFile.mockResolvedValue(
@@ -543,35 +532,6 @@ describe("PdfOcrJob queue", () => {
     expect(convertPdfUrlToMarkdown).not.toHaveBeenCalled();
   });
 
-  const runStoredExtraction = async () => {
-    const importedFile = {
-      inventoryId: "inventory-id",
-      importStatus: "extracting",
-      mappingConfiguration: { keep: true, rows: [{ sector: "Old" }] } as Record<
-        string,
-        unknown
-      >,
-      update: jest.fn<(values: Record<string, unknown>) => Promise<void>>(),
-    };
-    const job = {
-      sourceType: "inventory_import",
-      sourceId: "source-id",
-      status: "succeeded",
-      resultS3Key: "result.md",
-    } as unknown as Parameters<
-      typeof extractInventoryRowsFromStoredMarkdown
-    >[0];
-    importedFindByPk.mockResolvedValue(importedFile);
-    inventoryFindByPk.mockResolvedValue({ year: 2022 });
-    getTextFile.mockResolvedValue("OCR Markdown");
-    importedUpdate.mockImplementation(async (values) => {
-      Object.assign(importedFile, values);
-      return [1];
-    });
-    await extractInventoryRowsFromStoredMarkdown(job, "extractor-1");
-    return importedFile as typeof importedFile & { errorLog?: string };
-  };
-
   it("fails a totals-only extraction with an i18n reason and keeps the summary (CC-1202)", async () => {
     const summary = {
       ...extraction.summary,
@@ -597,7 +557,10 @@ describe("PdfOcrJob queue", () => {
     expect(importedFile.importStatus).toBe("failed");
     expect(importedFile.errorLog).toBe("i18n:pdf-extraction-only-totals");
     expect(importedFile.mappingConfiguration).toEqual(
-      expect.objectContaining({ keep: true, extractionSummary: summary }),
+      expect.objectContaining({
+        keep: true,
+        extractionSummary: summary,
+      }),
     );
     expect(importedFile.mappingConfiguration.rows).toBeUndefined();
   });
@@ -634,14 +597,7 @@ describe("PdfOcrJob queue", () => {
       mappingConfiguration: {},
       update: jest.fn<(values: Record<string, unknown>) => Promise<void>>(),
     };
-    const job = {
-      sourceType: "inventory_import",
-      sourceId: "source-id",
-      status: "succeeded",
-      resultS3Key: "result.md",
-    } as unknown as Parameters<
-      typeof extractInventoryRowsFromStoredMarkdown
-    >[0];
+    const job = storedExtractionJob();
     importedFindByPk.mockResolvedValue(importedFile);
     inventoryFindByPk.mockResolvedValue({ year: 2024 });
     getTextFile.mockResolvedValue("OCR Markdown");
@@ -653,60 +609,40 @@ describe("PdfOcrJob queue", () => {
     expect(pdfOcrUpdate).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        where: expect.objectContaining({ leaseOwner: "stale-extractor" }),
+        where: expect.objectContaining({
+          leaseOwner: "stale-extractor",
+        }),
       }),
     );
     expect(importedUpdate).not.toHaveBeenCalled();
   });
 
-  it("rejects an idempotent CNB re-enqueue that would change annotation mode", async () => {
-    findOrCreate.mockResolvedValue([
-      { status: "queued", annotationMode: "none" },
-      false,
-    ]);
-
-    await expect(
-      enqueueConceptNotePdfOcr("22222222-2222-4222-8222-222222222222"),
-    ).rejects.toThrow("annotation mode cannot change");
-  });
-
-  it("clears stale structured metadata when a failed PDF is explicitly retried", async () => {
-    const update = jest
-      .fn<(values: Record<string, unknown>) => Promise<void>>()
-      .mockResolvedValue(undefined);
-    const job = {
-      status: "failed",
-      model: "mistral-ocr-latest",
-      structuredS3Key: "old/document.structured.json",
-      update,
-    } as unknown as Parameters<typeof retryConceptNotePdfOcr>[0];
-
-    await expect(retryConceptNotePdfOcr(job)).resolves.toBe("ocr");
-
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: "queued",
-        annotationMode: "visual_context",
-        resultS3Key: null,
-        structuredS3Key: null,
-        structuredSha256: null,
-        structuredSchemaVersion: null,
-      }),
-    );
-  });
+  const runStoredExtraction = async () => {
+    const importedFile = {
+      inventoryId: "inventory-id",
+      importStatus: "extracting",
+      mappingConfiguration: { keep: true, rows: [{ sector: "Old" }] } as Record<
+        string,
+        unknown
+      >,
+      update: jest.fn<(values: Record<string, unknown>) => Promise<void>>(),
+    };
+    const job = storedExtractionJob();
+    importedFindByPk.mockResolvedValue(importedFile);
+    inventoryFindByPk.mockResolvedValue({ year: 2022 });
+    getTextFile.mockResolvedValue("OCR Markdown");
+    importedUpdate.mockImplementation(async (values) => {
+      Object.assign(importedFile, values);
+      return [1];
+    });
+    await extractInventoryRowsFromStoredMarkdown(job, "extractor-1");
+    return importedFile as typeof importedFile & { errorLog?: string };
+  };
 
   it("writes both artifacts before a leased PDF job can succeed", async () => {
-    const uploadId = "22222222-2222-4222-8222-222222222222";
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: uploadId,
-      annotationMode: "visual_context",
-    });
+    const job = conceptNoteJob();
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     const markdown =
       "<!-- page: 1 -->\n# Plan\n\n| Fuel | tCO2e |\n|---|---:|\n| Gas | 12.50 |";
     convertPdfUrlToMarkdown.mockResolvedValue({
@@ -716,8 +652,8 @@ describe("PdfOcrJob queue", () => {
 
     await processPdfOcrJobs();
 
-    const markdownKey = `pdf-ocr/results/concept_note_upload/${uploadId}/1/combined_markdown.md`;
-    const structuredKey = `pdf-ocr/results/concept_note_upload/${uploadId}/1/document.structured.json`;
+    const markdownKey = `pdf-ocr/results/concept_note_upload/${conceptNoteUploadId}/1/combined_markdown.md`;
+    const structuredKey = `pdf-ocr/results/concept_note_upload/${conceptNoteUploadId}/1/document.structured.json`;
     expect(convertPdfUrlToMarkdown).toHaveBeenCalledWith(
       "https://signed.example/source.pdf",
       "visual_context",
@@ -739,7 +675,7 @@ describe("PdfOcrJob queue", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           status: "running",
-          sourceId: uploadId,
+          sourceId: conceptNoteUploadId,
         }),
       }),
     );
@@ -749,20 +685,15 @@ describe("PdfOcrJob queue", () => {
   });
 
   it("stores page headers and footers in the Markdown and hashes that text", async () => {
-    const uploadId = "22222222-2222-4222-8222-222222222222";
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: uploadId,
-      annotationMode: "visual_context",
-    });
+    const job = conceptNoteJob();
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     const markdown =
       "<!-- page: 1 -->\nCity Plan\n\n# Plan\n\nFunded by grant 101036519";
-    convertPdfUrlToMarkdown.mockResolvedValue({ ...ocrResult(), markdown });
+    convertPdfUrlToMarkdown.mockResolvedValue({
+      ...ocrResult(),
+      markdown,
+    });
 
     await processPdfOcrJobs();
 
@@ -791,10 +722,7 @@ describe("PdfOcrJob queue", () => {
       s3Key: "inventory/source.pdf",
       fileSize: 12,
     });
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     convertPdfUrlToMarkdown.mockResolvedValue(ocrResult());
 
     await processPdfOcrJobs();
@@ -810,16 +738,9 @@ describe("PdfOcrJob queue", () => {
   });
 
   it("does not register a success when the lease is lost after both objects are written", async () => {
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: "22222222-2222-4222-8222-222222222222",
-      annotationMode: "visual_context",
-    });
+    const job = conceptNoteJob();
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     convertPdfUrlToMarkdown.mockResolvedValue(ocrResult());
     pdfOcrUpdate.mockResolvedValueOnce([0]).mockResolvedValueOnce([0]);
 
@@ -840,23 +761,17 @@ describe("PdfOcrJob queue", () => {
         structuredS3Key: expect.anything(),
       }),
       expect.objectContaining({
-        where: expect.objectContaining({ leaseOwner: expect.any(String) }),
+        where: expect.objectContaining({
+          leaseOwner: expect.any(String),
+        }),
       }),
     );
   });
 
   it("retries a missing annotation and never succeeds as Markdown-only", async () => {
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: "22222222-2222-4222-8222-222222222222",
-      annotationMode: "visual_context",
-      attemptCount: 0,
-    });
+    const job = conceptNoteJob({ attemptCount: 0 });
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     convertPdfUrlToMarkdown.mockRejectedValue(
       new MistralOcrError("annotation_invalid", true, "missing annotation"),
     );
@@ -881,17 +796,9 @@ describe("PdfOcrJob queue", () => {
   });
 
   it("fails the upload explicitly after the annotation retry limit is exhausted", async () => {
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: "22222222-2222-4222-8222-222222222222",
-      annotationMode: "visual_context",
-      attemptCount: 2,
-    });
+    const job = conceptNoteJob({ attemptCount: 2 });
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     convertPdfUrlToMarkdown.mockRejectedValue(
       new MistralOcrError("annotation_invalid", true, "missing annotation"),
     );
@@ -911,16 +818,9 @@ describe("PdfOcrJob queue", () => {
   it("fails an oversized structured artifact without writing either object", async () => {
     const previous = process.env.PDF_OCR_STRUCTURED_MAX_BYTES;
     process.env.PDF_OCR_STRUCTURED_MAX_BYTES = "20";
-    const job = claimableJob({
-      sourceType: "concept_note_upload",
-      sourceId: "22222222-2222-4222-8222-222222222222",
-      annotationMode: "visual_context",
-    });
+    const job = conceptNoteJob();
     stubPdfSource();
-    findAll
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([job])
-      .mockResolvedValueOnce([]);
+    queueClaimedJob(job);
     convertPdfUrlToMarkdown.mockResolvedValue(ocrResult());
 
     try {
@@ -961,6 +861,17 @@ function claimableJob(values: Record<string, unknown>): {
   return job;
 }
 
+const conceptNoteUploadId = "22222222-2222-4222-8222-222222222222";
+
+function conceptNoteJob(extra: Record<string, unknown> = {}) {
+  return claimableJob({
+    sourceType: "concept_note_upload",
+    sourceId: conceptNoteUploadId,
+    annotationMode: "visual_context",
+    ...extra,
+  });
+}
+
 function stubPdfSource(): void {
   getFileMetadata.mockResolvedValue({
     ContentLength: 12,
@@ -971,6 +882,13 @@ function stubPdfSource(): void {
     "https://signed.example/source.pdf",
   );
   pdfFindByPk.mockResolvedValue(null);
+}
+
+function queueClaimedJob(job: unknown): void {
+  findAll
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([job])
+    .mockResolvedValueOnce([]);
 }
 
 function ocrResult(): {
@@ -985,4 +903,19 @@ function ocrResult(): {
     model: "mistral-ocr-latest",
     structured: { schema_version: "citycatalyst.structured-document.1" },
   };
+}
+
+function updateSpy() {
+  return jest
+    .fn<(values: Record<string, unknown>, options?: unknown) => Promise<void>>()
+    .mockResolvedValue(undefined);
+}
+
+function storedExtractionJob() {
+  return {
+    sourceType: "inventory_import",
+    sourceId: "source-id",
+    status: "succeeded",
+    resultS3Key: "result.md",
+  } as unknown as Parameters<typeof extractInventoryRowsFromStoredMarkdown>[0];
 }

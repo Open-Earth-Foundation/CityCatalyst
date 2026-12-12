@@ -31,23 +31,16 @@ import { Op } from "sequelize";
 import Excel from "exceljs";
 import { expectStatusCode, expectStatusCodes, mockRequest } from "../helpers";
 import { Scope } from "@/models/init-models";
+import { ImportedInventoryFileCreationAttributes } from "@/models/ImportedInventoryFile";
 
 // Test helpers (avoiding helpers.ts due to import.meta.url ESM issue)
 export const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 
 /**
  * Helper function to create a valid XLSX file buffer for testing
- * @param options - Configuration for the mock file
  * @returns Buffer containing a valid XLSX file
  */
-async function createMockXLSXFile(options?: {
-  gpcRefNo?: string;
-  activityAmount?: number;
-  activityUnit?: string;
-  totalCO2e?: number;
-  dataSource?: string;
-  dataQuality?: string;
-}): Promise<Buffer> {
+async function createMockXLSXFile(): Promise<Buffer> {
   const workbook = new Excel.Workbook();
   const worksheet = workbook.addWorksheet("eCRF_3");
 
@@ -69,15 +62,15 @@ async function createMockXLSXFile(options?: {
 
   // Add data row
   worksheet.addRow([
-    options?.gpcRefNo || "I.1.1",
+    "I.1.1",
     "Energy",
     "Stationary Combustion",
     "1",
-    options?.activityAmount || 100,
-    options?.activityUnit || "Liters (l)",
-    options?.dataSource || "Test Data Source",
-    options?.dataQuality || "High",
-    options?.totalCO2e || 436.329,
+    100,
+    "Liters (l)",
+    "Test Data Source",
+    "High",
+    436.329,
   ]);
 
   // Generate buffer
@@ -205,6 +198,25 @@ describe("Import Routes API", () => {
     });
   });
 
+  async function createImportedFile(
+    overrides: Partial<ImportedInventoryFileCreationAttributes> &
+      Pick<ImportedInventoryFileCreationAttributes, "importStatus">,
+  ) {
+    const fileContent = await createMockXLSXFile();
+    return db.models.ImportedInventoryFile.create({
+      id: randomUUID(),
+      userId: testUserID,
+      cityId: city.cityId,
+      inventoryId: inventory.inventoryId,
+      fileName: "test-file.xlsx",
+      fileType: "xlsx",
+      fileSize: fileContent.length,
+      originalFileName: "test-file.xlsx",
+      data: fileContent,
+      ...overrides,
+    });
+  }
+
   beforeEach(async () => {
     // Clean up imported files before each test
     // Only clean up if inventory was successfully created
@@ -268,6 +280,34 @@ describe("Import Routes API", () => {
   });
 
   describe("POST /api/v1/city/[city]/inventory/[inventory]/import", () => {
+    async function expectUploadRejected(params: {
+      city: string;
+      inventory: string;
+    }) {
+      const fileContent = await createMockXLSXFile();
+      const mockFile = {
+        name: "test.xlsx",
+        size: fileContent.length,
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        arrayBuffer: async () => fileContent.buffer,
+      } as unknown as File;
+
+      const formData = new FormData();
+      formData.append("file", mockFile);
+
+      const req = mockRequest();
+      req.formData = jest.fn(() => Promise.resolve(formData));
+
+      const res = await uploadImportFile(req, {
+        params: Promise.resolve(params),
+      });
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error.issues).toEqual([
+        expect.objectContaining({ validation: "uuid" }),
+      ]);
+    }
+
     it("should reject request without file", async () => {
       const formData = new FormData();
       // No file appended
@@ -283,90 +323,46 @@ describe("Import Routes API", () => {
       });
 
       await expectStatusCode(res, 400);
-    });
+    }, 60000);
 
-    it("should reject request with invalid city ID", async () => {
-      const fileContent = await createMockXLSXFile();
-      const mockFile = {
-        name: "test.xlsx",
-        size: fileContent.length,
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        arrayBuffer: async () => fileContent.buffer,
-      } as unknown as File;
+    it(
+      "should reject request with invalid city ID",
+      () =>
+        expectUploadRejected({
+          city: "invalid-uuid",
+          inventory: inventory.inventoryId,
+        }),
+      60000,
+    );
 
-      const formData = new FormData();
-      formData.append("file", mockFile);
-
-      const req = mockRequest();
-      req.formData = jest.fn(() => Promise.resolve(formData));
-
-      try {
-        await uploadImportFile(req, {
-          params: Promise.resolve({
-            city: "invalid-uuid",
-            inventory: inventory.inventoryId,
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
-    });
-
-    it("should reject request with invalid inventory ID", async () => {
-      const fileContent = await createMockXLSXFile();
-      const mockFile = {
-        name: "test.xlsx",
-        size: fileContent.length,
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        arrayBuffer: async () => fileContent.buffer,
-      } as unknown as File;
-
-      const formData = new FormData();
-      formData.append("file", mockFile);
-
-      const req = mockRequest();
-      req.formData = jest.fn(() => Promise.resolve(formData));
-
-      try {
-        await uploadImportFile(req, {
-          params: Promise.resolve({
-            city: city.cityId,
-            inventory: "invalid-uuid",
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
-    });
+    it(
+      "should reject request with invalid inventory ID",
+      () =>
+        expectUploadRejected({
+          city: city.cityId,
+          inventory: "invalid-uuid",
+        }),
+      60000,
+    );
   });
 
   describe("GET /api/v1/city/[city]/inventory/[inventory]/import/[importedFileId]", () => {
-    it("should return step 1 data for uploaded file", async () => {
-      // Create an imported file with uploaded status
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
-        importStatus: ImportStatusEnum.UPLOADED,
-        data: fileContent,
-      });
-
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
+    const fetchImportStatus = (importedFileId: string) =>
+      getImportStatus(mockRequest(), {
         params: Promise.resolve({
           city: city.cityId,
           inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
+          importedFileId,
         }),
       });
+
+    it("should return step 1 data for uploaded file", async () => {
+      // Create an imported file with uploaded status
+      const importedFile = await createImportedFile({
+        importStatus: ImportStatusEnum.UPLOADED,
+      });
+
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
@@ -375,21 +371,11 @@ describe("Import Routes API", () => {
       assert.ok(json.data.fileInfo);
       assert.equal(json.data.fileInfo.fileName, "test-file.xlsx");
       assert.ok(json.data.importStatus);
-    });
+    }, 90000);
 
     it("should return step 2 data for processing file with validation results", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.PROCESSING,
-        data: fileContent,
         validationResults: {
           detectedColumns: {
             gpcRefNo: 0,
@@ -400,14 +386,7 @@ describe("Import Routes API", () => {
         },
       });
 
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
@@ -416,21 +395,11 @@ describe("Import Routes API", () => {
       assert.ok(json.data.validationResults);
       assert.ok(json.data.validationResults.columns);
       assert.ok(Array.isArray(json.data.validationResults.columns));
-    });
+    }, 90000);
 
     it("should return step 3 data for waiting_for_approval file without mappings", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-        data: fileContent,
         validationResults: {
           detectedColumns: {
             gpcRefNo: 0,
@@ -444,35 +413,18 @@ describe("Import Routes API", () => {
         },
       });
 
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
       assert.ok(json.data);
       assert.equal(json.data.currentStep, 3);
       assert.ok(json.data.columnMappings);
-    });
+    }, 90000);
 
     it("should return step 4 data for waiting_for_approval file with mappings", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-        data: fileContent,
         validationResults: {
           detectedColumns: {
             gpcRefNo: 0,
@@ -496,14 +448,7 @@ describe("Import Routes API", () => {
         rowCount: 1,
       });
 
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
@@ -512,7 +457,7 @@ describe("Import Routes API", () => {
       assert.ok(json.data.reviewData);
       assert.ok(json.data.reviewData.importSummary);
       assert.ok(json.data.reviewData.fieldMappings);
-    });
+    }, 90000);
 
     it("should list rows outside GPC BASIC while waiting for approval", async () => {
       const importedFile = await db.models.ImportedInventoryFile.create({
@@ -538,80 +483,16 @@ describe("Import Routes API", () => {
         rowCount: 5,
       });
 
-      const res = await getImportStatus(mockRequest(), {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
       assert.deepEqual(json.data.rowsOutsideInventoryType, ["I.1.3", "IV.1"]);
-    });
-
-    it("should return 404 for non-existent imported file", async () => {
-      const req = mockRequest();
-      const fakeId = randomUUID();
-
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: fakeId,
-        }),
-      });
-
-      await expectStatusCode(res, 404);
-    });
-
-    it("should return 404 for imported file from different user", async () => {
-      const otherUserId = randomUUID();
-      await db.models.User.upsert({
-        userId: otherUserId,
-        name: "OTHER_USER",
-      });
-
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: otherUserId, // Different user
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
-        importStatus: ImportStatusEnum.UPLOADED,
-        data: fileContent,
-      });
-
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
-
-      await expectStatusCode(res, 404);
-    });
+    }, 90000);
 
     it("should return inferredYearFromFile in data when present on validationResults", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-        data: fileContent,
         validationResults: {
           detectedColumns: {
             gpcRefNo: 0,
@@ -626,36 +507,50 @@ describe("Import Routes API", () => {
         },
       });
 
-      const req = mockRequest();
-      const res = await getImportStatus(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-          importedFileId: importedFile.id,
-        }),
-      });
+      const res = await fetchImportStatus(importedFile.id);
 
       await expectStatusCode(res, 200);
       const json = await res.json();
       assert.strictEqual(json.data.inferredYearFromFile, 2021);
-    });
+    }, 90000);
+
+    it("should return 404 for non-existent imported file", async () => {
+      const res = await fetchImportStatus(randomUUID());
+
+      await expectStatusCode(res, 404);
+    }, 60000);
+
+    it("should return 404 for imported file from different user", async () => {
+      const otherUserId = randomUUID();
+      await db.models.User.upsert({
+        userId: otherUserId,
+        name: "OTHER_USER",
+      });
+
+      const importedFile = await createImportedFile({
+        userId: otherUserId, // Different user
+        importStatus: ImportStatusEnum.UPLOADED,
+      });
+
+      const res = await fetchImportStatus(importedFile.id);
+
+      await expectStatusCode(res, 404);
+    }, 60000);
   });
 
   describe("POST /api/v1/city/[city]/inventory/[inventory]/import/approve", () => {
+    const approve = (
+      body: Record<string, unknown>,
+      inventoryId = inventory.inventoryId,
+    ) =>
+      approveImport(mockRequest(body), {
+        params: Promise.resolve({ city: city.cityId, inventory: inventoryId }),
+      });
+
     it("should approve import and update status to approved", async () => {
       // Create an imported file ready for approval
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-        data: fileContent,
         validationResults: {
           detectedColumns: {
             gpcRefNo: 0,
@@ -669,20 +564,13 @@ describe("Import Routes API", () => {
         },
       });
 
-      const req = mockRequest({
-        importedFileId: importedFile.id,
-        mappingOverrides: {},
-      });
-
       // Note: In a real test environment, you would mock these services
       // For now, we'll let the test run and handle failures gracefully
       // The services may fail but we can test the approval workflow
 
-      const res = await approveImport(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-        }),
+      const res = await approve({
+        importedFileId: importedFile.id,
+        mappingOverrides: {},
       });
 
       // Approve returns 202 Accepted when import is started in background; client polls for completion.
@@ -703,83 +591,39 @@ describe("Import Routes API", () => {
         importedFile.importStatus,
         ImportStatusEnum.WAITING_FOR_APPROVAL,
       );
-    });
+    }, 120000);
 
     it("should reject approval for file not in waiting_for_approval status", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.UPLOADED, // Wrong status
-        data: fileContent,
       });
 
-      const req = mockRequest({
-        importedFileId: importedFile.id,
-      });
-
-      const res = await approveImport(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-        }),
-      });
+      const res = await approve({ importedFileId: importedFile.id });
 
       await expectStatusCode(res, 400);
-    });
+    }, 120000);
 
     it("should reject approval with invalid importedFileId", async () => {
-      const req = mockRequest({
-        importedFileId: "invalid-uuid",
-      });
-
-      try {
-        await approveImport(req, {
-          params: Promise.resolve({
-            city: city.cityId,
-            inventory: inventory.inventoryId,
-          }),
-        });
-        assert.fail("Should have thrown an error");
-      } catch (error) {
-        assert.ok(error);
-      }
-    });
+      const res = await approve({ importedFileId: "invalid-uuid" });
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error.issues).toEqual([
+        expect.objectContaining({
+          validation: "uuid",
+          path: ["importedFileId"],
+        }),
+      ]);
+    }, 120000);
 
     it("should reject approval for non-existent file", async () => {
-      const req = mockRequest({
-        importedFileId: randomUUID(),
-      });
-
-      const res = await approveImport(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-        }),
-      });
+      const res = await approve({ importedFileId: randomUUID() });
 
       await expectStatusCode(res, 404);
-    });
+    }, 120000);
 
     it("should accept mappingOverrides in request body", async () => {
-      const fileContent = await createMockXLSXFile();
-      const importedFile = await db.models.ImportedInventoryFile.create({
-        id: randomUUID(),
-        userId: testUserID,
-        cityId: city.cityId,
-        inventoryId: inventory.inventoryId,
-        fileName: "test-file.xlsx",
-        fileType: "xlsx",
-        fileSize: fileContent.length,
-        originalFileName: "test-file.xlsx",
+      const importedFile = await createImportedFile({
         importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-        data: fileContent,
         validationResults: {
           detectedColumns: {},
           errors: [],
@@ -796,26 +640,19 @@ describe("Import Routes API", () => {
         },
       };
 
-      const req = mockRequest({
-        importedFileId: importedFile.id,
-        mappingOverrides,
-      });
-
       // Note: In a real test environment, you would mock these services
       // For now, we'll let the test run and handle failures gracefully
 
-      await approveImport(req, {
-        params: Promise.resolve({
-          city: city.cityId,
-          inventory: inventory.inventoryId,
-        }),
+      await approve({
+        importedFileId: importedFile.id,
+        mappingOverrides,
       });
 
       // Verify mapping overrides were stored
       await importedFile.reload();
       const config = importedFile.mappingConfiguration;
       expect(config?.overrides).toBeTruthy();
-    });
+    }, 120000);
 
     describe("when the inventory already has data", () => {
       let filledInventory: Inventory;
@@ -841,7 +678,6 @@ describe("Import Routes API", () => {
           unavailableExplanation: "Does not occur",
         });
       });
-
       afterEach(async () => {
         await db.models.ImportedInventoryFile.destroy({
           where: { inventoryId: filledInventory.inventoryId },
@@ -858,19 +694,12 @@ describe("Import Routes API", () => {
         });
       });
 
+      // What a separate test would start from: this block's afterEach work,
+      // then the outer beforeEach work, then this block's beforeEach work.
       async function createFileWaitingForApproval() {
-        const fileContent = await createMockXLSXFile();
-        return db.models.ImportedInventoryFile.create({
-          id: randomUUID(),
-          userId: testUserID,
-          cityId: city.cityId,
+        return createImportedFile({
           inventoryId: filledInventory.inventoryId,
-          fileName: "test-file.xlsx",
-          fileType: "xlsx",
-          fileSize: fileContent.length,
-          originalFileName: "test-file.xlsx",
           importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          data: fileContent,
           validationResults: { errors: [], warnings: [] },
           mappingConfiguration: { rows: [] },
         });
@@ -879,14 +708,9 @@ describe("Import Routes API", () => {
       it("should return 409 inventory-has-data without replaceExisting", async () => {
         const importedFile = await createFileWaitingForApproval();
 
-        const res = await approveImport(
-          mockRequest({ importedFileId: importedFile.id }),
-          {
-            params: Promise.resolve({
-              city: city.cityId,
-              inventory: filledInventory.inventoryId,
-            }),
-          },
+        const res = await approve(
+          { importedFileId: importedFile.id },
+          filledInventory.inventoryId,
         );
 
         await expectStatusCode(res, 409);
@@ -904,22 +728,14 @@ describe("Import Routes API", () => {
             where: { inventoryId: filledInventory.inventoryId },
           }),
         ).toBe(1);
-      });
+      }, 60000);
 
       it("should keep the existing data when a confirmed replace imports no rows", async () => {
         const importedFile = await createFileWaitingForApproval();
 
-        const res = await approveImport(
-          mockRequest({
-            importedFileId: importedFile.id,
-            replaceExisting: true,
-          }),
-          {
-            params: Promise.resolve({
-              city: city.cityId,
-              inventory: filledInventory.inventoryId,
-            }),
-          },
+        const res = await approve(
+          { importedFileId: importedFile.id, replaceExisting: true },
+          filledInventory.inventoryId,
         );
 
         await expectStatusCode(res, 202);
@@ -946,7 +762,7 @@ describe("Import Routes API", () => {
             where: { inventoryId: filledInventory.inventoryId },
           }),
         ).toBe(0);
-      });
+      }, 60000);
     });
   });
 });

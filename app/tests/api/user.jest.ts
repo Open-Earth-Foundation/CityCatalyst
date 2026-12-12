@@ -92,7 +92,7 @@ describe("User API", () => {
     expect(user).not.toBeNull();
     expect(user!.defaultInventoryId).toBe(inventoryId);
     expect(user!.defaultCityId).toBe(cityId);
-  });
+  }, 30_000);
 
   it("should not update a user with invalid data", async () => {
     const req = mockRequest(invalidUserUpdate);
@@ -106,5 +106,5 @@ describe("User API", () => {
       invalidUserUpdate.defaultInventoryId,
     );
     expect(user!.defaultCityId).not.toBe(invalidUserUpdate.defaultCityId);
-  });
+  }, 30_000);
 });

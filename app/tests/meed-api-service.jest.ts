@@ -14,7 +14,11 @@ const inventoryValueModel = { findAll: jest.fn() };
 const rankingModel = { findOne: jest.fn(), create: jest.fn() };
 const rankedModel = { bulkCreate: jest.fn(), findAll: jest.fn() };
 const removedModel = { bulkCreate: jest.fn(), findAll: jest.fn() };
-const snapshotModel = { destroy: jest.fn(), create: jest.fn(), findOne: jest.fn() };
+const snapshotModel = {
+  destroy: jest.fn(),
+  create: jest.fn(),
+  findOne: jest.fn(),
+};
 const reportModel = { findOne: jest.fn(), create: jest.fn() };
 const mockTransaction = {};
 const sequelize = {
@@ -41,17 +45,10 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/backend/PopulationService", () => ({
   default: { getPopulationDataForCityYear: jest.fn() },
 }));
-jest.mock("@/backend/PopulationService", () => ({
-  default: { getPopulationDataForCityYear: jest.fn() },
-}));
 jest.unstable_mockModule("@/backend/InventoryService", () => ({
-  InventoryService: { extractActivityFields: jest.fn() },
-}));
-jest.mock("@/backend/InventoryService", () => ({
   InventoryService: { extractActivityFields: jest.fn() },
 }));
 jest.unstable_mockModule(
@@ -61,14 +58,7 @@ jest.unstable_mockModule(
     registerMEEDOutputPlan: jest.fn(),
   }),
 );
-jest.mock("@/backend/meed/MeedNativeInputCatalogService", () => ({
-  registerMEEDRanking: jest.fn(),
-  registerMEEDOutputPlan: jest.fn(),
-}));
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
-  logger: { error: jest.fn(), info: jest.fn() },
-}));
-jest.mock("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
 }));
 
@@ -158,6 +148,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+// afterEach work, then beforeEach work, as between separate tests.
 describe("MeedApiService versioned persistence", () => {
   it("persists a completed parent and links child rows without deleting prior results", async () => {
     (global.fetch as jest.Mock).mockResolvedValue(response("action-1"));
@@ -185,7 +176,9 @@ describe("MeedApiService versioned persistence", () => {
       expect.objectContaining({
         inventoryId: "inventory-1",
         request: expect.objectContaining({
-          meta: expect.objectContaining({ requestId: expect.any(String) }),
+          meta: expect.objectContaining({
+            requestId: expect.any(String),
+          }),
           requestData: expect.objectContaining({
             requestedLanguages: ["en"],
             cityDataList: [
@@ -256,7 +249,9 @@ describe("MeedApiService versioned persistence", () => {
   });
 
   it("reads the latest completed version for the inventory and falls back to legacy rows", async () => {
-    rankingModel.findOne.mockResolvedValueOnce({ id: "ranking-latest" });
+    rankingModel.findOne.mockResolvedValueOnce({
+      id: "ranking-latest",
+    });
     rankedModel.findAll.mockResolvedValueOnce([{ id: "ranked-latest" }]);
     removedModel.findAll.mockResolvedValueOnce([{ id: "removed-latest" }]);
 
@@ -301,21 +296,19 @@ describe("MeedApiService output plan versioning", () => {
     };
   }
 
-  it("creates a new report row for every successful generation and registers it", async () => {
+  function generate(debug = false) {
     (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
+    return MeedApiService.generatePlan(
+      "inventory-1",
+      ["en"],
+      "action-1",
+      debug,
+    );
+  }
 
-    const first = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "action-1",
-      false,
-    );
-    const second = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "action-1",
-      false,
-    );
+  it("creates a new report row for every successful generation and registers it", async () => {
+    const first = await generate();
+    const second = await generate();
 
     expect(reportModel.create).toHaveBeenCalledTimes(2);
     expect(reportModel.create).toHaveBeenNthCalledWith(
@@ -330,21 +323,16 @@ describe("MeedApiService output plan versioning", () => {
   });
 
   it("does not store or register debug generations", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
-
-    await MeedApiService.generatePlan("inventory-1", ["en"], "action-1", true);
+    await generate(true);
 
     expect(reportModel.create).not.toHaveBeenCalled();
     expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
   });
 
   it("does not fail the request when catalog registration fails", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue(planResponse("action-1"));
     registerMEEDOutputPlan.mockRejectedValueOnce(new Error("catalog down"));
 
-    await expect(
-      MeedApiService.generatePlan("inventory-1", ["en"], "action-1", false),
-    ).resolves.toEqual(
+    await expect(generate()).resolves.toEqual(
       expect.objectContaining({
         inventoryId: "inventory-1",
         actionId: "action-1",

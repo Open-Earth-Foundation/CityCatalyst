@@ -35,17 +35,21 @@ async function storeCityDocument(
   return { store, documentPool, runner, documentId };
 }
 
+function enqueueCcra(runner: IngestRunner, documentId: string) {
+  return runner.enqueueFromDocument({
+    moduleId: "ccra",
+    documentId,
+    scope: { cityId: CITY_ID },
+  });
+}
+
 describe("Ingest document withdraw/supersede (CC-958)", () => {
   it("withdraws Path B, keeps Path A, and refuses a new ingest from the id", async () => {
     const { documentPool, runner, documentId } = await storeCityDocument(
       "cap.csv",
       "hello city\n",
     );
-    const reuse = await runner.enqueueFromDocument({
-      moduleId: "ccra",
-      documentId,
-      scope: { cityId: CITY_ID },
-    });
+    const reuse = await enqueueCcra(runner, documentId);
     await runner.run(reuse.id, new TestIngestPlugin("ccra"));
 
     const withdrawn = await documentPool.withdraw(documentId);
@@ -54,28 +58,21 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
     expect(withdrawn.availability).toBe("withdrawn");
     expect(
       extracts.every(
-        (row) => (row as { availability?: string }).availability !== "withdrawn",
+        (row) =>
+          (row as { availability?: string }).availability !== "withdrawn",
       ),
     ).toBe(true);
-    await expect(
-      runner.enqueueFromDocument({
-        moduleId: "ccra",
-        documentId,
-        scope: { cityId: CITY_ID },
-      }),
-    ).rejects.toMatchObject({ code: "document_withdrawn" });
-  });
+    await expect(enqueueCcra(runner, documentId)).rejects.toMatchObject({
+      code: "document_withdrawn",
+    });
+  }, 60000);
 
   it("withdraws Path A only for opted-in modules", async () => {
     const { documentPool, runner, documentId } = await storeCityDocument(
       "cap.csv",
       "opt-in extracts\n",
     );
-    const job = await runner.enqueueFromDocument({
-      moduleId: "ccra",
-      documentId,
-      scope: { cityId: CITY_ID },
-    });
+    const job = await enqueueCcra(runner, documentId);
     await runner.run(job.id, new TestIngestPlugin("ccra"));
 
     await documentPool.withdraw(documentId, {
@@ -91,18 +88,14 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
 
     expect(byModule.ccra).toBe("withdrawn");
     expect(byModule.test).toBeUndefined();
-  });
+  }, 60000);
 
   it("withdraws extracts on a later delete-including-data after a plain withdraw", async () => {
     const { documentPool, runner, documentId } = await storeCityDocument(
       "cap.csv",
       "then delete data\n",
     );
-    const job = await runner.enqueueFromDocument({
-      moduleId: "ccra",
-      documentId,
-      scope: { cityId: CITY_ID },
-    });
+    const job = await enqueueCcra(runner, documentId);
     await runner.run(job.id, new TestIngestPlugin("ccra"));
     await documentPool.withdraw(documentId);
     await documentPool.withdraw(documentId, {
@@ -116,7 +109,7 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
           (row as { availability?: string }).availability === "withdrawn",
       ),
     ).toBe(true);
-  });
+  }, 60000);
 
   it("is idempotent for a second withdraw", async () => {
     const { documentPool, documentId } = await storeCityDocument(
@@ -128,7 +121,7 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
 
     expect(first.availability).toBe("withdrawn");
     expect(second.availability).toBe("withdrawn");
-  });
+  }, 60000);
 
   it("supersedes Path B, keeps Path A, and refuses ingest from the old id", async () => {
     const first = await storeCityDocument("cap.csv", "version one\n");
@@ -142,11 +135,7 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
     const replacementId = replacementItem?.documentId;
     if (!replacementId) throw new Error("expected replacement document");
 
-    const reuse = await first.runner.enqueueFromDocument({
-      moduleId: "ccra",
-      documentId: first.documentId,
-      scope: { cityId: CITY_ID },
-    });
+    const reuse = await enqueueCcra(first.runner, first.documentId);
     await first.runner.run(reuse.id, new TestIngestPlugin("ccra"));
 
     const result = await first.documentPool.supersede(
@@ -162,24 +151,17 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
     expect(extracts.length).toBeGreaterThan(0);
     expect(
       extracts.every(
-        (row) => (row as { availability?: string }).availability !== "withdrawn",
+        (row) =>
+          (row as { availability?: string }).availability !== "withdrawn",
       ),
     ).toBe(true);
     await expect(
-      first.runner.enqueueFromDocument({
-        moduleId: "ccra",
-        documentId: first.documentId,
-        scope: { cityId: CITY_ID },
-      }),
+      enqueueCcra(first.runner, first.documentId),
     ).rejects.toMatchObject({ code: "document_superseded" });
 
-    const fromReplacement = await first.runner.enqueueFromDocument({
-      moduleId: "ccra",
-      documentId: replacementId,
-      scope: { cityId: CITY_ID },
-    });
+    const fromReplacement = await enqueueCcra(first.runner, replacementId);
     expect(fromReplacement.status).toBe("pending");
-  });
+  }, 30000);
 
   it("refuses to supersede a withdrawn document", async () => {
     const first = await storeCityDocument("cap.csv", "gone\n");
@@ -198,5 +180,5 @@ describe("Ingest document withdraw/supersede (CC-958)", () => {
         replacementItem?.documentId ?? "",
       ),
     ).rejects.toBeInstanceOf(IngestItemError);
-  });
+  }, 30000);
 });

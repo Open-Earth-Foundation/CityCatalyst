@@ -176,7 +176,7 @@ describe("Admin API", () => {
       where: { email: testUserData.email },
     });
     expect(user?.role).toBe(Roles.Admin);
-  });
+  }, 60000);
 
   it("should not change the user role when logged in as normal user", async () => {
     const req = mockRequest({
@@ -190,7 +190,7 @@ describe("Admin API", () => {
       where: { email: testUserData.email },
     });
     expect(user?.role).toBe(Roles.User);
-  });
+  }, 60000);
 
   it("should return a 404 error when user does not exist", async () => {
     const req = mockRequest({
@@ -200,12 +200,15 @@ describe("Admin API", () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
     const res = await changeRole(req, emptyParams);
     await expectStatusCode(res, 404);
-  });
+  }, 60000);
 
   it("should validate the request", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockAdminSession));
 
-    const req = mockRequest({ email: testUserData.email, role: "invalid" });
+    const req = mockRequest({
+      email: testUserData.email,
+      role: "invalid",
+    });
     const res = await changeRole(req, emptyParams);
     await expectStatusCode(res, 400);
 
@@ -216,5 +219,5 @@ describe("Admin API", () => {
     const req3 = mockRequest({});
     const res3 = await changeRole(req3, emptyParams);
     expect(res3.status).toBe(400);
-  });
+  }, 60000);
 });

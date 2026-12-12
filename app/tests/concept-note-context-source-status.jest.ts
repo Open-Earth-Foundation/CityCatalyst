@@ -35,37 +35,21 @@ describe("concept-note context source status", () => {
     expect(contextSourceTone("unavailable")).toBe("neutral");
     expect(getCitySourceState(false, true)).toBe("failed");
     expect(contextSourceTone("failed")).toBe("warning");
-    expect(
-      getRunSourceState({
-        cityAvailable: true,
-        included: false,
-        selected: true,
-        bundleStatus: "ready",
-      }),
-    ).toBe("selected");
+    for (const [overrides, state] of [
+      [{ selected: true, bundleStatus: "ready" }, "selected"],
+      [{ bundleStatus: "building" }, "processing"],
+      [{ bundleStatus: "ready", sourceStatus: "unavailable" }, "unavailable"],
+      [{ bundleStatus: "failed" }, "failed"],
+    ] as const) {
+      expect(
+        getRunSourceState({
+          cityAvailable: true,
+          included: false,
+          ...overrides,
+        }),
+      ).toBe(state);
+    }
     expect(contextSourceTone("selected")).toBe("positive");
-    expect(
-      getRunSourceState({
-        cityAvailable: true,
-        included: false,
-        bundleStatus: "building",
-      }),
-    ).toBe("processing");
-    expect(
-      getRunSourceState({
-        cityAvailable: true,
-        included: false,
-        bundleStatus: "ready",
-        sourceStatus: "unavailable",
-      }),
-    ).toBe("unavailable");
-    expect(
-      getRunSourceState({
-        cityAvailable: true,
-        included: false,
-        bundleStatus: "failed",
-      }),
-    ).toBe("failed");
   });
 
   it("reports an inventory with no data as empty in the city and the run", () => {
@@ -91,13 +75,6 @@ describe("concept-note context source status", () => {
     ).toBe("processing");
   });
 
-  it("treats a missing inventory (404) as unavailable, not failed", () => {
-    expect(isSourceLookupFailure(undefined)).toBe(false);
-    expect(isSourceLookupFailure({ status: 404 })).toBe(false);
-    expect(isSourceLookupFailure({ status: 500 })).toBe(true);
-    expect(isSourceLookupFailure({ status: "FETCH_ERROR" })).toBe(true);
-  });
-
   it("marks an included source with missing sectors as partial", () => {
     expect(
       getRunSourceState({
@@ -109,6 +86,13 @@ describe("concept-note context source status", () => {
     ).toBe("partial");
     expect(contextSourceStatusKey("partial")).toBe("included-partial");
     expect(contextSourceTone("partial")).toBe("warning");
+  });
+
+  it("treats a missing inventory (404) as unavailable, not failed", () => {
+    expect(isSourceLookupFailure(undefined)).toBe(false);
+    expect(isSourceLookupFailure({ status: 404 })).toBe(false);
+    expect(isSourceLookupFailure({ status: 500 })).toBe(true);
+    expect(isSourceLookupFailure({ status: "FETCH_ERROR" })).toBe(true);
   });
 
   it("picks the inventory card's next step from the state", () => {
@@ -136,7 +120,10 @@ describe("concept-note context source status", () => {
       inventorySourceAction("failed", { ...where, inventoryId: null }),
     ).toBeUndefined();
     expect(
-      inventorySourceAction("processing", { ...where, inventoryId: "inv-1" }),
+      inventorySourceAction("processing", {
+        ...where,
+        inventoryId: "inv-1",
+      }),
     ).toBeUndefined();
   });
 });

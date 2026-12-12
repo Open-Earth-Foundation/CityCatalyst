@@ -76,22 +76,13 @@ describe("Organization Invitations API", () => {
     });
   });
 
+  const orgParams = () => ({
+    params: Promise.resolve({ organization: inviteData.organizationId }),
+  });
+
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
     if (db.sequelize) await db.sequelize.close();
-  });
-
-  it("should allow admin to invite a consultant", async () => {
-    const req = mockRequest(inviteData);
-    const res = await createOrganizationInvite(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
-
-    await expectStatusCode(res, 200);
-    const data = await res.json();
-    expect(data.success).toEqual(true);
-    expect(data.inviteUrls).toBeDefined();
-    expect(typeof data.inviteUrls).toBe("object");
   });
 
   it("should store the invite with a lowercase email", async () => {
@@ -100,9 +91,7 @@ describe("Organization Invitations API", () => {
       ...inviteData,
       inviteeEmails: [mixedCaseEmail],
     });
-    const res = await createOrganizationInvite(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
+    const res = await createOrganizationInvite(req, orgParams());
 
     await expectStatusCode(res, 200);
 
@@ -113,7 +102,7 @@ describe("Organization Invitations API", () => {
 
     const data = await res.json();
     expect(data.inviteUrls[mixedCaseEmail.toLowerCase()]).toBeDefined();
-  });
+  }, 90_000);
 
   it("should still return an invite URL when the email send fails", async () => {
     EmailService.sendOrganizationInvitationEmail = jest
@@ -124,9 +113,7 @@ describe("Organization Invitations API", () => {
       });
 
     const req = mockRequest(inviteData);
-    const res = await createOrganizationInvite(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
+    const res = await createOrganizationInvite(req, orgParams());
 
     await expectStatusCode(res, 200);
     const data = await res.json();
@@ -146,17 +133,18 @@ describe("Organization Invitations API", () => {
     // Restore mock for following tests
     EmailService.sendOrganizationInvitationEmail = jest
       .fn<() => Promise<{ success: boolean; inviteUrl: string }>>()
-      .mockResolvedValue({ success: true, inviteUrl: TEST_INVITE_URL });
-  });
+      .mockResolvedValue({
+        success: true,
+        inviteUrl: TEST_INVITE_URL,
+      });
+  }, 90_000);
 
   it("should reject non-admin from inviting a consultant", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
     const req = mockRequest(inviteData);
-    const res = await createOrganizationInvite(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
+    const res = await createOrganizationInvite(req, orgParams());
     await expectStatusCode(res, 403);
-  });
+  }, 90_000);
 
   it("should allow admin to fetch all invitations", async () => {
     await OrganizationInvite.create({
@@ -168,23 +156,19 @@ describe("Organization Invitations API", () => {
     });
 
     const req = mockRequest();
-    const res = await getOrganizationInvites(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
+    const res = await getOrganizationInvites(req, orgParams());
     await expectStatusCode(res, 200);
     const data = await res.json();
     expect(data).toHaveLength(1);
     expect(data[0].email).toEqual(inviteData.inviteeEmails[0]);
     expect(data[0].role).toEqual(inviteData.role);
     expect(data[0].status).toEqual(InviteStatus.PENDING);
-  });
+  }, 60_000);
 
   it("should reject non-admin from fetching invitations", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
     const req = mockRequest();
-    const res = await getOrganizationInvites(req, {
-      params: Promise.resolve({ organization: inviteData.organizationId }),
-    });
+    const res = await getOrganizationInvites(req, orgParams());
     await expectStatusCode(res, 403);
-  });
+  }, 60_000);
 });

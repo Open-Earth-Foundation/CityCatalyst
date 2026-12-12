@@ -35,7 +35,13 @@ describe("verifyRowProvenance", () => {
 
   it("does not take a legend line as the document stating the row", () => {
     const [out] = verifyRowProvenance(
-      [row({ gpcRefNo: "III.4.3", refSource: "document", totalCO2e: 6300 })],
+      [
+        row({
+          gpcRefNo: "III.4.3",
+          refSource: "document",
+          totalCO2e: 6300,
+        }),
+      ],
       `III.4.3 Wastewater generated outside the city
 
 | Wastewater Treatment & Discharge | 6,300 |`,
@@ -45,7 +51,13 @@ describe("verifyRowProvenance", () => {
 
   it("reads a stated reference with a formatted value on its line", () => {
     const [out] = verifyRowProvenance(
-      [row({ gpcRefNo: "III.4.3", refSource: "document", totalCO2e: 1188394 })],
+      [
+        row({
+          gpcRefNo: "III.4.3",
+          refSource: "document",
+          totalCO2e: 1188394,
+        }),
+      ],
       "| III.4.3 | Wastewater | 1,188,394 |",
     );
     expect(out.refSource).toBe("document");

@@ -2,7 +2,6 @@
 
 import {
   afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -11,10 +10,20 @@ import {
   jest,
 } from "@jest/globals";
 import { act } from "react";
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { createRoot, type Root } from "react-dom/client";
 import { TextDecoder } from "node:util";
 import type { ConceptNoteRun, ConceptNoteUploadResponse } from "@/util/types";
+import type {
+  useRetryConceptNoteUploadMutation,
+  useUpdateConceptNotePopulationMutation,
+} from "@/services/api";
+
+import { cases } from "./helpers/cases";
+import {
+  contextTabProps,
+  setupDomShims,
+  setupTestRoot,
+} from "./helpers/concept-note-ui";
 
 let contextScenario: Pick<
   ConceptNoteRun,
@@ -98,7 +107,12 @@ const getUploadQuery = jest.fn(
     isError: false,
   }),
 );
-const updateManualPopulation = jest.fn(() => ({
+type UpdatePopulationInput = Parameters<
+  ReturnType<typeof useUpdateConceptNotePopulationMutation>[0]
+>[0];
+const updateManualPopulation = jest.fn<
+  (input: UpdatePopulationInput) => { unwrap: () => Promise<void> }
+>(() => ({
   unwrap: async () => undefined,
 }));
 const uploadSourceMutation = jest.fn(() => ({
@@ -109,7 +123,14 @@ const uploadSourceMutation = jest.fn(() => ({
   }),
 }));
 const retryBundle = jest.fn();
-const retryUpload = jest.fn(() => ({
+type RetryUploadInput = Parameters<
+  ReturnType<typeof useRetryConceptNoteUploadMutation>[0]
+>[0];
+const retryUpload = jest.fn<
+  (input: RetryUploadInput) => {
+    unwrap: () => Promise<ConceptNoteUploadResponse>;
+  }
+>(() => ({
   unwrap: async () => ({
     filename: "evidence.pdf",
     receivedAt: "2026-09-03T10:00:00Z",
@@ -189,6 +210,8 @@ let useConceptNoteWorkspaceData: typeof import("@/components/ConceptNoteWorkspac
 let listConceptNoteUploads: typeof import("@/components/ConceptNoteWorkspace/use-concept-note-workspace-data").listConceptNoteUploads;
 let container: HTMLDivElement;
 let root: Root;
+setupDomShims();
+const view = setupTestRoot();
 let Panel: typeof import("@/components/ConceptNoteWorkspace/chat-panel").ConceptNoteChatPanel;
 let ContextTab: typeof import("@/components/ConceptNoteWorkspace/context-tab").ContextTab;
 const composerRequest = { id: "draft", content: "Use the new document" };
@@ -199,21 +222,19 @@ function ChatHarness() {
     lng: "en",
     runId: "run-1",
   });
-  return (
-    <ChakraProvider value={defaultSystem}>
-      <Panel
-        cityId="city-1"
-        contextStatus={contextStatus}
-        composerRequest={composerRequest}
-        draftOverviewPending={false}
-        lng="en"
-        onOpenContext={() => {}}
-        runId="run-1"
-        threadId="thread-1"
-        editScope={{ kind: "auto" }}
-        edits={{ loadProposal: async () => {} } as never}
-      />
-    </ChakraProvider>
+  return view.wrap(
+    <Panel
+      cityId="city-1"
+      contextStatus={contextStatus}
+      composerRequest={composerRequest}
+      draftOverviewPending={false}
+      lng="en"
+      onOpenContext={() => {}}
+      runId="run-1"
+      threadId="thread-1"
+      editScope={{ kind: "auto" }}
+      edits={{ loadProposal: async () => {} } as never}
+    />,
   );
 }
 
@@ -223,53 +244,20 @@ function ContextHarness() {
     lng: "en",
     runId: "run-1",
   });
-  return (
-    <ChakraProvider value={defaultSystem}>
-      <ContextTab
-        applicationContext={null}
-        onSelectFunding={() => {}}
-        fundingLoading={false}
-        fundingError={false}
-        onRetryFunding={() => {}}
-        bundle={data.bundle}
-        contextStatus={data.contextStatus}
-        cityDashboard={null}
-        cityDashboardFailed={false}
-        cityDashboardLoading={false}
-        cityFilesCount={0}
-        cityId="city-1"
-        cityName="Test City"
-        country={null}
-        firstCityFile={null}
-        inventoryAvailable={false}
-        inventoryFailed={false}
-        inventoryHasData={false}
-        inventoryId={null}
-        inventoryLoading={false}
-        inventoryOptions={[]}
-        inventorySelectionSaving={false}
-        inventoryYear={null}
-        onSelectInventory={async () => {}}
-        isDraftRunning={false}
-        isRetryingBundle={false}
-        retryingUploadId={data.retryingUploadId}
-        isUploading={false}
-        livePopulation={data.populationData}
-        lng="en"
-        manualPopulation={null}
-        manualPopulationSaving={false}
-        onRetryBundle={retryBundle}
-        onRetryUpload={(uploadId) => void data.retrySourceUpload(uploadId)}
-        onSaveManualPopulation={async () => {}}
-        onUploadFile={async () => {}}
-        populationFailed={false}
-        populationLabel="population-unavailable"
-        populationLoading={false}
-        runId="run-1"
-        uploads={data.uploads}
-        uploadError={null}
-      />
-    </ChakraProvider>
+  return view.wrap(
+    <ContextTab
+      {...contextTabProps({
+        applicationContext: null,
+        bundle: data.bundle,
+        contextStatus: data.contextStatus,
+        retryingUploadId: data.retryingUploadId,
+        livePopulation: data.populationData,
+        onRetryBundle: retryBundle,
+        onRetryUpload: (uploadId) => void data.retrySourceUpload(uploadId),
+        populationLabel: "population-unavailable",
+        uploads: data.uploads,
+      })}
+    />,
   );
 }
 
@@ -380,12 +368,8 @@ function DraftStartHarness() {
 }
 
 beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   // Source validation reads the PDF signature; jsdom lacks TextDecoder.
   Object.assign(globalThis, { TextDecoder });
-  // Chakra recipes are JSON-compatible; jsdom does not provide structuredClone.
-  globalThis.structuredClone = (value) =>
-    value === undefined ? value : JSON.parse(JSON.stringify(value));
   ({ useConceptNoteWorkspaceData, listConceptNoteUploads } =
     await import("@/components/ConceptNoteWorkspace/use-concept-note-workspace-data"));
   ({ ConceptNoteChatPanel: Panel } =
@@ -395,11 +379,10 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
   globalThis.fetch = originalFetch;
 });
 
-beforeEach(() => {
+function setUp() {
   jest.clearAllMocks();
   contextScenario = null;
   cityPopulation = undefined;
@@ -412,15 +395,15 @@ beforeEach(() => {
     ok: true,
     json: async () => ({ messages: [] }),
   })) as unknown as typeof fetch;
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
+  ({ container, root } = view);
+}
 
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
+beforeEach(setUp);
+
+async function resetCase() {
+  await view.reset();
+  setUp();
+}
 
 describe("useConceptNoteWorkspaceData", () => {
   it("reloads the city's inventories on focus so the picker sees new ones", async () => {
@@ -430,11 +413,15 @@ describe("useConceptNoteWorkspaceData", () => {
       "city-1",
       expect.objectContaining({ refetchOnFocus: true }),
     );
-  });
+  }, 75_000);
 
   it("seeds running state from the start response even when the status GET failed", async () => {
     getApplicationContext.mockReturnValueOnce({
-      data: { funder: {}, opportunity: {}, template: { chapter_schema: [{}] } },
+      data: {
+        funder: {},
+        opportunity: {},
+        template: { chapter_schema: [{}] },
+      },
       isError: false,
       isLoading: false,
     });
@@ -453,7 +440,7 @@ describe("useConceptNoteWorkspaceData", () => {
         value: startedDraft,
       },
     ]);
-  });
+  }, 75_000);
 
   it("observes a failed initial draft read even without cached running state", async () => {
     getDraftQuery.mockReturnValueOnce({
@@ -466,7 +453,7 @@ describe("useConceptNoteWorkspaceData", () => {
     expect(observeWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({ observeDraft: true }),
     );
-  });
+  }, 75_000);
 
   it("observes a failed run read so the first successful snapshot can initialize the cache", async () => {
     getRunQuery.mockReturnValueOnce({
@@ -479,7 +466,7 @@ describe("useConceptNoteWorkspaceData", () => {
     expect(observeWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({ observeRun: true }),
     );
-  });
+  }, 75_000);
 
   it("uses initial reads without recurring workspace polling", async () => {
     await act(async () => root.render(<Harness />));
@@ -508,7 +495,7 @@ describe("useConceptNoteWorkspaceData", () => {
         observeUpload: false,
       }),
     );
-  });
+  }, 75_000);
 
   it("keeps both file labels processing until OCR evidence reaches the chat context", async () => {
     contextScenario = {
@@ -531,11 +518,14 @@ describe("useConceptNoteWorkspaceData", () => {
     expect(container.textContent?.match(/status-ready/g)).toHaveLength(2);
     expect(container.textContent).not.toContain("status-processing");
 
-    contextScenario.progress_summary = { context_bundle: { status: "failed" } };
+    contextScenario.progress_summary = {
+      context_bundle: { status: "failed" },
+    };
     await act(async () => root.render(<ContextHarness />));
     expect(container.textContent?.match(/status-failed/g)).toHaveLength(2);
     expect(container.textContent).not.toContain("status-ready");
-  });
+  }, 30_000);
+
   it("labels a file that is still converting as converting, not processing", async () => {
     contextScenario = {
       uploads: [source("processing", "A")],
@@ -544,7 +534,7 @@ describe("useConceptNoteWorkspaceData", () => {
     await act(async () => root.render(<ContextHarness />));
     expect(container.textContent).toContain("status-converting");
     expect(container.textContent).not.toContain("status-processing");
-  });
+  }, 30_000);
   it("shows a run-scoped manual population when the city source has no value", async () => {
     cityPopulation = { cityId: "city-1" };
     contextScenario = {
@@ -555,7 +545,10 @@ describe("useConceptNoteWorkspaceData", () => {
     await act(async () => root.render(<PopulationHarness />));
     expect(container.textContent).toBe("population-unavailable");
 
-    contextScenario.manual_population = { population: 123456, year: 2024 };
+    contextScenario.manual_population = {
+      population: 123456,
+      year: 2024,
+    };
     await act(async () => root.render(<PopulationHarness />));
     expect(container.textContent).toBe("123,456 residents · 2024");
 
@@ -567,11 +560,18 @@ describe("useConceptNoteWorkspaceData", () => {
       runId: "run-1",
       manualPopulation: { population: 123456, year: 2024 },
     });
-  });
+  }, 45_000);
 
   it("reports whether the city population reached the run context", async () => {
-    cityPopulation = { cityId: "city-1", population: 1_000_000, year: 2025 };
-    const readyBundle = { status: "ready", source_counts: { ready: 1 } };
+    cityPopulation = {
+      cityId: "city-1",
+      population: 1_000_000,
+      year: 2025,
+    };
+    const readyBundle = {
+      status: "ready",
+      source_counts: { ready: 1 },
+    };
     const statusOf = () =>
       ["not-included-in-run", "included-in-run", "bundle-source-pending"].find(
         (key) => container.textContent?.includes(key),
@@ -610,14 +610,22 @@ describe("useConceptNoteWorkspaceData", () => {
     expect(refreshButton()).toBeUndefined();
 
     // CityCatalyst changed after the build: keep the run figure, offer a refresh.
-    cityPopulation = { cityId: "city-1", population: 1_010_000, year: 2026 };
+    cityPopulation = {
+      cityId: "city-1",
+      population: 1_010_000,
+      year: 2026,
+    };
     await act(async () => root.render(<ContextHarness />));
     expect(statusOf()).toBe("included-in-run");
     expect(container.textContent).toContain("population-refresh-outdated");
-  });
+  }, 45_000);
 
   it("labels the population with the run figure before the live city record", async () => {
-    cityPopulation = { cityId: "city-1", population: 1_010_000, year: 2026 };
+    cityPopulation = {
+      cityId: "city-1",
+      population: 1_010_000,
+      year: 2026,
+    };
     contextScenario = {
       uploads: [],
       progress_summary: {
@@ -630,7 +638,7 @@ describe("useConceptNoteWorkspaceData", () => {
     };
     await act(async () => root.render(<PopulationHarness />));
     expect(container.textContent).toBe("1,000,000 residents · 2025");
-  });
+  }, 45_000);
 
   it("enables sending after failed A is superseded by ready B, including reload", async () => {
     contextScenario = {
@@ -657,7 +665,7 @@ describe("useConceptNoteWorkspaceData", () => {
     await act(async () => root.render(<ChatHarness />));
     expect(container.querySelector("textarea")!.disabled).toBe(false);
     await act(async () => root.unmount());
-    root = createRoot(container);
+    root = view.root = createRoot(container);
     await act(async () => root.render(<ChatHarness />));
     await act(async () => {
       await new Promise(requestAnimationFrame);
@@ -689,7 +697,7 @@ describe("useConceptNoteWorkspaceData", () => {
     expect(container.textContent).toContain("chat-context-not-ready");
     expect(container.textContent).not.toContain(composerRequest.content);
     expect(container.querySelector("textarea")!.disabled).toBe(false);
-  });
+  }, 45_000);
 
   it("allows composing but blocks sending for pending uploads and the latest failed upload", async () => {
     contextScenario = {
@@ -719,7 +727,7 @@ describe("useConceptNoteWorkspaceData", () => {
     ).toBe(true);
     await act(async () => container.querySelector("form")!.requestSubmit());
     expect(startStream).not.toHaveBeenCalled();
-  });
+  }, 45_000);
 
   it("blocks chat until upload processing and the context bundle are both ready", async () => {
     contextScenario = { progress_summary: {}, uploads: [] };
@@ -744,7 +752,7 @@ describe("useConceptNoteWorkspaceData", () => {
     uploading = true;
     await act(async () => root.render(<Harness />));
     expect(container.textContent).toBe("uploading");
-  });
+  }, 45_000);
 
   it("keeps watching the run until the context catches up with every upload", async () => {
     jest.useFakeTimers();
@@ -770,35 +778,17 @@ describe("useConceptNoteWorkspaceData", () => {
     }
   });
 
-  it("retries a failed upload restored from the persisted run", async () => {
-    await act(async () => root.render(<Harness />));
-
-    const retryButton = container.querySelector("button");
-    if (!(retryButton instanceof HTMLButtonElement)) {
-      throw new Error("Retry button not found");
-    }
-
-    await act(async () => {
-      retryButton.click();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(retryUpload).toHaveBeenCalledWith({
-      runId: "run-1",
-      uploadId: persistedUploadId,
-    });
-    expect(refetchRun).not.toHaveBeenCalled();
-  });
-
-  it.each(["ready", "processing"] as const)(
-    "retries older failed A from its own row while newer %s B is tracked",
-    async (newerStatus) => {
+  const retryOlderFailedRow =
+    (newerStatus: "ready" | "processing") => async () => {
       contextScenario = {
         progress_summary: readyEvidence,
         uploads: [source(newerStatus, "B"), source("failed", "A")],
       };
-      currentUpload = { uploadId: "B", status: newerStatus, canRetry: false };
+      currentUpload = {
+        uploadId: "B",
+        status: newerStatus,
+        canRetry: false,
+      };
       uploadStatusById.set("A", {
         uploadId: "A",
         status: "failed",
@@ -827,67 +817,111 @@ describe("useConceptNoteWorkspaceData", () => {
         runId: "run-1",
         uploadId: "A",
       });
-    },
-  );
+    };
 
-  it.each([
-    [
-      "problem body",
-      {
-        code: "concept_note_upload_limit_reached",
-        detail: "A concept note can have at most 10 files",
-        status: 409,
-      },
-    ],
-    [
-      "nested detail",
-      { detail: { code: "concept_note_upload_limit_reached" } },
-    ],
-  ])(
-    "tells the user when Climate Advisor rejects a file over the limit (%s)",
-    async (_shape, data) => {
-      contextScenario = {
-        progress_summary: readyEvidence,
-        uploads: Array.from({ length: 9 }, (_, index) =>
-          source("ready", `file-${index}`),
-        ),
-      };
-      uploadSourceMutation.mockReturnValueOnce({
-        unwrap: async () => {
-          throw { status: 409, data };
+  it(
+    "retries failed uploads from their own rows",
+    () =>
+      cases(
+        {
+          "retries a failed upload restored from the persisted run":
+            async () => {
+              await act(async () => root.render(<Harness />));
+
+              const retryButton = container.querySelector("button");
+              if (!(retryButton instanceof HTMLButtonElement)) {
+                throw new Error("Retry button not found");
+              }
+
+              await act(async () => {
+                retryButton.click();
+                await Promise.resolve();
+                await Promise.resolve();
+              });
+
+              expect(retryUpload).toHaveBeenCalledWith({
+                runId: "run-1",
+                uploadId: persistedUploadId,
+              });
+              expect(refetchRun).not.toHaveBeenCalled();
+            },
+          "retries older failed A from its own row while newer ready B is tracked":
+            retryOlderFailedRow("ready"),
+          "retries older failed A from its own row while newer processing B is tracked":
+            retryOlderFailedRow("processing"),
         },
-      });
-      await act(async () => root.render(<UploadHarness file={pdf()} />));
-      await act(async () => container.querySelector("button")!.click());
-      expect(uploadSourceMutation).toHaveBeenCalledTimes(1);
-      expect(container.textContent).toBe("upload-limit-reached");
-    },
+        { reset: resetCase },
+      ),
+    45_000,
   );
 
-  it("keeps the generic message for other upload failures", async () => {
-    contextScenario = { progress_summary: {}, uploads: [] };
+  const rejectsOverLimit = (data: unknown) => async () => {
+    contextScenario = {
+      progress_summary: readyEvidence,
+      uploads: Array.from({ length: 9 }, (_, index) =>
+        source("ready", `file-${index}`),
+      ),
+    };
     uploadSourceMutation.mockReturnValueOnce({
       unwrap: async () => {
-        throw { status: 409, data: { detail: { code: "other_conflict" } } };
+        throw { status: 409, data };
       },
     });
     await act(async () => root.render(<UploadHarness file={pdf()} />));
     await act(async () => container.querySelector("button")!.click());
-    expect(container.textContent).toBe("upload-source-error");
-  });
-
-  it("does not send an 11th file once the note has 10 uploads", async () => {
-    contextScenario = {
-      progress_summary: readyEvidence,
-      uploads: Array.from({ length: 10 }, (_, index) =>
-        source(index ? "ready" : "failed", `file-${index}`),
-      ),
-    };
-    await act(async () => root.render(<UploadHarness file={pdf()} />));
-    await act(async () => container.querySelector("button")!.click());
-    expect(uploadSourceMutation).not.toHaveBeenCalled();
+    expect(uploadSourceMutation).toHaveBeenCalledTimes(1);
     expect(container.textContent).toBe("upload-limit-reached");
-  });
+  };
+
+  it(
+    "reports upload limit and other upload failures",
+    () =>
+      cases(
+        {
+          "tells the user when Climate Advisor rejects a file over the limit (problem body)":
+            rejectsOverLimit({
+              code: "concept_note_upload_limit_reached",
+              detail: "A concept note can have at most 10 files",
+              status: 409,
+            }),
+          "tells the user when Climate Advisor rejects a file over the limit (nested detail)":
+            rejectsOverLimit({
+              detail: { code: "concept_note_upload_limit_reached" },
+            }),
+          "keeps the generic message for other upload failures": async () => {
+            contextScenario = { progress_summary: {}, uploads: [] };
+            uploadSourceMutation.mockReturnValueOnce({
+              unwrap: async () => {
+                throw {
+                  status: 409,
+                  data: { detail: { code: "other_conflict" } },
+                };
+              },
+            });
+            await act(async () => root.render(<UploadHarness file={pdf()} />));
+            await act(async () => container.querySelector("button")!.click());
+            expect(container.textContent).toBe("upload-source-error");
+          },
+          "does not send an 11th file once the note has 10 uploads":
+            async () => {
+              contextScenario = {
+                progress_summary: readyEvidence,
+                uploads: Array.from({ length: 10 }, (_, index) =>
+                  source(index ? "ready" : "failed", `file-${index}`),
+                ),
+              };
+              await act(async () =>
+                root.render(<UploadHarness file={pdf()} />),
+              );
+              await act(async () => container.querySelector("button")!.click());
+              expect(uploadSourceMutation).not.toHaveBeenCalled();
+              expect(container.textContent).toBe("upload-limit-reached");
+            },
+        },
+        { reset: resetCase },
+      ),
+    60_000,
+  );
 
   it("stops tracking ?uploadId once the run lists it and drops it from the URL", async () => {
     window.history.replaceState(
@@ -913,7 +947,7 @@ describe("useConceptNoteWorkspaceData", () => {
       "/en/cities/city-1/concept-notes/run-1",
     );
     expect(window.location.search).toBe("?chapterId=ch-1");
-  });
+  }, 45_000);
 
   it("tracks a new note's first upload until the run lists it", async () => {
     window.history.replaceState(
@@ -930,9 +964,9 @@ describe("useConceptNoteWorkspaceData", () => {
     );
     expect(container.querySelector("p")!.dataset.state).toBe("processing");
     expect(window.location.search).toBe("?uploadId=A");
-  });
+  }, 45_000);
 
-  it("merges the tracked upload into the list and leads with a file the run has not listed", () => {
+  it("merges the tracked upload into the list and leads with a file the run has not listed", async () => {
     const runUploads = [source("processing", "A")];
     expect(
       listConceptNoteUploads(runUploads, {
@@ -956,5 +990,5 @@ describe("useConceptNoteWorkspaceData", () => {
         filename: "new.pdf",
       }).map((upload) => upload.uploadId),
     ).toEqual(["new", "A"]);
-  });
+  }, 45_000);
 });

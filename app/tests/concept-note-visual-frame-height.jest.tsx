@@ -1,17 +1,11 @@
 /** @jest-environment jsdom */
 
 import { act, useRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { createRoot } from "react-dom/client";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import { useVisualFrameHeight } from "@/components/ConceptNoteWorkspace/use-visual-frame-height";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 // jsdom has no layout: record observers so the test can fire resizes itself.
 class FakeResizeObserver {
@@ -38,8 +32,8 @@ function Frame({ onHeightChange }: { onHeightChange?: () => void }) {
 }
 
 describe("useVisualFrameHeight", () => {
-  let root: Root;
-  let container: HTMLDivElement;
+  setupDomShims();
+  const view = setupTestRoot();
   let frame: HTMLIFrameElement;
   let contentHeight = 0;
 
@@ -71,23 +65,13 @@ describe("useVisualFrameHeight", () => {
     });
 
   beforeEach(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     FakeResizeObserver.all = [];
     globalThis.ResizeObserver =
       FakeResizeObserver as unknown as typeof ResizeObserver;
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(<Frame />));
-    frame = container.querySelector("iframe")!;
+    await act(async () => view.root.render(<Frame />));
+    frame = view.container.querySelector("iframe")!;
     frame.contentDocument!.body.innerHTML =
       "<h2>Phases</h2><details><summary>Design</summary><p>May</p></details>";
-  });
-
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    container.remove();
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
   });
 
   it("grows and shrinks with the loaded document, capped at the max", async () => {
@@ -130,9 +114,9 @@ describe("useVisualFrameHeight", () => {
     ).toHaveLength(1);
 
     // Unmount disconnects everything.
-    await act(async () => root.unmount());
+    await act(async () => view.root.unmount());
     expect(FakeResizeObserver.all.every((o) => o.disconnected)).toBe(true);
-    root = createRoot(container);
+    view.root = createRoot(view.container);
   });
 
   it("stops a resize chain that never settles", async () => {
@@ -140,18 +124,21 @@ describe("useVisualFrameHeight", () => {
     await load();
     const onHeightChange = jest.fn();
     await act(async () =>
-      root.render(<Frame onHeightChange={onHeightChange} />),
+      view.root.render(<Frame onHeightChange={onHeightChange} />),
     );
     onHeightChange.mockClear();
 
     // Content that flips between two heights on every resize, all within one burst.
+    // The clock stands still, so a slow machine cannot split the burst in two.
+    const now = performance.now();
+    const clock = jest.spyOn(performance, "now").mockReturnValue(now);
     for (let i = 0; i < 100; i++) await resizeInner(i % 2 ? 300 : 340);
     expect(onHeightChange.mock.calls.length).toBeLessThanOrEqual(20);
 
     // After a quiet period a real change (closing details) applies again.
-    const now = performance.now();
-    jest.spyOn(performance, "now").mockReturnValue(now + 1000);
+    clock.mockReturnValue(now + 1000);
     await resizeInner(250);
     expect(frame.style.height).toBe("250px");
+    clock.mockRestore();
   });
 });

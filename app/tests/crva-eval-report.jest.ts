@@ -24,6 +24,7 @@ import {
   type ScoredRow,
   type Verdict,
 } from "../scripts/crva-eval/types";
+import { scoredRow as row } from "./helpers/crva-eval-fixtures";
 
 describe("escapeTableCell", () => {
   it("escapes backslashes first, then every pipe", () => {
@@ -33,32 +34,6 @@ describe("escapeTableCell", () => {
     expect(escapeTableCell("x \\| y | z")).toBe("x \\\\\\| y \\| z");
   });
 });
-
-function row(overrides: Partial<ScoredRow>): ScoredRow {
-  return {
-    kind: "gold",
-    rowNumber: 2,
-    fieldId: "A1.2a",
-    itemKey: "k",
-    goldStatus: "FOUND",
-    goldValue: "",
-    goldEvidence: "",
-    goldPages: [],
-    isV0Field: true,
-    trap: false,
-    modelValue: "",
-    modelEvidence: "",
-    modelStatus: "FOUND",
-    verdict: "Correct",
-    notes: "",
-    reason: "",
-    uncertain: false,
-    partialReason: null,
-    cause: null,
-    judgeVerdict: null,
-    ...overrides,
-  };
-}
 
 function rowsOf(
   verdict: Verdict | null,
@@ -260,10 +235,18 @@ describe("report hardening", () => {
   const base = { city: "x", rows: rowsOf("Correct", 2), gold, stats };
 
   it("names the models from the log and warns when JUDGE_MODEL differs", () => {
-    const r = buildReport({ ...base, judgeModel: "now", judgeModels: ["old"] });
+    const r = buildReport({
+      ...base,
+      judgeModel: "now",
+      judgeModels: ["old"],
+    });
     expect(r).toContain("Judge model: old");
     expect(r).toMatch(/Warning:.*old.*JUDGE_MODEL is now now/);
-    const same = buildReport({ ...base, judgeModel: "a", judgeModels: ["a"] });
+    const same = buildReport({
+      ...base,
+      judgeModel: "a",
+      judgeModels: ["a"],
+    });
     expect(same).not.toContain("Warning:");
   });
 
@@ -298,18 +281,21 @@ describe("report hardening", () => {
 
   it("parseLog skips an unparsable last line but not an earlier one", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
-    const ok = JSON.stringify({ fieldId: "A", ok: true });
-    expect(
-      parseLog(`${ok}
+    try {
+      const ok = JSON.stringify({ fieldId: "A", ok: true });
+      expect(
+        parseLog(`${ok}
 {"fieldId":`),
-    ).toHaveLength(1);
-    expect(warn).toHaveBeenCalled();
-    expect(() =>
-      parseLog(`{bad
+      ).toHaveLength(1);
+      expect(warn).toHaveBeenCalled();
+      expect(() =>
+        parseLog(`{bad
 ${ok}
 `),
-    ).toThrow();
-    warn.mockRestore();
+      ).toThrow();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
@@ -362,7 +348,12 @@ describe("field aliases", () => {
       ...gold,
       rows: [...gold.rows, { ...gold.rows[0], fieldId: "A2.4" }],
     };
-    const report = buildReport({ city: "x", rows: [], gold: withA24, stats });
+    const report = buildReport({
+      city: "x",
+      rows: [],
+      gold: withA24,
+      stats,
+    });
     expect(report).toContain("## Other fields (34)");
   });
 
@@ -497,13 +488,6 @@ describe("thresholds and measures", () => {
   ];
   const report = buildReport({ city: "x", rows, gold, stats });
 
-  it("evaluates 80% correct on v0 and shows overall beside it", () => {
-    const t = report.split("## Thresholds")[1].split("\n## ")[0];
-    expect(t).toContain(
-      "| At least 80% correct (v0 fields, accepted rule) | accepted rule: 80.0% v0, overall 40.0%; full detail: 80.0% v0, overall 40.0% | pass |",
-    );
-  });
-
   // 7 Correct + 1 trimmed wording of 10 v0 rows: 80% accepted, 70% full detail.
   const trimmed = [
     ...rowsOf("Correct", 7),
@@ -512,6 +496,13 @@ describe("thresholds and measures", () => {
     ...rowsOf("Omission", 10, { isV0Field: false, fieldId: "X9" }),
   ];
   const trimmedReport = buildReport({ city: "x", rows: trimmed, gold, stats });
+
+  it("evaluates 80% correct on v0 and shows overall beside it", () => {
+    const t = report.split("## Thresholds")[1].split("\n## ")[0];
+    expect(t).toContain(
+      "| At least 80% correct (v0 fields, accepted rule) | accepted rule: 80.0% v0, overall 40.0%; full detail: 80.0% v0, overall 40.0% | pass |",
+    );
+  });
 
   it("decides the 80% threshold on the accepted rule, full detail beside it", () => {
     const t = trimmedReport.split("## Thresholds")[1].split("\n## ")[0];
@@ -526,6 +517,30 @@ describe("thresholds and measures", () => {
       "| Field | Scored rows | Share correct, accepted rule | Share correct, full detail |",
     );
     expect(v0).toContain("| A1.2a | 10 | 80.0% | 70.0% |");
+  });
+
+  it("counts not-judged rows by prefix, so aliased ones count too", () => {
+    const r = buildReport({
+      city: "x",
+      rows: [
+        row({
+          kind: "extra",
+          rowNumber: null,
+          verdict: null,
+          notes: "not judged; adapter field A2.4a",
+        }),
+        row({
+          kind: "extra",
+          rowNumber: null,
+          verdict: null,
+          notes: "GOLD GAP; adapter field A2.4a",
+        }),
+      ],
+      gold,
+      stats,
+    });
+    expect(r).toMatch(/Not judged rows: 1/);
+    expect(r).toMatch(/GOLD GAP rows: 1/);
   });
 
   describe("coverage, precision and reason tables", () => {
@@ -592,18 +607,18 @@ describe("thresholds and measures", () => {
     const A =
       "accepted rule (Magdalena, 2026-11-17): trimmed wording counts as right, missing figures do not";
 
-    it("explains the two measures in the header", () => {
-      expect(r).toContain(
-        "Coverage = gold rows found; precision = model values that are right.",
-      );
-    });
-
     // Accepted rule first, full detail after it.
     const inOrder = (block: string, first: string, second: string) => {
       expect(block).toContain(first);
       expect(block).toContain(second);
       expect(block.indexOf(first)).toBeLessThan(block.indexOf(second));
     };
+
+    it("explains the two measures in the header", () => {
+      expect(r).toContain(
+        "Coverage = gold rows found; precision = model values that are right.",
+      );
+    });
 
     it("coverage: gold rows with a gold status, N/A excluded; accepted rule first", () => {
       inOrder(
@@ -727,30 +742,6 @@ describe("thresholds and measures", () => {
       expect(overall).toContain(table(3, 1));
       expect(v0).toContain(table(3, 0));
     });
-  });
-
-  it("counts not-judged rows by prefix, so aliased ones count too", () => {
-    const r = buildReport({
-      city: "x",
-      rows: [
-        row({
-          kind: "extra",
-          rowNumber: null,
-          verdict: null,
-          notes: "not judged; adapter field A2.4a",
-        }),
-        row({
-          kind: "extra",
-          rowNumber: null,
-          verdict: null,
-          notes: "GOLD GAP; adapter field A2.4a",
-        }),
-      ],
-      gold,
-      stats,
-    });
-    expect(r).toMatch(/Not judged rows: 1/);
-    expect(r).toMatch(/GOLD GAP rows: 1/);
   });
 });
 

@@ -37,6 +37,19 @@ function baseInventory(
   } as unknown as InventoryWithInventoryValuesAndActivityValues;
 }
 
+async function loadWorkbook(buffer: Buffer) {
+  const workbook = new Excel.Workbook();
+  await workbook.xlsx.load(
+    buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+  );
+  return workbook;
+}
+
+const lowQualityMetadata = () => ({
+  activityTitle: "activity-value",
+  dataQuality: "low",
+});
+
 describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
   it("exports when activity has empty gasValues (eCRF import shape)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -51,10 +64,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
             n2o_amount: 0.5,
             "data-source": "eCRF import",
           },
-          metadata: {
-            activityTitle: "activity-value",
-            dataQuality: "low",
-          },
+          metadata: lowQualityMetadata(),
           gasValues: [],
         },
       ]),
@@ -62,7 +72,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
 
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.length).toBeGreaterThan(1000);
-  });
+  }, 30000);
 
   it("exports when GasValue has amount but no emissionsFactor", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -70,7 +80,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         {
           co2eq: 500000n,
           activityData: { "activity-value": 1 },
-          metadata: { activityTitle: "activity-value", dataQuality: "low" },
+          metadata: lowQualityMetadata(),
           gasValues: [
             { gas: "CO2", gasAmount: 400000n, emissionsFactor: null },
             { gas: "CH4", gasAmount: 1000n, emissionsFactor: null },
@@ -81,7 +91,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
 
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.length).toBeGreaterThan(1000);
-  });
+  }, 30000);
 
   it("writes the inventory year on eCRF_3 and English template text (CC-1153)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF({
@@ -100,10 +110,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const sheet2 = workbook.getWorksheet(2);
     const sheet3 = workbook.getWorksheet(3);
     expect(sheet2).toBeDefined();
@@ -126,7 +133,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     expect(i11?.getCell(2).value).toBe("I.1.1");
     expect(i11?.getCell(1).value).toBe(2016);
     expect(i11?.getCell(1).value).not.toBe("Please select");
-  });
+  }, 90000);
 
   it("does not write a numeric value on a notation-key eCRF_3 row (CC-1153)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF({
@@ -144,16 +151,13 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const sheet3 = workbook.getWorksheet(3);
     const i11 = sheet3?.getRow(2);
     expect(i11?.getCell(2).value).toBe("I.1.1");
     expect(i11?.getCell(7).value).toBe("NE");
     expect(i11?.getCell(28).value).toBe("");
-  });
+  }, 90000);
 
   it("writes CIRIS notation justification on eCRF_3 (CC-1329)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF({
@@ -172,20 +176,13 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
-    const sheet3 = workbook.getWorksheet(3);
-    let found: Excel.Row | undefined;
-    sheet3?.eachRow((row) => {
-      if (row.getCell(2).value === "II.5.3") found = row;
-    });
+    const workbook = await loadWorkbook(buffer);
+    const found = sheet3RowByGpc(workbook.getWorksheet(3), "II.5.3");
     expect(found?.getCell(7).value).toBe("NE");
     expect(String(found?.getCell(10).value ?? "")).toContain(
       "not required for BASIC",
     );
-  });
+  }, 90000);
 
   it("clones I.7.1 so CIRIS I.7.3 notation round-trips on eCRF_3", async () => {
     const buffer = await ECRFDownloadService.downloadECRF({
@@ -204,19 +201,12 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
-    const sheet3 = workbook.getWorksheet(3);
-    let found: Excel.Row | undefined;
-    sheet3?.eachRow((row) => {
-      if (row.getCell(2).value === "I.7.3") found = row;
-    });
+    const workbook = await loadWorkbook(buffer);
+    const found = sheet3RowByGpc(workbook.getWorksheet(3), "I.7.3");
     expect(found).toBeDefined();
     expect(found?.getCell(7).value).toBe("NE");
     expect(found?.getCell(5).value).toBe("Outside city boundary");
-  });
+  }, 90000);
 
   it("does not export empty I.4.1 / I.4.3 progress rows", async () => {
     const buffer = await ECRFDownloadService.downloadECRF({
@@ -259,10 +249,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const sheet3 = workbook.getWorksheet(3);
     const notations: Record<string, Excel.CellValue | undefined> = {};
     const totals: Record<string, Excel.CellValue | undefined> = {};
@@ -277,18 +264,36 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     expect(notations["I.4.3"]).not.toBe("NE");
     expect(totals["I.4.1"] === "" || totals["I.4.1"] == null).toBe(true);
     expect(totals["I.4.3"] === "" || totals["I.4.3"] == null).toBe(true);
+  }, 90000);
+
+  it("does not invent NE for GPC refs the inventory never reported (CC-1153)", async () => {
+    const buffer = await ECRFDownloadService.downloadECRF(baseInventory([]));
+    const workbook = await loadWorkbook(buffer);
+
+    const i12Notation = sheet3RowByGpc(
+      workbook.getWorksheet(3),
+      "I.1.2",
+    )?.getCell(7).value;
+    expect(i12Notation).not.toBe("NE");
+    expect(i12Notation).not.toMatch(/\{\{/);
+  }, 90000);
+
+  const value = (
+    gpcReferenceNumber: string,
+    co2eq: bigint | null,
+    unavailableReason: string | null = null,
+  ) => ({
+    id: `iv-${gpcReferenceNumber}`,
+    gpcReferenceNumber,
+    co2eq,
+    inputMethodology: "direct-measure",
+    dataSource: null,
+    unavailableReason,
+    unavailableExplanation: unavailableReason ? "Does not occur" : null,
+    activityValues: [],
   });
 
   it("writes IE and a note for a subsector value not split by scope (CC-1311)", async () => {
-    const value = (gpcReferenceNumber: string, co2eq: bigint) => ({
-      id: `iv-${gpcReferenceNumber}`,
-      gpcReferenceNumber,
-      co2eq,
-      inputMethodology: "direct-measure",
-      dataSource: null,
-      unavailableReason: null,
-      activityValues: [],
-    });
     const buffer = await ECRFDownloadService.downloadECRF({
       ...baseInventory([]),
       inventoryValues: [
@@ -297,10 +302,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         value("I.1.1", 2000000n),
       ],
     } as unknown as InventoryWithInventoryValuesAndActivityValues);
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const sheet2 = workbook.getWorksheet(2)!;
     // Template row 7: I.3.1..I.3.3 total / notation key pairs, then I.3_explanation.
     const i3 = sheet2.getRow(7);
@@ -318,29 +320,12 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
   });
 
   describe("the shared fugitive row (I.7.1 and I.8.1)", () => {
-    const value = (
-      gpcReferenceNumber: string,
-      co2eq: bigint | null,
-      unavailableReason: string | null = null,
-    ) => ({
-      id: `iv-${gpcReferenceNumber}`,
-      gpcReferenceNumber,
-      co2eq,
-      inputMethodology: "direct-measure",
-      dataSource: null,
-      unavailableReason,
-      unavailableExplanation: unavailableReason ? "Does not occur" : null,
-      activityValues: [],
-    });
     async function fugitiveRow(values: ReturnType<typeof value>[]) {
       const buffer = await ECRFDownloadService.downloadECRF({
         ...baseInventory([]),
         inventoryValues: values,
       } as unknown as InventoryWithInventoryValuesAndActivityValues);
-      const workbook = new Excel.Workbook();
-      await workbook.xlsx.load(
-        buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-      );
+      const workbook = await loadWorkbook(buffer);
       const sheet2 = workbook.getWorksheet(2)!;
       // Template row 9: fugitive_total, fugitive_notation, fugitive_explanation.
       const row = sheet2.getRow(9);
@@ -361,7 +346,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         "Included in I.7: 50 t CO2e, not split by scope in the source",
       );
       expect(row.scope1Total).toBe(0);
-    });
+    }, 45000);
 
     it("keeps a value of its own and adds the note of an unsplit I.8", async () => {
       const row = await fugitiveRow([
@@ -374,7 +359,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         "Included in I.8: 30 t CO2e, not split by scope in the source",
       );
       expect(row.scope1Total).toBe(10);
-    });
+    }, 45000);
 
     it("writes the notation keys of I.7.1 and I.8.1", async () => {
       const row = await fugitiveRow([
@@ -383,25 +368,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]);
       expect(row.total).toBe("");
       expect(row.notation).toBe("NO / NO");
-    });
-  });
-
-  it("does not invent NE for GPC refs the inventory never reported (CC-1153)", async () => {
-    const buffer = await ECRFDownloadService.downloadECRF(baseInventory([]));
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
-
-    const sheet3 = workbook.getWorksheet(3);
-    let i12Notation: Excel.CellValue | undefined;
-    sheet3?.eachRow((row) => {
-      if (row.getCell(2).value === "I.1.2") {
-        i12Notation = row.getCell(7).value;
-      }
-    });
-    expect(i12Notation).not.toBe("NE");
-    expect(i12Notation).not.toMatch(/\{\{/);
+    }, 45000);
   });
 
   function sheet3RowByGpc(sheet: Excel.Worksheet | undefined, gpc: string) {
@@ -436,10 +403,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]),
     );
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
     expect(row?.getCell(25).value).toBe(900);
     expect(row?.getCell(26).value).toBe(1);
@@ -449,7 +413,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     expect(row?.getCell(10).value).toBe("Fuel sales survey");
     expect(row?.getCell(13).value).toBe("tCO2e/Therm");
     expect(row?.getCell(14).value).toBe(69.3);
-  });
+  }, 75000);
 
   it("writes CIRIS EF year, description, and source (columns T, V, W)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -470,15 +434,12 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]),
     );
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
     expect(row?.getCell(20).value).toBe(2023);
     expect(row?.getCell(22).value).toBe("US EPA Emissions Factor");
     expect(row?.getCell(23).value).toBe("EPA_EF");
-  });
+  }, 75000);
 
   it("still applies AR5 GWP when only native GasValue kg amounts exist", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -486,7 +447,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         {
           co2eq: 500000n,
           activityData: { "activity-value": 1 },
-          metadata: { activityTitle: "activity-value", dataQuality: "low" },
+          metadata: lowQualityMetadata(),
           gasValues: [
             { gas: "CH4", gasAmount: 1000n, emissionsFactor: null },
             { gas: "N2O", gasAmount: 1000n, emissionsFactor: null },
@@ -495,14 +456,11 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]),
     );
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
     expect(row?.getCell(26).value).toBe(28);
     expect(row?.getCell(27).value).toBe(265);
-  });
+  }, 75000);
 
   it("applies AR5 GWP for manual Direct Measure CH4 (10,000 kg → 280 tCO2e)", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -510,7 +468,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         {
           co2eq: 280000n,
           activityData: { "activity-value": 1 },
-          metadata: { activityTitle: "activity-value", dataQuality: "low" },
+          metadata: lowQualityMetadata(),
           gasValues: [
             { gas: "CH4", gasAmount: 10_000n, emissionsFactor: null },
           ],
@@ -518,13 +476,10 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]),
     );
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
     expect(row?.getCell(26).value).toBe(280);
-  });
+  }, 75000);
 
   it("prefers GasValue kg × GWP over activityData tonnes when both exist", async () => {
     const buffer = await ECRFDownloadService.downloadECRF(
@@ -532,7 +487,7 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
         {
           co2eq: 280000n,
           activityData: { "activity-value": 1, ch4_amount: 10 },
-          metadata: { activityTitle: "activity-value", dataQuality: "low" },
+          metadata: lowQualityMetadata(),
           gasValues: [
             { gas: "CH4", gasAmount: 10_000n, emissionsFactor: null },
           ],
@@ -540,12 +495,9 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
       ]),
     );
 
-    const workbook = new Excel.Workbook();
-    await workbook.xlsx.load(
-      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-    );
+    const workbook = await loadWorkbook(buffer);
     const row = sheet3RowByGpc(workbook.getWorksheet(3), "I.1.1");
     expect(row?.getCell(26).value).toBe(280);
     expect(row?.getCell(26).value).not.toBe(10);
-  });
+  }, 75000);
 });

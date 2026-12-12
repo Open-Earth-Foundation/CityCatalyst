@@ -98,6 +98,16 @@ describe("Organization scoped access checks (CC-994)", () => {
     params: Promise.resolve(p),
   });
 
+  const inviteInto = (projectId: string, cityIds: string[]) =>
+    createUserInvites(
+      mockRequest({
+        projectId,
+        cityIds,
+        invites: [{ email: "cc994-invitee@example.com", role: "collaborator" }],
+      }),
+      params({}),
+    );
+
   it("denies listing project users to a user outside the organization", async () => {
     asRegularUser();
     const res = await getProjectUsers(
@@ -105,14 +115,16 @@ describe("Organization scoped access checks (CC-994)", () => {
       params({ project: projectBId }),
     );
     await expectStatusCode(res, 403);
-  });
+  }, 45_000);
 
   it("denies removing project users for a user outside the organization", async () => {
     asRegularUser();
-    const req = mockRequest(undefined, { email: "someone@example.com" });
+    const req = mockRequest(undefined, {
+      email: "someone@example.com",
+    });
     const res = await deleteProjectUser(req, params({ project: projectBId }));
     await expectStatusCode(res, 403);
-  });
+  }, 45_000);
 
   it("denies removing organization admins for a user outside the organization", async () => {
     asRegularUser();
@@ -121,7 +133,7 @@ describe("Organization scoped access checks (CC-994)", () => {
       params({ organization: orgBId }),
     );
     await expectStatusCode(res, 403);
-  });
+  }, 45_000);
 
   it("rejects invites into another organization's cities", async () => {
     asRegularUser();
@@ -130,29 +142,15 @@ describe("Organization scoped access checks (CC-994)", () => {
       organizationId: orgAId,
       userId: testUserID,
     });
-    const res = await createUserInvites(
-      mockRequest({
-        projectId: projectBId,
-        cityIds: [cityBId],
-        invites: [{ email: "cc994-invitee@example.com", role: "collaborator" }],
-      }),
-      params({}),
-    );
+    const res = await inviteInto(projectBId, [cityBId]);
     await expectStatusCode(res, 404);
-  });
+  }, 45_000);
 
   it("rejects invites whose project does not own the cities", async () => {
     asRegularUser();
-    const res = await createUserInvites(
-      mockRequest({
-        projectId: projectBId,
-        cityIds: [cityAId],
-        invites: [{ email: "cc994-invitee@example.com", role: "collaborator" }],
-      }),
-      params({}),
-    );
+    const res = await inviteInto(projectBId, [cityAId]);
     await expectStatusCode(res, 400);
-  });
+  }, 45_000);
 
   it("allows an admin of several organizations to invite into any of them", async () => {
     asRegularUser();
@@ -164,17 +162,8 @@ describe("Organization scoped access checks (CC-994)", () => {
       [projectAId, cityAId],
       [projectBId, cityBId],
     ]) {
-      const res = await createUserInvites(
-        mockRequest({
-          projectId,
-          cityIds: [cityId],
-          invites: [
-            { email: "cc994-invitee@example.com", role: "collaborator" },
-          ],
-        }),
-        params({}),
-      );
+      const res = await inviteInto(projectId, [cityId]);
       await expectStatusCode(res, 200);
     }
-  });
+  }, 45_000);
 });

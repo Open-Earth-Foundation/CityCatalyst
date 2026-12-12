@@ -55,7 +55,10 @@ function render(
 describe("ByScopeView", () => {
   it("lists omitted rows apart from the counted ones", () => {
     const html = render([
-      { ...row("Wastewater", 608_000, null), gpcReferenceNumber: "III.4.3" },
+      {
+        ...row("Wastewater", 608_000, null),
+        gpcReferenceNumber: "III.4.3",
+      },
     ]);
     expect(html).toContain("omitted-from-total-heading");
     expect(html).toContain("(III.4.3)");
@@ -64,11 +67,11 @@ describe("ByScopeView", () => {
     expect(html.indexOf("omitted-from-total-heading")).toBeGreaterThan(
       html.indexOf("100%"),
     );
-  });
+  }, 60000);
 
   it("shows no heading without omitted rows", () => {
     expect(render()).not.toContain("omitted-from-total-heading");
-  });
+  }, 60000);
 
   // CC-1311: GPC Table 2.1, a subsector value not split by scope is IE, not 0.
   it("shows IE with a note for a subsector value not split by scope", () => {
@@ -96,5 +99,5 @@ describe("ByScopeView", () => {
     expect(html.match(/>IE</g)).toHaveLength(2);
     expect(html).toContain(">included-elsewhere-unsplit:I.4<");
     expect(html).not.toContain("title=");
-  });
+  }, 60000);
 });

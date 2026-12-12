@@ -61,7 +61,6 @@ describe("LLM file config", () => {
     delete process.env.LLM_CONFIG_PATH;
     resetLLMConfigCache();
   });
-
   afterEach(() => {
     delete process.env.LLM_CONFIG_PATH;
     resetLLMConfigCache();
@@ -70,8 +69,12 @@ describe("LLM file config", () => {
 
   it("loads the versioned app/llm_config.yaml", () => {
     const config = loadLLMFileConfig();
-    expect(config.models.pdf_extraction).toEqual({ name: "gpt-5.6-luna" });
-    expect(config.models.crva_extraction).toEqual({ name: "gpt-5.6-luna" });
+    expect(config.models.pdf_extraction).toEqual({
+      name: "gpt-5.6-luna",
+    });
+    expect(config.models.crva_extraction).toEqual({
+      name: "gpt-5.6-luna",
+    });
     expect(config.models.file_interpretation).toEqual({
       name: "gpt-4o-mini",
       temperature: 0,
@@ -92,6 +95,15 @@ describe("LLM file config", () => {
     expect(resolveLLMConfigPath()).toBe(
       path.join(process.cwd(), "llm_config.yaml"),
     );
+  });
+
+  it("reads the file once", () => {
+    const filePath = writeConfig(buildYaml());
+    const first = loadLLMFileConfig();
+    fs.rmSync(filePath);
+    const second = loadLLMFileConfig();
+    expect(second).toEqual(first);
+    expect(second.timeoutMs).toBe(1000);
   });
 
   it("rejects a missing file", () => {
@@ -126,27 +138,33 @@ describe("LLM file config", () => {
     expectConfigError(() => load(buildYaml({ pdf: '    name: ""\n' })));
   });
 
-  it.each(["minimal", "High"])(
-    "rejects an unknown reasoning effort (%s)",
-    (effort) => {
-      expectConfigError(() =>
-        load(buildYaml({ pdf: `${ROLE}    reasoning_effort: "${effort}"\n` })),
-      );
-    },
-  );
+  for (const [label, body] of (["minimal", "High"] as const).map(
+    (effort) =>
+      [
+        `rejects an unknown reasoning effort (${effort})`,
+        () => {
+          expectConfigError(() =>
+            load(
+              buildYaml({
+                pdf: `${ROLE}    reasoning_effort: "${effort}"\n`,
+              }),
+            ),
+          );
+        },
+      ] as const,
+  ))
+    it(label, body);
 
-  it.each([-0.1, 2.1])("rejects a temperature out of range (%s)", (temp) => {
-    expectConfigError(() =>
-      load(buildYaml({ pdf: `${ROLE}    temperature: ${temp}\n` })),
-    );
-  });
-
-  it("reads the file once", () => {
-    const filePath = writeConfig(buildYaml());
-    const first = loadLLMFileConfig();
-    fs.rmSync(filePath);
-    const second = loadLLMFileConfig();
-    expect(second).toEqual(first);
-    expect(second.timeoutMs).toBe(1000);
-  });
+  for (const [label, body] of ([-0.1, 2.1] as const).map(
+    (temp) =>
+      [
+        `rejects a temperature out of range (${temp})`,
+        () => {
+          expectConfigError(() =>
+            load(buildYaml({ pdf: `${ROLE}    temperature: ${temp}\n` })),
+          );
+        },
+      ] as const,
+  ))
+    it(label, body);
 });

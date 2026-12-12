@@ -7,46 +7,20 @@ import {
 
 describe("Stationary Energy context filtering", () => {
   it("treats committed source-backed, manual, and notation values as filled", () => {
+    const row = (ref: string, patch: Record<string, unknown> = {}) => ({
+      gpc_reference_number: ref,
+      datasource_id: null,
+      emissions_value: null,
+      value: null,
+      ...patch,
+    });
     const filled = filledReferenceNumbersFromCurrentValues([
-      {
-        gpc_reference_number: "I.1.1",
-        datasource_id: "source-1",
-        emissions_value: null,
-        value: null,
-      },
-      {
-        gpc_reference_number: "I.2.2",
-        datasource_id: null,
-        emissions_value: "0",
-        value: null,
-      },
-      {
-        gpc_reference_number: "I.3.1",
-        datasource_id: null,
-        emissions_value: null,
-        value: null,
-        unavailable_reason: "reason-NO",
-      },
-      {
-        gpc_reference_number: "I.4.1",
-        datasource_id: null,
-        emissions_value: null,
-        value: null,
-        unavailable_reason: "reason-NE",
-      },
-      {
-        gpc_reference_number: "I.5.1",
-        datasource_id: null,
-        emissions_value: null,
-        value: null,
-      },
-      {
-        gpc_reference_number: "I.6.1",
-        datasource_id: null,
-        emissions_value: null,
-        value: null,
-        unavailable_reason: "not-estimated",
-      },
+      row("I.1.1", { datasource_id: "source-1" }),
+      row("I.2.2", { emissions_value: "0" }),
+      row("I.3.1", { unavailable_reason: "reason-NO" }),
+      row("I.4.1", { unavailable_reason: "reason-NE" }),
+      row("I.5.1"),
+      row("I.6.1", { unavailable_reason: "not-estimated" }),
     ]);
 
     expect([...filled].sort()).toEqual(["I.1.1", "I.2.2", "I.3.1"]);

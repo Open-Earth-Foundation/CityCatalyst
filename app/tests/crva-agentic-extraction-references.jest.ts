@@ -126,7 +126,7 @@ describe("mapReferences", () => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => jest.restoreAllMocks());
-
+  // The afterEach and beforeEach work, for each merged case after the first.
   const entries = Array.from({ length: 35 }, (_, i) => ({
     page: 1,
     text: `Author${i} (2001). Title ${i}.`,
@@ -152,7 +152,11 @@ describe("mapReferences", () => {
     );
     expect(sizes).toEqual([30, 5]);
     expect(references).toHaveLength(35);
-    expect(references[31]).toEqual({ author: "A1", title: "T1", year: 2001 });
+    expect(references[31]).toEqual({
+      author: "A1",
+      title: "T1",
+      year: 2001,
+    });
     expect(stats).toEqual({ batches: 2, retries: 0, fallbacks: 0 });
   });
 
@@ -162,7 +166,9 @@ describe("mapReferences", () => {
       entries.slice(0, 2),
       async () => {
         calls += 1;
-        return { items: [{ index: 0, author: "A", title: "T", year: 2001 }] };
+        return {
+          items: [{ index: 0, author: "A", title: "T", year: 2001 }],
+        };
       },
     );
     expect(calls).toBe(2);
@@ -221,19 +227,23 @@ describe("mapReferences", () => {
       expect(logged()).toEqual([expect.stringContaining("socket hang up")]);
     });
 
-    it.each([LLMErrorCode.AUTH, LLMErrorCode.CONFIG])(
-      "stops at the first %s error instead of falling back",
-      async (code) => {
-        let calls = 0;
-        await expect(
-          mapReferences(entries, async () => {
-            calls += 1;
-            throw new LLMError("Incorrect API key provided", code);
-          }),
-        ).rejects.toMatchObject({ code });
-        expect(calls).toBe(1);
-      },
-    );
+    for (const [label, body] of [LLMErrorCode.AUTH, LLMErrorCode.CONFIG].map(
+      (code) =>
+        [
+          `stops at the first ${code} error instead of falling back`,
+          async () => {
+            let calls = 0;
+            await expect(
+              mapReferences(entries, async () => {
+                calls += 1;
+                throw new LLMError("Incorrect API key provided", code);
+              }),
+            ).rejects.toMatchObject({ code });
+            expect(calls).toBe(1);
+          },
+        ] as const,
+    ))
+      it(label, body);
   });
 });
 

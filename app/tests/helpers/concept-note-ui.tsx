@@ -4,11 +4,18 @@
 // test file's dynamic import of the component under test.
 import { afterEach, beforeAll, beforeEach, jest } from "@jest/globals";
 import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { act, type ReactNode } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createInstance, type i18n as I18n, type TFunction } from "i18next";
+import { LuDatabase } from "react-icons/lu";
 import translations from "@/i18n/locales/en/concept-notes.json";
-import type { ConceptNoteGap } from "@/util/types";
+import type { ConceptNoteBundleProgress } from "@/components/ConceptNoteDashboard/utils";
+import type { ConceptNoteContextPresentation } from "@/components/ConceptNoteWorkspace/context-status";
+import type { ContextTab } from "@/components/ConceptNoteWorkspace/context-tab";
+import type {
+  ConceptNoteApplicationContext,
+  ConceptNoteGap,
+} from "@/util/types";
 
 type Theme = Parameters<typeof ChakraProvider>[0]["value"];
 
@@ -80,16 +87,24 @@ export function setupTestRoot(theme: Theme = defaultSystem) {
       await typeInto(view.customField(index)!, value);
     },
   };
-  beforeEach(() => {
+  const mount = () => {
     view.container = document.createElement("div");
     document.body.append(view.container);
     view.root = createRoot(view.container);
-  });
-  afterEach(async () => {
+  };
+  const unmount = async () => {
     await act(async () => view.root.unmount());
     view.container.remove();
+  };
+  beforeEach(mount);
+  afterEach(unmount);
+  return Object.assign(view, {
+    /** Gives the next case the same fresh root as a separate test. */
+    async reset() {
+      await unmount();
+      mount();
+    },
   });
-  return view;
 }
 
 /** Sets a field's value the way React sees typing. */
@@ -180,6 +195,120 @@ export function gapRecord(
     resolution: null,
     created_at: "2026-10-15T00:00:00Z",
     updated_at: "2026-10-15T00:00:00Z",
+    ...overrides,
+  };
+}
+
+/** A ready context bundle with only city context available. */
+export function bundleProgress(
+  overrides: Partial<ConceptNoteBundleProgress> = {},
+  availableContext: Partial<ConceptNoteBundleProgress["availableContext"]> = {},
+): ConceptNoteBundleProgress {
+  return {
+    status: "ready",
+    documentGrounding: null,
+    availableContext: {
+      city: true,
+      project: false,
+      ghgi: false,
+      ccra: false,
+      hiap: false,
+      uploadedDocuments: false,
+      ...availableContext,
+    },
+    missingContext: [],
+    readySources: 0,
+    queuedSources: 0,
+    processingSources: 0,
+    failedSources: 0,
+    cityPopulation: null,
+    ghgiStatus: null,
+    hiapStatus: null,
+    sourceProvenance: { ghgi: null },
+    buildId: null,
+    contextChanges: [],
+    selectedInventoryId: null,
+    retryable: false,
+    ...overrides,
+  };
+}
+
+/** An application context with no funding and only city sources. */
+export function applicationContextFixture(
+  overrides: Partial<ConceptNoteApplicationContext> = {},
+): ConceptNoteApplicationContext {
+  return {
+    run_id: "run-1",
+    city_id: "city-1",
+    funder: null,
+    opportunity: null,
+    template: null,
+    included_sources: {
+      city: true,
+      project: false,
+      ghgi: false,
+      ccra: false,
+      hiap: false,
+    },
+    ...overrides,
+  };
+}
+
+export type ContextTabProps = ComponentProps<typeof ContextTab>;
+
+/** Props for a ready context tab of an empty run. */
+export function contextTabProps(
+  overrides: Partial<ContextTabProps> = {},
+): ContextTabProps {
+  return {
+    applicationContext: applicationContextFixture(),
+    onSelectFunding: () => {},
+    fundingLoading: false,
+    fundingError: false,
+    onRetryFunding: () => {},
+    bundle: bundleProgress(),
+    contextStatus: {
+      state: "ready",
+      busy: false,
+      blocked: false,
+      actionIcon: LuDatabase,
+      icon: LuDatabase,
+    } as unknown as ConceptNoteContextPresentation,
+    cityDashboard: null,
+    cityDashboardFailed: false,
+    cityDashboardLoading: false,
+    cityFilesCount: 0,
+    cityId: "city-1",
+    cityName: "Test City",
+    country: null,
+    firstCityFile: null,
+    inventoryAvailable: false,
+    inventoryFailed: false,
+    inventoryHasData: false,
+    inventoryId: null,
+    inventoryLoading: false,
+    inventoryOptions: [],
+    inventorySelectionSaving: false,
+    inventoryYear: null,
+    onSelectInventory: async () => {},
+    isDraftRunning: false,
+    isRetryingBundle: false,
+    retryingUploadId: null,
+    isUploading: false,
+    lng: "en",
+    manualPopulation: null,
+    manualPopulationSaving: false,
+    onRetryBundle: () => {},
+    onRetryUpload: () => {},
+    onSaveManualPopulation: async () => {},
+    onUploadFile: async () => {},
+    populationFailed: false,
+    populationLabel: "population",
+    populationLoading: false,
+    livePopulation: null,
+    runId: "run-1",
+    uploads: [],
+    uploadError: null,
     ...overrides,
   };
 }

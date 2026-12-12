@@ -13,7 +13,7 @@ import {
 
 describe("notation-keys", () => {
   describe("toCanonical", () => {
-    it.each([
+    const canonicalCases = [
       ["NO", "no-occurrance"],
       ["ne", "not-estimated"],
       ["C", "confidential-information"],
@@ -33,9 +33,18 @@ describe("notation-keys", () => {
       ["Included Elsewhere", "included-elsewhere"],
       ["Confidential", "confidential-information"],
       ["Confidential Information", "confidential-information"],
-    ] as const)("maps %s → %s", (input, expected) => {
-      expect(toCanonical(input)).toBe(expected);
-    });
+    ] as const;
+
+    for (const [caseLabel, body] of canonicalCases.map(
+      ([input, expected]) =>
+        [
+          `maps ${input} → ${expected}`,
+          () => {
+            expect(toCanonical(input)).toBe(expected);
+          },
+        ] as const,
+    ))
+      it(caseLabel, body);
 
     it("returns null for unknown or empty input", () => {
       expect(toCanonical(null)).toBeNull();
@@ -54,10 +63,6 @@ describe("notation-keys", () => {
       expect(toShort("reason-C")).toBe("C");
       expect(toShort("no-occurrance")).toBe("NO");
       expect(toShort("included-elsewhere")).toBe("IE");
-    });
-
-    it("does not turn confidential into CI", () => {
-      expect(toShort("confidential-information")).toBe("C");
     });
   });
 

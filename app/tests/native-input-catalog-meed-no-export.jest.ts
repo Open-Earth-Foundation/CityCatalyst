@@ -29,18 +29,22 @@ function listPaths(root: string): string[] {
 }
 
 describe("HIAP-MEED data has no export or download path", () => {
-  it.each(MEED_ROWS)(
-    "exposes $kind only as a read-only context query",
-    (row) => {
-      const definition = getNativeInputCapabilityDefinition(row)!;
-      expect(definition.operationType).toBe("query");
-      expect(definition.transport.type).toBe("internal_ca_route");
-      for (const id of definition.capabilityIds) {
-        expect(id).toMatch(/^hiap_meed\.(ranking|output_plan)\.context$/);
-        expect(id).not.toMatch(/export|download|file|csv|xlsx|pdf|docx/i);
-      }
-    },
-  );
+  for (const [label, body] of MEED_ROWS.map(
+    (row) =>
+      [
+        `exposes ${row.kind} only as a read-only context query`,
+        () => {
+          const definition = getNativeInputCapabilityDefinition(row)!;
+          expect(definition.operationType).toBe("query");
+          expect(definition.transport.type).toBe("internal_ca_route");
+          for (const id of definition.capabilityIds) {
+            expect(id).toMatch(/^hiap_meed\.(ranking|output_plan)\.context$/);
+            expect(id).not.toMatch(/export|download|file|csv|xlsx|pdf|docx/i);
+          }
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("registers no capability for downloads beyond the two context reads", () => {
     const ids = MEED_ROWS.flatMap(

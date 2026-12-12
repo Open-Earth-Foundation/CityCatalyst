@@ -9,9 +9,9 @@ import {
 describe("scopeFromLabel", () => {
   it("reads CIRIS outside city boundary as scope 3", () => {
     expect(scopeFromLabel("Outside city boundary")).toBe(3);
-    expect(scopeFromLabel("Emissions occurring outside the city boundary")).toBe(
-      3,
-    );
+    expect(
+      scopeFromLabel("Emissions occurring outside the city boundary"),
+    ).toBe(3);
   });
 });
 

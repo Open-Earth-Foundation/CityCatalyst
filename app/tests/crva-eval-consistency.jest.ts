@@ -5,53 +5,19 @@ import {
 } from "../scripts/crva-eval/consistency";
 import type { RunStats } from "../scripts/crva-eval/run-adapter";
 import type { ModelStatus, ScoredRow } from "../scripts/crva-eval/types";
+import { runStats, scoredRow } from "./helpers/crva-eval-fixtures";
 
-function row(partial: Partial<ScoredRow>): ScoredRow {
-  return {
-    kind: "gold",
-    rowNumber: 2,
-    fieldId: "A1.2a",
-    itemKey: "k",
-    goldStatus: "FOUND",
-    goldValue: "",
-    goldEvidence: "",
-    goldPages: [],
-    isV0Field: true,
-    trap: false,
-    modelValue: "",
-    modelEvidence: "",
-    modelStatus: "FOUND",
-    verdict: null,
-    notes: "",
-    reason: "",
-    uncertain: false,
-    partialReason: null,
-    cause: null,
-    judgeVerdict: null,
-    ...partial,
-  };
-}
+const row = (partial: Partial<ScoredRow>) =>
+  scoredRow({ verdict: null, ...partial });
 
 function stats(run: number, partial: Partial<RunStats> = {}): RunStats {
-  return {
-    run,
-    status: "ok",
-    minutes: 10,
-    parts: 1,
-    retries: 0,
-    ocrPages: 0,
-    promptTokens: 1000,
+  return runStats(run, {
     completionTokens: 100,
     llmCalls: 1,
-    nonStopFinishes: 0,
     valuesKept: 10,
-    valuesDropped: 1,
-    droppedByReason: {},
     fieldsWithValue: 1,
-    figures: 0,
-    warnings: 0,
     ...partial,
-  };
+  });
 }
 
 function runsWith(statuses: ModelStatus[]) {

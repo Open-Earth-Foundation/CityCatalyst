@@ -1,53 +1,19 @@
 import { describe, expect, it } from "@jest/globals";
-import type {
-  KeyFile,
-  KeyRow,
-} from "@/backend/ingestion-benchmark/answer-keys";
-import {
-  scoreFile,
-  type StoredValue,
-} from "@/backend/ingestion-benchmark/score";
+import type { KeyRow } from "@/backend/ingestion-benchmark/answer-keys";
+import { scoreFile } from "@/backend/ingestion-benchmark/score";
 import {
   parentRefOverlap,
   scoreWithVariant,
   scoringReference,
 } from "@/backend/ingestion-benchmark/scoring-variant";
+import {
+  keyFile as baseKeyFile,
+  keyRow,
+  storedValue as value,
+} from "../../helpers/benchmark-keys";
 
-const keyRow = (partial: Partial<KeyRow>): KeyRow => ({
-  row: 1,
-  description: "row",
-  year: 2021,
-  value: null,
-  gpc: "",
-  scope: "",
-  ambiguous: false,
-  rowType: "Value",
-  notation: "",
-  scored: true,
-  note: "",
-  ...partial,
-});
-
-const keyFile = (rows: KeyRow[], expectedTotal: number | null): KeyFile => ({
-  id: "T-001",
-  city: "Test",
-  country: "Testland",
-  year: 2021,
-  fileName: "test.pdf",
-  expectedTotal,
-  toleranceText: "±1 t",
-  tolerance: 1,
-  totalTolerance: 1,
-  keyValueRows: rows.length,
-  rows,
-  distractors: [],
-});
-
-const value = (
-  gpc: string,
-  scope: string | null,
-  valueT: number,
-): StoredValue => ({ gpc, scope, valueT, omit: false, notation: null });
+const keyFile = (rows: KeyRow[], expectedTotal: number | null) =>
+  baseKeyFile(rows, { expectedTotal });
 
 describe("scoringReference (Mirco's rule from comparison-bridge.ts)", () => {
   it("turns an unsplit I, II or III subsector into its .x wildcard form", () => {

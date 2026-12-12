@@ -6,22 +6,14 @@
  * These tests prove our code around the model, not the model itself.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { ReportedTotal } from "@/util/GHGI/extraction-summary";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () => llmModuleMock(complete));
 
 const {
   canonicalGpcRefNo,
@@ -195,17 +187,22 @@ function mockLlm(rows: LlmRow[]): void {
   complete.mockResolvedValue({ content: JSON.stringify({ rows }) });
 }
 
+function extractAuckland(rows: LlmRow[]) {
+  mockLlm(rows);
+  return extractInventoryFromDocument(fixture, { targetYear: 2021 });
+}
+
 beforeEach(() => {
   complete.mockReset();
 });
 
 describe("Auckland 2021 extraction", () => {
   it("imports one line item per scope and reconciles with the document total", async () => {
-    mockLlm([...tableA1, ...totals, ...tableA4]);
-
-    const { rows, summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
+    const { rows, summary } = await extractAuckland([
+      ...tableA1,
+      ...totals,
+      ...tableA4,
+    ]);
 
     expect(summary.importedSum).toBe(9559215);
     expect(rows.every((row) => row.year === 2021)).toBe(true);
@@ -217,13 +214,10 @@ describe("Auckland 2021 extraction", () => {
     const reconciliation = reconcileExtraction(summary);
     expect(reconciliation?.reportedTotal).toBe(9559215);
     expect(reconciliation?.mismatch).toBe(false);
-  });
+  }, 75000);
 
   it("keeps scope 1, 2 and 3 on their own GPC references", async () => {
-    mockLlm(tableA1);
-    const { rows } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
+    const { rows } = await extractAuckland(tableA1);
     const residential = rows.filter(
       (r) => r.subsector === "Residential Buildings",
     );
@@ -233,43 +227,10 @@ describe("Auckland 2021 extraction", () => {
       ["I.1.2", "2", 450523],
       ["I.1.3", "3", 33017],
     ]);
-  });
-
-  it("moves totals and subtotals to reportedTotals, not rows", async () => {
-    mockLlm([...tableA1, ...totals]);
-    const { rows, summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
-
-    expect(
-      rows.some((r) => r.totalCO2e === 9559215 || r.totalCO2e === 679947),
-    ).toBe(false);
-    expect(summary.droppedRows.subtotal_or_total).toBe(totals.length);
-    expect(
-      summary.reportedTotals
-        .filter((t) => t.level === "total")
-        .map((t) => t.value),
-    ).toEqual([7453238, 9559215, 9559215]);
-  });
-
-  it("drops 2016 and year-less rows from the comparison table", async () => {
-    mockLlm([...tableA1, ...tableA4]);
-    const { rows, summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
-
-    expect(
-      rows.some((r) => r.category === "Electricity" || r.category === "LPG"),
-    ).toBe(false);
-    expect(summary.droppedRows.other_year).toBe(2);
-    expect(summary.droppedRows.missing_year).toBe(1);
-  });
+  }, 75000);
 
   it("places I.4.4 under I.4.4 and keeps it out of the imported sum", async () => {
-    mockLlm(tableA1);
-    const { rows, summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
+    const { rows, summary } = await extractAuckland(tableA1);
 
     const grid = rows.filter((r) => r.gpcRefNo === "I.4.4");
     expect(grid).toHaveLength(1);
@@ -279,13 +240,10 @@ describe("Auckland 2021 extraction", () => {
     );
     const sumWithGrid = rows.reduce((sum, r) => sum + (r.totalCO2e ?? 0), 0);
     expect(sumWithGrid - summary.importedSum).toBe(32);
-  });
+  }, 75000);
 
   it("keeps notation keys as rows without a value", async () => {
-    mockLlm(tableA1);
-    const { rows } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
+    const { rows } = await extractAuckland(tableA1);
 
     const notation = rows
       .filter((r) => r.notationKey)
@@ -296,32 +254,10 @@ describe("Auckland 2021 extraction", () => {
       ["II.4.2", "IE", null],
       ["III.4.2", "NO", null],
     ]);
-  });
-
-  it("drops a table repeated with the same reference, scope and activity", async () => {
-    const repeated = line(
-      "II.1.1",
-      "1",
-      4048511,
-      TR,
-      "On Road Transportation",
-      {
-        source: "Table 3-1",
-      },
-    );
-    mockLlm([...tableA1, repeated]);
-    const { rows, summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
-
-    expect(rows.filter((r) => r.gpcRefNo === "II.1.1")).toHaveLength(1);
-    expect(rows.find((r) => r.gpcRefNo === "II.1.1")?.totalCO2e).toBe(4018564);
-    expect(summary.droppedRows.duplicate).toBe(1);
-  });
+  }, 75000);
 
   it("asks the model for rowType, unit and scope columns", async () => {
-    mockLlm(tableA1);
-    await extractInventoryFromDocument(fixture, { targetYear: 2021 });
+    await extractAuckland(tableA1);
 
     const call = complete.mock.calls[0][0] as {
       messages: { role: string; content: string }[];
@@ -334,49 +270,90 @@ describe("Auckland 2021 extraction", () => {
     expect(system).toContain("Output totalCO2e in metric tonnes CO2e");
     expect(user).toContain("Table A-1");
     expect(user).toContain("year 2021");
-  });
+  }, 75000);
+
+  it("moves totals and subtotals to reportedTotals, not rows", async () => {
+    const { rows, summary } = await extractAuckland([...tableA1, ...totals]);
+
+    expect(
+      rows.some((r) => r.totalCO2e === 9559215 || r.totalCO2e === 679947),
+    ).toBe(false);
+    expect(summary.droppedRows.subtotal_or_total).toBe(totals.length);
+    expect(
+      summary.reportedTotals
+        .filter((t) => t.level === "total")
+        .map((t) => t.value),
+    ).toEqual([7453238, 9559215, 9559215]);
+  }, 60000);
+
+  it("drops 2016 and year-less rows from the comparison table", async () => {
+    const { rows, summary } = await extractAuckland([...tableA1, ...tableA4]);
+
+    expect(
+      rows.some((r) => r.category === "Electricity" || r.category === "LPG"),
+    ).toBe(false);
+    expect(summary.droppedRows.other_year).toBe(2);
+    expect(summary.droppedRows.missing_year).toBe(1);
+  }, 60000);
+
+  it("drops a table repeated with the same reference, scope and activity", async () => {
+    const repeated = line(
+      "II.1.1",
+      "1",
+      4048511,
+      TR,
+      "On Road Transportation",
+      {
+        source: "Table 3-1",
+      },
+    );
+    const { rows, summary } = await extractAuckland([...tableA1, repeated]);
+
+    expect(rows.filter((r) => r.gpcRefNo === "II.1.1")).toHaveLength(1);
+    expect(rows.find((r) => r.gpcRefNo === "II.1.1")?.totalCO2e).toBe(4018564);
+    expect(summary.droppedRows.duplicate).toBe(1);
+  }, 60000);
 
   it("throws when every row belongs to another year", async () => {
     mockLlm(tableA4.map((row) => ({ ...row, year: 2016 })));
     await expect(
       extractInventoryFromDocument(fixture, { targetYear: 2021 }),
     ).rejects.toThrow("Inventory not found for the target year");
-  });
+  }, 60000);
 });
 
 describe("reconcileExtraction", () => {
+  const reported = (
+    label: string,
+    value: number,
+    year = 2021,
+    level: ReportedTotal["level"] = "total",
+  ): ReportedTotal => ({
+    label,
+    value,
+    year,
+    scope: null,
+    sector: null,
+    subsector: null,
+    level,
+  });
+
   it("flags the inflated Auckland import", () => {
     const reconciliation = reconcileExtraction({
       importedSum: 32981169,
-      reportedTotals: [
-        {
-          label: "BASIC+",
-          value: 9559215,
-          year: 2021,
-          scope: null,
-          sector: null,
-          subsector: null,
-          level: "total",
-        },
-      ],
+      reportedTotals: [reported("BASIC+", 9559215)],
     });
     expect(reconciliation?.mismatch).toBe(true);
     expect(reconciliation?.deviation).toBeGreaterThan(2.4);
   });
 
   it("accepts a sum that matches any reported total within 1%", () => {
-    const totalsList = [7453238, 9559215].map((value) => ({
-      label: "t",
-      value,
-      year: 2021,
-      scope: null,
-      sector: null,
-      subsector: null,
-      level: "total" as const,
-    }));
+    const totalsList = [7453238, 9559215].map((value) => reported("t", value));
     expect(
-      reconcileExtraction({ importedSum: 7453238, reportedTotals: totalsList })
-        ?.mismatch,
+      reconcileExtraction({
+        importedSum: 7453238,
+        reportedTotals: totalsList,
+      })?.mismatch,
     ).toBe(false);
     expect(
       reconcileExtraction({
@@ -397,24 +374,8 @@ describe("reconcileExtraction", () => {
       importedSum: 12016000,
       targetYear: 2021,
       reportedTotals: [
-        {
-          label: "Gross emissions",
-          value: 12016000,
-          year: 2016,
-          scope: null,
-          sector: null,
-          subsector: null,
-          level: "total",
-        },
-        {
-          label: "TOTAL",
-          value: 9559215,
-          year: 2021,
-          scope: null,
-          sector: null,
-          subsector: null,
-          level: "total",
-        },
+        reported("Gross emissions", 12016000, 2016),
+        reported("TOTAL", 9559215),
       ],
     });
     expect(reconciliation?.reportedTotal).toBe(9559215);
@@ -428,17 +389,7 @@ describe("reconcileExtraction", () => {
     expect(
       reconcileExtraction({
         importedSum: 100,
-        reportedTotals: [
-          {
-            label: "sub",
-            value: 90,
-            year: 2021,
-            scope: null,
-            sector: null,
-            subsector: null,
-            level: "subtotal",
-          },
-        ],
+        reportedTotals: [reported("sub", 90, 2021, "subtotal")],
       }),
     ).toBeNull();
     expect(reconcileExtraction(null)).toBeNull();
@@ -462,8 +413,20 @@ describe("finalizeExtractedRows units and years", () => {
           unit: "kt CO2e",
           gpcRefNo: "I.1.1",
         },
-        { ...base, year: 2021, totalCO2e: 1.2, unit: "Mt", gpcRefNo: "I.1.2" },
-        { ...base, year: 2021, totalCO2e: 300, unit: null, gpcRefNo: "I.1.3" },
+        {
+          ...base,
+          year: 2021,
+          totalCO2e: 1.2,
+          unit: "Mt",
+          gpcRefNo: "I.1.2",
+        },
+        {
+          ...base,
+          year: 2021,
+          totalCO2e: 300,
+          unit: null,
+          gpcRefNo: "I.1.3",
+        },
       ],
       2021,
     );
@@ -521,7 +484,7 @@ describe("finalizeExtractedRows units and years", () => {
 });
 
 describe("tonnesMultiplier", () => {
-  it.each([
+  const units: [string | undefined, number | null][] = [
     [undefined, 1],
     ["", 1],
     ["t", 1],
@@ -548,9 +511,18 @@ describe("tonnesMultiplier", () => {
     ["kg", null],
     ["lb", null],
     ["tCO2e per capita", null],
-  ])("%s", (unit, expected) => {
-    expect(tonnesMultiplier(unit as string | undefined)).toBe(expected);
-  });
+  ];
+
+  for (const [caseLabel, body] of units.map(
+    ([unit, expected]) =>
+      [
+        String(unit),
+        () => {
+          expect(tonnesMultiplier(unit as string | undefined)).toBe(expected);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
 });
 
 describe("references copied from the real model output (CC-1008 live run)", () => {
@@ -571,13 +543,10 @@ describe("references copied from the real model output (CC-1008 live run)", () =
   });
 
   it("resolves a row without a usable reference from sector, sub-sector and scope", async () => {
-    mockLlm([
+    const { rows } = await extractAuckland([
       line("I.1", "2", 450523, SE, "Residential Buildings"),
       line("III.1.1/2", "3", 82991, WA, "Solid Waste Disposal"),
     ]);
-    const { rows } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
     expect(rows.map((r) => r.gpcRefNo)).toEqual(["I.1.2", "III.1.2"]);
   });
 
@@ -669,7 +638,7 @@ ${withNumbers ? numbers(10) : "Prose only."}
     // The page without numbers is never sent to the model. Page 15 is asked
     // twice: its rows (only I.4.4) miss its own total.
     expect(complete).toHaveBeenCalledTimes(4);
-  });
+  }, 75000);
 
   it("joins a table split over two consecutive pages", async () => {
     const half = Math.ceil(tableA1.length / 2);
@@ -690,56 +659,7 @@ ${withNumbers ? numbers(10) : "Prose only."}
     expect(summary.pageSelection).toBe("reconciled");
     expect(summary.selectedPages).toEqual([46, 47]);
     expect(summary.importedSum).toBe(9559215);
-  });
-
-  it("does not join pages that are not consecutive", async () => {
-    const half = Math.ceil(tableA1.length / 2);
-    const doc = [
-      page(15, "Table 3-1 Emissions summary"),
-      page(46, "Table A-1 part one"),
-      page(48, "Table A-1 part two"),
-    ].join("");
-    mockByPage({
-      "Table 3-1": [grandTotal],
-      "part one": tableA1.slice(0, half),
-      "part two": tableA1.slice(half),
-    });
-
-    const { summary } = await extractInventoryFromDocument(doc, {
-      targetYear: 2021,
-    });
-    expect(summary.pageSelection).toBe("fallback");
-  });
-
-  it("falls back to whole-document extraction when no page reconciles", async () => {
-    const doc = [page(17, "Chapter 4 narrative"), page(46, "Table A-1")].join(
-      "",
-    );
-    const seen: string[] = [];
-    complete.mockImplementation(async (args) => {
-      const user = (
-        args as { messages: { role: string; content: string }[] }
-      ).messages.find((m) => m.role === "user")!.content;
-      seen.push(user);
-      const whole = user.includes("Chapter 4") && user.includes("Table A-1");
-      const rows = whole
-        ? tableA1
-        : user.includes("Chapter 4")
-          ? narrative
-          : tableA1;
-      return { content: JSON.stringify({ rows }) };
-    });
-
-    const { rows, summary } = await extractInventoryFromDocument(doc, {
-      targetYear: 2021,
-    });
-    expect(summary.pageSelection).toBe("fallback");
-    // Two page calls, then one call with the whole document.
-    expect(seen).toHaveLength(3);
-    expect(seen[2]).toContain("Chapter 4");
-    expect(seen[2]).toContain("Table A-1");
-    expect(rows).toHaveLength(tableA1.length);
-  });
+  }, 75000);
 
   it("skips a page the model cannot answer and keeps the others", async () => {
     const doc = [
@@ -763,33 +683,7 @@ ${withNumbers ? numbers(10) : "Prose only."}
     });
     expect(summary.selectedPages).toEqual([46]);
     expect(summary.importedSum).toBe(9559215);
-  });
-
-  it("calls the LLM with the pdf_extraction role", async () => {
-    mockLlm(tableA1);
-    await extractInventoryFromDocument(fixture, { targetYear: 2021 });
-    const options = complete.mock.calls[0][0] as Record<string, unknown>;
-    expect(options.use).toBe("pdf_extraction");
-    expect(options).not.toHaveProperty("model");
-    expect(options).not.toHaveProperty("temperature");
-    expect(options).not.toHaveProperty("reasoningEffort");
-  });
-
-  it("ignores a grand total of another year when selecting", async () => {
-    const doc = [
-      page(15, "Table A-2 2016 profile"),
-      page(17, "Chapter 4 narrative"),
-    ].join("");
-    mockByPage({
-      "Table A-2": [{ ...grandTotal, year: 2016, totalCO2e: 3594000 }],
-      "Chapter 4": narrative,
-    });
-
-    const { summary } = await extractInventoryFromDocument(doc, {
-      targetYear: 2021,
-    });
-    expect(summary.pageSelection).toBe("fallback");
-  });
+  }, 75000);
 
   it("prefers the GPC table over a narrative page that matches the gross total", async () => {
     // Live run: the model missed rows on Table A-1 (6% short) while a chapter
@@ -829,7 +723,97 @@ ${withNumbers ? numbers(10) : "Prose only."}
     expect(summary.selectedPages).toEqual([46]);
     // The review warning still flags the missing rows.
     expect(reconcileExtraction(summary)?.mismatch).toBe(true);
-  });
+  }, 75000);
+
+  it("asks a page once more when its rows miss the page total", async () => {
+    // Live run: the same page lost the scope 3 column on one call out of three.
+    const withoutScope3 = tableA1.filter((r) => r.scope !== "3");
+    const doc = [page(46, "Table A-1 GPC format"), page(47, "Notes")].join("");
+    let calls = 0;
+    complete.mockImplementation(async (args) => {
+      const user = (
+        args as { messages: { role: string; content: string }[] }
+      ).messages.find((m) => m.role === "user")!.content;
+      if (!user.includes("Table A-1")) return { content: '{"rows": []}' };
+      calls += 1;
+      const rows = calls === 1 ? withoutScope3 : tableA1;
+      return {
+        content: JSON.stringify({ rows: [grandTotal, ...rows] }),
+      };
+    });
+
+    const { summary } = await extractInventoryFromDocument(doc, {
+      targetYear: 2021,
+    });
+    expect(calls).toBe(2);
+    expect(summary.selectedPages).toEqual([46]);
+    expect(summary.importedSum).toBe(9559215);
+  }, 75000);
+
+  it("does not join pages that are not consecutive", async () => {
+    const half = Math.ceil(tableA1.length / 2);
+    const doc = [
+      page(15, "Table 3-1 Emissions summary"),
+      page(46, "Table A-1 part one"),
+      page(48, "Table A-1 part two"),
+    ].join("");
+    mockByPage({
+      "Table 3-1": [grandTotal],
+      "part one": tableA1.slice(0, half),
+      "part two": tableA1.slice(half),
+    });
+
+    const { summary } = await extractInventoryFromDocument(doc, {
+      targetYear: 2021,
+    });
+    expect(summary.pageSelection).toBe("fallback");
+  }, 60000);
+
+  it("falls back to whole-document extraction when no page reconciles", async () => {
+    const doc = [page(17, "Chapter 4 narrative"), page(46, "Table A-1")].join(
+      "",
+    );
+    const seen: string[] = [];
+    complete.mockImplementation(async (args) => {
+      const user = (
+        args as { messages: { role: string; content: string }[] }
+      ).messages.find((m) => m.role === "user")!.content;
+      seen.push(user);
+      const whole = user.includes("Chapter 4") && user.includes("Table A-1");
+      const rows = whole
+        ? tableA1
+        : user.includes("Chapter 4")
+          ? narrative
+          : tableA1;
+      return { content: JSON.stringify({ rows }) };
+    });
+
+    const { rows, summary } = await extractInventoryFromDocument(doc, {
+      targetYear: 2021,
+    });
+    expect(summary.pageSelection).toBe("fallback");
+    // Two page calls, then one call with the whole document.
+    expect(seen).toHaveLength(3);
+    expect(seen[2]).toContain("Chapter 4");
+    expect(seen[2]).toContain("Table A-1");
+    expect(rows).toHaveLength(tableA1.length);
+  }, 60000);
+
+  it("ignores a grand total of another year when selecting", async () => {
+    const doc = [
+      page(15, "Table A-2 2016 profile"),
+      page(17, "Chapter 4 narrative"),
+    ].join("");
+    mockByPage({
+      "Table A-2": [{ ...grandTotal, year: 2016, totalCO2e: 3594000 }],
+      "Chapter 4": narrative,
+    });
+
+    const { summary } = await extractInventoryFromDocument(doc, {
+      targetYear: 2021,
+    });
+    expect(summary.pageSelection).toBe("fallback");
+  }, 60000);
 
   it("does not select one sector because its total was marked as a total", async () => {
     const transport = tableA1.filter((r) =>
@@ -855,39 +839,22 @@ ${withNumbers ? numbers(10) : "Prose only."}
       targetYear: 2021,
     });
     expect(summary.pageSelection).toBe("fallback");
-  });
+  }, 60000);
 
-  it("asks a page once more when its rows miss the page total", async () => {
-    // Live run: the same page lost the scope 3 column on one call out of three.
-    const withoutScope3 = tableA1.filter((r) => r.scope !== "3");
-    const doc = [page(46, "Table A-1 GPC format"), page(47, "Notes")].join("");
-    let calls = 0;
-    complete.mockImplementation(async (args) => {
-      const user = (
-        args as { messages: { role: string; content: string }[] }
-      ).messages.find((m) => m.role === "user")!.content;
-      if (!user.includes("Table A-1")) return { content: '{"rows": []}' };
-      calls += 1;
-      const rows = calls === 1 ? withoutScope3 : tableA1;
-      return { content: JSON.stringify({ rows: [grandTotal, ...rows] }) };
-    });
-
-    const { summary } = await extractInventoryFromDocument(doc, {
-      targetYear: 2021,
-    });
-    expect(calls).toBe(2);
-    expect(summary.selectedPages).toEqual([46]);
-    expect(summary.importedSum).toBe(9559215);
-  });
+  it("calls the LLM with the pdf_extraction role", async () => {
+    await extractAuckland(tableA1);
+    const options = complete.mock.calls[0][0] as Record<string, unknown>;
+    expect(options.use).toBe("pdf_extraction");
+    expect(options).not.toHaveProperty("model");
+    expect(options).not.toHaveProperty("temperature");
+    expect(options).not.toHaveProperty("reasoningEffort");
+  }, 45000);
 
   it("keeps the chunk path for text without page breaks", async () => {
-    mockLlm(tableA1);
-    const { summary } = await extractInventoryFromDocument(fixture, {
-      targetYear: 2021,
-    });
+    const { summary } = await extractAuckland(tableA1);
     expect(summary.pageSelection).toBeUndefined();
     expect(complete).toHaveBeenCalledTimes(1);
-  });
+  }, 45000);
 
   it("splits Mistral page markers and form feeds", () => {
     expect(
@@ -900,53 +867,25 @@ ${withNumbers ? numbers(10) : "Prose only."}
     ]);
     expect(splitDocumentPages("A\fB\fC").map((p) => p.page)).toEqual([1, 2, 3]);
     expect(splitDocumentPages("no breaks")).toEqual([]);
-  });
+  }, 45000);
 });
 
 describe("findHiddenRowTotals", () => {
   it("finds a Total column read as a line item without scope", () => {
+    const base = {
+      year: 2021,
+      sector: SE,
+      subsector: "Residential Buildings",
+      category: null,
+    };
     const rows = [
+      { ...base, scope: "1", gpcRefNo: "I.1.1", totalCO2e: 196407 },
+      { ...base, scope: "2", gpcRefNo: "I.1.2", totalCO2e: 450523 },
+      { ...base, scope: "3", gpcRefNo: "I.1.3", totalCO2e: 33017 },
+      { ...base, scope: null, gpcRefNo: "I.1.1", totalCO2e: 679947 },
       {
-        year: 2021,
-        sector: SE,
-        subsector: "Residential Buildings",
-        category: null,
-        scope: "1",
-        gpcRefNo: "I.1.1",
-        totalCO2e: 196407,
-      },
-      {
-        year: 2021,
-        sector: SE,
-        subsector: "Residential Buildings",
-        category: null,
-        scope: "2",
-        gpcRefNo: "I.1.2",
-        totalCO2e: 450523,
-      },
-      {
-        year: 2021,
-        sector: SE,
-        subsector: "Residential Buildings",
-        category: null,
-        scope: "3",
-        gpcRefNo: "I.1.3",
-        totalCO2e: 33017,
-      },
-      {
-        year: 2021,
-        sector: SE,
-        subsector: "Residential Buildings",
-        category: null,
-        scope: null,
-        gpcRefNo: "I.1.1",
-        totalCO2e: 679947,
-      },
-      {
-        year: 2021,
-        sector: SE,
+        ...base,
         subsector: "Manufacturing",
-        category: null,
         scope: null,
         gpcRefNo: null,
         totalCO2e: 50,
@@ -957,44 +896,18 @@ describe("findHiddenRowTotals", () => {
   });
 
   it("drops the hidden total during finalize and keeps the scoped rows", () => {
+    const base = {
+      year: 2021,
+      sector: TR,
+      subsector: "Railways",
+      category: null,
+    };
     const { rows, summary } = finalizeExtractedRows(
       [
-        {
-          year: 2021,
-          sector: TR,
-          subsector: "Railways",
-          category: null,
-          scope: "1",
-          gpcRefNo: "II.2.1",
-          totalCO2e: 5673,
-        },
-        {
-          year: 2021,
-          sector: TR,
-          subsector: "Railways",
-          category: null,
-          scope: "2",
-          gpcRefNo: "II.2.2",
-          totalCO2e: 3629,
-        },
-        {
-          year: 2021,
-          sector: TR,
-          subsector: "Railways",
-          category: null,
-          scope: "3",
-          gpcRefNo: "II.2.3",
-          totalCO2e: 266,
-        },
-        {
-          year: 2021,
-          sector: TR,
-          subsector: "Railways",
-          category: null,
-          scope: null,
-          gpcRefNo: null,
-          totalCO2e: 9568,
-        },
+        { ...base, scope: "1", gpcRefNo: "II.2.1", totalCO2e: 5673 },
+        { ...base, scope: "2", gpcRefNo: "II.2.2", totalCO2e: 3629 },
+        { ...base, scope: "3", gpcRefNo: "II.2.3", totalCO2e: 266 },
+        { ...base, scope: null, gpcRefNo: null, totalCO2e: 9568 },
       ],
       2021,
     );

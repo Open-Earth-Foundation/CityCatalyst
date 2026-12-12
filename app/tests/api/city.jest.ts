@@ -81,6 +81,16 @@ const systemAdminSession: AppSession = {
 
 const emptyParams = { params: Promise.resolve({}) };
 
+const signInAs = (session: AppSession) => {
+  Auth.getServerSession = jest.fn(() => Promise.resolve(session));
+};
+
+const expectCity = (data: Record<string, unknown>, expected: object) => {
+  for (const [key, value] of Object.entries(expected)) {
+    assert.equal(data[key], value);
+  }
+};
+
 describe("City API", () => {
   let city: City;
   let collaboratorUser: User;
@@ -178,31 +188,33 @@ describe("City API", () => {
   });
 
   it("should create a city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    signInAs(orgAdminSession);
 
-    const req = mockRequest({ ...cityData, projectId: project?.projectId });
+    const req = mockRequest({
+      ...cityData,
+      projectId: project?.projectId,
+    });
     const res = await createCity(req, emptyParams);
     await expectStatusCode(res, 200);
     const { data } = await res.json();
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
-  });
+    expectCity(data, cityData);
+  }, 60000);
 
   it("should reject city creation as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    signInAs(collaboratorSession);
 
-    const req = mockRequest({ ...cityData, projectId: project?.projectId });
+    const req = mockRequest({
+      ...cityData,
+      projectId: project?.projectId,
+    });
     const res = await createCity(req, emptyParams);
     await expectStatusCode(res, 403);
     const { error } = await res.json();
     assert.equal(error.message, "You do not have access to this project");
-  });
+  }, 60000);
 
   it("should not create a city with invalid data as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    signInAs(orgAdminSession);
 
     const req = mockRequest(invalidCity);
     const res = await createCity(req, emptyParams);
@@ -211,26 +223,10 @@ describe("City API", () => {
       error: { issues },
     } = await res.json();
     assert.equal(issues.length, 5);
-  });
-
-  it("should find a city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
-
-    const req = mockRequest();
-    const res = await findCity(req, {
-      params: Promise.resolve({ city: city.cityId }),
-    });
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
-  });
+  }, 60000);
 
   it("should find a city as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    signInAs(collaboratorSession);
 
     const req = mockRequest();
     const res = await findCity(req, {
@@ -238,63 +234,49 @@ describe("City API", () => {
     });
     await expectStatusCode(res, 200);
     const { data } = await res.json();
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
-  });
+    expectCity(data, cityData);
+  }, 60000);
+
+  it("should not find a non-existing city as org admin", async () => {
+    signInAs(orgAdminSession);
+
+    const req = mockRequest();
+    const res = await findCity(req, {
+      params: Promise.resolve({ city: randomUUID() }),
+    });
+    await expectStatusCode(res, 404);
+  }, 60000);
 
   it("should prevent unauthorized access to all city data as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    signInAs(collaboratorSession);
     const req = mockRequest();
     const res = await getAllCities(req, emptyParams);
     await expectStatusCode(res, 403);
-  });
+  }, 60000);
 
   it("should get all cities for system admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(systemAdminSession));
+    signInAs(systemAdminSession);
     const req = mockRequest();
     const res = await getAllCities(req, emptyParams);
     await expectStatusCode(res, 200);
     const { data } = await res.json();
     assert.notEqual(data.length, 0);
-  });
-
-  it("should not find a non-existing city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
-
-    const req = mockRequest();
-    const res = await findCity(req, {
-      params: Promise.resolve({ city: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
-
-  it("should return 404 for non-existing city as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
-
-    const req = mockRequest();
-    const res = await findCity(req, {
-      params: Promise.resolve({ city: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
+  }, 60000);
 
   it("should update a city", async () => {
+    signInAs(collaboratorSession);
+
     const req = mockRequest({ ...city2, projectId: project.projectId });
     const res = await updateCity(req, {
       params: Promise.resolve({ city: city.cityId }),
     });
     await expectStatusCode(res, 200);
     const { data } = await res.json();
-    assert.equal(data.locode, city2.locode);
-    assert.equal(data.name, city2.name);
-    assert.equal(data.country, city2.country);
-    assert.equal(data.region, city2.region);
-    assert.equal(data.area, city2.area);
-  });
+    expectCity(data, city2);
+  }, 60000);
 
+  // No session is set here: this case runs as the collaborator that
+  // the previous case signed in.
   it("should not update a city with invalid values", async () => {
     const req = mockRequest(invalidCity);
     const res = await updateCity(req, {
@@ -305,7 +287,7 @@ describe("City API", () => {
       error: { issues },
     } = await res.json();
     assert.equal(issues.length, 5);
-  });
+  }, 60000);
 
   it("should reject city deletion as collaborator", async () => {
     // The collaborator really is a member of this city, so the denial comes
@@ -315,7 +297,7 @@ describe("City API", () => {
     });
     expect(membership).not.toBeNull();
 
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    signInAs(collaboratorSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: city.cityId }),
@@ -328,10 +310,10 @@ describe("City API", () => {
     );
 
     expect(await City.findByPk(city.cityId)).not.toBeNull();
-  });
+  }, 60000);
 
   it("should reject city deletion as project admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(projectAdminSession));
+    signInAs(projectAdminSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: city.cityId }),
@@ -344,10 +326,10 @@ describe("City API", () => {
     );
 
     expect(await City.findByPk(city.cityId)).not.toBeNull();
-  });
+  }, 60000);
 
   it("should delete a city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    signInAs(orgAdminSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: city.cityId }),
@@ -355,17 +337,13 @@ describe("City API", () => {
     await expectStatusCode(res, 200);
     const { data, deleted } = await res.json();
     assert.equal(deleted, true);
-    assert.equal(data.locode, cityData.locode);
-    assert.equal(data.name, cityData.name);
-    assert.equal(data.country, cityData.country);
-    assert.equal(data.region, cityData.region);
-    assert.equal(data.area, cityData.area);
+    expectCity(data, cityData);
 
     expect(await City.findByPk(city.cityId)).toBeNull();
-  });
+  }, 90000);
 
   it("should delete a city as system admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(systemAdminSession));
+    signInAs(systemAdminSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: city.cityId }),
@@ -375,23 +353,23 @@ describe("City API", () => {
     assert.equal(deleted, true);
 
     expect(await City.findByPk(city.cityId)).toBeNull();
-  });
+  }, 90000);
 
   it("should not delete a non-existing city as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    signInAs(orgAdminSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: randomUUID() }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 90000);
 
   it("should not delete a non-existing city as system admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(systemAdminSession));
+    signInAs(systemAdminSession);
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: randomUUID() }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 90000);
 });

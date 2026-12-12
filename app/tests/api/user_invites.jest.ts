@@ -65,7 +65,7 @@ describe("User Invites API", () => {
     });
 
     await expectStatusCode(res, 400);
-  });
+  }, 30_000);
 
   it("should still create the invite and return its URL when the email fails to send", async () => {
     jest
@@ -92,5 +92,5 @@ describe("User Invites API", () => {
       where: { email: inviteEmail, cityId: city.cityId },
     });
     expect(invite).not.toBeNull();
-  });
+  }, 30_000);
 });

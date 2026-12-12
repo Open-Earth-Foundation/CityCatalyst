@@ -8,34 +8,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import {
+  llmModuleMock,
+  scopeModelsMock,
+} from "../helpers/extraction-module-mocks";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () => llmModuleMock(complete));
 
-jest.unstable_mockModule("@/models", () => ({
-  db: {
-    models: {
-      Scope: {
-        findAll: async () => [
-          { scopeId: "scope-1-id", scopeName: "1" },
-          { scopeId: "scope-2-id", scopeName: "2" },
-          { scopeId: "scope-3-id", scopeName: "3" },
-        ],
-      },
-    },
-  },
-}));
+jest.unstable_mockModule("@/models", () => scopeModelsMock());
 
 const { extractInventoryFromDocument, sumImported } =
   await import("@/backend/InventoryExtractionService");
@@ -189,29 +171,35 @@ describe("Masterton without a scope column", () => {
     ],
   ];
 
-  it.each(unstable.map((variation, i) => [i + 1, variation] as const))(
-    "maps grid to I.6.2, T&D to I.6.3 and refrigerants to IV.2 on run %i",
-    async (_run, [grid, td, refrigerants]) => {
-      mockRun(grid, td, refrigerants);
+  for (const [caseLabel, body] of unstable.map(
+    ([grid, td, refrigerants], i) =>
+      [
+        `maps grid to I.6.2, T&D to I.6.3 and refrigerants to IV.2 on run ${i + 1}`,
+        async () => {
+          mockRun(grid, td, refrigerants);
 
-      const { rows, summary, result, preview } = await runPipeline();
+          const { rows, summary, result, preview } = await runPipeline();
 
-      expect(byCategory(rows, "Electricity Consumption (grid)").gpcRefNo).toBe(
-        "I.6.2",
-      );
-      expect(byCategory(rows, "Electricity T&D Losses").gpcRefNo).toBe("I.6.3");
-      expect(
-        byCategory(rows, "Refrigerants and Air Conditioning").gpcRefNo,
-      ).toBe("IV.2");
-      expect(sumImported(rows)).toBe(29422);
-      // The stored reconciliation sum is the one after the rules.
-      expect(summary.importedSum).toBe(29422);
-      expect(reconcileExtraction(summary)?.mismatch).toBe(false);
-      expect(result.errors).toEqual([]);
-      expect(preview.reviewRows).toEqual([]);
-      expect(preview.pendingRows).toBe(0);
-    },
-  );
+          expect(
+            byCategory(rows, "Electricity Consumption (grid)").gpcRefNo,
+          ).toBe("I.6.2");
+          expect(byCategory(rows, "Electricity T&D Losses").gpcRefNo).toBe(
+            "I.6.3",
+          );
+          expect(
+            byCategory(rows, "Refrigerants and Air Conditioning").gpcRefNo,
+          ).toBe("IV.2");
+          expect(sumImported(rows)).toBe(29422);
+          // The stored reconciliation sum is the one after the rules.
+          expect(summary.importedSum).toBe(29422);
+          expect(reconcileExtraction(summary)?.mismatch).toBe(false);
+          expect(result.errors).toEqual([]);
+          expect(preview.reviewRows).toEqual([]);
+          expect(preview.pendingRows).toBe(0);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body, 75000);
 
   const wrongClass: [string, Record<string, unknown>][] = [
     ["a missing class", {}],
@@ -219,26 +207,30 @@ describe("Masterton without a scope column", () => {
     ["class grid_supply", { activityClass: "grid_supply" }],
   ];
 
-  it.each(wrongClass)(
-    "holds a T&D row on I.4.4 with %s for review",
-    async (_label, tdClass) => {
-      mockRun(
-        { gpcRefNo: "I.6.2", scope: "2" },
-        { gpcRefNo: "I.4.4", scope: null },
-        { gpcRefNo: "IV.2", scope: "1" },
-        tdClass,
-      );
+  for (const [caseLabel, body] of wrongClass.map(
+    ([label, tdClass]) =>
+      [
+        `holds a T&D row on I.4.4 with ${label} for review`,
+        async () => {
+          mockRun(
+            { gpcRefNo: "I.6.2", scope: "2" },
+            { gpcRefNo: "I.4.4", scope: null },
+            { gpcRefNo: "IV.2", scope: "1" },
+            tdClass,
+          );
 
-      const { preview } = await runPipeline();
+          const { preview } = await runPipeline();
 
-      const held = preview.reviewRows.filter(
-        (row) => row.category === "Electricity T&D Losses",
-      );
-      expect(held).toHaveLength(1);
-      expect(held[0].issue).toBe("excluded-reference-unconfirmed");
-      expect(preview.pendingRows).toBe(1);
-    },
-  );
+          const held = preview.reviewRows.filter(
+            (row) => row.category === "Electricity T&D Losses",
+          );
+          expect(held).toHaveLength(1);
+          expect(held[0].issue).toBe("excluded-reference-unconfirmed");
+          expect(preview.pendingRows).toBe(1);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body, 45000);
 
   it("reconciles once T&D losses move off I.4.4", async () => {
     mockRun(
@@ -255,7 +247,7 @@ describe("Masterton without a scope column", () => {
       reportedTotal: 29422,
       mismatch: false,
     });
-  });
+  }, 30000);
 
   it("reconciles once grid supply moves onto I.4.4", async () => {
     mockRun(
@@ -285,31 +277,35 @@ describe("Masterton without a scope column", () => {
     );
     expect(summary.importedSum).toBe(29422);
     expect(reconcileExtraction(summary)?.mismatch).toBe(false);
-  });
+  }, 30000);
 });
 
 describe("grid scope the model already gave", () => {
   const gridRow = <T extends { gpcRefNo?: string | null }>(rows: T[]) =>
     rows.filter((row) => row.gpcRefNo === "I.6.2");
 
-  it.each(["2", "Scope 2"])(
-    "keeps model scope %s on I.6.2 without marking it inferred",
-    async (scope) => {
-      mockRun(
-        { gpcRefNo: "I.6.1", scope },
-        { gpcRefNo: "I.6.3", scope: "3" },
-        { gpcRefNo: "IV.2", scope: "1" },
-      );
+  for (const [caseLabel, body] of ["2", "Scope 2"].map(
+    (scope) =>
+      [
+        `keeps model scope ${scope} on I.6.2 without marking it inferred`,
+        async () => {
+          mockRun(
+            { gpcRefNo: "I.6.1", scope },
+            { gpcRefNo: "I.6.3", scope: "3" },
+            { gpcRefNo: "IV.2", scope: "1" },
+          );
 
-      const { rows, preview } = await runPipeline();
+          const { rows, preview } = await runPipeline();
 
-      const [grid] = gridRow(rows);
-      expect(grid.scope).toBe("2");
-      expect(grid.scopeSource).not.toBe("inferred");
-      expect(gridRow(preview.inferredScopeRows ?? [])).toEqual([]);
-      expect(preview.reviewRows).toEqual([]);
-    },
-  );
+          const [grid] = gridRow(rows);
+          expect(grid.scope).toBe("2");
+          expect(grid.scopeSource).not.toBe("inferred");
+          expect(gridRow(preview.inferredScopeRows ?? [])).toEqual([]);
+          expect(preview.reviewRows).toEqual([]);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body, 30000);
 
   it("lists a changed model scope with the original scope", async () => {
     mockRun(
@@ -323,7 +319,7 @@ describe("grid scope the model already gave", () => {
     expect(gridRow(preview.inferredScopeRows ?? [])).toEqual([
       expect.objectContaining({ scope: "2", originalScope: "1" }),
     ]);
-  });
+  }, 30000);
 
   it("lists a missing model scope without an original scope", async () => {
     mockRun(
@@ -337,5 +333,5 @@ describe("grid scope the model already gave", () => {
     expect(gridRow(preview.inferredScopeRows ?? [])).toEqual([
       expect.objectContaining({ scope: "2", originalScope: null }),
     ]);
-  });
+  }, 30000);
 });

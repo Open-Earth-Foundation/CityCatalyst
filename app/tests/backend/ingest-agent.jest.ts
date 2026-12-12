@@ -7,24 +7,11 @@ import { TestIngestPlugin } from "@/backend/ingest/plugins/TestIngestPlugin";
 import { GhgiIngestPlugin } from "@/backend/ingest/plugins/GhgiIngestPlugin";
 import type { ECRFImportResult } from "@/backend/ECRFImportService";
 import type { ValidationResult } from "@/backend/FileValidatorService";
+import { ReviewPlugin } from "../helpers/review-plugin";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const INVENTORY_ID = "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa";
 const USER_A = "11111111-1111-1111-1111-111111111111";
-
-class ReviewPlugin extends TestIngestPlugin {
-  commitCount = 0;
-  approvalPolicy(): "review" {
-    return "review";
-  }
-  async commit(
-    ctx: Parameters<TestIngestPlugin["commit"]>[0],
-    adapted: unknown,
-  ) {
-    this.commitCount += 1;
-    return super.commit(ctx, adapted);
-  }
-}
 
 function ecrfValidation(): ValidationResult {
   return {
@@ -108,11 +95,13 @@ describe("ingest agent capabilities (CC-993)", () => {
 
     expect(started.job.status).toBe("awaiting_review");
     expect(started.items[0]?.status).toBe("awaiting_review");
-    expect(started.items[0]?.reviewSummary).toEqual({ text: "hello city\n" });
+    expect(started.items[0]?.reviewSummary).toEqual({
+      text: "hello city\n",
+    });
     expect(plugin.commitCount).toBe(0);
     expect(started.items[0]).not.toHaveProperty("buffer");
     expect(JSON.stringify(started)).not.toMatch(/BEGIN PRIVATE KEY/);
-  });
+  }, 30000);
 
   it("confirms once through the plugin commit", async () => {
     const plugin = new ReviewPlugin();
@@ -137,5 +126,5 @@ describe("ingest agent capabilities (CC-993)", () => {
     expect(plugin.commitCount).toBe(1);
     expect(confirmed.job.status).toBe("completed");
     expect(confirmed.items[0]?.status).toBe("completed");
-  });
+  }, 30000);
 });

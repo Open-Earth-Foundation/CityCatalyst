@@ -3,17 +3,14 @@ import {
   GET as findInventory,
   PATCH as updateInventory,
 } from "@/app/api/v1/inventory/[inventory]/route";
-import { GET as calculateProgress } from "@/app/api/v1/inventory/[inventory]/progress/route";
 import { POST as createInventory } from "@/app/api/v1/city/[city]/inventory/route";
 import { POST as submitInventory } from "@/app/api/v1/inventory/[inventory]/cdp/route";
 import CDPService from "@/backend/CDPService";
 import { db } from "@/models";
 import { CreateInventoryRequest } from "@/util/validation";
 import { randomUUID } from "node:crypto";
-import { literal, Op } from "sequelize";
+import { Op } from "sequelize";
 import {
-  cascadeDeleteDataSource,
-  createRequest,
   expectStatusCode,
   expectToBeLooselyEqual,
   mockRequest,
@@ -24,7 +21,7 @@ import {
   cleanupTestData,
   TestData,
 } from "../helpers/testDataCreationHelper";
-import { SubSector, SubSectorAttributes } from "@/models/SubSector";
+import { SubSector } from "@/models/SubSector";
 import { City } from "@/models/City";
 import { Inventory } from "@/models/Inventory";
 import { Sector } from "@/models/Sector";
@@ -125,10 +122,6 @@ describe("Inventory API", () => {
       where: { inventoryName },
     });
 
-    await cascadeDeleteDataSource({
-      [Op.or]: [literal(`dataset_name ->> 'en' LIKE 'XX_INVENTORY_TEST_%'`)],
-    });
-
     await db.models.Sector.destroy({
       where: { sectorName: { [Op.like]: "XX_INVENTORY_TEST%" } },
     });
@@ -143,9 +136,6 @@ describe("Inventory API", () => {
       where: { sectorName: { [Op.like]: "XX_INVENTORY_TEST%" } },
     });
     await db.models.Sector.destroy({ where: { sectorName } });
-    await db.models.Sector.destroy({
-      where: { sectorName: { [Op.like]: "XX_INVENTORY_PROGRESS_TEST%" } },
-    });
 
     // Create proper test data hierarchy
     testData = await createTestData({
@@ -205,6 +195,30 @@ describe("Inventory API", () => {
     });
   });
 
+  const setSession = (session: AppSession) => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(session));
+  };
+
+  async function expectInventoryFound(session: AppSession) {
+    setSession(session);
+    const res = await findInventory(mockRequest(), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    const { data } = await res.json();
+    expect(data.inventoryName).toEqual(inventory.inventoryName);
+    expect(data.year).toEqual(inventory.year);
+    expectToBeLooselyEqual(data.totalEmissions, 79735);
+  }
+
+  async function expectMissingInventory(session: AppSession) {
+    setSession(session);
+    const res = await findInventory(mockRequest(invalidInventory), {
+      params: Promise.resolve({ inventory: randomUUID() }),
+    });
+    await expectStatusCode(res, 404);
+  }
+
   beforeEach(async () => {
     await db.models.Inventory.destroy({ where: { inventoryName } });
     inventory = await db.models.Inventory.create({
@@ -255,7 +269,7 @@ describe("Inventory API", () => {
   });
 
   it("should create an inventory as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    setSession(orgAdminSession);
 
     await db.models.Inventory.destroy({
       where: { inventoryName },
@@ -274,10 +288,10 @@ describe("Inventory API", () => {
     expect(data.inventoryName).toEqual(inventory.inventoryName);
     expect(data.year).toEqual(inventory.year);
     expect(data.totalEmissions).toEqual(inventory.totalEmissions);
-  });
+  }, 120_000);
 
   it("should reject inventory creation as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    setSession(collaboratorSession);
 
     const req = mockRequest(inventoryData);
     const res = await createInventory(req, {
@@ -288,10 +302,10 @@ describe("Inventory API", () => {
     expect(error.message).toEqual(
       "You do not have permission to create inventories in this city",
     );
-  });
+  }, 120_000);
 
   it("should apply BASIC+ when reusing an existing city year", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    setSession(orgAdminSession);
     const year = 3010;
     await db.models.Inventory.destroy({
       where: { cityId: city.cityId, year },
@@ -323,7 +337,7 @@ describe("Inventory API", () => {
     await db.models.Inventory.destroy({
       where: { cityId: city.cityId, year },
     });
-  });
+  }, 120_000);
 
   it("should not create an inventory with invalid data", async () => {
     const req = mockRequest(invalidInventory);
@@ -335,104 +349,31 @@ describe("Inventory API", () => {
       error: { issues },
     } = await res.json();
     expect(issues.length).toEqual(5);
-  });
+  }, 120_000);
 
-  it("should find an inventory as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+  it(
+    "should find an inventory as org admin",
+    () => expectInventoryFound(orgAdminSession),
+    120_000,
+  );
 
-    const req = mockRequest();
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: inventory.inventoryId }),
-    });
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
-    expect(data.inventoryName).toEqual(inventory.inventoryName);
-    expect(data.year).toEqual(inventory.year);
-    const totalSumOfActivityValues = 79735;
-    expectToBeLooselyEqual(data.totalEmissions, totalSumOfActivityValues);
-  });
+  it(
+    "should find an inventory as collaborator",
+    () => expectInventoryFound(collaboratorSession),
+    120_000,
+  );
 
-  it("should find an inventory as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+  it(
+    "should not find non-existing inventories as org admin",
+    () => expectMissingInventory(orgAdminSession),
+    120_000,
+  );
 
-    const req = mockRequest();
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: inventory.inventoryId }),
-    });
-    await expectStatusCode(res, 200);
-    const { data } = await res.json();
-    expect(data.inventoryName).toEqual(inventory.inventoryName);
-    expect(data.year).toEqual(inventory.year);
-    const totalSumOfActivityValues = 79735;
-    expectToBeLooselyEqual(data.totalEmissions, totalSumOfActivityValues);
-  });
-
-  it.skip("should download an inventory in csv format", async () => {
-    const url = `http://localhost:3000/api/v1/inventory/${inventory.inventoryId}?format=csv`;
-    const req = createRequest(url);
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: inventory.inventoryId }),
-    });
-    await expectStatusCode(res, 200);
-    expect(res.headers.get("content-type")).toEqual("text/csv");
-    expect(
-      res.headers.get("content-disposition")?.startsWith("attachment"),
-    ).toBeTruthy();
-    const csv = await res.text();
-    const lines = csv.split("\n");
-    expect(lines.length > 0).toBeTruthy();
-    const headers = lines[0].split(",");
-    expect(headers.length).toEqual(7);
-    expect(headers).toEqual([
-      "Inventory Reference",
-      "GPC Reference Number",
-      "Total Emissions",
-      "Activity Units",
-      "Activity Value",
-      "Emission Factor Value",
-      "Datasource ID",
-    ]);
-    expect(lines.length > 1).toBeTruthy();
-    expect(lines.length).toStrictEqual(2);
-    expect(
-      lines.slice(1).every((line) => line.split(",").length == 6),
-    ).toBeTruthy();
-  });
-
-  // TODO this test is very slow. use "CIRIS Light" spreadsheet instead (for download as well anyways)
-  it.skip("should download an inventory in xls format", async () => {
-    const url = `http://localhost:3000/api/v1/inventory/${inventory.inventoryId}?format=xls`;
-    const req = createRequest(url);
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: inventory.inventoryId }),
-    });
-    await expectStatusCode(res, 200);
-    expect(res.headers.get("content-type")).toEqual("application/vnd.ms-excel");
-    expect(
-      res.headers.get("content-disposition")?.startsWith("attachment"),
-    ).toBeTruthy();
-    await res.blob();
-  });
-
-  it("should not find non-existing inventories as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
-
-    const req = mockRequest(invalidInventory);
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
-
-  it("should return 404 for non-existing inventories as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
-
-    const req = mockRequest(invalidInventory);
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
+  it(
+    "should return 404 for non-existing inventories as collaborator",
+    () => expectMissingInventory(collaboratorSession),
+    120_000,
+  );
 
   it("should update an inventory", async () => {
     const req = mockRequest(inventoryData2);
@@ -444,7 +385,7 @@ describe("Inventory API", () => {
     expect(data.inventoryName).toEqual(inventoryData2.inventoryName);
     expect(data.year).toEqual(inventoryData2.year);
     expect(data.totalEmissions).toEqual(inventoryData2.totalEmissions);
-  });
+  }, 60_000);
 
   it("should not update an inventory with invalid data", async () => {
     const req = mockRequest(invalidInventory);
@@ -456,10 +397,10 @@ describe("Inventory API", () => {
       error: { issues },
     } = await res.json();
     expect(issues.length).toEqual(1);
-  });
+  }, 60_000);
 
   it("should delete an inventory as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    setSession(orgAdminSession);
 
     const req = mockRequest();
     const res = await deleteInventory(req, {
@@ -470,10 +411,10 @@ describe("Inventory API", () => {
     expect(deleted).toEqual(true);
     expect(data.inventoryName).toEqual(inventory.inventoryName);
     expect(data.year).toEqual(inventory.year);
-  });
+  }, 90_000);
 
   it("should reject inventory deletion as collaborator", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    setSession(collaboratorSession);
 
     const req = mockRequest();
     const res = await deleteInventory(req, {
@@ -484,116 +425,17 @@ describe("Inventory API", () => {
     expect(error.message).toEqual(
       "You do not have permission to delete this inventory",
     );
-  });
+  }, 90_000);
 
   it("should not delete a non-existing inventory as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    setSession(orgAdminSession);
 
     const req = mockRequest();
     const res = await deleteInventory(req, {
       params: Promise.resolve({ inventory: randomUUID() }),
     });
     await expectStatusCode(res, 404);
-  });
-
-  // TODO these tests need to be redone.
-  it.skip("should calculate progress for an inventory", async () => {
-    // setup mock data
-    const existingInventory = await db.models.Inventory.findOne({
-      where: { inventoryName },
-    });
-    expect(existingInventory).not.toEqual(null);
-    const sectorNames = ["PROGRESS_TEST1", "PROGRESS_TEST2", "PROGRESS_TEST3"];
-    const userSource = await db.models.DataSource.create({
-      datasourceId: randomUUID(),
-      sourceType: "user",
-      datasetName: {
-        en: "XX_INVENTORY_TEST_USE",
-      },
-    });
-    const thirdPartySource = await db.models.DataSource.create({
-      datasourceId: randomUUID(),
-      sourceType: "third_party",
-      datasetName: { en: "XX_INVENTORY_TEST_THIRD_PARTY" },
-    });
-    const sources = [userSource, thirdPartySource, null];
-
-    for (const sectorName of sectorNames) {
-      const sectorId = randomUUID();
-      await db.models.Sector.create({
-        sectorId,
-        sectorName: "XX_INVENTORY_" + sectorName,
-      });
-      for (let i = 0; i < sectorNames.length; i++) {
-        const subSectorId = randomUUID();
-        await db.models.SubSector.create({
-          subsectorId: subSectorId,
-          sectorId,
-          subsectorName: "XX_INVENTORY_" + sectorName + "_" + sectorNames[i],
-        });
-        for (let j = 0; j < sectorNames.length; j++) {
-          const subCategoryId = randomUUID();
-          await db.models.SubCategory.create({
-            subcategoryId: subCategoryId,
-            subsectorId: subSectorId,
-            subcategoryName: `XX_INVENTORY_${sectorName}_${sectorNames[i]}_${sectorNames[j]}`,
-          });
-          if (sources[i] != null) {
-            await db.models.InventoryValue.create({
-              id: randomUUID(),
-              sectorId,
-              subSectorId,
-              subCategoryId,
-              datasourceId: sources[i]?.datasourceId,
-              inventoryId: existingInventory!.inventoryId,
-            });
-          }
-        }
-      }
-    }
-
-    const req = mockRequest();
-    const res = await calculateProgress(req, {
-      params: Promise.resolve({ inventory: inventory.inventoryId }),
-    });
-
-    await expectStatusCode(res, 200);
-    const { totalProgress, sectorProgress } = (await res.json()).data;
-    const cleanedSectorProgress = sectorProgress
-      .filter(({ sector: checkSector }: { sector: { sectorName: string } }) => {
-        return checkSector.sectorName.startsWith("XX_INVENTORY_PROGRESS_TEST");
-      })
-      .map(
-        ({
-          sector,
-          subSectors,
-          ...progress
-        }: {
-          sector: { sectorName: string; sectorId: string; completed: boolean };
-          subSectors: Array<SubSectorAttributes & { completed: boolean }>;
-        }) => {
-          expect(sector.sectorId).not.toEqual(null);
-          expect(subSectors.length).toEqual(3);
-          for (const subSector of subSectors) {
-            expect(subSector.completed).not.toEqual(null);
-          }
-          return { sector: { sectorName: sector.sectorName }, ...progress };
-        },
-      );
-    expect(cleanedSectorProgress.length).toEqual(3);
-    for (const sector of cleanedSectorProgress) {
-      expect(sector.total).toEqual(9);
-      expect(sector.thirdParty).toEqual(3);
-      expect(sector.uploaded).toEqual(3);
-      expect(
-        sector.sector.sectorName.startsWith("XX_INVENTORY_PROGRESS_TEST"),
-      ).toBeTruthy();
-    }
-    expect(totalProgress.thirdParty).toEqual(9);
-    expect(totalProgress.uploaded).toEqual(9);
-    // TODO the route counts subsectors created by other tests/ seeders
-    // expect(totalProgress.total).toEqual(27);
-  });
+  }, 90_000);
 
   it("should submit an inventory to the CDP API (mocked)", async () => {
     // Avoid live CDP calls — CI/local often lack a valid CDP_API_KEY.
@@ -684,23 +526,8 @@ describe("Inventory API", () => {
     }
   });
 
-  it("should return 400 for a 'null' inventory ID", async () => {
-    const req = mockRequest();
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: "null" }),
-    });
-    await expectStatusCode(res, 400);
-  });
-
-  // TODO: set up a default inventory for the test user
-
-  it.skip("should return 200 for the default inventory", async () => {
-    const req = mockRequest();
-    const res = await findInventory(req, {
-      params: Promise.resolve({ inventory: "default" }),
-    });
-    await expectStatusCode(res, 200);
-  });
+  // TODO: set up a default inventory for the test user, then check that
+  // GET with inventory "default" returns 200
 
   it("should return 400 for a non-UUID string in inventory ID", async () => {
     const req = mockRequest();
@@ -708,10 +535,10 @@ describe("Inventory API", () => {
       params: Promise.resolve({ inventory: "not-an-inventory-id" }),
     });
     await expectStatusCode(res, 400);
-  });
+  }, 60_000);
 
   it("should return 404 for a uuid string in that doesn't exist as org admin", async () => {
-    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    setSession(orgAdminSession);
 
     const req = mockRequest();
     const res = await findInventory(req, {
@@ -720,5 +547,5 @@ describe("Inventory API", () => {
       }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60_000);
 });

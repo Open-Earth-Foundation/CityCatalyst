@@ -7,6 +7,10 @@ import {
   jest,
 } from "@jest/globals";
 
+import { NextRequest } from "next/server";
+import type { NextHandler } from "@/util/api";
+import { Roles } from "@/util/types";
+
 const runId = "11111111-1111-4111-8111-111111111111";
 const loadRunCity = jest.fn<
   () => Promise<{
@@ -77,81 +81,52 @@ jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
 jest.unstable_mockModule("@/backend/ingest/cnb-path-b", () => ({
   registerConceptNoteOnDocumentPool: registerOnPool,
 }));
+let uploadHandler: NextHandler;
 jest.unstable_mockModule("@/util/api", () => ({
-  apiHandler: (handler: unknown) => handler,
+  // Exercise the inner handler with the context normally provided by apiHandler.
+  apiHandler: (handler: NextHandler) => {
+    uploadHandler = handler;
+    return handler;
+  },
 }));
 
-let uploadHandler: typeof import("@/app/api/v1/concept-notes/[runId]/uploads/route").POST;
-
 beforeAll(async () => {
-  ({ POST: uploadHandler } =
-    await import("@/app/api/v1/concept-notes/[runId]/uploads/route"));
+  await import("@/app/api/v1/concept-notes/[runId]/uploads/route");
 });
 
 function requestWithFile(
   bytes: string | Uint8Array,
   options: { name?: string; type?: string; role?: string } = {},
-): Request {
+): NextRequest {
   const form = new FormData();
+  const filePart = typeof bytes === "string" ? bytes : new Uint8Array(bytes);
   form.set(
     "file",
-    new File([bytes], options.name || "plan.pdf", {
+    new File([filePart], options.name || "plan.pdf", {
       type: options.type ?? "application/pdf",
     }),
   );
   form.set("sourceLabel", "Climate plan");
   if (options.role) form.set("sourceRole", options.role);
-  return new Request(`http://localhost/api/v1/concept-notes/${runId}/uploads`, {
-    method: "POST",
-    body: form,
-  });
+  return new NextRequest(
+    `http://localhost/api/v1/concept-notes/${runId}/uploads`,
+    {
+      method: "POST",
+      body: form,
+    },
+  );
 }
 
 const context = {
-  session: { user: { id: "owner-user" } },
+  session: {
+    user: { id: "owner-user", role: Roles.User },
+    expires: "2099-01-01",
+  },
   params: { runId },
-};
+  searchParams: {},
+} satisfies Parameters<NextHandler>[1];
 
 describe("Concept Note source upload route", () => {
-  it("processes plan PDFs through the standard CC storage and OCR pipeline", async () => {
-    const response = await uploadHandler(
-      requestWithFile("%PDF-1.7\nplan", { role: "climate_action_plan" }),
-      context,
-    );
-    expect(response.status).toBe(202);
-    const result = await response.json();
-    expect(result.sourceRole).toBe("climate_action_plan");
-    expect(callConceptNoteApi).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.objectContaining({
-          source_role: "climate_action_plan",
-          source_format: "pdf",
-        }),
-      }),
-    );
-    expect(putFile).toHaveBeenCalledTimes(1);
-    expect(enqueue).toHaveBeenCalledWith(result.uploadId);
-    expect(registerOnPool).toHaveBeenCalledWith(
-      expect.objectContaining({
-        uploadId: result.uploadId,
-        cityId: "33333333-3333-4333-8333-333333333333",
-        markdownReady: false,
-      }),
-    );
-    expect(triggerProcessing).toHaveBeenCalledTimes(1);
-    expect(registerMarkdown).not.toHaveBeenCalled();
-  });
-
-  it("rejects an undocumented role before registering an upload or storing bytes", async () => {
-    await expect(
-      uploadHandler(
-        requestWithFile("%PDF-1.7\nplan", { role: "unknown" }),
-        context,
-      ),
-    ).rejects.toThrow();
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-    expect(putFile).not.toHaveBeenCalled();
-  });
   beforeEach(() => {
     jest.clearAllMocks();
     loadRunCity.mockResolvedValue({
@@ -199,7 +174,7 @@ describe("Concept Note source upload route", () => {
     updateUpload.mockResolvedValue(undefined);
   });
 
-  async function replayRequest(uploadId: string): Promise<Request> {
+  async function replayRequest(uploadId: string): Promise<NextRequest> {
     const { createHash } = await import("node:crypto");
     const content = "%PDF-1.7\ncontent";
     loadRunCity.mockResolvedValue({
@@ -218,7 +193,7 @@ describe("Concept Note source upload route", () => {
       new File([content], "plan.pdf", { type: "application/pdf" }),
     );
     form.set("initialUploadId", uploadId);
-    return new Request("http://localhost/upload", {
+    return new NextRequest("http://localhost/upload", {
       method: "POST",
       body: form,
     });
@@ -264,7 +239,10 @@ describe("Concept Note source upload route", () => {
   it("does not acknowledge a replay when the CA retry fails", async () => {
     const uploadId = "22222222-2222-4222-8222-222222222222";
     callConceptNoteApi.mockImplementation(async (request) =>
-      Response.json({ upload_id: request.body?.upload_id, status: "failed" }),
+      Response.json({
+        upload_id: request.body?.upload_id,
+        status: "failed",
+      }),
     );
     updateUpload.mockRejectedValueOnce(
       Object.assign(new Error("unavailable"), { statusCode: 503 }),
@@ -315,33 +293,10 @@ describe("Concept Note source upload route", () => {
   });
 
   it("replays the same upload after a lost response and confirms durable handoff", async () => {
-    const { createHash } = await import("node:crypto");
     const uploadId = "22222222-2222-4222-8222-222222222222";
-    const content = "%PDF-1.7\ncontent";
-    loadRunCity.mockResolvedValue({
-      cityId: "33333333-3333-4333-8333-333333333333",
-      initialUploads: [
-        {
-          upload_id: uploadId,
-          filename: "plan.pdf",
-          sha256: createHash("sha256").update(content).digest("hex"),
-        },
-      ],
-    });
-    const request = () => {
-      const form = new FormData();
-      form.set(
-        "file",
-        new File([content], "plan.pdf", { type: "application/pdf" }),
-      );
-      form.set("initialUploadId", uploadId);
-      return new Request("http://localhost/upload", {
-        method: "POST",
-        body: form,
-      });
-    };
-    const first = await uploadHandler(request(), context);
-    const second = await uploadHandler(request(), context);
+    const request = () => replayRequest(uploadId);
+    const first = await uploadHandler(await request(), context);
+    const second = await uploadHandler(await request(), context);
     expect((await first.json()).uploadId).toBe(uploadId);
     expect((await second.json()).uploadId).toBe(uploadId);
     expect(enqueue.mock.calls.map(([id]) => id)).toEqual([uploadId, uploadId]);
@@ -354,12 +309,14 @@ describe("Concept Note source upload route", () => {
     const changed = new FormData();
     changed.set(
       "file",
-      new File(["%PDF-different"], "plan.pdf", { type: "application/pdf" }),
+      new File(["%PDF-different"], "plan.pdf", {
+        type: "application/pdf",
+      }),
     );
     changed.set("initialUploadId", uploadId);
     await expect(
       uploadHandler(
-        new Request("http://localhost/upload", {
+        new NextRequest("http://localhost/upload", {
           method: "POST",
           body: changed,
         }),
@@ -368,23 +325,35 @@ describe("Concept Note source upload route", () => {
     ).rejects.toMatchObject({ statusCode: 409 });
     expect(enqueue).toHaveBeenCalledTimes(2);
   });
-
-  it("authorizes the run and city before consuming multipart bytes", async () => {
-    loadRunCity.mockRejectedValueOnce(
-      Object.assign(new Error("forbidden"), {
-        statusCode: 403,
+  it("processes plan PDFs through the standard CC storage and OCR pipeline", async () => {
+    const response = await uploadHandler(
+      requestWithFile("%PDF-1.7\nplan", {
+        role: "climate_action_plan",
+      }),
+      context,
+    );
+    expect(response.status).toBe(202);
+    const result = await response.json();
+    expect(result.sourceRole).toBe("climate_action_plan");
+    expect(callConceptNoteApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          source_role: "climate_action_plan",
+          source_format: "pdf",
+        }),
       }),
     );
-    const formData = jest.fn<() => Promise<FormData>>();
-    const request = {
-      headers: new Headers(),
-      formData,
-    } as unknown as Request;
-
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode: 403,
-    });
-    expect(formData).not.toHaveBeenCalled();
+    expect(putFile).toHaveBeenCalledTimes(1);
+    expect(enqueue).toHaveBeenCalledWith(result.uploadId);
+    expect(registerOnPool).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uploadId: result.uploadId,
+        cityId: "33333333-3333-4333-8333-333333333333",
+        markdownReady: false,
+      }),
+    );
+    expect(triggerProcessing).toHaveBeenCalledTimes(1);
+    expect(registerMarkdown).not.toHaveBeenCalled();
   });
 
   it("registers CA first, stores the source, and queues one UUID v4 job", async () => {
@@ -499,38 +468,103 @@ describe("Concept Note source upload route", () => {
     const payload = await response.json();
     expect(registerMarkdown).toHaveBeenCalledWith(payload.uploadId, "# Plan");
   });
+  it("rejects an undocumented role before registering an upload or storing bytes", async () => {
+    await expect(
+      uploadHandler(
+        requestWithFile("%PDF-1.7\nplan", { role: "unknown" }),
+        context,
+      ),
+    ).rejects.toThrow();
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+    expect(putFile).not.toHaveBeenCalled();
+  });
 
-  it.each([
-    [
-      "wrong PDF MIME type",
-      requestWithFile("%PDF-1.7", { type: "text/plain" }),
-      415,
-    ],
-    ["empty PDF", requestWithFile(""), 422],
-    ["invalid PDF signature", requestWithFile("not a pdf"), 422],
-    [
-      "unsupported Markdown MIME type",
-      requestWithFile("# Draft", { name: "plan.md", type: "application/json" }),
-      415,
-    ],
-    [
-      "non-UTF-8 Markdown",
-      requestWithFile(new Uint8Array([0xff, 0xfe, 0x61]), {
-        name: "plan.md",
-        type: "text/markdown",
+  it("authorizes the run and city before consuming multipart bytes", async () => {
+    loadRunCity.mockRejectedValueOnce(
+      Object.assign(new Error("forbidden"), {
+        statusCode: 403,
       }),
-      422,
-    ],
-  ] as const)(
-    "rejects %s before CA registration",
-    async (_case, request, statusCode) => {
-      await expect(uploadHandler(request, context)).rejects.toMatchObject({
-        statusCode,
-      });
-      expect(callConceptNoteApi).not.toHaveBeenCalled();
-    },
-  );
+    );
+    const formData = jest.fn<() => Promise<FormData>>();
+    const request = new NextRequest("http://localhost/upload", {
+      method: "POST",
+    });
+    jest.spyOn(request, "formData").mockImplementation(formData);
 
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(formData).not.toHaveBeenCalled();
+  });
+
+  it("rejects wrong PDF MIME type before CA registration", async () => {
+    const request = requestWithFile("%PDF-1.7", { type: "text/plain" });
+    const statusCode = 415;
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("rejects empty PDF before CA registration", async () => {
+    const request = requestWithFile("");
+    const statusCode = 422;
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid PDF signature before CA registration", async () => {
+    const request = requestWithFile("not a pdf");
+    const statusCode = 422;
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsupported Markdown MIME type before CA registration", async () => {
+    const request = requestWithFile("# Draft", {
+      name: "plan.md",
+      type: "application/json",
+    });
+    const statusCode = 415;
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-UTF-8 Markdown before CA registration", async () => {
+    const request = requestWithFile(new Uint8Array([0xff, 0xfe, 0x61]), {
+      name: "plan.md",
+      type: "text/markdown",
+    });
+    const statusCode = 422;
+    await expect(uploadHandler(request, context)).rejects.toMatchObject({
+      statusCode,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid Markdown content before CA registration", async () => {
+    normalizeMarkdown.mockImplementationOnce(() => {
+      throw new Error("Markdown source must contain non-whitespace text");
+    });
+
+    await expect(
+      uploadHandler(
+        requestWithFile("# Draft", {
+          name: "plan.md",
+          type: "text/markdown",
+        }),
+        context,
+      ),
+    ).rejects.toMatchObject({ statusCode: 422 });
+
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
   it("does not store or queue when CA row creation fails", async () => {
     callConceptNoteApi.mockResolvedValueOnce(
       Response.json({ code: "run_not_found" }, { status: 404 }),
@@ -603,23 +637,5 @@ describe("Concept Note source upload route", () => {
         errorCode: "markdown_registration_failed",
       }),
     );
-  });
-
-  it("rejects invalid Markdown content before CA registration", async () => {
-    normalizeMarkdown.mockImplementationOnce(() => {
-      throw new Error("Markdown source must contain non-whitespace text");
-    });
-
-    await expect(
-      uploadHandler(
-        requestWithFile("# Draft", {
-          name: "plan.md",
-          type: "text/markdown",
-        }),
-        context,
-      ),
-    ).rejects.toMatchObject({ statusCode: 422 });
-
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
   });
 });

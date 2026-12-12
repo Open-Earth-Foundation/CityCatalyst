@@ -40,6 +40,7 @@ import {
   teardownTests,
   testUserID,
 } from "../helpers";
+import { createImportInventory } from "../helpers/testDataCreationHelper";
 import {
   includeHeldRows,
   type RunContext,
@@ -63,15 +64,12 @@ describe("subsector-level GPC references", () => {
   const inventoryIds: string[] = [];
 
   async function importRows(rows: ReturnType<typeof row>[]) {
-    const inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2022,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC_PLUS,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    const inventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}inventory`,
+      2022,
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+    );
     inventoryIds.push(inventory.inventoryId);
     const extracted = await ECRFImportService.fromExtractedRows(rows);
     const summary = await InventoryImportService.importECRFData(
@@ -124,7 +122,7 @@ describe("subsector-level GPC references", () => {
       expect(mapping!.subcategoryId).toBeNull();
       expect(mapping!.scopeId).toBeNull();
     }
-  });
+  }, 45000);
 
   it("keeps the subsector scope for sectors IV-V", async () => {
     for (const ref of ["IV.1", "V.1"]) {
@@ -133,11 +131,11 @@ describe("subsector-level GPC references", () => {
       expect(typeof mapping!.scopeId).toBe("string");
       expect(mapping!.scopeId).not.toBe("");
     }
-  });
+  }, 45000);
 
   it("still rejects a reference that is not in the taxonomy", async () => {
     expect(await ECRFImportService.lookupGPCReference("I.9")).toBeNull();
-  });
+  }, 45000);
 
   it("approve stores a subsector-level value", async () => {
     const { inventoryId, summary } = await importRows([row("I.3", 500)]);
@@ -148,7 +146,7 @@ describe("subsector-level GPC references", () => {
     expect(values[0].subSectorId).toBeTruthy();
     expect(values[0].subCategoryId).toBeNull();
     expect(BigInt(values[0].co2eq as unknown as string)).toBe(500_000n);
-  });
+  }, 75000);
 
   it("stores only the children when parent and children come together", async () => {
     const { inventoryId } = await importRows([
@@ -162,7 +160,7 @@ describe("subsector-level GPC references", () => {
     expect(refs).toEqual(["I.3.1", "I.3.2"]);
     const results = await getEmissionResults(inventoryId);
     expect(results.totalEmissions.toNumber()).toBe(500_000);
-  });
+  }, 75000);
 
   it("results total skips rows marked excluded", async () => {
     const { inventoryId } = await importRows([
@@ -176,7 +174,7 @@ describe("subsector-level GPC references", () => {
     expect(flag).toEqual({ "I.1.1": false, "I.2.1": true });
     const results = await getEmissionResults(inventoryId);
     expect(results.totalEmissions.toNumber()).toBe(100_000);
-  });
+  }, 75000);
 
   it("an import of only subsector rows stores them", async () => {
     const { inventoryId, extracted } = await importRows([
@@ -189,7 +187,7 @@ describe("subsector-level GPC references", () => {
     expect(await stored(inventoryId)).toHaveLength(4);
     const results = await getEmissionResults(inventoryId);
     expect(results.totalEmissions.toNumber()).toBe(100_000);
-  });
+  }, 75000);
 
   it("sector and scope breakdown with an unsplit I.3 row", async () => {
     const { inventoryId } = await importRows([
@@ -219,7 +217,7 @@ describe("subsector-level GPC references", () => {
       (r) => r.totalEmissions.toString() === "100000",
     )!;
     expect(scoped.unsplitReferences ?? []).toEqual([]);
-  });
+  }, 75000);
 
   it("an asked row carries the source's total inclusion to the review", async () => {
     const extracted = await ECRFImportService.fromExtractedRows([
@@ -233,17 +231,21 @@ describe("subsector-level GPC references", () => {
     const [held] = findReviewRows(extracted);
     expect(held.issue).toBe("gpc-subsector-scope-combined");
     expect(held.totalInclusion).toBe("excluded");
-  });
+  }, 30000);
 
   it("carries scope basis and total inclusion onto the review", async () => {
     const extracted = await ECRFImportService.fromExtractedRows([
-      { ...row("I.3", 500), scopeBasis: "combined", totalInclusion: "unclear" },
+      {
+        ...row("I.3", 500),
+        scopeBasis: "combined",
+        totalInclusion: "unclear",
+      },
     ]);
     expect(extracted.rows[0].review).toMatchObject({
       scopeBasis: "combined",
       totalInclusion: "unclear",
     });
-  });
+  }, 30000);
 
   it("an eCRF sheet with a subsector subtotal keeps only its children", async () => {
     const headers = ["GPC ref. no.", "Total CO2e"];
@@ -255,17 +257,23 @@ describe("subsector-level GPC references", () => {
     const sheet = {
       name: "Inventory",
       headers,
-      rows: data.map(([ref, t]) => ({ [headers[0]]: ref, [headers[1]]: t })),
+      rows: data.map(([ref, t]) => ({
+        [headers[0]]: ref,
+        [headers[1]]: t,
+      })),
       rowNumbers: data.map((_, i) => i + 2),
     };
     const processed = await ECRFImportService.processECRFFile(
-      { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
+      {
+        primarySheet: sheet,
+        sheets: [sheet],
+      } as unknown as ParsedFileData,
       { gpcRefNo: 0, totalCO2e: 1 },
     );
     const parent = processed.rows.find((r) => r.gpcRefNo === "I.3")!;
     expect(parent.issue).toBe("gpc-parent-superseded");
     expect(processed.validRowCount).toBe(2);
-  });
+  }, 45000);
 
   it("re-running the rule restores a parent whose children moved away", async () => {
     const extracted = await ECRFImportService.fromExtractedRows([
@@ -287,7 +295,7 @@ describe("subsector-level GPC references", () => {
     expect(parent.issue).toBeUndefined();
     expect(parent.errors).toBeUndefined();
     expect(parent.parentSuperseded).toBeUndefined();
-  });
+  }, 45000);
 
   it("re-running the rule keeps a single gap warning", async () => {
     const extracted = await ECRFImportService.fromExtractedRows([
@@ -299,7 +307,7 @@ describe("subsector-level GPC references", () => {
     expect(
       extracted.warnings.filter((w) => w.includes("gap 500")),
     ).toHaveLength(1);
-  });
+  }, 45000);
 
   describe("rows that merge into one value", () => {
     // Several rows of one reference become one InventoryValue (unique per
@@ -324,53 +332,6 @@ describe("subsector-level GPC references", () => {
       },
     });
 
-    it("merges rows that all count into one counted value", async () => {
-      const { inventoryId, summary } = await importRows([
-        counted,
-        row("I.3.1", 20),
-      ]);
-      expect(summary.errors).toEqual([]);
-      const values = await stored(inventoryId);
-      expect(values).toHaveLength(1);
-      expect(BigInt(values[0].co2eq as unknown as string)).toBe(120_000n);
-      expect(values[0].omitFromTotal).toBe(false);
-      const results = await getEmissionResults(inventoryId);
-      expect(results.totalEmissions.toNumber()).toBe(120_000);
-    });
-
-    it("holds the rows when one of them is left out of the total", async () => {
-      const result = await reviewed([counted, excluded]);
-      const pending = findPendingRows(result);
-      expect(pending.map((r) => [r.rowIndex, r.issue])).toEqual([
-        [0, "merge-total-inclusion-mixed"],
-        [1, "merge-total-inclusion-mixed"],
-      ]);
-      const preview = await previewImportRows(
-        result,
-        InventoryTypeEnum.GPC_BASIC_PLUS,
-      );
-      expect(preview.pendingRows).toBe(2);
-    });
-
-    it("never stores a counted merge of mixed rows", async () => {
-      const { inventoryId, summary } = await importRows([counted, excluded]);
-      expect(summary.errors).toHaveLength(1);
-      const values = await stored(inventoryId);
-      expect(
-        values.filter((v) => !v.omitFromTotal).map((v) => String(v.co2eq)),
-      ).not.toContain("120000");
-    });
-
-    it("stays held while the decisions still disagree", async () => {
-      const result = await reviewed([counted, excluded]);
-      await applyReviewedRows(
-        result,
-        { ...decide(0, "keep"), ...decide(1, "omit") },
-        "file",
-      );
-      expect(findPendingRows(result)).toHaveLength(2);
-    });
-
     async function importReviewed(result: ECRFImportResult) {
       const inventory = await db.models.Inventory.create({
         inventoryId: randomUUID(),
@@ -389,25 +350,78 @@ describe("subsector-level GPC references", () => {
       return stored(inventory.inventoryId);
     }
 
-    it.each([
-      ["keep", false],
-      ["omit", true],
-    ] as const)(
-      "imports one value once both rows say %s",
-      async (decision, omit) => {
-        const result = await reviewed([counted, excluded]);
-        await applyReviewedRows(
-          result,
-          { ...decide(0, decision), ...decide(1, decision) },
-          "file",
-        );
-        expect(findPendingRows(result)).toEqual([]);
-        const values = await importReviewed(result);
-        expect(values).toHaveLength(1);
-        expect(BigInt(values[0].co2eq as unknown as string)).toBe(120_000n);
-        expect(values[0].omitFromTotal).toBe(omit);
-      },
-    );
+    it("merges rows that all count into one counted value", async () => {
+      const { inventoryId, summary } = await importRows([
+        counted,
+        row("I.3.1", 20),
+      ]);
+      expect(summary.errors).toEqual([]);
+      const values = await stored(inventoryId);
+      expect(values).toHaveLength(1);
+      expect(BigInt(values[0].co2eq as unknown as string)).toBe(120_000n);
+      expect(values[0].omitFromTotal).toBe(false);
+      const results = await getEmissionResults(inventoryId);
+      expect(results.totalEmissions.toNumber()).toBe(120_000);
+    }, 60000);
+
+    it("holds the rows when one of them is left out of the total", async () => {
+      const result = await reviewed([counted, excluded]);
+      const pending = findPendingRows(result);
+      expect(pending.map((r) => [r.rowIndex, r.issue])).toEqual([
+        [0, "merge-total-inclusion-mixed"],
+        [1, "merge-total-inclusion-mixed"],
+      ]);
+      const preview = await previewImportRows(
+        result,
+        InventoryTypeEnum.GPC_BASIC_PLUS,
+      );
+      expect(preview.pendingRows).toBe(2);
+    }, 60000);
+
+    it("never stores a counted merge of mixed rows", async () => {
+      const { inventoryId, summary } = await importRows([counted, excluded]);
+      expect(summary.errors).toHaveLength(1);
+      const values = await stored(inventoryId);
+      expect(
+        values.filter((v) => !v.omitFromTotal).map((v) => String(v.co2eq)),
+      ).not.toContain("120000");
+    }, 60000);
+
+    it("stays held while the decisions still disagree", async () => {
+      const result = await reviewed([counted, excluded]);
+      await applyReviewedRows(
+        result,
+        { ...decide(0, "keep"), ...decide(1, "omit") },
+        "file",
+      );
+      expect(findPendingRows(result)).toHaveLength(2);
+    }, 60000);
+
+    for (const [label, body] of (
+      [
+        ["keep", false],
+        ["omit", true],
+      ] as const
+    ).map(
+      ([decision, omit]) =>
+        [
+          `imports one value once both rows say ${decision}`,
+          async () => {
+            const result = await reviewed([counted, excluded]);
+            await applyReviewedRows(
+              result,
+              { ...decide(0, decision), ...decide(1, decision) },
+              "file",
+            );
+            expect(findPendingRows(result)).toEqual([]);
+            const values = await importReviewed(result);
+            expect(values).toHaveLength(1);
+            expect(BigInt(values[0].co2eq as unknown as string)).toBe(120_000n);
+            expect(values[0].omitFromTotal).toBe(omit);
+          },
+        ] as const,
+    ))
+      it(label, body, 45000);
 
     it("keeps the counted part when the excluded row is skipped", async () => {
       const result = await reviewed([counted, excluded]);
@@ -421,7 +435,7 @@ describe("subsector-level GPC references", () => {
       expect(values).toHaveLength(1);
       expect(BigInt(values[0].co2eq as unknown as string)).toBe(100_000n);
       expect(values[0].omitFromTotal).toBe(false);
-    });
+    }, 45000);
   });
 
   describe("replacing the inventory", () => {
@@ -468,7 +482,7 @@ describe("subsector-level GPC references", () => {
       expect(preview.rows.map((r) => r.issue)).not.toContain(
         "gpc-parent-superseded",
       );
-    });
+    }, 30000);
 
     it("does not flag a child of a stored subsector value", async () => {
       const { inventoryId } = await importRows([row("I.3", 500)]);
@@ -484,7 +498,7 @@ describe("subsector-level GPC references", () => {
         InventoryTypeEnum.GPC_BASIC_PLUS,
       );
       expect(preview.rows).toEqual([]);
-    });
+    }, 30000);
 
     it("the PDF benchmark leaves rows that disagree on the total to a user", async () => {
       // Mirco's review example: I.3.1 = 100 t counted and 20 t left out.
@@ -518,11 +532,9 @@ describe("subsector-level GPC references", () => {
       );
       await expectStatusCode(response, 409);
       expect((await response.json()).error.code).toBe("import-rows-pending");
-      const refs = (await stored(inventoryId)).map(
-        (v) => v.gpcReferenceNumber,
-      );
+      const refs = (await stored(inventoryId)).map((v) => v.gpcReferenceNumber);
       expect(refs).toEqual(["II.1.1"]);
-    });
+    }, 30000);
 
     it("approve with replaceExisting saves both incoming rows", async () => {
       const { inventoryId } = await importRows([row("I.3.1", 100)]);
@@ -562,7 +574,7 @@ describe("subsector-level GPC references", () => {
         if (entry?.labels?.importedFileId === file.id) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-    });
+    }, 30000);
   });
 
   describe("subtotal rule uses the save-time rules (review round 2)", () => {
@@ -579,7 +591,7 @@ describe("subsector-level GPC references", () => {
         .map((v) => v.gpcReferenceNumber)
         .sort();
       expect(refs).toEqual(["III.1", "III.1.3"]);
-    });
+    }, 30000);
 
     it("keeps a subtotal when its only detail is a notation key with zero", async () => {
       const { inventoryId, extracted } = await importRows([
@@ -590,7 +602,7 @@ describe("subsector-level GPC references", () => {
       expect(parent.errors).toBeUndefined();
       const results = await getEmissionResults(inventoryId);
       expect(results.totalEmissions.toNumber()).toBe(100_000);
-    });
+    }, 30000);
   });
 
   describe("subsector row with a stated scope (review round 2)", () => {
@@ -612,7 +624,7 @@ describe("subsector-level GPC references", () => {
         ]),
       );
       expect(values).toEqual({ "I.3.1": 100_000n, "I.3.2": 20_000n });
-    });
+    }, 60000);
 
     it("never maps to a reference the totals leave out", async () => {
       const extracted = await ECRFImportService.fromExtractedRows([
@@ -625,7 +637,7 @@ describe("subsector-level GPC references", () => {
         "III.1.1",
         "III.1.2",
       ]);
-    });
+    }, 60000);
 
     it("keeps the subsector row when the scope names several scopes", async () => {
       const extracted = await ECRFImportService.fromExtractedRows([
@@ -633,7 +645,7 @@ describe("subsector-level GPC references", () => {
       ]);
       expect(extracted.rows[0].gpcRefNo).toBe("I.3");
       expect(extracted.rows[0].subcategoryId).toBeNull();
-    });
+    }, 60000);
 
     it("an eCRF sheet row with a stated scope goes to its child", async () => {
       const headers = ["GPC ref. no.", "Scope", "Total CO2e"];
@@ -647,11 +659,14 @@ describe("subsector-level GPC references", () => {
         rowNumbers: [2, 3],
       };
       const processed = await ECRFImportService.processECRFFile(
-        { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
+        {
+          primarySheet: sheet,
+          sheets: [sheet],
+        } as unknown as ParsedFileData,
         { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
       );
       expect(processed.rows.map((r) => r.gpcRefNo)).toEqual(["I.3.1", "I.3.2"]);
       expect(processed.validRowCount).toBe(2);
-    });
+    }, 60000);
   });
 });

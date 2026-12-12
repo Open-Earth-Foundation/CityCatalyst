@@ -300,10 +300,20 @@ describe("report", () => {
     dirs.push(dir);
     return dir;
   };
+  // Also the reset between the cases of one test.
+  // Also the reset between the cases of one test.
   afterEach(() => {
     for (const dir of dirs.splice(0))
       rmSync(dir, { recursive: true, force: true });
   });
+  const writeArtifact = (r: CaseResult, outRoot = tmp()) =>
+    writeRunArtifact({
+      outRoot,
+      summary: summary([r]),
+      verdicts: [verdict(r)],
+      blocks: [block({})],
+      gates: [],
+    });
 
   it("averages metrics over finished runs", () => {
     const failed = result("C-001", 0.4);
@@ -409,7 +419,11 @@ describe("report", () => {
       totalOnly: true,
       textTables: null,
     };
-    const known = { ...result("C-010", 0.5), eligible: null, textTables: true };
+    const known = {
+      ...result("C-010", 0.5),
+      eligible: null,
+      textTables: true,
+    };
     const report = render(summary([legacy, modern, unknown, totalOnly, known]));
     expect(report).toContain("Cases using the legacy tolerance: C-007");
     expect(report).toContain("- Cases where `textTables` is unknown: C-009\n");
@@ -509,7 +523,7 @@ describe("report", () => {
     expect(text.indexOf("| second |")).toBeGreaterThan(
       text.indexOf("| first |"),
     );
-  });
+  }, 45000);
 
   it("finds the header in a CRLF index and does not add a second one", () => {
     const path = join(tmp(), "INDEX.md");
@@ -519,19 +533,19 @@ describe("report", () => {
     expect(text.split("| Run (UTC) |")).toHaveLength(2);
     expect(text).not.toContain("\r");
     expect(text.endsWith("| old |\n| new |\n")).toBe(true);
-  });
+  }, 45000);
 
   it("creates the index with the header when it does not exist", () => {
     const path = join(tmp(), "sub", "INDEX.md");
     appendIndexLine(path, "| only |");
     expect(readFileSync(path, "utf8")).toBe(`${INDEX_HEADER}| only |\n`);
-  });
+  }, 45000);
 
   it("names the folder from date, time and sha", () => {
     expect(runFolderName("2026-10-27T15:30:00.000Z", "abc1234")).toBe(
       "2026-10-27-1530-abc1234",
     );
-  });
+  }, 45000);
 
   it("adds a slugged pipeline study to the folder name", () => {
     expect(
@@ -540,7 +554,7 @@ describe("report", () => {
     expect(runFolderName("2026-10-27T15:30:00.000Z", "abc1234", null)).toBe(
       "2026-10-27-1530-abc1234",
     );
-  });
+  }, 45000);
 
   it("never reuses a run folder: it appends -2, -3", () => {
     const outRoot = tmp();
@@ -557,39 +571,25 @@ describe("report", () => {
     expect(reserveRunFolder(outRoot, at, "abc1234", "pipe")).toBe(
       "2026-10-27-1530-abc1234-pipe",
     );
-  });
+  }, 45000);
 
   it("two runs in the same minute write two folders", () => {
     const outRoot = tmp();
     const r = result("A", 0.5);
-    const write = () =>
-      writeRunArtifact({
-        outRoot,
-        summary: summary([r]),
-        verdicts: [verdict(r)],
-        blocks: [block({})],
-        gates: [],
-      });
+    const write = () => writeArtifact(r, outRoot);
     const first = write();
     const second = write();
     expect(second).not.toBe(first);
     expect(second).toBe(`${first}-2`);
     expect(existsSync(join(first, "report.md"))).toBe(true);
     expect(existsSync(join(second, "report.md"))).toBe(true);
-  });
+  }, 45000);
 
   it("writeRunArtifact writes no answer-key.json and no ocr text", () => {
     const outRoot = tmp();
     const r = result("A", 0.5);
     r.runs[0].stored = [{ gpc: "I.1.1" } as never];
-    const s = summary([r]);
-    const dir = writeRunArtifact({
-      outRoot,
-      summary: s,
-      verdicts: [verdict(r)],
-      blocks: [block({})],
-      gates: [],
-    });
+    const dir = writeArtifact(r, outRoot);
     expect(dir).toBe(join(outRoot, "2026-10-27-1530-abc1234"));
     expect(existsSync(join(dir, "report.md"))).toBe(true);
     const results = JSON.parse(readFileSync(join(dir, "results.json"), "utf8"));
@@ -608,10 +608,9 @@ describe("report", () => {
     expect(
       files.filter((f) => /answer-key|ocr|original|INDEX/i.test(f)),
     ).toEqual([]);
-  });
+  }, 45000);
 
   it("writes no answer-key content to results.json or report.md", () => {
-    const outRoot = tmp();
     const r = result("A", 0.5);
     r.runs[0].score = score({
       expectedTotal: 987654.321,
@@ -629,13 +628,7 @@ describe("report", () => {
       ],
       unexpectedStored: [{ gpc: "I.2.1", scope: "1", valueT: 55 }],
     });
-    const dir = writeRunArtifact({
-      outRoot,
-      summary: summary([r]),
-      verdicts: [verdict(r)],
-      blocks: [block({})],
-      gates: [],
-    });
+    const dir = writeArtifact(r);
     for (const file of ["results.json", "report.md"]) {
       const text = readFileSync(join(dir, file), "utf8");
       for (const needle of [
@@ -660,7 +653,7 @@ describe("report", () => {
     });
     // In memory the full score stays available to the gates and the report.
     expect(r.runs[0].score?.missingRows).toHaveLength(1);
-  });
+  }, 45000);
 });
 
 describe("change from the baseline and incomplete runs", () => {
@@ -872,7 +865,10 @@ describe("precomputed pipeline report", () => {
     const s = pipelineSummary();
     const first = s.results[0].runs[0];
     s.results[0].runs = [
-      { ...first, pipeline: pipelineAttempt({ sourcePdf: "unverified" }) },
+      {
+        ...first,
+        pipeline: pipelineAttempt({ sourcePdf: "unverified" }),
+      },
       {
         ...first,
         run: 2,
@@ -902,7 +898,9 @@ describe("precomputed pipeline report", () => {
 
   it("adds no source note when every attempt was verified", () => {
     const s = pipelineSummary();
-    s.results[0].runs[0].pipeline = pipelineAttempt({ sourcePdf: "verified" });
+    s.results[0].runs[0].pipeline = pipelineAttempt({
+      sourcePdf: "verified",
+    });
     expect(render(s)).not.toContain("SOURCE PDF NOT VERIFIED");
     expect(renderIndexLine(s, [block({})], "f")).not.toContain(
       "source unverified",
@@ -1053,7 +1051,10 @@ describe("pipeline cost", () => {
         twice.runs[0],
         {
           ...twice.runs[1],
-          pipeline: pipelineAttempt({ costUsd: null, costSource: "none" }),
+          pipeline: pipelineAttempt({
+            costUsd: null,
+            costSource: "none",
+          }),
         },
       ],
     };

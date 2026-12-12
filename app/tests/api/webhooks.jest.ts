@@ -59,7 +59,8 @@ describe("Organization webhook API", () => {
 
   beforeAll(async () => {
     prevEncryptionKey = process.env.WEBHOOK_SECRET_ENCRYPTION_KEY;
-    process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    process.env.WEBHOOK_SECRET_ENCRYPTION_KEY =
+      randomBytes(32).toString("base64");
     setupTests();
     await db.initialize();
     testData = await createTestData({
@@ -96,7 +97,10 @@ describe("Organization webhook API", () => {
   });
 
   it("creates a subscription and returns the signing secret once", async () => {
-    const res = await createWebhook(mockRequest(createBody), organizationParams);
+    const res = await createWebhook(
+      mockRequest(createBody),
+      organizationParams,
+    );
     await expectStatusCode(res, 200);
     const { data } = await res.json();
     expect(data.secret).toEqual(expect.any(String));
@@ -122,17 +126,23 @@ describe("Organization webhook API", () => {
     const getBody = await got.json();
     expect(getBody.data.secret).toBeUndefined();
     expect(getBody.data.secretPrefix).toBe(data.secretPrefix);
-  });
+  }, 90_000);
 
   it("rejects non-admins from managing webhooks", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
-    const res = await createWebhook(mockRequest(createBody), organizationParams);
+    const res = await createWebhook(
+      mockRequest(createBody),
+      organizationParams,
+    );
     await expectStatusCode(res, 403);
-  });
+  }, 90_000);
 
   it("rejects http URLs and unknown event types", async () => {
     const httpRes = await createWebhook(
-      mockRequest({ ...createBody, url: "http://partner.example/hooks" }),
+      mockRequest({
+        ...createBody,
+        url: "http://partner.example/hooks",
+      }),
       organizationParams,
     );
     await expectStatusCode(httpRes, 400);
@@ -142,7 +152,7 @@ describe("Organization webhook API", () => {
       organizationParams,
     );
     await expectStatusCode(eventRes, 400);
-  });
+  }, 90_000);
 
   it("updates, rotates, and deletes a subscription", async () => {
     const created = await createWebhook(
@@ -227,7 +237,7 @@ describe("Organization webhook API", () => {
       testData.organizationId,
     );
     expect(deliveries[0].payload.id).toBe(deliveries[0].id);
-  });
+  }, 60_000);
 
   it("does not fail emit when organization resolution misses", async () => {
     await expect(
@@ -235,5 +245,5 @@ describe("Organization webhook API", () => {
         planId: randomUUID(),
       }),
     ).resolves.toBeUndefined();
-  });
+  }, 60_000);
 });

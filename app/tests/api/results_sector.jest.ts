@@ -221,13 +221,13 @@ describe("Results API", () => {
               },
               {
                 activityData: {
-                  "activity-total-fuel-consumption": "200",
-                  "activity-total-fuel-consumption-unit": "units-gallons",
-                  "commercial-building-fuel-type": "fuel-type-natural-gas",
+                  "activity-total-fuel-consumption": "150",
+                  "activity-total-fuel-consumption-unit": "units-kwh",
+                  "commercial-building-fuel-type": "fuel-type-electricity",
                   "commercial-building-type": "type-commercial-institutional",
-                  "data-source": "source",
+                  "data-source": "source2",
                 },
-                co2eq: "500",
+                co2eq: "250",
                 co2eqYears: 100,
                 created: expect.any(String),
                 datasourceId: null,
@@ -240,13 +240,13 @@ describe("Results API", () => {
               },
               {
                 activityData: {
-                  "activity-total-fuel-consumption": "150",
-                  "activity-total-fuel-consumption-unit": "units-kwh",
-                  "commercial-building-fuel-type": "fuel-type-electricity",
+                  "activity-total-fuel-consumption": "200",
+                  "activity-total-fuel-consumption-unit": "units-gallons",
+                  "commercial-building-fuel-type": "fuel-type-natural-gas",
                   "commercial-building-type": "type-commercial-institutional",
-                  "data-source": "source2",
+                  "data-source": "source",
                 },
-                co2eq: "250",
+                co2eq: "500",
                 co2eqYears: 100,
                 created: expect.any(String),
                 datasourceId: null,
@@ -314,22 +314,10 @@ describe("Results API", () => {
           a.activityTitle.localeCompare(b.activityTitle),
       );
     }
-    if (expected.data?.byScope) {
-      expected.data.byScope.sort(
-        (a: { activityTitle: string }, b: { activityTitle: string }) =>
-          a.activityTitle.localeCompare(b.activityTitle),
-      );
-    }
 
     // Sort activities by co2eq within each scope to make the test order-independent
     if (result.data?.byScope?.[0]?.activities) {
       result.data.byScope[0].activities.sort(
-        (a: { co2eq: string }, b: { co2eq: string }) =>
-          parseInt(a.co2eq) - parseInt(b.co2eq),
-      );
-    }
-    if (expected.data?.byScope?.[0]?.activities) {
-      expected.data.byScope[0].activities.sort(
         (a: { co2eq: string }, b: { co2eq: string }) =>
           parseInt(a.co2eq) - parseInt(b.co2eq),
       );

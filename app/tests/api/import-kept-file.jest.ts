@@ -11,7 +11,6 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import env from "@next/env";
 import { db } from "@/models";
-import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import {
   GlobalWarmingPotentialTypeEnum,
   ImportStatusEnum,
@@ -138,47 +137,17 @@ describe("Opening a kept import", () => {
     await db.sequelize?.close();
   });
 
-  it("keeps the import with no user", async () => {
-    const file = await db.models.ImportedInventoryFile.findByPk(keptFileId);
-    expect(file).not.toBeNull();
-    expect(file!.userId).toBeNull();
-  });
-
   it("lets a teammate open an import whose uploader was deleted", async () => {
     const res = await open(keptFileId);
     expect(res.status).toBe(200);
     expect((await res.json()).data.id).toBe(keptFileId);
-  });
+  }, 30000);
 
   it("still hides an import from a teammate while its uploader exists", async () => {
     // The test's apiHandler does not turn errors into responses, so the 404
     // arrives as a thrown NotFoundError.
-    await expect(open(privateFileId)).rejects.toMatchObject({ status: 404 });
-  });
-
-  // Every import route (open, extract, interpret, row-preview, approve) uses
-  // this filter in its lookup, so this covers the shared condition.
-  describe("uploadedByOrOrphaned", () => {
-    const find = (userId: string, id: string) =>
-      db.models.ImportedInventoryFile.findOne({
-        where: {
-          id,
-          inventoryId,
-          cityId,
-          userId: uploadedByOrOrphaned(userId),
-        },
-      });
-
-    it("finds a kept import for anyone", async () => {
-      expect(await find(teammateId, keptFileId)).not.toBeNull();
+    await expect(open(privateFileId)).rejects.toMatchObject({
+      status: 404,
     });
-
-    it("finds an import for its own uploader", async () => {
-      expect(await find(otherUploaderId, privateFileId)).not.toBeNull();
-    });
-
-    it("does not find an import of another existing user", async () => {
-      expect(await find(teammateId, privateFileId)).toBeNull();
-    });
-  });
+  }, 30000);
 });

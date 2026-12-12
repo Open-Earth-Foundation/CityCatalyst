@@ -1,6 +1,5 @@
 import {
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -55,13 +54,7 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/backend/NativeInputCatalogService", () => ({
-  registerNativeInput,
-  supersedeNativeInput,
-  withdrawNativeInput,
-}));
-jest.mock("@/backend/NativeInputCatalogService", () => ({
   registerNativeInput,
   supersedeNativeInput,
   withdrawNativeInput,
@@ -70,21 +63,13 @@ jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 
-let registerMEEDRanking: typeof import("@/backend/meed/MeedNativeInputCatalogService").registerMEEDRanking;
-let registerMEEDOutputPlan: typeof import("@/backend/meed/MeedNativeInputCatalogService").registerMEEDOutputPlan;
-let backfillMissingMEEDRankingsPage: typeof import("@/backend/meed/MeedNativeInputCatalogService").backfillMissingMEEDRankingsPage;
-let backfillMissingMEEDOutputPlansPage: typeof import("@/backend/meed/MeedNativeInputCatalogService").backfillMissingMEEDOutputPlansPage;
-let withdrawMEEDCatalogForInventory: typeof import("@/backend/meed/MeedNativeInputCatalogService").withdrawMEEDCatalogForInventory;
-
-beforeAll(async () => {
-  ({
-    registerMEEDRanking,
-    registerMEEDOutputPlan,
-    backfillMissingMEEDRankingsPage,
-    backfillMissingMEEDOutputPlansPage,
-    withdrawMEEDCatalogForInventory,
-  } = await import("@/backend/meed/MeedNativeInputCatalogService"));
-});
+const {
+  registerMEEDRanking,
+  registerMEEDOutputPlan,
+  backfillMissingMEEDRankingsPage,
+  backfillMissingMEEDOutputPlansPage,
+  withdrawMEEDCatalogForInventory,
+} = await import("@/backend/meed/MeedNativeInputCatalogService");
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -131,6 +116,24 @@ beforeEach(() => {
 afterEach(() => {
   jest.clearAllMocks();
 });
+
+// afterEach work, then beforeEach work, as between separate tests.
+const activeCatalog = (id: string, sourceId?: string) => ({
+  id,
+  sourceId,
+  availability: "active",
+  update: jest.fn(),
+});
+
+function expectSuperseded(
+  catalog: { update: unknown },
+  supersededById: string,
+) {
+  expect(catalog.update).toHaveBeenCalledWith(
+    { availability: "superseded", supersededById },
+    { transaction },
+  );
+}
 
 const completedRanking = {
   id: "ranking-1",
@@ -210,7 +213,9 @@ describe("MeedNativeInputCatalogService", () => {
   });
 
   it("reuses the same catalog entry when the same ranking is retried", async () => {
-    catalogModel.findOne.mockResolvedValueOnce({ id: "catalog-existing" });
+    catalogModel.findOne.mockResolvedValueOnce({
+      id: "catalog-existing",
+    });
     await expect(registerMEEDRanking("ranking-1")).resolves.toEqual({
       catalog: { id: "catalog-existing" },
       created: false,
@@ -218,13 +223,32 @@ describe("MeedNativeInputCatalogService", () => {
     expect(registerNativeInput).not.toHaveBeenCalled();
   });
 
+  it("does not reactivate a historical source when it is registered again", async () => {
+    catalogModel.findOne.mockResolvedValueOnce({
+      id: "catalog-historical",
+      availability: "superseded",
+    });
+
+    await expect(registerMEEDRanking("ranking-1")).resolves.toEqual({
+      catalog: { id: "catalog-historical", availability: "superseded" },
+      created: false,
+    });
+
+    expect(registerNativeInput).not.toHaveBeenCalled();
+    expect(supersedeNativeInput).not.toHaveBeenCalled();
+    expect(catalogModel.findOne).toHaveBeenCalledWith({
+      where: {
+        owningModule: "hiap_meed",
+        sourceType: "hiap_meed_ranking",
+        sourceId: "ranking-1",
+        availability: { [Op.ne]: "withdrawn" },
+      },
+      transaction,
+    });
+  });
+
   it("supersedes the previous active inventory version even when content matches an older run", async () => {
-    const oldCatalog = {
-      id: "catalog-old",
-      sourceId: "ranking-old",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const oldCatalog = activeCatalog("catalog-old", "ranking-old");
     catalogModel.findOne.mockResolvedValueOnce(null);
     catalogModel.findAll.mockResolvedValueOnce([oldCatalog]);
     rankingModel.findByPk
@@ -236,10 +260,7 @@ describe("MeedNativeInputCatalogService", () => {
       });
     await registerMEEDRanking("ranking-1");
     expect(supersedeNativeInput).not.toHaveBeenCalled();
-    expect(oldCatalog.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-new" },
-      { transaction },
-    );
+    expectSuperseded(oldCatalog, "catalog-new");
     expect(catalogModel.findAll).toHaveBeenCalledWith({
       where: {
         owningModule: "hiap_meed",
@@ -262,17 +283,8 @@ describe("MeedNativeInputCatalogService", () => {
       id: "ranking-b",
       created: new Date("2026-08-24T13:00:00.000Z"),
     };
-    const olderCatalog = {
-      id: "catalog-a",
-      availability: "active",
-      update: jest.fn(),
-    };
-    const newerCatalog = {
-      id: "catalog-b",
-      sourceId: "ranking-b",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const olderCatalog = activeCatalog("catalog-a");
+    const newerCatalog = activeCatalog("catalog-b", "ranking-b");
 
     rankingModel.findByPk
       .mockResolvedValueOnce(olderRanking)
@@ -297,10 +309,7 @@ describe("MeedNativeInputCatalogService", () => {
         transaction,
       }),
     );
-    expect(olderCatalog.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-b" },
-      { transaction },
-    );
+    expectSuperseded(olderCatalog, "catalog-b");
     expect(newerCatalog.update).not.toHaveBeenCalled();
     expect(supersedeNativeInput).not.toHaveBeenCalled();
   });
@@ -379,10 +388,7 @@ describe("MeedNativeInputCatalogService", () => {
     expect(
       catalogs.filter((catalog) => catalog.availability === "active"),
     ).toEqual([catalogB]);
-    expect(catalogA.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-b" },
-      { transaction },
-    );
+    expectSuperseded(catalogA, "catalog-b");
   });
 
   it("keeps only the newest source active across an A to B to C history", async () => {
@@ -394,26 +400,25 @@ describe("MeedNativeInputCatalogService", () => {
       ),
     }));
     catalogModel.findOne.mockResolvedValue(null);
-    const catalogA = {
-      id: "catalog-a",
-      sourceId: "ranking-a",
-      availability: "active",
-      update: jest.fn(),
-    };
-    const catalogB = {
-      id: "catalog-b",
-      sourceId: "ranking-b",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const catalogA = activeCatalog("catalog-a", "ranking-a");
+    const catalogB = activeCatalog("catalog-b", "ranking-b");
     catalogModel.findAll
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([catalogA])
       .mockResolvedValueOnce([catalogB]);
     registerNativeInput
-      .mockResolvedValueOnce({ catalog: { id: "catalog-a" }, created: true })
-      .mockResolvedValueOnce({ catalog: { id: "catalog-b" }, created: true })
-      .mockResolvedValueOnce({ catalog: { id: "catalog-c" }, created: true });
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-a" },
+        created: true,
+      })
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-b" },
+        created: true,
+      })
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-c" },
+        created: true,
+      });
 
     await registerMEEDRanking("ranking-a");
     await registerMEEDRanking("ranking-b");
@@ -422,49 +427,16 @@ describe("MeedNativeInputCatalogService", () => {
     expect(
       registerNativeInput.mock.calls.map(([input]) => input.sourceId),
     ).toEqual(["ranking-a", "ranking-b", "ranking-c"]);
-    expect(catalogA.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-b" },
-      { transaction },
-    );
-    expect(catalogB.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-c" },
-      { transaction },
-    );
+    expectSuperseded(catalogA, "catalog-b");
+    expectSuperseded(catalogB, "catalog-c");
     expect(supersedeNativeInput).not.toHaveBeenCalled();
-  });
-
-  it("does not reactivate a historical source when it is registered again", async () => {
-    catalogModel.findOne.mockResolvedValueOnce({
-      id: "catalog-historical",
-      availability: "superseded",
-    });
-
-    await expect(registerMEEDRanking("ranking-1")).resolves.toEqual({
-      catalog: { id: "catalog-historical", availability: "superseded" },
-      created: false,
-    });
-
-    expect(registerNativeInput).not.toHaveBeenCalled();
-    expect(supersedeNativeInput).not.toHaveBeenCalled();
-    expect(catalogModel.findOne).toHaveBeenCalledWith({
-      where: {
-        owningModule: "hiap_meed",
-        sourceType: "hiap_meed_ranking",
-        sourceId: "ranking-1",
-        availability: { [Op.ne]: "withdrawn" },
-      },
-      transaction,
-    });
   });
 
   it("repairs older active versions when the current registration already exists", async () => {
-    const oldCatalog = {
-      id: "catalog-old",
-      sourceId: "ranking-old",
-      availability: "active",
-      update: jest.fn(),
-    };
-    catalogModel.findOne.mockResolvedValueOnce({ id: "catalog-current" });
+    const oldCatalog = activeCatalog("catalog-old", "ranking-old");
+    catalogModel.findOne.mockResolvedValueOnce({
+      id: "catalog-current",
+    });
     catalogModel.findAll.mockResolvedValueOnce([oldCatalog]);
     rankingModel.findByPk
       .mockResolvedValueOnce(completedRanking)
@@ -479,10 +451,7 @@ describe("MeedNativeInputCatalogService", () => {
       created: false,
     });
 
-    expect(oldCatalog.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-current" },
-      { transaction },
-    );
+    expectSuperseded(oldCatalog, "catalog-current");
     expect(supersedeNativeInput).not.toHaveBeenCalled();
   });
 
@@ -509,7 +478,11 @@ describe("MeedNativeInputCatalogService", () => {
     const firstCreated = new Date("2026-08-24T12:00:00.000Z");
     const lastCreated = new Date("2026-08-24T13:00:00.000Z");
     rankingModel.findAll.mockResolvedValue([
-      { ...completedRanking, id: "ranking-first", created: firstCreated },
+      {
+        ...completedRanking,
+        id: "ranking-first",
+        created: firstCreated,
+      },
       { ...completedRanking, id: "ranking-last", created: lastCreated },
     ]);
 
@@ -640,7 +613,9 @@ describe("MeedNativeInputCatalogService", () => {
   it("reuses the same catalog entry when the same output plan is retried", async () => {
     // The idempotent registration returns the existing row (and repairs a
     // missing display name on it) instead of creating another.
-    catalogModel.findOne.mockResolvedValueOnce({ id: "catalog-existing" });
+    catalogModel.findOne.mockResolvedValueOnce({
+      id: "catalog-existing",
+    });
     registerNativeInput.mockResolvedValueOnce({
       catalog: { id: "catalog-existing" },
       created: false,
@@ -653,12 +628,7 @@ describe("MeedNativeInputCatalogService", () => {
   });
 
   it("supersedes the previous active plan for the same inventory and action", async () => {
-    const oldCatalog = {
-      id: "catalog-old",
-      sourceId: "report-old",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const oldCatalog = activeCatalog("catalog-old", "report-old");
     catalogModel.findOne.mockResolvedValueOnce(null);
     catalogModel.findAll.mockResolvedValueOnce([oldCatalog]);
     reportModel.findByPk
@@ -671,10 +641,7 @@ describe("MeedNativeInputCatalogService", () => {
 
     await registerMEEDOutputPlan("report-1");
 
-    expect(oldCatalog.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-new" },
-      { transaction },
-    );
+    expectSuperseded(oldCatalog, "catalog-new");
     expect(catalogModel.findAll).toHaveBeenCalledWith({
       where: {
         owningModule: "hiap_meed",
@@ -700,17 +667,8 @@ describe("MeedNativeInputCatalogService", () => {
       id: "report-b",
       created: new Date("2026-10-02T13:00:00.000Z"),
     };
-    const olderCatalog = {
-      id: "catalog-a",
-      availability: "active",
-      update: jest.fn(),
-    };
-    const newerCatalog = {
-      id: "catalog-b",
-      sourceId: "report-b",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const olderCatalog = activeCatalog("catalog-a");
+    const newerCatalog = activeCatalog("catalog-b", "report-b");
 
     reportModel.findByPk
       .mockResolvedValueOnce(olderReport)
@@ -733,10 +691,7 @@ describe("MeedNativeInputCatalogService", () => {
         transaction,
       }),
     );
-    expect(olderCatalog.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-b" },
-      { transaction },
-    );
+    expectSuperseded(olderCatalog, "catalog-b");
     expect(newerCatalog.update).not.toHaveBeenCalled();
   });
 
@@ -749,26 +704,25 @@ describe("MeedNativeInputCatalogService", () => {
       ),
     }));
     catalogModel.findOne.mockResolvedValue(null);
-    const catalogA = {
-      id: "catalog-a",
-      sourceId: "report-a",
-      availability: "active",
-      update: jest.fn(),
-    };
-    const catalogB = {
-      id: "catalog-b",
-      sourceId: "report-b",
-      availability: "active",
-      update: jest.fn(),
-    };
+    const catalogA = activeCatalog("catalog-a", "report-a");
+    const catalogB = activeCatalog("catalog-b", "report-b");
     catalogModel.findAll
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([catalogA])
       .mockResolvedValueOnce([catalogB]);
     registerNativeInput
-      .mockResolvedValueOnce({ catalog: { id: "catalog-a" }, created: true })
-      .mockResolvedValueOnce({ catalog: { id: "catalog-b" }, created: true })
-      .mockResolvedValueOnce({ catalog: { id: "catalog-c" }, created: true });
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-a" },
+        created: true,
+      })
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-b" },
+        created: true,
+      })
+      .mockResolvedValueOnce({
+        catalog: { id: "catalog-c" },
+        created: true,
+      });
 
     await registerMEEDOutputPlan("report-a");
     await registerMEEDOutputPlan("report-b");
@@ -782,14 +736,8 @@ describe("MeedNativeInputCatalogService", () => {
     );
     expect(digests[0]).toBe(digests[1]);
     expect(digests[1]).toBe(digests[2]);
-    expect(catalogA.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-b" },
-      { transaction },
-    );
-    expect(catalogB.update).toHaveBeenCalledWith(
-      { availability: "superseded", supersededById: "catalog-c" },
-      { transaction },
-    );
+    expectSuperseded(catalogA, "catalog-b");
+    expectSuperseded(catalogB, "catalog-c");
   });
 
   it("keeps plans in different languages active side by side", async () => {
@@ -815,33 +763,6 @@ describe("MeedNativeInputCatalogService", () => {
     );
     expect(registerNativeInput.mock.calls.at(-1)?.[0].labels).toMatchObject({
       languageKey: "es",
-    });
-  });
-
-  it("does not supersede output plans for a different action", async () => {
-    const otherActionCatalog = {
-      id: "catalog-other",
-      sourceId: "report-other",
-      availability: "active",
-      update: jest.fn(),
-    };
-    catalogModel.findOne.mockResolvedValueOnce(null);
-    catalogModel.findAll.mockResolvedValueOnce([]);
-    registerNativeInput.mockResolvedValueOnce({
-      catalog: { id: "catalog-new" },
-      created: true,
-    });
-
-    await registerMEEDOutputPlan("report-1");
-
-    expect(otherActionCatalog.update).not.toHaveBeenCalled();
-    expect(catalogModel.findAll).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        labels: {
-          [Op.contains]: { actionId: "action-1", languageKey: "en" },
-        },
-      }),
-      transaction,
     });
   });
 

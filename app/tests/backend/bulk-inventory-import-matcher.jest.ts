@@ -46,9 +46,7 @@ describe("parseFilename", () => {
   });
 
   it("parses Chile MEED inventory filenames by INE, not the zip city name", () => {
-    expect(
-      parseFilename("inventory-CHL-13112-Penalolen-2022.csv"),
-    ).toEqual({
+    expect(parseFilename("inventory-CHL-13112-Penalolen-2022.csv")).toEqual({
       cityName: "La Pintana",
       ineCode: "CL13112",
       locode: "CL13112",

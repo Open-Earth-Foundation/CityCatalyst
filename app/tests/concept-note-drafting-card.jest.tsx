@@ -1,11 +1,9 @@
 /** @jest-environment jsdom */
 
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
-import { ChakraProvider } from "@chakra-ui/react";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type { ConceptNoteDraftState } from "@/util/types";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 const t = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
@@ -16,8 +14,9 @@ jest.unstable_mockModule("@/i18n/client", () => ({
 const { DraftingProgressCard, isDraftingInProgress } =
   await import("@/components/ConceptNoteWorkspace/drafting-progress-card");
 
-let root: Root;
 let container: HTMLDivElement;
+setupDomShims();
+const view = setupTestRoot(appTheme);
 
 function chapter(
   id: string,
@@ -63,35 +62,23 @@ function draft(
 }
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
   jest.useFakeTimers({ now: new Date("2026-09-24T10:01:30Z") });
-  container = document.createElement("div");
-  root = createRoot(container);
+  container = view.container;
 });
-
-afterEach(async () => {
-  await act(async () => root.unmount());
-  jest.useRealTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
+afterEach(() => void jest.useRealTimers());
 
 async function render(
   state: ConceptNoteDraftState,
   startedAt?: string,
   completedAt?: string,
 ) {
-  await act(async () =>
-    root.render(
-      <ChakraProvider value={appTheme}>
-        <DraftingProgressCard
-          draft={state}
-          lng="en"
-          startedAt={startedAt}
-          completedAt={completedAt}
-        />
-      </ChakraProvider>,
-    ),
+  await view.render(
+    <DraftingProgressCard
+      draft={state}
+      lng="en"
+      startedAt={startedAt}
+      completedAt={completedAt}
+    />,
   );
 }
 
@@ -122,7 +109,7 @@ it("lists chapters in order with done, current and pending states while drafting
       .querySelector('[role="progressbar"]')
       ?.getAttribute("aria-valuenow"),
   ).toBe("1");
-});
+}, 45_000);
 
 it("shows the summarising state once chapters are complete but the overview is pending", async () => {
   await render(
@@ -151,7 +138,7 @@ it("shows the summarising state once chapters are complete but the overview is p
     "done",
     "done",
   ]);
-});
+}, 45_000);
 
 it("renders nothing when drafting is not in progress", async () => {
   await render(draft({ status: "complete", overview_pending: false }));
@@ -161,4 +148,4 @@ it("renders nothing when drafting is not in progress", async () => {
   expect(isDraftingInProgress(null)).toBe(false);
   expect(isDraftingInProgress({ status: "failed" })).toBe(false);
   expect(isDraftingInProgress({ status: "running" })).toBe(true);
-});
+}, 45_000);

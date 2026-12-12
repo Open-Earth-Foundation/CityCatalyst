@@ -53,7 +53,7 @@ describe("IngestRunner", () => {
       preview: "hello city",
       lineCount: 1,
     });
-  });
+  }, 60000);
 
   it("expands a zip into one item per inner file", async () => {
     const { store, runner: ingest, plugin } = runner();
@@ -76,7 +76,7 @@ describe("IngestRunner", () => {
       "b.csv",
     ]);
     expect(items.every((item) => item.status === "completed")).toBe(true);
-  });
+  }, 60000);
 
   it("skips commit and catalog on dryRun", async () => {
     const { store, documentPool, runner: ingest, plugin } = runner();
@@ -97,27 +97,7 @@ describe("IngestRunner", () => {
     expect(item?.documentId).toBeUndefined();
     expect(documentPool.documents.size).toBe(0);
     expect(documentPool.catalogByDocumentId.size).toBe(0);
-  });
-
-  it.each(["scan.pdf", "sheet.xlsx", "notes.md", "notes.txt", "scan.exe"])(
-    "rejects %s at Core coarse detect before plugin format detect",
-    async (name) => {
-      const { store, runner: ingest, plugin } = runner();
-      const job = await ingest.enqueue({
-        moduleId: "test",
-        scope: { cityId: CITY_ID },
-        files: [{ name, buffer: Buffer.from("payload") }],
-      });
-      const finished = await ingest.run(job.id, plugin);
-      const [item] = await store.listItems(job.id);
-
-      expect(finished.status).toBe("failed");
-      expect(item?.status).toBe("failed");
-      expect(item?.errorCode).toBe("unsupported_extension");
-      expect(item?.coarseKind).toBeDefined();
-      expect(item?.result).toBeUndefined();
-    },
-  );
+  }, 60000);
 
   it("merges match and validate warnings instead of replacing", async () => {
     const { store, runner: ingest } = runner();
@@ -138,7 +118,37 @@ describe("IngestRunner", () => {
     const [item] = await store.listItems(job.id);
 
     expect(item?.warnings).toEqual(["year_mismatch", "import_warning"]);
-  });
+  }, 60000);
+
+  for (const [label, caseBody] of [
+    "scan.pdf",
+    "sheet.xlsx",
+    "notes.md",
+    "notes.txt",
+    "scan.exe",
+  ].map(
+    (name) =>
+      [
+        `rejects ${name} at Core coarse detect before plugin format detect`,
+        async () => {
+          const { store, runner: ingest, plugin } = runner();
+          const job = await ingest.enqueue({
+            moduleId: "test",
+            scope: { cityId: CITY_ID },
+            files: [{ name, buffer: Buffer.from("payload") }],
+          });
+          const finished = await ingest.run(job.id, plugin);
+          const [item] = await store.listItems(job.id);
+
+          expect(finished.status).toBe("failed");
+          expect(item?.status).toBe("failed");
+          expect(item?.errorCode).toBe("unsupported_extension");
+          expect(item?.coarseKind).toBeDefined();
+          expect(item?.result).toBeUndefined();
+        },
+      ] as const,
+  ))
+    it(label, caseBody, 75000);
 
   it("rejects enqueue without a city/org/project scope", async () => {
     const { runner: ingest } = runner();

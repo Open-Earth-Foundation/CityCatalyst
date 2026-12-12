@@ -45,19 +45,40 @@ describe("crvaJsonSchema", () => {
   const schema = crvaJsonSchema() as JsonObject;
   const ids = CRVA_FIELD_IDS as CrvaFieldId[];
 
+  for (const [label, body] of ids.flatMap((id) => [
+    [
+      `${id} is an array of its item schema, labelled`,
+      () => {
+        const property = schema.properties[id];
+        expect(property.type).toBe("array");
+        expect(property.items).toEqual(CRVA_ITEM_SCHEMAS[id]);
+        expect(property.description).toContain(CRVA_FIELD_LABELS[id]);
+      },
+    ] as const,
+    [
+      `${id} item keys match CRVA_AGENTIC_SHAPES`,
+      () => {
+        const shape = CRVA_AGENTIC_SHAPES[id];
+        const item = CRVA_ITEM_SCHEMAS[id] as JsonObject;
+        if (!shape.startsWith("{")) {
+          expect(item).toEqual({ type: "string" });
+          return;
+        }
+        const keys = [...shape.matchAll(/"(\w+)":/g)].map((m) => m[1]);
+        expect(Object.keys(item.properties)).toEqual(keys);
+        expect(item.required).toEqual(keys);
+        expect(item.additionalProperties).toBe(false);
+      },
+    ] as const,
+  ]))
+    it(label, body);
+
   it("is a Draft 2020-12 root object with the 12 v0 fields required", () => {
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.type).toBe("object");
     expect(schema.additionalProperties).toBe(false);
     expect(schema.required).toEqual(CRVA_FIELD_IDS);
     expect(Object.keys(schema.properties)).toEqual(CRVA_FIELD_IDS);
-  });
-
-  it.each(ids)("%s is an array of its item schema, labelled", (id) => {
-    const property = schema.properties[id];
-    expect(property.type).toBe("array");
-    expect(property.items).toEqual(CRVA_ITEM_SCHEMAS[id]);
-    expect(property.description).toContain(CRVA_FIELD_LABELS[id]);
   });
 
   it("drops the A1.2a instruction to include the report itself", () => {
@@ -83,19 +104,6 @@ describe("crvaJsonSchema", () => {
     for (const id of ids.filter((x) => x !== "A1.2a")) {
       expect(CRVA_AGENTIC_SHAPES[id]).toBe(CRVA_VALUE_SHAPES[id]);
     }
-  });
-
-  it.each(ids)("%s item keys match CRVA_AGENTIC_SHAPES", (id) => {
-    const shape = CRVA_AGENTIC_SHAPES[id];
-    const item = CRVA_ITEM_SCHEMAS[id] as JsonObject;
-    if (!shape.startsWith("{")) {
-      expect(item).toEqual({ type: "string" });
-      return;
-    }
-    const keys = [...shape.matchAll(/"(\w+)":/g)].map((m) => m[1]);
-    expect(Object.keys(item.properties)).toEqual(keys);
-    expect(item.required).toEqual(keys);
-    expect(item.additionalProperties).toBe(false);
   });
 
   it("pins enums, nullable year and string lists", () => {
@@ -160,6 +168,15 @@ const HEAT = {
   group: "Personas mayores",
   description: "Las olas de calor afectan a las personas mayores",
 };
+
+const build = (items: AgenticItem[], badPointers = 0) =>
+  assembleAgenticBundle({
+    file: OCR.file,
+    items,
+    badPointers,
+    ocr: OCR,
+    extractionModel: "gpt-6.1-sol",
+  });
 
 describe("agenticItems", () => {
   it("groups leaf outcomes into one item per array index", () => {
@@ -227,15 +244,6 @@ describe("agenticItems", () => {
 });
 
 describe("assembleAgenticBundle", () => {
-  const build = (items: AgenticItem[], badPointers = 0) =>
-    assembleAgenticBundle({
-      file: OCR.file,
-      items,
-      badPointers,
-      ocr: OCR,
-      extractionModel: "gpt-6.1-sol",
-    });
-
   it("keeps the first evidence that passes the quote check", () => {
     const bundle = build([
       {
@@ -283,8 +291,18 @@ describe("assembleAgenticBundle", () => {
     const bundle = build([item, { ...item, index: 1 }], 2);
     expect(bundle.values).toHaveLength(1);
     expect(bundle.dropped).toEqual([
-      { fieldId: "unknown", page: null, quote: null, reason: "invalid_value" },
-      { fieldId: "unknown", page: null, quote: null, reason: "invalid_value" },
+      {
+        fieldId: "unknown",
+        page: null,
+        quote: null,
+        reason: "invalid_value",
+      },
+      {
+        fieldId: "unknown",
+        page: null,
+        quote: null,
+        reason: "invalid_value",
+      },
     ]);
     expect(bundle.uncoveredFields).toEqual(
       CRVA_FIELD_IDS.filter((id) => id !== "A1.1"),
@@ -320,25 +338,19 @@ describe("toV0Value", () => {
   });
 
   it("lets an A1.2a item in the new shape pass the v0 checks", () => {
-    const bundle = assembleAgenticBundle({
-      file: OCR.file,
-      items: [
-        {
-          fieldId: "A1.2a",
-          index: 0,
-          value: {
-            author: "Ciudad",
-            title: "Río de la Plata",
-            year: 2020,
-            used_for: null,
-          },
-          evidence: [{ page: 1, quote: "limita con el Río de la Plata" }],
+    const bundle = build([
+      {
+        fieldId: "A1.2a",
+        index: 0,
+        value: {
+          author: "Ciudad",
+          title: "Río de la Plata",
+          year: 2020,
+          used_for: null,
         },
-      ],
-      badPointers: 0,
-      ocr: OCR,
-      extractionModel: "gpt-6.1-sol",
-    });
+        evidence: [{ page: 1, quote: "limita con el Río de la Plata" }],
+      },
+    ]);
     expect(bundle.dropped).toEqual([]);
     expect(bundle.values[0]).toMatchObject({
       fieldId: "A1.2a",
@@ -389,9 +401,8 @@ describe("agenticRunStats", () => {
   });
 
   it("counts turns, OCR pages and values for an ok run", () => {
-    const bundle = assembleAgenticBundle({
-      file: OCR.file,
-      items: [
+    const bundle = build(
+      [
         {
           fieldId: "A1.1",
           index: 0,
@@ -399,10 +410,8 @@ describe("agenticRunStats", () => {
           evidence: [{ page: 1, quote: "Río de la Plata" }],
         },
       ],
-      badPointers: 1,
-      ocr: OCR,
-      extractionModel: "gpt-6.1-sol",
-    });
+      1,
+    );
     const envelope = {
       result: { data: {}, fields: [] },
       execution_status: "completed",
@@ -592,26 +601,20 @@ describe("parseJobId", () => {
 
 describe("review fixes", () => {
   it("keeps the longest passing quote of an item", () => {
-    const bundle = assembleAgenticBundle({
-      file: OCR.file,
-      items: [
-        {
-          fieldId: "C1.1a",
-          index: 0,
-          value: HEAT,
-          evidence: [
-            { page: 2, quote: "Las olas de calor" },
-            {
-              page: 2,
-              quote: "Las olas de calor afectan a las personas mayores",
-            },
-          ],
-        },
-      ],
-      badPointers: 0,
-      ocr: OCR,
-      extractionModel: "gpt-6.1-sol",
-    });
+    const bundle = build([
+      {
+        fieldId: "C1.1a",
+        index: 0,
+        value: HEAT,
+        evidence: [
+          { page: 2, quote: "Las olas de calor" },
+          {
+            page: 2,
+            quote: "Las olas de calor afectan a las personas mayores",
+          },
+        ],
+      },
+    ]);
     expect(bundle.values[0].source.quote).toBe(
       "Las olas de calor afectan a las personas mayores",
     );
@@ -674,19 +677,26 @@ describe("review fixes", () => {
     expect(ok.ambiguousItems).toBe(0);
   });
 
-  it.each([
+  for (const [label, body] of [
     { execution_status: "repair_error", result: { data: {}, fields: [] } },
     { execution_status: "completed", result: { fields: [] } },
-  ])("does not make an unusable saved envelope scoreable (%j)", (envelope) => {
-    const converted = convertEnvelope({
-      envelope,
-      ocr: OCR,
-      ocrOn: false,
-      minutes: 0,
-    });
-    expect(converted.stats.status).toBe("failed");
-    expect(converted.bundle).toBeNull();
-  });
+  ].map(
+    (envelope) =>
+      [
+        `does not make an unusable saved envelope scoreable (${JSON.stringify(envelope)})`,
+        () => {
+          const converted = convertEnvelope({
+            envelope,
+            ocr: OCR,
+            ocrOn: false,
+            minutes: 0,
+          });
+          expect(converted.stats.status).toBe("failed");
+          expect(converted.bundle).toBeNull();
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("never tells David a failed submission is safe to repeat", () => {
     expect(failureNote(null)).toContain("uncertain");

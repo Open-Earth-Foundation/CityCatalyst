@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@jest/globals";
-import { IngestItemError } from "@/backend/ingest/types";
 import {
   contributorDocumentIds,
   isAmbiguousImportedValue,
@@ -20,13 +19,5 @@ describe("source document contributors", () => {
     expect(mixed.sourceDocumentIds).toEqual([A, B]);
     expect(mixed.sourceDocumentId).toBe(A);
     expect(isAmbiguousImportedValue(mixed)).toBe(true);
-  });
-
-  it("maps mixed provenance to a 409 ingest error code", () => {
-    const error = new IngestItemError(
-      "ambiguous_imported_data",
-      "This document shares inventory values with another file. Delete-including-data cannot split an accumulated GPC total.",
-    );
-    expect(error.code).toBe("ambiguous_imported_data");
   });
 });

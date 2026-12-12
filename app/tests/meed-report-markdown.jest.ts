@@ -146,7 +146,10 @@ describe("tables", () => {
 
   it("needs a delimiter row, so prose containing a pipe stays prose", () => {
     expect(shape("| this is not | a table\nand nor is this.")).toEqual([
-      { type: "paragraph", text: "| this is not | a table and nor is this." },
+      {
+        type: "paragraph",
+        text: "| this is not | a table and nor is this.",
+      },
     ]);
   });
 

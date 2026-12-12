@@ -26,7 +26,11 @@ describe("pickUniqueOpenClimateCity", () => {
   });
 
   it("scopes by country so the same name in another country is ignored", () => {
-    const twin = { actor_id: "CR ABG", name: "Abadia de Goiás", type: "city" };
+    const twin = {
+      actor_id: "CR ABG",
+      name: "Abadia de Goiás",
+      type: "city",
+    };
     const result = pickUniqueOpenClimateCity(
       [abadia, twin],
       "Abadia de Goiás",
@@ -39,7 +43,11 @@ describe("pickUniqueOpenClimateCity", () => {
   });
 
   it("returns ambiguous when two countries share the exact name", () => {
-    const twin = { actor_id: "CR ABG", name: "Abadia de Goiás", type: "city" };
+    const twin = {
+      actor_id: "CR ABG",
+      name: "Abadia de Goiás",
+      type: "city",
+    };
     const result = pickUniqueOpenClimateCity([abadia, twin], "Abadia de Goiás");
     expect(result.kind).toBe("ambiguous");
     if (result.kind === "ambiguous") {

@@ -6,10 +6,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, jest } from "@jest/globals";
+import { scopeModelsMock } from "../helpers/extraction-module-mocks";
 
-jest.unstable_mockModule("@/models", () => ({
-  db: { models: { Scope: { findAll: async () => [] } } },
-}));
+jest.unstable_mockModule("@/models", () => scopeModelsMock([]));
 
 const { default: FileParserService } =
   await import("@/backend/FileParserService");

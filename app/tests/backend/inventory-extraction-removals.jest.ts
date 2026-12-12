@@ -8,12 +8,16 @@
  * -811,512, net -25,639 tCO2e.
  */
 import { describe, expect, it, jest } from "@jest/globals";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
+import {
+  CITY,
+  cityTotal as total,
+  extractedRow as row,
+} from "../helpers/extracted-rows";
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete: jest.fn() }),
-  LLMError: class LLMError extends Error {},
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () =>
+  llmModuleMock(jest.fn()),
+);
 
 const { finalizeExtractedRows, selectReconciledPages } =
   await import("@/backend/InventoryExtractionService");
@@ -31,27 +35,20 @@ const REMOVALS = -811512;
 const NET = GROSS + REMOVALS; // -25639
 const AFOLU = "Agriculture, Forestry And Other Land Use";
 
-const row = (
-  gpcRefNo: string | null,
-  scope: string | null,
-  totalCO2e: number | null,
-  extra: Partial<ExtractedRow> = {},
-): ExtractedRow => ({
+const reported = (
+  value: number,
+  label: string,
+  extra: Partial<ReportedTotal> = {},
+): ReportedTotal => ({
+  label,
+  value,
   year: 2021,
-  sector: "Stationary Energy",
-  subsector: "Residential Buildings",
-  category: null,
-  totalCO2e,
-  scope,
-  gpcRefNo,
+  scope: null,
+  sector: null,
+  subsector: null,
+  level: "total",
   ...extra,
 });
-
-const CITY = { sector: null, subsector: null };
-
-/** A city-wide total row, as the model returns the "Total" lines of the summary page. */
-const total = (value: number, category: string): ExtractedRow =>
-  row(null, null, value, { ...CITY, rowType: "total", category });
 
 /** The forestry removals total the model returns without any line item. */
 const forestryTotal = (): ExtractedRow =>
@@ -128,6 +125,35 @@ describe("CC-1161 removals missing from the import", () => {
     });
   });
 
+  for (const [caseLabel, body] of (
+    ["Net forestry", "Forestry (net)"] as const
+  ).map(
+    (label) =>
+      [
+        `8. "${label}" as a total row is an orphan removal, not the net total`,
+        () => {
+          const result = selectReconciledPages(
+            [
+              netSummary(),
+              ...sectorPages(),
+              pageOf(16, [total(REMOVALS, label)]),
+            ],
+            2021,
+          );
+          expect(result.summary.importedSum).toBe(GROSS);
+          expect(result.summary.orphanRemovals).toEqual([REMOVALS]);
+          expect(extractionReviewNotes(result.summary).removalsWarning).toEqual(
+            {
+              kind: "orphan",
+              removals: REMOVALS,
+              net: NET,
+            },
+          );
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
+
   it("3. imports the net total, without a warning, when forestry has line items", () => {
     const result = selectReconciledPages(
       [
@@ -163,6 +189,41 @@ describe("CC-1161 removals missing from the import", () => {
       2021,
     );
     expect(result.summary.importedSum).toBe(GROSS);
+    expect(extractionReviewNotes(result.summary).removalsWarning).toBeNull();
+  });
+
+  it("9. a positive AFOLU total without V.2 rows raises no warning", () => {
+    const result = selectReconciledPages(
+      [
+        summaryPage(total(GROSS, "Total Emissions")),
+        ...sectorPages(),
+        pageOf(16, [
+          row(null, null, 100000, {
+            sector: AFOLU,
+            subsector: null,
+            category: "Total",
+            rowType: "total",
+          }),
+        ]),
+      ],
+      2021,
+    );
+    expect(result.summary.orphanRemovals ?? []).toEqual([]);
+    expect(extractionReviewNotes(result.summary).removalsWarning).toBeNull();
+  });
+
+  it("5. a negative net total without the word net is not an orphan removal", () => {
+    const result = selectReconciledPages(
+      [
+        summaryPage(
+          total(GROSS, "Total Emissions"),
+          total(NET, "Overall balance"),
+        ),
+        ...sectorPages(),
+      ],
+      2021,
+    );
+    expect(result.summary.orphanRemovals ?? []).toEqual([]);
     expect(extractionReviewNotes(result.summary).removalsWarning).toBeNull();
   });
 
@@ -226,76 +287,9 @@ describe("CC-1161 removals missing from the import", () => {
       net: NET,
     });
   });
-
-  it.each(["Net forestry", "Forestry (net)"])(
-    '8. "%s" as a total row is an orphan removal, not the net total',
-    (label) => {
-      const result = selectReconciledPages(
-        [netSummary(), ...sectorPages(), pageOf(16, [total(REMOVALS, label)])],
-        2021,
-      );
-      expect(result.summary.importedSum).toBe(GROSS);
-      expect(result.summary.orphanRemovals).toEqual([REMOVALS]);
-      expect(extractionReviewNotes(result.summary).removalsWarning).toEqual({
-        kind: "orphan",
-        removals: REMOVALS,
-        net: NET,
-      });
-    },
-  );
-
-  it("9. a positive AFOLU total without V.2 rows raises no warning", () => {
-    const result = selectReconciledPages(
-      [
-        summaryPage(total(GROSS, "Total Emissions")),
-        ...sectorPages(),
-        pageOf(16, [
-          row(null, null, 100000, {
-            sector: AFOLU,
-            subsector: null,
-            category: "Total",
-            rowType: "total",
-          }),
-        ]),
-      ],
-      2021,
-    );
-    expect(result.summary.orphanRemovals ?? []).toEqual([]);
-    expect(extractionReviewNotes(result.summary).removalsWarning).toBeNull();
-  });
-
-  it("5. a negative net total without the word net is not an orphan removal", () => {
-    const result = selectReconciledPages(
-      [
-        summaryPage(
-          total(GROSS, "Total Emissions"),
-          total(NET, "Overall balance"),
-        ),
-        ...sectorPages(),
-      ],
-      2021,
-    );
-    expect(result.summary.orphanRemovals ?? []).toEqual([]);
-    expect(extractionReviewNotes(result.summary).removalsWarning).toBeNull();
-  });
 });
 
 describe("CC-1161 reconciliation targets", () => {
-  const reported = (
-    value: number,
-    label: string,
-    extra: Partial<ReportedTotal> = {},
-  ): ReportedTotal => ({
-    label,
-    value,
-    year: 2021,
-    scope: null,
-    sector: null,
-    subsector: null,
-    level: "total",
-    ...extra,
-  });
-
   it("keeps a removals total out of the grand totals and out of the largest", () => {
     const targets = reconciliationTargets(
       [
@@ -381,8 +375,13 @@ describe("CC-1161 reconciliation targets", () => {
             sector: AFOLU,
             level: "subtotal",
           }),
-          reported(REMOVALS, "Total Forestry emissions", { level: "subtotal" }),
-          reported(635774, "Subtotal", { sector: AFOLU, level: "subtotal" }),
+          reported(REMOVALS, "Total Forestry emissions", {
+            level: "subtotal",
+          }),
+          reported(635774, "Subtotal", {
+            sector: AFOLU,
+            level: "subtotal",
+          }),
           reported(-5000, "Forestry", { scope: "1", level: "subtotal" }),
         ],
         2021,
@@ -400,21 +399,6 @@ describe("CC-1161 reconciliation targets", () => {
 });
 
 describe("CC-1161 removals by arithmetic (removals = net - gross)", () => {
-  const reported = (
-    value: number,
-    label: string,
-    extra: Partial<ReportedTotal> = {},
-  ): ReportedTotal => ({
-    label,
-    value,
-    year: 2021,
-    scope: null,
-    sector: null,
-    subsector: null,
-    level: "total",
-    ...extra,
-  });
-
   it("takes a removals total with a generic label for removals, not for a grand total", () => {
     const totals = [
       reported(GROSS, "Total Gross Emissions"),
@@ -544,25 +528,14 @@ describe("CC-1161 removals by arithmetic (removals = net - gross)", () => {
       yearAssumed: false,
       targetYear: 2021,
     });
-    expect(notes.removalsWarning).toEqual({ kind: "gross-only", net: NET });
+    expect(notes.removalsWarning).toEqual({
+      kind: "gross-only",
+      net: NET,
+    });
   });
 });
 
 describe("CC-1161 PR review 2026-11-07 (Piotr)", () => {
-  const reported = (
-    value: number,
-    label: string,
-    extra: Partial<ReportedTotal> = {},
-  ): ReportedTotal => ({
-    label,
-    value,
-    year: 2021,
-    scope: null,
-    sector: null,
-    subsector: null,
-    level: "total",
-    ...extra,
-  });
   const summaryOf = (
     reportedTotals: ReportedTotal[],
     importedSum: number,
@@ -578,21 +551,28 @@ describe("CC-1161 PR review 2026-11-07 (Piotr)", () => {
     ...(orphanRemovals ? { orphanRemovals } : {}),
   });
 
-  it.each([800, 500, 499])(
-    "keeps a labelled net total of %d out of the grand totals and warns gross-only",
-    (net) => {
-      const totals = [
-        reported(1000, "Total gross emissions"),
-        reported(net, "Total net emissions"),
-      ];
-      const targets = reconciliationTargets(totals, 2021);
-      expect(targets.grand).toEqual([1000]);
-      expect(targets.net).toEqual([net]);
-      const notes = extractionReviewNotes(summaryOf(totals, 1000));
-      expect(notes.removalsWarning).toEqual({ kind: "gross-only", net });
-      expect(notes.reconciledPages).toEqual([]);
-    },
-  );
+  for (const [caseLabel, body] of ([800, 500, 499] as const).map(
+    (net) =>
+      [
+        `keeps a labelled net total of ${net} out of the grand totals and warns gross-only`,
+        () => {
+          const totals = [
+            reported(1000, "Total gross emissions"),
+            reported(net, "Total net emissions"),
+          ];
+          const targets = reconciliationTargets(totals, 2021);
+          expect(targets.grand).toEqual([1000]);
+          expect(targets.net).toEqual([net]);
+          const notes = extractionReviewNotes(summaryOf(totals, 1000));
+          expect(notes.removalsWarning).toEqual({
+            kind: "gross-only",
+            net,
+          });
+          expect(notes.reconciledPages).toEqual([]);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
 
   it("keeps a labelled net total of zero and compares against it", () => {
     const totals = [

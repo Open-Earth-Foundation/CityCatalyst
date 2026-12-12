@@ -43,6 +43,13 @@ const context: RouteContext = {
   params: { runId },
   searchParams: { city_id: cityId },
 };
+const expectProxied = (call: Record<string, unknown>) =>
+  expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
+    cityId,
+    searchParams: { user_id: ownerId },
+    session: context.session,
+    ...call,
+  });
 
 beforeAll(async () => {
   ({
@@ -78,12 +85,9 @@ describe("Concept Note lifecycle proxy routes", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}`,
       requestId: "request-0",
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
   });
 
@@ -106,14 +110,11 @@ describe("Concept Note lifecycle proxy routes", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}`,
       method: "PATCH",
       body: { name: "Cooling schools" },
       requestId: "request-1",
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
   });
 
@@ -136,28 +137,12 @@ describe("Concept Note lifecycle proxy routes", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}/population`,
       method: "PATCH",
       body: { manual_population: { population: 0, year: 2024 } },
       requestId: undefined,
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
-  });
-
-  it("rejects a missing year before saving population", async () => {
-    await expect(
-      updatePopulation(
-        new Request("http://localhost", {
-          method: "PATCH",
-          body: JSON.stringify({ manual_population: { population: 10 } }),
-        }),
-        context,
-      ),
-    ).rejects.toBeInstanceOf(ZodError);
-    expect(callAuthorizedConceptNoteApi).not.toHaveBeenCalled();
   });
 
   it("forwards duplicate idempotency and preserves a conflict", async () => {
@@ -177,14 +162,11 @@ describe("Concept Note lifecycle proxy routes", () => {
     );
 
     expect(response.status).toBe(409);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}/duplicate`,
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
       requestId: undefined,
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
   });
 
@@ -202,13 +184,10 @@ describe("Concept Note lifecycle proxy routes", () => {
 
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}`,
       method: "DELETE",
       requestId: undefined,
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
   });
 
@@ -228,12 +207,9 @@ describe("Concept Note lifecycle proxy routes", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(payload);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}/chat/threads`,
       requestId: "request-2",
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
   });
 
@@ -248,14 +224,24 @@ describe("Concept Note lifecycle proxy routes", () => {
     );
 
     expect(response.status).toBe(404);
-    expect(callAuthorizedConceptNoteApi).toHaveBeenCalledWith({
-      cityId,
+    expectProxied({
       path: `/v1/concept-notes/${runId}/chat/threads/${threadId}/activate`,
       method: "POST",
       requestId: undefined,
-      searchParams: { user_id: ownerId },
-      session: context.session,
     });
+  });
+
+  it("rejects a missing year before saving population", async () => {
+    await expect(
+      updatePopulation(
+        new Request("http://localhost", {
+          method: "PATCH",
+          body: JSON.stringify({ manual_population: { population: 10 } }),
+        }),
+        context,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+    expect(callAuthorizedConceptNoteApi).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid thread before activating", async () => {

@@ -5,11 +5,11 @@ import {
 } from "@/backend/agentic/ghgi/stationary-energy/scope";
 
 describe("stationaryEnergyScopeIdentity", () => {
-  it("returns null when the scope input is missing", () => {
+  it("returns null when the scope input is missing", async () => {
     expect(stationaryEnergyScopeIdentity(null)).toBeNull();
   });
 
-  it("returns named scope fields for real inputs", () => {
+  it("returns named scope fields for real inputs", async () => {
     expect(
       stationaryEnergyScopeIdentity({
         sector_reference_number: "I",
@@ -27,7 +27,7 @@ describe("stationaryEnergyScopeIdentity", () => {
 });
 
 describe("stationaryEnergyScopeMatchesTarget", () => {
-  it("matches when the source satisfies the target scope", () => {
+  it("matches when the source satisfies the target scope", async () => {
     expect(
       stationaryEnergyScopeMatchesTarget(
         {
@@ -43,16 +43,13 @@ describe("stationaryEnergyScopeMatchesTarget", () => {
     ).toBe(true);
   });
 
-  it("rejects a target with no scope identity", () => {
+  it("rejects a target with no scope identity", async () => {
     expect(
-      stationaryEnergyScopeMatchesTarget(
-        {},
-        { sector_reference_number: "I" },
-      ),
+      stationaryEnergyScopeMatchesTarget({}, { sector_reference_number: "I" }),
     ).toBe(false);
   });
 
-  it("rejects mismatched scoped values", () => {
+  it("rejects mismatched scoped values", async () => {
     expect(
       stationaryEnergyScopeMatchesTarget(
         { subsector_reference_number: "I.1" },

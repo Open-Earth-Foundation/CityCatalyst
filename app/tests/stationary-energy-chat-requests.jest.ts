@@ -10,7 +10,7 @@ import {
 import { draftFixture } from "./fixtures/stationary-energy-draft";
 
 describe("stationary energy chat requests", () => {
-  it("builds chat requests with draft review context and focused proposal", () => {
+  it("builds chat requests with draft review context and focused proposal", async () => {
     const draft = draftFixture();
     const decisionReviewContext = buildDecisionReviewContext({
       draftState: draft,
@@ -99,7 +99,7 @@ describe("stationary energy chat requests", () => {
     );
   });
 
-  it("builds pre-draft chat requests with Stationary Energy surface context", () => {
+  it("builds pre-draft chat requests with Stationary Energy surface context", async () => {
     const request = buildStationaryEnergyChatRequest({
       cityId: "city-1",
       content: "draft the empty rows",
@@ -130,7 +130,7 @@ describe("stationary energy chat requests", () => {
     );
   });
 
-  it("names the selected inventory so the pre-run agent never asks for it", () => {
+  it("names the selected inventory so the pre-run agent never asks for it", async () => {
     const request = buildStationaryEnergyChatRequest({
       cityId: "city-1",
       cityName: "Caxias do Sul",
@@ -150,7 +150,7 @@ describe("stationary energy chat requests", () => {
     );
   });
 
-  it("marks a re-sent pre-run request so the agent answers it with the run", () => {
+  it("marks a re-sent pre-run request so the agent answers it with the run", async () => {
     const draft = draftFixture();
     const request = buildStationaryEnergyChatRequest({
       cityId: "city-1",
@@ -181,7 +181,7 @@ describe("stationary energy chat requests", () => {
     );
   });
 
-  it("does not send hidden default source choices as focused chat selections", () => {
+  it("does not send hidden default source choices as focused chat selections", async () => {
     const draft = draftFixture();
     const decisionReviewContext = buildDecisionReviewContext({
       draftState: draft,

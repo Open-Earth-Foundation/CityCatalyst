@@ -34,6 +34,17 @@ const mockedEnv = env as jest.MockedFunction<typeof env>;
 describe("trackServerPageView", () => {
   const fetchMock = jest.fn();
 
+  function capture(
+    overrides: Partial<Parameters<typeof trackServerPageView>[0]> = {},
+  ) {
+    trackServerPageView({
+      pathname: "/en/cities/city-1",
+      consentCookie: "true",
+      subjectKey: "subject-123",
+      ...overrides,
+    });
+  }
+
   beforeEach(() => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true } as Response);
@@ -57,11 +68,7 @@ describe("trackServerPageView", () => {
   });
 
   it("captures a pageview when the feature flag is on and consent was granted", () => {
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "true",
-      subjectKey: "subject-123",
-    });
+    capture();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -78,31 +85,19 @@ describe("trackServerPageView", () => {
   it("does not capture when the analytics feature flag is off", () => {
     mockedHasServerFeatureFlag.mockReturnValue(false);
 
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "true",
-      subjectKey: "subject-123",
-    });
+    capture();
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not capture when analytics consent was not granted", () => {
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "false",
-      subjectKey: "subject-123",
-    });
+    capture({ consentCookie: "false" });
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not capture when there is no consent subject key", () => {
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "true",
-      subjectKey: undefined,
-    });
+    capture({ subjectKey: undefined });
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -110,11 +105,7 @@ describe("trackServerPageView", () => {
   it("does not capture when the PostHog key is not configured", () => {
     mockedEnv.mockReturnValue(undefined);
 
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "true",
-      subjectKey: "subject-123",
-    });
+    capture();
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -122,11 +113,7 @@ describe("trackServerPageView", () => {
   it("does not capture in a test environment", () => {
     jest.replaceProperty(process.env, "NODE_ENV", "test");
 
-    trackServerPageView({
-      pathname: "/en/cities/city-1",
-      consentCookie: "true",
-      subjectKey: "subject-123",
-    });
+    capture();
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -135,11 +122,7 @@ describe("trackServerPageView", () => {
     process.env.PLAYWRIGHT_TEST = "1";
 
     try {
-      trackServerPageView({
-        pathname: "/en/cities/city-1",
-        consentCookie: "true",
-        subjectKey: "subject-123",
-      });
+      capture();
 
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {

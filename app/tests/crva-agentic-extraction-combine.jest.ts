@@ -1,13 +1,15 @@
-import { spawnSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
+import { runTsx, withTempDir } from "./helpers/crva-cli";
 import type {
   CrvaDraftBundle,
   CrvaDraftValue,
 } from "@/backend/ingest/plugins/ccra/draft-schema";
-import { runsTableMarkdown, type RunStats } from "../scripts/crva-eval/run-adapter";
+import {
+  runsTableMarkdown,
+  type RunStats,
+} from "../scripts/crva-eval/run-adapter";
 import { runPlan } from "../scripts/crva-agentic-extraction/run-agentic-refs";
 import {
   clusterValues,
@@ -121,8 +123,21 @@ describe("clusterValues", () => {
 });
 
 describe("voteValues", () => {
+  const sharedHazardWords: Array<[string, object, object]> = [
+    ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
+    ["C1.1a", { group: "children" }, { group: "elderly" }],
+  ];
+  // One or two tokens per part: Jaccard 0.6 alone would need identical token sets.
+  const addedQualifiers: Array<[string, object, object]> = [
+    ["C1.2a", { sector: "Salud" }, { sector: "Salud pública" }],
+    ["C1.1a", { group: "Niños" }, { group: "Niños y niñas" }],
+  ];
+
   it("keeps the exact majority when a different reference has a longer quote", () => {
-    const earlierValue = { name: "City Climate Risk Assessment 2020", year: null };
+    const earlierValue = {
+      name: "City Climate Risk Assessment 2020",
+      year: null,
+    };
     const earlier = v("A1.2a", earlierValue, "The 2020 assessment");
     const secondVote = v("A1.2a", { ...earlierValue }, "2020 assessment");
     const later = v(
@@ -130,7 +145,9 @@ describe("voteValues", () => {
       { name: "City Climate Risk Assessment 2050", year: null },
       "A much longer citation for the separate 2050 assessment",
     );
-    expect(voteValues([[earlier], [secondVote], [later]], 2)).toEqual([earlier]);
+    expect(voteValues([[earlier], [secondVote], [later]], 2)).toEqual([
+      earlier,
+    ]);
   });
 
   it("keeps each reference when all runs contain the same similar titles", () => {
@@ -157,52 +174,56 @@ describe("voteValues", () => {
     ]);
   });
 
-  it.each([
-    ["C1.2a", { sector: "electricity" }, { sector: "transport" }],
-    ["C1.1a", { group: "children" }, { group: "elderly" }],
-  ])("does not count shared hazard words as agreement in %s", (field, a, b) => {
-    const hazard = "extreme heat events";
-    const description = "Impacts documented in the climate report";
-    expect(
-      voteValues(
-        [
-          [v(field, { hazard, description, ...a })],
-          [
-            v(
-              field,
-              { hazard, description, ...b },
-              "a much longer quote from the same report",
+  for (const [label, body] of sharedHazardWords.map(
+    ([field, a, b]) =>
+      [
+        `does not count shared hazard words as agreement in ${field}`,
+        () => {
+          const hazard = "extreme heat events";
+          const description = "Impacts documented in the climate report";
+          expect(
+            voteValues(
+              [
+                [v(field, { hazard, description, ...a })],
+                [
+                  v(
+                    field,
+                    { hazard, description, ...b },
+                    "a much longer quote from the same report",
+                  ),
+                ],
+                [],
+              ],
+              2,
             ),
-          ],
-          [],
-        ],
-        2,
-      ),
-    ).toEqual([]);
-  });
+          ).toEqual([]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
-  // One or two tokens per part: Jaccard 0.6 alone would need identical token sets.
-  it.each([
-    ["C1.2a", { sector: "Salud" }, { sector: "Salud pública" }],
-    ["C1.1a", { group: "Niños" }, { group: "Niños y niñas" }],
-  ])(
-    "counts an added qualifier on the affected part as agreement in %s",
-    (field, a, b) => {
-      const hazard = "Olas de calor";
-      const description = "Impactos documentados";
-      const longer = v(
-        field,
-        { hazard, description, ...b },
-        "una cita mucho más larga del mismo informe",
-      );
-      expect(
-        voteValues(
-          [[v(field, { hazard, description, ...a })], [longer], []],
-          2,
-        ),
-      ).toEqual([longer]);
-    },
-  );
+  for (const [label, body] of addedQualifiers.map(
+    ([field, a, b]) =>
+      [
+        `counts an added qualifier on the affected part as agreement in ${field}`,
+        () => {
+          const hazard = "Olas de calor";
+          const description = "Impactos documentados";
+          const longer = v(
+            field,
+            { hazard, description, ...b },
+            "una cita mucho más larga del mismo informe",
+          );
+          expect(
+            voteValues(
+              [[v(field, { hazard, description, ...a })], [longer], []],
+              2,
+            ),
+          ).toEqual([longer]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("does not count a qualified hazard as agreement for the same sector", () => {
     expect(
@@ -339,37 +360,49 @@ describe("combineRuns", () => {
   const heat = c12("Olas de calor", "Energía", "Cortes");
   const drought = c12("Sequías", "Alimentos", "Precio");
 
-  it.each(["duplicate run", "different report"])(
-    "rejects a %s in the offline vote",
-    async (problem) => {
-      const dir = await mkdtemp(path.join(os.tmpdir(), "crva-combine-"));
-      try {
-        const first = path.join(dir, "run-1.json");
-        const second = path.join(dir, "run-2.json");
-        const data = { bundle: bundle([heat]), stats: stats(100, 10) };
-        await writeFile(first, JSON.stringify(data));
-        await writeFile(
-          second,
-          JSON.stringify({ ...data, bundle: { ...data.bundle, file: "other.pdf" } }),
-        );
-        const result = spawnSync(
-          process.execPath,
-          [
-            "--import", "tsx", "scripts/crva-agentic-extraction/combine.ts",
-            "--mode", "vote", "--out", path.join(dir, "combined.json"),
-            first, problem === "duplicate run" ? first : second,
-          ],
-          { encoding: "utf8", timeout: 10_000 },
-        );
-        expect(result.status).toBe(1);
-        expect(result.stderr).toMatch(
-          problem === "duplicate run" ? /distinct run files/ : /same report/,
-        );
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
+  for (const [label, body] of ["duplicate run", "different report"].map(
+    (problem) =>
+      [
+        `rejects a ${problem} in the offline vote`,
+        async () => {
+          await withTempDir("crva-combine-", async (dir) => {
+            const first = path.join(dir, "run-1.json");
+            const second = path.join(dir, "run-2.json");
+            const data = {
+              bundle: bundle([heat]),
+              stats: stats(100, 10),
+            };
+            await writeFile(first, JSON.stringify(data));
+            await writeFile(
+              second,
+              JSON.stringify({
+                ...data,
+                bundle: { ...data.bundle, file: "other.pdf" },
+              }),
+            );
+            const result = runTsx(
+              "scripts/crva-agentic-extraction/combine.ts",
+              [
+                "--mode",
+                "vote",
+                "--out",
+                path.join(dir, "combined.json"),
+                first,
+                problem === "duplicate run" ? first : second,
+              ],
+              { timeout: 10_000 },
+            );
+            expect(result.status).toBe(1);
+            expect(result.stderr).toMatch(
+              problem === "duplicate run"
+                ? /distinct run files/
+                : /same report/,
+            );
+          });
+        },
+      ] as const,
+  ))
+    it(label, body, 30_000);
 
   it("votes 2 of 3 and sums the runs' tokens", () => {
     const out = combineRuns({
@@ -444,7 +477,9 @@ describe("combineRuns", () => {
       valuesDropped: 2,
       droppedByReason: { quote_mismatch: 1, invalid_value: 1 },
     });
-    expect(runsTableMarkdown([out.stats])).toContain("| Dropped share | 40.0% |");
+    expect(runsTableMarkdown([out.stats])).toContain(
+      "| Dropped share | 40.0% |",
+    );
   });
 
   it("counts only completed jobs in a vote, retaining failed-job costs", () => {

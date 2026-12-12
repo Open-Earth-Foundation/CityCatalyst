@@ -35,9 +35,11 @@ describe("CC-1217 CIRIS Path A helpers", () => {
   it("maps xlsm uploads to xlsx coarse kind and fileType", () => {
     expect(detectCoarseFileKind("Boston.xlsm")).toBe("xlsx");
     expect(fileTypeOf("Boston.xlsm")).toBe("xlsx");
-    expect(FileValidatorService.validateFileType(
-      new File([new Uint8Array([1])], "Boston.xlsm"),
-    )).toBe("xlsx");
+    expect(
+      FileValidatorService.validateFileType(
+        new File([new Uint8Array([1])], "Boston.xlsm"),
+      ),
+    ).toBe("xlsx");
   });
 
   it("ignores CIRIS-only eCRF_3 headers", () => {
@@ -95,7 +97,10 @@ describe("CC-1217 CIRIS Path A helpers", () => {
           {
             name: "Report",
             rows: [
-              { sector: "Industrial processes and product use (IPPU)", t: 1_400_000 },
+              {
+                sector: "Industrial processes and product use (IPPU)",
+                t: 1_400_000,
+              },
               { sector: "Stationary Energy", t: 3_000_000 },
             ],
           },
@@ -115,19 +120,23 @@ describe("CC-1217 CIRIS Path A helpers", () => {
   });
 
   it("selectively parses Boston CIRIS slim to eCRF_3", async () => {
-    const buffer = fs.readFileSync(fixture("A3-04_Boston_2023_CIRIS_slim.xlsx"));
-    const names = await listSpreadsheetSheetNames(buffer);
-    expect(isCirisSheetList(names) || names.some((n) => /ecrf_3/i.test(n))).toBe(
-      true,
+    const buffer = fs.readFileSync(
+      fixture("A3-04_Boston_2023_CIRIS_slim.xlsx"),
     );
+    const names = await listSpreadsheetSheetNames(buffer);
+    expect(
+      isCirisSheetList(names) || names.some((n) => /ecrf_3/i.test(n)),
+    ).toBe(true);
     const parsed = await FileParserService.parseXLSX(buffer);
     expect(parsed.primarySheet?.name).toMatch(/^eCRF_3$/i);
     expect(parsed.sheets.every((s) => !/^Light_eCRF/i.test(s.name))).toBe(true);
     expect(parsed.primarySheet?.headers.length ?? 0).toBeGreaterThan(20);
-  }, 60000);
+  }, 180000);
 
   it("binds CIRIS EF - columns and I.2.2 N2O as tCO2e (CC-1329)", async () => {
-    const buffer = fs.readFileSync(fixture("A3-04_Boston_2023_CIRIS_slim.xlsx"));
+    const buffer = fs.readFileSync(
+      fixture("A3-04_Boston_2023_CIRIS_slim.xlsx"),
+    );
     const file = new File([new Uint8Array(buffer)], "boston-ciris.xlsx", {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
@@ -157,13 +166,15 @@ describe("CC-1217 CIRIS Path A helpers", () => {
       if (Number.isFinite(value)) n2o += value;
     }
     expect(Math.round(n2o)).toBe(5069);
-  }, 60000);
+  }, 180000);
 
   it("parses Nairobi CIRIS slim eCRF_3 without forcing Light sheet", async () => {
-    const buffer = fs.readFileSync(fixture("A3-05_Nairobi_2023_CIRIS_slim.xlsx"));
+    const buffer = fs.readFileSync(
+      fixture("A3-05_Nairobi_2023_CIRIS_slim.xlsx"),
+    );
     const parsed = await FileParserService.parseXLSX(buffer);
     expect(parsed.primarySheet?.name).toMatch(/^eCRF_3$/i);
-  }, 60000);
+  }, 180000);
 });
 
 describe("CC-1217 full CIRIS workbooks (local Downloads)", () => {

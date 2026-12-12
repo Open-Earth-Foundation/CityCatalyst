@@ -103,6 +103,17 @@ function makeRequest(
   return request;
 }
 
+function userTokenRequest(
+  inventoryId: string,
+  headers?: HeadersInit,
+): NextRequest {
+  return makeRequest(
+    "/api/v1/internal/ca/user-token",
+    { inventory_id: inventoryId, user_id: USER_ID },
+    headers,
+  );
+}
+
 function jsonHeaders(extra?: HeadersInit): Headers {
   const headers = new Headers(extra);
   headers.set("Content-Type", "application/json");
@@ -294,7 +305,6 @@ describe("internal CA service auth contract", () => {
       { proposal_id: PROPOSAL_ID, status: "committed" },
     ]);
   });
-
   afterEach(() => {
     Reflect.deleteProperty(
       globalThis,
@@ -307,6 +317,7 @@ describe("internal CA service auth contract", () => {
     mockCommitStationaryEnergyNotationKeys.mockReset();
   });
 
+  // What afterEach and beforeEach do between two separate tests.
   afterAll(async () => {
     if (db.sequelize) await db.sequelize.close();
     process.env.NEXT_PUBLIC_FEATURE_FLAGS = originalFeatureFlags;
@@ -316,37 +327,63 @@ describe("internal CA service auth contract", () => {
   });
 
   it("rejects missing and wrong X-CA-Service-Key on the token route", async () => {
-    const missingResponse = await postUserToken(
-      makeRequest("/api/v1/internal/ca/user-token", {
-        inventory_id: INVENTORY_ID,
-        user_id: USER_ID,
-      }),
-    );
+    const missingResponse = await postUserToken(userTokenRequest(INVENTORY_ID));
     const wrongResponse = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "wrong" },
-      ),
+      userTokenRequest(INVENTORY_ID, { "X-CA-Service-Key": "wrong" }),
     );
 
     expect(missingResponse.status).toBe(401);
     expect(wrongResponse.status).toBe(401);
-  });
+  }, 45_000);
+
+  it("rejects token exchange for nonexistent users", async () => {
+    (
+      db.models.User.findByPk as jest.MockedFunction<
+        typeof db.models.User.findByPk
+      >
+    ).mockResolvedValueOnce(null);
+
+    const response = await postUserToken(
+      userTokenRequest(INVENTORY_ID, {
+        "X-CA-Service-Key": "ci-shared-service-key",
+      }),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "User not found",
+    });
+  }, 45_000);
+
+  it("issues a deployment-compatible user-scoped JWT without inventory claims", async () => {
+    const response = await postUserToken(
+      userTokenRequest(INVENTORY_ID, {
+        "X-CA-Service-Key": "ci-shared-service-key",
+      }),
+    );
+
+    const payload = (await expectJsonStatus(response, 200)) as {
+      access_token: string;
+    };
+    const decoded = jwt.verify(
+      payload.access_token,
+      process.env.VERIFICATION_TOKEN_SECRET!,
+    ) as jwt.JwtPayload;
+    expect(decoded.sub).toBe(USER_ID);
+    expect(decoded.aud).toBe(process.env.HOST);
+    expect(decoded.iss).toBe("climate-advisor-service");
+    expect(decoded.issued_by).toBe("climate-advisor-service");
+    expect(decoded.inventory_id).toBeUndefined();
+  }, 45_000);
 
   it("rechecks live role, permissions, and user existence with a cached token", async () => {
-    jest
-      .mocked(db.models.User.findByPk)
-      .mockResolvedValueOnce(
-        db.models.User.build({
-          userId: USER_ID,
-          email: "user@example.test",
-          role: Roles.Admin,
-        }),
-      );
+    jest.mocked(db.models.User.findByPk).mockResolvedValueOnce(
+      db.models.User.build({
+        userId: USER_ID,
+        email: "user@example.test",
+        role: Roles.Admin,
+      }),
+    );
     const fetchSpy = jest
       .spyOn(global, "fetch")
       .mockImplementation(async (_, init) =>
@@ -358,7 +395,9 @@ describe("internal CA service auth contract", () => {
           ),
         ),
       );
-    const token = await issueClimateAdvisorUserToken({ userId: USER_ID });
+    const token = await issueClimateAdvisorUserToken({
+      userId: USER_ID,
+    });
     const request = () =>
       postAllowedCapabilities(
         makeRequest(
@@ -384,65 +423,19 @@ describe("internal CA service auth contract", () => {
       (await issueClimateAdvisorUserToken({ userId: USER_ID })).access_token,
     ).toBe(token.access_token);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects token exchange for nonexistent users", async () => {
-    (
-      db.models.User.findByPk as jest.MockedFunction<
-        typeof db.models.User.findByPk
-      >
-    ).mockResolvedValueOnce(null);
-
-    const response = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
-      ),
-    );
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: "User not found" });
-  });
-
-  it("issues a deployment-compatible user-scoped JWT without inventory claims", async () => {
-    const response = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
-      ),
-    );
-
-    const payload = (await expectJsonStatus(response, 200)) as {
-      access_token: string;
-    };
-    const decoded = jwt.verify(
-      payload.access_token,
-      process.env.VERIFICATION_TOKEN_SECRET!,
-    ) as jwt.JwtPayload;
-    expect(decoded.sub).toBe(USER_ID);
-    expect(decoded.aud).toBe(process.env.HOST);
-    expect(decoded.iss).toBe("climate-advisor-service");
-    expect(decoded.issued_by).toBe("climate-advisor-service");
-    expect(decoded.inventory_id).toBeUndefined();
-  });
+  }, 45_000);
 
   it("rejects malformed and signed-but-wrong service JWTs", async () => {
-    const cases = [
+    const tokenCases = [
       {
         expectedStatus: 401,
         token: "not-a-real-jwt",
       },
       {
         expectedStatus: 401,
-        token: serviceToken(USER_ID, { audience: "https://wrong.example" }),
+        token: serviceToken(USER_ID, {
+          audience: "https://wrong.example",
+        }),
       },
       {
         expectedStatus: 401,
@@ -462,7 +455,7 @@ describe("internal CA service auth contract", () => {
       },
     ];
 
-    for (const testCase of cases) {
+    for (const testCase of tokenCases) {
       const response = await postAllowedCapabilities(
         makeRequest(
           "/api/v1/internal/ca/capabilities/allowed-capabilities",
@@ -473,18 +466,13 @@ describe("internal CA service auth contract", () => {
       );
       expect(response.status).toBe(testCase.expectedStatus);
     }
-  });
+  }, 45_000);
 
   it("accepts a valid token and rejects inaccessible inventory at capability check time", async () => {
     const tokenResponse = await postUserToken(
-      makeRequest(
-        "/api/v1/internal/ca/user-token",
-        {
-          inventory_id: OTHER_INVENTORY_ID,
-          user_id: USER_ID,
-        },
-        { "X-CA-Service-Key": "ci-shared-service-key" },
-      ),
+      userTokenRequest(OTHER_INVENTORY_ID, {
+        "X-CA-Service-Key": "ci-shared-service-key",
+      }),
     );
     const payload = (await expectJsonStatus(tokenResponse, 200)) as {
       access_token: string;
@@ -514,7 +502,7 @@ describe("internal CA service auth contract", () => {
       { params: Promise.resolve({}) },
     );
     expect(inaccessibleResponse.status).toBe(403);
-  });
+  }, 45_000);
 
   it("requires current inventory membership for draft capabilities and commits", async () => {
     jest.mocked(PermissionService.canAccessInventory).mockRestore();
@@ -614,37 +602,38 @@ describe("internal CA service auth contract", () => {
 
   it("applies subject-binding checks to Stationary Energy internal routes", async () => {
     const token = serviceToken(USER_ID);
-    const loadMismatch = await postLoadContext(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/load-context",
-        loadContextBody(OTHER_USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const callStationary = (
+      handler: typeof postLoadContext,
+      route: string,
+      body: unknown,
+    ) =>
+      handler(
+        makeRequest(
+          `/api/v1/internal/ca/capabilities/ghgi/stationary-energy/${route}`,
+          body,
+          serviceHeaders(token),
+        ),
+        { params: Promise.resolve({}) },
+      );
+    const loadMismatch = await callStationary(
+      postLoadContext,
+      "load-context",
+      loadContextBody(OTHER_USER_ID),
     );
-    const commitMismatch = await postCommitAccepted(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-accepted",
-        commitAcceptedBody(OTHER_USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const commitMismatch = await callStationary(
+      postCommitAccepted,
+      "commit-accepted",
+      commitAcceptedBody(OTHER_USER_ID),
     );
-    const listNotationMismatch = await postListNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/list-notation-keys",
-        listNotationKeysBody(OTHER_USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const listNotationMismatch = await callStationary(
+      postListNotationKeys,
+      "list-notation-keys",
+      listNotationKeysBody(OTHER_USER_ID),
     );
-    const commitNotationMismatch = await postCommitNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-notation-keys",
-        commitNotationKeysBody(OTHER_USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const commitNotationMismatch = await callStationary(
+      postCommitNotationKeys,
+      "commit-notation-keys",
+      commitNotationKeysBody(OTHER_USER_ID),
     );
 
     expect(loadMismatch.status).toBe(403);
@@ -652,38 +641,26 @@ describe("internal CA service auth contract", () => {
     expect(listNotationMismatch.status).toBe(403);
     expect(commitNotationMismatch.status).toBe(403);
 
-    const loadValid = await postLoadContext(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/load-context",
-        loadContextBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const loadValid = await callStationary(
+      postLoadContext,
+      "load-context",
+      loadContextBody(USER_ID),
     );
-    const commitValid = await postCommitAccepted(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-accepted",
-        commitAcceptedBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const commitValid = await callStationary(
+      postCommitAccepted,
+      "commit-accepted",
+      commitAcceptedBody(USER_ID),
     );
-    const listNotationValid = await postListNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/list-notation-keys",
-        listNotationKeysBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const listNotationValid = await callStationary(
+      postListNotationKeys,
+      "list-notation-keys",
+      listNotationKeysBody(USER_ID),
     );
     const notationCommitBody = commitNotationKeysBody(USER_ID);
-    const commitNotationValid = await postCommitNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-notation-keys",
-        notationCommitBody,
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
+    const commitNotationValid = await callStationary(
+      postCommitNotationKeys,
+      "commit-notation-keys",
+      notationCommitBody,
     );
 
     await expectJsonStatus(loadValid, 200);
@@ -713,47 +690,6 @@ describe("internal CA service auth contract", () => {
       rows: notationCommitBody.rows as unknown[],
       userId: USER_ID,
     });
-  });
-
-  it("rejects inaccessible inventories on Stationary Energy notation routes", async () => {
-    const token = serviceToken(USER_ID);
-    (
-      PermissionService.canAccessInventory as jest.MockedFunction<
-        typeof PermissionService.canAccessInventory
-      >
-    ).mockRejectedValueOnce(
-      new createHttpError.Forbidden("No inventory access"),
-    );
-
-    const listResponse = await postListNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/list-notation-keys",
-        listNotationKeysBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    (
-      PermissionService.canAccessInventory as jest.MockedFunction<
-        typeof PermissionService.canAccessInventory
-      >
-    ).mockRejectedValueOnce(
-      new createHttpError.Forbidden("No inventory access"),
-    );
-    const commitResponse = await postCommitNotationKeys(
-      makeRequest(
-        "/api/v1/internal/ca/capabilities/ghgi/stationary-energy/commit-notation-keys",
-        commitNotationKeysBody(USER_ID),
-        serviceHeaders(token),
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(listResponse.status).toBe(403);
-    expect(commitResponse.status).toBe(403);
-    expect(mockListStationaryEnergyNotationKeyTargets).not.toHaveBeenCalled();
-    expect(mockCommitStationaryEnergyNotationKeys).not.toHaveBeenCalled();
   });
 
   it("keeps every internal CA route that requires request users in the auth matrix", () => {

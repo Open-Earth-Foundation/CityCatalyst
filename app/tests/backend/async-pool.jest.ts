@@ -2,10 +2,7 @@
  * Unit tests for bounded async mapPool (Path B/C parallel chunks).
  */
 import { describe, expect, it } from "@jest/globals";
-import {
-  getLlmChunkConcurrency,
-  mapPool,
-} from "@/backend/asyncPool";
+import { getLlmChunkConcurrency, mapPool } from "@/backend/asyncPool";
 
 describe("getLlmChunkConcurrency", () => {
   it("defaults to 3 for missing or invalid values", () => {
@@ -34,6 +31,19 @@ describe("mapPool", () => {
       return `i${index}`;
     });
     expect(results).toEqual(["i0", "i1", "i2"]);
+  });
+
+  it("invokes onItemComplete with monotonic completed counts", async () => {
+    const seen: number[] = [];
+    await mapPool(
+      [10, 20, 30],
+      2,
+      async (n) => n,
+      async (completed) => {
+        seen.push(completed);
+      },
+    );
+    expect(seen).toEqual([1, 2, 3]);
   });
 
   it("never exceeds the concurrency limit", async () => {
@@ -67,13 +77,5 @@ describe("mapPool", () => {
     expect(started).toContain(0);
     expect(started).toContain(1);
     expect(started.length).toBeLessThan(5);
-  });
-
-  it("invokes onItemComplete with monotonic completed counts", async () => {
-    const seen: number[] = [];
-    await mapPool([10, 20, 30], 2, async (n) => n, async (completed) => {
-      seen.push(completed);
-    });
-    expect(seen).toEqual([1, 2, 3]);
   });
 });

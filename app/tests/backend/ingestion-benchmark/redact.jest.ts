@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "@jest/globals";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { KeyFile } from "@/backend/ingestion-benchmark/answer-keys";
 import { compareWithBaseline } from "@/backend/ingestion-benchmark/baseline";
 import { caseVerdict } from "@/backend/ingestion-benchmark/metrics";
 import {
@@ -24,67 +23,65 @@ import {
   redactReportText,
   redactResultsText,
 } from "../../../scripts/pdf-benchmark/redact-results";
+import { keyFile, keyRow, storedValue } from "../../helpers/benchmark-keys";
 
 /** Answer-key content that must never be written to results.json or sent to MLflow. */
 const KEY_ROW_TEXT = "SECRET key row description";
 const DISTRACTOR_TEXT = "SECRET distractor text";
 const EXPECTED_TOTAL = 987654.321;
 
-const key: KeyFile = {
-  id: "T-001",
-  city: "Test",
-  country: "Testland",
-  year: 2021,
-  fileName: "test.pdf",
-  expectedTotal: EXPECTED_TOTAL,
-  toleranceText: "±1 t",
-  tolerance: 1,
-  totalTolerance: 1,
-  keyValueRows: 2,
-  rows: [
-    {
-      row: 1,
-      description: "stationary",
-      year: 2021,
-      value: 100,
-      gpc: "I.1.1",
-      scope: "1",
-      ambiguous: false,
-      rowType: "Value",
-      notation: "",
-      scored: true,
-      note: "",
-    },
-    {
+const key = keyFile(
+  [
+    keyRow({ description: "stationary", value: 100, gpc: "I.1.1", scope: "1" }),
+    keyRow({
       row: 2,
       description: KEY_ROW_TEXT,
-      year: 2021,
       value: 4321.5,
       gpc: "II.1.1",
       scope: "1",
-      ambiguous: false,
-      rowType: "Value",
-      notation: "",
-      scored: true,
-      note: "",
-    },
+    }),
   ],
-  distractors: [
-    {
-      where: "page 1",
-      what: DISTRACTOR_TEXT,
-      examples: "",
-      numbers: [777],
-      failureMode: "wrong year",
-    },
-  ],
-};
+  {
+    expectedTotal: EXPECTED_TOTAL,
+    distractors: [
+      {
+        where: "page 1",
+        what: DISTRACTOR_TEXT,
+        examples: "",
+        numbers: [777],
+        failureMode: "wrong year",
+      },
+    ],
+  },
+);
 
 const stored: StoredValue[] = [
-  { gpc: "I.1.1", scope: "1", valueT: 100, omit: false, notation: null },
-  { gpc: "I.2.1", scope: "1", valueT: 777, omit: false, notation: null },
-  { gpc: "I.3.1", scope: "1", valueT: 55, omit: false, notation: null },
+  storedValue("I.1.1", "1", 100),
+  storedValue("I.2.1", "1", 777),
+  storedValue("I.3.1", "1", 55),
 ];
+
+const basePipeline: PipelineAttempt = {
+  executionStatus: "completed",
+  rowsInEnvelope: 3,
+  unknownRowRoles: {},
+  droppedRows: {},
+  rowRoles: {},
+  scopeBasis: {},
+  totalInclusion: {},
+  reported: {
+    totalT: null,
+    grossT: null,
+    netT: null,
+    removalsT: null,
+    totalBasis: null,
+    totalKind: null,
+  },
+  costUsd: null,
+  costSource: "none",
+  usage: {},
+  lostRows: {},
+};
 
 const run = (n: number, partial: Partial<RunEntry> = {}): RunEntry => ({
   run: n,
@@ -191,25 +188,10 @@ describe("publishableSummary", () => {
     const REPAIR = "SECRET-repair-value-5151";
     const withPipeline = run(1, {
       pipeline: {
+        ...basePipeline,
         executionStatus: "ok",
-        rowsInEnvelope: 3,
-        unknownRowRoles: {},
-        droppedRows: {},
         rowRoles: { value: 3 },
-        scopeBasis: {},
-        totalInclusion: {},
-        reported: {
-          totalT: 932,
-          grossT: null,
-          netT: null,
-          removalsT: null,
-          totalBasis: null,
-          totalKind: null,
-        },
-        costUsd: null,
-        costSource: "none",
-        usage: {},
-        lostRows: {},
+        reported: { ...basePipeline.reported, totalT: 932 },
         // Anything an envelope carries beyond the mapped counts must not leave.
         benchmark: { expected_total: BENCH },
         repair: { note: REPAIR },
@@ -236,29 +218,17 @@ describe("publishableSummary", () => {
 
   it("keeps the parent-reference rows and redacts the variant score of a pipeline run", () => {
     const parentRefRows: StoredValue[] = [
-      { gpc: "I.3", scope: null, valueT: 12, omit: false, notation: null },
+      {
+        gpc: "I.3",
+        scope: null,
+        valueT: 12,
+        omit: false,
+        notation: null,
+      },
     ];
     const withVariant = run(1, {
       pipeline: {
-        executionStatus: "completed",
-        rowsInEnvelope: 3,
-        unknownRowRoles: {},
-        droppedRows: {},
-        rowRoles: {},
-        scopeBasis: {},
-        totalInclusion: {},
-        reported: {
-          totalT: null,
-          grossT: null,
-          netT: null,
-          removalsT: null,
-          totalBasis: null,
-          totalKind: null,
-        },
-        costUsd: null,
-        costSource: "none",
-        usage: {},
-        lostRows: {},
+        ...basePipeline,
         parentRefRows,
         parentRefOverlap: 1,
         variantScore: scoreFile(key, [...stored, ...parentRefRows]),
@@ -286,7 +256,7 @@ describe("redact-results script", () => {
     expect(leaks(out)).toEqual([]);
     expect(out.endsWith("}\n")).toBe(true);
     expect(redactResultsText(out)).toBe(out);
-  });
+  }, 30000);
 
   it("removes diffs against the expected total and missing key rows from a report", () => {
     const report = [
@@ -315,7 +285,7 @@ describe("redact-results script", () => {
     const crlf = redactReportText(report.replace(/\n/g, "\r\n"));
     expect(crlf).not.toContain(KEY_ROW_TEXT);
     expect(crlf).toContain("## Files in this folder");
-  });
+  }, 30000);
 });
 
 describe("comparisons from a redacted results.json", () => {

@@ -29,20 +29,22 @@ const bundle = (overrides: Partial<CrvaDraftBundle> = {}): CrvaDraftBundle => ({
   ...overrides,
 });
 
+const part = (startPage: number, overrides: Partial<CrvaDraftBundle> = {}) => ({
+  startPage,
+  bundle: bundle(overrides),
+});
+
 const original = { file: "city.pdf", pageCount: 80 };
 
 describe("mergePartBundles", () => {
   it("offsets value and figure pages", () => {
     const merged = mergePartBundles(
       [
-        { startPage: 1, bundle: bundle({ values: [value("A1.1", "x", 40)] }) },
-        {
-          startPage: 41,
-          bundle: bundle({
-            values: [value("A2.1a", "y", 3)],
-            figures: [{ page: 1, imageId: "img", caption: null }],
-          }),
-        },
+        part(1, { values: [value("A1.1", "x", 40)] }),
+        part(41, {
+          values: [value("A2.1a", "y", 3)],
+          figures: [{ page: 1, imageId: "img", caption: null }],
+        }),
       ],
       original,
     );
@@ -53,7 +55,7 @@ describe("mergePartBundles", () => {
 
   it("uses the original file name and page count", () => {
     const merged = mergePartBundles(
-      [{ startPage: 1, bundle: bundle({ values: [value("A1.1", "x", 1)] }) }],
+      [part(1, { values: [value("A1.1", "x", 1)] })],
       original,
     );
     expect(merged.file).toBe("city.pdf");
@@ -64,14 +66,8 @@ describe("mergePartBundles", () => {
   it("dedupes across parts keeping the first by page", () => {
     const merged = mergePartBundles(
       [
-        {
-          startPage: 41,
-          bundle: bundle({ values: [value("A1.1", "Same", 2)] }),
-        },
-        {
-          startPage: 1,
-          bundle: bundle({ values: [value("A1.1", "same", 5)] }),
-        },
+        part(41, { values: [value("A1.1", "Same", 2)] }),
+        part(1, { values: [value("A1.1", "same", 5)] }),
       ],
       original,
     );
@@ -82,8 +78,8 @@ describe("mergePartBundles", () => {
   it("recomputes uncovered fields", () => {
     const merged = mergePartBundles(
       [
-        { startPage: 1, bundle: bundle({ values: [value("A1.1", "x", 1)] }) },
-        { startPage: 41, bundle: bundle({ values: [value("A2.1a", "y", 1)] }) },
+        part(1, { values: [value("A1.1", "x", 1)] }),
+        part(41, { values: [value("A2.1a", "y", 1)] }),
       ],
       original,
     );
@@ -95,33 +91,32 @@ describe("mergePartBundles", () => {
   it("concatenates dropped with offset pages", () => {
     const merged = mergePartBundles(
       [
-        {
-          startPage: 1,
-          bundle: bundle({
-            dropped: [
-              { fieldId: "A1.1", page: 2, quote: "q", reason: "invalid_value" },
-            ],
-          }),
-        },
-        {
-          startPage: 41,
-          bundle: bundle({
-            dropped: [
-              {
-                fieldId: "A1.1",
-                page: 3,
-                quote: "q",
-                reason: "quote_too_short",
-              },
-              {
-                fieldId: "A1.1",
-                page: null,
-                quote: null,
-                reason: "invalid_value",
-              },
-            ],
-          }),
-        },
+        part(1, {
+          dropped: [
+            {
+              fieldId: "A1.1",
+              page: 2,
+              quote: "q",
+              reason: "invalid_value",
+            },
+          ],
+        }),
+        part(41, {
+          dropped: [
+            {
+              fieldId: "A1.1",
+              page: 3,
+              quote: "q",
+              reason: "quote_too_short",
+            },
+            {
+              fieldId: "A1.1",
+              page: null,
+              quote: null,
+              reason: "invalid_value",
+            },
+          ],
+        }),
       ],
       original,
     );

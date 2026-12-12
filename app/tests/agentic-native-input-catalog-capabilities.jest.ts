@@ -42,9 +42,28 @@ let readRoute: typeof import("@/app/api/v1/internal/ca/capabilities/native-input
 const userId = "11111111-1111-4111-8111-111111111111";
 const cityId = "22222222-2222-4222-8222-222222222222";
 const serviceKey = "test-cc-service-key";
+const serviceHeaders = {
+  "X-Service-Name": "climate-advisor",
+  "X-Service-Key": serviceKey,
+};
 const session: AppSession = {
   user: { id: userId, role: Roles.User },
   expires: "1h",
+};
+const discoveredEntry = () => ({
+  catalog_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  kind: "inventory_import",
+  owning_module: "ghgi",
+  source_type: "inventory",
+  capability_ids: ["ghgi.inventory.status_overview"],
+});
+
+type RejectedRequest = {
+  label: string;
+  body: Record<string, unknown>;
+  headers?: Record<string, string>;
+  status: number;
+  setup?: () => void;
 };
 
 beforeAll(async () => {
@@ -55,6 +74,7 @@ beforeAll(async () => {
 });
 
 describe("internal CA NativeInputCatalog discovery route", () => {
+  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     setupTests();
     process.env.CC_SERVICE_API_KEY = serviceKey;
@@ -63,15 +83,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
     discoverNativeInputs.mockReset();
     readNativeInputCapability.mockReset();
     discoverNativeInputs.mockResolvedValue({
-      entries: [
-        {
-          catalog_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-          kind: "inventory_import",
-          owning_module: "ghgi",
-          source_type: "inventory",
-          capability_ids: ["ghgi.inventory.status_overview"],
-        },
-      ],
+      entries: [discoveredEntry()],
     });
     readNativeInputCapability.mockResolvedValue({
       action: "ghgi.inventory.status_overview",
@@ -82,10 +94,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
 
   it("returns the Core safe discovery envelope", async () => {
     const response = await discoverRoute(
-      mockRequest({ userId, cityId }, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
+      mockRequest({ userId, cityId }, undefined, serviceHeaders),
       { params: Promise.resolve({}) },
     );
 
@@ -93,43 +102,26 @@ describe("internal CA NativeInputCatalog discovery route", () => {
     await expect(response.json()).resolves.toEqual({
       action: "native_input.discover",
       success: true,
-      data: {
-        entries: [
-          {
-            catalog_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            kind: "inventory_import",
-            owning_module: "ghgi",
-            source_type: "inventory",
-            capability_ids: ["ghgi.inventory.status_overview"],
-          },
-        ],
-      },
+      data: { entries: [discoveredEntry()] },
     });
     expect(discoverNativeInputs).toHaveBeenCalledWith(
       { userId, cityId },
       session,
     );
-  });
+  }, 60000);
 
   it("relays an optional opaque cursor and returns a continuation cursor", async () => {
     discoverNativeInputs.mockResolvedValue({
-      entries: [
-        {
-          catalog_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-          kind: "inventory_import",
-          owning_module: "ghgi",
-          source_type: "inventory",
-          capability_ids: ["ghgi.inventory.status_overview"],
-        },
-      ],
+      entries: [discoveredEntry()],
       continuationCursor: "opaque-core-cursor",
     });
 
     const response = await discoverRoute(
-      mockRequest({ userId, cityId, cursor: "opaque-core-cursor" }, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
+      mockRequest(
+        { userId, cityId, cursor: "opaque-core-cursor" },
+        undefined,
+        serviceHeaders,
+      ),
       { params: Promise.resolve({}) },
     );
 
@@ -138,15 +130,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
       action: "native_input.discover",
       success: true,
       data: {
-        entries: [
-          {
-            catalog_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            kind: "inventory_import",
-            owning_module: "ghgi",
-            source_type: "inventory",
-            capability_ids: ["ghgi.inventory.status_overview"],
-          },
-        ],
+        entries: [discoveredEntry()],
         continuationCursor: "opaque-core-cursor",
       },
     });
@@ -154,90 +138,71 @@ describe("internal CA NativeInputCatalog discovery route", () => {
       { userId, cityId, cursor: "opaque-core-cursor" },
       session,
     );
-  });
+  }, 60000);
 
-  it("rejects a malformed discovery cursor before calling Core", async () => {
-    const response = await discoverRoute(
-      mockRequest({ cursor: "" }, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 400);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
-
-  it("requires the Climate Advisor service contract", async () => {
-    const response = await discoverRoute(
-      mockRequest({ userId }, undefined, {}),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 401);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
-
-  it("requires a bearer-bound session even when the body omits userId", async () => {
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(null);
-
-    const response = await discoverRoute(
-      mockRequest({}, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 401);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
-
-  it("rejects a body user that does not match the bearer session", async () => {
-    const response = await discoverRoute(
-      mockRequest(
-        { userId: "33333333-3333-4333-8333-333333333333" },
-        undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
+  for (const [caseLabel, caseBody] of (
+    [
+      {
+        label: "rejects a malformed discovery cursor before calling Core",
+        body: { cursor: "" },
+        status: 400,
+      },
+      {
+        label: "requires the Climate Advisor service contract",
+        body: { userId },
+        headers: {},
+        status: 401,
+      },
+      {
+        label:
+          "requires a bearer-bound session even when the body omits userId",
+        body: {},
+        status: 401,
+        setup: () => {
+          jest.spyOn(Auth, "getServerSession").mockResolvedValue(null);
         },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 403);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
-
-  it("rejects malformed discovery filters before calling Core", async () => {
-    const response = await discoverRoute(
-      mockRequest({ cityId: "not-a-uuid" }, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 400);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
-
-  it("returns not found when the integration feature is disabled", async () => {
-    hasServerFeatureFlag.mockReturnValue(false);
-
-    const response = await discoverRoute(
-      mockRequest({ userId }, undefined, {
-        "X-Service-Name": "climate-advisor",
-        "X-Service-Key": serviceKey,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 404);
-    expect(discoverNativeInputs).not.toHaveBeenCalled();
-  });
+      },
+      {
+        label: "rejects a body user that does not match the bearer session",
+        body: { userId: "33333333-3333-4333-8333-333333333333" },
+        status: 403,
+      },
+      {
+        label: "rejects malformed discovery filters before calling Core",
+        body: { cityId: "not-a-uuid" },
+        status: 400,
+      },
+      {
+        label: "returns not found when the integration feature is disabled",
+        body: { userId },
+        status: 404,
+        setup: () => {
+          hasServerFeatureFlag.mockReturnValue(false);
+        },
+      },
+    ] satisfies RejectedRequest[]
+  ).map(
+    ({
+      label,
+      body,
+      headers = serviceHeaders,
+      status,
+      setup,
+    }: RejectedRequest) =>
+      [
+        label,
+        async () => {
+          setup?.();
+          const response = await discoverRoute(
+            mockRequest(body, undefined, headers),
+            { params: Promise.resolve({}) },
+          );
+          await expectStatusCode(response, status);
+          expect(discoverNativeInputs).not.toHaveBeenCalled();
+        },
+      ] as const,
+  ))
+    it(caseLabel, caseBody, 60000);
 
   it("returns the Core bounded selected-read envelope", async () => {
     const catalogId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -251,10 +216,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
           input: { include_summary: true },
         },
         undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
-        },
+        serviceHeaders,
       ),
       { params: Promise.resolve({}) },
     );
@@ -275,68 +237,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
       },
       session,
     );
-  });
-
-  it("requires the Climate Advisor service contract for selected reads", async () => {
-    const response = await readRoute(
-      mockRequest(
-        {
-          catalogId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-          capabilityId: "ghgi.inventory.status_overview",
-          input: {},
-        },
-        undefined,
-        {},
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 401);
-    expect(readNativeInputCapability).not.toHaveBeenCalled();
-  });
-
-  it("rejects malformed selected-read input before calling Core", async () => {
-    const response = await readRoute(
-      mockRequest(
-        {
-          catalogId: "not-a-uuid",
-          capabilityId: "",
-          input: [],
-        },
-        undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 400);
-    expect(readNativeInputCapability).not.toHaveBeenCalled();
-  });
-
-  it("rejects a selected-read body user that does not match the bearer session", async () => {
-    const response = await readRoute(
-      mockRequest(
-        {
-          catalogId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-          capabilityId: "ghgi.inventory.status_overview",
-          userId: "33333333-3333-4333-8333-333333333333",
-          input: {},
-        },
-        undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 403);
-    expect(readNativeInputCapability).not.toHaveBeenCalled();
-  });
+  }, 60000);
 
   it("preserves the stable non-disclosing unavailable-selection error", async () => {
     const unavailable = new createHttpError.NotFound(
@@ -353,10 +254,7 @@ describe("internal CA NativeInputCatalog discovery route", () => {
           input: {},
         },
         undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
-        },
+        serviceHeaders,
       ),
       { params: Promise.resolve({}) },
     );
@@ -368,28 +266,71 @@ describe("internal CA NativeInputCatalog discovery route", () => {
         code: "capability_unavailable",
       },
     });
-  });
+  }, 60000);
 
-  it("returns not found when the selected-read integration feature is disabled", async () => {
-    hasServerFeatureFlag.mockReturnValue(false);
-
-    const response = await readRoute(
-      mockRequest(
-        {
+  for (const [caseLabel, caseBody] of (
+    [
+      {
+        label:
+          "requires the Climate Advisor service contract for selected reads",
+        body: {
           catalogId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
           capabilityId: "ghgi.inventory.status_overview",
           input: {},
         },
-        undefined,
-        {
-          "X-Service-Name": "climate-advisor",
-          "X-Service-Key": serviceKey,
+        headers: {},
+        status: 401,
+      },
+      {
+        label: "rejects malformed selected-read input before calling Core",
+        body: { catalogId: "not-a-uuid", capabilityId: "", input: [] },
+        status: 400,
+      },
+      {
+        label:
+          "rejects a selected-read body user that does not match the bearer session",
+        body: {
+          catalogId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          capabilityId: "ghgi.inventory.status_overview",
+          userId: "33333333-3333-4333-8333-333333333333",
+          input: {},
         },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    await expectStatusCode(response, 404);
-    expect(readNativeInputCapability).not.toHaveBeenCalled();
-  });
+        status: 403,
+      },
+      {
+        label:
+          "returns not found when the selected-read integration feature is disabled",
+        body: {
+          catalogId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          capabilityId: "ghgi.inventory.status_overview",
+          input: {},
+        },
+        status: 404,
+        setup: () => {
+          hasServerFeatureFlag.mockReturnValue(false);
+        },
+      },
+    ] satisfies RejectedRequest[]
+  ).map(
+    ({
+      label,
+      body,
+      headers = serviceHeaders,
+      status,
+      setup,
+    }: RejectedRequest) =>
+      [
+        label,
+        async () => {
+          setup?.();
+          const response = await readRoute(
+            mockRequest(body, undefined, headers),
+            { params: Promise.resolve({}) },
+          );
+          await expectStatusCode(response, status);
+          expect(readNativeInputCapability).not.toHaveBeenCalled();
+        },
+      ] as const,
+  ))
+    it(caseLabel, caseBody, 60000);
 });

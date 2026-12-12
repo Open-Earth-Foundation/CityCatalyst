@@ -37,6 +37,26 @@ function registry() {
   };
 }
 
+async function registerNotes() {
+  const pool = new MemoryIngestDocumentPool();
+  const catalogs = registry();
+  catalogs.pool = pool;
+  const registered = await registerCnbUploadOnPool(
+    pool,
+    {
+      uploadId: UPLOAD_ID,
+      cityId: CITY_ID,
+      userId: "owner-user",
+      filename: "notes.md",
+      contentHash: "c".repeat(64),
+      buffer: Buffer.from("# notes"),
+      markdownReady: true,
+    },
+    catalogs,
+  );
+  return { pool, registered };
+}
+
 describe("CNB Path B registration", () => {
   it("stores a run-scoped document and a cnb_upload catalog keyed by the CA upload id", async () => {
     const pool = new MemoryIngestDocumentPool();
@@ -114,7 +134,9 @@ describe("CNB Path B registration", () => {
     expect((await pool.get(first.documentId))?.catalogId ?? null).toBeNull();
     const second = await registerCnbUploadOnPool(pool, input, catalogs);
     expect(second.catalogId).toBe(first.catalogId);
-    expect((await pool.get(second.documentId))?.catalogId).toBe(first.catalogId);
+    expect((await pool.get(second.documentId))?.catalogId).toBe(
+      first.catalogId,
+    );
   });
 
   it("stores a new document when the same bytes are uploaded after withdraw", async () => {
@@ -149,22 +171,7 @@ describe("CNB Path B registration", () => {
   });
 
   it("repairs catalog visibility when promote is retried after a partial update", async () => {
-    const pool = new MemoryIngestDocumentPool();
-    const catalogs = registry();
-    catalogs.pool = pool;
-    const registered = await registerCnbUploadOnPool(
-      pool,
-      {
-        uploadId: UPLOAD_ID,
-        cityId: CITY_ID,
-        userId: "owner-user",
-        filename: "notes.md",
-        contentHash: "c".repeat(64),
-        buffer: Buffer.from("# notes"),
-        markdownReady: true,
-      },
-      catalogs,
-    );
+    const { pool, registered } = await registerNotes();
     await pool.publishPathB((await pool.get(registered.documentId))!);
     pool.documents.set(registered.documentId, {
       ...(await pool.get(registered.documentId))!,
@@ -186,22 +193,7 @@ describe("CNB Path B registration", () => {
   });
 
   it("promotes a concept-note attachment to a city document other modules can reuse", async () => {
-    const pool = new MemoryIngestDocumentPool();
-    const catalogs = registry();
-    catalogs.pool = pool;
-    const registered = await registerCnbUploadOnPool(
-      pool,
-      {
-        uploadId: UPLOAD_ID,
-        cityId: CITY_ID,
-        userId: "owner-user",
-        filename: "notes.md",
-        contentHash: "c".repeat(64),
-        buffer: Buffer.from("# notes"),
-        markdownReady: true,
-      },
-      catalogs,
-    );
+    const { pool, registered } = await registerNotes();
     const promoted = await pool.promoteToCity(registered.documentId);
     expect(promoted.visibility).toBe("city");
     expect(() => assertDocumentReusable(promoted)).not.toThrow();
@@ -240,9 +232,11 @@ describe("withdrawn document byte clock", () => {
   });
 
   it("does not treat Climate Advisor prefixes as pool-owned objects", () => {
-    expect(isClimateAdvisorObjectKey("pdf-ocr/sources/concept_note_upload/x/source.pdf")).toBe(
-      true,
-    );
+    expect(
+      isClimateAdvisorObjectKey(
+        "pdf-ocr/sources/concept_note_upload/x/source.pdf",
+      ),
+    ).toBe(true);
     expect(isClimateAdvisorObjectKey("ingest/documents/abc")).toBe(false);
     expect(isClimateAdvisorObjectKey(null)).toBe(false);
   });

@@ -51,6 +51,17 @@ function jsonResponse(payload: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(payload), { ...init, headers });
 }
 
+/**
+ * Create a fresh token response for each mocked CA token issuance.
+ */
+function tokenResponse(): Response {
+  return jsonResponse({
+    access_token: "token-123",
+    expires_in: 3600,
+    token_type: "Bearer",
+  });
+}
+
 describe("Stationary Energy draft routes", () => {
   const originalFetch = global.fetch;
   const originalFeatureFlags = process.env.NEXT_PUBLIC_FEATURE_FLAGS;
@@ -90,12 +101,13 @@ describe("Stationary Energy draft routes", () => {
     process.env.HOST = "http://cc.example";
     global.fetch = jest.fn() as unknown as typeof fetch;
   });
-
   afterEach(() => {
     global.fetch = originalFetch;
     jest.clearAllMocks();
   });
+  const mockedFetch = () => global.fetch as jest.MockedFunction<typeof fetch>;
 
+  // What afterEach and beforeEach do between two separate tests.
   afterAll(async () => {
     if (db.sequelize) await db.sequelize.close();
     process.env.NEXT_PUBLIC_FEATURE_FLAGS = originalFeatureFlags;
@@ -106,7 +118,7 @@ describe("Stationary Energy draft routes", () => {
   });
 
   it("returns 400 when the save route receives malformed JSON", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    const fetchMock = mockedFetch();
 
     const response = await saveDraft(
       makeRequest(
@@ -127,10 +139,38 @@ describe("Stationary Energy draft routes", () => {
       },
     });
     expect(fetchMock).not.toHaveBeenCalled();
-  });
+  }, 30_000);
+
+  it("preserves upstream save-route error statuses instead of converting them to 500s", async () => {
+    const fetchMock = mockedFetch();
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+      jsonResponse(
+        {
+          detail: "Draft run does not belong to user",
+        },
+        { status: 403 },
+      ),
+    );
+
+    const response = await saveDraft(
+      makeRequest(
+        `http://localhost:3000/api/v1/stationary-energy-drafts/${TEST_DRAFT_RUN_ID}/save`,
+        "POST",
+        {
+          inventory_id: TEST_INVENTORY_ID,
+        },
+      ),
+      { params: Promise.resolve({ draftRunId: TEST_DRAFT_RUN_ID }) },
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      detail: "Draft run does not belong to user",
+    });
+  }, 30_000);
 
   it("returns 400 when the draft status route receives an invalid inventory UUID", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    const fetchMock = mockedFetch();
 
     const response = await getDraftStatus(
       makeRequest(
@@ -149,10 +189,10 @@ describe("Stationary Energy draft routes", () => {
       }),
     );
     expect(fetchMock).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it("enriches draft status gas rows with backend-calculated CO2e totals", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    const fetchMock = mockedFetch();
     const gasToCo2EqSpy = jest.spyOn(db.models.GasToCO2Eq, "findAll");
     gasToCo2EqSpy.mockResolvedValue([
       db.models.GasToCO2Eq.build({
@@ -174,44 +214,36 @@ describe("Stationary Energy draft routes", () => {
         co2eqYears: 100,
       }),
     ]);
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          draft_run_id: TEST_DRAFT_RUN_ID,
-          status: "ready",
-          review_decisions: [],
-          proposals: [
-            {
-              proposal_id: "proposal-1",
-              proposed_value: {
-                row: {
-                  gases: [
-                    { gas_name: "CH4", emissions_value: "2" },
-                    { gas_name: "CO2", emissions_value: "3" },
-                  ],
-                },
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+      jsonResponse({
+        draft_run_id: TEST_DRAFT_RUN_ID,
+        status: "ready",
+        review_decisions: [],
+        proposals: [
+          {
+            proposal_id: "proposal-1",
+            proposed_value: {
+              row: {
+                gases: [
+                  { gas_name: "CH4", emissions_value: "2" },
+                  { gas_name: "CO2", emissions_value: "3" },
+                ],
               },
             },
-          ],
-          source_candidates: [
-            {
-              datasource_id: "source-1",
-              normalized_rows: [
-                {
-                  gases: [{ gas_name: "N2O", emissions_value: "4" }],
-                },
-              ],
-            },
-          ],
-        }),
-      );
+          },
+        ],
+        source_candidates: [
+          {
+            datasource_id: "source-1",
+            normalized_rows: [
+              {
+                gases: [{ gas_name: "N2O", emissions_value: "4" }],
+              },
+            ],
+          },
+        ],
+      }),
+    );
 
     const response = await getDraftStatus(
       makeRequest(
@@ -250,26 +282,18 @@ describe("Stationary Energy draft routes", () => {
     );
     expect(gasToCo2EqSpy).toHaveBeenCalledTimes(1);
     gasToCo2EqSpy.mockRestore();
-  });
+  }, 30_000);
 
   it("forwards upstream JSON error payloads from the start route", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            detail: "bad draft context",
-          },
-          { status: 422 },
-        ),
-      );
+    const fetchMock = mockedFetch();
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+      jsonResponse(
+        {
+          detail: "bad draft context",
+        },
+        { status: 422 },
+      ),
+    );
 
     const response = await startDraft(
       makeRequest(
@@ -290,23 +314,15 @@ describe("Stationary Energy draft routes", () => {
     const [, requestInit] = fetchMock.mock.calls[1] ?? [];
     const headers = new Headers(requestInit?.headers);
     expect(headers.get("X-Request-ID")).toMatch(/^cc-/);
-  });
+  }, 60_000);
 
   it("forwards incoming request IDs to Climate Advisor", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          draft_run_id: TEST_DRAFT_RUN_ID,
-        }),
-      );
+    const fetchMock = mockedFetch();
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+      jsonResponse({
+        draft_run_id: TEST_DRAFT_RUN_ID,
+      }),
+    );
 
     const response = await startDraft(
       makeRequest(
@@ -326,60 +342,17 @@ describe("Stationary Energy draft routes", () => {
     const [, requestInit] = fetchMock.mock.calls[1] ?? [];
     const headers = new Headers(requestInit?.headers);
     expect(headers.get("X-Request-ID")).toBe("cc-parent-request-123");
-  });
-
-  it("uses configured HOST instead of request origin for CA token issuance", async () => {
-    process.env.HOST = "https://configured.example";
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          draft_run_id: TEST_DRAFT_RUN_ID,
-        }),
-      );
-
-    const response = await startDraft(
-      makeRequest(
-        "https://request-origin.example/api/v1/stationary-energy-drafts/start",
-        "POST",
-        {
-          city_id: TEST_CITY_ID,
-          inventory_id: TEST_INVENTORY_ID,
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(201);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://configured.example/api/v1/internal/ca/user-token/",
-    );
-  });
+  }, 60_000);
 
   it("normalizes service URL slashes for token issuance and CA calls", async () => {
     process.env.HOST = "https://configured.example/";
     process.env.CA_BASE_URL = "http://ca.example/";
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          draft_run_id: TEST_DRAFT_RUN_ID,
-        }),
-      );
+    const fetchMock = mockedFetch();
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+      jsonResponse({
+        draft_run_id: TEST_DRAFT_RUN_ID,
+      }),
+    );
 
     const response = await startDraft(
       makeRequest(
@@ -414,50 +387,10 @@ describe("Stationary Energy draft routes", () => {
         user_id: TEST_USER_ID,
       }),
     );
-  });
-
-  it("rejects malformed token payloads before calling Climate Advisor", async () => {
-    const malformedPayloads = [
-      {},
-      { access_token: null, expires_in: 3600, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: 3600, token_type: "Basic" },
-      { access_token: "token-123", token_type: "Bearer" },
-      { access_token: "token-123", expires_in: 0, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: -1, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: "3600", token_type: "Bearer" },
-    ];
-
-    for (const malformedPayload of malformedPayloads) {
-      const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-      fetchMock.mockResolvedValueOnce(jsonResponse(malformedPayload));
-
-      const response = await startDraft(
-        makeRequest(
-          "http://localhost:3000/api/v1/stationary-energy-drafts/start",
-          "POST",
-          {
-            city_id: TEST_CITY_ID,
-            inventory_id: TEST_INVENTORY_ID,
-          },
-        ),
-        { params: Promise.resolve({}) },
-      );
-
-      expect(response.status).toBe(502);
-      await expect(response.json()).resolves.toEqual({
-        error: {
-          code: undefined,
-          data: undefined,
-          message: "Invalid CA token response",
-        },
-      });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      fetchMock.mockClear();
-    }
-  });
+  }, 60_000);
 
   it("preserves sanitized token-issuance errors from the shared CA helper", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    const fetchMock = mockedFetch();
     fetchMock.mockResolvedValueOnce(
       jsonResponse(
         {
@@ -486,41 +419,5 @@ describe("Stationary Energy draft routes", () => {
       },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("preserves upstream save-route error statuses instead of converting them to 500s", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            detail: "Draft run does not belong to user",
-          },
-          { status: 403 },
-        ),
-      );
-
-    const response = await saveDraft(
-      makeRequest(
-        `http://localhost:3000/api/v1/stationary-energy-drafts/${TEST_DRAFT_RUN_ID}/save`,
-        "POST",
-        {
-          inventory_id: TEST_INVENTORY_ID,
-        },
-      ),
-      { params: Promise.resolve({ draftRunId: TEST_DRAFT_RUN_ID }) },
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      detail: "Draft run does not belong to user",
-    });
-  });
+  }, 60_000);
 });

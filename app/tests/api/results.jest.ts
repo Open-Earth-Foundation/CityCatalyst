@@ -8,7 +8,11 @@ import {
   setupTests,
   testUserID,
 } from "../helpers";
-import { createTestData, cleanupTestData, TestData } from "../helpers/testDataCreationHelper";
+import {
+  createTestData,
+  cleanupTestData,
+  TestData,
+} from "../helpers/testDataCreationHelper";
 
 import { Inventory } from "@/models/Inventory";
 import {
@@ -41,11 +45,11 @@ describe("Results API", () => {
     // Create proper test data hierarchy
     testData = await createTestData({
       cityName: locode,
-      countryLocode: "XX"
+      countryLocode: "XX",
     });
 
     // Get the created city
-    city = await db.models.City.findByPk(testData.cityId) as City;
+    city = (await db.models.City.findByPk(testData.cityId)) as City;
     if (!city) {
       throw new Error(`Failed to find city with ID ${testData.cityId}`);
     }
@@ -273,29 +277,15 @@ describe("Results API", () => {
   it("should return empty arrays when Inventory has no data", async () => {
     const emptyInventoryId = randomUUID();
 
-    // Ensure the city exists before creating the inventory
-    const cityExists = await db.models.City.findByPk(city.cityId);
-    if (!cityExists) {
-      throw new Error(`City with ID ${city.cityId} does not exist`);
-    }
-
-    let emptyInventory;
-    try {
-      emptyInventory = await db.models.Inventory.create({
-        inventoryId: emptyInventoryId,
-        ...baseInventory,
-        inventoryName: "ReportResultEmptyInventory",
-        cityId: city.cityId,
-        inventoryType: InventoryTypeEnum.GPC_BASIC,
-        globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-        year: 2022,
-      });
-    } catch (error) {
-      console.error("Failed to create inventory:", error);
-      console.error("City ID:", city.cityId);
-      console.error("City exists:", await db.models.City.findByPk(city.cityId));
-      throw error;
-    }
+    const emptyInventory = await db.models.Inventory.create({
+      inventoryId: emptyInventoryId,
+      ...baseInventory,
+      inventoryName: "ReportResultEmptyInventory",
+      cityId: city.cityId,
+      inventoryType: InventoryTypeEnum.GPC_BASIC,
+      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
+      year: 2022,
+    });
     const req = mockRequest();
     const res = await getResults(req, {
       params: Promise.resolve({ inventory: emptyInventory.inventoryId }),

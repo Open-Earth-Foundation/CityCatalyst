@@ -1,6 +1,6 @@
 /**
  * OpenAI adapter for the universal LLM wrapper.
- * Uses chat completions only; no assistants or tools. Add other adapters (e.g. anthropic-adapter.ts) alongside.
+ * Uses chat completions, including single structured function calls.
  */
 
 import OpenAI from "openai";
@@ -74,6 +74,7 @@ export async function openaiComplete(
     maxRetries: 0,
   });
 
+  const fn = options.functionCall;
   const body: OpenAI.Chat.ChatCompletionCreateParams = {
     model: model.name,
     messages: options.messages.map(toOpenAIMessage),
@@ -85,18 +86,24 @@ export async function openaiComplete(
     ...(model.reasoningEffort !== undefined && {
       reasoning_effort: model.reasoningEffort,
     }),
-    ...(options.jsonSchema
+    ...(fn
       ? {
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: options.jsonSchema.name,
-              schema: options.jsonSchema.schema,
-              strict: true,
-            },
-          },
+          tools: [{ type: "function", function: { ...fn, strict: true } }],
+          tool_choice: { type: "function", function: { name: fn.name } },
+          parallel_tool_calls: false,
         }
-      : options.jsonMode && { response_format: { type: "json_object" } }),
+      : options.jsonSchema
+        ? {
+            response_format: {
+              type: "json_schema",
+              json_schema: {
+                name: options.jsonSchema.name,
+                schema: options.jsonSchema.schema,
+                strict: true,
+              },
+            },
+          }
+        : options.jsonMode && { response_format: { type: "json_object" } }),
   };
 
   const controller = new AbortController();
@@ -110,7 +117,21 @@ export async function openaiComplete(
     clearTimeout(timeoutId);
 
     const choice = response.choices?.[0];
-    const content = choice?.message?.content ?? "";
+    let content = choice?.message?.content ?? "";
+    if (fn) {
+      const calls = choice?.message?.tool_calls;
+      if (
+        calls?.length !== 1 ||
+        calls[0].type !== "function" ||
+        calls[0].function.name !== fn.name
+      ) {
+        throw new LLMError(
+          "Missing or unexpected function call",
+          LLMErrorCode.BAD_REQUEST,
+        );
+      }
+      content = calls[0].function.arguments;
+    }
     const usage = response.usage
       ? {
           promptTokens: response.usage.prompt_tokens,

@@ -22,7 +22,7 @@
 
 export { createLLMClient } from "./client";
 export type { LLMClient } from "./client";
-export { loadLLMConfig } from "./config";
+export { loadLLMConfig, loadLLMFileConfig } from "./config";
 export { LLMError, LLMErrorCode } from "./types";
 export type {
   LLMConfig,

@@ -3,7 +3,7 @@
  *
  * Request/response shapes for the four `hiap-meed` endpoints, extracted from the
  * prototype (`meed-mitigation-prioritizer-frontend`: `lib/hiapApi.ts`, `lib/reportApi.ts`).
- * This is the week-0 contract artifact from docs/MeedModuleMigration.md §5.7 — the
+ * This is the week-0 contract artifact of the MEED+ migration: the
  * frontend builds against these types while the backend service layer is built.
  *
  * Endpoints (all POST, `{ meta, requestData }` envelope, built server-side):

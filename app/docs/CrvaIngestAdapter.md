@@ -42,7 +42,7 @@ The adapter's `A2.4a` corresponds to field `A2.4` in the CC-1227 answer keys. Th
 - Ratings: probability, frequency, intensity, magnitude and degree. The scale is pending C40.
 - `OEF` and `Manual` fields, B2, C2, E2, and every other field not listed above.
 - Saving to a database, an upload route, a review UI and durable drafts (CC-956).
-- PDFs over 20 MiB. The plugin rejects them in v0. The eval harness splits them by page range (parts of at most 15 MiB, pages mapped back to the original); see [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md).
+- PDFs over 20 MiB. The plugin rejects them in v0. The eval harness splits them by page range (parts of at most 15 MiB, pages mapped back to the original).
 
 Code does not enforce the ratings and figures scope. The prompt excludes them and a stray `probability` key is removed, but free text can still hold a rating, and a value can quote a figure caption. Runs 4 and 5 had neither. The reviewer checks this.
 
@@ -148,4 +148,4 @@ npx tsx scripts/crva-eval/run-adapter.ts --pdf <path-to-pdf> --city <slug> --run
 npx tsx scripts/crva-eval/score-run.ts --gold <path-to-gold.xlsx> --run reports/crva-eval/<city>/<timestamp>/run-1.json --city <slug>
 ```
 
-Options, environment variables and outputs are in [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md). The plugin sends the item bytes as a `data:` URL by default, because Mistral cannot fetch the `madrid.es` link (error 3310).
+The plugin sends the item bytes as a `data:` URL by default, because Mistral cannot fetch the `madrid.es` link (error 3310).

@@ -5,7 +5,7 @@ import { logger } from "@/modules/shared";
  * Server-side reader for the Global API endpoints the MEED+ module consumes.
  *
  * The prototype called these endpoints directly from the browser (16 call
- * sites — see docs/MeedModuleMigration-Inventory.md §1); routing them through
+ * sites); routing them through
  * here gives the module one API boundary and keeps filtering consistent with
  * what `hiap-meed` reads server-side.
  *
@@ -50,9 +50,7 @@ export class MeedGlobalApiService {
   public static async fetchPopulationHistory(
     actorId: string,
   ): Promise<unknown | null> {
-    return this.fetchJson(
-      `/api/v1/population/${encodeURIComponent(actorId)}`,
-    );
+    return this.fetchJson(`/api/v1/population/${encodeURIComponent(actorId)}`);
   }
 
   /** Policy-alignment scores per action, with top evidence rows. */

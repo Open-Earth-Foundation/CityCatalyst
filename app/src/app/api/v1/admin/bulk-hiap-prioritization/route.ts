@@ -3,11 +3,8 @@
  *
  * Processes High Impact Action Prioritization for multiple cities in batches.
  *
- * See ./README.md for comprehensive documentation including:
- * - Architecture diagrams
- * - Status flow
- * - Cron job integration
- * - Progress monitoring
+ * The check-hiap-jobs cron starts each next batch; its README covers the
+ * status flow and monitoring.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "@/util/api";
@@ -70,35 +67,39 @@ const bulkPrioritizationSchema = z.object({
  *       404:
  *         description: Project not found
  */
-export const GET = apiHandler(async (req: NextRequest, { session, searchParams }) => {
-  // Check authentication first
-  if (!session) {
-    throw new createHttpError.Unauthorized("Unauthorized");
-  }
+export const GET = apiHandler(
+  async (req: NextRequest, { session, searchParams }) => {
+    // Check authentication first
+    if (!session) {
+      throw new createHttpError.Unauthorized("Unauthorized");
+    }
 
-  // Then check authorization (admin-only endpoint)
-  UserService.validateIsAdmin(session);
+    // Then check authorization (admin-only endpoint)
+    UserService.validateIsAdmin(session);
 
-  const projectId = searchParams.projectId;
-  const actionType = searchParams.actionType;
+    const projectId = searchParams.projectId;
+    const actionType = searchParams.actionType;
 
-  if (!projectId || !actionType) {
-    throw new createHttpError.BadRequest("projectId and actionType are required");
-  }
+    if (!projectId || !actionType) {
+      throw new createHttpError.BadRequest(
+        "projectId and actionType are required",
+      );
+    }
 
-  // Verify project exists
-  const project = await db.models.Project.findByPk(projectId);
-  if (!project) {
-    throw new createHttpError.NotFound("Project not found");
-  }
+    // Verify project exists
+    const project = await db.models.Project.findByPk(projectId);
+    if (!project) {
+      throw new createHttpError.NotFound("Project not found");
+    }
 
-  const batches = await BulkHiapPrioritizationService.getBatchStatus({
-    projectId,
-    actionType: actionType as ACTION_TYPES,
-  });
+    const batches = await BulkHiapPrioritizationService.getBatchStatus({
+      projectId,
+      actionType: actionType as ACTION_TYPES,
+    });
 
-  return NextResponse.json({ data: { batches } });
-});
+    return NextResponse.json({ data: { batches } });
+  },
+);
 
 /**
  * @swagger

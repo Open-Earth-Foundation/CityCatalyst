@@ -1,6 +1,8 @@
 // Types owned by the `shared` package, split out of src/util/types.ts (CC-1312).
 // Other packages import them from "@/modules/shared".
 
+import type { UserFileAttributes } from "@/models/UserFile";
+
 export interface CityYearData {
   year: number;
   inventoryId: string;
@@ -23,7 +25,7 @@ export interface fileContentValues {
 
 export interface UserFileResponse {
   id: string;
-  userId: string;
+  userId: UserFileAttributes["userId"];
   cityId: string;
   fileReference: string;
   url: string;

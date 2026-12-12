@@ -2,8 +2,8 @@
  * TEMPORARY client-side persistence for MEED+ wizard choices, keyed per
  * inventory. This replaces the prototype's `hiap:{locode}:*` localStorage
  * families 1:1 until the CityCatalyst backend persistence lands
- * (MeedPreferences / MeedExclusion / MeedRanking models — Milan's track,
- * see docs/MeedModuleMigration.md §6.B). Swap these helpers for RTK Query
+ * (MeedPreferences / MeedExclusion / MeedRanking models — Milan's track).
+ * Swap these helpers for RTK Query
  * mutations then; the call sites should not need to change shape.
  */
 

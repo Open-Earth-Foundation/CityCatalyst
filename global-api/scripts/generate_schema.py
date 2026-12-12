@@ -698,9 +698,9 @@ def _dbml_fallback(metadata: MetaData) -> str:
     refs_seen: set = set()
     for table in sorted(metadata.tables.values(), key=lambda t: (t.schema or "", t.name)):
         src_name = f'"{table.schema}"."{table.name}"' if table.schema else f'"{table.name}"'
-        for constraint in table.constraints:
-            if not isinstance(constraint, sa.ForeignKeyConstraint):
-                continue
+        # table.constraints is a set; sort it so the output is stable between runs.
+        fk_constraints = [c for c in table.constraints if isinstance(c, sa.ForeignKeyConstraint)]
+        for constraint in sorted(fk_constraints, key=lambda c: [fk.parent.name for fk in c.elements]):
             for fk in constraint.elements:
                 try:
                     tgt_col = fk.column
@@ -721,7 +721,7 @@ def _dbml_fallback(metadata: MetaData) -> str:
                     pass
         # Also check per-column FKs
         for col in table.columns:
-            for fk in col.foreign_keys:
+            for fk in sorted(col.foreign_keys, key=lambda fk: fk.target_fullname):
                 try:
                     tgt_col = fk.column
                     tgt_table = tgt_col.table

@@ -147,7 +147,6 @@ class HistoryManager:
         """
         retention_cfg = self.settings.llm.conversation.retention
         if not retention_cfg:
-            # No pruning configured; return all messages with tools intact
             return (
                 self._messages_to_context(messages, prune_for_llm=False),
                 len(messages),
@@ -163,9 +162,6 @@ class HistoryManager:
         if prune_tools_for_llm is None:
             prune_tools_for_llm = True
 
-        # Calculate how many messages to preserve with full tools
-        # A "turn" is a pair (user_message, assistant_response)
-        # So preserve_turns * 2 messages (approximately)
         preserve_message_count = preserve_turns * 2
 
         total_messages = len(messages)
@@ -196,7 +192,6 @@ class HistoryManager:
                 msg_dict = self._message_to_dict(msg, include_tools=False)
                 context.append(msg_dict)
 
-            # Latest messages keep full tools
             preserved_messages = messages[pruned_count:]
             for msg in preserved_messages:
                 msg_dict = self._message_to_dict(msg, include_tools=True)
@@ -204,7 +199,6 @@ class HistoryManager:
                 if msg.role == MessageRole.ASSISTANT and msg.tools_used:
                     context.extend(self._tool_context_to_messages(msg.tools_used))
         else:
-            # No pruning: include all messages with full tools
             for msg in messages:
                 msg_dict = self._message_to_dict(msg, include_tools=True)
                 context.append(msg_dict)

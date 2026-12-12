@@ -14,7 +14,6 @@ import json
 from typing import List, Dict, Any
 from app.services.get_ccra import get_ccra
 
-# Define the base path to the off_app_cap directory
 BASE_DIR = Path(__file__).parent.parent.parent
 BASE_PATH_CITIES = BASE_DIR / "data" / "city_data"
 

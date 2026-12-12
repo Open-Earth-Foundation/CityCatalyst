@@ -101,8 +101,6 @@ from app.db.session import get_session  # type: ignore
 async def create_database_tables(engine) -> None:
     """Create database tables if they don't exist."""
     async with engine.begin() as conn:
-        # Import models to ensure they are registered with SQLAlchemy
-        # Create all tables for the vector models
         await conn.run_sync(DocumentEmbedding.metadata.create_all)
 
 

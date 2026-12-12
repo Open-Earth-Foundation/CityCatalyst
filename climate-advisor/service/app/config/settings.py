@@ -445,7 +445,6 @@ class RetentionConfig(BaseModel):
     # are injected as additional SYSTEM messages (role/content only) for preserved turns.
     preserve_turns: Optional[int] = 10
 
-    # Maximum number of messages to load from database per request
     max_loaded_messages: Optional[int] = 20
 
     # Whether to apply the pruning window for tool-output SYSTEM message injection.

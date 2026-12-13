@@ -24,7 +24,6 @@
   "app/plan_creator_bundle/plan_creator_legacy/local_call.py::F841": 1,
   "app/plan_creator_bundle/plan_creator_legacy/scripts/testing/test_async_endpoint.py::ANN001": 2,
   "app/plan_creator_bundle/plan_creator_legacy/scripts/testing/test_async_endpoint.py::ERA001": 1,
-  "app/plan_creator_bundle/plan_creator_legacy/scripts/testing/test_download_vector_store.py::ERA001": 1,
   "app/plan_creator_bundle/plan_creator_legacy/state/agent_state.py::ERA001": 2,
   "app/plan_creator_bundle/plan_creator_legacy/state/agent_state.py::F401": 2,
   "app/plan_creator_bundle/plan_creator_legacy/tasks.py::ANN001": 1,

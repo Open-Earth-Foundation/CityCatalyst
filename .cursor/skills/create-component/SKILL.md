@@ -99,7 +99,7 @@ Use `FormInput` with `id`, `register`, and a single `error` (for example `error=
 - Use project color tokens (`background.overlay`, `content.primary`), never raw colors. Background/content semantic tokens are theme-aware; `sentiment.negativeDefault` is a fixed color token in `app/src/lib/theme/recipes/app-theme.ts`.
 - Use **named exports** for new components. Next.js route entry files such as `page.tsx` require default exports; existing shared components may also have default exports, so follow their actual exports when importing.
 - Props interface defined above the component
-- Pass `lng` down for i18n — it comes from the `[lng]` route param. Current page params are promises: await them in server pages or unwrap with React `use` in client pages (see `app/src/app/[lng]/authorize/page.tsx`).
+- Pass `lng` down for i18n — it comes from the `[lng]` route param. Current page params are promises: await them in server pages or unwrap with React `use` in client pages (see `app/src/app/[lng]/cities/onboarding/page.tsx`).
 - Use project UI wrappers from `@/components/ui/` (button, dialog, field, etc.)
 - Loading states: use `Skeleton` from Chakra
 - Error states: show user-friendly translated messages

@@ -8,7 +8,7 @@ fileMatchPattern: '{app/src/lib/auth*,app/src/proxy.ts,app/src/util/api.ts,app/s
 
 ## NextAuth Configuration (src/lib/auth.ts)
 
-- Provider: **Credentials** (email + bcrypt password; security token or recovery code when 2FA is enabled)
+- Provider: **identity** OAuth/OIDC provider (core-identity-service); sign-in through any other provider is rejected
 - Strategy: **JWT** sessions
 - Session type: `AppSession` with `user.id` and `user.role`
 
@@ -30,7 +30,7 @@ const isAdmin = session.user.role === Roles.Admin;
 1. A route's `authenticateRequest` option, when supplied, replaces default authentication.
 2. Otherwise an `Authorization` header takes precedence over the NextAuth cookie. Bearer PATs use `validatePAT`; other Bearer tokens enter JWT validation.
 3. Service authentication requires both `X-Service-Name` and `X-Service-Key`, a shared-secret HS256 token with service issuer claims, and a valid user subject. The configured service is `climate-advisor` (`CC_SERVICE_API_KEY`). Headers alone do not authenticate.
-4. Without service credentials, JWTs require `OAUTH_ENABLED` and an RS256 OAuth access token, valid audience, client authorization and scope (`read` for GET/HEAD, `write` for mutations, or the route's `oauthScope` override).
+4. Without service credentials, JWTs require `OAUTH_ENABLED` and an RS256 OAuth access token, valid audience and scope (`read` for GET/HEAD, `write` for mutations, or the route's `oauthScope` override).
 5. Only when no `Authorization` header exists does it use `Auth.getServerSession()`.
 
 Invalid supplied credentials fail rather than falling back to cookies. The resolved `session` (possibly null) is passed to the handler. Handlers must still enforce authentication and resource permissions; the wrapper does not automatically require a session.
@@ -70,4 +70,4 @@ This wrapper check depends on those route params; it does not resolve organizati
 
 ## Native Input Catalog Access
 
-Clima reads catalog rows (`NativeInputCatalog`) through `authorizeCatalogScope` in `app/src/backend/NativeInputCatalogCapabilityService.ts`. Access is by city and project (`PermissionService.checkAccess({ cityId, projectId })`), never by the row creator, and never through the public-inventory path: HIAP-MEED data must not be public or downloadable. See `docs/NativeInputCatalog.md`.
+Clima reads catalog rows (`NativeInputCatalog`) through `authorizeCatalogScope` in `app/src/backend/NativeInputCatalogCapabilityService.ts`. Access is by city and project (`PermissionService.checkAccess({ cityId, projectId })`) for rows tied to a city or inventory, and by project or organization permission for project- or organization-level rows; never by the row creator, and never through the public-inventory path: HIAP-MEED data must not be public or downloadable. See `docs/NativeInputCatalog.md`.

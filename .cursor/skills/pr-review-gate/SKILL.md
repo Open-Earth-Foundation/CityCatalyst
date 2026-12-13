@@ -20,7 +20,7 @@ Find only issues that are truly worth changing before merge.
 Review the PR holistically against these dimensions. Every dimension can surface findings.
 
 1. **Security** — authn/authz, secrets, injection, unsafe deserialization, access control on sensitive operations
-2. **AGENTS.md alignment** — conventions and patterns in the relevant package's `AGENTS.md` (for example `hiap/AGENTS.md`, `climate-advisor/AGENTS.md`, `app/AGENTS.md`)
+2. **AGENTS.md alignment** — conventions and patterns in the relevant package's `AGENTS.md` (the root `AGENTS.md` and `app/AGENTS.md`)
 3. **Repository structure** — files in the right place, naming matches conventions, imports follow package rules (absolute imports in Python services; `@/` alias in `app/`)
 4. **Reuse over reimplementation** — no duplicate utilities, helpers, or patterns when an existing one should be extended
 5. **Complexity** — flag over-complex code that should be simplified before merge

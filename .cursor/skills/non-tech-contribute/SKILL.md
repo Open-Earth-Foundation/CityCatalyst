@@ -104,7 +104,7 @@ Do not ask the user to type git commands.
 
    - **Summary** — the outcome in the user's own words (1–3 sentences).
    - **Changes** — the minimal bullet list of what was touched.
-   - **How to test** — the exact click-path a reviewer can follow (e.g. *"Open `/es/cities/onboarding` and check the header button says 'EDITAR'."*).
+   - **How to test** — the exact click-path a reviewer can follow (e.g. *"Open `/es/cities/onboarding` and check the start button says 'Comienza'."*).
    - **Ticket** — only if the user gave you a ticket ID (e.g. `ON-1234`); otherwise omit the section.
    - **Notes** — only for screenshots or callouts the reviewer needs.
 

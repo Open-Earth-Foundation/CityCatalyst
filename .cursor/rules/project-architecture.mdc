@@ -14,7 +14,7 @@ CityCatalyst/
 ├── app/                    # Next.js 16 (App Router) — main product
 │   ├── src/app/            # Pages & API routes (locale: [lng])
 │   ├── src/components/     # React components (Chakra UI v3)
-│   ├── src/services/       # RTK Query API, logger, PDF
+│   ├── src/services/       # RTK Query API, PDF
 │   ├── src/backend/        # Server services (UserService, InventoryService...)
 │   ├── src/models/         # Sequelize models (PostgreSQL)
 │   ├── src/hooks/          # Custom React hooks
@@ -40,7 +40,7 @@ CityCatalyst/
 | Framework | Next.js 16 (App Router) |
 | UI | Chakra UI v3 + Emotion + next-themes |
 | State | Redux Toolkit + RTK Query |
-| Auth | NextAuth v4 (credentials, JWT) |
+| Auth | NextAuth v4 (identity OIDC provider, JWT) |
 | DB/ORM | PostgreSQL + Sequelize v6 |
 | Forms | react-hook-form + Zod |
 | i18n | i18next + react-i18next |
@@ -49,7 +49,7 @@ CityCatalyst/
 
 ## Path Alias
 
-`@/` maps to `app/src/` — always use `@/` for imports inside `app/`.
+`@/` maps to `app/src/` — always use `@/` for imports inside `app/`, except inside a `src/modules/<package>` package, which uses relative imports.
 
 ## Key Conventions
 

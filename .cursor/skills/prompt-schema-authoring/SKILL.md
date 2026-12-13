@@ -7,7 +7,7 @@ description: Create or update any LLM-related prompt file in this repository usi
 
 Use this skill to keep prompts explicit, contract-driven, and context-efficient. These are authoring requirements, not a claim that every existing prompt already conforms.
 
-Apply the required blocks to complete prompts. Reusable include fragments (for example `climate-advisor/prompts/tools/*.md`) may contain focused policy or argument-contract text without all four blocks, as specified in `climate-advisor/AGENTS.md`; verify the assembled prompt and its runtime contract.
+Apply the required blocks to complete prompts. Reusable include fragments (for example `climate-advisor/prompts/tools/*.md`) may contain focused policy or argument-contract text without all four blocks, as described in `climate-advisor/README.md`; verify the assembled prompt and its runtime contract.
 
 ## Workflow
 

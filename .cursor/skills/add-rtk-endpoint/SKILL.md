@@ -122,7 +122,7 @@ function WidgetList({ inventoryId }: { inventoryId: string }) {
 
 ## Existing Tag Types
 
-Read the current `tagTypes` array in `app/src/services/api.ts`; names are case-sensitive. Examples include `Inventory`, `InventoryValue`, `Hiap`, `Themes`, `Modules`, `Client`, and `ConceptNoteRuns`. Reuse the appropriate domain rather than guessing a singular/plural name.
+Read the current `tagTypes` array in `app/src/modules/shared/base-api.ts`; names are case-sensitive. Examples include `Inventory`, `InventoryValue`, `Hiap`, `Themes`, `Modules`, `Client`, and `ConceptNoteRuns`. Reuse the appropriate domain rather than guessing a singular/plural name.
 
 ## Verify the Integration
 

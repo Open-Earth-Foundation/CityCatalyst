@@ -65,7 +65,7 @@ async def my_endpoint(request: MyRequest):
 cd global-api && pip install -r requirements.txt && python main.py
 
 # hiap
-cd hiap && uv sync && uv run uvicorn app.main:app --reload
+cd hiap && uv sync && cd app && uv run python main.py
 
 # hiap-meed
 cd hiap-meed && uv sync && uv run uvicorn app.main:app --reload

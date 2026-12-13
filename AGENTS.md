@@ -19,7 +19,7 @@ Additional rules for affected changes:
 - Python package/import changes: run `uv run --no-project --with ruff==0.17.6 python .github/scripts/check-python-conventions.py <base>` from the repository root. Changes to the checker or ratchet also require `python3 -m unittest discover -s .github/scripts/tests -v`.
 - Changes to a uv service's dependencies: run `uv lock --check` from that service.
 - New app migrations: commit them, apply them to an isolated local test database, then from `app/` run `node scripts/check-migration-rollbacks.cjs <base>` to verify rollback and re-application. Never point this command at a shared database.
-- Global API migration changes: run `python scripts/generate_schema.py` in `global-api/` with an isolated test database and commit the regenerated physical model.
+- Global API migration changes: run `python scripts/generate_schema.py` in `global-api/` and commit the regenerated physical model. The generator replays the migration files and needs no database.
 - CityCatalyst/Climate Advisor deployment configuration: run `uv run --no-project --with PyYAML==6.0.3 python .github/scripts/test_cc_ca_deployment.py` from the repository root. Kubernetes RBAC changes require the app convention command as well.
 
 What the checks cannot catch:
@@ -28,4 +28,7 @@ What the checks cannot catch:
 - A feature ships with tests, and a bug fix with a regression test. When a test exposes a real mismatch, fix the code; never relax the assertion.
 - Do not start anything that spends money or touches shared systems (live LLM benchmarks, load tests, staging or production data) without the user's approval.
 - Never log or commit secrets, tokens or credentials.
-- In `app/`, add or change translation keys in `src/i18n/locales/en` only. The `web-translate` workflow fills in the other locales after merge.
+- In `app/`, add or change translation keys in `src/i18n/locales/en` only. The `web-translate` workflow fills in the other locales after merge, but only for missing keys: when an English string changes meaning, use a new key so the other locales are retranslated.
+- Climate Advisor routes that write or read user data must validate the user's bearer at CityCatalyst with the CA service key. Never trust a `user_id` from the body, a token stored on a thread, or an identifier from the client or the model.
+- The bulk HIAP scheduler (app cron `check-hiap-jobs`) runs one batch at a time: it starts the next batch only after a job has finished or when no job is pending. HIAP keeps tasks in per-process memory on one replica, so do not add workers or replicas.
+- In `hiap-meed`, a legal-dataset fetch failure must fail prioritization, and blocked legal verdicts are removed before scoring. Never make the legal fetch fail-open like telemetry.

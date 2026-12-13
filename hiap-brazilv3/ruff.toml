@@ -1,0 +1,22 @@
+# Checked by `python tools/ruff_ratchet.py hiap-brazilv3` (existing violations
+# are baselined in ruff-baseline.json; new ones fail). Same rules as hiap-meed.
+target-version = "py312"
+
+[lint]
+select = [
+    "F",       # unused imports/variables, wildcard imports (F403/F405)
+    "TID252",  # relative imports: use absolute `from app.x import y`
+    "T201",    # print: use a module-level `logger`
+    "PTH",     # os.path and friends: use pathlib.Path
+    "ERA001",  # commented-out code: delete it
+    "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107", "D419",
+    "ANN",     # type hints on every signature; ANN401 rejects bare Any
+    "INP001",  # code directories need an __init__.py
+    "LOG015",  # root-logger calls: use logger = logging.getLogger(__name__)
+]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "INP001", "T201"]

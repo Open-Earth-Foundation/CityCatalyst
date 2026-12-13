@@ -1,0 +1,703 @@
+{
+  "scripts/pdf-benchmark/run-case.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/CreateOrganizationModal.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/ManageWebhooksList.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkDownloadTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkHiapPrioritizationTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 6
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkInventoryCreationTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/admin/bulk-inventory-actions/BulkInventoryFileImportTabContent.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    }
+  },
+  "src/app/[lng]/admin/feature-flags/page.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/organization/[id]/profile/page.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/organization/[id]/projects/page.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/organization/[id]/team/page.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/admin/page.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/NotationsDefinitionAccordion.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/RouteChangeDialog.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/GHGI/[inventory]/manage-sectors/SectorTabs.tsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/HIAP/HiapTab/ClimateActionsEmptyState.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/[inventory]/preferences/page.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/[inventory]/preflight/page.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/[inventory]/processing/page.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/[inventory]/results/components/DetailPanel.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/meedStatus.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/[cityId]/MEED/useMeedRanking.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/cities/onboarding/setup/page.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/layout.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/methodologies/MethodologyContent.tsx": {
+    "conventions/i18n-client-import": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/methodologies/MethodologyTableOfContents.tsx": {
+    "conventions/i18n-client-import": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/[inventory]/actions.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/ActionDrawer.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/ListControls.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/hiap/brazil-demo/_components/next/PreferencesSheet.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/app/[lng]/public/project/[project]/ProjectMap.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/project/[project]/about/page.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/public/project/[project]/components/Footer.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 4
+    }
+  },
+  "src/app/[lng]/settings/account/BrandSettingsTab.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/settings/page.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/settings/project/index.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/settings/project/projectDetails.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/settings/project/projectList.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
+  "src/app/[lng]/settings/team/index.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 3
+    },
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/app/api/openapi/json/route.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/check/health/route.ts": {
+    "conventions/api-route": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/city/[city]/inventory/[inventory]/import/[importedFileId]/route.ts": {
+    "conventions/api-route": {
+      "count": 1
+    },
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/city/[city]/inventory/[inventory]/import/approve/route.ts": {
+    "conventions/api-route": {
+      "count": 5
+    }
+  },
+  "src/app/api/v1/city/[city]/inventory/[inventory]/import/route.ts": {
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/city/[city]/population/route.ts": {
+    "conventions/api-route": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/city/transfer/route.ts": {
+    "conventions/api-route": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/cron/check-hiap-jobs/route.ts": {
+    "conventions/api-route": {
+      "count": 1
+    }
+  },
+  "src/app/api/v1/inventory/[inventory]/hiap/route.ts": {
+    "conventions/api-route": {
+      "count": 5
+    }
+  },
+  "src/app/api/v1/inventory/[inventory]/hiap/status/route.ts": {
+    "conventions/api-route": {
+      "count": 3
+    }
+  },
+  "src/backend/CSVDownloadService.ts": {
+    "conventions/no-console": {
+      "count": 2
+    }
+  },
+  "src/backend/ECRFImportService.ts": {
+    "conventions/no-console": {
+      "count": 4
+    }
+  },
+  "src/backend/FileValidatorService.ts": {
+    "conventions/no-console": {
+      "count": 3
+    }
+  },
+  "src/backend/InventoryImportService.ts": {
+    "conventions/no-console": {
+      "count": 6
+    }
+  },
+  "src/backend/formulas.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/backend/ingestion-benchmark/mlflow.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/components/Cards/SectorCard.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/Cards/SubSectorCard.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    },
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
+  "src/components/Cards/suggested-activities-card.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/ChatBot/chat-popover.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ChatBot/clima-ai-assistant-disclaimer-dialog.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 9
+    }
+  },
+  "src/components/CityDashboard/CityDashboard.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/CityDashboard/EmptyDashboard.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/CityMap.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/ConceptNoteWorkspace/chapter-gaps-panel.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "src/components/ConceptNoteWorkspace/context-tab.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/ConceptNoteWorkspace/draft-document-panel.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/CookieConsent/index.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GHGI/ReportResults.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GHGI/inventory-pages/SubsectorDatasetFilterSelect.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 6
+    }
+  },
+  "src/components/GHGI/inventory-pages/add-data-steps-page.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    },
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GHGI/inventory-pages/sub-sector-page.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    },
+    "react-hooks/static-components": {
+      "count": 1
+    }
+  },
+  "src/components/GHGI/inventory-result/ByScopeViewSourceDrawer.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/components/GHGIHomePage/DownloadAndShareModals/ModalPublish.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/HIAP/ClimateActionsSection.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/HIAP/GeneratePlanDrawer.tsx": {
+    "conventions/no-console": {
+      "count": 4
+    },
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/components/HomePage/JNDrawer.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/Modals/activity-modal/activity-form-modal.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/activity-modal/activity-modal-body.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/Modals/change-methodology.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/delete-activity-modal.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/delete-all-activities-modal.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/delete-inventory-modal.tsx": {
+    "conventions/ui-wrapper-import": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/disable-2fa-modal.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/components/MultiSelectInput.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/ProgressLoader.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 1
+    }
+  },
+  "src/components/ProjectMap/PopupMarker.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/ProjectMap/ProjectMap.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/PublicDashboard/PublicDashboardShell.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/Sections/Footer.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-chat-artifact-controller.ts": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-chat-messages.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-chat-stream.ts": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-draft-session.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-review-confirmations.ts": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/StationaryEnergyDraft/use-stationary-energy-tool-results.ts": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/components/Tabs/Activity/activity-tab.tsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-render": {
+      "count": 3
+    }
+  },
+  "src/components/Tabs/Activity/external-data-section.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/components/Tabs/Activity/scope-unavailable.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/admin/ProjectModulesTabs.tsx": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/components/building-select-input.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/form-input.tsx": {
+    "conventions/i18n-client-import": {
+      "count": 1
+    }
+  },
+  "src/components/icons.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 148
+    }
+  },
+  "src/components/recent-searches.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 2
+    }
+  },
+  "src/components/steps/GHGI/ThirdPartySourcesDrawer.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 8
+    }
+  },
+  "src/components/steps/GHGI/import/import-review-rows.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    }
+  },
+  "src/components/steps/GHGI/import/inventory-mapping-step.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 4
+    },
+    "i18next/no-literal-string": {
+      "count": 1
+    }
+  },
+  "src/components/steps/GHGI/import/niccdies-inventory-field-table.tsx": {
+    "conventions/ui-wrapper-compound": {
+      "count": 2
+    }
+  },
+  "src/components/steps/GHGI/import/review-confirm-step.tsx": {
+    "i18next/no-literal-string": {
+      "count": 1
+    }
+  },
+  "src/components/steps/GHGI/set-population-data-step.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/steps/select-city-steps.tsx": {
+    "conventions/no-raw-hex-color": {
+      "count": 2
+    },
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/ui/custom-select.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/hooks/activity-value-form/use-activity-form.ts": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    }
+  },
+  "src/hooks/organization-context-provider/use-organizational-context.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/hooks/useChat.ts": {
+    "conventions/no-console": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/hooks/usePollUntil.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/lib/analytics-server.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/lib/analytics.ts": {
+    "conventions/no-console": {
+      "count": 2
+    }
+  },
+  "src/lib/highlight.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/lib/swagger.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/util/copy-invite-urls.ts": {
+    "conventions/no-console": {
+      "count": 1
+    }
+  },
+  "src/util/translate.ts": {
+    "conventions/no-console": {
+      "count": 2
+    }
+  },
+  "tests/api/action-plan-generation.jest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "tests/backend/ingestion-benchmark/mlflow.jest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 19
+    }
+  },
+  "tests/calculation-service-gwp.jest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "tests/meed-ranking-adapter.jest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "tests/meed-report-pdf.jest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "tests/use-chat-inventory-scope.jest.tsx": {
+    "react-compiler/react-compiler": {
+      "count": 1
+    },
+    "react-hooks/globals": {
+      "count": 1
+    }
+  }
+}

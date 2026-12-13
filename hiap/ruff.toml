@@ -1,0 +1,30 @@
+# Checked by `python tools/ruff_ratchet.py hiap` (existing violations are
+# baselined in ruff-baseline.json; new ones fail).
+target-version = "py312"
+# The exploratory notebook is not service code and ruff cannot parse it.
+extend-exclude = ["*.ipynb"]
+
+[lint]
+select = [
+    "F401",    # unused import: delete it
+    "F841",    # unused local variable: delete it
+    "TID252",  # relative imports: import from the app root, e.g. `from prioritizer.models import X`
+    "T201",    # print: use a module-level `logger = logging.getLogger(__name__)`
+    "PTH",     # os.path and friends: use pathlib.Path
+    "ERA001",  # commented-out code: delete it
+    "ANN001",  # every function argument needs a type hint
+]
+# Builtin open() is the norm here (25 of 33 file opens), so only os.path is banned.
+ignore = ["PTH123"]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.per-file-ignores]
+"tests/**" = ["ANN", "T201"]
+# CLI scripts may print their user-facing output.
+"**/scripts/**" = ["T201"]
+"app/cap_off_app/**" = ["T201"]
+# The legacy plan creator prints progress in every agent (31 calls); it is not
+# held to the logging rule.
+"app/plan_creator_bundle/plan_creator_legacy/**" = ["T201"]

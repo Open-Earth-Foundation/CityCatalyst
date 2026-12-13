@@ -13,10 +13,7 @@ from app.modules.prioritizer.llm_config import (
     get_alignment_other_preference_mapping_model,
     get_alignment_other_preference_mapping_temperature,
 )
-from app.modules.prioritizer.utils.co_benefit_taxonomy import (
-    ALLOWED_CO_BENEFIT_KEYS,
-    CoBenefitKey,
-)
+from app.modules.prioritizer.utils.co_benefit_taxonomy import CoBenefitKey
 from app.services.openai_client import create_openai_client
 
 logger = logging.getLogger(__name__)

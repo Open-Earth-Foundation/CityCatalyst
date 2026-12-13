@@ -1,6 +1,8 @@
 // Types owned by the `ghgi` package, split out of src/util/types.ts (CC-1312).
 // Other packages import them from "@/modules/ghgi".
 
+import type { ImportedInventoryFileAttributes } from "@/models/ImportedInventoryFile";
+
 import type Decimal from "decimal.js";
 import type {
   DataSourceWithRelations,
@@ -348,7 +350,7 @@ export interface GHGInventorySummary {
 
 export interface ImportedFileResponse {
   id: string;
-  userId: string;
+  userId: ImportedInventoryFileAttributes["userId"];
   cityId: string;
   inventoryId: string;
   fileName: string;

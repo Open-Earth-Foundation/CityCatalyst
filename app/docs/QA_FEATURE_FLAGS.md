@@ -59,7 +59,7 @@ changing its environment and reload the browser.
 
 ### Step 2: Add to TypeScript Enum
 
-In `/app/src/util/feature-flags.ts`:
+In `/app/src/modules/shared/feature-flags.ts`:
 
 ```typescript
 export enum FeatureFlags {
@@ -71,7 +71,7 @@ export enum FeatureFlags {
 ### Step 3: Use in Code
 
 ```typescript
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 if (hasFeatureFlag(FeatureFlags.MY_NEW_FEATURE)) {
   // Show new feature
@@ -206,7 +206,7 @@ Result:       ❌ FALSE (localStorage wins)
 
 ## Available Feature Flags
 
-The source of truth is `app/src/util/feature-flags.ts`. A flag absent from the
+The source of truth is `app/src/modules/shared/feature-flags.ts`. A flag absent from the
 environment list is disabled unless a browser override enables it. Staging
 settings depend on deployment configuration; inspect them with `qaFlags.debug()`.
 
@@ -217,6 +217,7 @@ settings depend on deployment configuration; inspect them with `qaFlags.debug()`
 | `ACCOUNT_SETTINGS_ENABLED` | Account settings |
 | `UPLOAD_OWN_DATA_ENABLED` | Own-data uploads; also checked by server upload routes |
 | `OAUTH_ENABLED` | OAuth features |
+| `IDENTITY_SERVICE_LOGIN` | Login through core-identity-service (OIDC); keep on in every environment |
 | `ANALYTICS_ENABLED` | Analytics |
 | `CCRA_MODULE` | Climate risk module visibility |
 | `CA_SERVICE_INTEGRATION` | Climate Advisor integration; required by CNB and stationary-energy guards |
@@ -235,7 +236,7 @@ values are ignored. Malformed JSON and non-object storage values are cleared.
 ### Basic Usage
 
 ```typescript
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 
 export function MyComponent() {
   const showNewFeature = hasFeatureFlag(FeatureFlags.CCRA_MODULE);
@@ -254,7 +255,7 @@ Set QA overrides in Playwright tests using `context.addInitScript()`:
 
 ```typescript
 import { test, expect } from "@playwright/test";
-import { FeatureFlags } from "@/util/feature-flags";
+import { FeatureFlags } from "@/modules/shared";
 
 test('should expose the browser override', async ({ page, context }) => {
   // Browser callbacks cannot capture imported variables; pass the value.
@@ -409,7 +410,7 @@ import {
   listQAFeatureFlags,
   debugFeatureFlags,
   FeatureFlags
-} from "@/util/feature-flags";
+} from "@/modules/shared";
 
 hasFeatureFlag(flag: FeatureFlags): boolean
 hasServerFeatureFlag(flag: FeatureFlags): boolean
@@ -423,7 +424,7 @@ debugFeatureFlags(): void
 ## Support
 
 **Admin UI:** `/en/admin/feature-flags`  
-**Implementation:** `/app/src/util/feature-flags.ts`  
+**Implementation:** `/app/src/modules/shared/feature-flags.ts`  
 **Console:** `qaFlags.debug()` for current state
 
 For issues, check the console with `qaFlags.debug()` and verify localStorage with `localStorage.getItem('qa_feature_flags')`.

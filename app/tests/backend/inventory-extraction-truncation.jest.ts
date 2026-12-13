@@ -17,7 +17,7 @@ import {
 type Answer = { content: string; finishReason?: string; usage?: object };
 const complete = jest.fn<(args: unknown) => Promise<Answer>>();
 
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({ complete }),
   LLMError: class LLMError extends Error {
     code: string;
@@ -31,8 +31,8 @@ jest.unstable_mockModule("@/backend/llm", () => ({
 
 const { extractInventoryFromDocument } =
   await import("@/backend/InventoryExtractionService");
-const { logger } = await import("@/services/logger");
-const { LLMError } = await import("@/backend/llm");
+const { logger } = await import("@/modules/shared/logger");
+const { LLMError } = await import("@/modules/shared/llm");
 type ExtractedRow = import("@/backend/InventoryExtractionService").ExtractedRow;
 
 const TOTAL = 9559215;

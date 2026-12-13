@@ -3,7 +3,7 @@
  * the same resolved configuration (llm_config.yaml, role `pdf_extraction`), so
  * reports, baseline entries, MLflow and price selection name the model that ran.
  */
-import type { LLMFileConfig } from "@/backend/llm/types";
+import type { LLMFileConfig } from "@/modules/shared/server";
 
 export type ExtractionModel = { model: string; reasoningEffort: string | null };
 

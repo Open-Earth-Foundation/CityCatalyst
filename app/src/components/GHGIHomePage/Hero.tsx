@@ -24,7 +24,7 @@ import {
   PopulationEntry,
 } from "@/util/helpers";
 import Link from "next/link";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { useTranslation } from "@/i18n/client";
 import { HeatIcon } from "../icons";
 import {

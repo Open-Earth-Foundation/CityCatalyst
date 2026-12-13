@@ -16,7 +16,7 @@ import { MdOutlineClose } from "react-icons/md";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "@/i18n/client";
 import { getAnalyticsConsent, setAnalyticsConsent } from "@/lib/analytics";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { isDashboardRoute } from "@/util/iframe-routes";
 
 interface CookieConsentProps {

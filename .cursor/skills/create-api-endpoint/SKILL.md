@@ -82,7 +82,7 @@ get<Resource>: builder.query<ResponseType, string>({
 }),
 ```
 
-The base URL is `/api/v1/`. Match the actual response envelope; this example unwraps `{ data: ... }`. Add the tag type to `tagTypes` if new and matching `invalidatesTags` for mutations.
+The base URL is `/api/v1/`. Match the actual response envelope; this example unwraps `{ data: ... }`. Add the tag type to the `tagTypes` array in `src/modules/shared/base-api.ts` if new, and matching `invalidatesTags` for mutations.
 
 ### Step 5: Add i18n Keys (if user-facing strings are introduced)
 

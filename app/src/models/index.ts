@@ -2,6 +2,13 @@ import { Sequelize } from "sequelize";
 import pg from "pg";
 import * as models from "./init-models";
 
+// Inventory (and most other) columns are `timestamp without time zone` but we
+// store UTC wall-clock values. node-pg's default is to parse those as *local*
+// time, which shifts every date by the host offset (e.g. CAT/UTC+2 →
+// publishedAt comes back two hours in the past as …Z). Force UTC parsing so
+// local and UTC hosts agree (CC-1367).
+pg.defaults.parseInputDatesAsUTC = true;
+
 export const db: {
   initialized: boolean;
   initialize: () => Promise<void>;
@@ -34,6 +41,8 @@ async function initialize() {
     database: process.env.DATABASE_NAME,
     dialect: "postgres",
     dialectModule: pg,
+    // Keep write-side formatting in UTC to match parseInputDatesAsUTC above.
+    timezone: "+00:00",
     logging: false,
     dialectOptions: useSSL
       ? {

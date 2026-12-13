@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import Decimal from "decimal.js";
 import type { Transaction } from "sequelize";
 import { decimalToBigInt } from "@/util/big_int";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   MANUAL_INPUT_HIERARCHY,
   type Methodology,

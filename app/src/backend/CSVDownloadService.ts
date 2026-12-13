@@ -6,7 +6,7 @@ import { stringify } from "csv-stringify/sync";
 import CalculationService from "@/backend/CalculationService";
 import { MANUAL_INPUT_HIERARCHY } from "@/util/form-schema";
 import createHttpError from "http-errors";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { toShort } from "@/util/notation-keys";
 
 type InventoryLine = (string | number | null | undefined)[];

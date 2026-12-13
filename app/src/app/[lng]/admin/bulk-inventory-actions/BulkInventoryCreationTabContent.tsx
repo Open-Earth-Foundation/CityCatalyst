@@ -24,7 +24,7 @@ import CustomSelectableButton from "@/components/custom-selectable-buttons";
 import { Button } from "@/components/ui/button";
 import { RadioGroup } from "@/components/ui/custom-radio";
 import CityAutocompleteInput from "./CityAutoCompleteInput";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 interface BulkActionsTabContentProps {
   t: TFunction;

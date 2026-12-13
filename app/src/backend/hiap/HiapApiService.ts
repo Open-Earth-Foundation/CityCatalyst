@@ -1,5 +1,5 @@
 import { ACTION_TYPES, HIAction, LANGUAGES } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   PrioritizerResponse,
   PrioritizerResponseBulk,

@@ -4,14 +4,14 @@ import { Providers } from "../providers";
 import { openSans, poppins } from "../fonts";
 import { dir } from "i18next";
 import { languages } from "@/i18n/settings";
-import { RuntimeEnvScript, env } from "@/lib/runtime-env";
+import { env, hasServerFeatureFlag, FeatureFlags } from "@/modules/shared";
+import { RuntimeEnvScript } from "@/modules/shared/server";
 import { Toaster } from "@/components/ui/toaster";
 import ClientRootLayout from "@/components/ClientRootLayout";
 import CookieConsent from "@/components/CookieConsent";
 import { use } from "react";
 import ChatWrapper from "@/components/ChatWrapper";
 import HighlightWidgets from "@/components/HighlightIo/HighlightWidgets";
-import { hasServerFeatureFlag, FeatureFlags } from "@/util/feature-flags";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.

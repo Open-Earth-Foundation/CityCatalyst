@@ -35,7 +35,7 @@ jest.unstable_mockModule("@/lib/auth/access-token-validator", () => ({
   validatePAT: jest.fn(),
 }));
 jest.unstable_mockModule("@/lib/highlight", () => ({ H: null }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
 }));
 jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
@@ -48,7 +48,9 @@ jest.unstable_mockModule("@/backend/chat/climate-advisor", () => ({
   callClimateAdvisorChat: upstream,
 }));
 // Loading the client error parser does not require the runtime environment script.
-jest.unstable_mockModule("@/lib/runtime-env", () => ({ env: () => undefined }));
+jest.unstable_mockModule("@/modules/shared/runtime-env/env", () => ({
+  env: () => undefined,
+}));
 
 const structure =
   await import("@/app/api/v1/concept-notes/[runId]/structure/route");

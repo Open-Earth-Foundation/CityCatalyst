@@ -39,7 +39,7 @@ import CSVDownloadService from "@/backend/CSVDownloadService";
 import ECRFDownloadService from "@/backend/ECRFDownloadService";
 import InventoryDownloadService from "@/backend/InventoryDownloadService";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getTranslationFromDictionary, keyBy } from "@/util/helpers";
 import { toShort } from "@/util/notation-keys";
 import type {

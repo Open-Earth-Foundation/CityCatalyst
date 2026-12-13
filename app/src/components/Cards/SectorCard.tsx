@@ -20,7 +20,7 @@ import { InventoryType, InventoryTypeEnum, ISector } from "@/util/constants";
 import { BsPlus } from "react-icons/bs";
 import { MdAutoAwesome } from "react-icons/md";
 import { useParams, usePathname } from "next/navigation";
-import { FeatureFlags, hasFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasFeatureFlag } from "@/modules/shared";
 import { useTranslation } from "@/i18n/client";
 
 import {

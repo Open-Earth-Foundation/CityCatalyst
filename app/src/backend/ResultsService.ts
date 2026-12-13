@@ -7,7 +7,7 @@ import { bigIntToDecimal } from "@/util/big_int";
 import createHttpError from "http-errors";
 import GlobalAPIService from "./GlobalAPIService";
 import { Inventory } from "@/models/Inventory";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { Op } from "sequelize";
 import { ActivityValue } from "@/models/ActivityValue";
 import {

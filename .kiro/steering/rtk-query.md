@@ -8,15 +8,22 @@ fileMatchPattern: '{app/src/services/api.ts,app/src/features/**/*.ts,app/src/lib
 
 ## API Definition (app/src/services/api.ts)
 
-The main API is defined with `createApi` using `fetchBaseQuery` to `/api/v1/`:
+The base API (`fetchBaseQuery` to `/api/v1/` and the `tagTypes` list) is in
+`src/modules/shared/base-api.ts`. `src/services/api.ts` adds the endpoints to it:
 
 ```typescript
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-
-export const api = createApi({
+// src/modules/shared/base-api.ts
+export const baseApi = createApi({
   reducerPath: "api",
   tagTypes: ["Inventory", "Inventories", "InventoryProgress", /* ... */],
   baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+  endpoints: () => ({}),
+});
+
+// src/services/api.ts
+import { baseApi } from "@/modules/shared";
+
+export const api = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // Query example
     getInventory: builder.query<InventoryResponse, string>({
@@ -42,7 +49,7 @@ Import the example types from `@/util/types` (`InventoryResponse`,
 ## Adding a New Endpoint
 
 1. Add the endpoint inside `endpoints: (builder) => ({...})` in `app/src/services/api.ts`
-2. Add appropriate `tagTypes` if introducing a new cache domain
+2. Add appropriate `tagTypes` in `app/src/modules/shared/base-api.ts` if introducing a new cache domain
 3. Use `providesTags` on queries and `invalidatesTags` on mutations for cache sync
 4. Match the route response shape; unwrap `{ data: ... }` with `transformResponse` where applicable (not all endpoints use this envelope).
 5. Export the auto-generated hook: `export const { useGetInventoryQuery } = api;`

@@ -8,7 +8,7 @@ const complete =
   jest.fn<(args: Record<string, unknown>) => Promise<{ content: string }>>();
 const warn = jest.fn();
 
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({ complete }),
   LLMError: class LLMError extends Error {
     code: string;
@@ -19,7 +19,7 @@ jest.unstable_mockModule("@/backend/llm", () => ({
   },
   LLMErrorCode: { BAD_REQUEST: "LLM_BAD_REQUEST" },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { warn, info: jest.fn(), debug: jest.fn(), error: jest.fn() },
 }));
 
@@ -27,7 +27,7 @@ const { extractInventoryFromDocument } =
   await import("@/backend/InventoryExtractionService");
 const { EXTRACTION_RESPONSE_SCHEMA } =
   await import("@/backend/extraction-response-schema");
-const { LLMError } = await import("@/backend/llm");
+const { LLMError } = await import("@/modules/shared/llm");
 
 const row = {
   year: 2022,

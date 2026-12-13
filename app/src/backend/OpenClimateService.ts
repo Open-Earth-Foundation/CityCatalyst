@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { findClosestYear, PopulationEntry } from "@/util/helpers";
 import * as dotenv from "dotenv";
 import {

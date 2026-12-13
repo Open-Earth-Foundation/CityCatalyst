@@ -13,7 +13,7 @@ import { splitOcrPages } from "@/backend/ingest/plugins/ccra/extract-crva-fields
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import type { IngestPluginContext } from "@/backend/ingest/plugin";
 import type { IngestItemRecord } from "@/backend/ingest/types";
-import type { LLMClient } from "@/backend/llm";
+import type { LLMClient } from "@/modules/shared/llm";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";

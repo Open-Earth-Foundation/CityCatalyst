@@ -76,6 +76,7 @@ const config: JestConfigWithTsJest = {
     "!src/data/**",
     "!src/lib/emails/**",
     "!src/i18n/**",
+    "!src/modules/shared/i18n/**",
     "!**/node_modules/**",
     "!**/*.config.{ts,js}",
     "!**/coverage/**",

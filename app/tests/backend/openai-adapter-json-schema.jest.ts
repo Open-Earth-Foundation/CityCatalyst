@@ -9,7 +9,7 @@ jest.unstable_mockModule("openai", () => ({
   },
 }));
 
-const { openaiComplete } = await import("@/backend/llm/openai-adapter");
+const { openaiComplete } = await import("@/modules/shared/llm/openai-adapter");
 
 const config = { apiKey: "test", timeoutMs: 1000 } as never;
 const model = { name: "gpt-4o-mini" };

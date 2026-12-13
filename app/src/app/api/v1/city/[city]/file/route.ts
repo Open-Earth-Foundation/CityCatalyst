@@ -71,7 +71,7 @@ import { randomUUID } from "crypto";
 import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { LANGUAGES } from "@/util/types";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 const MAX_FILE_SIZE = 5000000;
 const ACCEPTED_FILE_FORMATS = ["csv", "xlsx", "json"]; // file formats types to be parsed and refined later

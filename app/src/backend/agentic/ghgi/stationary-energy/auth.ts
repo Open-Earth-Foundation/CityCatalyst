@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import type { AppSession } from "@/lib/auth";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import type { Inventory } from "@/models/Inventory";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 export function requireClimateAdvisorIntegrationEnabled(): void {
   if (!hasServerFeatureFlag(FeatureFlags.CA_SERVICE_INTEGRATION)) {

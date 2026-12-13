@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 
 /** Check the running deployment's flags before rendering a draft page. */
 export async function requireStationaryEnergyAgenticPageEnabled(): Promise<void> {

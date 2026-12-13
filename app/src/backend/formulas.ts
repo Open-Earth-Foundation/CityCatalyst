@@ -11,7 +11,7 @@ import { Decimal } from "decimal.js";
 import { findMethodology } from "@/util/form-schema";
 import UnitConversionService from "@/backend/UnitConversionService";
 import { literal, Op } from "sequelize";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { FormulaInput } from "@/models/FormulaInput";
 
 type GasValueWithEmissionsFactor = Omit<GasValueCreationAttributes, "id"> & {

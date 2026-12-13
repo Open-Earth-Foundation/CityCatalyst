@@ -2,7 +2,7 @@ import { db } from "@/models";
 import { DataSourceI18nCreationAttributes as DataSourceCreationAttributes } from "@/models/DataSourceI18n";
 import env from "@next/env";
 import { randomUUID } from "node:crypto";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 interface Source {
   datasource_id: string;

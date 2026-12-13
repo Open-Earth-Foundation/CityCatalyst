@@ -12,7 +12,7 @@ import {
   joinServiceUrl,
   requireServiceEnv,
 } from "@/backend/climate-advisor-connection";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getPdfOcrConfig } from "@/backend/pdf-ocr-config";
 
 export type PdfOcrDeliverySource = {

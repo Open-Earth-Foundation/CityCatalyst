@@ -25,7 +25,7 @@ jest.unstable_mockModule("@/models", () => ({
 jest.unstable_mockModule("@/backend/webhooks/WebhookDeliveryService", () => ({
   processWebhookDeliveries: processDeliveries,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 

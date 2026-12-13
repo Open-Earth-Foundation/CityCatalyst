@@ -31,7 +31,7 @@ import {
 } from "@/backend/MistralOcrService";
 import { getPdfOcrConfig } from "@/backend/pdf-ocr-config";
 import { STRUCTURED_DOCUMENT_SCHEMA_VERSION } from "@/backend/StructuredDocumentArtifact";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 const SCHEMA_VERSION = "citycatalyst.cnb-pdf-benchmark.1";
 const APP_ROOT = path.resolve(

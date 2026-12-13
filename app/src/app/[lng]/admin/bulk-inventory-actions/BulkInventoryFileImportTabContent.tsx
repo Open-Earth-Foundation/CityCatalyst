@@ -30,7 +30,7 @@ import {
   FileUploadRoot,
 } from "@/components/ui/file-upload";
 import { Tag } from "@/components/ui/tag";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InventoryTypeEnum } from "@/util/enums";
 
 interface BulkInventoryFileImportTabContentProps {

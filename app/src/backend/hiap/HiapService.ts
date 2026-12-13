@@ -1,6 +1,6 @@
 import { LANGUAGES, ACTION_TYPES } from "@/util/types";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import PopulationService from "../PopulationService";
 import {

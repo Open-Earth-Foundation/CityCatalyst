@@ -7,7 +7,7 @@ import { Control, FieldValues, SubmitHandler } from "react-hook-form";
 import { TFunction } from "i18next";
 import { getInputMethodology } from "@/util/helpers";
 import type { SuggestedActivity } from "@/util/form-schema";
-import type { ManualValidationErrorDetails } from "@/lib/custom-errors/manual-input-error";
+import type { ManualValidationErrorDetails } from "@/modules/shared";
 import ActivityModalBody, { Inputs } from "./activity-modal-body";
 import { ActivityValue } from "@/models/ActivityValue";
 import { InventoryValue } from "@/models/InventoryValue";

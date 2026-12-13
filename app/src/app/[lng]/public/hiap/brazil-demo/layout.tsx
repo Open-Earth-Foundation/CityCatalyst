@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { FeatureFlags, hasServerFeatureFlag } from "@/util/feature-flags";
+import { FeatureFlags, hasServerFeatureFlag } from "@/modules/shared";
 import { DemoLayoutClient } from "./_components/DemoLayoutClient";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.

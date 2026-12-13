@@ -7,7 +7,10 @@
  *       - clients
  *     operationId: getUserClientsClient
  *     summary: Get OAuth client authorization for current user
- *     description: Retrieves OAuth client authorization information for the current user and a specific client. Returns authorization details including client metadata, scopes, and internationalized client names and descriptions. Requires authentication and OAuth feature flag to be enabled.
+ *     description: |
+ *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
+ *
+ *       Retrieves OAuth client authorization information for the current user and a specific client. Returns authorization details including client metadata, scopes, and internationalized client names and descriptions. Requires authentication and OAuth feature flag to be enabled.
  *     parameters:
  *       - in: path
  *         name: client
@@ -21,85 +24,13 @@
  *         description: Not signed in.
  *       404:
  *         description: Authorization not found.
+ *       410:
+ *         description: Gone — moved to core-identity-service (CC-1283). Sunset 2027-05-23.
  *       500:
  *         description: OAuth not enabled.
+ *     deprecated: true
+ *     x-sunset: "2027-05-23"
  */
-import { apiHandler } from "@/util/api";
-import createHttpError from "http-errors";
-import { NextResponse } from "next/server";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
-import { OAuthClient } from "@/models/OAuthClient";
-import { OAuthClientI18N } from "@/models/OAuthClientI18N";
-import { OAuthClientAuthz } from "@/models/OAuthClientAuthz";
-
-type OAuthClientWithI18n = OAuthClient & { i18n?: OAuthClientI18N[] };
-
-/** Return client authorization information for this user */
-
-export const GET = apiHandler(async (_req, { params, session }) => {
-  if (!hasFeatureFlag(FeatureFlags.OAUTH_ENABLED)) {
-    throw createHttpError.InternalServerError("OAuth 2.0 not enabled");
-  }
-
-  if (!session) {
-    throw new createHttpError.Unauthorized(
-      "Not signed in as the requested user",
-    );
-  }
-
-  const { client: clientId } = params;
-
-  const authz = await OAuthClientAuthz.findOne({
-    where: { userId: session.user.id, clientId },
-    include: [
-      {
-        model: OAuthClient,
-        as: "client",
-        required: true,
-        include: [
-          {
-            model: OAuthClientI18N,
-            as: "i18n",
-            // keep it lightweight
-            attributes: ["language", "name"],
-            required: false,
-          },
-        ],
-      },
-    ],
-    subQuery: false,
-  });
-
-  if (!authz) {
-    throw createHttpError.NotFound("No client authorization with that id");
-  }
-
-  const client = authz.get("client")! as OAuthClientWithI18n;
-  const names = Object.fromEntries(
-    client.i18n?.map((r) => [r.language, r.name]) ?? [],
-  );
-  const descriptions = Object.fromEntries(
-    client.i18n?.map((r) => [r.language, r.description]) ?? [],
-  );
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to exclude these fields from authzData
-  const { clientId: ignoreCI, userId: ignoreUI, ...authzData } =
-    authz.get({ plain: true });
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to exclude i18n from clientData
-  const { i18n: ignoreI18n, ...clientData } = client.get({
-    plain: true,
-  }) as ReturnType<typeof client.get> & { i18n?: unknown };
-  const data = {
-    ...authzData,
-    client: {
-      ...clientData,
-      name: names,
-      description: descriptions,
-    },
-  };
-
-  return NextResponse.json({ data });
-});
 
 /**
  * @swagger
@@ -110,7 +41,10 @@ export const GET = apiHandler(async (_req, { params, session }) => {
  *       - clients
  *     operationId: deleteUserClientsClient
  *     summary: Revoke OAuth client authorization for current user
- *     description: Revokes OAuth client authorization for the current user and a specific client. Permanently removes the authorization, preventing the client from accessing the user's resources. Requires authentication and OAuth feature flag to be enabled.
+ *     description: |
+ *       Moved to core-identity-service (CC-1283). Returns 410 until sunset 2027-05-23.
+ *
+ *       Revokes OAuth client authorization for the current user and a specific client. Permanently removes the authorization, preventing the client from accessing the user's resources. Requires authentication and OAuth feature flag to be enabled.
  *     parameters:
  *       - in: path
  *         name: client
@@ -124,31 +58,16 @@ export const GET = apiHandler(async (_req, { params, session }) => {
  *         description: Not signed in.
  *       404:
  *         description: Authorization not found.
+ *       410:
+ *         description: Gone — moved to core-identity-service (CC-1283). Sunset 2027-05-23.
  *       500:
  *         description: OAuth not enabled.
+ *     deprecated: true
+ *     x-sunset: "2027-05-23"
  */
-export const DELETE = apiHandler(async (_req, { params, session }) => {
-  if (!hasFeatureFlag(FeatureFlags.OAUTH_ENABLED)) {
-    throw createHttpError.InternalServerError("OAuth 2.0 not enabled");
-  }
 
-  if (!session) {
-    throw new createHttpError.Unauthorized(
-      "Not signed in as the requested user",
-    );
-  }
+import { goneMovedToIdentity } from "@/util/identity-gone";
+import { apiHandler } from "@/util/api";
 
-  const { client: clientId } = params;
-
-  const authz = await OAuthClientAuthz.findOne({
-    where: { userId: session.user.id, clientId },
-  });
-
-  if (!authz) {
-    throw createHttpError.NotFound("No client authorization with that id");
-  }
-
-  await authz.destroy();
-
-  return new NextResponse(null, { status: 204 });
-});
+export const GET = apiHandler(async () => goneMovedToIdentity());
+export const DELETE = apiHandler(async () => goneMovedToIdentity());

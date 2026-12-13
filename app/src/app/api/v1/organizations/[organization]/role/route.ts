@@ -42,7 +42,7 @@ import { Organization } from "@/models/Organization";
 import createHttpError from "http-errors";
 import { Theme } from "@/models/Theme";
 import { InviteStatus, OrganizationRole } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { OrganizationInvite } from "@/models/OrganizationInvite";
 
 export const PATCH = apiHandler(async (req, { params, session }) => {

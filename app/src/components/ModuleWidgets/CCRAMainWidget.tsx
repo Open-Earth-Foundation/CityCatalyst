@@ -11,7 +11,7 @@ import { HeadlineSmall } from "@/components/package/Texts/Headline";
 import { BodyLarge, BodyMedium } from "@/components/package/Texts/Body";
 import type { CCRASummary, CityWithProjectDataResponse } from "@/util/types";
 import type { InventoryAttributes } from "@/models/init-models";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 interface CCRAWidgetProps {
   cityId: string;

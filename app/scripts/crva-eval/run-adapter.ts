@@ -16,7 +16,7 @@ import {
   CRVA_FIELD_IDS,
   type CrvaDraftBundle,
 } from "@/backend/ingest/plugins/ccra/draft-schema";
-import { createLLMClient, type LLMClient } from "@/backend/llm";
+import { createLLMClient, type LLMClient } from "@/modules/shared/llm";
 import { recordingClient } from "./llm-recorder";
 import { mergePartBundles } from "./merge-bundles";
 import { DEFAULT_MAX_PART_BYTES, splitPdf } from "./split-pdf";

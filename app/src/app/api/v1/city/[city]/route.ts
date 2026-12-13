@@ -9,7 +9,7 @@ import { Inventory } from "@/models/Inventory";
 import { User } from "@/models/User";
 import { db } from "@/models";
 import { QueryTypes } from "sequelize";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { DEFAULT_PROJECT_ID } from "@/util/constants";
 import { withdrawGHGICatalogForCity } from "@/backend/GHGINativeInputCatalogService";
 import { withdrawHIAPCatalogForCity } from "@/backend/hiap/HiapNativeInputCatalogService";

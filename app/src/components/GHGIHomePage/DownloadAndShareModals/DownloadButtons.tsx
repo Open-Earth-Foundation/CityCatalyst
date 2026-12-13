@@ -12,7 +12,7 @@ import {
 import React, { useState } from "react";
 
 import { toaster } from "@/components/ui/toaster";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { trackEvent } from "@/lib/analytics";
 
 const DownloadButtons = ({

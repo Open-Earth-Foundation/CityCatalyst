@@ -31,7 +31,7 @@ This workflow covers the Next.js app in `app/`. Apply only the layers the featur
 10. **RTK Query**: Add endpoints to `app/src/services/api.ts`
     - Query with `providesTags`
     - Mutation with `invalidatesTags`
-    - Add new tag type to `tagTypes` if needed
+    - Add new tag type to `tagTypes` in `src/modules/shared/base-api.ts` if needed
 
 ### Phase 4: Frontend UI
 

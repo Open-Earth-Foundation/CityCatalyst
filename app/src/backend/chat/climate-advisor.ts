@@ -6,7 +6,7 @@ import {
 } from "@/backend/climate-advisor-connection";
 
 import { issueClimateAdvisorUserToken } from "@/backend/climate-advisor-token";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 type QueryValue = string | number | boolean | null | undefined;
 

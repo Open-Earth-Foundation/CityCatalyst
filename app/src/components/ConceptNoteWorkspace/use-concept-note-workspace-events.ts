@@ -7,7 +7,7 @@ import { useAppDispatch } from "@/lib/hooks";
 import { api } from "@/services/api";
 import { getConceptNoteBundleProgress } from "../ConceptNoteDashboard/utils";
 import { editApi } from "@/services/concept-note-edit-api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import type { ConceptNoteWorkspaceSnapshot } from "@/util/types";
 
 const INITIAL_RETRY_MS = 5_000;

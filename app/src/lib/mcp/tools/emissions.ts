@@ -1,6 +1,6 @@
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { AppSession } from "@/lib/auth";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { InventoryService } from "@/backend/InventoryService";
 import { PermissionService } from "@/backend/permissions/PermissionService";
 import { getEmissionResults, getTotalEmissionsBySectorAndSubsector } from "@/backend/ResultsService";

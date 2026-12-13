@@ -6,7 +6,7 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { LLMError, LLMErrorCode } from "@/backend/llm/types";
+import { LLMError, LLMErrorCode } from "@/modules/shared/llm/types";
 import {
   captionSources,
   fallbackReference,

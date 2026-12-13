@@ -12,7 +12,7 @@ import {
   type RegisterNativeInputInput,
 } from "@/backend/NativeInputCatalogService";
 import { HighImpactActionRankingStatus, type ACTION_TYPES } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const HIAP_MODULE = "hiap" as const;
 const RANKING_SOURCE_TYPE = "hiap_ranking" as const;

@@ -7,7 +7,7 @@ import {
   readClimateAdvisorTokenResponse,
   requireServiceEnv,
 } from "@/backend/climate-advisor-connection";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 /**
  * Reissue a cached bearer once fewer than 10 minutes remain.

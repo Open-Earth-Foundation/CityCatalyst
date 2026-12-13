@@ -26,7 +26,7 @@
 import UserService from "@/backend/UserService";
 import CDPService, { CDPMatrixRow } from "@/backend/CDPService";
 
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 import { cdpEmissionsRows } from "@/util/cdp-emissions-crosswalk";
 import { NextResponse } from "next/server";

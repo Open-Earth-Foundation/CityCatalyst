@@ -38,7 +38,7 @@ jest.unstable_mockModule("@/models", () => ({
 jest.unstable_mockModule("@/util/api", () => ({
   apiHandler: (handler: unknown) => handler,
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
 }));
 

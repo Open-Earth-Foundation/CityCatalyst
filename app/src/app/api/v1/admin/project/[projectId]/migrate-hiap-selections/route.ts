@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "@/util/api";
 import createHttpError from "http-errors";
 import { db } from "@/models";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { z } from "zod";
 import { migrateProjectActionSelections } from "@/backend/hiap/HiapService";
 

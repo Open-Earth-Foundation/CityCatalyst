@@ -19,7 +19,7 @@ let answers: Answers = {};
 
 // Each page carries a PAGE-n token; the mock answers with that page's recorded
 // rows, in call order (the second answer is the page retry).
-jest.unstable_mockModule("@/backend/llm", () => ({
+jest.unstable_mockModule("@/modules/shared/llm", () => ({
   createLLMClient: () => ({
     complete: async (args: { messages: { content: string }[] }) => {
       const tokens = [...args.messages[1].content.matchAll(/PAGE-(\d+)\b/g)];

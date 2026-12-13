@@ -4,7 +4,7 @@
  */
 import { MeedGlobalApiService } from "@/backend/meed/MeedGlobalApiService";
 import { findClosestYear, type PopulationEntry } from "@/util/helpers";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const CENSUS_YEAR_WINDOW = 10;
 

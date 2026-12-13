@@ -1,4 +1,4 @@
-import type { LLMClient, LLMConfig } from "@/backend/llm";
+import type { LLMClient, LLMConfig } from "@/modules/shared/llm";
 import type {
   CrvaDraftValue,
   CrvaFigure,

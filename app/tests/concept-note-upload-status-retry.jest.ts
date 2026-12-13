@@ -78,7 +78,7 @@ jest.unstable_mockModule(
 jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
   PermissionService: { canAccessCity },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { info: loggerInfo },
 }));
 jest.unstable_mockModule("@/util/api", () => ({

@@ -5,7 +5,7 @@ import {
 } from "@/util/permission-errors";
 import createHttpError from "http-errors";
 import { Roles } from "@/util/types";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 
 import {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, use } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { api } from "@/services/api";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { emailPattern, tokenRegex, uuidRegex } from "@/util/validation";
 import { AcceptInviteResponse } from "@/util/types";
 import { UseSuccessToast } from "@/hooks/Toasts";

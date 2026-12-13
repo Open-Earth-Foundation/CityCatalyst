@@ -1,5 +1,5 @@
 // backend/ccra/CcraApiService.ts
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import type {
   CCRATopRisksData,
   CCRATopRisksDataAdaptaBrazil,

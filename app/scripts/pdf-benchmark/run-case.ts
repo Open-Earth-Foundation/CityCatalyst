@@ -116,7 +116,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Loads env, product modules and the test session. Call `disposeContext` when done. */
 export async function createContext(config: LocalConfig): Promise<RunContext> {
   env.loadEnvConfig(process.cwd());
-  installUsageMeter((await import("@/services/logger")).logger);
+  installUsageMeter((await import("@/modules/shared/logger")).logger);
   const { db } = await import("@/models");
   const storage = (await import("@/backend/InventoryFileStorageService"))
     .default;

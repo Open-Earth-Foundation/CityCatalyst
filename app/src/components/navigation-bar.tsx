@@ -16,6 +16,7 @@ import {
 import i18next from "i18next";
 import { signOut, useSession } from "next-auth/react";
 import Image from "next/image";
+import { buildIdentityEndSessionUrl } from "@/lib/identity/config";
 
 import { CircleFlag } from "react-circle-flags";
 import { FiSettings } from "react-icons/fi";
@@ -55,7 +56,7 @@ import { getCityHomePath } from "@/util/routes";
 import { useRouteParams } from "@/hooks/useRouteParams";
 import { useCitySwitchNavigation } from "@/hooks/useCitySwitchNavigation";
 import { getParamValue } from "@/util/helpers";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import { getActiveModuleSegment } from "@/util/module-navigation";
 
 // Derived from the theme's navbar color so it follows every theme.
@@ -206,7 +207,19 @@ export function NavigationBar({
   function logOut() {
     setTheme("blue_theme");
     clearOrganization();
-    setTimeout(() => {
+    setTimeout(async () => {
+      const loginPath = `/${lng}/auth/login/`;
+      const postLogout =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${loginPath}`
+          : loginPath;
+
+      const endSessionUrl = buildIdentityEndSessionUrl(postLogout);
+      await signOut({ redirect: false });
+      if (endSessionUrl) {
+        window.location.href = endSessionUrl;
+        return;
+      }
       signOut({ callbackUrl: "/auth/login", redirect: true });
     });
   }

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { BodyXLarge } from "./package/Texts/Body";
 import { DisplayLarge } from "./package/Texts/Display";
 import { isFetchBaseQueryError } from "@/util/helpers";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 const MissingCityDashboard = ({
   lng,

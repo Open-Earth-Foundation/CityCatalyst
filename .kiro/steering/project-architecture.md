@@ -55,9 +55,9 @@ CityCatalyst/
 - Backend services in `src/backend/` (e.g. `UserService`, `InventoryService`)
 - Validation schemas in `src/util/validation.ts` using Zod
 - Types in `src/util/types.ts`, enums in `src/util/enums.ts`
-- Feature flags in `src/util/feature-flags.ts`
+- Feature flags in `src/modules/shared/feature-flags.ts`
 - Error handling centralized in `errorHandler` within `src/util/api.ts`
-- Logger: `import { logger } from "@/services/logger"` (pino)
+- Logger: `import { logger } from "@/modules/shared"` (pino)
 
 ## Domain Glossary
 

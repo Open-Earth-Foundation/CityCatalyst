@@ -7,23 +7,23 @@ import {
   afterEach,
 } from "@jest/globals";
 
-jest.unstable_mockModule("@/util/feature-flags", () => ({
+jest.unstable_mockModule("@/modules/shared/feature-flags", () => ({
   FeatureFlags: { ANALYTICS_ENABLED: "ANALYTICS_ENABLED" },
   hasServerFeatureFlag: jest.fn(),
 }));
-jest.mock("@/util/feature-flags", () => ({
+jest.mock("@/modules/shared/feature-flags", () => ({
   FeatureFlags: { ANALYTICS_ENABLED: "ANALYTICS_ENABLED" },
   hasServerFeatureFlag: jest.fn(),
 }));
-jest.unstable_mockModule("@/lib/runtime-env", () => ({
+jest.unstable_mockModule("@/modules/shared/runtime-env/env", () => ({
   env: jest.fn(),
 }));
-jest.mock("@/lib/runtime-env", () => ({
+jest.mock("@/modules/shared/runtime-env/env", () => ({
   env: jest.fn(),
 }));
 
-const { hasServerFeatureFlag } = await import("@/util/feature-flags");
-const { env } = await import("@/lib/runtime-env");
+const { hasServerFeatureFlag } = await import("@/modules/shared/feature-flags");
+const { env } = await import("@/modules/shared/runtime-env");
 const { trackServerPageView } = await import("@/lib/analytics-server");
 
 const mockedHasServerFeatureFlag = hasServerFeatureFlag as jest.MockedFunction<

@@ -32,7 +32,7 @@
  *                       type: string
  */
 import { NextResponse } from "next/server";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 export const GET = async (req: Request) => {
   const url = new URL(req.url);

@@ -20,8 +20,7 @@ import ProgressSteps from "@/components/steps/progress-steps";
 import { Button } from "@/components/ui/button";
 import { UseErrorToast } from "@/hooks/Toasts";
 import ProgressLoader from "@/components/ProgressLoader";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
-import { logger } from "@/services/logger";
+import { hasFeatureFlag, FeatureFlags, logger } from "@/modules/shared";
 import { isFetchBaseQueryError } from "@/util/helpers";
 import ProjectLimitModal from "@/components/project-limit";
 

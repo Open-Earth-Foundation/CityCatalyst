@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 
 const warn = jest.fn();
-jest.unstable_mockModule("@/services/logger", () => ({ logger: { warn } }));
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
+  logger: { warn },
+}));
 jest.unstable_mockModule("@/backend/climate-advisor-token", () => ({
   issueClimateAdvisorUserToken: jest.fn(),
 }));

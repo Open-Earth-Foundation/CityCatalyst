@@ -1,39 +1,5 @@
-"use client";
-
-import i18next from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
-import resourcesToBackend from "i18next-resources-to-backend";
-import {
-  UseTranslationOptions,
-  initReactI18next,
-  useTranslation as useTranslationOrg,
-} from "react-i18next";
-import { getOptions, languages } from "./settings";
-
-const runsOnServerSide = typeof window === "undefined";
-
-i18next
-  .use(initReactI18next)
-  .use(LanguageDetector)
-  .use(
-    resourcesToBackend(
-      (language: string, namespace: string) =>
-        import(`./locales/${language}/${namespace}.json`),
-    ),
-  )
-  .init({
-    ...getOptions(),
-    lng: undefined, // detect language client side
-    detection: {
-      order: ["path", "htmlTag", "cookie", "navigator"],
-    },
-    preload: runsOnServerSide ? languages : [],
-  });
-
-export function useTranslation(
-  lng: string,
-  ns: string | string[],
-  options: UseTranslationOptions<undefined> = {},
-) {
-  return useTranslationOrg(ns, { ...options, lng });
-}
+// Transitional re-export (CC-1312). The code lives in src/modules/shared/i18n.
+// The client hook is not in a front door yet: it initialises i18next when
+// loaded, so it stays here until shared gets a client entry point.
+// eslint-disable-next-line no-restricted-imports
+export { useTranslation } from "@/modules/shared/i18n/client";

@@ -6,7 +6,7 @@ import {
 } from "@/models/HighImpactActionRanked";
 import { HighImpactActionRanking } from "@/models/HighImpactActionRanking";
 import { HIAP_DEFAULT_PAGE_SIZE } from "@/backend/agentic/hiap/registry";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { getTranslationFromDictionary } from "@/util/helpers";
 import {
   ACTION_TYPES,

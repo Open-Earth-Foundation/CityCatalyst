@@ -40,7 +40,7 @@ jest.unstable_mockModule("@/backend/climate-advisor-token", () => ({
 jest.unstable_mockModule("@/backend/permissions/PermissionService", () => ({
   PermissionService: { canAccessCity },
 }));
-jest.unstable_mockModule("@/services/logger", () => ({
+jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: loggerError },
 }));
 

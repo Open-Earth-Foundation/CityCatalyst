@@ -32,7 +32,7 @@ import VersionHistoryService from "@/backend/VersionHistoryService";
 import CalculationService from "@/backend/CalculationService";
 import { db } from "@/models";
 import { Inventory } from "@/models/Inventory";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { apiHandler } from "@/util/api";
 import { createInventoryValue } from "@/util/validation";
 import { decimalToBigInt } from "@/util/big_int";

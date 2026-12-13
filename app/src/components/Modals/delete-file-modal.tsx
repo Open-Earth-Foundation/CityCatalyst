@@ -17,7 +17,7 @@ import {
   DialogFooter,
   DialogHeader,
 } from "@/components/ui/dialog";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 interface DeleteFileDialogProps {
   isOpen: boolean;

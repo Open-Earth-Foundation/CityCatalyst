@@ -5,7 +5,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TextDecoder, TextEncoder } from "node:util";
 import { useSSEStream, type SSEStreamController } from "@/hooks/useSSEStream";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 
 const originalFetch = globalThis.fetch;
 const originalDecoder = Object.getOwnPropertyDescriptor(

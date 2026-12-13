@@ -8,7 +8,7 @@ import type {
 } from "@/util/types";
 import createHttpError from "http-errors";
 import { Op } from "sequelize";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { MAX_POPULATION_YEAR_DIFFERENCE } from "@/util/constants";
 
 // Maximum years to look forward/backward for population data

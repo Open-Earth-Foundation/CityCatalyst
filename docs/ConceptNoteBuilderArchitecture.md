@@ -14,8 +14,8 @@ data and configuration, not by rebuilding the workflow.
 
 ## Inputs This Incorporates
 
-- Local agentic architecture direction in
-  [AgenticModuleScope.md](AgenticModuleScope.md).
+- Local agentic architecture direction in the former `docs/AgenticModuleScope.md`
+  (since removed).
 - Current Climate Advisor runtime shape in
   [climate-advisor/docs/architecture.md](../climate-advisor/docs/architecture.md).
 - The Concept Note Builder draft PRD exploration page.

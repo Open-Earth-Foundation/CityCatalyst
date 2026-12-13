@@ -152,4 +152,4 @@ npx tsx scripts/crva-eval/run-adapter.ts --pdf <path-to-pdf> --city <slug> --run
 npx tsx scripts/crva-eval/score-run.ts --gold <path-to-gold.xlsx> --run reports/crva-eval/<city>/<timestamp>/run-1.json --city <slug>
 ```
 
-Options, environment variables and outputs are in [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md). The plugin sends the item bytes as a `data:` URL by default, because Mistral cannot fetch the `madrid.es` link (error 3310).
+Environment variables and the paid-run procedure are in [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md); options and outputs are in the script headers. The plugin sends the item bytes as a `data:` URL by default, because Mistral cannot fetch the `madrid.es` link (error 3310).

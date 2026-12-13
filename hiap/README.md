@@ -4,7 +4,7 @@ HIAP is the **backend API** inside the [`CityCatalyst`](../README.md) mono-repo 
 
 - **Prioritizes** climate actions for a city (`/prioritizer/*`)
 - **Generates** action implementation plans (`/plan-creator/*`)
-- Keeps a **legacy plan creator** API for older clients (`/plan-creator-legacy/*`)
+- Still mounts a **legacy plan creator** API (`/plan-creator-legacy/*`; see [Operational notes](#operational-notes))
 
 ### Repository layout (this folder)
 
@@ -20,7 +20,6 @@ hiap/
 │   ├── services/          # HTTP clients to upstream CityCatalyst “global” APIs
 │   ├── scripts/           # Maintenance utilities (S3 downloads, uploads, translations, etc.)
 │   └── cap_off_app/       # Optional: data refresh for a legacy “cap off” prototype
-├── docs/                  # Architecture notes and diagrams (see below)
 ├── tests/                 # Unit and integration tests
 ├── k8s/                   # Kubernetes manifests
 ├── Dockerfile             # Container image definition (uses `uv` + `uv.lock`)
@@ -42,7 +41,7 @@ flowchart LR
   RunSh -. downloads artefacts .-> S3["AWS S3 bucket (vector stores and JSON artefacts)"]
 ```
 
-- For a larger diagram and notes, see `docs/architecture.md`.
+The CityCatalyst web app calls HIAP through `HIAP_API_URL`.
 
 ## Getting started (local dev)
 
@@ -56,7 +55,8 @@ flowchart LR
 Copy `.env.example` to `.env` and configure it before starting the server.
 
 - Router imports require a nonempty `OPENAI_API_KEY`, the explanation, explanation-translation, current/legacy plan-creator, plan-translation and web-search model variables listed below, plus `LANGCHAIN_PROJECT_NAME_PRIORITIZER` and `LANGCHAIN_PROJECT_NAME_PLAN_TRANSLATION`, even just to browse `/docs`. Disabling explanations does not bypass these import-time checks.
-- Set `API_HOST=0.0.0.0`, `API_PORT=8000`, and `CCGLOBAL_API_BASE_URL=https://ccglobal.openearth.dev`, or remove those entries to use defaults. The copied example leaves them blank; blank values do not select defaults (and an empty `API_PORT` prevents `python main.py` from starting).
+- Set `API_HOST=0.0.0.0` and `API_PORT=8000`, or remove those entries to use defaults. The copied example leaves them blank; blank values do not select defaults (and an empty `API_PORT` prevents `python main.py` from starting).
+- `CCGLOBAL_API_BASE_URL` must be unset (the example keeps it commented out) or set to a real URL. An empty value does not fall back to the default and breaks every Global API call.
 - Actual LLM requests need a valid OpenAI key. Docker startup additionally needs S3 access unless downloads are skipped.
 - Never commit `.env` (it can contain secrets). Use `.env.example` to document required variables.
 
@@ -110,7 +110,7 @@ The service loads `.env` at startup (see `app/main.py`). The variables below com
   - **`API_PORT`**: Port for `python main.py` (default when unset: `8000`). Docker startup uses port `8000` directly.
 
 - **Upstream Global API**
-  - **`CCGLOBAL_API_BASE_URL`**: Base URL for actions, city context, and CCRA data. Defaults to `https://ccglobal.openearth.dev`. The production deployment step in `../.github/workflows/hiap-tag.yml` configures `https://api.citycatalyst.io`; verify the deployed value when operating an environment.
+  - **`CCGLOBAL_API_BASE_URL`**: Base URL for actions, city context, and CCRA data. Defaults to `https://ccglobal.openearth.dev` when unset; an empty value breaks the calls. The production deployment step in `../.github/workflows/hiap-tag.yml` configures `https://api.citycatalyst.io`; verify the deployed value when operating an environment.
 
 - **Docker startup behavior**
   - **`HIAP_SKIP_S3_DOWNLOADS`**: Set to `true` (or `1`) to skip S3 downloads in `app/run.sh` and start the API immediately.
@@ -121,7 +121,7 @@ The service loads `.env` at startup (see `app/main.py`). The variables below com
   - **`BULK_CONCURRENCY`**: Max worker processes for bulk prioritization (default: CPU count).
   - **`SUBTASK_TIMEOUT_SECONDS`**: Timeout (seconds) per bulk city subtask (default: 300).
   - **`XGBOOST_NUM_THREADS`**: Threads used per XGBoost prediction.
-  - **`EXPLANATIONS_ENABLED`**: Set to `false` to disable explanation generation (useful for debugging).
+  - **`EXPLANATIONS_ENABLED`**: Set to `false` to disable explanation generation (useful for debugging). The code default is `true`, but the example sets `false`, so a copied `.env` ranks actions without explanations.
   - **`LOG_PARALLELISM`**: Enables extra logging around parallel execution (value `1` = on).
 
 - **Logging**
@@ -172,6 +172,12 @@ Once running:
 
 - **Swagger UI**: `http://localhost:8000/docs`
 - **Health**: `http://localhost:8000/`
+
+A local run does not download vector stores; without them, explanations and plans get no national-strategy context. To fetch them into `app/runtime_data/vector_stores/` (needs the S3 settings above), run from `hiap/app`:
+
+```bash
+uv run python -m scripts.download_vectorstore_from_s3_bulk
+```
 
 ## Run locally with Docker
 
@@ -237,8 +243,8 @@ If `HIAP_SKIP_S3_DOWNLOADS=true` and no local vector stores are present under `a
 The actions, city-context and CCRA clients build URLs from `CCGLOBAL_API_BASE_URL` (default when unset: `https://ccglobal.openearth.dev`).
 
 - **Actions**: `{CCGLOBAL_API_BASE_URL}/api/v0/climate_actions`
-- **City context**: `{CCGLOBAL_API_BASE_URL}/api/v0/city_context/city/{locode}`
-- **CCRA**: `{CCGLOBAL_API_BASE_URL}/api/v0/ccra/risk_assessment/city/{locode}/{scenario}`
+- **City context** (used for mitigation): `{CCGLOBAL_API_BASE_URL}/api/v0/city_context/city/{locode}`
+- **CCRA** (used for adaptation; the prioritizer requests scenario `current`): `{CCGLOBAL_API_BASE_URL}/api/v0/ccra/risk_assessment/city/{locode}/{scenario}`
 - **LLM (optional per endpoint)**: OpenAI via env vars in `.env`
 - **S3 artefacts (Docker startup + some scripts)**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`
 
@@ -250,11 +256,37 @@ From `hiap/`:
 uv run pytest -c pytest.ini
 ```
 
-To exclude tests marked `external` (live upstream contract checks):
+To exclude tests marked `external` (live upstream contract checks), as CI does:
 
 ```bash
 uv run pytest -c pytest.ini -m "not external"
 ```
+
+For an optional coverage report (`pytest-cov` is not a declared dependency):
+
+```bash
+uv run --with pytest-cov pytest -c pytest.ini -m "not external" --cov=app --cov-report=html
+```
+
+Lint ratchet, from the repository root:
+
+```bash
+python tools/ruff_ratchet.py hiap
+```
+
+Agents also run `uv run pytest tests/unit/agent_conventions.py` from `hiap/`, and the base-comparison checks in the root [`AGENTS.md`](../AGENTS.md). The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.
+
+## Deployment
+
+- `.github/workflows/hiap-develop.yml` deploys to dev on a push to `develop` that touches `hiap/`.
+- `hiap-test.yml` deploys to test on a push to `main` that touches `hiap/`.
+- `hiap-tag.yml` deploys to prod on a `vX.Y.Z` tag.
+
+## Operational notes
+
+- Task state lives in separate in-memory dicts per feature (prioritizer, plan creator, legacy plan creator). A restart loses running and finished tasks, and another worker or replica cannot poll them. This works because every deployment runs `replicas: 1` (`k8s/deployment-*.yml`) and `app/run.sh` starts a single uvicorn worker; keep it that way unless task state moves to shared storage.
+- `/plan-creator-legacy` is still mounted in `app/main.py`, but nothing else in this repository calls it; the web app uses `/plan-creator/v1`.
+- The plan creators, explanations and translations make paid OpenAI calls.
 
 ## Optional: “cap off” artefacts
 

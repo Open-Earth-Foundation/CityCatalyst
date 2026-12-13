@@ -80,6 +80,32 @@ The development server listens on `0.0.0.0:8000` with reload enabled. Open `http
 - `utils/` and `scripts/`: utility and maintenance scripts
 - `../.github/workflows/global-api-*.yml`: repository-level CI and deployment workflows
 
+### Tests and checks
+
+From `global-api/` (most tests need the database above):
+
+```bash
+pytest tests/
+```
+
+Lint ratchet, from the repository root (needs `uv`):
+
+```bash
+python tools/ruff_ratchet.py global-api
+```
+
+Agents also run `python -m pytest tests/agent_conventions.py` from `global-api/`, and the base-comparison checks in the root [`AGENTS.md`](../AGENTS.md). The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.
+
+### Schema documentation
+
+After adding or changing a migration, run `python scripts/generate_schema.py` from `global-api/` and commit the regenerated files in `data-model/physical-model/` (`LAST_SYNCED.md` records the revision). The generator replays the migration files with mocked operations and needs no database. It ignores column drops and alterations, and `[skip]` or `[warn]` lines mean a migration was not replayed or not fully replayed, so check the output: the diagrams are a reconstruction, not proof of the deployed schema.
+
+### Deployment
+
+- `global-api-develop.yml`: push to `develop` deploys to the dev EKS cluster.
+- `global-api-test.yml`: push to `main` deploys to test.
+- `global-api-tag.yml`: a `vX.Y.Z` tag deploys to production.
+
 ### CCRA Adapta endpoint
 
 `GET /api/v1/cities/{actor_id}/climate-risk/adapta`

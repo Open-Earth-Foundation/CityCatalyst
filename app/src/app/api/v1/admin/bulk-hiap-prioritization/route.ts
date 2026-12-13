@@ -4,7 +4,8 @@
  * Processes High Impact Action Prioritization for multiple cities in batches.
  *
  * The check-hiap-jobs cron starts each next batch; its README covers the
- * status flow and monitoring.
+ * status flow and monitoring. route.md next to this file covers failure
+ * behaviour, scheduling and catalog repair.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { apiHandler } from "@/util/api";
@@ -33,7 +34,11 @@ const bulkPrioritizationSchema = z.object({
  *       - admin
  *     operationId: getBulkHiapPrioritizationStatus
  *     summary: Get batch status for bulk HIAP prioritization
- *     description: Returns status of all batches for a project, grouped by jobId
+ *     description: >-
+ *       Returns all rankings for the project and action type, across inventory
+ *       years and single and bulk jobs, grouped by jobId. Every ranking without a
+ *       jobId (queued or excluded) falls into one group with a null jobId. A group
+ *       whose cities share one status reports it; differing statuses report MIXED.
  *     parameters:
  *       - in: query
  *         name: projectId
@@ -62,8 +67,35 @@ const bulkPrioritizationSchema = z.object({
  *                       type: array
  *                       items:
  *                         type: object
+ *                         properties:
+ *                           jobId:
+ *                             type: string
+ *                             nullable: true
+ *                           status:
+ *                             type: string
+ *                             enum: [TO_DO, PENDING, SUCCESS, FAILURE, EXCLUDED, MIXED]
+ *                           cityCount:
+ *                             type: integer
+ *                           cities:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 locode:
+ *                                   type: string
+ *                                 inventoryId:
+ *                                   type: string
+ *                                 status:
+ *                                   type: string
+ *                                 errorMessage:
+ *                                   type: string
+ *                                   nullable: true
+ *       400:
+ *         description: projectId or actionType missing
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Not a global admin
  *       404:
  *         description: Project not found
  */
@@ -108,7 +140,11 @@ export const GET = apiHandler(
  *       - admin
  *     operationId: startBulkHiapPrioritization
  *     summary: Start HIAP prioritization for all cities in a project
- *     description: Starts HIAP prioritization jobs for all cities in a project that have inventories for the specified year
+ *     description: >-
+ *       Creates TO_DO rankings for every city in the project that has a locode and an
+ *       inventory for the year, then submits the first batch of up to 100 cities
+ *       before responding. The check-hiap-jobs cron starts later batches. When no city
+ *       is eligible, returns 200 with totalCities and firstBatchSize both 0.
  *     requestBody:
  *       required: true
  *       content:
@@ -119,6 +155,7 @@ export const GET = apiHandler(
  *               - projectId
  *               - year
  *               - actionType
+ *               - languages
  *             properties:
  *               projectId:
  *                 type: string
@@ -126,7 +163,7 @@ export const GET = apiHandler(
  *               year:
  *                 type: integer
  *                 minimum: 2000
- *                 maximum: 2100
+ *                 description: At most the current server year.
  *               actionType:
  *                 type: string
  *                 enum: [mitigation, adaptation]
@@ -149,7 +186,7 @@ export const GET = apiHandler(
  *                   properties:
  *                     totalCities:
  *                       type: integer
- *                     totalBatches:
+ *                     firstBatchSize:
  *                       type: integer
  *                     message:
  *                       type: string
@@ -157,8 +194,10 @@ export const GET = apiHandler(
  *         description: Invalid request parameters
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Not a global admin
  *       404:
- *         description: Project not found or no inventories found
+ *         description: Project not found
  */
 export const POST = apiHandler(async (req: NextRequest, { session }) => {
   // Check authentication first
@@ -226,7 +265,11 @@ const retrySchema = z.object({
  *       - admin
  *     operationId: retryBulkHiapPrioritization
  *     summary: Retry failed HIAP prioritization batches
- *     description: Resets failed rankings back to TO_DO status so they can be reprocessed by the cron job. Can exclude specific cities that are causing failures.
+ *     description: >-
+ *       Resets FAILURE rankings to TO_DO with no jobId so the cron job can reprocess
+ *       them. FAILURE rankings whose locode is in excludedCityLocodes become EXCLUDED with the
+ *       message "City excluded from retry - caused batch failure". Returns 200 with
+ *       zero counts when nothing matches.
  *     requestBody:
  *       required: true
  *       content:
@@ -270,8 +313,12 @@ const retrySchema = z.object({
  *                     excludedCount:
  *                       type: integer
  *                       description: Number of cities excluded from retry
+ *       400:
+ *         description: Invalid request parameters
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Not a global admin
  *       404:
  *         description: Project not found
  */
@@ -368,8 +415,12 @@ const unexcludeSchema = z.object({
  *                     unexcludedCount:
  *                       type: integer
  *                       description: Number of cities moved from EXCLUDED to TO_DO
+ *       400:
+ *         description: Invalid request parameters
  *       401:
  *         description: Unauthorized
+ *       403:
+ *         description: Not a global admin
  *       404:
  *         description: Project not found
  */

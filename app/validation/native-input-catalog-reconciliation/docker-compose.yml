@@ -1,3 +1,11 @@
+# Disposable database for the reconciliation check. The sandbox workflow
+# (.github/workflows/native-input-catalog-reconciliation-sandbox.yml) runs the
+# dry-run and then the apply/rollback check against it, with no secrets and no
+# production endpoint. Running the TypeScript entry points directly uses the
+# caller's DATABASE_* settings, so point them only at a disposable database.
+# A production reconciliation must be a separate workflow that uses a protected
+# GitHub Environment with human approval before any secret is exposed or apply
+# runs.
 services:
   db:
     image: postgres:16-alpine

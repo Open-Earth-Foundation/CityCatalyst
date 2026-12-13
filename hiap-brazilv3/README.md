@@ -1,6 +1,6 @@
 # HIAP Brazil v3 (scaffold)
 
-FastAPI scaffold for the Brazil v3 climate-action prioritization service (CC-1023). It keeps the three pillars (impact, alignment, feasibility) and the `region` x `methodology` modularity proposed in `hiap-meed/docs/modular-hiap-architecture-rfc.md`.
+FastAPI scaffold for the Brazil v3 climate-action prioritization service (CC-1023). It serves `POST /v1/prioritize` with three pillars (impact, alignment, feasibility) and pipelines selected by `region` x `methodology`. No other service calls it yet.
 
 > **Scaffold only.** The methodology is still being defined by the Data team and C40. All rankings are fictitious mock data. Responses carry `meta.mock: true` and `meta.methodologyStatus: "scaffold"`, and the service logs a warning about it. Do not use the output for decisions.
 
@@ -61,8 +61,11 @@ See `.env.example`: `API_HOST`, `API_PORT`, `LOG_LEVEL`, `LOG_FILE_ENABLED`, `LO
 
 This service currently has no Dockerfile or container build/run workflow in this directory. The local command above starts the service.
 
-## Test
+## Tests and checks
 
 ```bash
-uv run pytest
+uv run pytest                                  # in hiap-brazilv3
+python tools/ruff_ratchet.py hiap-brazilv3     # from the repo root
 ```
+
+Agents also run `uv run pytest tests/unit/agent_conventions.py` from `hiap-brazilv3/`, and the base-comparison checks in the root [`AGENTS.md`](../AGENTS.md). The `agent_conventions.py` suites are opt-in and are excluded from ordinary pytest discovery.

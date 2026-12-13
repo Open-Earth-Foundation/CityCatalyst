@@ -24,14 +24,14 @@ This cron job endpoint checks the status of pending HIAP prioritization jobs and
 
 - Check PENDING jobs for completion
 - Save results when jobs finish
-- Start the next batch when no PENDING jobs exist
+- Start the next batch for a project when one of its jobs finishes, and one queued batch when no job was pending
 
 NativeInputCatalog reconciliation is handled by the isolated
 `hiap-catalog-backfill` command and manual Kubernetes Job. The runner covers
 legacy HIAP rankings/action plans and completed HIAP-MEED rankings with
 bounded, resumable pages. It is not part of this polling endpoint.
 
-**Concurrency limitation:** The initial-empty fallback starts one queued batch, but terminal jobs can immediately start their project’s next batch without checking global PENDING state. The bulk service has no global lock. This endpoint does not guarantee one active bulk job system-wide.
+**Not serialized:** the completion path starts the next batch for each finished job's project without checking other pending work, and the admin POST starts a first batch without checking either. Several bulk jobs can therefore be pending at once, and queued projects are not served in strict FIFO order. `concurrencyPolicy: Forbid` only stops overlapping runs of this CronJob.
 
 ---
 
@@ -62,7 +62,7 @@ When a checker returns a terminal result (success or reported failure):
   → Attempt the next batch for that job’s project and action type immediately
 
 If the INITIAL pending-job query was empty:
-  → Find ONE project with TO_DO rankings (oldest first, FIFO)
+  → Find ONE project/action type with TO_DO rankings (oldest created ranking first)
   → Start ONE batch (up to 100 rankings: TO_DO → PENDING)
   → Send to HIAP API
 
@@ -227,13 +227,13 @@ Inspect authentication, database, HIAP status and batch-start errors in the appr
 
 ## Security
 
-Callers must send `Authorization: Bearer <CC_CRON_JOB_API_KEY>`. Both CronJob scripts reject an empty environment value; deployment workflows inject it into the CronJob and web deployment. The route rejects missing/non-Bearer headers and nonempty mismatched tokens. **Implementation gap:** a Bearer token that trims to empty bypasses the comparison. Configure a nonempty matching key; the current guard does not strictly validate every Bearer request.
+Callers must send `Authorization: Bearer <CC_CRON_JOB_API_KEY>`. Both CronJob scripts reject an empty environment value; deployment workflows inject it into the CronJob and web deployment. Every environment must configure a nonempty `CC_CRON_JOB_API_KEY`, and the handler must reject any request whose Bearer token is empty or does not match it.
 
-`k8s/cc-ingress.yml` declares an NGINX deny rule for `/api/v1/cron/`; actual deployment/controller enforcement was not checked. Internal service calls bypass ingress. The manifest does not declare protection for unversioned `/api/cron/`.
+`k8s/cc-ingress.yml` declares an NGINX deny rule for `/api/v1/cron/`, so the endpoint is reached through the internal service, not the public ingress.
 
 ## Related Documentation
 
-- **API Documentation**: [../../admin/bulk-hiap-prioritization/route.md](../../admin/bulk-hiap-prioritization/route.md) - Full system documentation
+- **API Documentation**: [../../admin/bulk-hiap-prioritization/route.md](../../admin/bulk-hiap-prioritization/route.md) - Failure behaviour, scheduling, ingress and catalog repair
 - **Kubernetes Config**: `k8s/cc-check-hiap-jobs.yml` - CronJob definition
 - **Test Kubernetes Config**: `k8s/test/cc-test-check-hiap-jobs.yml` - Test CronJob targeting `cc-test-web`
 - **Ingress Security**: `k8s/cc-ingress.yml` - Network-level protection

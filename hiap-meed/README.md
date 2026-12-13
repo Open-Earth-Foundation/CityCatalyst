@@ -1,11 +1,11 @@
 # HIAP-MEED
 
-`hiap-meed` is a synchronous FastAPI service that implements the MEED prioritization pipeline. It sits between the CityCatalyst frontend and the upstream Global API, fetching city context and action data before running a configurable scoring pipeline.
+`hiap-meed` is a synchronous FastAPI service that implements the MEED prioritization pipeline. It sits between the CityCatalyst frontend and the upstream Global API, fetching city context and action data before running a configurable scoring pipeline. The CityCatalyst app calls it through `HIAP_MEED_API_URL` (see `app/env.example`).
 
-See [`docs/service-architecture.md`](docs/service-architecture.md) for the full system diagram.
-See [`docs/modular-hiap-architecture-rfc.md`](docs/modular-hiap-architecture-rfc.md) for the CC-720 comparison of legacy HIAP, HIAP-MEED, and the planned Brazil v3 modular architecture.
+See [`docs/pipeline-description.md`](docs/pipeline-description.md) for the top-level flow, the scoring weights and fallbacks, and the ranking response rules.
 See [`docs/prioritization-accuracy-initial-benchmark.md`](docs/prioritization-accuracy-initial-benchmark.md) for the planned validation mechanism of ranking quality.
-See [`docs/mlflow-backend-logging-guide.md`](docs/mlflow-backend-logging-guide.md) for the current CityCatalyst pattern for backend MLflow runs, traces, and artifact logging.
+See [`../docs/MeedEndpoints.md`](../docs/MeedEndpoints.md) for the CityCatalyst integration boundary.
+Repository-wide agent rules and convention checks are in the root [`AGENTS.md`](../AGENTS.md).
 
 ## Repository layout
 
@@ -81,7 +81,7 @@ Variables:
 - `API_PORT`: server bind port (default `8000`)
 - `LOG_LEVEL`: Python logging level (for example `DEBUG`, `INFO`)
 - `LOG_DIR`: output folder for `app.log` and optional local request artifacts
-- `LOCAL_ARTIFACTS_ENABLED`: if `true`, writes per-request artifact files under `LOG_DIR/requests/...`
+- `LOCAL_ARTIFACTS_ENABLED`: if `true`, writes per-request artifact files under `LOG_DIR/requests/...`; it affects only local files, not MLflow artifact uploads
 - `MLFLOW_ENABLED`: if `true`, enables best-effort MLflow run, direct artifact, and OpenAI trace logging
 - `MLFLOW_TRACKING_URI`: MLflow tracking server URL. The standard default is the hosted dev MLflow at `https://mlflow-dev.openearth.dev`. Override it to `http://mlflow:5000` only when running the fully local Docker Compose stack, or to `http://localhost:5000` when using `kubectl port-forward`.
 - `MLFLOW_TRACKING_USERNAME`: non-admin service-account username used by MLflow clients
@@ -105,6 +105,7 @@ Variables:
 - `HIAP_MEED_LEGAL_S3_BUCKET`: private S3 bucket for the legal classification CSV when `HIAP_MEED_LEGAL_DATA_SOURCE=s3`
 - `HIAP_MEED_LEGAL_S3_KEY`: private S3 object key for the legal classification CSV when `HIAP_MEED_LEGAL_DATA_SOURCE=s3`
 - `HIAP_MEED_LEGAL_S3_REGION`: optional explicit AWS region for the S3 client; leave blank to use the runtime AWS default region/provider chain
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: credentials to read the legal CSV on a machine without IAM/workload identity; not needed when `HIAP_MEED_LEGAL_DATA_SOURCE=mock`
 - `HIAP_MEED_LEGAL_AUTHORITY_SCOPE_SIDECAR_PREFIX`: optional override for the authority-scope sidecar prefix. Default is the legal CSV parent directory plus `authority-scope/` (for the current release: `raw_data/cl_ssg/cl_ssg_legal_signals/release/v2/authority-scope/`)
 - `HIAP_MEED_LEGAL_AUTHORITY_SCOPE_SIDECAR_KEY`: optional exact sidecar object key; when unset, HIAP-MEED lists the prefix and uses the newest valid `authority-scope-v1-*.json` whose source ETag matches the CSV
 - `OPENROUTER_API_KEY`: required only by the release-time Jev authority-scope scripts (`generate_authority_scope_sidecar`, `evaluate_authority_scope_corpus --live`). Report-serving pods use `OPENAI_API_KEY` and must not receive this secret
@@ -286,9 +287,9 @@ exclusion preview, prioritization, and output-plan generation call the same
 existing data-client methods and shared selectors; processing workflows do not
 call these HTTP routes. `select_prioritizable_actions()` defines the action
 membership used by all four action consumers.
-See
-[`reference-data-api-product-contract.md`](reference-data-api-product-contract.md)
-for the request/response contract and complete examples.
+See [`../docs/MeedEndpoints.md`](../docs/MeedEndpoints.md) for the freshness
+guarantee and the error contract. Complete example payloads are the executable
+examples in `tests/unit/test_reference_data_examples.py`.
 
 Where the reference-data rules live:
 
@@ -953,9 +954,46 @@ docker compose up --build
 From the `hiap-meed` directory:
 
 ```bash
-uv run pytest -c pytest.ini
+uv run pytest -c pytest.ini -m "not external"
 ```
+
+CI runs this command. Tests marked `external` call live services; run them with
+`uv run pytest -c pytest.ini -m external` only when you have credentials.
 
 Pytest forces `MLFLOW_ENABLED=false` during test collection so local or CI test
 runs do not write hosted MLflow runs even if the surrounding shell has MLflow
 enabled.
+
+For deterministic output-plan inspection, post
+`data/mock/output_plan_request_mock.json` to `POST /v1/reports/output-plan` with
+`debugContextOnly` set to `true`.
+That mode skips the report LLM calls but still refetches context through the
+configured data clients, so set the six `HIAP_MEED_*_DATA_SOURCE` switches
+(city, action pathways, legal, policy scores, mitigation feasibility, financial
+feasibility) to `mock`. `output_plan_grouped_city_fit_request_mock.json` selects
+`icare_0121` and reproduces the grouping of a repeated city indicator (poverty
+rate) into one City Fit row.
+
+Convention checks, from the repository root:
+
+```bash
+python3 tools/ruff_ratchet.py hiap-meed
+```
+
+This needs `uvx`. Agents also run `uv run pytest tests/unit/agent_conventions.py`
+from this directory, plus the base-comparison checks described in the root
+[`AGENTS.md`](../AGENTS.md). `agent_conventions.py` is excluded from ordinary
+pytest discovery.
+
+## Deployment
+
+- `.github/workflows/hiap-meed-develop.yml` deploys to dev on a push to `develop`; on pull requests to `develop` it runs the checks without deploying.
+- `.github/workflows/hiap-meed-test.yml` deploys to test on a push to `main`.
+- `.github/workflows/hiap-meed-tag.yml` deploys to prod on a `vX.Y.Z` tag.
+
+## Operational notes
+
+- The legal dataset fetch must succeed for ranking to run: a failed S3 fetch stops the request with an upstream error instead of ranking with neutral legal defaults. After a successful fetch, an action with no legal row is not blocked and gets the neutral `0.5` legal component.
+- The action catalogue request sends no `limit`, so it relies on the Global API default `limit` of 500 rows.
+- MLflow logging fails open, but run open/close and artifact uploads are synchronous, so a slow or unreachable tracking server adds request latency, bounded by the `MLFLOW_HTTP_REQUEST_*` timeout and retry settings.
+- Routes are synchronous `def` handlers that FastAPI runs in its threadpool, which matches the synchronous data clients. If the data clients become async, convert the orchestrator, the report path and the routes to `async def` end to end.

@@ -2,8 +2,8 @@
  * MEED+ shared API contract.
  *
  * Request/response shapes used by the frontend and MeedApiService for the
- * four `hiap-meed` POST endpoints. See docs/MeedEndpoints.md for route mapping,
- * persistence, and the separate reference-data GET endpoints.
+ * four `hiap-meed` POST endpoints. See docs/MeedEndpoints.md for the integration
+ * boundary, persistence, and the separate reference-data GET endpoints.
  *
  * Endpoints (all POST, `{ meta, requestData }` envelope, built server-side):
  * - /v1/prioritize                       → PrioritizerApiCityResult[]

@@ -2,6 +2,9 @@
 
 This is the main CityCatalyst Web app. This directory includes both the
 frontend and backend code for the app, as well as database management scripts.
+Agent and contributor conventions are in [`AGENTS.md`](./AGENTS.md) and the
+repository's root [`AGENTS.md`](../AGENTS.md), which also says which checks to run
+before handing back work.
 
 ## Concept Note chat
 
@@ -145,16 +148,23 @@ npm run sync-catalogue
 
 ### Environment
 
-Copy `env.example` to a file called `.env`.  
+Copy `env.example` to a file called `.env`; it is the full list of settings.
 Set `NEXTAUTH_SECRET` and `NEXTAUTH_URL` for authentication; the example supplies
 local development values. Use a fresh secret and the deployed origin in production.
+
+Sign-in goes through the separate identity service: run it at `IDENTITY_ISSUER`
+(locally `http://localhost:3001`), configure `IDENTITY_CLIENT_ID` and
+`IDENTITY_CLIENT_SECRET`, and set the matching `NEXT_PUBLIC_IDENTITY_*` values
+from `env.example`. The `IDENTITY_SERVICE_LOGIN` feature flag is required; there
+is no local credentials login.
 
 GHGI inventory PDFs use the durable CC-owned Mistral OCR pipeline. PDF uploads
 require `AWS_FILE_UPLOAD_S3_BUCKET_ID` and AWS credentials because Mistral
 receives a short-lived presigned URL. Set `AWS_FILE_UPLOAD_REGION` for your bucket
 (defaults to `us-east-1`). Set
 `MISTRAL_API_KEY` and `CC_CRON_JOB_API_KEY`; a separately managed scheduler must
-invoke the processor endpoint. CSV/XLSX imports retain the local BYTEA fallback.
+invoke the processor endpoint. Every PDF import calls Mistral OCR, a paid API.
+CSV/XLSX imports retain the local BYTEA fallback.
 Outbound webhooks encrypt subscription signing secrets with
 `WEBHOOK_SECRET_ENCRYPTION_KEY` (32-byte AES-256-GCM key, base64) and drain
 deliveries via the same cron auth as PDF OCR. See [Webhooks architecture](../docs/WebhooksArchitecture.md).
@@ -167,6 +177,17 @@ at `http://localhost:8081`. The copied `env.example` enables
 both `CA_SERVICE_INTEGRATION` and `CONCEPT_NOTE_BUILDER` and sets
 `CA_BASE_URL` to that address. Climate Advisor must also have its independent
 `CNB_DATABASE_URL` configured and migrated.
+
+### Runtime public environment variables
+
+Allowlisted `NEXT_PUBLIC_*` values are read from the pod environment on each
+request and injected into the browser as `window.__ENV` (see
+`src/modules/shared/runtime-env/`), so one image serves every deployment. Dev
+mode can hide static-prerender bugs, so check injection against a production
+build: build with the allowlisted public variables unset, start with a known
+value, for example `NEXT_PUBLIC_FEATURE_FLAGS=CCRA_MODULE npm start`, and confirm
+`window.__ENV` in the browser console. QA localStorage feature-flag overrides can
+mask the result.
 
 ### CityCatalyst-to-Climate-Advisor user tokens
 
@@ -200,87 +221,34 @@ After deployment, compare token issuance volume and exhausted-retry logs during
 workspace refreshes, including after a pod restart. Rollback requires only a code
 revert, with no database migration.
 
-### OAuth signing key
+### OAuth access tokens
 
-OAuth 2.0 (the `OAUTH_ENABLED` feature flag) signs access tokens, refresh tokens and
-OpenID Connect id_tokens with its own RS256 key pair in `OAUTH_SIGNING_KEY`. (Authorization
-codes are opaque random values stored in the database, not signed.) It is separate
-from `VERIFICATION_TOKEN_SECRET`, which still signs invites, email verification and
-Climate Advisor user tokens. The code is in `src/lib/auth/oauth-signing.ts`.
-
-`OAUTH_SIGNING_KEY` is a PEM private key of 2048 bits or more. Line breaks may be
-written as `\n` so the key fits on one line, for example in a GitHub secret. Make one with:
-
-```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072
-```
-
-- Only needed when `OAUTH_ENABLED` is on. Nothing checks it at startup. If it is
-  missing or invalid, `/api/v1/token` and `/.well-known/jwks.json` answer 500 and log why.
-- The `kid` token header is derived from the public key (RFC 7638), so there is no
-  key id to set.
-- Bearer tokens are told apart by their signature algorithm. An RS256 token is checked
-  against this key. An HS256 token is checked against the shared secret and is never
-  accepted as an OAuth token. Each path accepts only its own kind.
-- Every OAuth token carries its kind in the JWT `typ` header (`at+jwt` for access
-  tokens, `oauth-refresh+jwt` for refresh tokens, `JWT` for id_tokens), and
-  `verifyOAuthToken` requires the expected kind. Without it, all kinds would verify as
-  each other, for example a refresh token as a bearer token or an access token as a
-  refresh token.
-- Tokens issued before this key existed were signed with the shared secret and stop
-  working. Clients must authorize again.
-- Never commit a real key. Tests create a throwaway key in memory
-  (`setupOAuthSigningKey` in `tests/helpers.ts`).
-
-### Verifying access tokens (issuer, audience and keys)
-
-The API checks every OAuth access token for its signature, RS256, token type (`at+jwt`),
-issuer, audience and expiry. This needs no database. Three optional settings control it
-(`src/lib/auth/oauth-config.ts`). With none set, the API behaves as it always has: it
-verifies with the public half of `OAUTH_SIGNING_KEY` and expects `HOST` as issuer and audience.
+Login and token issuance belong to the identity service. With the
+`OAUTH_ENABLED` feature flag, the API accepts RS256 bearer access tokens
+(`src/util/api.ts`, `src/lib/auth/oauth-verify.ts`) and checks their signature,
+token type (`at+jwt`), issuer, audience, expiry and scope. HS256 tokens signed
+with `VERIFICATION_TOKEN_SECRET` (Climate Advisor user tokens) are never accepted
+as OAuth tokens. Three optional settings (`src/lib/auth/oauth-config.ts`) control
+verification; with none set, the API verifies with the public half of
+`OAUTH_SIGNING_KEY` and expects `HOST` as issuer and audience.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `OAUTH_JWKS_URI` | Fetch the verification keys from this URL (an authorization server that runs elsewhere). Keys are cached for an hour, and a token with an unknown `kid` refetches (at most every 30 seconds), so key rotation needs no restart. | Unset: use the local key |
-| `OAUTH_ISSUER` | The `iss` of issued tokens, and the `iss` the API requires. | `HOST` |
-| `OAUTH_AUDIENCE` | The `aud` of issued tokens, and the `aud` the API requires. Names the API, not the host a request arrived on. | `HOST` |
+| `OAUTH_JWKS_URI` | Fetch the verification keys from this URL. Keys are cached, and a token with an unknown `kid` triggers a rate-limited refetch, so key rotation needs no restart. | Unset: use the local key |
+| `OAUTH_ISSUER` | The `iss` the API requires. | `HOST` |
+| `OAUTH_AUDIENCE` | The `aud` the API requires. Names the API, not the host a request arrived on. | `HOST` |
 
-- Answers: an invalid token is a **401**. If the key server cannot be reached the API
-  answers **503**, so clients keep their token and retry. Keys that are already cached keep
-  working during an outage.
-- After the signature checks, the API still looks up that the user authorized the app
-  (`isGrantActive`, `src/backend/oauth/grants.ts`) and loads the user row for the role.
-  Revoking an app therefore takes effect on the next request. A token for a user who no
-  longer exists is a 401.
-- Changing `OAUTH_ISSUER` or `OAUTH_AUDIENCE` on a running system invalidates the tokens
-  already issued, so users and apps must authorize again.
-
-### OpenID Connect
-
-The OAuth server also acts as an OpenID Connect provider (code flow with PKCE S256,
-public clients). When a client asks for the `openid` scope, `/api/v1/token` returns an
-`id_token` next to the access token. All endpoints need `OAUTH_ENABLED`.
-
-| Endpoint | Purpose |
-| --- | --- |
-| `/.well-known/openid-configuration` | Discovery document. Also served at `/.well-known/oauth-authorization-server` (RFC 8414). |
-| `/.well-known/jwks.json` | Public key (JWK) that verifies id_tokens and access tokens. |
-| `/api/v1/oauth/userinfo` | Claims for the access token's user. GET and POST. Needs the `openid` scope. |
-| `/api/v1/auth/code` | Issues the authorization code. Accepts an optional `nonce`. |
-
-- **Authorization codes** are 256 random bits, valid for 60 seconds, usable once. Only
-  the SHA-256 hash is stored (table `AuthorizationCode`). A code is spent by its first
-  exchange attempt, even a failed one. Codes that are in flight during a deploy stop
-  working.
-- **id_token** (RS256, 15 minutes): `iss`, `sub` (the CityCatalyst user id), `aud` (the
-  client id), `email`, `name`, `org_ids`, `amr` (`["pwd"]`, or `["pwd","otp"]` when the
-  user has two-factor authentication on) and the `nonce` from the request. It is for the
-  client and cannot be used to call the API. `email_verified` is left out because
-  CityCatalyst does not record it. No id_token is issued when a token is refreshed.
-- `/api/v1/oauth/metadata` is **deprecated**. It returns the same document with
-  `Deprecation`, `Sunset` and `Link` headers. It stays until the sunset date
-  (`LEGACY_METADATA_SUNSET` in `src/backend/oauth/discovery.ts`) because the public
-  API contract only allows removing an endpoint after a deprecation window.
+- An invalid token is a **401**. If the key server cannot be reached the API
+  answers **503**, so clients keep their token and retry.
+- Changing `OAUTH_ISSUER` or `OAUTH_AUDIENCE` on a running system invalidates the
+  tokens already issued, so users and apps must authorize again.
+- Never commit a real `OAUTH_SIGNING_KEY`. Tests create a throwaway key in memory
+  (`setupOAuthSigningKey` in `tests/helpers.ts`).
+- Endpoints that moved to the identity service, such as `/api/v1/token` and
+  `/api/v1/oauth/metadata`, answer 410 with `Deprecation` and `Sunset` headers
+  until 2027-05-23 (`src/util/identity-gone.ts`). A public API endpoint is
+  removed only after such a deprecation window; the `platform-contracts`
+  workflow blocks silent removal.
 
 ## Running
 
@@ -301,7 +269,7 @@ npm run db:migrate
 
 npm run db:seed
 
-## set up login in credentials
+## create the admin profile for DEFAULT_ADMIN_EMAIL
 npm run create-admin
 
 npm run dev
@@ -309,14 +277,17 @@ npm run dev
 
 The standard port is 3000 and the application can be opened at http://localhost:3000. Please check the log outputs, if a different port has been used.
 
-Log in with `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` from `.env`
-after running `npm run create-admin`. The example values are
-`johndoe@example.com` and `password`; the script leaves an existing user unchanged.
+`npm run create-admin` creates a CityCatalyst admin profile for
+`DEFAULT_ADMIN_EMAIL` from `.env` and leaves an existing user unchanged. Sign in
+through the identity service with that email.
 
 #### HIAP
 
-To connect to the HIAP prioritizer/plan creator, run
-kubectl port-forward svc/hiap-service-dev 8080:8080
+To connect to the HIAP prioritizer/plan creator, with access to the dev cluster, run:
+
+```bash
+kubectl port-forward svc/hiap-service-dev 8080:80
+```
 
 ### Docker
 
@@ -367,3 +338,20 @@ only CNB tests with `npx playwright test concept-note-` when both flags are enab
 ### API unit tests
 
 Run: `npm run api:test`
+
+### Checks
+
+```bash
+npm run check                      # ESLint, API handler origins, tsc and convention suites
+npm run check:baselines -- <base>  # lint-suppression baselines against the target branch merge base
+```
+
+Convention suites are named `*.agent.ts` and run only through
+`npm run test:conventions` (part of `npm run check`), not in ordinary Jest
+discovery. The root [`AGENTS.md`](../AGENTS.md) says when to run them.
+
+## Deployment
+
+`.github/workflows/web-develop.yml` deploys to the dev cluster on push to
+`develop`. `.github/workflows/web-tag.yml` deploys to production on a release
+tag (`vX.Y.Z`).

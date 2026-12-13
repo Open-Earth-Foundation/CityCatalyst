@@ -33,7 +33,9 @@ reported as unavailable. Missing PDF credentials still allow the Markdown path t
 The pinned original PDFs are kept out of git, so the PDF job reports unavailable
 in CI; run the PDF path locally after placing each as
 `fixtures/<fixture>/source.pdf` (its SHA-256 must match `source.original_pdf` in
-that fixture's `golden.json`).
+that fixture's `golden.json`). The Kraków PDF is the unmodified public annex at
+its pinned `url`. The Richfield PDF is truly redacted to match `source.md`, so it
+cannot be re-downloaded; get it from the benchmark maintainers.
 
 For the local PDF command, export `MISTRAL_API_KEY`, `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_FILE_UPLOAD_S3_BUCKET_ID` and optionally
@@ -106,8 +108,7 @@ From `climate-advisor/`, after installing dependencies with `uv sync --locked --
 and configuring the normal Climate Advisor environment (see [README](../../README.md)):
 
 For the PDF path, also install Node and the app dependencies (`npm ci --ignore-scripts`
-from `app/`) and place the pinned original PDFs as described in
-[fixtures/README.md](fixtures/README.md).
+from `app/`) and place the pinned original PDFs as described above.
 
 ```text
 uv run python -m benchmark.cnb.scripts.evaluate --label candidate --timeout-seconds 3600
@@ -132,3 +133,18 @@ publication failure. Publication success does not establish evaluation approval.
 The shared results viewer retains existing snapshots. `publish --rebuild` explicitly
 rebuilds snapshots with current fixtures and marks them accordingly; never rebuild
 approved run artifacts in place.
+
+## Approving judge calibration labels
+
+`calibration/cases.json` holds proposed human labels for the extraction judge.
+Approving them is separate from ground-truth and baseline approval:
+
+1. A reviewer checks every proposed label against the original source and
+   requirement, and corrects it where needed.
+2. From `climate-advisor/`, run
+   `uv run python -m benchmark.cnb.scripts.calibrate --output-dir output/calibration-review`.
+   Pending cases make no provider calls; the report prints each `case_sha256`.
+3. In a reviewed PR, record `approval` on each case with the actual `reviewer`,
+   the `reviewed_at` date (`YYYY-MM-DD`) and the matching `case_sha256`.
+4. Run the paid job with `OPENROUTER_API_KEY` into a new `--output-dir`; an
+   existing report directory is refused.

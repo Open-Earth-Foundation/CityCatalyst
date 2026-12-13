@@ -105,13 +105,12 @@ erDiagram
 
 Highlights, with code:
 
-- **CCRA assessment persistence is proposed**, rather than a current core model. The current dashboard reads external risk data; see [CCRA architecture](CCRAModuleArchitecture.md) for the implemented/proposed boundary.
-
+- **Climate risk (CCRA) is not stored in the core schema.** The dashboard reads external risk data at request time ([`CcraApiService.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/ccra/CcraApiService.ts)).
 - **The GPC standard lives in the schema.** The full questionnaire structure is data, keyed by GPC reference numbers: [`manual-input-hierarchy.json`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/util/form-schema/manual-input-hierarchy.json).
 - **Typed data models** under [`app/src/models`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/models) — see [`Organization.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Organization.ts), [`City.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/City.ts), [`Inventory.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Inventory.ts), [`EmissionsFactor.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/EmissionsFactor.ts).
 - **External data sources have catalog entries and service-side connection logic** — the [`DataSource`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/DataSource.ts) family models sources with their scopes, methodologies and reporting levels, and the auto-connect service fills inventories from them.
 - **Third-party apps, API tokens, and pluggable modules are first-class citizens** of the core schema: [`OAuthClient.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/OAuthClient.ts), [`PersonalAccessToken.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/PersonalAccessToken.ts), [`Module.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/models/Module.ts).
-- **Role-based access control** follows organization admin → project admin → collaborator → public reader. Shared permission helpers resolve roles, while handlers must authorize the actual resource and operation. Context-dependent lookup limitations mean the helpers alone do not guarantee assigned-project/city isolation; see [permission behavior and limitations](../app/src/backend/permissions/permissions.md).
+- **Role-based access control** follows organization admin → project admin → collaborator → public reader. Shared permission helpers resolve roles; every handler must still authorize the specific resource and operation it serves; see [permission behavior](../app/src/backend/permissions/permissions.md).
 
 ---
 
@@ -150,7 +149,7 @@ flowchart TB
 
 **Door 3 — Generated SDKs.** TypeScript and Python client SDKs are generated from the OpenAPI spec and packaged by CI for matching API-path pushes to `develop` or manual runs. Ruby, Swift, and Kotlin jobs exist but are disabled (`if: false`): [`sdk-generator.yml`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/.github/workflows/sdk-generator.yml). The enabled jobs build and upload package artifacts; the workflow has no public registry publishing step (npm or PyPI).
 
-**Door 4 — MCP server.** CityCatalyst ships a [Model Context Protocol](https://modelcontextprotocol.io) server, making the platform directly usable by AI assistants and agent frameworks: tools for cities, inventories, emissions, city profiles, risk assessments and action plans, behind the same authentication. Code: [`app/src/lib/mcp`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/lib/mcp), with agent discovery at [`.well-known/mcp-server`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1/.well-known/mcp-server).
+**Door 4 — MCP server.** CityCatalyst ships a [Model Context Protocol](https://modelcontextprotocol.io) server for external AI assistants and agent frameworks: tools for cities, inventories, emissions, city profiles and action plans, behind the same authentication (`get_climate_risk_assessment` is registered but returns "Tool not yet implemented"). Climate Advisor does not use MCP: it reaches CityCatalyst through module capability registries and the internal routes under `/api/v1/internal/ca/` (mainly `capabilities/`, plus concept-note uploads and token exchange), plus a few REST API v1 reads. Code: [`app/src/lib/mcp`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/lib/mcp), with agent discovery at [`.well-known/mcp-server`](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop/app/src/app/api/v1/.well-known/mcp-server).
 
 **Disclosure.** The platform implements machine-to-machine inventory submission to CDP ([`CDPService.ts`](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/develop/app/src/backend/CDPService.ts)) — access depends on CDP credentials and configuration. A generalized disclosure adapter framework for additional destinations (GCoM/ICLEI systems) is not established by this integration.
 
@@ -178,7 +177,7 @@ flowchart LR
     DOCS --> OCR --> RAG
     KB --> VDB --> RAG
     INV --> RANK --> PLAN
-    RAG <--> |HTTP API tools| CC[CityCatalyst core data]
+    RAG <--> |internal capability routes + REST API| CC[CityCatalyst core data]
     RANK --> CC
 ```
 

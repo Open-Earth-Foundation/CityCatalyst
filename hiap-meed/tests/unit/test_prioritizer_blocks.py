@@ -53,7 +53,12 @@ def _load_mock_city() -> CityData:
 
 
 def _load_mock_legal_assessments() -> dict[str, object]:
-    """Load legal assessments from the mock legal API payload."""
+    """Load legal assessments from the mock legal API payload.
+
+    The hard-filter and feasibility tests rely on `actions_legal_api_mock.json`
+    keeping `c40_0013` blocked, `c40_0012` enabled, a `c40_0034` row, and at least
+    one catalogue action with no `CL` row (the neutral `0.5` legal fallback).
+    """
     legal_client = MockLegalDataApiClient(
         mock_file_path=_mock_data_dir() / "actions_legal_api_mock.json"
     )

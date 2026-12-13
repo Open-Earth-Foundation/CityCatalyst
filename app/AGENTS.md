@@ -3,6 +3,14 @@
 > Comprehensive reference for AI coding agents working on the CityCatalyst web application.
 > This file covers architecture, patterns, conventions, and the full codebase map.
 
+Before handing back work, run the convention checks listed in the root [`AGENTS.md`](../AGENTS.md) (`npm run check` and `npm run check:baselines -- <base>` for this app).
+
+## Rules the checks do not catch
+
+- Roles nest: org admin > project admin > collaborator. A new permission goes to every higher role.
+- A webhook payload may only gain fields; any other change is a new event type.
+- A public API endpoint is removed only after a deprecation window with `Deprecation` and `Sunset` headers.
+
 ---
 
 ## Commands
@@ -44,7 +52,7 @@ npm run i18n:update             # Auto-translate EN keys to de, es, pt, fr
 app/src/
 ├── app/                        # Next.js 16 App Router
 │   ├── [lng]/                  # Locale-prefixed pages (en, de, es, fr, pt)
-│   │   ├── auth/               # Login, signup, password reset, invite acceptance
+│   │   ├── auth/               # Login (redirects to the identity service)
 │   │   ├── admin/              # OEF admin panel
 │   │   ├── cities/[cityId]/    # City pages: GHGI inventory, dashboard, settings
 │   │   ├── cities/onboarding/  # City/org onboarding flows
@@ -79,7 +87,7 @@ app/src/
 ├── i18n/                       # i18next config + locales/{en,de,es,fr,pt}/*.json
 │
 ├── lib/                        # Core infrastructure
-│   ├── auth.ts                 # NextAuth config (credentials, JWT, AppSession)
+│   ├── auth.ts                 # NextAuth config (identity OIDC provider, JWT, AppSession)
 │   ├── auth/                   # PAT validator
 │   ├── theme/                  # Chakra v3 theme system (recipes, custom-colors)
 │   ├── custom-errors/          # ManualInputValidationError, CustomOrganizationError, CustomInviteError
@@ -162,7 +170,7 @@ app/src/
 
 | Hook                         | Purpose                                                     |
 | ---------------------------- | ----------------------------------------------------------- |
-| `useLogin`                   | Wraps NextAuth `signIn("credentials")`, analytics, redirect |
+| `useLogin`                   | Wraps NextAuth `signIn("identity")`, analytics, redirect    |
 | `useUserPermissions`         | Check user permissions for resources                        |
 | `useModuleAccess`            | Check if current project has a module enabled               |
 | `useModuleAccessLayout`      | Module access for layout gating                             |
@@ -292,7 +300,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 **Catalogue**: `Catalogue`, `Methodology`, `GHGs`, `GasToCO2Eq`
 **Planning**: `ActionPlan`, `HighImpactActionRanking`, `HighImpactActionRanked`, `UnrankedActionSelection`
 **Product**: `Module`, `ProjectModules`, `Version`, `ImportedInventoryFile`, `UserFile`, `Theme`
-**OAuth**: `OAuthClient`, `OAuthClientI18N`, `OAuthClientAuthz`, `PersonalAccessToken`
+**API access**: `PersonalAccessToken` (OAuth clients and grants live in the identity service)
 
 ### Conventions
 
@@ -317,7 +325,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 
 ## Authentication
 
-- **NextAuth v4** with Credentials provider (email + bcrypt)
+- **NextAuth v4** with a single OIDC provider (`identity`, core-identity-service); there is no local credentials login
 - **JWT** session strategy — `AppSession` extends user with `id` and `role`
 - **Roles**: `Roles.Admin` (OEF admin), `Roles.User` (regular)
 - **Server-side**: `Auth.getServerSession()` or use `session` from `apiHandler`
@@ -352,8 +360,8 @@ Replaces `next-runtime-env`. Injects allowlisted `NEXT_PUBLIC_*` vars into
 with an empty env from the Docker build.
 
 - Client/shared: `import { env } from "@/modules/shared"` then `env("NEXT_PUBLIC_…")`
-- Add new browser-facing keys to `PUBLIC_RUNTIME_ENV_KEYS` in `keys.ts`
-- Full guide: [docs/RUNTIME_ENV.md](./docs/RUNTIME_ENV.md)
+- Add new browser-facing keys to `PUBLIC_RUNTIME_ENV_KEYS` in `keys.ts` and to the deploy config (k8s manifests, workflows)
+- Production-build check of the injection: see "Runtime public environment variables" in [README.md](./README.md)
 
 ---
 

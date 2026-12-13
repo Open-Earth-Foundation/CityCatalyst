@@ -69,7 +69,7 @@ The consent foreign key specifies `ON DELETE SET NULL`, but the migration also r
 
 ## Retention
 
-The repository supplies Kubernetes cron-job manifests configured to call `POST /api/v1/cron/enforce-retention` at 03:15 UTC. The schedule sets `timeZone: UTC`, so it does not follow the cluster's local zone. The call uses `Authorization: Bearer $CC_CRON_JOB_API_KEY`. The job changes nothing unless `GDPR_RETENTION_ENABLED=true` on the web pod. `k8s/cc-ingress.yml` configures an NGINX deny rule for `/api/v1/cron/`; actual deployment and controller enforcement require separate verification. Manifests:
+The repository supplies Kubernetes cron-job manifests configured to call `POST /api/v1/cron/enforce-retention` at 03:15 UTC. The schedule sets `timeZone: UTC`, so it does not follow the cluster's local zone. The call uses `Authorization: Bearer $CC_CRON_JOB_API_KEY`. The job changes nothing unless `GDPR_RETENTION_ENABLED=true` on the web pod. `k8s/cc-ingress.yml` configures an NGINX deny rule for `/api/v1/cron/`; that rule does not replace the handler's bearer check, so every environment must configure a nonempty `CC_CRON_JOB_API_KEY`. Manifests:
 
 - `k8s/cc-enforce-retention.yml`
 - `k8s/test/cc-test-enforce-retention.yml`

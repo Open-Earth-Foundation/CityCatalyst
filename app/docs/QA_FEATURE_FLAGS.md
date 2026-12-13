@@ -52,7 +52,7 @@ In your local `.env` file or deployment environment:
 NEXT_PUBLIC_FEATURE_FLAGS="PROJECT_OVERVIEW_ENABLED,ANALYTICS_ENABLED,CCRA_MODULE,MY_NEW_FEATURE"
 ```
 
-The list is read through the runtime-env helper; see [RUNTIME_ENV.md](./RUNTIME_ENV.md).
+The list is read at request time through the runtime-env helper (`src/modules/shared/runtime-env/`); see "Runtime public environment variables" in [`app/README.md`](../README.md).
 Use unquoted flag names inside the comma-separated value. Environment lists are
 cached separately by the shared and server helpers. Restart the server after
 changing its environment and reload the browser.

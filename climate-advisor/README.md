@@ -1391,6 +1391,10 @@ CREATE TABLE document_embeddings (
 
 ### 1. Populate Vector Database
 
+The knowledge-base PDFs are not in git. The upload calls OpenAI embeddings
+(`OPENAI_API_KEY`) and appends rows; see [`vector_db/README.md`](vector_db/README.md)
+for rerun and index caveats.
+
 ```bash
 cd climate-advisor
 
@@ -1776,6 +1780,19 @@ The development workflow fails if any test in the full coverage run fails.
 uv run --directory service pytest tests/test_e2e_conversation.py -v
 ```
 
+### Convention Checks
+
+Agents also run the opt-in convention suites and the Ruff ratchet; see the root
+[`AGENTS.md`](../AGENTS.md) for the base-comparison checks. The
+`agent_conventions.py` files are excluded from ordinary pytest discovery.
+
+```bash
+# From climate-advisor/
+uv run pytest --import-mode=importlib service/tests/agent_conventions.py benchmark/cnb/tests/agent_conventions.py
+# From the repository root
+python3 tools/ruff_ratchet.py climate-advisor --base origin/develop
+```
+
 ### Prompt Flow Smoke Test
 
 ```bash
@@ -1828,7 +1845,7 @@ the static viewer at `output/cnb_golden_set/index.html` (open it directly in a
 browser). The viewer shows each run by stage and document, and **Compare runs**
 diffs any two runs: configuration, stage results, and changed verdicts.
 CNB-specific code, scripts, viewer, judge prompts, fixtures, tests, and committed
-runs live in [`benchmark/cnb/`](benchmark/cnb/benchmark.md); reusable provider
+runs live in [`benchmark/cnb/`](benchmark/cnb/); reusable provider
 usage accounting lives in `benchmark/utils/`. Pass
 `--results-dir benchmark/cnb/results` to save a run with the committed ones. Only the
 runs are committed; build that folder's viewer with
@@ -1847,11 +1864,12 @@ for credentials, trusted baseline selection, retention and exit codes.
 human-approved candidates, with labels hidden from requests. The 24 proposed
 cases cover English/Polish, tables, units, dates and responsibilities; none are
 yet human-approved. Reports separate agreement, serious false passes, pending
-approval and unavailable judgments. See [calibration approval](benchmark/cnb/calibration/README.md).
+approval and unavailable judgments. See [calibration approval](benchmark/cnb/DELIVERY.md#approving-judge-calibration-labels).
 Offline tests verify these contracts, not live judge accuracy.
 
-See the [fixture README](benchmark/cnb/fixtures/README.md) for
-stage details, gates, reports, and how to add or review fixtures.
+See the [fixture README](benchmark/cnb/fixtures/README.md) for the stage
+gates and how to add or change a fixture. The evaluator's module docstring
+(`benchmark/cnb/scripts/evaluate.py`) documents its flags, outputs and exit codes.
 
 ## Docker Deployment (Local Testing)
 
@@ -1938,8 +1956,8 @@ does not copy development data or seed the new database.
 Each deployment workflow launches the existing CA migration Job, then the CNB
 Job (`alembic -c cnb-alembic.ini upgrade head`). The workflow waits for the CNB
 Job to complete and stops before the application rollout if that migration
-fails; the existing CA Job behavior is unchanged. For production, take an RDS
-snapshot or schema backup first; roll back the application image independently
+fails; a CA migration Job failure does not block the rollout. For production,
+take an RDS snapshot or schema backup first; roll back the application image independently
 and do not automatically downgrade a schema after application data has been
 written.
 
@@ -2276,9 +2294,6 @@ cancellation. Interrupted streams without a terminal event restore controls
 through the error path. Accepted CNB turns can still finish and save their reply
 after disconnect; history polling recovers the answer, but reasoning summaries
 are transient and worker restarts do not resume generation.
-
-See [validation and reproduction](docs/cnb-reasoning-validation.md) for focused
-checks, manual verification steps, and remaining limitations.
 
 ### Concept Note chat suggestions
 

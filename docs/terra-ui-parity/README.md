@@ -72,9 +72,9 @@ The concern is shipping a dev-only surface to production. Five layers, strongest
 
 **2. Server-side feature flag → 404.** Add `DESIGN_PLAYGROUND` to `FeatureFlags` and adapt the pattern in `app/src/backend/agentic/ghgi/stationary-energy/page-guard.ts`: call `connection()` before checking runtime flags and return `notFound()` when disabled. Its existing flag checks are specific to stationary energy; do not copy them verbatim.
 
-Use `hasServerFeatureFlag()`, not `hasFeatureFlag()`. The client variant checks `localStorage` first, and `app/src/util/feature-flags.ts` exposes `window.qaFlags.set()` globally — anyone can flip a client flag from the console.
+Use `hasServerFeatureFlag()`, not `hasFeatureFlag()`. The client variant checks `localStorage` first, and `app/src/modules/shared/feature-flags.ts` exposes `window.qaFlags.set()` globally — anyone can flip a client flag from the console.
 
-**3. Admin check, server-side.** Note the existing admin guard in `app/src/app/[lng]/admin/layout.tsx` is `useSession()` inside a `"use client"` layout — a UI guard, not a boundary; children still reach the browser in the RSC payload. Use `getServerSession` in a server component and 404 non-admins.
+**3. Admin check, server-side.** A `useSession()` check inside a `"use client"` layout is a UI guard, not a boundary: its children still reach the browser in the RSC payload. Use `getServerSession` in a server component and 404 non-admins.
 
 **4. Nothing behind it.** Fixtures only — no RTK Query, no DB, no org or inventory context. Even fully exposed there's no data to leak.
 

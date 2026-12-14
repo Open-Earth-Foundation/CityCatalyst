@@ -379,6 +379,9 @@ export default function ReviewConfirmStep({
         )}
       {hasFileCityContext && cityAndFileDiffer && (
         <Text fontSize="body.sm" color="content.secondary" mb={4}>
+          {/* escapeValue false: nested t("…-na") yields "N/A"; i18next would
+              otherwise HTML-escape "/" to &#x2F; in the outer string. React
+              still escapes when rendering Text children. */}
           {cityMasterData?.areaKm2 != null ||
           cityMasterData?.population != null
             ? t("import-ciris-city-compare", {
@@ -386,10 +389,12 @@ export default function ReviewConfirmStep({
                 filePopulation: formatCityMetric(cityContext?.population),
                 cityArea: formatCityMetric(cityMasterData?.areaKm2),
                 cityPopulation: formatCityMetric(cityMasterData?.population),
+                interpolation: { escapeValue: false },
               })
             : t("import-ciris-city-compare-file-only", {
                 fileArea: formatCityMetric(cityContext?.landAreaKm2),
                 filePopulation: formatCityMetric(cityContext?.population),
+                interpolation: { escapeValue: false },
               })}
         </Text>
       )}

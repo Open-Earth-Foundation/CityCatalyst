@@ -2,6 +2,9 @@
 Keep this PR short and reviewer-friendly. Delete any section you do not need.
 For the full authoring guide, see `.cursor/skills/pull-request-standards/SKILL.md`.
 Prefer prefixing the PR title with a ticket ID when applicable, e.g. `ON-1234: Short feature name`.
+
+Targeting another feature branch? Check the base branch's web CI before stacking.
+See https://github.com/Open-Earth-Foundation/CityCatalyst/tree/develop#stacked-pull-requests
 -->
 
 ## Summary

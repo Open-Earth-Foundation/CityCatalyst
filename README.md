@@ -91,6 +91,31 @@ Contributions are welcome. Please open an issue to discuss substantial changes b
 submitting a PR. Code is formatted with Prettier (TS) / Black (Python); PRs must pass
 tests (Jest, Playwright, pytest), linting, and the OpenAPI lint check.
 
+### Stacked pull requests
+
+GitHub runs web CI from the proposed merge into the PR's base branch. A feature
+branch can still run the old, unsharded tests after `develop` has moved on.
+Before opening or retargeting a stacked PR, compare the base with `develop`
+from the repository root. Replace the example branch name.
+
+```bash
+base=feature/my-base
+git fetch origin develop "$base" &&
+  git diff "origin/$base" origin/develop -- \
+    .github/workflows/web-develop.yml app/scripts/merge-coverage.ts
+```
+
+An empty diff means both files match. If the base lacks test shards, coverage
+merging or cache restores, get the owner's agreement to merge `develop` into
+the base. For an open PR, merge the updated base into your branch and push
+to start a fresh run.
+
+For changes that trigger [web CI](./.github/workflows/web-develop.yml), look for
+`runTests (1)`, `runTests (2)`, `coverage` and three `e2eTests` jobs (one Chromium
+and two Firefox). A warm run skips **Install dependencies** and shows
+`Cache restored from key: nextjs-` in **Restore Next.js build cache**. A changed
+lockfile can cause a cache miss. Docs-only PRs skip web CI.
+
 ## License
 
 [GNU Affero General Public License v3.0](./LICENSE) — © Open Earth Foundation,

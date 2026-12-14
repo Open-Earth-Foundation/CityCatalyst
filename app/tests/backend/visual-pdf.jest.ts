@@ -191,11 +191,42 @@ it("allows an empty selection and still extracts from all OCR pages", async () =
   expect(complete.mock.calls[1][0].messages[1].imageDataUrl).toBeUndefined();
 });
 
+it("limits selection to 50 images and can inspect a page beyond page 50", async () => {
+  const complete = jest
+    .fn<LLMClient["complete"]>()
+    .mockResolvedValueOnce({
+      finishReason: "tool_calls",
+      content: '{"pages":[51]}',
+    })
+    .mockResolvedValueOnce({
+      finishReason: "stop",
+      content: '{"markdown":"corrected","uncertainties":[]}',
+    })
+    .mockResolvedValueOnce({
+      finishReason: "stop",
+      content: '{"rows":[],"reportedTotal":null,"uncertainties":[]}',
+    });
+  await extractVisualPdf(await fixture(51), ghgiTask(task.target), {
+    complete,
+  });
+  const [[selection], , [extraction]] = complete.mock.calls;
+  expect(selection.messages[0].content).toContain(
+    "at most 50 distinct page numbers",
+  );
+  expect(selection.functionCall?.parameters).toMatchObject({
+    properties: { pages: { maxItems: 50 } },
+  });
+  const report = JSON.parse(extraction.messages[1].content).pages;
+  expect(report).toHaveLength(51);
+  expect(report[0]).toMatchObject({ page: 1, markdown: "| OCR 18 |" });
+  expect(report[50]).toMatchObject({ page: 51, markdown: "corrected" });
+});
+
 it.each([
   { pages: [0] },
   { pages: [2] },
   { pages: [1, 1] },
-  { pages: Array.from({ length: 13 }, (_, i) => i + 1) },
+  { pages: Array.from({ length: 51 }, (_, i) => i + 1) },
 ])(
   "rejects invalid page addresses or excess pages before vision ($pages)",
   async ({ pages }) => {

@@ -12,8 +12,10 @@ npx tsx scripts/visual-pdf.ts report.pdf "São Paulo, Brazil" 2022 > result.json
 
 Only send documents authorized for both providers. Run in a worker and keep the output private because it contains the document text.
 
-1. Mistral OCR receives the full PDF.
-2. Terra reads the OCR for every page and calls `inspect_pages` with up to 12 physical page numbers. The selection can be empty.
+**Every page becomes Markdown.** The 50-page limit applies only to images selected for visual correction. The GHGI extractor reads the Markdown of every page, including pages beyond page 50.
+
+1. Mistral OCR converts the entire PDF to Markdown, preserving page boundaries.
+2. Terra reads the OCR for every page and calls `inspect_pages` with up to 50 distinct physical page numbers from anywhere in the report. The selection can be empty.
 3. For each selected page, Terra sees the OCR and a PNG and returns a complete Markdown transcription plus ambiguity notes. The worker renders up to three pages at a time.
 4. Terra extracts the inventory from the entire report in physical order, including unchanged OCR from all unselected pages. Both full-text calls must fit the model context.
 
@@ -41,7 +43,7 @@ const otherYear = await extractFromPages(
 );
 ```
 
-For another domain, call `extractVisualPdf(bytes, { prompt, schema, target })` with a trusted task prompt and a Zod object schema compatible with strict structured outputs. Omitting `selectionPrompt` sends every page for visual correction. To limit vision calls, provide a trusted `selectionPrompt` asking for up to 12 distinct page numbers via `inspect_pages`. Put variable request data in `target`. Use explicit null unions such as `z.string().or(z.null())` for missing fields.
+For another domain, call `extractVisualPdf(bytes, { prompt, schema, target })` with a trusted task prompt and a Zod object schema compatible with strict structured outputs. Omitting `selectionPrompt` sends every page for visual correction, even for reports longer than 50 pages. To limit vision calls, provide a trusted `selectionPrompt` asking for up to `MAX_SELECTED_PAGES` (50) distinct page numbers via `inspect_pages`. Put variable request data in `target`. Use explicit null unions such as `z.string().or(z.null())` for missing fields.
 
 - Each page carries its physical 1-based number, `rawMarkdown`, `markdown` and model-reported `uncertainties`. Check `selectedPages` for visual coverage. Unselected pages keep the original text and an empty notes array.
 - The GHGI task returns `rows`, a separate nullable `reportedTotal` and document-wide `uncertainties`. Each observation carries a source page, printed label, value, unit, proposed tonnes and nullable `uncertainty`. Rows also include proposed GPC, scope, notation and exclusion from the reported total. The GPC catalogue is prompt context only.

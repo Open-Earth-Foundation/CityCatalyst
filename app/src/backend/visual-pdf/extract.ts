@@ -6,6 +6,9 @@ import { INVENTORY_IMPORT_MAX_FILE_SIZE_BYTES } from "@/backend/inventory-import
 import { createLLMClient, type LLMClient } from "@/modules/shared/server";
 import { openPdf, renderPage } from "./render";
 
+/** Only limits images requested through inspect_pages. OCR covers the entire PDF. */
+export const MAX_SELECTED_PAGES = 50;
+
 const correction = z.object({
   markdown: z.string(),
   uncertainties: z.array(z.string()),
@@ -115,7 +118,9 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
             client,
             "inspect_pages",
             z.object({
-              pages: z.array(z.number().int().min(1).max(pdf.numPages)).max(12),
+              pages: z
+                .array(z.number().int().min(1).max(pdf.numPages))
+                .max(MAX_SELECTED_PAGES),
             }),
             task.selectionPrompt,
             { target: task.target, pages: raw },

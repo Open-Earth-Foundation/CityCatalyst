@@ -1,5 +1,7 @@
 # Whole-document Markdown benchmark
 
+See also the [42-page text benchmark](TEXT.md) with twelve additional narrative pages, illustrations and columns, and full correction with Terra 6.1 (medium) and Luna 6 (high). The following protocol describes the original 30-page experiment.
+
 ## Protocol
 
 Measure transcription before any field extraction, verification or import. One fictional Harborfield report contains 30 physical pages. Pages 1–10 cover the 2025 community inventory, 11–20 cover concept notes and 21–30 cover adaptation and monitoring. Every page includes multiple text columns and tables. One source defines the visible strings in reading order, the canonical Markdown and the PDF. Rasterize that PDF to produce the paired scan. Never derive the reference from OCR or send it to the models.

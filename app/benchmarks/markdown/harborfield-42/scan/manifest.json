@@ -1,0 +1,20 @@
+{
+  "pdf": "a20d876f3bbe2bc7d0f272ec57d315df8d9f07ff01920a51bbe8628be4407620",
+  "ocr": "mistral-ocr-latest",
+  "model": {
+    "terra": {
+      "name": "openai/gpt-6.1-terra",
+      "reasoningEffort": "medium"
+    },
+    "luna": {
+      "name": "openai/gpt-6-luna",
+      "reasoningEffort": "high"
+    }
+  },
+  "baseline": "49129f7351658079f28685c721226d688a2f0101",
+  "implementation": [
+    "5d120ad0fee3e492653485ffffd8774957778f5889cd4c6e6c4125dbd77a55a5",
+    "b2dc728cabca4b6740d3150d31b527ea4730d96553741fda00188b177d61bed4",
+    "85bd153e28e56639fb6c04ff7276c5f10a364f885dad20a43ad1e8da8b7f6587"
+  ]
+}

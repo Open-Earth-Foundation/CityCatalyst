@@ -198,6 +198,92 @@ const client = createLLMClient({
   models: { ...config.models, visual_pdf: model },
 });
 
+const extended = process.argv.includes("--extended");
+const variants = {
+  terra: { name: "openai/gpt-6.1-terra", reasoningEffort: "medium" },
+  luna: { name: "openai/gpt-6-luna", reasoningEffort: "high" },
+} as const;
+
+// Evaluate generic visual correction before any domain-specific page selection.
+async function correctDocument(bytes: Buffer, pages: string[], dir: string) {
+  const loading = openPdf(bytes);
+  try {
+    const pdf = await loading.promise;
+    assert.equal(pdf.numPages, pages.length);
+    const jobs = Object.entries(variants).map(([key, spec]) => {
+      const llm = createLLMClient({
+        ...config,
+        apiKey: env.OPENROUTER_API_KEY!,
+        baseURL: router,
+        provider: "openai",
+        timeoutMs: 420_000,
+        maxRetries: 2,
+        models: { ...config.models, visual_pdf: spec },
+      });
+      const folder = join(dir, key);
+      mkdirSync(folder, { recursive: true });
+      const results = [...pages];
+      const processPage = async (n: number) => {
+        const name = join(folder, "page-" + n);
+        const corrected = await cached(name + ".json", () =>
+          correctVisualPage(pdf, n, pages[n - 1], false, {
+            async complete(options) {
+              const reply = await llm.complete(options);
+              const data = reply.raw as { usage?: { cost?: number } };
+              writeFileSync(
+                name + "-usage.json",
+                JSON.stringify({
+                  ...spec,
+                  model: reply.model,
+                  usage: reply.usage,
+                  finish: reply.finishReason,
+                  cost: data.usage?.cost,
+                }),
+              );
+              return reply;
+            },
+          }),
+        );
+        results[n - 1] = corrected.markdown;
+        console.log(dir, key, n, corrected.markdown.length);
+      };
+      return {
+        processPage,
+        save: () =>
+          writeFileSync(
+            join(dir, key + ".json"),
+            JSON.stringify(results, null, 2) + "\n",
+          ),
+      };
+    });
+    // Resume either model independently. Run the new layouts first.
+    const order = pages.map((_, i) => ((i + 30) % pages.length) + 1);
+    const work = order.flatMap((n) =>
+      jobs.map((job) => () => job.processPage(n)),
+    );
+    const failures: unknown[] = [];
+    const worker = async () => {
+      for (let next = work.shift(); next; next = work.shift()) {
+        try {
+          await next();
+        } catch (err) {
+          failures.push(err);
+          if (failures.length >= 3) work.length = 0;
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (failures.length)
+      throw new AggregateError(
+        failures,
+        "Incomplete pages. Resume from cache.",
+      );
+    for (const job of jobs) job.save();
+  } finally {
+    await loading.destroy();
+  }
+}
+
 async function compare(input: string) {
   const bytes = readFileSync(join(root, input + ".pdf"));
   const dir = join(root, input);
@@ -210,7 +296,7 @@ async function compare(input: string) {
   const id = {
     pdf: digest(bytes),
     ocr: useRouter ? "openrouter/mistral-ocr" : getPdfOcrConfig().model,
-    model,
+    model: extended ? variants : model,
     baseline,
     implementation: ["extract", "render", "ghgi"].map((file) =>
       digest(readFileSync("src/backend/visual-pdf/" + file + ".ts")),
@@ -224,7 +310,7 @@ async function compare(input: string) {
   const raw = await cached(join(dir, "ocr.json"), () => ocr(bytes, input));
   const result = mergeMistralPages(raw, id.ocr);
   const pages = result.pageMarkdown;
-  assert.equal(pages.length, 30);
+  assert.equal(pages.length, extended ? 42 : 30);
   save("shared", pages);
   save("david", referenceAdapter(raw, result.markdown));
   console.log(
@@ -233,6 +319,7 @@ async function compare(input: string) {
     "shared OCR verified against",
     baseline.slice(0, 9),
   );
+  if (extended) return correctDocument(bytes, pages, dir);
   const track = (name: string): Pick<LLMClient, "complete"> => ({
     async complete(opts) {
       const reply = await client.complete(opts);
@@ -292,7 +379,15 @@ async function compare(input: string) {
     await loading.destroy();
   }
 }
-for (const input of process.argv.includes("--stress-only")
-  ? ["stress"]
-  : ["digital", "scan"])
-  await compare(input);
+if (extended) {
+  assert(!useRouter, "The paired 42-page test uses direct Mistral OCR.");
+  const files = ["digital", "scan", "stress"];
+  const results = await Promise.allSettled(files.map(compare));
+  for (const result of results)
+    if (result.status === "rejected") throw result.reason;
+} else {
+  for (const input of process.argv.includes("--stress-only")
+    ? ["stress"]
+    : ["digital", "scan"])
+    await compare(input);
+}

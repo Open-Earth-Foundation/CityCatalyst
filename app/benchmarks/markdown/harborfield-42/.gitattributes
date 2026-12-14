@@ -1,0 +1,4 @@
+*.pdf binary
+*.md -text -diff
+*.json -text
+*.csv -text

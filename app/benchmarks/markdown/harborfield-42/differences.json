@@ -1,0 +1,7802 @@
+[
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs."
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [
+          "Report",
+          "Visit",
+          "Return",
+          "A record that survives a change of staff"
+        ],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "shared",
+    "page": 42,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs."
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [
+          "Report",
+          "Visit",
+          "Return",
+          "A record that survives a change of staff"
+        ],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "david",
+    "page": 42,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 1,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 2,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 3,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 4,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 5,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 6,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 7,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 8,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 9,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 10,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 11,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 12,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 13,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 14,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 15,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 16,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 17,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 18,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 19,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 20,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 21,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 22,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 23,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 24,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 25,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 26,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 27,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 28,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 29,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 30,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 41,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "terra",
+    "page": 42,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 1,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 6,
+        "expected": "-5.37",
+        "actual": "−5.37"
+      },
+      {
+        "table": 1,
+        "row": 5,
+        "column": 6,
+        "expected": "-3.64",
+        "actual": "−3.64"
+      },
+      {
+        "table": 1,
+        "row": 7,
+        "column": 6,
+        "expected": "-1.91",
+        "actual": "−1.91"
+      },
+      {
+        "table": 1,
+        "row": 9,
+        "column": 6,
+        "expected": "-0.18",
+        "actual": "−0.18"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 2,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 3,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 6,
+        "expected": "-26.13",
+        "actual": "−26.13"
+      },
+      {
+        "table": 1,
+        "row": 5,
+        "column": 6,
+        "expected": "-24.40",
+        "actual": "−24.40"
+      },
+      {
+        "table": 1,
+        "row": 7,
+        "column": 6,
+        "expected": "-22.67",
+        "actual": "−22.67"
+      },
+      {
+        "table": 1,
+        "row": 9,
+        "column": 6,
+        "expected": "-20.94",
+        "actual": "−20.94"
+      },
+      {
+        "table": 1,
+        "row": 11,
+        "column": 6,
+        "expected": "-19.21",
+        "actual": "−19.21"
+      },
+      {
+        "table": 1,
+        "row": 13,
+        "column": 6,
+        "expected": "-17.48",
+        "actual": "−17.48"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 4,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 5,
+    "differences": [
+      {
+        "table": 1,
+        "row": 2,
+        "column": 6,
+        "expected": "-15.75",
+        "actual": "−15.75"
+      },
+      {
+        "table": 1,
+        "row": 4,
+        "column": 6,
+        "expected": "-14.02",
+        "actual": "−14.02"
+      },
+      {
+        "table": 1,
+        "row": 6,
+        "column": 6,
+        "expected": "-12.29",
+        "actual": "−12.29"
+      },
+      {
+        "table": 1,
+        "row": 8,
+        "column": 6,
+        "expected": "-10.56",
+        "actual": "−10.56"
+      },
+      {
+        "table": 1,
+        "row": 10,
+        "column": 6,
+        "expected": "-8.83",
+        "actual": "−8.83"
+      },
+      {
+        "table": 1,
+        "row": 12,
+        "column": 6,
+        "expected": "-7.10",
+        "actual": "−7.10"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 6,
+    "differences": [
+      {
+        "table": 1,
+        "row": 2,
+        "column": 6,
+        "expected": "-26.13",
+        "actual": "−26.13"
+      },
+      {
+        "table": 1,
+        "row": 4,
+        "column": 6,
+        "expected": "-24.40",
+        "actual": "−24.40"
+      },
+      {
+        "table": 1,
+        "row": 6,
+        "column": 6,
+        "expected": "-22.67",
+        "actual": "−22.67"
+      },
+      {
+        "table": 1,
+        "row": 8,
+        "column": 6,
+        "expected": "-20.94",
+        "actual": "−20.94"
+      },
+      {
+        "table": 1,
+        "row": 10,
+        "column": 6,
+        "expected": "-19.21",
+        "actual": "−19.21"
+      },
+      {
+        "table": 1,
+        "row": 12,
+        "column": 6,
+        "expected": "-17.48",
+        "actual": "−17.48"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 7,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 6,
+        "expected": "-3.64",
+        "actual": "−3.64"
+      },
+      {
+        "table": 1,
+        "row": 5,
+        "column": 6,
+        "expected": "-1.91",
+        "actual": "−1.91"
+      },
+      {
+        "table": 1,
+        "row": 7,
+        "column": 6,
+        "expected": "-0.18",
+        "actual": "−0.18"
+      },
+      {
+        "table": 1,
+        "row": 12,
+        "column": 6,
+        "expected": "-27.86",
+        "actual": "−27.86"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 8,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 6,
+        "expected": "-14.02",
+        "actual": "−14.02"
+      },
+      {
+        "table": 1,
+        "row": 5,
+        "column": 6,
+        "expected": "-12.29",
+        "actual": "−12.29"
+      },
+      {
+        "table": 1,
+        "row": 7,
+        "column": 6,
+        "expected": "-10.56",
+        "actual": "−10.56"
+      },
+      {
+        "table": 1,
+        "row": 9,
+        "column": 6,
+        "expected": "-8.83",
+        "actual": "−8.83"
+      },
+      {
+        "table": 1,
+        "row": 11,
+        "column": 6,
+        "expected": "-7.10",
+        "actual": "−7.10"
+      },
+      {
+        "table": 1,
+        "row": 13,
+        "column": 6,
+        "expected": "-5.37",
+        "actual": "−5.37"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 9,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 6,
+        "expected": "-24.40",
+        "actual": "−24.40"
+      },
+      {
+        "table": 1,
+        "row": 5,
+        "column": 6,
+        "expected": "-22.67",
+        "actual": "−22.67"
+      },
+      {
+        "table": 1,
+        "row": 7,
+        "column": 6,
+        "expected": "-20.94",
+        "actual": "−20.94"
+      },
+      {
+        "table": 1,
+        "row": 9,
+        "column": 6,
+        "expected": "-19.21",
+        "actual": "−19.21"
+      },
+      {
+        "table": 1,
+        "row": 11,
+        "column": 6,
+        "expected": "-17.48",
+        "actual": "−17.48"
+      },
+      {
+        "table": 1,
+        "row": 13,
+        "column": 6,
+        "expected": "-15.75",
+        "actual": "−15.75"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 10,
+    "differences": [
+      {
+        "table": 1,
+        "row": 2,
+        "column": 6,
+        "expected": "-3.64",
+        "actual": "−3.64"
+      },
+      {
+        "table": 1,
+        "row": 4,
+        "column": 6,
+        "expected": "-1.91",
+        "actual": "−1.91"
+      },
+      {
+        "table": 1,
+        "row": 6,
+        "column": 6,
+        "expected": "-0.18",
+        "actual": "−0.18"
+      },
+      {
+        "table": 1,
+        "row": 11,
+        "column": 6,
+        "expected": "-27.86",
+        "actual": "−27.86"
+      },
+      {
+        "table": 1,
+        "row": 13,
+        "column": 6,
+        "expected": "-26.13",
+        "actual": "−26.13"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 11,
+    "differences": [
+      {
+        "table": 1,
+        "row": 4,
+        "column": 5,
+        "expected": "-21",
+        "actual": "−21"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 12,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "–0.08"
+      }
+    ]
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 14,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 15,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 16,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 17,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 18,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 19,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 20,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 21,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 22,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 23,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 24,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 25,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 26,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 27,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 28,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 29,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 30,
+    "differences": []
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace."
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 41,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "digital",
+    "mode": "luna",
+    "page": 42,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs.",
+          "unconfirmed connection"
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twelve brackets"
+        ],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay.",
+          "interrupted"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "Figure 35 / The screen follows the upper edge of the roof above the windows.",
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace.",
+          "under review"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twenty-seven people"
+        ],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend.",
+          "trial version"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "09:25"
+        ],
+        "italic": [
+          "late by eleven minutes"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "sixteen chairs"
+        ],
+        "italic": [
+          "quiet after midnight"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "eight minutes"
+        ],
+        "italic": [
+          "awaiting inspection"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "shared",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "€4.75"
+        ],
+        "italic": [
+          "completed on Tuesday"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs.",
+          "unconfirmed connection"
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twelve brackets"
+        ],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay.",
+          "interrupted"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "Figure 35 / The screen follows the upper edge of the roof above the windows.",
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace.",
+          "under review"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twenty-seven people"
+        ],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend.",
+          "trial version"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "09:25"
+        ],
+        "italic": [
+          "late by eleven minutes"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "sixteen chairs"
+        ],
+        "italic": [
+          "quiet after midnight"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "eight minutes"
+        ],
+        "italic": [
+          "awaiting inspection"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "david",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "€4.75"
+        ],
+        "italic": [
+          "completed on Tuesday"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 12,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 13,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 14,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 17,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 18,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 19,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 20,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 21,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 22,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 23,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 24,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 27,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 28,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 29,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 30,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "terra",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 14,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 18,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 19,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 22,
+    "differences": []
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "insert",
+          "reference_index": 5,
+          "output_index": 5,
+          "expected": "",
+          "actual": "Visit"
+        },
+        {
+          "kind": "insert",
+          "reference_index": 5,
+          "output_index": 6,
+          "expected": "",
+          "actual": "Return"
+        },
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 12,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        },
+        {
+          "kind": "delete",
+          "reference_index": 71,
+          "output_index": 73,
+          "expected": "Visit",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 131,
+          "output_index": 132,
+          "expected": "Return",
+          "actual": ""
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [
+          "Report",
+          "Visit",
+          "Return"
+        ],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "scan",
+    "mode": "luna",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "insert",
+          "reference_index": 7,
+          "output_index": 7,
+          "expected": "",
+          "actual": "By"
+        },
+        {
+          "kind": "insert",
+          "reference_index": 7,
+          "output_index": 8,
+          "expected": "",
+          "actual": "lunchtime"
+        },
+        {
+          "kind": "insert",
+          "reference_index": 7,
+          "output_index": 9,
+          "expected": "",
+          "actual": "After"
+        },
+        {
+          "kind": "insert",
+          "reference_index": 7,
+          "output_index": 10,
+          "expected": "",
+          "actual": "closing"
+        },
+        {
+          "kind": "delete",
+          "reference_index": 63,
+          "output_index": 67,
+          "expected": "By",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 64,
+          "output_index": 67,
+          "expected": "lunchtime",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 124,
+          "output_index": 126,
+          "expected": "After",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 125,
+          "output_index": 126,
+          "expected": "closing",
+          "actual": ""
+        },
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [
+          "Before sunrise",
+          "By lunchtime",
+          "After closing"
+        ],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "219 metres"
+        ],
+        "italic": [
+          "available during staffed hours"
+        ],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "1.8 metres"
+        ],
+        "italic": [
+          "pending"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs.",
+          "unconfirmed connection"
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twelve brackets"
+        ],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay.",
+          "interrupted"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "Figure 35 / The screen follows the upper edge of the roof above the windows.",
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace.",
+          "under review"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "ninety minutes"
+        ],
+        "italic": [
+          "Figure 37 / A spreading pear tree shades the path inside the circular garden.",
+          "first observation"
+        ],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twenty-seven people"
+        ],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend.",
+          "trial version"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "09:25"
+        ],
+        "italic": [
+          "late by eleven minutes"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "sixteen chairs"
+        ],
+        "italic": [
+          "quiet after midnight"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "eight minutes"
+        ],
+        "italic": [
+          "awaiting inspection"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "shared",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "€4.75"
+        ],
+        "italic": [
+          "completed on Tuesday"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 17,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 27,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "219 metres"
+        ],
+        "italic": [
+          "available during staffed hours"
+        ],
+        "list": [],
+        "quote": [
+          "A route is useful only at the hour you need to take it."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 32,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "delete",
+          "reference_index": 217,
+          "output_index": 217,
+          "expected": "Note",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 218,
+          "output_index": 217,
+          "expected": "32",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 219,
+          "output_index": 217,
+          "expected": "Afternoon",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 220,
+          "output_index": 217,
+          "expected": "observations",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 221,
+          "output_index": 217,
+          "expected": "ran",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 222,
+          "output_index": 217,
+          "expected": "from",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 223,
+          "output_index": 217,
+          "expected": "15:10",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 224,
+          "output_index": 217,
+          "expected": "to",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 225,
+          "output_index": 217,
+          "expected": "16:40",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 226,
+          "output_index": 217,
+          "expected": "on",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 227,
+          "output_index": 217,
+          "expected": "school",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 228,
+          "output_index": 217,
+          "expected": "days",
+          "actual": ""
+        }
+      ],
+      "inexact_blocks": [
+        "Note 32 / Afternoon observations ran from 15:10 to 16:40 on school days."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "1.8 metres"
+        ],
+        "italic": [
+          "pending"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [
+          "Figure 33 / A footbridge crosses the channel beside the workshop roofs.",
+          "unconfirmed connection"
+        ],
+        "list": [],
+        "quote": [
+          "Mark the place where you stood before drawing the bank you could see."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twelve brackets"
+        ],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay.",
+          "interrupted"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "Figure 35 / The screen follows the upper edge of the roof above the windows.",
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": [
+          "I could read the small print at the back table until closing time."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 36,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 77,
+          "output_index": 77,
+          "expected": "−0.12",
+          "actual": "-0.12"
+        }
+      ],
+      "inexact_blocks": [
+        "In May the group set three ceramic tiles into the wall. Each tile bears a narrow groove where a volunteer can rest the end of a ruler. A reading of −0.12 metres means the water lies below the chosen reference point. The minus sign matters even on a day when every path is dry."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [
+          "Figure 36 / A stepped garden rises from the shore towards a sheltered terrace.",
+          "under review"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "ninety minutes"
+        ],
+        "italic": [
+          "Figure 37 / A spreading pear tree shades the path inside the circular garden.",
+          "first observation"
+        ],
+        "list": [],
+        "quote": [
+          "We measured the places where we wanted to sit."
+        ]
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twenty-seven people"
+        ],
+        "italic": [
+          "Figure 38 / The evening boat approaches the landing beyond a wooded bend.",
+          "trial version"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "09:25"
+        ],
+        "italic": [
+          "late by eleven minutes"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "sixteen chairs"
+        ],
+        "italic": [
+          "quiet after midnight"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "eight minutes"
+        ],
+        "italic": [
+          "awaiting inspection"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "david",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "€4.75"
+        ],
+        "italic": [
+          "completed on Tuesday"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 2,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 17,
+    "differences": [
+      {
+        "table": 1,
+        "row": 9,
+        "column": 3,
+        "expected": "337",
+        "actual": "-337"
+      },
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 22,
+    "differences": []
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 27,
+    "differences": []
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 10,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "terra",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 1,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 2,
+    "differences": [
+      {
+        "table": 1,
+        "row": 3,
+        "column": 3,
+        "expected": "85.88",
+        "actual": "85.89"
+      },
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 3,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 4,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 5,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 6,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 7,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 8,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 9,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 10,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 11,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 12,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 13,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 14,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 15,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 16,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 17,
+    "differences": []
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 18,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 19,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 20,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 21,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 22,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 23,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 24,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 25,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 26,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 27,
+    "differences": [
+      {
+        "table": 1,
+        "row": 9,
+        "column": 6,
+        "expected": "95.6%",
+        "actual": "93.6%"
+      },
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 28,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 29,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 30,
+    "differences": [
+      {
+        "table": 2,
+        "row": 3,
+        "column": 5,
+        "expected": "−0.08",
+        "actual": "-0.08"
+      }
+    ]
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 31,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "219 metres"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 32,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "1.8 metres"
+        ],
+        "italic": [
+          "pending"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 33,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "six outlets"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 34,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twelve brackets"
+        ],
+        "italic": [
+          "Figure 34 / The ferry landing sits below the awnings on the eastern quay.",
+          "interrupted"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 35,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "15 degrees"
+        ],
+        "italic": [
+          "to be confirmed"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 36,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "−0.12 metres"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 37,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "ninety minutes"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 38,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "twenty-seven people"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 39,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "09:25"
+        ],
+        "italic": [
+          "late by eleven minutes"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 40,
+    "differences": {
+      "word_edits": [],
+      "inexact_blocks": [],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "sixteen chairs"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 41,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "insert",
+          "reference_index": 5,
+          "output_index": 5,
+          "expected": "",
+          "actual": "Visit"
+        },
+        {
+          "kind": "insert",
+          "reference_index": 5,
+          "output_index": 6,
+          "expected": "",
+          "actual": "Return"
+        },
+        {
+          "kind": "replace",
+          "reference_index": 10,
+          "output_index": 12,
+          "expected": "l’Église",
+          "actual": "l'Église"
+        },
+        {
+          "kind": "delete",
+          "reference_index": 71,
+          "output_index": 73,
+          "expected": "Visit",
+          "actual": ""
+        },
+        {
+          "kind": "delete",
+          "reference_index": 131,
+          "output_index": 132,
+          "expected": "Return",
+          "actual": ""
+        }
+      ],
+      "inexact_blocks": [
+        "A resident on Rue de l’Église noticed a loose paving stone beside the tram stop. She phoned the neighbourhood desk from a nearby café and described the sound it made when a wheel rolled across it."
+      ],
+      "missing_roles": {
+        "heading": [
+          "Report",
+          "Visit",
+          "Return"
+        ],
+        "bold": [
+          "eight minutes"
+        ],
+        "italic": [
+          "awaiting inspection"
+        ],
+        "list": [],
+        "quote": []
+      }
+    }
+  },
+  {
+    "input": "stress",
+    "mode": "luna",
+    "page": 42,
+    "differences": {
+      "word_edits": [
+        {
+          "kind": "replace",
+          "reference_index": 169,
+          "output_index": 169,
+          "expected": "caretaker’s",
+          "actual": "caretaker's"
+        }
+      ],
+      "inexact_blocks": [
+        "The logbook lists the job as completed on Tuesday. A second signature records the caretaker’s visit the following morning."
+      ],
+      "missing_roles": {
+        "heading": [],
+        "bold": [
+          "€4.75"
+        ],
+        "italic": [],
+        "list": [],
+        "quote": []
+      }
+    }
+  }
+]

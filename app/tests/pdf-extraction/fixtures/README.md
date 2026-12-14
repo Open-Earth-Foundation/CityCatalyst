@@ -44,8 +44,9 @@ they define `test.two_fields`, an adapter used only by
 (`{ name, description }`) into the text fields `A2.1b.name` and
 `A2.1b.description` of the group `A2.1b`, and exports `assembleGroups`, which
 rebuilds the items by each observation's `group` index as a CRVA adapter would.
-The core verifies an item's parts only when they cite the same evidence item,
-so the name and the description of one water body cite the same sentence.
+The core verifies an item's parts only when they cite the same evidence item
+and no other item cites it, so the name and the description of one water body
+cite the same sentence, which holds only that body.
 Its page sentences are the Riverton ones of the CRVA mock.
 
 `eval/interpretation-cases.json` is the baseline to measure the model's

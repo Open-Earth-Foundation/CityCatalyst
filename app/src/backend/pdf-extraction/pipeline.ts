@@ -28,6 +28,7 @@ import {
   parsePrintedNumber,
   plainUnit,
 } from "./normalize";
+import { INTERPRETATION_ISSUE_CODES } from "./interpretation";
 import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
@@ -50,6 +51,10 @@ const SEVERITY: Record<FieldStatus, number> = {
   needs_review: 1,
   failed: 2,
 };
+
+const INTERPRETATION_ISSUES: ReadonlySet<string | undefined> = new Set(
+  INTERPRETATION_ISSUE_CODES,
+);
 
 export function parseCandidates(
   adapter: ExtractionAdapter,
@@ -96,19 +101,24 @@ export function convertObservations(
     fieldById(adapter.fields, obs.fieldId),
   );
 
-  // Only printed amounts that were verified on the page say which number
-  // format the document uses. Section numbers and versions ("2.1", "v7.0") in
-  // the page text are not quantities and must not decide it, nor are text and
-  // notations.
-  const verifiedValues = parsed.output.observations
-    .filter(
-      (obs, i) =>
+  // Only printed amounts that were found on the page say which number format
+  // the document uses. Section numbers and versions ("2.1", "v7.0") in the page
+  // text are not quantities and must not decide it, nor are text and
+  // notations. An amount the model's interpretation sent to review still shows
+  // the format: the verifier gives a value an interpretation issue only in
+  // place of a verified outcome.
+  const foundValues = parsed.output.observations
+    .filter((obs, i) => {
+      const outcome = verification[i]?.fields.value;
+      return (
         fields[i].valueKind === "number" &&
         obs.valueKind === "value" &&
-        verification[i]?.fields.value?.status === "verified",
-    )
+        (outcome?.status === "verified" ||
+          INTERPRETATION_ISSUES.has(outcome?.issue))
+      );
+    })
     .map((obs) => obs.printed.value);
-  const { format } = inferNumberFormat(verifiedValues, numberFormatHint);
+  const { format } = inferNumberFormat(foundValues, numberFormatHint);
 
   return parsed.output.observations.map((obs, index) => {
     const observationId = parsed.observationIds[index];
@@ -189,6 +199,9 @@ export function convertObservations(
  * - "unproven_pairing": the parts of one item do not all cite the same
  *   evidence item for their value, so nothing shows they describe the same
  *   thing (`fieldGroup`, `group`).
+ * - "shared_evidence": parts of two or more items cite the same evidence item
+ *   for their value, so it cannot show which part belongs to which item; every
+ *   part citing it goes to review (`fieldGroup`, `evidenceId`).
  */
 function checkGroups(
   candidates: CandidateOutput["observations"],
@@ -206,9 +219,11 @@ function checkGroups(
     detail,
   });
   const indexIssues: Issue[] = [];
-  // Observation positions by field and index, and by group and index.
+  // Observation positions by field and index, by group and index, and by
+  // group and the evidence item their value cites.
   const parts = new Map<string, number[]>();
   const items = new Map<string, number[]>();
+  const citing = new Map<string, number[]>();
   const add = (map: Map<string, number[]>, key: unknown[], index: number) => {
     const k = JSON.stringify(key);
     map.set(k, [...(map.get(k) ?? []), index]);
@@ -232,6 +247,8 @@ function checkGroups(
     if (fieldGroup === undefined) return;
     add(parts, [c.fieldId, c.group], index);
     add(items, [fieldGroup, c.group], index);
+    const evidenceId = c.claimEvidence.value ?? null;
+    if (evidenceId !== null) add(citing, [fieldGroup, evidenceId], index);
   });
 
   const duplicateIssues = [...parts.values()]
@@ -258,7 +275,23 @@ function checkGroups(
         review(index, { check: "unproven_pairing", fieldGroup, group }),
       );
     });
-  return [...indexIssues, ...duplicateIssues, ...pairingIssues];
+  const sharedIssues = [...citing]
+    .filter(
+      ([, indexes]) =>
+        new Set(indexes.map((i) => candidates[i].group)).size > 1,
+    )
+    .flatMap(([key, indexes]) => {
+      const [fieldGroup, evidenceId] = JSON.parse(key) as [string, string];
+      return indexes.map((index) =>
+        review(index, { check: "shared_evidence", fieldGroup, evidenceId }),
+      );
+    });
+  return [
+    ...indexIssues,
+    ...duplicateIssues,
+    ...pairingIssues,
+    ...sharedIssues,
+  ];
 }
 
 export function buildCheckedResult(input: {

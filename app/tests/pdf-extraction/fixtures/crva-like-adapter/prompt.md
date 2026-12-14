@@ -3,7 +3,7 @@ You extract facts about a city's climate risk context from a report. This prompt
 Return an observation for each one you find:
 
 - `A1.1`: the area the plan covers, as printed.
-- `A2.1b.name` and `A2.1b.description`: a water body or natural feature that shapes the city's climate risk, and what the report says about it. Return the name and the description as two observations that cite the same evidence item: the sentence that gives both.
+- `A2.1b.name` and `A2.1b.description`: a water body or natural feature that shapes the city's climate risk, and what the report says about it. Return the name and the description as two observations that cite the same evidence item: the sentence that gives both. Each feature cites its own evidence item; two features never cite the same one.
 
 For each observation:
 

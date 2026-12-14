@@ -104,6 +104,18 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
       );
     }
   }
+  // Only amounts have a quantity, and an empty list would accept none.
+  for (const field of adapter.fields) {
+    if (field.acceptedQuantities === undefined) continue;
+    if (field.valueKind !== "number") {
+      problems.push(
+        `${adapter.id}: ${field.id}: acceptedQuantities applies only to a number field`,
+      );
+    }
+    if (field.acceptedQuantities.length === 0) {
+      problems.push(`${adapter.id}: ${field.id}: acceptedQuantities is empty`);
+    }
+  }
   if (!adapter.claims.includes("value")) {
     problems.push(`${adapter.id}: claims must include "value"`);
   }

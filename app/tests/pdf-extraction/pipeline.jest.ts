@@ -1634,6 +1634,117 @@ describe("pipeline", () => {
   });
 });
 
+describe("number format of a document whose amount the interpretation sends to review", () => {
+  // The model reads "12,5 ... for each resident" as a per-resident amount, so
+  // that value goes to review; it is still printed on the page and still shows
+  // that the document writes a decimal comma.
+  const PER_RESIDENT = {
+    ...AFFIRMED_AMOUNT,
+    quantity: "per_unit",
+    reasonQuote: "for each resident",
+  } as const;
+  const PER_RESIDENT_SENTENCE =
+    "Scope 1 emissions were 12,5 tCO2e for each resident.";
+  const amount = (
+    value: string,
+    evidenceId: string,
+    interpretation: CandidateOutput["observations"][number]["interpretation"],
+  ) => ({
+    fieldId: "ghgi.emissions_cell",
+    valueKind: "value" as const,
+    printed: {
+      value,
+      unit: "tCO2e",
+      scope: "Scope 1",
+      year: null,
+      rowLabel: null,
+      reference: null,
+    },
+    claimEvidence: {
+      value: evidenceId,
+      unit: evidenceId,
+      scope: evidenceId,
+      year: null,
+      rowLabel: null,
+      reference: null,
+    },
+    componentOf: null,
+    group: null,
+    interpretation,
+  });
+  const evidence = (id: string, quote: string) => ({
+    id,
+    page: 1,
+    printedPageLabel: null,
+    kind: "text" as const,
+    quote,
+    locator: null,
+  });
+  /** A residential total and the per-resident amount, both on page 1. */
+  const runWith = (
+    total: { value: string; sentence: string },
+    perResident: CandidateOutput["observations"][number]["interpretation"],
+  ) => {
+    const saved: SavedResponse = {
+      ...sampleResponse,
+      envelope: {
+        data: {
+          observations: [
+            amount(total.value, "e1", AFFIRMED_AMOUNT),
+            amount("12,5", "e2", perResident),
+          ],
+          evidence: [
+            evidence("e1", total.sentence),
+            evidence("e2", PER_RESIDENT_SENTENCE),
+          ],
+          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
+        },
+      },
+    };
+    const text = `${total.sentence} ${PER_RESIDENT_SENTENCE}`;
+    return run(
+      saved,
+      {
+        pages: new Map([[1, { page: 1, text, tables: [] }]]),
+        documentPages: 1,
+        producer: "test",
+      },
+      "en-US",
+    );
+  };
+
+  it("reads 1.200 as 1200 like an affirmed reading does, not as 1.2 from the caller's hint", () => {
+    const total = {
+      value: "1.200",
+      sentence: "Residential Scope 1 emissions were 1.200 tCO2e.",
+    };
+    const flagged = runWith(total, PER_RESIDENT);
+    expect(flagged.observations[1].verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    const [o] = flagged.observations;
+    expect(o.parsed).toMatchObject({ value: "1200", numberFormat: "de-DE" });
+    expect(o.normalized?.value).toBe("1200");
+    expect(o.parsed).toEqual(
+      runWith(total, AFFIRMED_AMOUNT).observations[0].parsed,
+    );
+  });
+
+  it("still sends the amounts to review when the flagged amount's format conflicts with the others", () => {
+    const total = {
+      value: "1,200.5",
+      sentence: "Residential Scope 1 emissions were 1,200.5 tCO2e.",
+    };
+    for (const perResident of [PER_RESIDENT, AFFIRMED_AMOUNT]) {
+      const [o] = runWith(total, perResident).observations;
+      expect(o.verification.status).toBe("needs_review");
+      expect(o.parsed).toBeNull();
+      expect(o.normalized).toBeNull();
+    }
+  });
+});
+
 describe("adapter check issues reach the status (R26)", () => {
   const text =
     "Total Scope 1 emissions: 100 tCO2e in 2022.\nI.1.1 Residential Scope 1: 40 tCO2e here.\nZ.9.9 Commercial Scope 1: 35 tCO2e here.";

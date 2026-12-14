@@ -101,6 +101,32 @@ describe("adapter registration", () => {
     ]);
   });
 
+  it("reports accepted quantities on a text field", () => {
+    const fields = [
+      {
+        id: "hazard",
+        valueKind: "text" as const,
+        acceptedQuantities: ["absolute"] as const,
+      },
+    ];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      expect.stringContaining("hazard: acceptedQuantities"),
+    ]);
+  });
+
+  it("reports an empty accepted quantities list", () => {
+    const fields = [
+      {
+        id: "population",
+        valueKind: "number" as const,
+        acceptedQuantities: [],
+      },
+    ];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      expect.stringContaining("population: acceptedQuantities is empty"),
+    ]);
+  });
+
   it("reports claims without value", () => {
     expect(
       checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),

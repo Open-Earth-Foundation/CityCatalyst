@@ -13,8 +13,12 @@ import type {
 } from "./contracts";
 import type { TextMatch } from "./text-match";
 
+export const INTERPRETATION_ISSUE_CODES = [
+  "interpretation_unsupported",
+  "interpretation_flagged",
+] as const;
 export type InterpretationIssueCode =
-  "interpretation_unsupported" | "interpretation_flagged";
+  (typeof INTERPRETATION_ISSUE_CODES)[number];
 
 const DEFAULT_QUANTITIES: readonly InterpretationQuantity[] = ["absolute"];
 

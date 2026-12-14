@@ -123,12 +123,12 @@ const twoRivers = () =>
     meriDescription(),
   ]);
 
-function run(candidates: unknown) {
+function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
   const adapter = crvaLikeAdapter;
   const parsed = parseCandidates(adapter, candidates);
   const verification = verifyObservations(
     parsed.output,
-    PAGE_TEXT.pages,
+    pageText.pages,
     defaultTextMatch,
     adapter.fields,
   );
@@ -140,7 +140,7 @@ function run(candidates: unknown) {
     parsed,
     verification,
     conversion,
-    pageText: PAGE_TEXT,
+    pageText,
     lineage: {
       rawOutputRef: "extraction:run-1:1",
       verificationRef: "verification:run-1:1",
@@ -161,6 +161,13 @@ const unprovenPairing = (observationId: string, group: number) => ({
   observationId,
   field: "value",
   detail: { check: "unproven_pairing", fieldGroup: "A2.1b", group },
+});
+const sharedEvidence = (observationId: string, evidenceId: string) => ({
+  id: expect.any(String),
+  code: "visual_review_required",
+  observationId,
+  field: "value",
+  detail: { check: "shared_evidence", fieldGroup: "A2.1b", evidenceId },
 });
 
 describe("the CRVA-like test adapter", () => {
@@ -253,9 +260,10 @@ describe("the CRVA-like test adapter", () => {
     expect(result.qualityStatus).toBe("failed");
   });
 
-  it("sends a description that cites the other body's sentence to review, with its whole item", () => {
+  it("sends a description that cites the other body's sentence to review, with both items", () => {
     // The River Meri sentence is printed on page 14 but does not hold the
-    // Lowmoor description.
+    // Lowmoor description. Both items now cite it, so it no longer shows
+    // which name goes with which description.
     const result = run(
       candidates([
         lowmoorDescription(1, "ev_meri"),
@@ -266,14 +274,11 @@ describe("the CRVA-like test adapter", () => {
       ]),
     );
     expect(result.observations[0].verification.fields.value).toEqual(REVIEW);
-    expect(assembleGroups(result)[1].statuses).toEqual({
-      name: "needs_review",
-      description: "needs_review",
-    });
-    expect(assembleGroups(result)[0].statuses).toEqual({
-      name: "verified",
-      description: "verified",
-    });
+    expect(assembleGroups(result).map((item) => item.statuses)).toEqual([
+      { name: "needs_review", description: "needs_review" },
+      { name: "needs_review", description: "needs_review" },
+    ]);
+    expect(result.observations[2].verification.status).toBe("verified");
   });
 
   it("sends all four parts to review when the group indexes pair a name with the other body's description", () => {
@@ -300,8 +305,71 @@ describe("the CRVA-like test adapter", () => {
       unprovenPairing("obs_2", 0),
       unprovenPairing("obs_4", 1),
       unprovenPairing("obs_5", 1),
+      sharedEvidence("obs_1", "ev_meri"),
+      sharedEvidence("obs_5", "ev_meri"),
+      sharedEvidence("obs_2", "ev_lowmoor"),
+      sharedEvidence("obs_4", "ev_lowmoor"),
     ]);
     expect(result.qualityStatus).toBe("needs_review");
+  });
+
+  it("sends all four parts to review when one broad sentence holds both items and their indexes swap the descriptions", () => {
+    // Each item's parts cite the same evidence item, as the pairing rule
+    // asks, but that sentence holds both bodies: it cannot show which name
+    // goes with which description.
+    const broad =
+      "The River Meri moderates summer heat, while the Lowmoor channel floods often.";
+    const result = run(
+      candidates(
+        [
+          observation("A2.1b.name", "River Meri", "ev_broad", 0),
+          observation("A2.1b.description", "floods often", "ev_broad", 0),
+          observation("A2.1b.name", "Lowmoor channel", "ev_broad", 1),
+          observation(
+            "A2.1b.description",
+            "moderates summer heat",
+            "ev_broad",
+            1,
+          ),
+        ],
+        [evidence("ev_broad", 16, broad)],
+      ),
+      {
+        pages: new Map([[16, { page: 16, text: broad, tables: [] }]]),
+        documentPages: 16,
+        producer: "test",
+      },
+    );
+    for (const o of result.observations)
+      expect(o.verification.fields.value).toEqual(REVIEW);
+    expect(result.issues).toEqual(
+      ["obs_1", "obs_2", "obs_3", "obs_4"].map((id) =>
+        sharedEvidence(id, "ev_broad"),
+      ),
+    );
+    expect(result.qualityStatus).toBe("needs_review");
+  });
+
+  it("sends one item's name and description to review when they sit under two indexes citing one sentence", () => {
+    const result = run(
+      candidates([
+        meriName(0),
+        observation(
+          "A2.1b.description",
+          "autumn storms push water into low-lying districts",
+          "ev_meri",
+          1,
+        ),
+      ]),
+    );
+    expect(statuses(result)).toEqual([
+      ["A2.1b[0].name", "needs_review"],
+      ["A2.1b[1].description", "needs_review"],
+    ]);
+    expect(result.issues).toEqual([
+      sharedEvidence("obs_1", "ev_meri"),
+      sharedEvidence("obs_2", "ev_meri"),
+    ]);
   });
 
   it("does not prove a pairing when the parts of one item cite different evidence items", () => {

@@ -203,7 +203,8 @@ export interface AdapterField {
   notations?: readonly string[];
   /**
    * The kinds of amount a number field reports. Without a list a number field
-   * accepts only "absolute"; text fields ignore it.
+   * accepts only "absolute". Registration reports a list on a text field and
+   * an empty list.
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
   /**
@@ -213,7 +214,8 @@ export interface AdapterField {
    * rebuilds the items from the observations' group index. The pairing of the
    * parts of one item is proven only when they all cite the same evidence
    * item for their value; otherwise, or when an item has a part twice, every
-   * part of it goes to review.
+   * part of it goes to review. An evidence item cited by parts of several
+   * items proves no pairing: every part citing it goes to review.
    */
   group?: string;
 }

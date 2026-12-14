@@ -343,6 +343,7 @@ export interface CheckedResult {
     fields: FieldCoverage[];
   };
   issues: Issue[];
+  /** The worst observation status; `needs_review` when there is no observation, never `verified`. */
   qualityStatus: FieldStatus;
   lineage: {
     rawOutputRef: string;

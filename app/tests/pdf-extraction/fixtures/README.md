@@ -74,7 +74,8 @@ Each case records:
   the rule itself, `YEAR_PREPOSITION`, or `none` when no guard fires.
   `incidental` is true when that is not the case's `rule`. No guard fires for
   a PT/ES year case: `YEAR_PREPOSITION` knows only in, for and during, and
-  the year does not open the sentence, so its year goes to review by default.
+  the sentence-start branch needs the English-only subject patterns, so its
+  year goes to review by default.
   Were `YEAR_PREPOSITION` to learn "em" or "en", only the `publication_year`
   cases would flip: "publicado em 2023" would verify as the inventory year,
   while the English-only subject rules would still send the other PT/ES years

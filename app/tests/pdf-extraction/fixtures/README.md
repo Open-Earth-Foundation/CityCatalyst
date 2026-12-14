@@ -48,6 +48,19 @@ The core verifies an item's parts only when they cite the same evidence item,
 so the name and the description of one water body cite the same sentence.
 Its page sentences are the Riverton ones of the CRVA mock.
 
+`eval/interpretation-cases.json` is the baseline to measure the model's
+interpretation against before the English text rules in `verify-evidence.ts`
+are removed (`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`,
+`SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`). Each example
+behind a rule is written in English, Portuguese and Spanish as a one-sentence
+page that is also the cited quote, with a GHGI candidate whose interpretation
+is affirmed and absolute, so only the rules act. `expected` is the outcome a
+careful reader gives for the field the rule decides, `current` is what the
+verifier returned when the case was recorded, and `gap` marks where they
+differ. `interpretation-eval.jest.ts` asserts `current`, so a rule change shows
+up as a test diff, and prints the gaps per language. Re-record `current` and
+`gap` on purpose when a rule changes; never edit `expected` to match.
+
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount, and the same
 with no quantity for text values and notations.

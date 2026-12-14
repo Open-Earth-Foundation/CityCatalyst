@@ -485,7 +485,12 @@ export function extractCirisCityContext(
       value != null
     ) {
       if (value >= 1900 && value <= 2100) context.populationYear = value;
-    } else if (/geographic boundary/i.test(label) && text) {
+    } else if (
+      /geographic boundary/i.test(label) &&
+      text &&
+      // Skip label-echoes when the value cell is empty / mis-keyed.
+      !/^(geographic boundary|boundary type|type of boundary)$/i.test(text)
+    ) {
       // Prefer the geographic-boundary cell over looser "boundary type" matches
       // (e.g. "Type of economy" must not become boundaryType).
       context.boundaryType = text;
@@ -493,7 +498,8 @@ export function extractCirisCityContext(
       !context.boundaryType &&
       /boundary type|type of boundary/i.test(label) &&
       text &&
-      !/type of economy/i.test(label)
+      !/type of economy/i.test(label) &&
+      !/^(geographic boundary|boundary type|type of boundary)$/i.test(text)
     ) {
       context.boundaryType = text;
     }

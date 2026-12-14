@@ -99,13 +99,6 @@ class CCRAApiService {
 
   /// LEGACY FUNCTIONS FOR IMPACT CHAIN DATAImpactChain
 
-  // The dashboard reads AdaptaBrasil (/api/v1/cities/{locode}/climate-risk/adapta)
-  // through the methods above, while these legacy methods and the HIAP reader
-  // (hiap/app/services/get_ccra.py, get_ccra) read /api/v0/ccra/risk_assessment.
-  // The contracts differ: the legacy scenarios are current/optimistic/pesimistic,
-  // and resilience only affects the legacy scorer (CcraService). Moving either
-  // caller to the other source needs an explicit scenario and score mapping.
-
   /**
    * Fetch risk assessment data for current scenario
    */

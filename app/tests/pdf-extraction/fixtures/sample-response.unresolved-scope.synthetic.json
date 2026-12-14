@@ -29,6 +29,7 @@
             "reference": null
           },
           "componentOf": null,
+          "group": null,
           "interpretation": {
             "statement": "affirmed",
             "quantity": "absolute",
@@ -56,6 +57,7 @@
             "reference": null
           },
           "componentOf": null,
+          "group": null,
           "interpretation": {
             "statement": "affirmed",
             "quantity": "absolute",
@@ -83,6 +85,7 @@
             "reference": null
           },
           "componentOf": null,
+          "group": null,
           "interpretation": {
             "statement": "affirmed",
             "quantity": "absolute",
@@ -110,6 +113,7 @@
             "reference": null
           },
           "componentOf": null,
+          "group": null,
           "interpretation": {
             "statement": "affirmed",
             "quantity": "absolute",

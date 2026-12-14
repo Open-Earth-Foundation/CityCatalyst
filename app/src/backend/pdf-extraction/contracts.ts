@@ -127,6 +127,8 @@ export interface CandidateOutput {
     /** An evidence id per declared claim; null when the claim has none. */
     claimEvidence: Partial<Record<ClaimField, string | null>>;
     componentOf: number | null;
+    /** Position, from 0, of the group item a grouped field's value belongs to; null otherwise. */
+    group: number | null;
     interpretation: Interpretation;
   }>;
   evidence: Array<z.infer<typeof candidateEvidenceSchema>>;
@@ -165,6 +167,7 @@ export function buildCandidateSchema(input: {
     printed: z.strictObject(printed),
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
+    group: z.number().int().nullable(),
     interpretation: interpretationSchema,
   });
   return z.strictObject({
@@ -203,6 +206,13 @@ export interface AdapterField {
    * accepts only "absolute"; text fields ignore it.
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
+  /**
+   * The structured value this text field is one part of, such as "A2.1b" for
+   * the field "A2.1b.name". The core keeps one string per value: each part
+   * has its own evidence and status, and the adapter rebuilds the items from
+   * the observations' group index.
+   */
+  group?: string;
 }
 
 export function acceptsNotation(field: AdapterField): boolean {
@@ -260,6 +270,8 @@ export interface CheckedObservation {
   claimEvidence: CandidateOutput["observations"][number]["claimEvidence"];
   /** Position in candidates of the total this value is a component of. */
   componentOf: number | null;
+  /** Group item index of a grouped field's value; null for other fields. */
+  group: number | null;
   /** The printed notation when the document gives one instead of a value; it is never parsed or converted. */
   notation: string | null;
   parsed: {

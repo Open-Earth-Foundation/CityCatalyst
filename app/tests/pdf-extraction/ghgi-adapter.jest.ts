@@ -40,6 +40,7 @@ function obs(
     },
     claimEvidence: {},
     componentOf: opts.componentOf ?? null,
+    group: null,
     notation: opts.notation ?? null,
     parsed: null,
     normalized: normalized

@@ -131,6 +131,7 @@ describe("PDF extraction contracts", () => {
         reference: null,
       },
       componentOf: null,
+      group: null,
       interpretation: AFFIRMED_AMOUNT,
     };
     const output = {
@@ -171,6 +172,7 @@ describe("PDF extraction contracts", () => {
           printed,
           claimEvidence: { value: "ev_1", year: null },
           componentOf: null,
+          group: null,
           interpretation: AFFIRMED_AMOUNT,
         },
       ],

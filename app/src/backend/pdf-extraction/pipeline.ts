@@ -2,6 +2,7 @@
 // unit conversion. Pure functions: no I/O, and nothing here logs PDF content.
 import {
   acceptsNotation,
+  type AdapterField,
   ExtractionStageError,
   type CandidateOutput,
   type CheckedObservation,
@@ -177,6 +178,16 @@ export function convertObservations(
   });
 }
 
+/**
+ * A grouped field's value needs the index of its group item, and a field
+ * outside a group has none: otherwise the adapter cannot place the value.
+ */
+function groupIndexMismatch(field: AdapterField, group: number | null) {
+  return field.group === undefined
+    ? group !== null
+    : group === null || group < 0;
+}
+
 export function buildCheckedResult(input: {
   runId: string;
   source: SourceRef;
@@ -190,11 +201,31 @@ export function buildCheckedResult(input: {
   const { parsed, verification, conversion } = input;
   const { observations: candidates, evidence } = parsed.output;
 
+  const groupIssues: Issue[] = [];
   const observations: CheckedObservation[] = candidates.map((c, index) => {
     const v = verification[index];
     const conv = conversion[index];
+    const observationId = parsed.observationIds[index];
     const fields: Partial<Record<ClaimField, FieldOutcome>> = { ...v.fields };
     let status = v.status;
+    // A value the adapter cannot place goes to review, like a claim the page
+    // cannot prove; a value that already failed stays failed.
+    const field = fieldById(input.adapter.fields, c.fieldId);
+    if (groupIndexMismatch(field, c.group)) {
+      if (fields.value?.status === "verified")
+        fields.value = {
+          status: "needs_review",
+          issue: "visual_review_required",
+        };
+      groupIssues.push({
+        id: "",
+        code: "visual_review_required",
+        observationId,
+        field: "value",
+        detail: { fieldGroup: field.group ?? null, group: c.group },
+      });
+      if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
+    }
     // A conversion issue never leaves the observation verified. A unit problem
     // also downgrades the unit field; an unreadable number format does not
     // touch the value field, which is still verified on the page.
@@ -205,11 +236,12 @@ export function buildCheckedResult(input: {
       if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
     }
     return {
-      observationId: parsed.observationIds[index],
+      observationId,
       fieldId: c.fieldId,
       printed: c.printed,
       claimEvidence: c.claimEvidence,
       componentOf: c.componentOf,
+      group: c.group,
       notation: c.valueKind === "notation" ? c.printed.value : null,
       parsed: conv.parsed,
       normalized: conv.normalized,
@@ -248,6 +280,7 @@ export function buildCheckedResult(input: {
   const issues = [
     ...verification.flatMap((v) => v.issues),
     ...conversion.flatMap((c) => c.issues),
+    ...groupIssues,
     ...checkIssues,
   ].map((issue, i) => ({ ...issue, id: `i${i + 1}` }));
 

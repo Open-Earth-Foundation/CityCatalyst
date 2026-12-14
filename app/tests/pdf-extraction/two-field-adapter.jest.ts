@@ -55,6 +55,7 @@ function observation(
     printed: claims,
     claimEvidence,
     componentOf: null,
+    group: null,
     interpretation: fieldId === "hazard" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
   };
 }

@@ -67,6 +67,7 @@ function observation(input: ObsInput): Observation {
     printed,
     claimEvidence,
     componentOf: null,
+    group: null,
     interpretation:
       input.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
   };

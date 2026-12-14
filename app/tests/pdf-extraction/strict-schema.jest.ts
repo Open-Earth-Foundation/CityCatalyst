@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
 import { parseCandidates } from "@/backend/pdf-extraction/pipeline";
 import type { ExtractionAdapter } from "@/backend/pdf-extraction/contracts";
+import { crvaLikeAdapter } from "./fixtures/crva-like-adapter";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 // Loose view of the generated JSON Schema, enough to walk it.
@@ -29,6 +30,7 @@ function objectNodes(
 describe.each([
   ["GHGI", ghgiAdapter, ["value", "notation"]],
   ["two-field", twoFieldAdapter, ["value"]],
+  ["CRVA-like", crvaLikeAdapter, ["value"]],
 ] as const)(
   "the %s candidate schema in OpenAI strict mode",
   (_, adapter: ExtractionAdapter, valueKinds: readonly string[]) => {
@@ -92,6 +94,7 @@ describe("strict candidate output", () => {
         printed: { value: "125,000", unit: null, year: "2024" },
         claimEvidence: { value: "ev_1", unit: null, year: "ev_1" },
         componentOf: null,
+        group: null,
         interpretation: {
           statement: "affirmed",
           quantity: "absolute",
@@ -128,6 +131,13 @@ describe("strict candidate output", () => {
 
   it("rejects an observation that omits valueKind", () => {
     const { valueKind: _omitted, ...observation } = output.observations[0];
+    expect(() => parse({ ...output, observations: [observation] })).toThrow(
+      invalid,
+    );
+  });
+
+  it("rejects an observation that omits group", () => {
+    const { group: _omitted, ...observation } = output.observations[0];
     expect(() => parse({ ...output, observations: [observation] })).toThrow(
       invalid,
     );

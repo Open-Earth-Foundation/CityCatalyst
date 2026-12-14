@@ -38,6 +38,14 @@ they define `test.two_fields`, an adapter used only by
 `two-field-adapter.jest.ts` and never registered, with a number field
 (`population`, no conversion) and a text field (`hazard`).
 
+`crva-like-adapter.ts` and `crva-like-adapter/prompt.md` define
+`test.crva_like`, also test-only and never registered, used by
+`crva-like-adapter.jest.ts`. It splits the structured CRVA value `A2.1b`
+(`{ name, description }`) into the text fields `A2.1b.name` and
+`A2.1b.description` of the group `A2.1b`, and exports `assembleGroups`, which
+rebuilds the items by each observation's `group` index as a CRVA adapter would.
+Its page sentences are the Riverton ones of the CRVA mock.
+
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount, and the same
 with no quantity for text values and notations.

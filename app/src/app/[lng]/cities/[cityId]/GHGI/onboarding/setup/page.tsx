@@ -15,7 +15,7 @@ import { MdArrowBack, MdArrowForward } from "react-icons/md";
 import { Box, Icon, Text, useSteps } from "@chakra-ui/react";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { use, useEffect, useMemo, useState } from "react";
+import React, { use, useEffect, useMemo, useRef, useState } from "react";
 import type { SubmitHandler } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import SetInventoryDetailsStep from "@/components/steps/GHGI/set-inventory-details-step";
@@ -35,6 +35,13 @@ import GhgiImportWizard from "@/components/steps/GHGI/import/ghgi-import-wizard"
 
 type Inputs = GHGIFormInputs;
 type OnboardingData = GHGIOnboardingData;
+
+/** Coerce form/OpenClimate values to a finite number, or null if unusable. */
+function toFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 export default function OnboardingSetup(props: {
   params: Promise<{ lng: string; cityId: string }>;
@@ -231,6 +238,26 @@ export default function OnboardingSetup(props: {
   const regionPopulationYear = watch("regionPopulationYear");
   const countryPopulationYear = watch("countryPopulationYear");
 
+  // Autofill can lag behind the Continue click (CC-1154). Gate until all six
+  // population fields are finite numbers.
+  const populationReady = useMemo(() => {
+    return (
+      toFiniteNumber(cityPopulation) !== null &&
+      toFiniteNumber(regionPopulation) !== null &&
+      toFiniteNumber(countryPopulation) !== null &&
+      toFiniteNumber(cityPopulationYear) !== null &&
+      toFiniteNumber(regionPopulationYear) !== null &&
+      toFiniteNumber(countryPopulationYear) !== null
+    );
+  }, [
+    cityPopulation,
+    regionPopulation,
+    countryPopulation,
+    cityPopulationYear,
+    regionPopulationYear,
+    countryPopulationYear,
+  ]);
+
   // Inventory data
   const inventoryGoal = watch("inventoryGoal");
   const globalWarmingPotential = watch("globalWarmingPotential");
@@ -242,33 +269,81 @@ export default function OnboardingSetup(props: {
     (_x, i) => currentYear - i,
   );
 
-  const onConfirm = async () => {
+  // Sync lock: button loading state can lag one frame behind a double-click.
+  const confirmInFlight = useRef(false);
+
+  const populationErrorDescription = (err: unknown): string => {
+    if (!isFetchBaseQueryError(err)) {
+      return t("population-data-incomplete");
+    }
+    const errorData = err.data as {
+      error?: { message?: string; issues?: { path?: (string | number)[] }[] };
+    };
+    const issues = errorData?.error?.issues;
+    if (issues && issues.length > 0) {
+      const fields = issues
+        .map((issue) => issue.path?.join(".") ?? "")
+        .filter(Boolean)
+        .join(", ");
+      return fields
+        ? `${errorData?.error?.message ?? t("population-data-incomplete")} (${fields})`
+        : (errorData?.error?.message ?? t("population-data-incomplete"));
+    }
+    const message = errorData?.error?.message;
+    if (message && t(message) !== message) return t(message);
+    return message ?? t("population-data-incomplete");
+  };
+
+  const onConfirm: SubmitHandler<Inputs> = async () => {
+    if (confirmInFlight.current) return;
+    confirmInFlight.current = true;
     setConfirming(true);
 
-    try {
-      // Log population data before sending
-      const populationData = {
-        cityId: cityId,
-        cityPopulation: cityPopulation!,
-        cityPopulationYear: cityPopulationYear!,
-        regionPopulation: regionPopulation!,
-        regionPopulationYear: regionPopulationYear!,
-        countryPopulation: countryPopulation!,
-        countryPopulationYear: countryPopulationYear!,
-      };
+    const populationData = {
+      cityId,
+      cityPopulation: toFiniteNumber(cityPopulation),
+      cityPopulationYear: toFiniteNumber(cityPopulationYear),
+      regionPopulation: toFiniteNumber(regionPopulation),
+      regionPopulationYear: toFiniteNumber(regionPopulationYear),
+      countryPopulation: toFiniteNumber(countryPopulation),
+      countryPopulationYear: toFiniteNumber(countryPopulationYear),
+    };
 
-      logger.info({ populationData }, "Onboarding - Sending population data");
-
-      await addCityPopulation(populationData).unwrap();
-    } catch (err: unknown) {
-      logger.error({ err }, "Onboarding - Failed to add city or population");
-      const errorData = isFetchBaseQueryError(err)
-        ? (err.data as { error?: { message?: string } })
-        : undefined;
+    if (
+      populationData.cityPopulation === null ||
+      populationData.cityPopulationYear === null ||
+      populationData.regionPopulation === null ||
+      populationData.regionPopulationYear === null ||
+      populationData.countryPopulation === null ||
+      populationData.countryPopulationYear === null
+    ) {
       makeErrorToast(
-        t("failed-to-add-city"),
-        t(errorData?.error?.message ?? ""),
+        t("failed-to-save-population"),
+        t("population-data-incomplete"),
       );
+      confirmInFlight.current = false;
+      setConfirming(false);
+      return;
+    }
+
+    try {
+      logger.info({ populationData }, "Onboarding - Sending population data");
+      await addCityPopulation({
+        cityId: populationData.cityId,
+        cityPopulation: populationData.cityPopulation,
+        cityPopulationYear: populationData.cityPopulationYear,
+        regionPopulation: populationData.regionPopulation,
+        regionPopulationYear: populationData.regionPopulationYear,
+        countryPopulation: populationData.countryPopulation,
+        countryPopulationYear: populationData.countryPopulationYear,
+      }).unwrap();
+    } catch (err: unknown) {
+      logger.error({ err }, "Onboarding - Failed to save population");
+      makeErrorToast(
+        t("failed-to-save-population"),
+        populationErrorDescription(err),
+      );
+      confirmInFlight.current = false;
       setConfirming(false);
       return;
     }
@@ -301,6 +376,7 @@ export default function OnboardingSetup(props: {
       }
 
       setConfirming(false);
+      confirmInFlight.current = false;
 
       if (isUploadMode) {
         // Stay on setup: jump to import steps with a continuous 5-step ProgressSteps.
@@ -315,6 +391,7 @@ export default function OnboardingSetup(props: {
         ? (err.data as { error?: { message?: string } })
         : undefined;
       makeErrorToast("failed-to-create-inventory", errorData?.error?.message);
+      confirmInFlight.current = false;
       setConfirming(false);
     }
   };
@@ -496,10 +573,15 @@ export default function OnboardingSetup(props: {
                   w="auto"
                   gap="8px"
                   py="16px"
-                  onClick={isUploadMode ? onConfirm : handleSubmit(onSubmit)}
+                  onClick={
+                    isUploadMode
+                      ? handleSubmit(onConfirm)
+                      : handleSubmit(onSubmit)
+                  }
                   px="24px"
                   h="64px"
                   loading={isUploadMode && isConfirming}
+                  disabled={isUploadMode && (!populationReady || isConfirming)}
                 >
                   <Text
                     fontFamily="button.md"
@@ -516,10 +598,12 @@ export default function OnboardingSetup(props: {
                   w="auto"
                   gap="8px"
                   py="16px"
-                  onClick={onConfirm}
+                  onClick={handleSubmit(onConfirm)}
                   px="24px"
                   h="64px"
-                  disabled={!thirdPartyDataChoice}
+                  disabled={
+                    !thirdPartyDataChoice || !populationReady || isConfirming
+                  }
                   loading={isConfirming}
                 >
                   <Text

@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import type { CityDashboardResponse } from "@/util/types";
 import { funderDraft } from "../tests/fixtures/concept-note-funder-draft";
 import { skipCookieConsent } from "./helpers";
+import { emptyWorkspace } from "../tests/fixtures/concept-note-workspace";
 
 test.beforeEach(({ context }) => skipCookieConsent(context));
 
@@ -153,6 +154,8 @@ async function mockWorkspace(
     if (extra && (await extra(route, url))) return;
     if (url.pathname.endsWith("/funder-imports/current/"))
       return route.fulfill({ json: { funder_import: null } });
+    if (url.pathname.endsWith("/workspace/"))
+      return route.fulfill({ json: emptyWorkspace });
     if (url.pathname.endsWith("/context-bundle/refresh/"))
       return route.fulfill({ json: { run_id: runId, status: "current" } });
     if (url.pathname.endsWith("/structure/"))
@@ -277,11 +280,11 @@ test("browse, inspect, select, reload, switch and clear funding", async ({
   await expect(
     dialog.getByText("Municipal governments", { exact: true }),
   ).toBeVisible();
-  // A first save with a drafting template moves on to the Draft tab.
-  await clickDialogButton("Save and go to drafting");
+  // Saving the setup returns to the document overview.
+  await clickDialogButton("Save document setup");
   await expect(dialog).not.toBeVisible();
   await expect(
-    page.getByRole("tab", { name: "Draft preview", exact: true }),
+    page.getByRole("tab", { name: "Overview", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Context", exact: true }).click();
   await expect(
@@ -305,7 +308,7 @@ test("browse, inspect, select, reload, switch and clear funding", async ({
   await expect(
     dialog.getByText("Budget and financing", { exact: true }),
   ).not.toBeVisible();
-  await clickDialogButton("Save selection");
+  await clickDialogButton("Save document setup");
   // The dialog closes only after the save request resolves.
   await expect(dialog).not.toBeVisible();
   expect(saved[1]).toMatchObject({
@@ -314,9 +317,12 @@ test("browse, inspect, select, reload, switch and clear funding", async ({
     expected_funder_id: funderId,
     expected_funding_opportunity_id: opportunityId,
   });
+  await page.getByRole("tab", { name: "Context", exact: true }).click();
   await page.getByRole("button", { name: "Change", exact: true }).click();
   await clickDialogButton("Clear selection");
-  await clickDialogButton("Save selection");
+  await clickDialogButton("Save document setup");
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole("tab", { name: "Context", exact: true }).click();
   await expect(
     page.getByText("No funder selected", { exact: true }),
   ).toBeVisible();
@@ -337,7 +343,7 @@ test("browse, inspect, select, reload, switch and clear funding", async ({
   await expect(programme).toHaveAttribute("aria-pressed", "true");
   await expect(
     dialog.getByRole("button", {
-      name: "Save and go to drafting",
+      name: "Save document setup",
       exact: true,
     }),
   ).toBeVisible();
@@ -462,7 +468,7 @@ test("add a funder by hand and select it", async ({ page }) => {
     dialog.getByText("Funder added. Save the selection", { exact: false }),
   ).toBeVisible();
   await dialog
-    .getByRole("button", { name: "Save and go to drafting", exact: true })
+    .getByRole("button", { name: "Save document setup", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
   expect(saved[0]).toMatchObject({
@@ -610,7 +616,7 @@ test("read a funder document, review it and add the funder", async ({
     dialog.getByRole("button", { name: /Green Cities Foundation/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await dialog
-    .getByRole("button", { name: "Save and go to drafting", exact: true })
+    .getByRole("button", { name: "Save document setup", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
   expect(saved[0]).toMatchObject({

@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { CityDashboardResponse } from "@/util/types";
 import { skipCookieConsent } from "./helpers";
+import { emptyWorkspace } from "../tests/fixtures/concept-note-workspace";
 
 test.beforeEach(({ context }) => skipCookieConsent(context));
 
@@ -102,6 +103,8 @@ async function openWorkspace(page: Page, replies: ChatReply[]) {
       return route.fulfill({ json: { data: { hasAccess: true } } });
     if (!path.includes(`/concept-notes/${runId}`))
       return route.fulfill({ json: { data: [] } });
+    if (path.endsWith("/workspace"))
+      return route.fulfill({ json: emptyWorkspace });
     if (path.endsWith("/context-bundle/refresh"))
       return route.fulfill({ json: { run_id: runId, status: "current" } });
     if (path.endsWith("/draft"))

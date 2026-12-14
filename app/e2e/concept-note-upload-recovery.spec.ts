@@ -1,5 +1,6 @@
 import type { ConceptNoteRun, InitialConceptNoteUpload } from "@/util/types";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { emptyWorkspace } from "../tests/fixtures/concept-note-workspace";
 
 // Real browser components and RTK requests, with controlled upload failures.
 // Separate service tests verify durable persistence across database sessions.
@@ -85,6 +86,7 @@ async function mockUploads(context: BrowserContext, initialMode: Mode) {
         filename: source.filename,
       });
     }
+    if (path.endsWith("/workspace")) return json(emptyWorkspace);
     if (runs.length && path === `/api/v1/concept-notes/${runs[0].run_id}`)
       return json(runs[0]);
     if (path === "/api/v1/concept-notes") return json({ runs });
@@ -193,7 +195,11 @@ test("persistent failure is truthful after reload and optional retry reuses the 
     path: test.info().outputPath("upload-incomplete.png"),
     fullPage: true,
   });
-  await expect(card.getByRole("button", { name: /^Delete:/ })).toBeEnabled();
+  await card.getByRole("button", { name: /^More actions:/ }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Delete", exact: true }),
+  ).toBeEnabled();
+  await page.keyboard.press("Escape");
   await card
     .getByRole("button", { name: "Try upload again", exact: true })
     .click();

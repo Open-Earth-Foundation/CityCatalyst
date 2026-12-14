@@ -57,7 +57,7 @@ class Answer(ApiModel):
 
     `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
     `user` (the city wrote it). A draft or city value stays unconfirmed until the
-    user accepts or edits it. Generate accepts unconfirmed answers; Submit needs the Core answers confirmed.
+    user accepts or edits it. Generate accepts unconfirmed answers; Ready to Report needs the Core answers confirmed.
     """
 
     model_config = ConfigDict(json_schema_extra={"examples": [examples.ANSWER]})

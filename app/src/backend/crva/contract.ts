@@ -70,7 +70,10 @@ export interface paths {
         get: operations["get_crva_crva__crva_id__get"];
         put?: never;
         post?: never;
-        /** Delete Crva */
+        /**
+         * Delete Crva
+         * @description Delete a CRVA. Only a `draft` can be deleted; any other status is `409`.
+         */
         delete: operations["delete_crva_crva__crva_id__delete"];
         options?: never;
         head?: never;
@@ -149,7 +152,7 @@ export interface paths {
          * @description Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.
          *
          *     Synchronous. Allowed with missing or unconfirmed answers: the version lists
-         *     the unconfirmed keys, so Review can show them. `409` once submitted.
+         *     the unconfirmed keys, so Review can show them. `409` once Ready to Report.
          */
         post: operations["generate_crva_crva__crva_id__generate_post"];
         delete?: never;
@@ -228,6 +231,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/crva/{crva_id}/ready-to-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Ready To Report
+         * @description Mark the latest version Ready to Report: only a `generated` CRVA moves on.
+         *
+         *     The CRVA ends here; the Report module submits to GCoM. The real service also
+         *     refuses with 409 while the CRVA is incomplete (a Core answer missing or not
+         *     confirmed, or fewer than 4 enabling or 4 inhibiting factors). The mock does
+         *     not check completeness.
+         */
+        post: operations["mark_ready_to_report_crva__crva_id__ready_to_report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crva/{crva_id}/source-coverage": {
         parameters: {
             query?: never;
@@ -273,29 +301,6 @@ export interface paths {
         put?: never;
         /** Create Source Request */
         post: operations["create_source_request_crva__crva_id__source_requests_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/crva/{crva_id}/submit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Submit Crva
-         * @description Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.
-         *
-         *     The mock sends nothing to GCoM and makes up the reference. The real service
-         *     refuses with 409 while a Core answer is missing or not confirmed.
-         */
-        post: operations["submit_crva_crva__crva_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -513,7 +518,7 @@ export interface components {
          *
          *     `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or
          *     `user` (the city wrote it). A draft or city value stays unconfirmed until the
-         *     user accepts or edits it. Generate accepts unconfirmed answers; Submit needs the Core answers confirmed.
+         *     user accepts or edits it. Generate accepts unconfirmed answers; Ready to Report needs the Core answers confirmed.
          * @example {
          *       "confirmed": false,
          *       "edited": false,
@@ -670,7 +675,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "generated" | "submitted";
+            status: "draft" | "generated" | "ready_to_report";
             /** Title */
             title: string;
         };
@@ -702,7 +707,7 @@ export interface components {
          * @description Body of PATCH /crva/{id}: only the fields sent change.
          *
          *     Any other field is a 422. `status` moves only through POST /crva/{id}/generate
-         *     and POST /crva/{id}/submit.
+         *     and POST /crva/{id}/ready-to-report.
          */
         CrvaPatch: {
             /** Resumestep */
@@ -721,12 +726,10 @@ export interface components {
              */
             createdAt: string;
             /**
-             * Reference
-             * @description GCoM reference once submitted.
+             * Readyat
+             * @description When this version was marked Ready to Report; `null` otherwise.
              */
-            reference: string | null;
-            /** Submittedat */
-            submittedAt: string | null;
+            readyAt: string | null;
             /**
              * Unconfirmed
              * @description Answer keys still `confirmed: false` when the version was generated.
@@ -764,12 +767,10 @@ export interface components {
             /** Priorityriskids */
             priorityRiskIds: string[];
             /**
-             * Reference
-             * @description GCoM reference once submitted.
+             * Readyat
+             * @description When this version was marked Ready to Report; `null` otherwise.
              */
-            reference: string | null;
-            /** Submittedat */
-            submittedAt: string | null;
+            readyAt: string | null;
             terms: components["schemas"]["TermsSave"];
             /**
              * Unconfirmed
@@ -1245,6 +1246,21 @@ export interface components {
             ids: string[];
         };
         /**
+         * ReadyToReport
+         * @description What POST /crva/{id}/ready-to-report returns: the version marked ready.
+         *
+         *     Submission to GCoM belongs to the Report module, so there is no GCoM reference.
+         */
+        ReadyToReport: {
+            /**
+             * Readyat
+             * Format: date-time
+             */
+            readyAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * RunCoverage
          * @description Coverage summary on a completed run.
          */
@@ -1388,21 +1404,6 @@ export interface components {
              * @enum {string}
              */
             step: "a1" | "a21" | "a22" | "a23" | "a24" | "a25" | "b11" | "b12" | "b21" | "b22" | "c11" | "c12" | "c13" | "c21" | "c22" | "c23" | "d1" | "e1" | "e2";
-        };
-        /**
-         * Submission
-         * @description What POST /crva/{id}/submit returns: the version reported to GCoM.
-         */
-        Submission: {
-            /** Reference */
-            reference: string;
-            /**
-             * Submittedat
-             * Format: date-time
-             */
-            submittedAt: string;
-            /** Version */
-            version: number;
         };
         /**
          * SuggestionItem
@@ -2433,6 +2434,41 @@ export interface operations {
             };
         };
     };
+    mark_ready_to_report_crva__crva_id__ready_to_report_post: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization?: string | null;
+                "x-city-id": string;
+                "x-mock-scenario"?: string | null;
+            };
+            path: {
+                crva_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyToReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_coverage_crva__crva_id__source_coverage_get: {
         parameters: {
             query?: never;
@@ -2529,41 +2565,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceRequest"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    submit_crva_crva__crva_id__submit_post: {
-        parameters: {
-            query?: never;
-            header: {
-                authorization?: string | null;
-                "x-city-id": string;
-                "x-mock-scenario"?: string | null;
-            };
-            path: {
-                crva_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Submission"];
                 };
             };
             /** @description Validation Error */

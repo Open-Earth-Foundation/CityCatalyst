@@ -15,26 +15,31 @@ browser -> /api/v1/city/{cityId}/crva/{path}      (app proxy)
         -> {CRVA_API_URL}/{path}                   (mock today)
 ```
 
-The front end calls one module API. The proxy checks the session and city access, then forwards the call. The `CRVA_SERVICE` feature flag must be on, or the proxy returns `404`.
+The front end calls one module API. The proxy checks the session, the city id (a UUID, lowercased before use) and city access, and the role for City Manager actions (below), then forwards the call. The `CRVA_SERVICE` feature flag must be on, or the proxy returns `404`.
 
 What the proxy sends upstream:
 
-| Header            | Value                                                        |
-| ----------------- | ------------------------------------------------------------ |
-| `Authorization`   | `Bearer <user token>` (see Auth)                             |
-| `X-City-Id`       | The `{cityId}` of the route, after the city access check     |
-| `content-type`    | Copied from the request (multipart passes through unchanged) |
-| `X-Mock-Scenario` | Copied from the request when present. Only the mock uses it  |
+| Header            | Value                                                                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization`   | `Bearer <user token>` (see Auth)                                                                                                                                                         |
+| `X-City-Id`       | The `{cityId}` of the route, lowercased, after the city access check. Mock only and transitional: the real service takes the city from the CRVA token (see Auth) and ignores this header |
+| `content-type`    | Copied from the request (multipart passes through unchanged)                                                                                                                             |
+| `X-Mock-Scenario` | Copied from the request only when the app sets `CRVA_FORWARD_MOCK_SCENARIO=1` (local dev and the dev deploy). Only the mock uses it                                                      |
 
-For `POST /crva` the proxy also replaces `cityId` in the JSON body with the route city. A path segment that is `.`, `..`, or contains `/`, `\` or `:` returns `400`. Proxy status codes of its own:
+For `POST /crva` the proxy also replaces `cityId` in the JSON body with the route city. A path segment that is `.`, `..`, or contains `/`, `\` or `:` returns `400`.
 
-| Status | When                                                          |
-| ------ | ------------------------------------------------------------- |
-| `401`  | Not signed in                                                 |
-| `403`  | No access to the city                                         |
-| `404`  | `CRVA_SERVICE` flag off, or a path no service owns            |
-| `400`  | Invalid path segment (or, on `POST /crva`, invalid JSON body) |
-| `502`  | Upstream unreachable or timed out (timeout 60 s)              |
+City Manager actions: deleting a CRVA (`DELETE crva/{id}`) and marking it Ready to Report (`POST crva/{id}/ready-to-report`) need the City Manager role, as the CRVA roles and stages doc says. Until that role exists, an org admin or project admin stands in; anyone else gets `403` "Only a city manager can do this". Creating a CRVA (`POST crva`) only needs access to the city. Per-CRVA access (CC-1411) will narrow create to City Managers and City Users with edit access to the CRVA. The check is `isCrvaManagerAction` in the route table file.
+
+Proxy status codes of its own:
+
+| Status | When                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| `401`  | Not signed in                                                                             |
+| `403`  | No access to the city, or a City Manager action without an org or project admin role      |
+| `404`  | `CRVA_SERVICE` flag off, or a path no service owns                                        |
+| `400`  | City id that is not a UUID, invalid path segment (or, on `POST /crva`, invalid JSON body) |
+| `502`  | Upstream unreachable. The proxy logs the error with the owner and base URL                |
+| `504`  | Upstream timed out (timeout 60 s). Logged the same way                                    |
 
 Other upstream statuses and bodies pass through.
 
@@ -57,7 +62,7 @@ Switching an owner means changing one row. For an owner inside the app (rows 1-3
 
 ## Endpoints
 
-Paths are relative to the upstream. Every contract route needs `Authorization: Bearer` (else `401`) and `X-City-Id` (else `422`); `/health` and `/mock/reset` need neither. A CRVA, document or run that belongs to another city returns `404`. Ids are opaque strings; do not parse them. Times are ISO 8601. Errors use FastAPI's `{detail}`. Lists are bare arrays with no pagination.
+Paths are relative to the upstream. Every contract route of the mock needs `Authorization: Bearer` (else `401`) and `X-City-Id` (else `422`); `/health` and `/mock/reset` need neither. The real service needs the CRVA token instead (see Auth). A CRVA, document or run that belongs to another city returns `404`. Ids are opaque strings; do not parse them. Times are ISO 8601. Errors use FastAPI's `{detail}`. Lists are bare arrays with no pagination.
 
 | Area        | Method and path                            | Success | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------- | ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,11 +70,11 @@ Paths are relative to the upstream. Every contract route needs `Authorization: B
 |             | `POST /crva`                               | 201     | `{cityId, title, mode: clima\|manual, aiConsent}`. The `X-City-Id` header wins over `cityId`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 |             | `GET /crva/{id}`                           | 200     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 |             | `PATCH /crva/{id}`                         | 200     | `title`, `resumeStep`. Any other field, `status` included, is `422`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-|             | `POST /crva/{id}/generate`                 | 200     | Freezes the CRVA as a new version and returns `{version, createdAt, unconfirmed, submittedAt, reference}`. Synchronous. Allowed with missing or unconfirmed answers: `unconfirmed` lists the answer keys still `confirmed: false`. `draft` or `generated` becomes `generated`; `409` once `submitted`                                                                                                                                                                                                                                 |
+|             | `POST /crva/{id}/generate`                 | 200     | Freezes the CRVA as a new version and returns `{version, createdAt, unconfirmed, readyAt}`. Synchronous. Allowed with missing or unconfirmed answers: `unconfirmed` lists the answer keys still `confirmed: false`. `draft` or `generated` becomes `generated`; `409` once `ready_to_report`                                                                                                                                                                                                                                          |
 |             | `GET /crva/{id}/versions`                  | 200     | The generated versions, newest first; `[]` before the first Generate                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 |             | `GET /crva/{id}/versions/{v}`              | 200     | One version with its frozen inputs: `crva, answers, levels, keyRisks, priorityRiskIds, adaptiveFactors, terms`. Later edits do not change it. Unknown version is `404`                                                                                                                                                                                                                                                                                                                                                                |
-|             | `POST /crva/{id}/submit`                   | 200     | Reports the latest version to GCoM and returns `{version, reference, submittedAt}`. Only a `generated` CRVA becomes `submitted`, else `409`. The real service also refuses with `409` while a Core answer is missing or not confirmed. The mock sends nothing to GCoM and makes up the reference                                                                                                                                                                                                                                      |
-|             | `DELETE /crva/{id}`                        | 204     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|             | `POST /crva/{id}/ready-to-report`          | 200     | City Manager only (see the proxy). Marks the latest version Ready to Report and returns `{version, readyAt}`. Only a `generated` CRVA becomes `ready_to_report`, else `409`. The real service also refuses with `409` while the CRVA is incomplete: a Core answer missing or not confirmed, or fewer than 4 enabling or 4 inhibiting factors (D1). The mock does not check completeness. The CRVA ends here: submission to GCoM belongs to the Report module, so there is no GCoM reference                                           |
+|             | `DELETE /crva/{id}`                        | 204     | City Manager only (see the proxy). Only a `draft` CRVA can be deleted; any other status is `409`                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Reference   | `GET /crva/taxonomy`                       | 200     | Pick lists: hazards, key sectors, group options, IPCC terms, levels, timescales, scenarios, areas, languages, licences, feature types, the 13 essential sources                                                                                                                                                                                                                                                                                                                                                                       |
 |             | `GET /crva/fields?step=`                   | 200     | Field catalog: `[{step, key, kind: field\|list\|level, label, requirement}]` for one step, or every step without `step`. `key` is a pattern such as `c12.{hazard}.{subSector}.impact`. `requirement` is `core`, `supporting` or `context` from the C40 Guideline Requirements; `null` until the catalog follows that document. A draft for product to check                                                                                                                                                                           |
 | Documents   | `POST /crva/{id}/documents`                | 202     | Multipart `file` and optional JSON string `details`. Returns `{document, source, jobs[]}`. The mock accepts PDFs only (an MVP limit; the contract's file field is type-agnostic), up to 20 MB, and 50 documents per CRVA; anything else is `422`. No pagination: a CRVA holds a handful of documents                                                                                                                                                                                                                                  |
@@ -97,7 +102,7 @@ Paths are relative to the upstream. Every contract route needs `Authorization: B
 |             | `GET /crva/{id}/terms`                     | 200     | The saved `{mappings, confirmed}`; `{mappings: [], confirmed: false}` when nothing is saved                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 |             | `PUT /crva/{id}/terms`                     | 200     | `{mappings, confirmed}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Ops         | `GET /health`                              | 200     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|             | `POST /mock/reset`                         | 204     | Mock only. Not in the contract or the proxy                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+|             | `POST /mock/reset`                         | 204     | Mock only. Not in the contract or the proxy. Off unless the mock runs with `CRVA_MOCK_ALLOW_RESET=1` (else `404`); off on dev                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Coverage row `status` is one of:
 
@@ -139,7 +144,7 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
 - Key risks and adaptation factors are lists the city builds. The client chooses each item's id (a slug unique in the CRVA). An item Clima proposes comes with an id and the same shape as the saved item, so keeping it is a `PUT` of that value. Its levels and texts use the id: `e1.{keyRiskId}.today`, `e1.{keyRiskId}.in_2050`, `e1.{keyRiskId}.cascading_description`, `d1.{factorId}.strength`, `d1.{factorId}.description`.
 - An impact grid (C1.1, C1.2, C2.1, C2.2) has one column per taxonomy group or sub-sector and one level per cell: `c12.{hazardId}.{subSectorId}.impact`.
 - Future steps are per scenario, the scenario id right after the step: `b22.{scenarioId}.{hazardId}.likelihood`, `c21.{scenarioId}.{hazardId}.{groupId}.impact`, as `b21` and `c23` already were. The C40 Guideline requires at least the medium scenario (B2.2c); Clima drafts for `medium`.
-- Every answer records its source and whether the city confirmed it, as the C40 CRVA Guideline Requirements (UI field specs) ask. `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or `user` (the city wrote it). A draft or city value stays `confirmed: false` until the user accepts it (`confirmed: true`, `edited: false`) or edits it (`edited: true`, which is confirmed). The front end saves a kept draft with `confirmed: false`; the review screen lists the unconfirmed ones, Generate works with unconfirmed answers and lists them in the version; Submit needs the Core answers confirmed (the real service refuses with `409`; the mock does not check completeness). Suggestions are never answers on their own: until the front end saves a draft, the CRVA has no answer for that key.
+- Every answer records its source and whether the city confirmed it, as the C40 CRVA Guideline Requirements (UI field specs) ask. `origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or `user` (the city wrote it). A draft or city value stays `confirmed: false` until the user accepts it (`confirmed: true`, `edited: false`) or edits it (`edited: true`, which is confirmed). The front end saves a kept draft with `confirmed: false`; the review screen lists the unconfirmed ones, Generate works with unconfirmed answers and lists them in the version; Ready to Report needs the Core answers confirmed (the real service refuses with `409`; the mock does not check completeness). Suggestions are never answers on their own: until the front end saves a draft, the CRVA has no answer for that key.
 - Clima drafts a level's reason as a field ending in `_reason` (for example `b12.extreme_heat.likelihood_reason`). It is saved as the level's `reason`, not as an answer.
 - The front end sends the upload `details` with the `POST`, since the prototype asks for them before "Add sources", and uses `PATCH /documents/{documentId}` only for edits. A cancelled upload so leaves no document behind. `details` and all its fields stay optional in the contract: `title, publisher, year, area, language, licence, covers[]`.
 - An essential source is identified by its number `n` (1-13) everywhere: `essentialSources[].n` in the taxonomy, `covers[]` in upload details, coverage rows and `coreSource` in source requests.
@@ -247,13 +252,25 @@ A1.2a (data sources with year) feeds no step. It could inform document details a
 
 ## Auth
 
-The proxy issues a user-scoped token with the Climate Advisor helper, `issueClimateAdvisorUserToken` (`app/src/backend/climate-advisor-token.ts`), and sends it as `Authorization: Bearer`. There is no static CRVA API key and no new scheme.
+Today the proxy issues a user-scoped token with the Climate Advisor helper, `issueClimateAdvisorUserToken` (`app/src/backend/climate-advisor-token.ts`), and sends it as `Authorization: Bearer`, with the city in `X-City-Id`. That token has no city in it, so the header is the only link between a request and a city. This is enough for the mock, which only checks that a Bearer token is present and trusts the header: the proxy checks access first, and the mock has no ingress.
 
-The mock only checks that a Bearer token is present. When the CRVA service exists it should validate the token the way `climate-advisor/service/app/utils/citycatalyst_auth.py` does, through the Core identity route `api/v1/internal/ca/auth/identity`.
+The real CRVA service needs a CRVA token instead. The proxy sends it as `Authorization: Bearer`:
+
+| Claim     | Value                                                                             |
+| --------- | --------------------------------------------------------------------------------- |
+| `aud`     | `crva`                                                                            |
+| `sub`     | The CityCatalyst user id                                                          |
+| `city_id` | The route city, after the proxy's access check                                    |
+| `role`    | The user's role for that city (`ORG_ADMIN`, `PROJECT_ADMIN`, `COLLABORATOR`, ...) |
+| `exp`     | Short expiry, a few minutes: the proxy issues one per request                     |
+
+The service verifies the token's signature, `aud` and `exp`, and takes the city and role from it. It never trusts `X-City-Id`, which is mock only and transitional. The role lets the service enforce the City Manager and Draft-only rules itself, not only through the proxy.
+
+This PR defines the token in the contract only. Who issues it and how the service verifies it (a shared key, or the Core identity route `api/v1/internal/ca/auth/identity` that `climate-advisor/service/app/utils/citycatalyst_auth.py` uses) comes with the real service.
 
 ## Known limits of the proxy
 
-- The forwarded bearer is the Climate Advisor user token. Until a CRVA-specific token exists, `CRVA_API_URL` must point only at a trusted service.
+- The forwarded bearer is the Climate Advisor user token, and the city travels in `X-City-Id`. Until the CRVA token (see Auth) exists, `CRVA_API_URL` must point only at a trusted service.
 - The 60 s upstream timeout also covers streamed response bodies, not only the first byte.
 - `apiHandler` rejects non-admin writes for a frozen organisation before the feature-flag check runs, so such a write can return that error even with the flag off.
 
@@ -265,28 +282,30 @@ Tatiana's answers on PR #3514 (8 Dec):
 - Term `choices` and the read-back GETs stay.
 - Team table (A1) is report content, saved as answers (`a1.team.*`). Share and invites belong to CityCatalyst. City data (population, boundary) comes from CityCatalyst directly.
 - Chat citations use the Citation shape above, in a `citations` event after the text and before `done`. Not the concept note builder's evidence links: they have no `documentId` or page.
-- Results and the dashboard are built in the front end from the city's own levels and risks. The back end keeps versions (Generate, `GET /versions`) and the submission.
+- Results and the dashboard are built in the front end from the city's own levels and risks. The back end keeps versions (Generate, `GET /versions`) and Ready to Report.
 
 ## Agreed with product
 
 From the #gcom-crva thread (Magdalena, Maureen, Brian, 8-9 Dec) and Brian and Magdalena's answers relayed by Tatiana on PR #3514 (10 Dec):
 
 - A key risk has exactly one hazard. River and surface flooding on the same group are two key risks.
-- Each D1 factor has its own level. A city lists at least 4 enabling and at least 4 inhibiting factors, and can list more. This is a completeness rule for Submit, like the Core answers; saving the list does not check it.
+- Each D1 factor has its own level. A city lists at least 4 enabling and at least 4 inhibiting factors, and can list more. This is a completeness rule for Ready to Report, like the Core answers; saving the list does not check it.
 - 50 documents per CRVA is enough, and confirmed (10 Dec): a city may upload several finished CRVAs to add historical data.
 - Uploads are PDF only in the MVP. No size limit is decided; the mock keeps 20 MB until one is.
 - Clima chat is read-only (10 Dec): it does nothing the UI already does, including setting levels. CC-1414 plans no chat-driven actions.
 - The A1 team table stays report content in the MVP. Making team rows CRVA members, so the table gives access, is for V2 of the prototype.
+- CRVA ends at Ready to Report (Magdalena, 11 Dec). Submission to GCoM belongs to the Report module. `POST /crva/{id}/submit` became `POST /crva/{id}/ready-to-report`, and status `submitted` became `ready_to_report`.
+- Roles (roles and stages MVP doc; Magdalena, 11 Dec): only the City Manager deletes a CRVA (only in Draft) and marks it Ready to Report. The City Manager can create a CRVA, and so can a City User whom the City Manager gives edit access to the CRVA app. Until per-CRVA access exists (CC-1411), anyone with access to the city may create.
 
 ## Open questions
 
 - PR #3504: can its example result carry the per-field coverage states (`coverage.fields`) this contract uses? Naming is for Mirco.
 - A Climate Advisor capability for CRVA context, following the `internal/ca/capabilities/...` pattern: CC-1414, needed by 23 Feb: one thread per CRVA step (`/api/v1/chat/threads` takes `crvaId` and `step`, and a step's thread can be found again); no write access for Clima in the MVP; Clima reads only this CRVA's documents, only when `aiConsent` is true, plus OEF data. Read-only is confirmed (see above).
-- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. Team rows (A1) may become members later. In Stefania's CC-1411 proposal this is one Share feature for all Plan products (GHGI, CRVA, CAP), built with the RBAC that targets March. Milan agrees the front end ships Share as "Coming soon" until then; whether a smaller slice lands earlier depends on other workstreams.
+- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. When they exist, "a City User with edit access may create" replaces the proxy's open create. Team rows (A1) may become members later. In Stefania's CC-1411 proposal this is one Share feature for all Plan products (GHGI, CRVA, CAP), built with the RBAC that targets March. Milan agrees the front end ships Share as "Coming soon" until then; whether a smaller slice lands earlier depends on other workstreams.
 - Uploads: a city may upload several finished CRVAs. Whether the MVP also accepts other source documents (plans, studies) is to confirm with Magdalena.
 - Taxonomy: Brian and Maureen are re-reviewing hazards, sectors and the rest, since the taxonomy changed. The mock's taxonomy fixture may change with it.
 - Sector impacts (C1.2, C2.2): the contract has one level per cell and one sub-sector per column. The prototype's "Critical & Social Infrastructure" column has no taxonomy id (the fixture maps it to `energy`), and each of its cells asks two levels. Which sectors and sub-sectors are columns, and is one level per cell enough?
 - Which CityCatalyst or Global API endpoint feeds the climate charts?
-- Does GCoM submission belong to the CRVA service or to the Report module? `POST /crva/{id}/submit` returns a made-up reference for now, so it can move.
+- Who issues the CRVA token (see Auth), and how the real service verifies it. Decided with the real service.
 - Rating scales: the Guideline Requirements name separate probability, intensity, magnitude and degree scales, defined in the CRVA PRD. The contract has one six-step `levels` list, and calls probability `likelihood`.
 - The field catalog (`GET /crva/fields`) comes from the prototype. The Guideline Requirements list more fields per screen (for example per-sector informal workforce and digital dependency, per-hazard scale and spatial distribution) and which inputs are Core; the catalog should follow that document, which also fills `requirement`.

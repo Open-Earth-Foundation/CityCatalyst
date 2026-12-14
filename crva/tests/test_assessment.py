@@ -88,7 +88,7 @@ def test_patch_rejects_unknown_step(client, crva_id):
 
 
 def test_patch_cannot_set_status(client, crva_id):
-    r = client.patch(f"/crva/{crva_id}", json={"status": "submitted"})
+    r = client.patch(f"/crva/{crva_id}", json={"status": "ready_to_report"})
     assert r.status_code == 422
     assert client.get(f"/crva/{crva_id}").json()["status"] == "draft"
 
@@ -97,22 +97,46 @@ ANSWER = {"value": "x", "origin": "user", "edited": False, "confirmed": True}
 DRAFT = {"value": "d", "origin": "aiDraft", "edited": False, "confirmed": False}
 
 
-def test_generate_then_submit(client, crva_id):
-    assert client.post(f"/crva/{crva_id}/submit").status_code == 409
+def test_generate_then_ready_to_report(client, crva_id):
+    assert client.post(f"/crva/{crva_id}/ready-to-report").status_code == 409
     assert client.get(f"/crva/{crva_id}/versions").json() == []
     first = client.post(f"/crva/{crva_id}/generate").json()
-    assert first["version"] == 1 and first["submittedAt"] is None
+    assert first["version"] == 1 and first["readyAt"] is None
+    assert "reference" not in first and "submittedAt" not in first
     assert client.post(f"/crva/{crva_id}/generate").json()["version"] == 2
     assert client.get(f"/crva/{crva_id}").json()["status"] == "generated"
-    sub = client.post(f"/crva/{crva_id}/submit").json()
-    assert sub["version"] == 2 and sub["reference"] and sub["submittedAt"]
-    assert client.get(f"/crva/{crva_id}").json()["status"] == "submitted"
+    r = client.post(f"/crva/{crva_id}/ready-to-report")
+    assert r.status_code == 200
+    ready = r.json()
+    assert set(ready) == {"version", "readyAt"}
+    assert ready["version"] == 2 and ready["readyAt"]
+    assert client.get(f"/crva/{crva_id}").json()["status"] == "ready_to_report"
     history = client.get(f"/crva/{crva_id}/versions").json()
     assert [v["version"] for v in history] == [2, 1]
-    assert history[0]["reference"] == sub["reference"]
-    assert history[1]["reference"] is None
+    assert history[0]["readyAt"] == ready["readyAt"]
+    assert history[1]["readyAt"] is None
+
+
+def test_ready_to_report_cannot_generate_again(client, crva_id):
+    client.post(f"/crva/{crva_id}/generate")
+    client.post(f"/crva/{crva_id}/ready-to-report")
     assert client.post(f"/crva/{crva_id}/generate").status_code == 409
-    assert client.post(f"/crva/{crva_id}/submit").status_code == 409
+    assert client.post(f"/crva/{crva_id}/ready-to-report").status_code == 409
+
+
+def test_submit_route_is_gone(client, crva_id):
+    client.post(f"/crva/{crva_id}/generate")
+    assert client.post(f"/crva/{crva_id}/submit").status_code in (404, 405)
+
+
+def test_delete_only_in_draft(client, crva_id):
+    client.post(f"/crva/{crva_id}/generate")
+    r = client.delete(f"/crva/{crva_id}")
+    assert r.status_code == 409
+    assert "draft" in r.json()["detail"]
+    client.post(f"/crva/{crva_id}/ready-to-report")
+    assert client.delete(f"/crva/{crva_id}").status_code == 409
+    assert client.get(f"/crva/{crva_id}").status_code == 200
 
 
 def test_generate_allows_missing_and_lists_unconfirmed(client, crva_id):
@@ -141,9 +165,9 @@ def test_a_version_is_frozen(client, crva_id):
     assert client.get(f"/crva/{crva_id}/versions/0").status_code == 404
 
 
-def test_generate_and_submit_belong_to_the_city(raw_client, crva_id):
+def test_generate_and_ready_to_report_belong_to_the_city(raw_client, crva_id):
     other = {"Authorization": "Bearer t", "X-City-Id": "city-2"}
-    for action in ("generate", "submit"):
+    for action in ("generate", "ready-to-report"):
         r = raw_client.post(f"/crva/{crva_id}/{action}", headers=other)
         assert r.status_code == 404, action
     for path in ("versions", "versions/1"):

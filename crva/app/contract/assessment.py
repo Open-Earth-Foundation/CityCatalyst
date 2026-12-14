@@ -10,7 +10,7 @@ from app.contract.base import ApiModel
 from app.contract.steps import Step
 
 Mode = Literal["clima", "manual"]
-CrvaStatus = Literal["draft", "generated", "submitted"]
+CrvaStatus = Literal["draft", "generated", "ready_to_report"]
 
 
 class Crva(ApiModel):
@@ -44,7 +44,7 @@ class CrvaPatch(ApiModel):
     """Body of PATCH /crva/{id}: only the fields sent change.
 
     Any other field is a 422. `status` moves only through POST /crva/{id}/generate
-    and POST /crva/{id}/submit.
+    and POST /crva/{id}/ready-to-report.
     """
 
     model_config = ConfigDict(extra="forbid")

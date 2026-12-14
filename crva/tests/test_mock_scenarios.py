@@ -76,6 +76,14 @@ def test_reset_store_clears_state():
     assert fresh.crvas == {}
 
 
-def test_reset_is_hidden_from_openapi(raw_client):
+def test_reset_is_off_by_default(raw_client, monkeypatch):
+    monkeypatch.delenv("CRVA_MOCK_ALLOW_RESET", raising=False)
+    store.crvas["x"] = {"city_id": "city-1"}
+    assert raw_client.post("/mock/reset").status_code == 404
+    assert "x" in store.crvas
+
+
+def test_reset_with_flag_and_hidden_from_openapi(raw_client, monkeypatch):
+    monkeypatch.setenv("CRVA_MOCK_ALLOW_RESET", "1")
     assert raw_client.post("/mock/reset").status_code == 204
     assert "/mock/reset" not in build_openapi()["paths"]

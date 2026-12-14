@@ -66,7 +66,7 @@
         "type": "object"
       },
       "Answer": {
-        "description": "The city's answer to one key, with where it came from and whether it is confirmed.\n\n`origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or\n`user` (the city wrote it). A draft or city value stays unconfirmed until the\nuser accepts or edits it. Generate accepts unconfirmed answers; Submit needs the Core answers confirmed.",
+        "description": "The city's answer to one key, with where it came from and whether it is confirmed.\n\n`origin` is `aiDraft` (Clima drafted it), `city` (OEF city data filled it) or\n`user` (the city wrote it). A draft or city value stays unconfirmed until the\nuser accepts or edits it. Generate accepts unconfirmed answers; Ready to Report needs the Core answers confirmed.",
         "examples": [
           {
             "confirmed": false,
@@ -469,7 +469,7 @@
             "enum": [
               "draft",
               "generated",
-              "submitted"
+              "ready_to_report"
             ],
             "title": "Status",
             "type": "string"
@@ -537,7 +537,7 @@
       },
       "CrvaPatch": {
         "additionalProperties": false,
-        "description": "Body of PATCH /crva/{id}: only the fields sent change.\n\nAny other field is a 422. `status` moves only through POST /crva/{id}/generate\nand POST /crva/{id}/submit.",
+        "description": "Body of PATCH /crva/{id}: only the fields sent change.\n\nAny other field is a 422. `status` moves only through POST /crva/{id}/generate\nand POST /crva/{id}/ready-to-report.",
         "properties": {
           "resumeStep": {
             "anyOf": [
@@ -595,19 +595,7 @@
             "title": "Createdat",
             "type": "string"
           },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "GCoM reference once submitted.",
-            "title": "Reference"
-          },
-          "submittedAt": {
+          "readyAt": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -617,7 +605,8 @@
                 "type": "null"
               }
             ],
-            "title": "Submittedat"
+            "description": "When this version was marked Ready to Report; `null` otherwise.",
+            "title": "Readyat"
           },
           "unconfirmed": {
             "description": "Answer keys still `confirmed: false` when the version was generated.",
@@ -638,8 +627,7 @@
           "version",
           "createdAt",
           "unconfirmed",
-          "submittedAt",
-          "reference"
+          "readyAt"
         ],
         "title": "CrvaVersion",
         "type": "object"
@@ -690,19 +678,7 @@
             "title": "Priorityriskids",
             "type": "array"
           },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "GCoM reference once submitted.",
-            "title": "Reference"
-          },
-          "submittedAt": {
+          "readyAt": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -712,7 +688,8 @@
                 "type": "null"
               }
             ],
-            "title": "Submittedat"
+            "description": "When this version was marked Ready to Report; `null` otherwise.",
+            "title": "Readyat"
           },
           "terms": {
             "$ref": "#/components/schemas/TermsSave"
@@ -736,8 +713,7 @@
           "version",
           "createdAt",
           "unconfirmed",
-          "submittedAt",
-          "reference",
+          "readyAt",
           "crva",
           "answers",
           "levels",
@@ -1708,6 +1684,26 @@
         "title": "PriorityRisks",
         "type": "object"
       },
+      "ReadyToReport": {
+        "description": "What POST /crva/{id}/ready-to-report returns: the version marked ready.\n\nSubmission to GCoM belongs to the Report module, so there is no GCoM reference.",
+        "properties": {
+          "readyAt": {
+            "format": "date-time",
+            "title": "Readyat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "readyAt"
+        ],
+        "title": "ReadyToReport",
+        "type": "object"
+      },
       "RunCoverage": {
         "description": "Coverage summary on a completed run.",
         "properties": {
@@ -2005,31 +2001,6 @@
           "label"
         ],
         "title": "StepField",
-        "type": "object"
-      },
-      "Submission": {
-        "description": "What POST /crva/{id}/submit returns: the version reported to GCoM.",
-        "properties": {
-          "reference": {
-            "title": "Reference",
-            "type": "string"
-          },
-          "submittedAt": {
-            "format": "date-time",
-            "title": "Submittedat",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reference",
-          "submittedAt"
-        ],
-        "title": "Submission",
         "type": "object"
       },
       "SuggestionItem": {
@@ -2976,6 +2947,7 @@
     },
     "/crva/{crva_id}": {
       "delete": {
+        "description": "Delete a CRVA. Only a `draft` can be deleted; any other status is `409`.",
         "operationId": "delete_crva_crva__crva_id__delete",
         "parameters": [
           {
@@ -3842,7 +3814,7 @@
     },
     "/crva/{crva_id}/generate": {
       "post": {
-        "description": "Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.\n\nSynchronous. Allowed with missing or unconfirmed answers: the version lists\nthe unconfirmed keys, so Review can show them. `409` once submitted.",
+        "description": "Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.\n\nSynchronous. Allowed with missing or unconfirmed answers: the version lists\nthe unconfirmed keys, so Review can show them. `409` once Ready to Report.",
         "operationId": "generate_crva_crva__crva_id__generate_post",
         "parameters": [
           {
@@ -4510,6 +4482,90 @@
         ]
       }
     },
+    "/crva/{crva_id}/ready-to-report": {
+      "post": {
+        "description": "Mark the latest version Ready to Report: only a `generated` CRVA moves on.\n\nThe CRVA ends here; the Report module submits to GCoM. The real service also\nrefuses with 409 while the CRVA is incomplete (a Core answer missing or not\nconfirmed, or fewer than 4 enabling or 4 inhibiting factors). The mock does\nnot check completeness.",
+        "operationId": "mark_ready_to_report_crva__crva_id__ready_to_report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "crva_id",
+            "required": true,
+            "schema": {
+              "title": "Crva Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-city-id",
+            "required": true,
+            "schema": {
+              "title": "X-City-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-scenario",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Scenario"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyToReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Ready To Report",
+        "tags": [
+          "assessment"
+        ]
+      }
+    },
     "/crva/{crva_id}/source-coverage": {
       "get": {
         "operationId": "get_coverage_crva__crva_id__source_coverage_get",
@@ -4766,90 +4822,6 @@
         "summary": "Create Source Request",
         "tags": [
           "coverage"
-        ]
-      }
-    },
-    "/crva/{crva_id}/submit": {
-      "post": {
-        "description": "Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.\n\nThe mock sends nothing to GCoM and makes up the reference. The real service\nrefuses with 409 while a Core answer is missing or not confirmed.",
-        "operationId": "submit_crva_crva__crva_id__submit_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "crva_id",
-            "required": true,
-            "schema": {
-              "title": "Crva Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-city-id",
-            "required": true,
-            "schema": {
-              "title": "X-City-Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-mock-scenario",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Mock-Scenario"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Submission"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Submit Crva",
-        "tags": [
-          "assessment"
         ]
       }
     },

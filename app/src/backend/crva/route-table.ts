@@ -21,6 +21,21 @@ export function resolveCrvaUpstream(path: string[]): CrvaUpstream | null {
   };
 }
 
+/**
+ * Actions the CRVA roles doc gives to the City Manager: delete a CRVA and mark
+ * it Ready to Report. Until that role exists, org and project admins stand in.
+ *
+ * Create (`POST crva`) is not one: anyone with access to the city may create.
+ * Per-CRVA access (CC-1411) will narrow that to City Users with edit access.
+ */
+export function isCrvaManagerAction(method: string, path: string[]): boolean {
+  const [first, id, action, ...rest] = path;
+  if (first !== "crva" || !id || rest.length > 0) return false;
+  if (method === "DELETE" && action === undefined) return true;
+  if (method === "POST" && action === "ready-to-report") return true;
+  return false;
+}
+
 function resolveOwner(path: string[]): CrvaOwner | null {
   const [first, , third] = path;
   if (first === "crva" && third === "documents") return "core-documents";

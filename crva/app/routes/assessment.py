@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.contract.assessment import Crva, CrvaCreate, CrvaPatch
 from app.contract.steps import TermsSave
-from app.contract.versions import CrvaVersion, CrvaVersionBundle, Submission
+from app.contract.versions import CrvaVersion, CrvaVersionBundle, ReadyToReport
 from app.deps import city_id, require_bearer
 from app.mock.scenarios import Scenario, scenario, simulate_latency
 from app.mock.store import store
@@ -82,8 +82,14 @@ async def update_crva(
 async def delete_crva(
     crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
 ) -> Response:
+    """Delete a CRVA. Only a `draft` can be deleted; any other status is `409`."""
     await simulate_latency(sc)
-    get_owned_crva(crva_id, city)
+    crva = get_owned_crva(crva_id, city)
+    if crva["status"] != "draft":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only a draft CRVA can be deleted (status is {crva['status']!r})",
+        )
     store.delete_crva(crva_id)
     return Response(status_code=204)
 
@@ -116,12 +122,12 @@ async def generate_crva(
     """Freeze the CRVA as a new version; `draft` or `generated` becomes `generated`.
 
     Synchronous. Allowed with missing or unconfirmed answers: the version lists
-    the unconfirmed keys, so Review can show them. `409` once submitted.
+    the unconfirmed keys, so Review can show them. `409` once Ready to Report.
     """
     await simulate_latency(sc)
     crva = get_owned_crva(crva_id, city)
-    if crva["status"] == "submitted":
-        raise HTTPException(status_code=409, detail="CRVA is already submitted")
+    if crva["status"] == "ready_to_report":
+        raise HTTPException(status_code=409, detail="CRVA is already ready to report")
     crva["status"] = "generated"
     versions = store.versions.setdefault(crva_id, [])
     inputs = frozen_inputs(crva_id, crva)
@@ -131,8 +137,7 @@ async def generate_crva(
         "unconfirmed": sorted(
             k for k, a in inputs["answers"].items() if not a.confirmed
         ),
-        "submitted_at": None,
-        "reference": None,
+        "ready_at": None,
         **inputs,
     }
     versions.append(version)
@@ -165,28 +170,28 @@ async def get_version(
     return versions[version - 1]
 
 
-@router.post("/crva/{crva_id}/submit", response_model=Submission)
-async def submit_crva(
+@router.post("/crva/{crva_id}/ready-to-report", response_model=ReadyToReport)
+async def mark_ready_to_report(
     crva_id: str, city: str = Depends(city_id), sc: Scenario = Depends(scenario)
 ) -> dict:
-    """Report the latest version to GCoM: only a `generated` CRVA becomes `submitted`.
+    """Mark the latest version Ready to Report: only a `generated` CRVA moves on.
 
-    The mock sends nothing to GCoM and makes up the reference. The real service
-    refuses with 409 while a Core answer is missing or not confirmed.
+    The CRVA ends here; the Report module submits to GCoM. The real service also
+    refuses with 409 while the CRVA is incomplete (a Core answer missing or not
+    confirmed, or fewer than 4 enabling or 4 inhibiting factors). The mock does
+    not check completeness.
     """
     await simulate_latency(sc)
     crva = get_owned_crva(crva_id, city)
     if crva["status"] != "generated":
         raise HTTPException(
             status_code=409,
-            detail=f"Only a generated CRVA can be submitted (status is {crva['status']!r})",
+            detail=(
+                "Only a generated CRVA can be marked ready to report "
+                f"(status is {crva['status']!r})"
+            ),
         )
-    crva["status"] = "submitted"
+    crva["status"] = "ready_to_report"
     latest = store.versions[crva_id][-1]
-    latest["submitted_at"] = datetime.now(UTC)
-    latest["reference"] = f"GCOM-MOCK-{crva_id[:8].upper()}-{latest['version']}"
-    return {
-        "version": latest["version"],
-        "reference": latest["reference"],
-        "submitted_at": latest["submitted_at"],
-    }
+    latest["ready_at"] = datetime.now(UTC)
+    return {"version": latest["version"], "ready_at": latest["ready_at"]}

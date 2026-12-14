@@ -1,4 +1,4 @@
-"""Versions contract: what Generate freezes and Submit reports."""
+"""Versions contract: what Generate freezes and Ready to Report marks."""
 
 from datetime import datetime
 
@@ -17,8 +17,9 @@ class CrvaVersion(ApiModel):
     unconfirmed: list[str] = Field(
         description="Answer keys still `confirmed: false` when the version was generated."
     )
-    submitted_at: datetime | None
-    reference: str | None = Field(description="GCoM reference once submitted.")
+    ready_at: datetime | None = Field(
+        description="When this version was marked Ready to Report; `null` otherwise."
+    )
 
 
 class CrvaVersionBundle(CrvaVersion):
@@ -33,9 +34,11 @@ class CrvaVersionBundle(CrvaVersion):
     terms: TermsSave
 
 
-class Submission(ApiModel):
-    """What POST /crva/{id}/submit returns: the version reported to GCoM."""
+class ReadyToReport(ApiModel):
+    """What POST /crva/{id}/ready-to-report returns: the version marked ready.
+
+    Submission to GCoM belongs to the Report module, so there is no GCoM reference.
+    """
 
     version: int
-    reference: str
-    submitted_at: datetime
+    ready_at: datetime

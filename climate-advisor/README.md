@@ -1903,6 +1903,25 @@ Notes:
 - The compose service runs Alembic migrations automatically on startup before
   launching Uvicorn
 
+## Dev cluster routing
+
+CityCatalyst calls `http://climate-advisor-service-dev`. The [internal Service](k8s/service-dev.yml)
+forwards port 80 to the dev pod on port 8080. The public host is unnecessary.
+
+For [CC-1423](https://linear.app/openearth/issue/CC-1423), preview the stale
+rule on the shared Ingress from the repository root with `kubectl`, `jq` and
+the `dev-cluster-readonly` context.
+
+```bash
+bash k8s/remove-stale-climate-advisor-dev-host.sh
+```
+
+After reviewing the patch, a dev operator can run the same command with
+`--apply` using the `dev-cluster` context. It checks for HTTP 200 from
+`/ready` inside a CityCatalyst web pod before and after removing the rule.
+Repeat the preview to verify the rule is gone. Wildcard DNS can still
+resolve the hostname.
+
 ## Kubernetes CNB Database Deployment
 
 CNB database connections are configured in the environment-specific database

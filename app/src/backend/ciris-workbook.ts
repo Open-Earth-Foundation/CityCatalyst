@@ -432,6 +432,8 @@ export type CirisInventorySourceMetadata = {
   inventoryTool?: string;
   methodology?: string;
   compiler?: string;
+  /** eCRF_1 "Webpage" under Compiler/contact. */
+  webpage?: string;
 };
 
 function rowLabelAndNumber(
@@ -483,7 +485,16 @@ export function extractCirisCityContext(
       value != null
     ) {
       if (value >= 1900 && value <= 2100) context.populationYear = value;
-    } else if (/boundary type|type of boundary/i.test(label) && text) {
+    } else if (/geographic boundary/i.test(label) && text) {
+      // Prefer the geographic-boundary cell over looser "boundary type" matches
+      // (e.g. "Type of economy" must not become boundaryType).
+      context.boundaryType = text;
+    } else if (
+      !context.boundaryType &&
+      /boundary type|type of boundary/i.test(label) &&
+      text &&
+      !/type of economy/i.test(label)
+    ) {
       context.boundaryType = text;
     }
   }
@@ -510,19 +521,35 @@ export function extractCirisInventorySourceMetadata(
     const stringValue =
       text ?? (value != null ? String(value) : undefined);
     if (!stringValue) continue;
-    if (/global warming potential|\bgwp\b/i.test(label)) {
+    // Skip the free-text "please explain GWP" prompt row — it is not the GWP value.
+    if (/please explain your choice of gwp/i.test(label)) {
+      continue;
+    }
+    if (
+      /global warming potential/i.test(label) ||
+      (/\bgwp\b/i.test(label) && !/explain/i.test(label))
+    ) {
+      // Prefer AR/IPCC assessment labels when the joined label includes them.
       meta.gwp = stringValue;
     } else if (/gases included|ghgs included/i.test(label)) {
       meta.gasesIncluded = stringValue;
     } else if (/inventory tool|tool used|reporting tool/i.test(label)) {
       meta.inventoryTool = stringValue;
     } else if (
-      /methodology|methodologies used|gpc methodology/i.test(label) &&
-      !/activity data/i.test(label)
+      /description of overall methodology|methodology and tools used/i.test(
+        label,
+      ) ||
+      (/methodology|methodologies used|gpc methodology/i.test(label) &&
+        !/activity data/i.test(label))
     ) {
       meta.methodology = stringValue;
-    } else if (/compiler|prepared by|contact person/i.test(label)) {
+    } else if (
+      /compiler name|\bcompiler\b|prepared by|contact person/i.test(label) &&
+      !/webpage|website/i.test(label)
+    ) {
       meta.compiler = stringValue;
+    } else if (/\bwebpage\b|web page|\bwebsite\b/i.test(label)) {
+      meta.webpage = stringValue;
     }
   }
   if (
@@ -530,7 +557,8 @@ export function extractCirisInventorySourceMetadata(
     meta.gasesIncluded == null &&
     meta.inventoryTool == null &&
     meta.methodology == null &&
-    meta.compiler == null
+    meta.compiler == null &&
+    meta.webpage == null
   ) {
     return undefined;
   }

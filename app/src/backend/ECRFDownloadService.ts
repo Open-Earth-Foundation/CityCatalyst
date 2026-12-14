@@ -20,6 +20,7 @@ import { isUnsplitSubsectorRef } from "@/util/GHGI/reported-totals";
 import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
 import { db } from "@/models";
 import { ImportStatusEnum } from "@/util/enums";
+import type { CirisInventorySourceMetadata } from "@/backend/ciris-workbook";
 import fs from "fs";
 import path from "path";
 
@@ -106,10 +107,12 @@ export default class ECRFDownloadService {
       logger.warn("Failed to fetch city boundary or population");
     }
 
-    // File city context from the latest completed CIRIS import. Prefer those
-    // population / land-area values on eCRF_1 so re-exports match the source
-    // workbook; fall back to city master / boundary service when absent.
-    const fileCityContext = await this.loadImportCityContext(output.inventoryId);
+    // File city context + eCRF_1 inventory metadata from the latest completed
+    // CIRIS import. Prefer file population / land area on eCRF_1 so re-exports
+    // match the source workbook; fall back to city master when absent.
+    const importExtras = await this.loadImportFileExtras(output.inventoryId);
+    const fileCityContext = importExtras?.cityContext;
+    const sourceMeta = importExtras?.inventorySourceMetadata;
 
     // prepare the data for sheet 1
     const sheetData: Record<string, unknown> = {
@@ -142,6 +145,37 @@ export default class ECRFDownloadService {
         }
       }
     });
+
+    // Inventory metadata rows have no {{placeholders}} in the stock template —
+    // fill column 3 by matching the English label in column 2.
+    if (worksheet && sourceMeta) {
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Inventory tool used",
+        sourceMeta.inventoryTool,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Greenhouse gases included in inventory",
+        sourceMeta.gasesIncluded,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Global Warming Potential",
+        sourceMeta.gwp,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Description of overall methodology and tools used",
+        sourceMeta.methodology,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Compiler name",
+        sourceMeta.compiler,
+      );
+      this.writeEcrf1LabelValue(worksheet, "Webpage", sourceMeta.webpage);
+    }
   }
 
   private static async writeToSheet2(
@@ -792,12 +826,40 @@ export default class ECRFDownloadService {
     return undefined;
   }
 
-  /** File boundary/population kept on ImportedInventoryFile.mappingConfiguration. */
-  private static async loadImportCityContext(inventoryId: string): Promise<
+  /**
+   * Write `value` into column 3 of the eCRF_1 row whose column-2 label matches
+   * `labelNeedle` (case-insensitive, trimmed). No-op when value is empty.
+   */
+  private static writeEcrf1LabelValue(
+    worksheet: Worksheet,
+    labelNeedle: string,
+    value: string | null | undefined,
+  ) {
+    if (value == null || String(value).trim() === "") return;
+    const want = labelNeedle.toLowerCase().trim();
+    const last = Math.min(worksheet.rowCount || 40, 40);
+    for (let r = 1; r <= last; r++) {
+      const row = worksheet.getRow(r);
+      const label = String(row.getCell(2).value ?? "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+      if (label === want || label.startsWith(want)) {
+        row.getCell(3).value = value;
+        return;
+      }
+    }
+  }
+
+  /** City context + inventory source metadata from the latest completed import. */
+  private static async loadImportFileExtras(inventoryId: string): Promise<
     | {
-        boundaryType?: string;
-        population?: number;
-        landAreaKm2?: number;
+        cityContext?: {
+          boundaryType?: string;
+          population?: number;
+          landAreaKm2?: number;
+        };
+        inventorySourceMetadata?: CirisInventorySourceMetadata;
       }
     | undefined
   > {
@@ -812,18 +874,21 @@ export default class ECRFDownloadService {
         order: [["completedAt", "DESC"]],
         attributes: ["mappingConfiguration"],
       });
-      const cityContext = (
-        imported?.mappingConfiguration as {
-          cityContext?: {
-            boundaryType?: string;
-            population?: number;
-            landAreaKm2?: number;
-          };
-        } | null
-      )?.cityContext;
-      return cityContext;
+      const mapping = imported?.mappingConfiguration as {
+        cityContext?: {
+          boundaryType?: string;
+          population?: number;
+          landAreaKm2?: number;
+        };
+        inventorySourceMetadata?: CirisInventorySourceMetadata;
+      } | null;
+      if (!mapping) return undefined;
+      return {
+        cityContext: mapping.cityContext,
+        inventorySourceMetadata: mapping.inventorySourceMetadata,
+      };
     } catch (err) {
-      logger.warn({ err, inventoryId }, "Failed to load import city context");
+      logger.warn({ err, inventoryId }, "Failed to load import file extras");
       return undefined;
     }
   }

@@ -1,4 +1,4 @@
-"""One ordered source for two PDFs, canonical Markdown and independent scoring data."""
+"""One ordered source for a digital PDF and two scans, canonical Markdown and independent scoring data."""
 
 import json
 import sys
@@ -219,6 +219,11 @@ def page_source(n):
 
 
 def visible_text(p):
+    if "story" in p:
+        from prose import plain
+
+        return " ".join((p["header"], *(plain(b) for b in p["story"]), p["footer"]))
+
     # Independent of the Markdown renderer, including cell coordinates and order.
     return " ".join(
         [
@@ -243,6 +248,9 @@ def markdown_table(rows):
 
 
 def markdown(p):
+    if "story" in p:
+        return "\n\n".join((p["header"], *p["story"], p["footer"]))
+
     return "\n\n".join(
         [
             p["header"],
@@ -323,16 +331,24 @@ def draw(c, p):
     c.showPage()
 
 
-def generate(root, fonts):
+def generate(root, fonts, extended=False):
     root.mkdir(exist_ok=True, parents=True)
     for weight in ("Regular", "Bold", "Heavy"):
         pdfmetrics.registerFont(TTFont(weight, str(fonts / f"Lato-{weight}.ttf")))
     pages = [page_source(n) for n in range(1, 31)]
+    if extended:
+        from prose import append_stories, draw_story
+
+        pdfmetrics.registerFont(TTFont("Italic", str(fonts / "Lato-Italic.ttf")))
+        append_stories(pages)
     pdf = root / "digital.pdf"
     doc = Canvas(str(pdf), pagesize=(WIDTH, HEIGHT), invariant=1)
     doc.setTitle("Harborfield 2025 | Synthetic climate report")
     for p in pages:
-        draw(doc, p)
+        if "story" in p:
+            draw_story(doc, p)
+        else:
+            draw(doc, p)
     doc.save()
     (root / "reference.json").write_text(
         json.dumps(pages, ensure_ascii=False, indent=2)
@@ -360,7 +376,7 @@ def rasterize(pdf, target, pages, dpi, tilt, blur, quality):
     scan = Canvas(str(target), pagesize=(WIDTH, HEIGHT), invariant=1)
     scan.setTitle("Harborfield 2025 | Simulated scan")
     with pdfium.PdfDocument(pdf) as original:
-        assert len(original) == 30
+        assert len(original) == len(pages)
         for i, page in enumerate(original):
             actual = page.get_textpage().get_text_bounded()
             assert "".join(actual.split()) == "".join(visible_text(pages[i]).split()), i
@@ -379,7 +395,7 @@ def rasterize(pdf, target, pages, dpi, tilt, blur, quality):
             scan.showPage()
     scan.save()
     with pdfium.PdfDocument(target) as raster:
-        assert len(raster) == 30 and all(
+        assert len(raster) == len(pages) and all(
             not p.get_textpage().count_chars() for p in raster
         )
 
@@ -388,6 +404,7 @@ if __name__ == "__main__":
     generate(
         Path(sys.argv[1]),
         Path(sys.argv[2])
-        if len(sys.argv) > 2
+        if len(sys.argv) > 2 and not sys.argv[2].startswith("--")
         else Path("/usr/share/fonts/truetype/lato"),
+        extended="--extended" in sys.argv,
     )

@@ -93,10 +93,15 @@ tests (Jest, Playwright, pytest), linting, and the OpenAPI lint check.
 
 ### Stacked pull requests
 
-GitHub runs web CI from the proposed merge into the PR's base branch. A feature
-branch can still run the old, unsharded tests after `develop` has moved on.
-Before opening or retargeting a stacked PR, compare the base with `develop`
-from the repository root. Replace the example branch name.
+GitHub runs web CI from the proposed merge into the PR's base branch. An older
+base can still run the slow, unsharded tests. For PRs between feature branches
+in this repository, [Check stacked web CI](./.github/workflows/stacked-web-ci.yml)
+compares the base's test matrices, shard commands, cache steps and coverage
+script with `develop`. If it can't confirm a match, look for a non-blocking
+**Stacked web CI** warning in the PR's Checks tab.
+
+To inspect the differences or check before opening a PR, run this from the
+repository root. Replace the example branch name.
 
 ```bash
 base=feature/my-base

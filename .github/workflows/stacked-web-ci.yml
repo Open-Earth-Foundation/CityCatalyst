@@ -1,0 +1,63 @@
+name: Check stacked web CI
+
+# Use the default branch's workflow even if the PR base predates #3429.
+# Never check out or execute PR code in this workflow.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+    branches-ignore: [develop, main]
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  compare:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Compare test shards, coverage and caches with develop
+        id: compare
+        shell: bash
+        run: |
+          # Compare the parts that affect test distribution and cache reuse.
+          # The base may have different login settings or deployment steps.
+          read_web_ci_layout() {
+            local contents="repos/$GITHUB_REPOSITORY/contents"
+            gh api "$contents/.github/workflows/web-develop.yml?ref=$1" -H 'Accept: application/vnd.github.raw+json' |
+              yq -o=json '.jobs | {"runTests": .runTests, "coverage": .coverage, "e2eTests": .e2eTests}' |
+              jq -S 'map_values({
+                matrix: .strategy.matrix,
+                steps: [.steps[]? | select(
+                  ((.uses // "") | startswith("actions/cache")) or
+                  ((.run // "") | test("--shard|merge-coverage\\.ts"))
+                )]
+              })' || return 1
+            gh api "$contents/app/scripts/merge-coverage.ts?ref=$1" --jq .sha
+          }
+
+          read_web_ci_layout "$GITHUB_SHA" > develop.ci
+          if read_web_ci_layout "$BASE_SHA" > base.ci && cmp -s develop.ci base.ci; then
+            echo "The base uses develop's web test layout and caches."
+          else
+            echo "::warning::Could not confirm the base has develop's web test shards, coverage merge and caches. Check the base with its owner before stacking."
+            echo "warn=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # pull_request_target runs against the default branch. Attach the
+      # advisory to the actual PR commit so it shows up in the Checks tab.
+      - name: Show a non-blocking warning on the stacked PR
+        if: steps.compare.outputs.warn == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/check-runs" \
+            -f name='Stacked web CI' -f head_sha="$HEAD_SHA" \
+            -f status=completed -f conclusion=neutral \
+            -f 'output[title]=Check the base branch for missing web CI improvements' \
+            -f "output[summary]=The base at $BASE_SHA may be missing test shards, coverage merging or caches. [Compare it with develop and coordinate an update with its owner]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/develop#stacked-pull-requests)."

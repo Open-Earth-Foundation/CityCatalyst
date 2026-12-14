@@ -2,9 +2,11 @@
   {
     "id": "rate.per_capita.en",
     "rule": "RATE",
+    "decidedBy": "RATE",
+    "incidental": false,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1.2 tCO2e per capita.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -38,14 +40,20 @@
     "current": {
       "unit": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required"]
+    },
     "gap": false
   },
   {
     "id": "rate.per_capita.pt",
     "rule": "RATE",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1,2 tCO2e por habitante.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -79,14 +87,20 @@
     "current": {
       "unit": "verified"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
+    },
     "gap": true
   },
   {
     "id": "rate.per_capita.es",
     "rule": "RATE",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1,2 tCO2e por habitante.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -120,14 +134,20 @@
     "current": {
       "unit": "verified"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
+    },
     "gap": true
   },
   {
     "id": "rate.per_floor_area.en",
     "rule": "RATE",
+    "decidedBy": "RATE",
+    "incidental": false,
     "lang": "en",
     "pageText": "Scope 1 emissions from commercial buildings were 0.8 tCO2e per m² of floor area.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -161,14 +181,20 @@
     "current": {
       "unit": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required"]
+    },
     "gap": false
   },
   {
     "id": "rate.per_floor_area.pt",
     "rule": "RATE",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 dos edifícios comerciais foram de 0,8 tCO2e por m² de área construída.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -202,14 +228,20 @@
     "current": {
       "unit": "verified"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
+    },
     "gap": true
   },
   {
     "id": "rate.per_floor_area.es",
     "rule": "RATE",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 de los edificios comerciales fueron de 0,8 tCO2e por m² de superficie construida.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -243,14 +275,20 @@
     "current": {
       "unit": "verified"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
+    },
     "gap": true
   },
   {
     "id": "rate.slash.en",
     "rule": "RATE",
+    "decidedBy": "RATE",
+    "incidental": false,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1.2 tCO2e/inhabitant.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -284,14 +322,20 @@
     "current": {
       "unit": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required"]
+    },
     "gap": false
   },
   {
     "id": "rate.slash.pt",
     "rule": "RATE",
+    "decidedBy": "RATE",
+    "incidental": false,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1,2 tCO2e/hab.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -324,15 +368,21 @@
     },
     "current": {
       "unit": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required", "scope_unresolved"]
     },
     "gap": false
   },
   {
     "id": "rate.slash.es",
     "rule": "RATE",
+    "decidedBy": "RATE",
+    "incidental": false,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1,2 tCO2e/hab.",
-    "observation": {
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
@@ -366,18 +416,24 @@
     "current": {
       "unit": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required", "scope_unresolved"]
+    },
     "gap": false
   },
   {
     "id": "limit_prefix.less_than.en",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "LIMIT_PREFIX",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions were less than 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Scope 1 emissions were less than 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -406,19 +462,29 @@
     },
     "current": {
       "value": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": false
   },
   {
     "id": "limit_prefix.less_than.pt",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 foram inferiores a 1.200 tCO2e.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 foram inferiores a 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -447,19 +513,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.less_than.es",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 fueron inferiores a 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 fueron inferiores a 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -488,19 +560,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.more_than.en",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "LIMIT_PREFIX",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions were more than 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Scope 1 emissions were more than 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -529,19 +607,29 @@
     },
     "current": {
       "value": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": false
   },
   {
     "id": "limit_prefix.more_than.pt",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 passaram de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 passaram de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -570,19 +658,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.more_than.es",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 superaron las 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 superaron las 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -611,19 +705,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.approximately.en",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "LIMIT_PREFIX",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions were approximately 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Scope 1 emissions were approximately 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -652,19 +752,29 @@
     },
     "current": {
       "value": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": false
   },
   {
     "id": "limit_prefix.approximately.pt",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 foram de aproximadamente 1.200 tCO2e.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 foram de aproximadamente 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -693,19 +803,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.approximately.es",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 fueron de aproximadamente 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 fueron de aproximadamente 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -734,19 +850,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.about.en",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "LIMIT_PREFIX",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions came to about 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Scope 1 emissions came to about 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -775,19 +897,29 @@
     },
     "current": {
       "value": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": false
   },
   {
     "id": "limit_prefix.about.pt",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 ficaram em torno de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 ficaram em torno de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -816,19 +948,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.about.es",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 rondaron las 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 rondaron las 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -857,19 +995,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.up_to.en",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "LIMIT_PREFIX",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions could reach up to 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Scope 1 emissions could reach up to 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -898,19 +1042,29 @@
     },
     "current": {
       "value": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": false
   },
   {
     "id": "limit_prefix.up_to.pt",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 podem chegar a até 1.200 tCO2e.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 podem chegar a 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -939,19 +1093,25 @@
     },
     "current": {
       "value": "verified"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
     },
     "gap": true
   },
   {
     "id": "limit_prefix.up_to.es",
     "rule": "LIMIT_PREFIX",
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 pueden llegar hasta 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 pueden llegar hasta 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -981,18 +1141,24 @@
     "current": {
       "value": "verified"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["scope_unresolved"]
+    },
     "gap": true
   },
   {
     "id": "emissions_subject.scope_emissions.en",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "EMISSIONS_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 Scope 1 emissions were 1,200 tCO2e.",
-    "observation": {
+    "pageText": "In 2023 Scope 1 emissions were 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1021,19 +1187,25 @@
     },
     "current": {
       "year": "verified"
+    },
+    "observation": {
+      "status": "verified",
+      "issues": []
     },
     "gap": false
   },
   {
     "id": "emissions_subject.scope_emissions.pt",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 as emissões de Escopo 1 foram de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Em 2023 as emissões de Escopo 1 foram de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1062,19 +1234,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "emissions_subject.scope_emissions.es",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 las emisiones de Alcance 1 fueron de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "En 2023 las emisiones de Alcance 1 fueron de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1103,19 +1286,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "emissions_subject.total_ghg.en",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "EMISSIONS_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 total greenhouse gas emissions in Scope 1 were 1,200 tCO2e.",
-    "observation": {
+    "pageText": "In 2023 total greenhouse gas emissions in Scope 1 were 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1144,19 +1338,25 @@
     },
     "current": {
       "year": "verified"
+    },
+    "observation": {
+      "status": "verified",
+      "issues": []
     },
     "gap": false
   },
   {
     "id": "emissions_subject.total_ghg.pt",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 o total de emissões de gases de efeito estufa no Escopo 1 foi de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Em 2023 o total de emissões de gases de efeito estufa no Escopo 1 foi de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1185,19 +1385,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "emissions_subject.total_ghg.es",
     "rule": "EMISSIONS_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 el total de emisiones de gases de efecto invernadero en el Alcance 1 fue de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "En 2023 el total de emisiones de gases de efecto invernadero en el Alcance 1 fue de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1226,19 +1437,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "scope_amount_subject.totalled.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "SCOPE_AMOUNT_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 Scope 1 totalled 1,200 tCO2e.",
-    "observation": {
+    "pageText": "In 2023 Scope 1 totalled 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1267,19 +1489,25 @@
     },
     "current": {
       "year": "verified"
+    },
+    "observation": {
+      "status": "verified",
+      "issues": []
     },
     "gap": false
   },
   {
     "id": "scope_amount_subject.totalled.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 o Escopo 1 totalizou 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Em 2023 o Escopo 1 totalizou 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1308,19 +1536,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "scope_amount_subject.totalled.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 el Alcance 1 sumó un total de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "En 2023 el Alcance 1 sumó un total de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1349,19 +1588,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "scope_amount_subject.came_to.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "SCOPE_AMOUNT_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 Scope 1 came to 1,200 tCO2e.",
-    "observation": {
+    "pageText": "In 2023 Scope 1 came to 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1390,19 +1640,29 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required"
+      ]
     },
     "gap": true
   },
   {
     "id": "scope_amount_subject.came_to.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 o Escopo 1 chegou a 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Em 2023 o Escopo 1 chegou a 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1431,19 +1691,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "scope_amount_subject.came_to.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 el Alcance 1 llegó a 1.200 tCO2e.",
-    "observation": {
+    "pageText": "En 2023 el Alcance 1 llegó a 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1473,18 +1744,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": true
   },
   {
-    "id": "reporting_subject.city_reported.en",
+    "id": "reporting_subject.city_recorded.en",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "REPORTING_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 the city reported Scope 1 emissions of 1,200 tCO2e.",
-    "observation": {
+    "pageText": "For 2023 the city recorded Scope 1 emissions of 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1514,18 +1796,24 @@
     "current": {
       "year": "verified"
     },
+    "observation": {
+      "status": "verified",
+      "issues": []
+    },
     "gap": false
   },
   {
-    "id": "reporting_subject.city_reported.pt",
+    "id": "reporting_subject.city_recorded.pt",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 a cidade registrou emissões de Escopo 1 de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Para 2023 a cidade registrou emissões de Escopo 1 de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1555,18 +1843,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": true
   },
   {
-    "id": "reporting_subject.city_reported.es",
+    "id": "reporting_subject.city_recorded.es",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 la ciudad reportó emisiones de Alcance 1 de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Para 2023 la ciudad registró emisiones de Alcance 1 de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1595,19 +1894,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "reporting_subject.municipality_estimated.en",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "REPORTING_SUBJECT",
+    "incidental": false,
     "lang": "en",
-    "pageText": "In 2023 the municipality estimated total Scope 1 emissions of 1,200 tCO2e.",
-    "observation": {
+    "pageText": "For 2023 the municipality estimated total Scope 1 emissions of 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1636,19 +1946,25 @@
     },
     "current": {
       "year": "verified"
+    },
+    "observation": {
+      "status": "verified",
+      "issues": []
     },
     "gap": false
   },
   {
     "id": "reporting_subject.municipality_estimated.pt",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Em 2023 o município estimou as emissões totais de Escopo 1 em 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Para 2023 o município estimou as emissões totais de Escopo 1 em 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1677,19 +1993,30 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": true
   },
   {
     "id": "reporting_subject.municipality_estimated.es",
     "rule": "REPORTING_SUBJECT",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "En 2023 el municipio estimó las emisiones totales de Alcance 1 en 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Para 2023 el municipio estimó las emisiones totales de Alcance 1 en 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1719,18 +2046,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": true
   },
   {
     "id": "publication_year.published_after.en",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "PUBLICATION_YEAR",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Scope 1 emissions were 1,200 tCO2e according to the report published in 2023.",
-    "observation": {
+    "pageText": "Scope 1 emissions were 1,234,567 tCO2e according to the report published in 2023.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1759,19 +2097,25 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_after.pt",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "As emissões de Escopo 1 foram de 1.200 tCO2e, segundo o relatório publicado em 2023.",
-    "observation": {
+    "pageText": "As emissões de Escopo 1 foram de 1.234.567 tCO2e, segundo o relatório publicado em 2023.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1801,18 +2145,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": false
   },
   {
     "id": "publication_year.published_after.es",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Las emisiones de Alcance 1 fueron de 1.200 tCO2e, según el informe publicado en 2023.",
-    "observation": {
+    "pageText": "Las emisiones de Alcance 1 fueron de 1.234.567 tCO2e, según el informe publicado en 2023.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1842,18 +2197,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": false
   },
   {
     "id": "publication_year.published_before.en",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "PUBLICATION_YEAR",
+    "incidental": false,
     "lang": "en",
-    "pageText": "Published in 2023, the inventory puts Scope 1 emissions at 1,200 tCO2e.",
-    "observation": {
+    "pageText": "Published in 2023, the inventory puts Scope 1 emissions at 1,234,567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1,200",
+        "value": "1,234,567",
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1883,18 +2249,24 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": ["visual_review_required"]
+    },
     "gap": false
   },
   {
     "id": "publication_year.published_before.pt",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "pt",
-    "pageText": "Publicado em 2023, o inventário aponta emissões de Escopo 1 de 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Publicado em 2023, o inventário aponta emissões de Escopo 1 de 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1924,18 +2296,29 @@
     "current": {
       "year": "needs_review"
     },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
+    },
     "gap": false
   },
   {
     "id": "publication_year.published_before.es",
     "rule": "PUBLICATION_YEAR",
+    "decidedBy": "YEAR_PREPOSITION",
+    "incidental": true,
     "lang": "es",
-    "pageText": "Publicado en 2023, el inventario sitúa las emisiones de Alcance 1 en 1.200 tCO2e.",
-    "observation": {
+    "pageText": "Publicado en 2023, el inventario sitúa las emisiones de Alcance 1 en 1.234.567 tCO2e.",
+    "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
       "printed": {
-        "value": "1.200",
+        "value": "1.234.567",
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1964,6 +2347,15 @@
     },
     "current": {
       "year": "needs_review"
+    },
+    "observation": {
+      "status": "needs_review",
+      "issues": [
+        "visual_review_required",
+        "visual_review_required",
+        "visual_review_required",
+        "scope_unresolved"
+      ]
     },
     "gap": false
   }

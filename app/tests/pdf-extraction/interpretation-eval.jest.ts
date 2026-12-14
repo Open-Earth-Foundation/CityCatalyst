@@ -19,19 +19,24 @@ import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 /**
  * Recorded outcomes of the English text rules in verify-evidence.ts for the
  * same statements in English, Portuguese and Spanish. `expected` is what a
- * careful reader concludes, `current` what the verifier returns today. A change
- * in rule behaviour fails here until `current` is re-recorded, which makes it
- * the baseline for the model's interpretation before the rules are removed.
+ * careful reader concludes, `current` what the verifier returns today, and
+ * `observation` the observation's status and issues today. A change in rule
+ * behaviour fails here until they are re-recorded, which makes them the
+ * baseline for the model's interpretation before the rules are removed.
  */
 type Outcome = Partial<Record<ClaimField, FieldStatus>>;
+type ObservationOutcome = { status: FieldStatus; issues: string[] };
 type Case = {
   id: string;
   rule: string;
+  decidedBy: string;
+  incidental: boolean;
   lang: "en" | "pt" | "es";
   pageText: string;
-  observation: CandidateOutput["observations"][number];
+  candidate: CandidateOutput["observations"][number];
   expected: Outcome;
   current: Outcome;
+  observation: ObservationOutcome;
   gap: boolean;
 };
 
@@ -46,14 +51,17 @@ const cases = JSON.parse(
 ) as Case[];
 
 /** Runs the case as a saved response: the page is the sentence, so is the quote. */
-function outcome(c: Case): Outcome {
+function outcome(c: Case): {
+  fields: Outcome;
+  observation: ObservationOutcome;
+} {
   const page: PageTextResult = {
     pages: new Map([[1, { page: 1, text: c.pageText, tables: [] }]]),
     documentPages: 1,
     producer: "test",
   };
   const candidates: CandidateOutput = {
-    observations: [c.observation],
+    observations: [c.candidate],
     evidence: [
       {
         id: "e1",
@@ -64,7 +72,7 @@ function outcome(c: Case): Outcome {
         locator: null,
       },
     ],
-    pagesReviewed: [{ fieldId: c.observation.fieldId, pages: [1] }],
+    pagesReviewed: [{ fieldId: c.candidate.fieldId, pages: [1] }],
   };
   const parsed = parseCandidates(ghgiAdapter, candidates);
   const verification = verifyObservations(
@@ -88,13 +96,26 @@ function outcome(c: Case): Outcome {
     },
   });
   const [observation] = result.observations;
-  return Object.fromEntries(
-    Object.keys(c.expected).map((field) => [
-      field,
-      observation.verification.fields[field as ClaimField]?.status,
-    ]),
-  );
+  return {
+    fields: Object.fromEntries(
+      Object.keys(c.expected).map((field) => [
+        field,
+        observation.verification.fields[field as ClaimField]?.status,
+      ]),
+    ),
+    observation: {
+      status: observation.verification.status,
+      issues: result.issues.map((i) => i.code),
+    },
+  };
 }
+
+/** The rule's field is verified where a careful reader would not verify it. */
+const wronglyVerified = (c: Case) =>
+  Object.entries(c.current).some(
+    ([field, status]) =>
+      status === "verified" && c.expected[field as ClaimField] !== "verified",
+  );
 
 const LANGS = ["en", "pt", "es"] as const;
 
@@ -102,7 +123,10 @@ describe("recorded interpretation cases", () => {
   it.each(cases.map((c) => [c.id, c] as const))(
     "%s gives its recorded outcome",
     (_id, c) => {
-      expect(outcome(c)).toEqual(c.current);
+      expect(outcome(c)).toEqual({
+        fields: c.current,
+        observation: c.observation,
+      });
     },
   );
 
@@ -114,6 +138,12 @@ describe("recorded interpretation cases", () => {
       )
       .map((c) => c.id);
     expect(mislabeled).toEqual([]);
+  });
+
+  it("marks a case incidental exactly where another guard decides it", () => {
+    expect(
+      cases.filter((c) => c.incidental !== (c.decidedBy !== c.rule)),
+    ).toEqual([]);
   });
 
   it("has every example of every rule in every language", () => {
@@ -137,16 +167,18 @@ describe("recorded interpretation cases", () => {
   it("prints the gaps per language", () => {
     const lines = LANGS.map((lang) => {
       const all = cases.filter((c) => c.lang === lang);
-      const gaps = all.filter((c) => c.gap);
-      // The worst gap: a field verified that a reader would send to review.
-      const wronglyVerified = gaps.filter((c) =>
-        Object.entries(c.current).some(
-          ([field, status]) =>
-            status === "verified" &&
-            c.expected[field as ClaimField] !== "verified",
-        ),
+      const gaps = all.filter((c) => c.gap).length;
+      const incidental = all.filter((c) => c.incidental).length;
+      const wrong = all.filter(wronglyVerified);
+      // Held back only by issues that have nothing to do with the rule.
+      const masked = wrong.filter(
+        (c) => c.observation.status !== "verified",
       ).length;
-      return `${lang}: ${gaps.length} of ${all.length} cases differ from the expected outcome, ${wronglyVerified} verified where they should not be`;
+      return (
+        `${lang}: ${gaps} of ${all.length} differ from the expected outcome; ` +
+        `${incidental} decided by another guard than their rule; ` +
+        `${wrong.length} wrongly verified, ${masked} of them masked at observation level`
+      );
     });
     console.log(`Interpretation rule gaps\n${lines.join("\n")}`);
     expect(lines).toHaveLength(LANGS.length);

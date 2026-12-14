@@ -53,13 +53,40 @@ interpretation against before the English text rules in `verify-evidence.ts`
 are removed (`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`,
 `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`). Each example
 behind a rule is written in English, Portuguese and Spanish as a one-sentence
-page that is also the cited quote, with a GHGI candidate whose interpretation
-is affirmed and absolute, so only the rules act. `expected` is the outcome a
-careful reader gives for the field the rule decides, `current` is what the
-verifier returned when the case was recorded, and `gap` marks where they
-differ. `interpretation-eval.jest.ts` asserts `current`, so a rule change shows
-up as a test diff, and prints the gaps per language. Re-record `current` and
-`gap` on purpose when a rule changes; never edit `expected` to match.
+page that is also the cited quote, with a GHGI `candidate` whose interpretation
+is affirmed and absolute, so only the rules act. Amounts carry two group
+separators (`1,234,567`, `1.234.567`) so `ambiguous_number_format` never hides
+a rule. Each case records:
+
+- `expected`: the outcome a careful reader gives for the field the rule
+  decides (unit, value or year).
+- `current`: what the verifier returned for that field when the case was
+  recorded; `gap` marks where it differs from `expected`.
+- `observation`: the observation's status and issue codes when recorded. It is
+  not part of `expected`: it shows when a wrong field outcome is masked by an
+  unrelated issue, such as `scope_unresolved` for every "Escopo 1" or
+  "Alcance 1".
+- `decidedBy`: the guard that decides `current`, read from the code path:
+  the rule itself, `YEAR_PREPOSITION`, or `none` when no guard fires.
+  `incidental` is true when that is not the case's `rule`. Every PT/ES year
+  case is decided by `YEAR_PREPOSITION`, which knows only in, for and during,
+  so the subject rules are never reached. PT/ES `publication_year` cases match
+  `expected` only for that reason: if `YEAR_PREPOSITION` learned "em" or "en",
+  "publicado em 2023" would verify as the inventory year.
+
+`interpretation-eval.jest.ts` asserts `current` and `observation`, so a rule
+change shows up as a test diff, and prints per language the gaps, the
+incidental cases and the wrongly verified fields with how many of them only an
+unrelated issue masks. Re-record `current`, `observation` and `gap` on purpose
+when a rule changes; never edit `expected` to match.
+
+Alternatives deliberately not covered: the `LIMIT_PREFIX` symbols and entities
+(`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`) and its words between, below, above,
+over, under, exceeded, surpassed, greater than, at least and at most; the
+`RATE` exponent forms (`⁻¹`, `^-1`, `-1`) and multiplication-dot forms; the
+`SCOPE_AMOUNT_SUBJECT` verbs was and amounted to; the `PUBLICATION_YEAR` words
+released, issued, printed, copyright and edition; `PUBLICATION_SUBJECT`; and
+the `SENTENCE_START` branch, where a sentence opens with the year.
 
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount, and the same

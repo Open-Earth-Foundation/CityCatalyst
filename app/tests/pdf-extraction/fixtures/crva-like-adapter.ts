@@ -50,6 +50,8 @@ export function displayKey(fieldId: string, group: number | null): string {
 type WaterBodyPart = "name" | "description";
 
 export interface WaterBody {
+  /** The group index the parts share, so `displayKey` and the item agree. */
+  index: number;
   name: string | null;
   description: string | null;
   /** Each part keeps its own verification status; null when the part is missing. */
@@ -62,9 +64,11 @@ const PART_OF_FIELD: Record<string, WaterBodyPart> = {
 };
 
 /**
- * Rebuilds the A2.1b items by group index, as a CRVA adapter would. An
- * observation without a group index cannot be placed; the core already sent
- * it to review.
+ * Rebuilds the A2.1b items by group index, as a CRVA adapter would. The
+ * pairing rests on shared evidence: the core verifies an item's parts only
+ * when they all cite the same evidence item. An observation without a group
+ * index cannot be placed; the core already sent it to review. A part given
+ * twice for one item keeps its first value and is never left verified.
  */
 export function assembleGroups(result: CheckedResult): WaterBody[] {
   const items = new Map<number, WaterBody>();
@@ -72,10 +76,16 @@ export function assembleGroups(result: CheckedResult): WaterBody[] {
     const part = PART_OF_FIELD[o.fieldId];
     if (!part || o.group === null) continue;
     const item = items.get(o.group) ?? {
+      index: o.group,
       name: null,
       description: null,
       statuses: { name: null, description: null },
     };
+    if (item[part] !== null) {
+      if (item.statuses[part] === "verified")
+        item.statuses[part] = "needs_review";
+      continue;
+    }
     item[part] = o.printed.value;
     item.statuses[part] = o.verification.status;
     items.set(o.group, item);

@@ -179,13 +179,86 @@ export function convertObservations(
 }
 
 /**
- * A grouped field's value needs the index of its group item, and a field
- * outside a group has none: otherwise the adapter cannot place the value.
+ * Checks that the adapter can rebuild each structured value from its parts
+ * (see `AdapterField.group`). Each issue names one observation whose value
+ * goes to review; `detail.check` says why:
+ * - "group_index": a grouped field without a usable index, or a field outside
+ *   a group with one (`fieldGroup`, `group`).
+ * - "duplicate_part": several values of one field for the same item
+ *   (`fieldId`, `group`).
+ * - "unproven_pairing": the parts of one item do not all cite the same
+ *   evidence item for their value, so nothing shows they describe the same
+ *   thing (`fieldGroup`, `group`).
  */
-function groupIndexMismatch(field: AdapterField, group: number | null) {
-  return field.group === undefined
-    ? group !== null
-    : group === null || group < 0;
+function checkGroups(
+  candidates: CandidateOutput["observations"],
+  fields: readonly AdapterField[],
+  observationIds: string[],
+): Issue[] {
+  const review = (
+    index: number,
+    detail: NonNullable<Issue["detail"]>,
+  ): Issue => ({
+    id: "",
+    code: "visual_review_required",
+    observationId: observationIds[index],
+    field: "value",
+    detail,
+  });
+  const indexIssues: Issue[] = [];
+  // Observation positions by field and index, and by group and index.
+  const parts = new Map<string, number[]>();
+  const items = new Map<string, number[]>();
+  const add = (map: Map<string, number[]>, key: unknown[], index: number) => {
+    const k = JSON.stringify(key);
+    map.set(k, [...(map.get(k) ?? []), index]);
+  };
+  candidates.forEach((c, index) => {
+    const fieldGroup = fieldById(fields, c.fieldId).group;
+    const usable =
+      fieldGroup === undefined
+        ? c.group === null
+        : c.group !== null && c.group >= 0;
+    if (!usable) {
+      indexIssues.push(
+        review(index, {
+          check: "group_index",
+          fieldGroup: fieldGroup ?? null,
+          group: c.group,
+        }),
+      );
+      return;
+    }
+    if (fieldGroup === undefined) return;
+    add(parts, [c.fieldId, c.group], index);
+    add(items, [fieldGroup, c.group], index);
+  });
+
+  const duplicateIssues = [...parts.values()]
+    .filter((indexes) => indexes.length > 1)
+    .flatMap((indexes) =>
+      indexes.map((index) =>
+        review(index, {
+          check: "duplicate_part",
+          fieldId: candidates[index].fieldId,
+          group: candidates[index].group,
+        }),
+      ),
+    );
+  const pairingIssues = [...items]
+    .filter(([, indexes]) => {
+      const cited = indexes.map(
+        (i) => candidates[i].claimEvidence.value ?? null,
+      );
+      return cited[0] === null || cited.some((id) => id !== cited[0]);
+    })
+    .flatMap(([key, indexes]) => {
+      const [fieldGroup, group] = JSON.parse(key) as [string, number];
+      return indexes.map((index) =>
+        review(index, { check: "unproven_pairing", fieldGroup, group }),
+      );
+    });
+  return [...indexIssues, ...duplicateIssues, ...pairingIssues];
 }
 
 export function buildCheckedResult(input: {
@@ -201,29 +274,25 @@ export function buildCheckedResult(input: {
   const { parsed, verification, conversion } = input;
   const { observations: candidates, evidence } = parsed.output;
 
-  const groupIssues: Issue[] = [];
+  const groupIssues = checkGroups(
+    candidates,
+    input.adapter.fields,
+    parsed.observationIds,
+  );
   const observations: CheckedObservation[] = candidates.map((c, index) => {
     const v = verification[index];
     const conv = conversion[index];
     const observationId = parsed.observationIds[index];
     const fields: Partial<Record<ClaimField, FieldOutcome>> = { ...v.fields };
     let status = v.status;
-    // A value the adapter cannot place goes to review, like a claim the page
-    // cannot prove; a value that already failed stays failed.
-    const field = fieldById(input.adapter.fields, c.fieldId);
-    if (groupIndexMismatch(field, c.group)) {
+    // A value the adapter cannot place or pair goes to review, like a claim
+    // the page cannot prove; a value that already failed stays failed.
+    if (groupIssues.some((issue) => issue.observationId === observationId)) {
       if (fields.value?.status === "verified")
         fields.value = {
           status: "needs_review",
           issue: "visual_review_required",
         };
-      groupIssues.push({
-        id: "",
-        code: "visual_review_required",
-        observationId,
-        field: "value",
-        detail: { fieldGroup: field.group ?? null, group: c.group },
-      });
       if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
     }
     // A conversion issue never leaves the observation verified. A unit problem

@@ -208,9 +208,12 @@ export interface AdapterField {
   acceptedQuantities?: readonly InterpretationQuantity[];
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
-   * the field "A2.1b.name". The core keeps one string per value: each part
-   * has its own evidence and status, and the adapter rebuilds the items from
-   * the observations' group index.
+   * the field "A2.1b.name"; the field ID starts with "<group>.". The core
+   * keeps one string per value: each part has its own outcome, and the adapter
+   * rebuilds the items from the observations' group index. The pairing of the
+   * parts of one item is proven only when they all cite the same evidence
+   * item for their value; otherwise, or when an item has a part twice, every
+   * part of it goes to review.
    */
   group?: string;
 }
@@ -259,6 +262,11 @@ export interface Issue {
   code: IssueCode;
   observationId?: string;
   field?: ClaimField;
+  /**
+   * Context for the reviewer. Interpretation issues carry the model's
+   * reading; group issues carry `check` and the field or group they concern
+   * (see `checkGroups` in pipeline.ts).
+   */
   detail?: Record<string, string | number | null>;
 }
 

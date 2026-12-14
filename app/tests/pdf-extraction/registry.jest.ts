@@ -83,6 +83,24 @@ describe("adapter registration", () => {
     ).toEqual([expect.stringContaining("duplicate")]);
   });
 
+  it("reports a grouped field that is not a text field", () => {
+    const fields = [
+      { id: "A2.1b.count", valueKind: "number" as const, group: "A2.1b" },
+    ];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      expect.stringContaining("A2.1b.count: a grouped field must be a text"),
+    ]);
+  });
+
+  it("reports a grouped field whose ID does not start with its group", () => {
+    const fields = [{ id: "name", valueKind: "text" as const, group: "A2.1b" }];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      expect.stringContaining(
+        'name: a grouped field ID must start with "A2.1b."',
+      ),
+    ]);
+  });
+
   it("reports claims without value", () => {
     expect(
       checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),

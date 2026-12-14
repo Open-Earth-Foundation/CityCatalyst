@@ -89,6 +89,21 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   if (new Set(ids).size !== ids.length) {
     problems.push(`${adapter.id}: duplicate field IDs`);
   }
+  // A grouped field is one text part of a structured value; the display key
+  // ("A2.1b[0].name") reads its part name after the group prefix.
+  for (const field of adapter.fields) {
+    if (field.group === undefined) continue;
+    if (field.valueKind !== "text") {
+      problems.push(
+        `${adapter.id}: ${field.id}: a grouped field must be a text field`,
+      );
+    }
+    if (!field.id.startsWith(`${field.group}.`)) {
+      problems.push(
+        `${adapter.id}: ${field.id}: a grouped field ID must start with "${field.group}."`,
+      );
+    }
+  }
   if (!adapter.claims.includes("value")) {
     problems.push(`${adapter.id}: claims must include "value"`);
   }

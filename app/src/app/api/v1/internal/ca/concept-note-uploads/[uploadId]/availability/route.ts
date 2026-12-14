@@ -12,7 +12,7 @@
  *         schema: { type: string, format: uuid }
  *     responses:
  *       200: { description: Source remains available with the current artifact digest }
- *       409: { description: Source was withdrawn, superseded, removed or changed }
+ *       409: { description: "Source was withdrawn, superseded, removed or changed" }
  */
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";

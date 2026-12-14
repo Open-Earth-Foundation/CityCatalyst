@@ -3,6 +3,7 @@ import { encode } from "next-auth/jwt";
 import JSZip from "jszip";
 import type { CityDashboardResponse } from "@/util/types";
 import { skipCookieConsent } from "./helpers";
+import { emptyWorkspace } from "../tests/fixtures/concept-note-workspace";
 
 test.beforeEach(({ context }) => skipCookieConsent(context));
 
@@ -59,6 +60,13 @@ async function setup(
     fingerprint: "a".repeat(64),
     chapters: structuredClone(fixtureChapters),
   };
+  function chapterBody(chapter: (typeof state.chapters)[number]) {
+    return fixtureChapters.some(
+      (saved) => saved.chapter_id === chapter.chapter_id,
+    )
+      ? `## ${chapter.title}\n\nContent belonging to ${chapter.chapter_id}.`
+      : "";
+  }
   let failure = 0;
   let applyFailure = 0;
   let applied = false;
@@ -138,8 +146,25 @@ async function setup(
       return route.fulfill({ json: { data: { hasAccess: true } } });
     if (!path.includes(`/concept-notes/${runId}`))
       return route.fulfill({ json: { data: [] } });
+    if (path.endsWith("/workspace"))
+      return route.fulfill({ json: emptyWorkspace });
     if (path.endsWith("/context-bundle/refresh"))
       return route.fulfill({ json: { run_id: runId, status: "current" } });
+    if (path.endsWith("/exports")) {
+      expect(route.request().postDataJSON()).toEqual({
+        mode: "working",
+        expected_revision: emptyWorkspace.revision,
+      });
+      return route.fulfill({
+        json: {
+          mode: "working",
+          workspace_revision: emptyWorkspace.revision,
+          export_id: "working-draft",
+          body_markdown: state.chapters.map(chapterBody).join("\n\n"),
+          caveats: [],
+        },
+      });
+    }
     if (path.endsWith("/structure")) {
       if (route.request().method() === "PUT") {
         if (failure) {
@@ -205,11 +230,7 @@ async function setup(
             position,
             status: "draft",
             user_locked: false,
-            body_markdown: fixtureChapters.some(
-              (saved) => saved.chapter_id === c.chapter_id,
-            )
-              ? `## ${c.title}\n\nContent belonging to ${c.chapter_id}.`
-              : "",
+            body_markdown: chapterBody(c),
             gaps: [],
             open_gap_count: 0,
             caveat_count: 0,
@@ -319,6 +340,7 @@ test("drag, keyboard, edit all chapters, validate, save, reload and recover", as
   expect(fixture.saves()).toBe(1);
   expect(fixture.state().chapters[0].chapter_id).toBe(ids[0]);
   await page.reload();
+  await page.getByRole("tab", { name: "Draft preview" }).click();
   await expect(page.getByTestId("concept-note-draft-preview")).toContainText(
     `Content belonging to ${ids[0]}.`,
   );
@@ -404,13 +426,18 @@ test("unsaved structure survives internal navigation and clears only after save 
     .toBeNull();
 });
 
+async function reviewChapterChanges(page: Page) {
+  await page.getByRole("button", { name: "View changes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Review chapter changes", exact: true })
+    .click();
+}
+
 test("chat structural before/after requires confirmation and updates navigation", async ({
   page,
 }) => {
   const fixture = await setup(page, true);
-  await page
-    .getByRole("button", { name: "Review chapter changes", exact: true })
-    .click();
+  await reviewChapterChanges(page);
   await expect(page.getByTestId("structure-proposal")).toBeVisible();
   expect(fixture.applied()).toBe(false);
   await expect(
@@ -436,7 +463,7 @@ test("chat structural before/after requires confirmation and updates navigation"
     page.getByRole("textbox", { name: "Title for chapter 2", exact: true }),
   ).toHaveValue("Project overview");
   await page
-    .getByRole("button", { name: "Review & export", exact: true })
+    .getByRole("button", { name: "Review document", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Continue to conflicts & logic", exact: true })
@@ -448,18 +475,26 @@ test("chat structural before/after requires confirmation and updates navigation"
     .getByRole("button", { name: "Continue to export", exact: true })
     .click();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export DOCX", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Working draft · DOCX", exact: true })
+    .click();
   const download = await downloadPromise;
   const stream = await download.createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
   const zip = await JSZip.loadAsync(Buffer.concat(chunks));
   const xml = await zip.file("word/document.xml")!.async("string");
-  expect(xml).toContain("1. Budget");
-  expect(xml).toContain("2. Project overview");
-  expect(xml.indexOf("1. Budget")).toBeLessThan(
-    xml.indexOf("2. Project overview"),
+  // Workspace exports preserve the saved chapter bodies in document order.
+  const text = Array.from(
+    xml.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g),
+    (match) => match[1],
   );
+  expect(text).toEqual([
+    "Budget",
+    `Content belonging to ${ids[1]}.`,
+    "Project overview",
+    `Content belonging to ${ids[0]}.`,
+  ]);
 });
 
 test("unsaved structure edits are flagged stale after a chat structure apply", async ({
@@ -478,9 +513,7 @@ test("unsaved structure edits are flagged stale after a chat structure apply", a
     exact: true,
   });
   await expect(save).toBeEnabled();
-  await page
-    .getByRole("button", { name: "Review chapter changes", exact: true })
-    .click();
+  await reviewChapterChanges(page);
   await page
     .getByRole("button", { name: "Confirm structure changes", exact: true })
     .click();
@@ -507,9 +540,7 @@ test("structure apply failure is shown inside the proposal dialog", async ({
   page,
 }) => {
   const fixture = await setup(page, true);
-  await page
-    .getByRole("button", { name: "Review chapter changes", exact: true })
-    .click();
+  await reviewChapterChanges(page);
   const dialog = page.getByTestId("structure-proposal");
   fixture.failNextApply(503);
   await page
@@ -542,9 +573,7 @@ for (const mobile of [false, true]) {
       .getByRole("button", { name: "Save structure", exact: true })
       .click();
     await expect.poll(fixture.saves).toBe(1);
-    await page
-      .getByRole("button", { name: "Review chapter changes", exact: true })
-      .click();
+    await reviewChapterChanges(page);
     const scroll = page.getByTestId("structure-preview-scroll");
     await expect(scroll).toBeVisible();
     const bounds = await scroll.evaluate((element) => ({
@@ -562,6 +591,7 @@ for (const mobile of [false, true]) {
     await page
       .getByRole("button", { name: "Close chapter preview", exact: true })
       .click();
+    await page.getByRole("tab", { name: "Structure", exact: true }).click();
     await expect(
       page.getByRole("textbox", {
         name: "Description for chapter 1",
@@ -596,21 +626,23 @@ test("mobile structure controls remain usable", async ({ page }) => {
   });
 });
 
-test("sections panel matches the preview height while drafting runs", async ({
+test("chapter navigation and the preview remain usable while drafting runs", async ({
   page,
 }) => {
   // The progress card leaves little room on a laptop viewport.
   await page.setViewportSize({ width: 1280, height: 720 });
   await setup(page, false, 12, "running");
+  await page.getByRole("tab", { name: "Draft preview" }).click();
   await expect(page.getByText("Draft progress", { exact: true })).toBeVisible();
-  const panel = page.getByRole("region", { name: "Sections", exact: true });
+  const sections = page.getByRole("combobox", {
+    name: "Sections",
+    exact: true,
+  });
+  await expect(sections).toBeVisible();
   const preview = page.getByTestId("concept-note-draft-preview");
   await expect(preview).toBeVisible();
-  const [panelBox, previewBox] = await Promise.all([
-    panel.boundingBox(),
-    preview.boundingBox(),
-  ]);
-  expect(panelBox!.height).toBeGreaterThanOrEqual(previewBox!.height - 1);
+  await sections.selectOption({ index: 11 });
+  await expect(preview.locator("[data-chapter-id]").last()).toBeInViewport();
 });
 
 for (const viewport of [
@@ -622,6 +654,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await setup(page, false, 12);
+    await page.getByRole("tab", { name: "Draft preview" }).click();
     const preview = page.getByTestId("concept-note-draft-preview");
     const tab = page.getByRole("tabpanel", { name: "Draft preview" });
     await expect(preview).toBeVisible();
@@ -630,30 +663,21 @@ for (const viewport of [
       await tab.evaluate((element) => element.clientHeight),
     ).toBeGreaterThan(300);
 
-    await preview.scrollIntoViewIfNeeded();
-    await expect
-      .poll(() =>
-        page
-          .getByTestId("concept-note-workspace")
-          .evaluate((element) => element.scrollTop),
-      )
-      .toBeGreaterThan(0);
-    const point = await preview.evaluate((element) => {
+    const scroll = page.getByTestId("concept-note-workspace-scroll");
+    const point = await scroll.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
-      return {
-        x: Math.min(innerWidth - 20, bounds.right - 30),
-        y: Math.min(innerHeight - 30, bounds.bottom - 30),
-      };
+      return { x: bounds.right - 30, y: bounds.bottom - 30 };
     });
     await page.mouse.move(point.x, point.y);
     await expect
       .poll(
         async () => {
           await page.mouse.wheel(0, 600);
-          return preview.evaluate(
+          return scroll.evaluate(
             (element) =>
+              element.scrollTop > 0 &&
               element.scrollTop >=
-              element.scrollHeight - element.clientHeight - 2,
+                element.scrollHeight - element.clientHeight - 2,
           );
         },
         { timeout: 15000 },

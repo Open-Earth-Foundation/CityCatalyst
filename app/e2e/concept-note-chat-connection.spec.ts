@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { CityDashboardResponse } from "@/util/types";
 import { skipCookieConsent } from "./helpers";
+import { emptyWorkspace } from "../tests/fixtures/concept-note-workspace";
 
 test.beforeEach(({ context }) => skipCookieConsent(context));
 
@@ -102,6 +103,8 @@ async function openWorkspace(page: Page, replies: ChatReply[]) {
       return route.fulfill({ json: { data: { hasAccess: true } } });
     if (!path.includes(`/concept-notes/${runId}`))
       return route.fulfill({ json: { data: [] } });
+    if (path.endsWith("/workspace"))
+      return route.fulfill({ json: emptyWorkspace });
     if (path.endsWith("/context-bundle/refresh"))
       return route.fulfill({ json: { run_id: runId, status: "current" } });
     if (path.endsWith("/draft"))
@@ -227,16 +230,16 @@ test("treats a stream that ends without completing as a failure", async ({
 test("times out a stalled stream instead of thinking forever", async ({
   page,
 }) => {
-  // The chat waits 45 s for any byte, heartbeats included.
-  test.setTimeout(120_000);
+  // The chat waits 45 s for any byte, heartbeats included. Jump the page clock
+  // past that instead of waiting it out in real time.
+  await page.clock.install();
   await openWorkspace(page, [stalled]);
 
   await ask(page, "Summarise the financing plan.");
   await expect(badge(page)).toHaveAttribute("data-state", "connected");
 
-  await expect(badge(page)).toHaveAttribute("data-state", "error", {
-    timeout: 60_000,
-  });
+  await page.clock.fastForward(45_000);
+  await expect(badge(page)).toHaveAttribute("data-state", "error");
   await expect(chatError(page)).toContainText("stopped responding");
 });
 

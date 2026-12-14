@@ -95,8 +95,9 @@ async function mockDashboard(context: BrowserContext) {
 
 async function openDelete(page: Page) {
   await page
-    .getByRole("button", { name: `Delete: ${noteName}`, exact: true })
+    .getByRole("button", { name: `More actions: ${noteName}`, exact: true })
     .click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog", {
     name: "Permanently delete concept note?",
   });

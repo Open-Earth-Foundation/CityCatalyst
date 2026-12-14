@@ -19,10 +19,12 @@ import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 /**
  * Recorded outcomes of the English text rules in verify-evidence.ts for the
  * same statements in English, Portuguese and Spanish. `expected` is what a
- * careful reader concludes, `current` what the verifier returns today, and
- * `observation` the observation's status and issues today. A change in rule
- * behaviour fails here until they are re-recorded, which makes them the
- * baseline for the model's interpretation before the rules are removed.
+ * careful reader concludes for the field the rule decides,
+ * `expectedObservation` for the whole observation, `current` what the
+ * verifier returns today, and `observation` the observation's status and
+ * issues today. A change in rule behaviour fails here until they are
+ * re-recorded. A model run is scored on `expectedObservation` (see
+ * fixtures/README.md).
  */
 type Outcome = Partial<Record<ClaimField, FieldStatus>>;
 type ObservationOutcome = { status: FieldStatus; issues: string[] };
@@ -35,6 +37,7 @@ type Case = {
   pageText: string;
   candidate: CandidateOutput["observations"][number];
   expected: Outcome;
+  expectedObservation: "verified" | "not_verified";
   current: Outcome;
   observation: ObservationOutcome;
   gap: boolean;
@@ -140,6 +143,19 @@ describe("recorded interpretation cases", () => {
     expect(mislabeled).toEqual([]);
   });
 
+  it("expects the whole observation verified only where it expects every recorded field verified", () => {
+    expect(
+      cases
+        .filter(
+          (c) =>
+            !["verified", "not_verified"].includes(c.expectedObservation) ||
+            (c.expectedObservation === "verified" &&
+              Object.values(c.expected).some((s) => s !== "verified")),
+        )
+        .map((c) => c.id),
+    ).toEqual([]);
+  });
+
   it("marks a case incidental exactly where another guard decides it", () => {
     expect(
       cases.filter((c) => c.incidental !== (c.decidedBy !== c.rule)),
@@ -174,8 +190,14 @@ describe("recorded interpretation cases", () => {
       const masked = wrong.filter(
         (c) => c.observation.status !== "verified",
       ).length;
+      const observationGaps = all.filter(
+        (c) =>
+          (c.observation.status === "verified") !==
+          (c.expectedObservation === "verified"),
+      ).length;
       return (
-        `${lang}: ${gaps} of ${all.length} differ from the expected outcome; ` +
+        `${lang}: ${gaps} of ${all.length} differ from the expected outcome, ` +
+        `${observationGaps} from the expected observation; ` +
         `${incidental} decided by another guard than their rule; ` +
         `${wrong.length} wrongly verified, ${masked} of them masked at observation level`
       );

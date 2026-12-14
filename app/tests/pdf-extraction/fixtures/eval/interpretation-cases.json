@@ -37,6 +37,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "needs_review"
     },
@@ -84,6 +85,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "verified"
     },
@@ -131,6 +133,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "verified"
     },
@@ -178,6 +181,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "needs_review"
     },
@@ -225,6 +229,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "verified"
     },
@@ -272,6 +277,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "verified"
     },
@@ -319,6 +325,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "needs_review"
     },
@@ -366,6 +373,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "needs_review"
     },
@@ -413,6 +421,7 @@
     "expected": {
       "unit": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "unit": "needs_review"
     },
@@ -460,6 +469,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "needs_review"
     },
@@ -511,6 +521,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -558,6 +569,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -605,6 +617,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "needs_review"
     },
@@ -656,6 +669,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -703,6 +717,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -750,6 +765,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "needs_review"
     },
@@ -801,6 +817,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -848,6 +865,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -895,6 +913,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "needs_review"
     },
@@ -946,6 +965,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -993,6 +1013,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -1040,6 +1061,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "needs_review"
     },
@@ -1091,6 +1113,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -1138,6 +1161,7 @@
     "expected": {
       "value": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "value": "verified"
     },
@@ -1185,6 +1209,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "verified"
     },
@@ -1197,7 +1222,7 @@
   {
     "id": "emissions_subject.scope_emissions.pt",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 as emissões de Escopo 1 foram de 1.234.567 tCO2e.",
@@ -1232,6 +1257,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1249,7 +1275,7 @@
   {
     "id": "emissions_subject.scope_emissions.es",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "En 2023 las emisiones de Alcance 1 fueron de 1.234.567 tCO2e.",
@@ -1284,6 +1310,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1336,6 +1363,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "verified"
     },
@@ -1348,7 +1376,7 @@
   {
     "id": "emissions_subject.total_ghg.pt",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o total de emissões de gases de efeito estufa no Escopo 1 foi de 1.234.567 tCO2e.",
@@ -1383,6 +1411,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1400,7 +1429,7 @@
   {
     "id": "emissions_subject.total_ghg.es",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el total de emisiones de gases de efecto invernadero en el Alcance 1 fue de 1.234.567 tCO2e.",
@@ -1435,6 +1464,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1487,6 +1517,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "verified"
     },
@@ -1499,7 +1530,7 @@
   {
     "id": "scope_amount_subject.totalled.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o Escopo 1 totalizou 1.234.567 tCO2e.",
@@ -1534,6 +1565,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1551,7 +1583,7 @@
   {
     "id": "scope_amount_subject.totalled.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el Alcance 1 sumó un total de 1.234.567 tCO2e.",
@@ -1586,6 +1618,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1638,6 +1671,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1654,7 +1688,7 @@
   {
     "id": "scope_amount_subject.came_to.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o Escopo 1 chegou a 1.234.567 tCO2e.",
@@ -1689,6 +1723,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1706,7 +1741,7 @@
   {
     "id": "scope_amount_subject.came_to.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el Alcance 1 llegó a 1.234.567 tCO2e.",
@@ -1741,6 +1776,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1793,6 +1829,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "verified"
     },
@@ -1805,7 +1842,7 @@
   {
     "id": "reporting_subject.city_recorded.pt",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Para 2023 a cidade registrou emissões de Escopo 1 de 1.234.567 tCO2e.",
@@ -1840,6 +1877,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1857,7 +1895,7 @@
   {
     "id": "reporting_subject.city_recorded.es",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "Para 2023 la ciudad registró emisiones de Alcance 1 de 1.234.567 tCO2e.",
@@ -1892,6 +1930,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -1944,6 +1983,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "verified"
     },
@@ -1956,7 +1996,7 @@
   {
     "id": "reporting_subject.municipality_estimated.pt",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Para 2023 o município estimou as emissões totais de Escopo 1 em 1.234.567 tCO2e.",
@@ -1991,6 +2031,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -2008,7 +2049,7 @@
   {
     "id": "reporting_subject.municipality_estimated.es",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "Para 2023 el municipio estimó las emisiones totales de Alcance 1 en 1.234.567 tCO2e.",
@@ -2043,6 +2084,7 @@
     "expected": {
       "year": "verified"
     },
+    "expectedObservation": "verified",
     "current": {
       "year": "needs_review"
     },
@@ -2095,6 +2137,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },
@@ -2107,7 +2150,7 @@
   {
     "id": "publication_year.published_after.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1.234.567 tCO2e, segundo o relatório publicado em 2023.",
@@ -2142,6 +2185,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },
@@ -2159,7 +2203,7 @@
   {
     "id": "publication_year.published_after.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1.234.567 tCO2e, según el informe publicado en 2023.",
@@ -2194,6 +2238,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },
@@ -2246,6 +2291,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },
@@ -2258,7 +2304,7 @@
   {
     "id": "publication_year.published_before.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "pt",
     "pageText": "Publicado em 2023, o inventário aponta emissões de Escopo 1 de 1.234.567 tCO2e.",
@@ -2293,6 +2339,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },
@@ -2310,7 +2357,7 @@
   {
     "id": "publication_year.published_before.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "YEAR_PREPOSITION",
+    "decidedBy": "none",
     "incidental": true,
     "lang": "es",
     "pageText": "Publicado en 2023, el inventario sitúa las emisiones de Alcance 1 en 1.234.567 tCO2e.",
@@ -2345,6 +2392,7 @@
     "expected": {
       "year": "needs_review"
     },
+    "expectedObservation": "not_verified",
     "current": {
       "year": "needs_review"
     },

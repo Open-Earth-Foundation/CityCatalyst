@@ -49,18 +49,21 @@ and no other item cites it, so the name and the description of one water body
 cite the same sentence, which holds only that body.
 Its page sentences are the Riverton ones of the CRVA mock.
 
-`eval/interpretation-cases.json` is the baseline to measure the model's
-interpretation against before the English text rules in `verify-evidence.ts`
-are removed (`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`,
-`SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`). Each example
-behind a rule is written in English, Portuguese and Spanish as a one-sentence
-page that is also the cited quote, with a GHGI `candidate` whose interpretation
-is affirmed and absolute, so only the rules act. Amounts carry two group
-separators (`1,234,567`, `1.234.567`) so `ambiguous_number_format` never hides
-a rule. Each case records:
+`eval/interpretation-cases.json` records how the English text rules in
+`verify-evidence.ts` (`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`,
+`SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) handle the
+same statements in English, Portuguese and Spanish. Each example behind a rule
+is written in the three languages as a one-sentence page that is also the
+cited quote, with a GHGI `candidate` whose interpretation is affirmed and
+absolute, so only the rules act. Amounts carry two group separators
+(`1,234,567`, `1.234.567`) so `ambiguous_number_format` never hides a rule.
+Each case records:
 
 - `expected`: the outcome a careful reader gives for the field the rule
   decides (unit, value or year).
+- `expectedObservation`: `verified` or `not_verified`, what a careful reader
+  expects for the whole observation. It is `not_verified` wherever `expected`
+  holds a field that is not verified.
 - `current`: what the verifier returned for that field when the case was
   recorded; `gap` marks where it differs from `expected`.
 - `observation`: the observation's status and issue codes when recorded. It is
@@ -69,17 +72,40 @@ a rule. Each case records:
   "Alcance 1".
 - `decidedBy`: the guard that decides `current`, read from the code path:
   the rule itself, `YEAR_PREPOSITION`, or `none` when no guard fires.
-  `incidental` is true when that is not the case's `rule`. Every PT/ES year
-  case is decided by `YEAR_PREPOSITION`, which knows only in, for and during,
-  so the subject rules are never reached. PT/ES `publication_year` cases match
-  `expected` only for that reason: if `YEAR_PREPOSITION` learned "em" or "en",
-  "publicado em 2023" would verify as the inventory year.
+  `incidental` is true when that is not the case's `rule`. No guard fires for
+  a PT/ES year case: `YEAR_PREPOSITION` knows only in, for and during, and
+  the year does not open the sentence, so its year goes to review by default.
+  Were `YEAR_PREPOSITION` to learn "em" or "en", only the `publication_year`
+  cases would flip: "publicado em 2023" would verify as the inventory year,
+  while the English-only subject rules would still send the other PT/ES years
+  to review.
+
+Which rules the model's interpretation can replace:
+
+- `RATE` and `LIMIT_PREFIX` can be replaced by the current interpretation
+  contract: a careful reading is `per_unit` or `range`, which sends `value`,
+  and so the observation, to review. `RATE`'s `expected` is on `unit`, but a
+  `per_unit` reading downgrades `value`, not `unit`; so score a model run with
+  `expectedObservation`, not with `expected`. An approximate amount
+  ("about", "aproximadamente") has no quantity of its own: it counts as a
+  miss when the model reads it as `absolute`.
+- The year rules (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`,
+  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) cannot be replaced until the
+  interpretation has a `period` property: today nothing in it says whether a
+  printed year is the inventory year or a publication date.
+
+The "masked" counts apply to GHGI only, whose scope check is English-only
+(`scope_unresolved`). On a number field without a conversion and without a
+scope claim, such PT/ES sentences (an approximate amount, a per-resident
+amount printed without a unit) verify at observation level today, and only
+the model's interpretation guards them.
 
 `interpretation-eval.jest.ts` asserts `current` and `observation`, so a rule
-change shows up as a test diff, and prints per language the gaps, the
-incidental cases and the wrongly verified fields with how many of them only an
-unrelated issue masks. Re-record `current`, `observation` and `gap` on purpose
-when a rule changes; never edit `expected` to match.
+change shows up as a test diff, and prints per language the gaps against
+`expected` and `expectedObservation`, the incidental cases and the wrongly
+verified fields with how many of them only an unrelated issue masks.
+Re-record `current`, `observation` and `gap` on purpose when a rule changes;
+never edit `expected` or `expectedObservation` to match.
 
 Alternatives deliberately not covered: the `LIMIT_PREFIX` symbols and entities
 (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`) and its words between, below, above,

@@ -1118,7 +1118,8 @@ describe("pipeline", () => {
     };
     const result = run(saved);
     expect(result.observations).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    // Nothing was checked, so nothing can be called verified.
+    expect(result.qualityStatus).toBe("needs_review");
     expect(result.coverage.pagesWithVerifiedEvidence).toBe(0);
     expect(result.coverage.fields).toEqual([
       {
@@ -1127,13 +1128,14 @@ describe("pipeline", () => {
         pagesSearched: [1],
       },
     ]);
-    expect(summarize(result).reviewRequired).toBe(false);
+    expect(summarize(result).reviewRequired).toBe(true);
   });
 
   it("marks the field not_searched when the model reports no searched pages for it", () => {
     const saved = clone(sampleResponse);
     saved.envelope.data = { observations: [], evidence: [], pagesReviewed: [] };
     const result = run(saved);
+    expect(result.qualityStatus).toBe("needs_review");
     expect(result.coverage.fields).toEqual([
       {
         fieldId: "ghgi.emissions_cell",

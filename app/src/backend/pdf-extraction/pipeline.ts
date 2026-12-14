@@ -283,12 +283,14 @@ export function buildCheckedResult(input: {
     return { fieldId, state, pagesSearched };
   };
 
+  // An empty result checked nothing, so it is never "verified"; a person
+  // confirms that the document really holds nothing for the adapter.
   const qualityStatus = observations.reduce<FieldStatus>(
     (worst, o) =>
       SEVERITY[o.verification.status] > SEVERITY[worst]
         ? o.verification.status
         : worst,
-    "verified",
+    observations.length === 0 ? "needs_review" : "verified",
   );
 
   return {
@@ -333,8 +335,10 @@ export function summarize(result: CheckedResult): {
   }
   return {
     counts,
-    // A field that was never searched needs a person even with no observation.
+    // An empty result and a never-searched field need a person even with no
+    // observation to review.
     reviewRequired:
+      counts.candidates === 0 ||
       counts.needsReview + counts.failed > 0 ||
       result.coverage.fields.some((f) => f.state === "not_searched"),
   };

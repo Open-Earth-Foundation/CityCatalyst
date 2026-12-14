@@ -85,6 +85,48 @@ type PdfTask<T extends z.ZodTypeAny> = {
   target?: Record<string, string | number>;
 };
 
+/** Page selection and correction are also usable before any domain extraction. */
+export async function selectVisualPages(
+  raw: ReadonlyArray<Omit<VisualPage, "rawMarkdown">>,
+  task: Pick<PdfTask<z.ZodTypeAny>, "target" | "selectionPrompt">,
+  client: Pick<LLMClient, "complete">,
+): Promise<number[]> {
+  const selectedPages = task.selectionPrompt
+    ? (
+        await requestFunction(
+          client,
+          "inspect_pages",
+          z.object({
+            pages: z
+              .array(z.number().int().min(1).max(raw.length))
+              .max(MAX_SELECTED_PAGES),
+          }),
+          task.selectionPrompt,
+          { target: task.target, pages: raw },
+          2000,
+        )
+      ).pages
+    : raw.map((p) => p.page);
+  if (new Set(selectedPages).size !== selectedPages.length)
+    throw new Error("Duplicate PDF page selection");
+
+  return selectedPages;
+}
+
+export async function correctVisualPage(
+  pdf: Parameters<typeof renderPage>[0],
+  page: number,
+  rawMarkdown: string,
+  selected: boolean,
+  client: Pick<LLMClient, "complete">,
+): Promise<z.output<typeof correction>> {
+  const image = await renderPage(pdf, page);
+  return request(client, correction, correctPrompt, rawMarkdown, {
+    imageDataUrl: image,
+    maxTokens: selected ? 9500 : undefined,
+  });
+}
+
 export async function extractVisualPdf<T extends z.ZodTypeAny>(
   bytes: Buffer,
   task: PdfTask<T>,
@@ -112,24 +154,7 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
       markdown,
       uncertainties: [],
     }));
-    selectedPages = task.selectionPrompt
-      ? (
-          await requestFunction(
-            client,
-            "inspect_pages",
-            z.object({
-              pages: z
-                .array(z.number().int().min(1).max(pdf.numPages))
-                .max(MAX_SELECTED_PAGES),
-            }),
-            task.selectionPrompt,
-            { target: task.target, pages: raw },
-            2000,
-          )
-        ).pages
-      : raw.map((p) => p.page);
-    if (new Set(selectedPages).size !== selectedPages.length)
-      throw new Error("Duplicate PDF page selection");
+    selectedPages = await selectVisualPages(raw, task, client);
 
     // Keep unselected OCR in the extraction context. Render at most three images at once.
     pages = raw.map((p) => ({ ...p, rawMarkdown: p.markdown }));
@@ -138,16 +163,12 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
       const results = await Promise.allSettled(
         selectedPages.slice(i, i + batchSize).map(async (page) => {
           const rawMarkdown = ocr.pageMarkdown[page - 1];
-          const image = await renderPage(pdf, page);
-          const corrected = await request(
-            client,
-            correction,
-            correctPrompt,
+          const corrected = await correctVisualPage(
+            pdf,
+            page,
             rawMarkdown,
-            {
-              imageDataUrl: image,
-              maxTokens: task.selectionPrompt ? 9500 : undefined,
-            },
+            !!task.selectionPrompt,
+            client,
           );
           pages[page - 1] = { page, rawMarkdown, ...corrected };
         }),

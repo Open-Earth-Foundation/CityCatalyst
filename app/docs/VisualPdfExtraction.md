@@ -2,6 +2,10 @@
 
 This opt-in Node module returns model observations to a caller. The existing inventory import, approval and persistence flows are unchanged. The caller decides which observations to display, whether to ask for confirmation, and how to store decisions.
 
+## Benchmark the Markdown
+
+See the [whole-document comparison](../benchmarks/markdown/RESULTS.md) for a 30-page digital PDF, two simulated scans, page-level fidelity and measured costs. The [offline replay](../benchmarks/markdown/README.md) scores all pages before extraction. It requires no API key.
+
 ## Run a report
 
 From `app/`, use Node 22.13+ and install dependencies with `npm ci`. Set `MISTRAL_API_KEY` and `OPENAI_API_KEY` in the process environment. The `visual_pdf` role in `llm_config.yaml` selects Terra for page selection, visual correction and extraction. For OpenRouter, set `LLM_BASE_URL=https://openrouter.ai/api/v1`, put the router key for the authorized workspace in `OPENAI_API_KEY` for this process and use a copy of the YAML with `visual_pdf.name` set to `openai/gpt-6.1-terra`. Point `LLM_CONFIG_PATH` at that copy.

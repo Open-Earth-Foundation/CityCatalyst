@@ -608,7 +608,7 @@ export interface components {
             documentPages: number;
             /**
              * Fields
-             * @description One row per expected field: `not_found_in_scope` (looked, not in the document) is not `not_searched` (not checked).
+             * @description One row per expected field: `not_found_in_scope` (looked in the pages searched, found nothing; the value may be elsewhere in the PDF) is not `not_searched` (not checked).
              */
             fields: components["schemas"]["FieldCoverage"][];
             /** Pagesread */

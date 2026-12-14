@@ -210,7 +210,7 @@ The ticket says the swap needs no front-end change. The wording here is: "the fr
 }
 ```
 
-`fieldId` is one of the 12 v0 field IDs. `coverage.fields` has one row per expected field, with the PR #3504 field coverage states: `found`, `not_found_in_scope` (looked, not in the document), `ambiguous` or `not_searched` (not checked). `verification.status` is `verified` or `needs_review` (with `issue`). `artifactId` and `region` from PR #3504 are optional and the mock omits them.
+`fieldId` is one of the 12 v0 field IDs. `coverage.fields` has one row per expected field, with the PR #3504 field coverage states: `found`, `not_found_in_scope` (looked in the pages searched and found nothing; the value may still be elsewhere in the PDF), `ambiguous` or `not_searched` (not checked). `verification.status` is `verified` or `needs_review` (with `issue`). `artifactId` and `region` from PR #3504 are optional and the mock omits them.
 
 ## Adapter bundle to PR #3504 result
 
@@ -286,26 +286,27 @@ Tatiana's answers on PR #3514 (8 Dec):
 
 ## Agreed with product
 
-From the #gcom-crva thread (Magdalena, Maureen, Brian, 8-9 Dec) and Brian and Magdalena's answers relayed by Tatiana on PR #3514 (10 Dec):
+From the #gcom-crva thread (Magdalena, Maureen, Brian, 8-9 Dec), Brian and Magdalena's answers relayed by Tatiana on PR #3514 (10 Dec), Mirco on PR #3504 (9 Dec) and Stefania (9 Dec):
 
 - A key risk has exactly one hazard. River and surface flooding on the same group are two key risks.
 - Each D1 factor has its own level. A city lists at least 4 enabling and at least 4 inhibiting factors, and can list more. This is a completeness rule for Ready to Report, like the Core answers; saving the list does not check it.
-- 50 documents per CRVA is enough, and confirmed (10 Dec): a city may upload several finished CRVAs to add historical data.
+- The MVP accepts only finished CRVAs as uploads (Brian and Magdalena, 9 Dec). A city may upload several to add historical data, and 50 documents per CRVA is enough (10 Dec).
 - Uploads are PDF only in the MVP. No size limit is decided; the mock keeps 20 MB until one is.
 - Clima chat is read-only (10 Dec): it does nothing the UI already does, including setting levels. CC-1414 plans no chat-driven actions.
 - The A1 team table stays report content in the MVP. Making team rows CRVA members, so the table gives access, is for V2 of the prototype.
 - CRVA ends at Ready to Report (Magdalena, 11 Dec). Submission to GCoM belongs to the Report module. `POST /crva/{id}/submit` became `POST /crva/{id}/ready-to-report`, and status `submitted` became `ready_to_report`.
+- Field coverage (Mirco, PR #3504): `coverage.fields`, one row per requested field, with the four states above. #3504's checked-result example uses the same shape. Coverage stays separate from verification, so a found value keeps its citation even when part of it needs review.
+- Sharing (Stefania, CC-1411 MVP proposal): the City Manager, or a City User with access to the app, shares one CRVA with a named person as view, comment, or comment and edit, and can withdraw it. Sharing gives no right to move stages or mark Ready to Report; those follow the role. It is one Share feature for all Plan products (GHGI, CRVA, CAP), built in the RBAC ticket that comes out of CC-1411. Expiry dates and access requests come after the MVP.
 - Roles (roles and stages MVP doc; Magdalena, 11 Dec): only the City Manager deletes a CRVA (only in Draft) and marks it Ready to Report. The City Manager can create a CRVA, and so can a City User whom the City Manager gives edit access to the CRVA app. Until per-CRVA access exists (CC-1411), anyone with access to the city may create.
 
 ## Open questions
 
-- PR #3504: can its example result carry the per-field coverage states (`coverage.fields`) this contract uses? Naming is for Mirco.
 - A Climate Advisor capability for CRVA context, following the `internal/ca/capabilities/...` pattern: CC-1414, needed by 23 Feb: one thread per CRVA step (`/api/v1/chat/threads` takes `crvaId` and `step`, and a step's thread can be found again); no write access for Clima in the MVP; Clima reads only this CRVA's documents, only when `aiConsent` is true, plus OEF data. Read-only is confirmed (see above).
-- Per-CRVA access levels (view, comment, edit): CityCatalyst grants access per city only. When they exist, "a City User with edit access may create" replaces the proxy's open create. Team rows (A1) may become members later. In Stefania's CC-1411 proposal this is one Share feature for all Plan products (GHGI, CRVA, CAP), built with the RBAC that targets March. Milan agrees the front end ships Share as "Coming soon" until then; whether a smaller slice lands earlier depends on other workstreams.
-- Uploads: a city may upload several finished CRVAs. Whether the MVP also accepts other source documents (plans, studies) is to confirm with Magdalena.
+- When per-CRVA access lands: CityCatalyst grants access per city only, and the RBAC that adds sharing (see above) targets March. A smaller sharing slice before 26 Jan depends on the other workstreams' load (Milan, 9 Dec); until it lands, the front end ships Share as "Coming soon", which Milan confirmed is fine because first user testing does not need it. Meanwhile "a City User with edit access may create" is not enforced: the proxy lets anyone with access to the city create.
+- Essential sources: since the MVP accepts only finished CRVAs, does the list of 13 essential sources (`GET /crva/{id}/source-coverage`) stay in the MVP?
 - Taxonomy: Brian and Maureen are re-reviewing hazards, sectors and the rest, since the taxonomy changed. The mock's taxonomy fixture may change with it.
 - Sector impacts (C1.2, C2.2): the contract has one level per cell and one sub-sector per column. The prototype's "Critical & Social Infrastructure" column has no taxonomy id (the fixture maps it to `energy`), and each of its cells asks two levels. Which sectors and sub-sectors are columns, and is one level per cell enough?
 - Which CityCatalyst or Global API endpoint feeds the climate charts?
-- Who issues the CRVA token (see Auth), and how the real service verifies it. Decided with the real service.
+- Who issues the CRVA token (see Auth), and how the real service verifies it. Decided with the real service in CC-1422.
 - Rating scales: the Guideline Requirements name separate probability, intensity, magnitude and degree scales, defined in the CRVA PRD. The contract has one six-step `levels` list, and calls probability `likelihood`.
 - The field catalog (`GET /crva/fields`) comes from the prototype. The Guideline Requirements list more fields per screen (for example per-sector informal workforce and digital dependency, per-hazard scale and spatial distribution) and which inputs are Core; the catalog should follow that document, which also fills `requirement`.

@@ -85,7 +85,7 @@ class Coverage(ApiModel):
     document_pages: int
     pages_read: list[int]
     fields: list[FieldCoverage] = Field(
-        description="One row per expected field: `not_found_in_scope` (looked, not in the document) is not `not_searched` (not checked)."
+        description="One row per expected field: `not_found_in_scope` (looked in the pages searched, found nothing; the value may be elsewhere in the PDF) is not `not_searched` (not checked)."
     )
     state: str
 

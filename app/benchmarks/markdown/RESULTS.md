@@ -1,4 +1,6 @@
-# Harborfield 2025 · Markdown fidelity
+# Harborfield 2025 · Markdown fidelity via OpenRouter
+
+[Direct Mistral comparison](DIRECT.md) · The same inputs through the production OCR request expose separate headers and footers. The 144 dpi scan shows how this can affect eight numbered notes without changing any table cells.
 
 **On the digital PDF and the 144 dpi scan, all three approaches recovered all 2,040 numeric cells and 75 prose columns in order.** This treats a hyphen and a mathematical minus as equivalent signs. Full visual correction recovered more of the original typography. On a lower-resolution scan it also recovered district names outside the inventory section.
 
@@ -8,7 +10,7 @@
 
 The synthetic source contains 46,423 visible characters after normalization, 60 tables with 4,070 cells and 165 headings. Each page has two or three columns of prose, a seven- or nine-column register and a six-column review log. There are blank cells, explicit zeroes, signed quantities, accented labels, percentages and years. Both simulated scans contain only raster images. See the [protocol and reproduction steps](README.md) and [section breakdown](summary.csv).
 
-The [PR #3527 host](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/49129f7351658079f28685c721226d688a2f0101/app/src/backend/pdf-extraction/host/citycatalyst.ts) and PR #3539 received the same cached Mistral OCR for each PDF. Both mergers produced identical Markdown. David’s adapter also returned the same page text on all 90 pages. The [OpenRouter file parser](https://openrouter.ai/docs/guides/overview/multimodal/pdfs) supplied page text with inline headers and footers. We discarded the carrier model’s reply. This route does not expose the separate header, footer or block metadata returned by the direct Mistral integration. The host’s removal of separately tagged furniture remains untested.
+The [PR #3527 host](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/49129f7351658079f28685c721226d688a2f0101/app/src/backend/pdf-extraction/host/citycatalyst.ts) and PR #3539 received the same cached Mistral OCR for each PDF. Both mergers produced identical Markdown. David’s adapter also returned the same page text on all 90 pages. The [OpenRouter file parser](https://openrouter.ai/docs/guides/overview/multimodal/pdfs) supplied page text with inline headers and footers. We discarded the carrier model’s reply. This route does not expose the separate header, footer or block metadata returned by the direct Mistral integration. The separate [direct run](DIRECT.md) tests what happens when the OCR service supplies that metadata.
 
 Terra 6.1 selected pages 1–10 on all three inputs under the current 50-image cap. The full-document variant reused those ten corrections and corrected the other 20 pages per input. The runner used the existing prompts and provider-default reasoning. Neither branch saw the reference. No extraction, evidence verification or approval ran.
 

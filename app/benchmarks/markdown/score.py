@@ -96,6 +96,7 @@ def measure(page, md):
         "as_heading": sum(clean(h) in roles for h in expected_headings),
         "columns": len(headings),
         "paragraphs": sum(clean(body) in text for _, body in page["columns"]),
+        "notes": int(clean(page["note"]) in text),
         "ordered": int(
             headings[0] >= 0 and all(a < b for a, b in itertools.pairwise(headings))
         ),

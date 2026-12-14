@@ -4,7 +4,7 @@ This opt-in Node module returns model observations to a caller. The existing inv
 
 ## Benchmark the Markdown
 
-See the [whole-document comparison](../benchmarks/markdown/RESULTS.md) for a 30-page digital PDF, two simulated scans, page-level fidelity and measured costs. The [offline replay](../benchmarks/markdown/README.md) scores all pages before extraction. It requires no API key.
+See the [whole-document comparison](../benchmarks/markdown/RESULTS.md) for a 30-page digital PDF, two simulated scans, page-level fidelity and measured costs. The [direct Mistral test](../benchmarks/markdown/DIRECT.md) also checks whether page notes survive when OCR groups them with footers. The [offline replay](../benchmarks/markdown/README.md) scores all pages before extraction. It requires no API key.
 
 ## Run a report
 

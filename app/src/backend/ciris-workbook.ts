@@ -525,11 +525,20 @@ export function extractCirisInventorySourceMetadata(
     if (/please explain your choice of gwp/i.test(label)) {
       continue;
     }
+    // When the value cell is missing, rowLabelAndNumber echoes the label as
+    // `text`. Never persist field-name echoes (breaks eCRF_1 re-export).
+    const normalizedValue = stringValue.toLowerCase().replace(/\s+/g, " ").trim();
+    if (
+      /^(inventory tool used|greenhouse gases included in inventory|global warming potential|description of overall methodology and tools used|compiler name|webpage)$/i.test(
+        normalizedValue,
+      )
+    ) {
+      continue;
+    }
     if (
       /global warming potential/i.test(label) ||
       (/\bgwp\b/i.test(label) && !/explain/i.test(label))
     ) {
-      // Prefer AR/IPCC assessment labels when the joined label includes them.
       meta.gwp = stringValue;
     } else if (/gases included|ghgs included/i.test(label)) {
       meta.gasesIncluded = stringValue;
@@ -544,8 +553,9 @@ export function extractCirisInventorySourceMetadata(
     ) {
       meta.methodology = stringValue;
     } else if (
-      /compiler name|\bcompiler\b|prepared by|contact person/i.test(label) &&
-      !/webpage|website/i.test(label)
+      /compiler name/i.test(label) ||
+      (/^compiler\b/i.test(label) &&
+        !/contact|email|department|webpage|website/i.test(label))
     ) {
       meta.compiler = stringValue;
     } else if (/\bwebpage\b|web page|\bwebsite\b/i.test(label)) {

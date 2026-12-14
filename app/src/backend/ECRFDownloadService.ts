@@ -837,6 +837,9 @@ export default class ECRFDownloadService {
   ) {
     if (value == null || String(value).trim() === "") return;
     const want = labelNeedle.toLowerCase().trim();
+    const normalizedValue = String(value).toLowerCase().replace(/\s+/g, " ").trim();
+    // Refuse to write a stored label-echo (bad import metadata).
+    if (normalizedValue === want || normalizedValue.startsWith(want)) return;
     const last = Math.min(worksheet.rowCount || 40, 40);
     for (let r = 1; r <= last; r++) {
       const row = worksheet.getRow(r);

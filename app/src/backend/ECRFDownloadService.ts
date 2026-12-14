@@ -106,7 +106,9 @@ export default class ECRFDownloadService {
       logger.warn("Failed to fetch city boundary or population");
     }
 
-    // File city context from the latest completed CIRIS import (city master still wins above).
+    // File city context from the latest completed CIRIS import. Prefer those
+    // population / land-area values on eCRF_1 so re-exports match the source
+    // workbook; fall back to city master / boundary service when absent.
     const fileCityContext = await this.loadImportCityContext(output.inventoryId);
 
     // prepare the data for sheet 1
@@ -116,8 +118,12 @@ export default class ECRFDownloadService {
       city_name: city.name,
       city_region: city.region,
       inventory_year: year,
-      city_population: cityPopulationData?.population,
-      city_area: cityBoundaryData?.area ?? city.area,
+      city_population:
+        fileCityContext?.population ?? cityPopulationData?.population,
+      city_area:
+        fileCityContext?.landAreaKm2 ??
+        cityBoundaryData?.area ??
+        city.area,
       city_boundary: fileCityContext?.boundaryType ?? "",
     };
 

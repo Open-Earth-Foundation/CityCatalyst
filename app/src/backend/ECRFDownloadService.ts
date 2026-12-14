@@ -17,6 +17,7 @@ import CityBoundaryService, {
 import { logger } from "@/modules/shared";
 import { toShort } from "@/util/notation-keys";
 import { isUnsplitSubsectorRef } from "@/util/GHGI/reported-totals";
+import { taxonomyScope } from "@/util/GHGI/gpc-ref-resolver";
 import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
 import { db } from "@/models";
 import { ImportStatusEnum } from "@/util/enums";
@@ -298,10 +299,19 @@ export default class ECRFDownloadService {
               const refSplit = referenceNoIdentifier.split(".");
               const sectorNo = refSplit[0];
               const sectorName = sectorNameMapping[sectorNo];
-              const scopeNo = refSplit[refSplit.length - 1];
-              totals[`${sectorName}${scopeNo}`] += replacementValue
-                ? BigInt(replacementValue)
-                : 0n;
+              // Scope comes from the GPC taxonomy, never the trailing digit
+              // (III.1.2 is scope 3, not 2 — CC-1421).
+              const scopeNo =
+                taxonomyScope(referenceNoIdentifier) ??
+                Number(refSplit[refSplit.length - 1]);
+              if (
+                sectorName &&
+                (scopeNo === 1 || scopeNo === 2 || scopeNo === 3)
+              ) {
+                totals[`${sectorName}${scopeNo}`] += replacementValue
+                  ? BigInt(replacementValue)
+                  : 0n;
+              }
             }
           } else if (targetIdentifier === "notation-key") {
             // Leave blank. Filling NE here invents a claim the city did not make.

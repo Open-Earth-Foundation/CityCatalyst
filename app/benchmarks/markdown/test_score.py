@@ -17,7 +17,15 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(totals["cells"], 4070)
         self.assertEqual(totals["as_heading"], 165)
         self.assertEqual(totals["columns"], 75)
+        self.assertEqual(totals["notes"], 30)
         self.assertEqual(totals["f1"], 100)
+
+    def test_note_and_running_footer_are_distinct(self):
+        body = self.md.removesuffix(self.p["footer"])
+        self.assertEqual(measure(self.p, body)[0]["notes"], 1)
+        without_note, _ = measure(self.p, body.replace(self.p["note"], ""))
+        self.assertEqual(without_note["notes"], 0)
+        self.assertEqual(without_note["exact"], 2)
 
     def test_column_swap(self):
         a, b = self.p["table"][1][1:3]

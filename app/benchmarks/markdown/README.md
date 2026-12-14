@@ -22,11 +22,13 @@ One paired case tests fidelity on these layouts. It cannot establish quality on 
 
 ### Additional diagnostics
 
-In both primary inputs, the only rendered OCR edits were substitutions of ASCII hyphens for the mathematical minus. Keep the primary results and test one additional simulated scan at 96 dpi with 1.6× the skew, 0.9 px Gaussian blur and JPEG quality 32. Report this exploratory condition separately. Count numeric matches after folding only U+2212 to U+002D, and count expected headings that actually render as heading elements. A heading printed as ordinary prose counts as preserved text but loses its structural role.
+In the OpenRouter run on both primary inputs, the only rendered OCR edits were substitutions of ASCII hyphens for the mathematical minus. Keep the primary results and test one additional simulated scan at 96 dpi with 1.6× the skew, 0.9 px Gaussian blur and JPEG quality 32. Report this exploratory condition separately. Count numeric matches after folding only U+2212 to U+002D, and count expected headings that actually render as heading elements. A heading printed as ordinary prose counts as preserved text but loses its structural role.
 
-## Reproduce the December 2026 run
+After inspecting the direct Mistral response, we added an exploratory note check to both routes. Each page contains a numbered retention note just above its footer. The `notes` column counts pages with the full note in normalized rendered text. Check the note independently of the running page number, heading roles and table contents. Missing a note can change how a reader interprets empty cells.
 
-The [results](RESULTS.md) and [summary](summary.csv) are committed with the feature. The [benchmark branch](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/benchmark/markdown-fidelity/app/benchmarks/markdown/harborfield) holds only synthetic documents and corresponding outputs in its Harborfield directory. Keep real reports, raw provider payloads, local keys and other run directories out of Git.
+## Reproduce the December 2026 runs
+
+See the [OpenRouter parser results](RESULTS.md) and [scores](summary.csv), and the [direct Mistral results](DIRECT.md) and [scores](direct-summary.csv). The [benchmark branch](https://github.com/Open-Earth-Foundation/CityCatalyst/tree/benchmark/markdown-fidelity/app/benchmarks/markdown/harborfield) holds only synthetic documents and corresponding outputs in its Harborfield directory. Keep real reports, raw provider payloads, local keys and other run directories out of Git.
 
 Run from `app/` with Python 3.12. Replay the saved Markdown without provider access and compare all section scores.
 
@@ -41,6 +43,8 @@ mkdir -p "$B/out/replay"
 git archive origin/benchmark/markdown-fidelity "$B/harborfield" | tar -xf - -C "$B/out/replay" --strip-components=3
 "$P" "$B/score.py" "$B/out/replay"
 diff -u "$B/summary.csv" "$B/out/replay/summary.csv"
+"$P" "$B/score.py" "$B/out/replay/direct"
+diff -u "$B/direct-summary.csv" "$B/out/replay/direct/summary.csv"
 ```
 
 For a new experiment, the generator also needs the Lato Regular, Bold and Heavy TrueType fonts. Pass their folder as a second argument if they are outside `/usr/share/fonts/truetype/lato`. The generator checks the text of every PDF page against its source and verifies both scans have 30 pages with no text layer.
@@ -51,7 +55,7 @@ For a new experiment, the generator also needs the Lato Regular, Bold and Heavy 
 
 ### Paid run
 
-Install the app dependencies with `npm ci` on Node 22.13+ and fetch the pinned baseline if the local clone lacks it. Use only `app/.env` from this checkout. The measured route uses `OPENROUTER_API_KEY` for the Mistral file parser and Terra. Omit `--router-ocr` on both invocations for the direct Mistral route, which also requires `MISTRAL_API_KEY`. Use a separate output directory for each configuration. The runner saves successful responses so the same command can resume interrupted work. Follow the two primary inputs with the lower-resolution condition before scoring.
+Install the app dependencies with `npm ci` on Node 22.13+ and fetch the pinned baseline if the local clone lacks it. Use only `app/.env` from this checkout. The OpenRouter route uses `OPENROUTER_API_KEY` for the Mistral file parser and Terra. Omit `--router-ocr` on both invocations for the direct Mistral route, which also requires `MISTRAL_API_KEY`. Use a separate output directory for each configuration. The runner saves successful responses so the same command can resume interrupted work. Follow the two primary inputs with the lower-resolution condition before scoring.
 
 ```sh
 git fetch origin 49129f7351658079f28685c721226d688a2f0101

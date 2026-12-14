@@ -16,6 +16,7 @@ import { CLAIM_FIELDS, fieldById } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
+import type { TextMatch } from "./text-match";
 
 export const VERIFY_RULE_VERSION = "1";
 
@@ -24,10 +25,6 @@ export interface ObservationVerification {
   status: FieldStatus;
   fields: Partial<Record<ClaimField, FieldOutcome>>;
   issues: Issue[];
-}
-
-export interface TextMatch {
-  normalize(text: string): string;
 }
 
 /**

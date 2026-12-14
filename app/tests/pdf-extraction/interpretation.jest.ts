@@ -82,6 +82,7 @@ function ghgiProse(
   quote: string,
   interpretation: Interpretation,
   scope: string | null = "Scope 1",
+  valueEvidence = "e1",
 ): CheckedResult {
   return run(
     ghgiAdapter,
@@ -97,7 +98,7 @@ function ghgiProse(
         reference: null,
       },
       claimEvidence: {
-        value: "e1",
+        value: valueEvidence,
         unit: "e1",
         scope: scope === null ? null : "e1",
         year: null,
@@ -321,6 +322,37 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     expect(o.verification.status).toBe("failed");
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_flagged", "value"],
+    ]);
+  });
+
+  it("keeps the issue of a value already sent to review", () => {
+    const result = ghgiProse(
+      "1.25E-03",
+      "Residential Scope 1 emissions were 1.25E-03 tCO2e.",
+      { ...AFFIRMED_AMOUNT, statement: "negated" },
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "ambiguous_number_format",
+    });
+    expect(o.verification.status).toBe("needs_review");
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_flagged", "value"],
+    ]);
+  });
+
+  it("finds no support for a reasonQuote when the value cites no evidence", () => {
+    const result = ghgiProse(
+      "1200",
+      ABSOLUTE_SENTENCE,
+      { ...AFFIRMED_AMOUNT, reasonQuote: "were 1200" },
+      "Scope 1",
+      "missing",
+    );
+    expect(result.observations[0].verification.status).not.toBe("verified");
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_unsupported", "value"],
     ]);
   });
 });

@@ -1,4 +1,7 @@
-import type { TextMatch } from "./verify-evidence";
+/** How quotes are normalized before they are compared with the page text. */
+export interface TextMatch {
+  normalize(text: string): string;
+}
 
 /**
  * Composes accents, and folds ligatures only: full NFKC would also fold

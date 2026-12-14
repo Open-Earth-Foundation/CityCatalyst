@@ -11,7 +11,7 @@ import type {
   InterpretationQuantity,
   ObservationValueKind,
 } from "./contracts";
-import type { TextMatch } from "./verify-evidence";
+import type { TextMatch } from "./text-match";
 
 export type InterpretationIssueCode =
   "interpretation_unsupported" | "interpretation_flagged";

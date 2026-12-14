@@ -14,3 +14,4 @@ Every observation also returns `interpretation`, your reading of what the docume
 - `quantity`: for a number value, what kind of amount it is. `absolute` for a total amount; `per_unit` for an amount per person, per household or per other unit ("12 t for each resident"); `share` for a percentage or fraction; `range` for a span or bound ("between 100 and 200", "up to 50"). Use `null` for a text value and for a notation.
 - `reason`: one short sentence that explains your reading.
 - `reasonQuote`: the words that show your reading, copied verbatim from the quote of the evidence item that `claimEvidence.value` cites, or `null` when no particular words do.
+- For a table cell, `reasonQuote` is usually `null`: the cell is the quote, and words from the row or column header belong in `locator`, not in `reasonQuote`.

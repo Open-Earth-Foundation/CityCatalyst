@@ -20,6 +20,7 @@ import type {
   ParsedTable,
 } from "@/backend/pdf-extraction/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
+import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
 type Evidence = CandidateOutput["evidence"][number];
@@ -54,6 +55,7 @@ function observation(
     printed: claims,
     claimEvidence,
     componentOf: null,
+    interpretation: fieldId === "hazard" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
   };
 }
 

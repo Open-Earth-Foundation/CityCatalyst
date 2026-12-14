@@ -213,6 +213,7 @@ export function buildCheckedResult(input: {
       notation: c.valueKind === "notation" ? c.printed.value : null,
       parsed: conv.parsed,
       normalized: conv.normalized,
+      interpretation: c.interpretation,
       verification: {
         status,
         fields,

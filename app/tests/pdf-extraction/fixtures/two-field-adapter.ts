@@ -14,7 +14,7 @@ import {
  */
 const CLAIMS: readonly ClaimField[] = ["value", "unit", "year"];
 const FIELDS: readonly AdapterField[] = [
-  { id: "population", valueKind: "number" },
+  { id: "population", valueKind: "number", acceptedQuantities: ["absolute"] },
   { id: "hazard", valueKind: "text" },
 ];
 

@@ -26,6 +26,8 @@ Notes:
   Year 2022" heading, not in any row's quote, and the verifier ties year to the
   value's quote. This keeps the unresolved-scope variant at exactly one
   needs-review observation (Commercial).
+- Every observation's `interpretation` is `affirmed`, `absolute`, with a short
+  reason and `reasonQuote: null`, so the interpretation check flags no row.
 
 To replace these with a real capture, run the OCR and the extraction once with
 provider credentials, save them under the same names with `synthetic: false`
@@ -35,3 +37,7 @@ and the reported model and token usage, then fill `PRICE_TABLE` in `pricing.ts`.
 they define `test.two_fields`, an adapter used only by
 `two-field-adapter.jest.ts` and never registered, with a number field
 (`population`, no conversion) and a text field (`hazard`).
+
+`interpretations.ts` holds the interpretations test candidates use when the
+test is not about the interpretation: an affirmed absolute amount, and the same
+with no quantity for text values and notations.

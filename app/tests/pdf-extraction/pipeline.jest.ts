@@ -24,6 +24,7 @@ import type {
   Issue,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
+import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
 const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
@@ -121,6 +122,7 @@ describe("checked evidence for a single observation", () => {
             ...claimEvidence,
           },
           componentOf: null,
+          interpretation: AFFIRMED_AMOUNT,
         },
       ],
       evidence: [valueEvidence, ...otherEvidence].map((e) => ({
@@ -1322,6 +1324,7 @@ describe("pipeline", () => {
                 reference: null,
               },
               componentOf: null,
+              interpretation: AFFIRMED_AMOUNT,
             },
           ],
           evidence: [
@@ -1383,6 +1386,7 @@ describe("pipeline", () => {
                 reference: null,
               },
               componentOf: null,
+              interpretation: AFFIRMED_AMOUNT,
             },
           ],
           evidence: [
@@ -1555,6 +1559,7 @@ describe("pipeline", () => {
                 reference: null,
               },
               componentOf: null,
+              interpretation: AFFIRMED_AMOUNT,
             },
           ],
           evidence: [
@@ -1662,6 +1667,7 @@ describe("adapter check issues reach the status (R26)", () => {
             reference: reference ? `e${i}` : null,
           },
           componentOf,
+          interpretation: AFFIRMED_AMOUNT,
         })),
         evidence: quotes.map((quote, i) => ({
           id: `e${i}`,
@@ -1763,6 +1769,8 @@ describe("a reported notation instead of a number", () => {
         reference: null,
       },
       componentOf: null,
+      interpretation:
+        row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
     })),
     evidence: rows.map((row, i) => ({
       id: `e${i}`,

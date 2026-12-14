@@ -10,6 +10,7 @@ import {
   type FailureCode,
   toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
+import { AFFIRMED_AMOUNT } from "./fixtures/interpretations";
 
 const validRequest = {
   contractVersion: "1",
@@ -130,6 +131,7 @@ describe("PDF extraction contracts", () => {
         reference: null,
       },
       componentOf: null,
+      interpretation: AFFIRMED_AMOUNT,
     };
     const output = {
       observations: [observation],
@@ -169,6 +171,7 @@ describe("PDF extraction contracts", () => {
           printed,
           claimEvidence: { value: "ev_1", year: null },
           componentOf: null,
+          interpretation: AFFIRMED_AMOUNT,
         },
       ],
       evidence: [],

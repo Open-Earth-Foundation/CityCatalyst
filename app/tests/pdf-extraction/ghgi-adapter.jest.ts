@@ -14,6 +14,7 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import { loadAdapterPrompt } from "@/backend/pdf-extraction/registry";
 import * as z from "zod/v4";
+import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
 
 function obs(
   n: number,
@@ -44,6 +45,7 @@ function obs(
     normalized: normalized
       ? { value: normalized, unit: "t_CO2e", rule: "identity" }
       : null,
+    interpretation: opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
     verification: { status: "verified", fields: {}, ruleVersion: "1" },
   };
 }

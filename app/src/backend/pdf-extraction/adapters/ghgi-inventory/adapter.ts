@@ -32,6 +32,7 @@ const FIELDS: readonly AdapterField[] = [
     valueKind: "number",
     conversion: co2eConversion,
     notations: ["NE", "NO", "IE", "NA", "C"],
+    acceptedQuantities: ["absolute"],
   },
 ];
 

@@ -22,7 +22,9 @@ export type IssueCode =
   | "scope_unresolved"
   | "visual_review_required"
   | "unknown_reference"
-  | "total_mismatch";
+  | "total_mismatch"
+  | "interpretation_flagged"
+  | "interpretation_unsupported";
 export type NumberFormat = "en-US" | "de-DE";
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type FailureCode =
@@ -79,6 +81,42 @@ export const candidateEvidenceSchema = z.strictObject({
  */
 export type ObservationValueKind = "value" | "notation";
 
+export const INTERPRETATION_STATEMENTS = [
+  "affirmed",
+  "negated",
+  "conditional",
+] as const;
+export const INTERPRETATION_QUANTITIES = [
+  "absolute",
+  "per_unit",
+  "share",
+  "range",
+] as const;
+export type InterpretationQuantity = (typeof INTERPRETATION_QUANTITIES)[number];
+
+/**
+ * How the model reads the sentence or cell around a value: whether the
+ * document states it, denies it or makes it depend on something, and what kind
+ * of amount a number is. Code cannot read natural language reliably, so it
+ * only checks the words the model cites and sends anything unusual to review.
+ */
+export interface Interpretation {
+  statement: (typeof INTERPRETATION_STATEMENTS)[number];
+  /** Number values only; null for text values and notations. */
+  quantity: InterpretationQuantity | null;
+  /** One short sentence. */
+  reason: string;
+  /** Words copied from the quote the value cites, or null. */
+  reasonQuote: string | null;
+}
+
+const interpretationSchema = z.strictObject({
+  statement: z.enum(INTERPRETATION_STATEMENTS),
+  quantity: z.enum(INTERPRETATION_QUANTITIES).nullable(),
+  reason: z.string(),
+  reasonQuote: z.string().nullable(),
+});
+
 export interface CandidateOutput {
   observations: Array<{
     fieldId: string;
@@ -89,6 +127,7 @@ export interface CandidateOutput {
     /** An evidence id per declared claim; null when the claim has none. */
     claimEvidence: Partial<Record<ClaimField, string | null>>;
     componentOf: number | null;
+    interpretation: Interpretation;
   }>;
   evidence: Array<z.infer<typeof candidateEvidenceSchema>>;
   /** The physical pages the model searched for each field. A field without an entry was not searched. */
@@ -126,6 +165,7 @@ export function buildCandidateSchema(input: {
     printed: z.strictObject(printed),
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
+    interpretation: interpretationSchema,
   });
   return z.strictObject({
     observations: z.array(observation),
@@ -158,6 +198,11 @@ export interface AdapterField {
    * prompt from it: the adapter's prompt documents the same keys by hand.
    */
   notations?: readonly string[];
+  /**
+   * The kinds of amount a number field reports. Without a list a number field
+   * accepts only "absolute"; text fields ignore it.
+   */
+  acceptedQuantities?: readonly InterpretationQuantity[];
 }
 
 export function acceptsNotation(field: AdapterField): boolean {
@@ -224,6 +269,13 @@ export interface CheckedObservation {
     numberFormat: NumberFormat | "none";
   } | null;
   normalized: { value: string; unit: string; rule: string } | null;
+  /**
+   * The model's reading of the value, copied as returned. It is model-sourced:
+   * code checks only that `reasonQuote` comes from the cited quote and sends
+   * anything other than an affirmed amount of an accepted kind to review. The
+   * number itself is code-verified on the page.
+   */
+  interpretation: Interpretation;
   verification: {
     status: FieldStatus;
     fields: Partial<Record<ClaimField, FieldOutcome>>;

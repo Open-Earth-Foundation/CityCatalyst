@@ -28,7 +28,13 @@
             "rowLabel": "e1",
             "reference": null
           },
-          "componentOf": null
+          "componentOf": null,
+          "interpretation": {
+            "statement": "affirmed",
+            "quantity": "absolute",
+            "reason": "The row reports the emissions amount for this sector.",
+            "reasonQuote": null
+          }
         },
         {
           "fieldId": "ghgi.emissions_cell",
@@ -49,7 +55,13 @@
             "rowLabel": "e2",
             "reference": null
           },
-          "componentOf": null
+          "componentOf": null,
+          "interpretation": {
+            "statement": "affirmed",
+            "quantity": "absolute",
+            "reason": "The row reports the emissions amount for this sector.",
+            "reasonQuote": null
+          }
         },
         {
           "fieldId": "ghgi.emissions_cell",
@@ -70,7 +82,13 @@
             "rowLabel": "e3",
             "reference": null
           },
-          "componentOf": null
+          "componentOf": null,
+          "interpretation": {
+            "statement": "affirmed",
+            "quantity": "absolute",
+            "reason": "The row reports the emissions amount for this sector.",
+            "reasonQuote": null
+          }
         },
         {
           "fieldId": "ghgi.emissions_cell",
@@ -91,7 +109,13 @@
             "rowLabel": "e4",
             "reference": null
           },
-          "componentOf": null
+          "componentOf": null,
+          "interpretation": {
+            "statement": "affirmed",
+            "quantity": "absolute",
+            "reason": "The row reports the emissions amount for this sector.",
+            "reasonQuote": null
+          }
         }
       ],
       "evidence": [

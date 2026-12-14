@@ -13,6 +13,7 @@ import type {
   Issue,
 } from "./contracts";
 import { CLAIM_FIELDS, fieldById } from "./contracts";
+import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 
@@ -1025,7 +1026,8 @@ export function verifyObservations(
 
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
-    const { valueKind, conversion } = fieldById(fields, obs.fieldId);
+    const adapterField = fieldById(fields, obs.fieldId);
+    const { valueKind, conversion } = adapterField;
     const notation = obs.valueKind === "notation";
     // Each field reads units in its own vocabulary, never in another field's.
     // A number field without a conversion knows no unit, so its range, scale
@@ -1106,6 +1108,32 @@ export function verifyObservations(
           code: outcome.issue,
           observationId,
           field,
+        });
+      }
+    }
+
+    // The model's interpretation can only send the value to review: a failed
+    // value stays failed, and every flag is reported for the reviewer.
+    const flags = checkInterpretation({
+      interpretation: obs.interpretation,
+      field: adapterField,
+      valueKind: obs.valueKind,
+      valueQuote: ev?.quote,
+      textMatch,
+    });
+    if (flags.length > 0) {
+      if (outcomes.value?.status === "verified")
+        outcomes.value = review(flags[0]);
+      if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
+      const { statement, quantity, reason, reasonQuote } = obs.interpretation;
+      for (const code of flags) {
+        issueCount += 1;
+        issues.push({
+          id: `i${issueCount}`,
+          code,
+          observationId,
+          field: "value",
+          detail: { statement, quantity, reason, reasonQuote },
         });
       }
     }

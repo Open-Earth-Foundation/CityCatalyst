@@ -1,0 +1,489 @@
+import { describe, expect, it } from "@jest/globals";
+import {
+  buildCheckedResult,
+  convertObservations,
+  parseCandidates,
+} from "@/backend/pdf-extraction/pipeline";
+import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
+import type {
+  CandidateOutput,
+  CheckedResult,
+  ExtractionAdapter,
+  Interpretation,
+} from "@/backend/pdf-extraction/contracts";
+import type {
+  PageTextResult,
+  ParsedTable,
+} from "@/backend/pdf-extraction/page-text";
+import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import { twoFieldAdapter } from "./fixtures/two-field-adapter";
+
+type Observation = CandidateOutput["observations"][number];
+
+const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult => ({
+  pages: new Map([[1, { page: 1, text, tables }]]),
+  documentPages: 1,
+  producer: "test",
+});
+
+function run(
+  adapter: ExtractionAdapter,
+  observation: Observation,
+  quote: string,
+  page: PageTextResult = onPage(quote),
+  kind: "text" | "table" = "text",
+): CheckedResult {
+  const candidates: CandidateOutput = {
+    observations: [observation],
+    evidence: [
+      {
+        id: "e1",
+        page: 1,
+        printedPageLabel: null,
+        kind,
+        quote,
+        locator:
+          kind === "table"
+            ? { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" }
+            : null,
+      },
+    ],
+    pagesReviewed: [{ fieldId: observation.fieldId, pages: [1] }],
+  };
+  const parsed = parseCandidates(adapter, candidates);
+  const verification = verifyObservations(
+    parsed.output,
+    page.pages,
+    defaultTextMatch,
+    adapter.fields,
+  );
+  const conversion = convertObservations(parsed, verification, adapter);
+  return buildCheckedResult({
+    runId: "run-1",
+    source: { documentId: "doc-1", version: 1 },
+    adapter,
+    parsed,
+    verification,
+    conversion,
+    pageText: page,
+    lineage: {
+      rawOutputRef: "extraction:run-1:1",
+      verificationRef: "verification:run-1:1",
+      conversionRef: "conversion:run-1:1",
+    },
+  });
+}
+
+/** A GHGI amount cited from prose; the quote is the whole sentence. */
+function ghgiProse(
+  value: string,
+  quote: string,
+  interpretation: Interpretation,
+  scope: string | null = "Scope 1",
+): CheckedResult {
+  return run(
+    ghgiAdapter,
+    {
+      fieldId: "ghgi.emissions_cell",
+      valueKind: "value",
+      printed: {
+        value,
+        unit: "tCO2e",
+        scope,
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      claimEvidence: {
+        value: "e1",
+        unit: "e1",
+        scope: scope === null ? null : "e1",
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      componentOf: null,
+      interpretation,
+    },
+    quote,
+  );
+}
+
+const ABSOLUTE_SENTENCE = "Residential Scope 1 emissions were 1200 tCO2e.";
+
+const interpretationIssues = (result: CheckedResult) =>
+  result.issues
+    .filter((i) => i.code.startsWith("interpretation_"))
+    .map((i) => [i.code, i.field]);
+
+describe("the model's interpretation of a GHGI amount in prose", () => {
+  it("keeps an affirmed absolute amount verified", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT);
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(o.verification.status).toBe("verified");
+    expect(o.normalized?.value).toBe("1200");
+    expect(interpretationIssues(result)).toEqual([]);
+  });
+
+  it("copies the interpretation into the checked observation", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT);
+    expect(result.observations[0].interpretation).toEqual(AFFIRMED_AMOUNT);
+  });
+
+  it("sends an amount per resident to review", () => {
+    const interpretation: Interpretation = {
+      statement: "affirmed",
+      quantity: "per_unit",
+      reason: "The amount is per resident, not a total.",
+      reasonQuote: "for each resident",
+    };
+    const result = ghgiProse(
+      "12",
+      "Residential Scope 1 emissions were 12 tCO2e for each resident.",
+      interpretation,
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(o.verification.status).toBe("needs_review");
+    expect(o.normalized).toBeNull();
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: "interpretation_flagged",
+        observationId: "obs_1",
+        field: "value",
+        detail: {
+          statement: "affirmed",
+          quantity: "per_unit",
+          reason: "The amount is per resident, not a total.",
+          reasonQuote: "for each resident",
+        },
+      }),
+    );
+  });
+
+  it.each([
+    [
+      "Residential Scope 1 emissions were NOT 1200 tCO2e.",
+      "were NOT",
+      "Scope 1",
+    ],
+    ["As emissões residenciais não foram 1200 tCO2e.", "não foram", null],
+  ])(
+    "sends the negated amount in %j to review",
+    (sentence, reasonQuote, scope) => {
+      const result = ghgiProse(
+        "1200",
+        sentence,
+        {
+          statement: "negated",
+          quantity: "absolute",
+          reason: "The sentence says the amount was not reached.",
+          reasonQuote,
+        },
+        scope,
+      );
+      const [o] = result.observations;
+      expect(o.verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(o.verification.status).toBe("needs_review");
+      expect(interpretationIssues(result)).toEqual([
+        ["interpretation_flagged", "value"],
+      ]);
+    },
+  );
+
+  it("sends a conditional amount to review", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      statement: "conditional",
+    });
+    expect(result.observations[0].verification.fields.value?.issue).toBe(
+      "interpretation_flagged",
+    );
+  });
+
+  it.each(["share", "range", null] as const)(
+    "sends a %j quantity to review on a field that accepts only absolute amounts",
+    (quantity) => {
+      const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+        ...AFFIRMED_AMOUNT,
+        quantity,
+      });
+      expect(result.observations[0].verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+    },
+  );
+
+  it("sends a reasonQuote the cited quote does not hold to review", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      reasonQuote: "per capita",
+    });
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_unsupported",
+    });
+    expect(o.verification.status).toBe("needs_review");
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_unsupported", "value"],
+    ]);
+  });
+
+  it("matches the reasonQuote after quote normalization", () => {
+    const result = ghgiProse(
+      "1200",
+      "Residential Scope 1 emissions were **NOT**  1200 tCO2e.",
+      {
+        statement: "negated",
+        quantity: "absolute",
+        reason: "The sentence denies the amount.",
+        reasonQuote: "were NOT 1200",
+      },
+    );
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_flagged", "value"],
+    ]);
+  });
+
+  it("does not match the reasonQuote ignoring case", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      reasonQuote: "RESIDENTIAL",
+    });
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_unsupported", "value"],
+    ]);
+  });
+
+  it("reports every failing check, the reasonQuote first", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      statement: "negated",
+      quantity: "per_unit",
+      reason: "Made up.",
+      reasonQuote: "not in the quote",
+    });
+    expect(result.observations[0].verification.fields.value?.issue).toBe(
+      "interpretation_unsupported",
+    );
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_unsupported", "value"],
+      ["interpretation_flagged", "value"],
+    ]);
+  });
+
+  it("keeps a failed value failed and still reports the interpretation", () => {
+    const result = run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "value",
+        printed: {
+          value: "1200",
+          unit: "tCO2e",
+          scope: "Scope 1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: "e1",
+          scope: "e1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        interpretation: { ...AFFIRMED_AMOUNT, statement: "negated" },
+      },
+      ABSOLUTE_SENTENCE,
+      onPage("A different page."),
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+    expect(o.verification.status).toBe("failed");
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_flagged", "value"],
+    ]);
+  });
+});
+
+describe("the model's interpretation of a GHGI notation", () => {
+  const notation = (interpretation: Interpretation) =>
+    run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "notation",
+        printed: {
+          value: "NE",
+          unit: null,
+          scope: "Scope 1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: null,
+          scope: "e1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        interpretation,
+      },
+      "NE",
+      onPage("...", [
+        {
+          id: "t1",
+          headers: ["Sector", "Scope 1 (tCO2e)"],
+          rows: [["Residential", "NE"]],
+        },
+      ]),
+      "table",
+    );
+
+  it("ignores the quantity of a notation", () => {
+    const result = notation({ ...AFFIRMED_TEXT, quantity: "per_unit" });
+    expect(result.observations[0].verification.status).toBe("verified");
+    expect(interpretationIssues(result)).toEqual([]);
+  });
+
+  it("sends a negated notation to review", () => {
+    const result = notation({ ...AFFIRMED_TEXT, statement: "negated" });
+    expect(result.observations[0].verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+  });
+
+  it("sends a notation whose reasonQuote is not in the cell to review", () => {
+    const result = notation({ ...AFFIRMED_TEXT, reasonQuote: "not estimated" });
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_unsupported", "value"],
+    ]);
+  });
+});
+
+describe("the model's interpretation of the two-field adapter's values", () => {
+  const PAGE =
+    "The city had 125,000 residents in 2024. Flooding affects the eastern districts.";
+  const hazard = (interpretation: Interpretation) =>
+    run(
+      twoFieldAdapter,
+      {
+        fieldId: "hazard",
+        valueKind: "value",
+        printed: { value: "Flooding", unit: null, year: null },
+        claimEvidence: { value: "e1", unit: null, year: null },
+        componentOf: null,
+        interpretation,
+      },
+      "Flooding affects the eastern districts.",
+      onPage(PAGE),
+    );
+  const population = (
+    interpretation: Interpretation,
+    adapter: ExtractionAdapter = twoFieldAdapter,
+  ) =>
+    run(
+      adapter,
+      {
+        fieldId: "population",
+        valueKind: "value",
+        printed: { value: "125,000", unit: null, year: "2024" },
+        claimEvidence: { value: "e1", unit: null, year: "e1" },
+        componentOf: null,
+        interpretation,
+      },
+      "The city had 125,000 residents in 2024.",
+      onPage(PAGE),
+    );
+
+  it("keeps an affirmed text value verified", () => {
+    const result = hazard(AFFIRMED_TEXT);
+    expect(result.observations[0].verification.status).toBe("verified");
+    expect(interpretationIssues(result)).toEqual([]);
+  });
+
+  it("ignores a quantity on a text value", () => {
+    const result = hazard({ ...AFFIRMED_TEXT, quantity: "per_unit" });
+    expect(result.observations[0].verification.status).toBe("verified");
+  });
+
+  it("sends a negated text value to review", () => {
+    const result = hazard({ ...AFFIRMED_TEXT, statement: "negated" });
+    expect(result.observations[0].verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(result.observations[0].verification.status).toBe("needs_review");
+  });
+
+  it("keeps an affirmed absolute population verified", () => {
+    expect(
+      population(AFFIRMED_AMOUNT).observations[0].verification.fields.value
+        ?.status,
+    ).toBe("verified");
+  });
+
+  it("sends a population without a quantity to review", () => {
+    expect(
+      population(AFFIRMED_TEXT).observations[0].verification.fields.value,
+    ).toEqual({ status: "needs_review", issue: "interpretation_flagged" });
+  });
+
+  it("accepts the quantities a field lists", () => {
+    const adapter: ExtractionAdapter = {
+      ...twoFieldAdapter,
+      fields: twoFieldAdapter.fields.map((f) =>
+        f.id === "population"
+          ? { ...f, acceptedQuantities: ["absolute", "share"] }
+          : f,
+      ),
+    };
+    const result = population(
+      { ...AFFIRMED_AMOUNT, quantity: "share" },
+      adapter,
+    );
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
+  });
+
+  it("accepts only absolute amounts on a number field without a list", () => {
+    const adapter: ExtractionAdapter = {
+      ...twoFieldAdapter,
+      fields: twoFieldAdapter.fields.map((f) =>
+        f.id === "population" ? { id: f.id, valueKind: f.valueKind } : f,
+      ),
+    };
+    expect(
+      population(AFFIRMED_AMOUNT, adapter).observations[0].verification.fields
+        .value?.status,
+    ).toBe("verified");
+    expect(
+      population({ ...AFFIRMED_AMOUNT, quantity: "per_unit" }, adapter)
+        .observations[0].verification.fields.value?.issue,
+    ).toBe("interpretation_flagged");
+  });
+});

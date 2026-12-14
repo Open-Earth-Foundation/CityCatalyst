@@ -49,6 +49,7 @@ describe.each([
       for (const nested of [
         "observations.items.properties.printed",
         "observations.items.properties.claimEvidence",
+        "observations.items.properties.interpretation",
         "evidence.items.properties.locator.anyOf[0]",
         "pagesReviewed.items",
       ]) {
@@ -91,6 +92,12 @@ describe("strict candidate output", () => {
         printed: { value: "125,000", unit: null, year: "2024" },
         claimEvidence: { value: "ev_1", unit: null, year: "ev_1" },
         componentOf: null,
+        interpretation: {
+          statement: "affirmed",
+          quantity: "absolute",
+          reason: "The sentence states the number of residents.",
+          reasonQuote: null,
+        },
       },
     ],
     evidence: [evidence],
@@ -124,6 +131,41 @@ describe("strict candidate output", () => {
     expect(() => parse({ ...output, observations: [observation] })).toThrow(
       invalid,
     );
+  });
+
+  it("rejects an observation that omits interpretation", () => {
+    const { interpretation: _omitted, ...observation } = output.observations[0];
+    expect(() => parse({ ...output, observations: [observation] })).toThrow(
+      invalid,
+    );
+  });
+
+  it.each(["statement", "quantity", "reason", "reasonQuote"])(
+    "rejects an interpretation that omits %s",
+    (key) => {
+      const [observation] = output.observations;
+      const {
+        [key as keyof typeof observation.interpretation]: _omitted,
+        ...interpretation
+      } = observation.interpretation;
+      expect(() =>
+        parse({
+          ...output,
+          observations: [{ ...observation, interpretation }],
+        }),
+      ).toThrow(invalid);
+    },
+  );
+
+  it.each([
+    ["statement", "doubtful"],
+    ["quantity", "estimate"],
+  ])("rejects an interpretation whose %s is %j", (key, value) => {
+    const [observation] = output.observations;
+    const interpretation = { ...observation.interpretation, [key]: value };
+    expect(() =>
+      parse({ ...output, observations: [{ ...observation, interpretation }] }),
+    ).toThrow(invalid);
   });
 
   it("rejects claimEvidence that omits a declared claim", () => {

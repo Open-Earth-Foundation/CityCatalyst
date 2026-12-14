@@ -12,6 +12,7 @@ import {
 } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
+import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
 
 type Evidence = CandidateOutput["evidence"][number];
 type Observation = CandidateOutput["observations"][number];
@@ -66,6 +67,8 @@ function observation(input: ObsInput): Observation {
     printed,
     claimEvidence,
     componentOf: null,
+    interpretation:
+      input.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
   };
 }
 

@@ -144,6 +144,21 @@ export const GAP_LABEL: Record<FundingGap, Localized> = {
   ),
 };
 
+/** The same gaps in two or three words, for a row of the list. */
+export const GAP_SHORT: Record<FundingGap, Localized> = {
+  self_deliverable: l("Self-deliverable", "Executável pelo município"),
+  credit_available: l("Credit available", "Crédito disponível"),
+  needs_technical_assistance: l(
+    "Needs technical assistance",
+    "Requer assistência técnica",
+  ),
+  needs_cofinance: l("Needs co-finance", "Requer cofinanciamento"),
+  needs_cofinance_and_ta: l(
+    "Needs co-finance and assistance",
+    "Requer cofinanciamento e assistência",
+  ),
+};
+
 export const GAP_MEANING: Record<FundingGap, Localized> = {
   self_deliverable: l(
     "Start with municipal planning, routine procurement or a small external opportunity, then confirm the project cost.",

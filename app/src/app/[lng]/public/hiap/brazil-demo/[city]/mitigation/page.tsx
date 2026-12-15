@@ -1,10 +1,11 @@
 "use client";
 import React from "react";
-import { TrackHome } from "../../_components/TrackHome";
+import { MitigationHomeNext } from "../../_components/next/MitigationHomeNext";
 
+/** BR-M1 — the mitigation home on the same kit as adaptation: shifts in order. */
 export default function Page(props: {
   params: Promise<{ lng: string; city: string }>;
 }) {
   const { lng, city } = React.use(props.params);
-  return <TrackHome lng={lng} citySlug={city} track="mitigation" />;
+  return <MitigationHomeNext lng={lng} citySlug={city} />;
 }

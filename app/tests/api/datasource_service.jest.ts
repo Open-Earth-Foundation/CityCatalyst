@@ -88,8 +88,9 @@ describe("DataSourceService.applyGlobalAPISource", () => {
     if (!inventoryValue) {
       expect(inventoryValue).toBeTruthy();
     } else {
+      // CC-1406: decimalToBigInt rounds half-up (was trunc).
       expect(inventoryValue.co2eq).toBe(
-        Math.trunc(Number(data.totals.emissions.co2eq_100yr)).toString(),
+        Math.round(Number(data.totals.emissions.co2eq_100yr)).toString(),
       );
 
       const gasValuesInventory = await db.models.GasValue.findAll({
@@ -100,13 +101,13 @@ describe("DataSourceService.applyGlobalAPISource", () => {
         expect.arrayContaining(["CO2", "N2O", "CH4"]),
       );
       expect(gasValuesInventory.find((e) => e.gas === "CO2")!.gasAmount).toBe(
-        Math.trunc(Number(data.totals.emissions.co2_mass)).toString(),
+        Math.round(Number(data.totals.emissions.co2_mass)).toString(),
       );
       expect(gasValuesInventory.find((e) => e.gas === "N2O")!.gasAmount).toBe(
-        Math.trunc(Number(data.totals.emissions.n2o_mass)).toString(),
+        Math.round(Number(data.totals.emissions.n2o_mass)).toString(),
       );
       expect(gasValuesInventory.find((e) => e.gas === "CH4")!.gasAmount).toBe(
-        Math.trunc(Number(data.totals.emissions.ch4_mass)).toString(),
+        Math.round(Number(data.totals.emissions.ch4_mass)).toString(),
       );
 
       const activityValues = await db.models.ActivityValue.findAll({
@@ -115,7 +116,7 @@ describe("DataSourceService.applyGlobalAPISource", () => {
       expect(activityValues.length).toBe(3);
       expect(activityValues).toContainEqual(
         expect.objectContaining({
-          co2eq: "670687678",
+          co2eq: "670687679",
           co2eqYears: 100,
           datasourceId: null,
           inventoryValueId: inventoryValue.id,

@@ -2,8 +2,6 @@
   {
     "id": "rate.per_capita.en",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1.2 tCO2e per capita.",
     "candidate": {
@@ -26,33 +24,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required"]
+      }
+    }
   },
   {
     "id": "rate.per_capita.pt",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1,2 tCO2e por habitante.",
     "candidate": {
@@ -75,33 +69,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "rate.per_capita.es",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1,2 tCO2e por habitante.",
     "candidate": {
@@ -124,33 +114,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "rate.per_floor_area.en",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions from commercial buildings were 0.8 tCO2e per m² of floor area.",
     "candidate": {
@@ -173,33 +159,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required"]
+      }
+    }
   },
   {
     "id": "rate.per_floor_area.pt",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 dos edifícios comerciais foram de 0,8 tCO2e por m² de área construída.",
     "candidate": {
@@ -222,33 +204,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "rate.per_floor_area.es",
     "rule": "RATE",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 de los edificios comerciales fueron de 0,8 tCO2e por m² de superficie construida.",
     "candidate": {
@@ -271,33 +249,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "unit": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "rate.slash.en",
     "rule": "RATE",
-    "decidedBy": "RATE",
-    "incidental": false,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1.2 tCO2e/inhabitant.",
     "candidate": {
@@ -320,33 +294,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["visual_review_required"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "unit": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required"]
+      }
+    }
   },
   {
     "id": "rate.slash.pt",
     "rule": "RATE",
-    "decidedBy": "RATE",
-    "incidental": false,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1,2 tCO2e/hab.",
     "candidate": {
@@ -369,33 +339,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["visual_review_required", "scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "unit": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required", "scope_unresolved"]
+      }
+    }
   },
   {
     "id": "rate.slash.es",
     "rule": "RATE",
-    "decidedBy": "RATE",
-    "incidental": false,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1,2 tCO2e/hab.",
     "candidate": {
@@ -418,33 +384,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "unit": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per unit, not as a total.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "unit": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["visual_review_required", "scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "unit": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required", "scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.less_than.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were less than 1,234,567 tCO2e.",
     "candidate": {
@@ -467,33 +429,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "limit_prefix.less_than.pt",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram inferiores a 1.234.567 tCO2e.",
     "candidate": {
@@ -516,33 +478,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.less_than.es",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron inferiores a 1.234.567 tCO2e.",
     "candidate": {
@@ -565,33 +523,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.more_than.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were more than 1,234,567 tCO2e.",
     "candidate": {
@@ -614,33 +568,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "limit_prefix.more_than.pt",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 passaram de 1.234.567 tCO2e.",
     "candidate": {
@@ -663,33 +617,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.more_than.es",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 superaron las 1.234.567 tCO2e.",
     "candidate": {
@@ -712,33 +662,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.approximately.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were approximately 1,234,567 tCO2e.",
     "candidate": {
@@ -761,33 +707,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "limit_prefix.approximately.pt",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de aproximadamente 1.234.567 tCO2e.",
     "candidate": {
@@ -810,33 +756,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.approximately.es",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de aproximadamente 1.234.567 tCO2e.",
     "candidate": {
@@ -859,33 +801,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.about.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions came to about 1,234,567 tCO2e.",
     "candidate": {
@@ -908,33 +846,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "limit_prefix.about.pt",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 ficaram em torno de 1.234.567 tCO2e.",
     "candidate": {
@@ -957,33 +895,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.about.es",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 rondaron las 1.234.567 tCO2e.",
     "candidate": {
@@ -1006,33 +940,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate"],
+      "period": null,
+      "reason": "The amount is approximate.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.up_to.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions could reach up to 1,234,567 tCO2e.",
     "candidate": {
@@ -1055,33 +985,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "limit_prefix.up_to.pt",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 podem chegar a 1.234.567 tCO2e.",
     "candidate": {
@@ -1104,33 +1034,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "limit_prefix.up_to.es",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 pueden llegar hasta 1.234.567 tCO2e.",
     "candidate": {
@@ -1153,33 +1079,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": null,
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "value": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The amount is a bound, not a stated amount.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "value": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": true
+    "regexBaseline": {
+      "current": {
+        "value": "verified"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["scope_unresolved"]
+      }
+    }
   },
   {
     "id": "emissions_subject.scope_emissions.en",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 emissions were 1,234,567 tCO2e.",
     "candidate": {
@@ -1202,33 +1124,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "verified"
+      },
+      "observation": {
+        "status": "verified",
+        "issues": []
+      }
+    }
   },
   {
     "id": "emissions_subject.scope_emissions.pt",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 as emissões de Escopo 1 foram de 1.234.567 tCO2e.",
     "candidate": {
@@ -1251,33 +1169,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "emissions_subject.scope_emissions.es",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "En 2023 las emisiones de Alcance 1 fueron de 1.234.567 tCO2e.",
     "candidate": {
@@ -1300,33 +1219,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "emissions_subject.total_ghg.en",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 total greenhouse gas emissions in Scope 1 were 1,234,567 tCO2e.",
     "candidate": {
@@ -1349,33 +1269,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "verified"
+      },
+      "observation": {
+        "status": "verified",
+        "issues": []
+      }
+    }
   },
   {
     "id": "emissions_subject.total_ghg.pt",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o total de emissões de gases de efeito estufa no Escopo 1 foi de 1.234.567 tCO2e.",
     "candidate": {
@@ -1398,33 +1314,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "emissions_subject.total_ghg.es",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el total de emisiones de gases de efecto invernadero en el Alcance 1 fue de 1.234.567 tCO2e.",
     "candidate": {
@@ -1447,33 +1364,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "scope_amount_subject.totalled.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 totalled 1,234,567 tCO2e.",
     "candidate": {
@@ -1496,33 +1414,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "verified"
+      },
+      "observation": {
+        "status": "verified",
+        "issues": []
+      }
+    }
   },
   {
     "id": "scope_amount_subject.totalled.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o Escopo 1 totalizou 1.234.567 tCO2e.",
     "candidate": {
@@ -1545,33 +1459,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "scope_amount_subject.totalled.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el Alcance 1 sumó un total de 1.234.567 tCO2e.",
     "candidate": {
@@ -1594,33 +1509,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "scope_amount_subject.came_to.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 came to 1,234,567 tCO2e.",
     "candidate": {
@@ -1643,33 +1559,33 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required"
+        ]
+      }
+    }
   },
   {
     "id": "scope_amount_subject.came_to.pt",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Em 2023 o Escopo 1 chegou a 1.234.567 tCO2e.",
     "candidate": {
@@ -1692,33 +1608,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "scope_amount_subject.came_to.es",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "En 2023 el Alcance 1 llegó a 1.234.567 tCO2e.",
     "candidate": {
@@ -1741,33 +1658,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "reporting_subject.city_recorded.en",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "For 2023 the city recorded Scope 1 emissions of 1,234,567 tCO2e.",
     "candidate": {
@@ -1790,33 +1708,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "verified"
+      },
+      "observation": {
+        "status": "verified",
+        "issues": []
+      }
+    }
   },
   {
     "id": "reporting_subject.city_recorded.pt",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Para 2023 a cidade registrou emissões de Escopo 1 de 1.234.567 tCO2e.",
     "candidate": {
@@ -1839,33 +1753,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "reporting_subject.city_recorded.es",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Para 2023 la ciudad registró emisiones de Alcance 1 de 1.234.567 tCO2e.",
     "candidate": {
@@ -1888,33 +1803,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "reporting_subject.municipality_estimated.en",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "en",
     "pageText": "For 2023 the municipality estimated total Scope 1 emissions of 1,234,567 tCO2e.",
     "candidate": {
@@ -1937,33 +1853,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "verified",
-      "issues": []
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "verified"
+      },
+      "observation": {
+        "status": "verified",
+        "issues": []
+      }
+    }
   },
   {
     "id": "reporting_subject.municipality_estimated.pt",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Para 2023 o município estimou as emissões totais de Escopo 1 em 1.234.567 tCO2e.",
     "candidate": {
@@ -1986,33 +1898,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "reporting_subject.municipality_estimated.es",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "none",
-    "incidental": true,
     "lang": "es",
     "pageText": "Para 2023 el municipio estimó las emisiones totales de Alcance 1 en 1.234.567 tCO2e.",
     "candidate": {
@@ -2035,33 +1948,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "reporting",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "verified"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "reporting",
+      "reason": "The year is the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "verified",
-    "current": {
-      "year": "verified"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "publication_year.published_after.en",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1,234,567 tCO2e according to the report published in 2023.",
     "candidate": {
@@ -2084,33 +1998,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required"]
+      }
+    }
   },
   {
     "id": "publication_year.published_after.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1.234.567 tCO2e, segundo o relatório publicado em 2023.",
     "candidate": {
@@ -2133,33 +2043,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged", "scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "publication_year.published_after.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1.234.567 tCO2e, según el informe publicado en 2023.",
     "candidate": {
@@ -2182,33 +2093,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged", "scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "publication_year.published_before.en",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "en",
     "pageText": "Published in 2023, the inventory puts Scope 1 emissions at 1,234,567 tCO2e.",
     "candidate": {
@@ -2231,33 +2143,29 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": ["visual_review_required"]
+      }
+    }
   },
   {
     "id": "publication_year.published_before.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "pt",
     "pageText": "Publicado em 2023, o inventário aponta emissões de Escopo 1 de 1.234.567 tCO2e.",
     "candidate": {
@@ -2280,33 +2188,34 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
-    },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged", "scope_unresolved"]
-    },
-    "gap": false
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
   },
   {
     "id": "publication_year.published_before.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "interpretation.period",
-    "incidental": true,
     "lang": "es",
     "pageText": "Publicado en 2023, el inventario sitúa las emisiones de Alcance 1 en 1.234.567 tCO2e.",
     "candidate": {
@@ -2329,26 +2238,473 @@
         "reference": null
       },
       "componentOf": null,
-      "group": null,
-      "interpretation": {
-        "statement": "affirmed",
-        "quantity": ["absolute"],
-        "period": "other",
-        "reason": "The text states the amount.",
-        "reasonQuote": null
-      }
+      "group": null
     },
-    "expected": {
-      "year": "needs_review"
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the report was published, not the period the amount covers.",
+      "reasonQuote": null
     },
     "expectedObservation": "not_verified",
-    "current": {
-      "year": "needs_review"
+    "regexBaseline": {
+      "current": {
+        "year": "needs_review"
+      },
+      "observation": {
+        "status": "needs_review",
+        "issues": [
+          "visual_review_required",
+          "visual_review_required",
+          "visual_review_required",
+          "scope_unresolved"
+        ]
+      }
+    }
+  },
+  {
+    "id": "rate.for_each.en",
+    "rule": "RATE",
+    "lang": "en",
+    "pageText": "Scope 1 emissions were 12 tCO2e for each resident.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "12",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
     },
-    "observation": {
-      "status": "needs_review",
-      "issues": ["interpretation_flagged", "scope_unresolved"]
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per resident, not as a total.",
+      "reasonQuote": null
     },
-    "gap": false
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "rate.for_each.pt",
+    "rule": "RATE",
+    "lang": "pt",
+    "pageText": "As emissões de Escopo 1 foram de 12 tCO2e para cada habitante.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "12",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per resident, not as a total.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "rate.for_each.es",
+    "rule": "RATE",
+    "lang": "es",
+    "pageText": "Las emisiones de Alcance 1 fueron de 12 tCO2e por cada habitante.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "12",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["per_unit"],
+      "period": null,
+      "reason": "The amount is given per resident, not as a total.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.were_not.en",
+    "rule": "NEGATION",
+    "lang": "en",
+    "pageText": "Scope 1 emissions were NOT 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["absolute"],
+      "period": null,
+      "reason": "The text denies that the amount was reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.were_not.pt",
+    "rule": "NEGATION",
+    "lang": "pt",
+    "pageText": "As emissões de Escopo 1 NÃO foram de 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["absolute"],
+      "period": null,
+      "reason": "The text denies that the amount was reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.were_not.es",
+    "rule": "NEGATION",
+    "lang": "es",
+    "pageText": "Las emisiones de Alcance 1 NO fueron de 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["absolute"],
+      "period": null,
+      "reason": "The text denies that the amount was reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.did_not_reach.en",
+    "rule": "NEGATION",
+    "lang": "en",
+    "pageText": "Scope 1 emissions did not reach 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The text says the amount was not reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.did_not_reach.pt",
+    "rule": "NEGATION",
+    "lang": "pt",
+    "pageText": "As emissões de Escopo 1 não chegaram a 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The text says the amount was not reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "negation.did_not_reach.es",
+    "rule": "NEGATION",
+    "lang": "es",
+    "pageText": "Las emisiones de Alcance 1 no llegaron a 1200 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1200",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "negated",
+      "quantity": ["bound"],
+      "period": null,
+      "reason": "The text says the amount was not reached.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "quantity_set.approx_range_per_unit.en",
+    "rule": "QUANTITY_SET",
+    "lang": "en",
+    "pageText": "Scope 1 emissions were approximately 10-15 tCO2e per resident.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "10",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate", "range", "per_unit"],
+      "period": null,
+      "reason": "An approximate range given per resident.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "quantity_set.approx_range_per_unit.pt",
+    "rule": "QUANTITY_SET",
+    "lang": "pt",
+    "pageText": "As emissões de Escopo 1 foram de aproximadamente 10-15 tCO2e por habitante.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "10",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate", "range", "per_unit"],
+      "period": null,
+      "reason": "An approximate range given per resident.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "quantity_set.approx_range_per_unit.es",
+    "rule": "QUANTITY_SET",
+    "lang": "es",
+    "pageText": "Las emisiones de Alcance 1 fueron de aproximadamente 10-15 tCO2e por habitante.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "10",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["approximate", "range", "per_unit"],
+      "period": null,
+      "reason": "An approximate range given per resident.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
   }
 ]

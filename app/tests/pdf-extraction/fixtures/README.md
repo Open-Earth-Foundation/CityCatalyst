@@ -50,70 +50,90 @@ and no other item cites it, so the name and the description of one water body
 cite the same sentence, which holds only that body.
 Its page sentences are the Riverton ones of the CRVA mock.
 
-`eval/interpretation-cases.json` records how the verifier handles, in
-English, Portuguese and Spanish, the statements behind the English text rules
-that `verify-evidence.ts` had until Task 7P (`RATE`, `LIMIT_PREFIX`,
-`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`,
-`PUBLICATION_YEAR`). Only `RATE`'s slash and exponent forms and
-`LIMIT_PREFIX`'s symbols remain code checks; the rest is the model's
-interpretation now. The `rule` field keeps the rule each example was written
-for. Each example behind a rule
-is written in the three languages as a one-sentence page that is also the
-cited quote, with a GHGI `candidate` whose interpretation is affirmed, quantity
-`["absolute"]`, so only the rules act. Its `period` is what a careful reader
-gives the printed year: `other` for the publication-year cases, `reporting`
-for the other cases with a year, `null` without one. Amounts carry two group separators
-(`1,234,567`, `1.234.567`) so `ambiguous_number_format` never hides a rule.
-Each case records:
+## Evaluation cases for the model (`eval/`)
 
-- `expected`: the outcome a careful reader gives for the field the rule
-  decides (unit, value or year).
-- `expectedObservation`: `verified` or `not_verified`, what a careful reader
-  expects for the whole observation. It is `not_verified` wherever `expected`
-  holds a field that is not verified.
-- `current`: what the verifier returned for that field when the case was
-  recorded; `gap` marks where it differs from `expected`.
-- `observation`: the observation's status and issue codes when recorded. It is
-  not part of `expected`: it shows when a wrong field outcome is masked by an
-  unrelated issue, such as `scope_unresolved` for every "Escopo 1" or
-  "Alcance 1".
-- `decidedBy`: the guard that decides `current`, read from the code path:
-  `RATE` for the slash cases, `interpretation.period` where the year's
-  `period` sends it to review, or `none` when no guard fires.
-  `incidental` is true when that is not the case's `rule`. A year verifies in
-  every language when it is four digits printed once in the quote, in the
-  amount's clause, and its `period` is `reporting`, so the year cases no
-  longer depend on English words.
+`eval/interpretation-cases.json` holds one-sentence examples, in English,
+Portuguese and Spanish, of the statements the word-based rules used to read
+(`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`,
+`REPORTING_SUBJECT`, `PUBLICATION_YEAR`; removed in Task 7P), plus three
+families the rules never covered: Piotr's per-resident amount ("12 tCO2e for
+each resident", rule `RATE`), his negations ("were NOT 1200 tCO2e", "did not
+reach", rule `NEGATION`) and Mirco's "approximately 10-15 tCO2e per resident"
+(rule `QUANTITY_SET`: approximate, range and per_unit at once). The sentence is
+the page and the cited quote. Each case has:
 
-How the model's interpretation replaces the removed rules:
+- `id`, `rule`, `lang`, `pageText` and a GHGI `candidate` without its
+  `interpretation` (the reading is what a run supplies).
+- `expectedInterpretation`: `statement`, `quantity` set and `period` a careful
+  reader gives.
+- `expectedObservation`: `verified` or `not_verified`, the outcome the
+  observation should have given that reading. The test runs every case through
+  the pipeline with `expectedInterpretation` and asserts it, so a model's score
+  measures the model, not the code.
+- `regexBaseline`: what the removed rules gave, recorded at `d9f186dee`: the
+  `current` outcome of the field the rule decided and the observation's status
+  and issue codes. `null` for the examples added with the interpretation, which
+  those rules cannot be re-run on.
 
-- `RATE`'s "per" and `LIMIT_PREFIX`'s words: a careful reading includes
-  `per_unit`, `range`, `approximate` or `bound`, which sends `value`, and so
-  the observation, to review. The cases carry quantity `["absolute"]`, so the
-  English ones now verify where `expected` does not: that is the reading the
-  rule used to overrule. `RATE`'s `expected` is on `unit`, but a `per_unit`
-  reading downgrades `value`, not `unit`; so score a model run with
-  `expectedObservation`, not with `expected`.
-- The year rules (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`,
-  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`): the year claim verifies only when
-  `period` is `reporting`; `other` or `unclear` sends it to review with
-  `interpretation_flagged`.
+The earlier `expected`, `current`, `observation`, `gap`, `decidedBy` and
+`incidental` fields are gone. `current`, `observation` and `gap` recorded the
+verifier with a fixed `["absolute"]` reading, so they described the test
+input, not the code; `decidedBy` and `incidental` named the guard behind them;
+`expected` named a field outcome that `expectedObservation` already implies
+(`current` survives only inside `regexBaseline`).
 
-The "masked" counts apply to GHGI only, whose scope check is English-only
-(`scope_unresolved`). Without such a check, the sentences above verify at
-observation level unless the model's interpretation flags them.
+### Scoring a model run
 
-`interpretation-eval.jest.ts` asserts `current` and `observation`, so a rule
-change shows up as a test diff, and prints per language the gaps against
-`expected` and `expectedObservation`, the incidental cases and the wrongly
-verified fields with how many of them only an unrelated issue masks.
-Re-record `current`, `observation` and `gap` on purpose when a rule changes;
-never edit `expected` or `expectedObservation` to match.
+`tests/pdf-extraction/interpretation-scoring.ts` is test support and never
+calls a model. `scoreInterpretations(readings)` takes `{ [caseId]:
+Interpretation }` from any run (parse the saved responses into that map; an
+unknown id throws, a case without a reading is `unscored`) and returns, per
+language, `cases`, `wronglyAccepted` (verified where `expectedObservation` is
+`not_verified`, the dangerous kind), `wronglyRejected` and the same two counts
+for the `regexBaseline` on the cases that have one. A baseline row counts as
+accepted when the field its rule decided was `verified`.
 
-Alternatives deliberately not covered: the `LIMIT_PREFIX` symbols and entities
-(`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`) and the `RATE` exponent forms (`⁻¹`,
-`^-1`, `-1`) and multiplication-dot forms, which remain code checks with their
-own tests.
+The evaluation runs GHGI without `checkScopeResolved`: that check only knows
+"Scope 1-3", so every Portuguese and Spanish row would be `needs_review`
+whatever the reading says (the recorded baseline observations show it).
+
+`interpretation-eval.jest.ts` pins, for PR 1 (no live model runs; those are
+PR 3): the careful readings give their expected observations and score 0 wrong
+in every language; the removed rules score 0/1 (en), 7/6 (pt) and 7/6 (es)
+wrongly accepted/rejected; and one recorded wrong reading per rule
+(`eval/wrong-readings.ts`: per-capita read as `["absolute"]`, "about" read as
+absolute, "published in 2023" read as `reporting`, the negation read as
+affirmed, and the year rules' subjects read as `unclear`/`other`) is counted as
+the helper's `wronglyAccepted` or `wronglyRejected` it should be, per language
+(`RATE` 3, `LIMIT_PREFIX` 5, `PUBLICATION_YEAR` 2, `NEGATION` 1 accepted; the
+three subject rules 2 rejected each). The slash rate and the dash range have a
+code check, so they are `not_verified` under any reading.
+
+How the interpretation replaces the removed rules: a careful reading includes
+`per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
+limit word, `negated` for a denial, and `period` `other` or `unclear` for a
+year that is not the reporting period; each sends the value or the year to
+review. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`), the
+`RATE` slash, exponent and multiplication-dot forms and the dash range joins
+remain code checks with their own tests.
+
+### English vocabulary kept on purpose
+
+The code still reads these words or symbols (current lines):
+
+- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` CO/CH/N/SF/NF (:94); `isLabelToken`
+  scope label `scope` and roman section numerals (:103-104);
+  `SPACED_SCOPE_LABEL` (:111); `DIRECT_EMISSIONS_UNIT` CO2e/CO2eq/equivalents
+  (:184-185); `CO2E` (:684); `BORROWING_HEADER`, which includes the word
+  "total" (:685); `MULTIPLIER` thousand(s), million(s), billion(s), k, Gg, Mg
+  (:703); `SCALED`, "in" before a multiplier (:746); `PERCENT` and
+  `PERCENT_AFTER`, "per cent", "percent(age)" (:747-748); `AMOUNT_UNIT` CO2e
+  after digits (:784); `COMBINED_SCOPE`, `scope` with `and`/`to` between scope
+  digits (:959-960).
+- `adapters/ghgi-inventory/units.ts`: the kg/t/kt/Mt symbols and the
+  tonne/kilogram/kilotonne/megatonne/"million tonnes" words (:7-29) and the
+  CO2e suffix pattern (:38).
+- `adapters/ghgi-inventory/checks.ts:84`: `SCOPE = /^scope\s?[1-3]$/i`.
 
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount with no

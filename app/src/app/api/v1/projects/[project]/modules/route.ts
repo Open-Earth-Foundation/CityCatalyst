@@ -7,7 +7,7 @@
  *       - modules
  *     operationId: getProjectModules
  *     summary: List modules enabled for a specific project
- *     description: Retrieves all modules that have been enabled for the specified project. Returns a list of module objects with their localized metadata and configuration details. Requires authentication to access project module information.
+ *     description: Retrieves all modules that have been enabled for the specified project. Returns a list of module objects with their localized metadata and configuration details. Returns an empty list for an unknown project.
  *     parameters:
  *       - in: path
  *         name: project
@@ -69,10 +69,8 @@
  *                         format: date-time
  *                         description: Module last update timestamp
  *                   description: Array of module objects with localized metadata
- *       401:
- *         description: Unauthorized - user lacks access to the project.
- *       404:
- *         description: Project not found.
+ *       400:
+ *         description: Project ID is not a valid UUID.
  */
 import { db } from "@/models";
 import { apiHandler } from "@/util/api";

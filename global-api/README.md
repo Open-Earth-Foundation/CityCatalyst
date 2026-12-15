@@ -1,94 +1,64 @@
-## CityCatalyst Global API
+# CityCatalyst Global API
 
-This is the Global API server used by CityCatalyst for accessing data from services that don't have a public API.
+The Global API is a FastAPI service that serves city-scale emissions, climate risk, actions, projects and finance data for CityCatalyst from its own PostgreSQL database.
 
-### Requirements
+## Requirements
 
-It runs on Python 3, and requires a Postgres database.
+Python 3.11 (the version the Docker image uses), PostgreSQL, and the GDAL system packages for the geospatial dependencies.
 
-### Setup
+## Setup
 
-#### Code
-
-Install the requirements with `pip`:
+Run every command in this file from `global-api/`: `settings.py` reads `.env` and Alembic reads `alembic.ini` from the current directory, so the app, the tests and the migrations must start there. Install the requirements, preferably in a virtual environment:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-#### Database
-
-You have to create a Postgres database user:
+### Database
 
 ```bash
 createuser ccglobal
-```
-
-Then create a database:
-
-```bash
 createdb ccglobal -O ccglobal
 ```
 
-Then, run `alembic` to create the tables:
+Migrations ignore `.env` and the `DB_*` settings. Without `ALEMBIC_URL`, `alembic.ini` targets the host `cc-global-api-db`. For the local database above:
 
 ```bash
-alembic upgrade head
+ALEMBIC_URL='postgresql://ccglobal:@localhost:5432/ccglobal' alembic upgrade head
 ```
 
-You should re-run alembic each time a new database migration is added.
+Re-run the upgrade whenever new migrations arrive.
 
-#### Configuration
-
-Copy `sample.env` to `.env` and edit it to match your configuration.
+### Configuration
 
 ```bash
 cp sample.env .env
 ```
 
-Configuration options are:
+`settings.py` has no defaults, so every variable in `sample.env` must be set. A blank `DB_PASSWORD` needs local authentication that allows it. The app and the test suite both import the settings, so `.env` is needed before either runs.
 
-- `PROJECT_NAME`: name of the project; default is `CityCatalyst-Global-API`
-- `DB_NAME`: name of your database; default is `ccglobal` or whatever
-    you set in the database setup above
-- `DB_USER`: `ccglobal` or whatever you used above
-- `DB_PASSWORD`: blank, unless you added something
-- `DB_HOST`: localhost or whatever you used above
-- `DB_PORT`: integer; usually 5432
-
-### Running
+## Running
 
 ```bash
 python main.py
 ```
 
-On MacOS or other systems, you have to use `python3` instead of `python`.
+The server listens on port 8000 with reload enabled. Swagger UI is at `http://localhost:8000/docs`.
+
+## Code layout
+
+Despite its name, `routes/legacy/` holds all current v0 and v1 routes. `data-model/physical-model/` is generated; do not edit it by hand.
+
+## Tests
+
+After `cp sample.env .env`:
 
 ```bash
-python3 main.py
+pytest tests/
 ```
 
-### Code layout
+The tests mock the database session. They need the settings, not a live database.
 
-`routes` will have the API routes
+## Schema documentation
 
-`models` will have the SQLalchemy database models
-
-`tests` will have our test functions
-
-`.github` will have setup github actions to run our tests
-
-`utils` will have utility scripts
-
-### New CCRA Adapta endpoint
-
-`GET /api/v1/cities/{actor_id}/climate-risk/adapta`
-
-Optional query params:
-- `timeframe` (int; when omitted, all years for the city and scenario are returned—summary collapses one row per `(timeframe, sector, risk, component)`; chain returns every leaf row. When set, the response is restricted to that year.)
-- `scenario` (text; defaults to `current`)
-- `level` (`summary` or `chain`; defaults to `summary`)
-
-Response shape:
-- `meta`: city/scenario/release provenance; `timeframe` is null when no year filter; `timeframe_resolution` is `all_years` or `single_year`
-- `data`: risk rows each include `timeframe`, plus `null_type` and derived `value_status`
+`scripts/generate_schema.py` ignores column drops and alterations. A `[skip]` or `[warn]` line in its output means a migration was not replayed or not fully replayed, so read the output. The diagrams are a reconstruction, not proof of the deployed schema.

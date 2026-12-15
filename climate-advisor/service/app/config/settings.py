@@ -79,8 +79,8 @@ def _load_environment() -> None:
 
         loaded = load_dotenv(resolved, override=False)
         if loaded:
-            # Backfill missing (or empty) values explicitly to handle environments
-            # that scrub secrets by setting them to empty strings.
+            # Backfill values only for variables that are unset; a variable set
+            # to an empty string keeps its empty value.
             for key, value in dotenv_values(resolved).items():
                 if value is None:
                     continue

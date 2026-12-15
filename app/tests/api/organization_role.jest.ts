@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { db } from "@/models";
 import { Auth, AppSession } from "@/lib/auth";
-import { InviteStatus, Roles } from "@/util/types";
+import { InviteStatus, OrganizationRole, Roles } from "@/util/types";
 import {
   expectStatusCode,
   mockRequest,
@@ -31,6 +31,7 @@ describe("Organization role API", () => {
   const promotedUserId = randomUUID();
   const promotedEmail = "org-role-promoted@example.com";
   const invitedEmail = "org-role-invited@example.com";
+  const resendEmail = "org-role-resend@example.com";
   const bystanderEmail = "org-role-bystander@example.com";
 
   const params = (organization: string) => ({
@@ -96,7 +97,9 @@ describe("Organization role API", () => {
   afterAll(async () => {
     jest.restoreAllMocks();
     await db.models.CityInvite.destroy({
-      where: { email: [promotedEmail, invitedEmail, bystanderEmail] },
+      where: {
+        email: [promotedEmail, invitedEmail, resendEmail, bystanderEmail],
+      },
     });
     await db.models.CityUser.destroy({ where: { userId: promotedUserId } });
     await db.models.OrganizationInvite.destroy({
@@ -147,20 +150,35 @@ describe("Organization role API", () => {
     expect(bystanderInvites.map((invite) => invite.cityId)).toEqual([cityBId]);
   });
 
-  it("only removes city invites inside the organization when inviting a new email", async () => {
-    for (const cityId of [cityAId, cityBId]) {
-      await createCityInvite(cityId, invitedEmail);
-    }
+  it.each([
+    ["creating", invitedEmail],
+    ["resending", resendEmail],
+  ])(
+    "only removes city invites inside the organization when %s an invitation",
+    async (action, email) => {
+      if (action === "resending") {
+        await db.models.OrganizationInvite.create({
+          id: randomUUID(),
+          email,
+          organizationId: orgBId,
+          role: OrganizationRole.ORG_ADMIN,
+          status: InviteStatus.PENDING,
+        });
+      }
+      for (const cityId of [cityAId, cityBId]) {
+        await createCityInvite(cityId, email);
+      }
 
-    const res = await promoteToOrgAdmin(
-      mockRequest({ contactEmail: invitedEmail }),
-      params(orgBId),
-    );
-    await expectStatusCode(res, 200);
+      const res = await promoteToOrgAdmin(
+        mockRequest({ contactEmail: email }),
+        params(orgBId),
+      );
+      await expectStatusCode(res, 200);
 
-    const cityInvites = await db.models.CityInvite.findAll({
-      where: { email: invitedEmail },
-    });
-    expect(cityInvites.map((invite) => invite.cityId)).toEqual([cityAId]);
-  });
+      const cityInvites = await db.models.CityInvite.findAll({
+        where: { email },
+      });
+      expect(cityInvites.map((invite) => invite.cityId)).toEqual([cityAId]);
+    },
+  );
 });

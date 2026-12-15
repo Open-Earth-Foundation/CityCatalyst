@@ -170,7 +170,9 @@ export const PATCH = apiHandler(async (req, { params, session }) => {
         },
         { transaction },
       );
+    }
 
+    if (invite.status === InviteStatus.PENDING) {
       // Clean up city-level invites
       const cityInviteRecords = await db.models.CityInvite.findAll({
         where: { email },

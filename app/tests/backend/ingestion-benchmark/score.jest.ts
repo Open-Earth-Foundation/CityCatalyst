@@ -11,56 +11,14 @@ import {
 } from "@/backend/ingestion-benchmark/score";
 import { STRUCTURED_PROFILE } from "@/backend/ingestion-benchmark/profiles";
 import { toCanonical } from "@/util/notation-keys";
+import {
+  keyFile as baseKeyFile,
+  keyRow as row,
+  storedValue as stored,
+} from "../../helpers/benchmark-keys";
 
-function row(partial: Partial<KeyRow>): KeyRow {
-  return {
-    row: 1,
-    description: "row",
-    year: 2021,
-    value: null,
-    gpc: "",
-    scope: "",
-    ambiguous: false,
-    rowType: "Value",
-    notation: "",
-    scored: true,
-    note: "",
-    ...partial,
-  };
-}
-
-function keyFile(rows: KeyRow[], extra: Partial<KeyFile> = {}): KeyFile {
-  return {
-    id: "T-001",
-    city: "Test",
-    country: "Testland",
-    year: 2021,
-    fileName: "test.pdf",
-    expectedTotal: 300,
-    toleranceText: "±1 t",
-    tolerance: 1,
-    totalTolerance: 1,
-    keyValueRows: rows.filter((item) => item.rowType.startsWith("Value"))
-      .length,
-    rows,
-    distractors: [],
-    ...extra,
-  };
-}
-
-const stored = (
-  gpc: string,
-  scope: string,
-  valueT: number,
-  extra: Partial<StoredValue> = {},
-): StoredValue => ({
-  gpc,
-  scope,
-  valueT,
-  omit: false,
-  notation: null,
-  ...extra,
-});
+const keyFile = (rows: KeyRow[], extra: Partial<KeyFile> = {}) =>
+  baseKeyFile(rows, { expectedTotal: 300, ...extra });
 
 describe("parseRefs", () => {
   it("reads single, multiple, wildcard and parenthesised refs", () => {
@@ -224,7 +182,14 @@ describe("scoreFile", () => {
   it("matches a value-only row when the ref is not known", () => {
     const score = scoreFile(
       keyFile(
-        [row({ value: 75, gpc: "To confirm", scope: "1", ambiguous: true })],
+        [
+          row({
+            value: 75,
+            gpc: "To confirm",
+            scope: "1",
+            ambiguous: true,
+          }),
+        ],
         {
           expectedTotal: 75,
         },
@@ -242,6 +207,7 @@ describe("scoreFile", () => {
     expect(score.rowRecall).toBe(0);
     expect(score.subsectorRecall).toBe(1);
   });
+
   it("accepts a subsector ref such as I.1 for a row the source does not split", () => {
     const score = scoreFile(
       keyFile([row({ value: 300, gpc: "I.1 (all scopes)", ambiguous: true })], {
@@ -371,8 +337,20 @@ describe("scoreFile review cases (CC-1124)", () => {
   it("does not let a repeated value lower classification accuracy", () => {
     const key = keyFile(
       [
-        row({ row: 1, gpc: "I.1.1", scope: "1", value: 100, rowType: "Value" }),
-        row({ row: 2, gpc: "I.2.1", scope: "1", value: 100, rowType: "Value" }),
+        row({
+          row: 1,
+          gpc: "I.1.1",
+          scope: "1",
+          value: 100,
+          rowType: "Value",
+        }),
+        row({
+          row: 2,
+          gpc: "I.2.1",
+          scope: "1",
+          value: 100,
+          rowType: "Value",
+        }),
       ],
       { expectedTotal: 200 },
     );
@@ -387,7 +365,13 @@ describe("scoreFile review cases (CC-1124)", () => {
   it("counts an absent zero aggregate in both value-accuracy counters", () => {
     const key = keyFile(
       [
-        row({ row: 1, gpc: "I.1.1", scope: "1", value: 100, rowType: "Value" }),
+        row({
+          row: 1,
+          gpc: "I.1.1",
+          scope: "1",
+          value: 100,
+          rowType: "Value",
+        }),
         row({ row: 2, gpc: "I.2", scope: "", value: 0, rowType: "Value" }),
       ],
       { expectedTotal: 100 },

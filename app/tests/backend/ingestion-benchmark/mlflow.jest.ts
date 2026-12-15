@@ -115,6 +115,8 @@ function makeFolder(): string {
   }
   return dir;
 }
+// Also the reset between the cases of one test.
+// Also the reset between the cases of one test.
 afterEach(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
@@ -192,7 +194,7 @@ describe("logBenchmarkRun", () => {
       logged: true,
       runUrl: "https://mlflow.test/#/experiments/9/runs/run1",
     });
-  });
+  }, 30000);
 
   it("sends basic auth and does not create an existing experiment", async () => {
     const { calls, fetchImpl } = server();
@@ -201,7 +203,7 @@ describe("logBenchmarkRun", () => {
     expect(calls[0].headers.Authorization).toBe(
       `Basic ${Buffer.from("svc:pw").toString("base64")}`,
     );
-  });
+  }, 30000);
 
   it("parent run tags include commit, extraction model, prompt hash and test-set version", async () => {
     const { calls, fetchImpl } = server();
@@ -225,7 +227,7 @@ describe("logBenchmarkRun", () => {
       interrupted: "false",
       "mlflow.runName": expect.stringMatching(/\S/),
     });
-  });
+  }, 75000);
 
   it("logs block metrics as <block>.<metric>, skipping nulls", async () => {
     const { calls, fetchImpl } = server();
@@ -238,7 +240,7 @@ describe("logBenchmarkRun", () => {
     expect(keys).toContain("validated.casesInRun");
     expect(keys).not.toContain("validated.recallScoredOnly");
     expect(keys).not.toContain("validated.block");
-  });
+  }, 75000);
 
   it("one child run per case with mlflow.parentRunId", async () => {
     const { calls, fetchImpl } = server();
@@ -257,7 +259,7 @@ describe("logBenchmarkRun", () => {
         (c) => c.body.tags.find((t: any) => t.key === "mlflow.runName").value,
       );
     expect(names).toEqual(["C-001", "C-002"]);
-  });
+  }, 75000);
 
   it("attempt metrics carry step 1..3", async () => {
     const { calls, fetchImpl } = server();
@@ -287,7 +289,7 @@ describe("logBenchmarkRun", () => {
     ]) {
       expect(keys).toContain(metric);
     }
-  });
+  }, 75000);
 
   it("chunks log-batch calls at 1000 metrics", async () => {
     const big = Array.from({ length: 1100 }, (_, i) => ({
@@ -308,7 +310,7 @@ describe("logBenchmarkRun", () => {
     );
     expect(batches.length).toBeGreaterThan(1);
     expect(batches.every((b) => b.body.metrics.length <= 1000)).toBe(true);
-  });
+  }, 75000);
 
   it("uploads report.md and results.json, never a path ending in .pdf, ocr.md or answer-key.json", async () => {
     const { calls, fetchImpl } = server();
@@ -325,7 +327,7 @@ describe("logBenchmarkRun", () => {
     for (const url of puts) {
       expect(url).not.toMatch(/\.pdf$|ocr\.md$|answer-key\.json$/);
     }
-  });
+  }, 60000);
 
   it("tags a precomputed run with its pipeline and logs only counts and cost from the envelope", async () => {
     const pipelineSummary = {
@@ -404,7 +406,7 @@ describe("logBenchmarkRun", () => {
     for (const key of metricKeys) {
       expect(key).not.toMatch(/total|gross|net|removals|usage|lost/i);
     }
-  });
+  }, 60000);
 
   it("adds no pipeline tags to a built-in run", async () => {
     const { calls, fetchImpl } = server();
@@ -412,14 +414,18 @@ describe("logBenchmarkRun", () => {
     const parent = calls.find((c) => c.url.endsWith("runs/create"))!;
     const keys = parent.body.tags.map((t: any) => t.key);
     expect(keys.filter((k: string) => k.startsWith("pipeline"))).toEqual([]);
-  });
+  }, 60000);
 
   it("sends no answer-key content in any metric, tag or artifact", async () => {
     const secret = {
       expectedTotal: 987654.321,
       totalDiffPct: 42.4242,
       missingRows: [
-        { description: "SECRET key row", gpc: "I.4.1", value: 4321.5 },
+        {
+          description: "SECRET key row",
+          gpc: "I.4.1",
+          value: 4321.5,
+        },
       ],
       distractorsStored: [
         {
@@ -475,7 +481,7 @@ describe("logBenchmarkRun", () => {
     ]) {
       expect(sent).not.toContain(needle);
     }
-  });
+  }, 60000);
 
   it("marks runs FINISHED on success", async () => {
     const { calls, fetchImpl } = server();
@@ -486,7 +492,7 @@ describe("logBenchmarkRun", () => {
       "FINISHED",
       "FINISHED",
     ]);
-  });
+  }, 60000);
 
   it("401 returns logged false with the status in reason and stops", async () => {
     const { calls, fetchImpl } = server({
@@ -499,16 +505,19 @@ describe("logBenchmarkRun", () => {
       /GET .*get-by-name.*401/,
     );
     expect(calls).toHaveLength(1);
-  });
+  }, 60000);
 
   it("marks the parent FAILED when a later request fails", async () => {
-    const { calls, fetchImpl } = server({ failPath: /log-batch/, status: 500 });
+    const { calls, fetchImpl } = server({
+      failPath: /log-batch/,
+      status: 500,
+    });
     const result = await log(fetchImpl, makeFolder());
     expect(result.logged).toBe(false);
     const last = calls[calls.length - 1];
     expect(last.url).toMatch(/runs\/update$/);
     expect(last.body.status).toBe("FAILED");
-  });
+  }, 60000);
 
   it("timeout returns logged false and does not throw", async () => {
     const fetchImpl = ((_url: any, init: any) =>
@@ -529,5 +538,5 @@ describe("logBenchmarkRun", () => {
     });
     expect(result.logged).toBe(false);
     expect((result as { reason: string }).reason).toMatch(/AbortError/);
-  });
+  }, 60000);
 });

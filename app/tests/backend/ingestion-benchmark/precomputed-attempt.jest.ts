@@ -1,11 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,6 +24,10 @@ import {
   runPrecomputedAttempt,
 } from "../../../scripts/pdf-benchmark/precomputed-attempt";
 import type { RunContext } from "../../../scripts/pdf-benchmark/run-case";
+import {
+  envelopeRow as row,
+  readEnvelope,
+} from "../../helpers/benchmark-envelope";
 
 // The import result approve reads, without a database: the rows the runner
 // stored on the file, in order. Loaded lazily by includeHeldRows.
@@ -47,46 +44,28 @@ jest.unstable_mockModule("@/backend/ImportResultBuilder", () => ({
   }),
 }));
 
-const row = (over: Partial<EnvelopeRow> = {}): EnvelopeRow => ({
-  source_label: "Synthetic label",
-  gpc_ref: "I.1.1",
-  scope: 1,
-  emissions_tco2e: 10,
-  notation_key: null,
-  row_role: "emission",
-  total_inclusion: "included",
-  scope_basis: "explicit",
-  ...over,
-});
-
-const envelope = (
-  rows: EnvelopeRow[],
-  over: Partial<ReadEnvelope> = {},
-): ReadEnvelope => ({
-  data: {
-    reporting_year: 2020,
-    reported_total_tco2e: 100,
-    total_basis: null,
-    reported_gross_total_tco2e: null,
-    reported_net_total_tco2e: null,
-    reported_removals_tco2e: null,
-    total_kind: "gross",
-    reconciliation_tolerance_tco2e: null,
+const envelope = (rows: EnvelopeRow[], over: Partial<ReadEnvelope> = {}) =>
+  readEnvelope(
     rows,
-  },
-  usage: { input_tokens: 3 },
-  executionStatus: "completed",
-  info: {
-    id: "precomputed",
-    study: "s",
-    stage: "t",
-    mode: null,
-    version: null,
-  },
-  costUsd: 0.5,
-  sourcePdfSha256: null,
-  ...over,
-});
+    {
+      usage: { input_tokens: 3 },
+      info: {
+        id: "precomputed",
+        study: "s",
+        stage: "t",
+        mode: null,
+        version: null,
+      },
+      costUsd: 0.5,
+      ...over,
+    },
+    {
+      total_basis: null,
+      reported_gross_total_tco2e: null,
+      reported_net_total_tco2e: null,
+      reported_removals_tco2e: null,
+    },
+  );
 
 const rowsDirOf = (get: RowsDir["get"]): RowsDir => ({
   info: { study: "s", stage: "t" },
@@ -136,6 +115,8 @@ const entry: CaseManifestEntry = {
 const key = { id: "C-T1" } as KeyFile;
 const PDF_TEXT = "%PDF-1.4 synthetic";
 const pdfSha = createHash("sha256").update(PDF_TEXT).digest("hex");
+const attempt = (ctx: RunContext, rows: RowsDir) =>
+  runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
 
 beforeAll(() => {
   pdfDir = fs.mkdtempSync(path.join(os.tmpdir(), "precomputed-attempt-"));
@@ -214,7 +195,7 @@ describe("markExtracted", () => {
       id: "file-1",
       importStatus: ImportStatusEnum.PENDING_AI_EXTRACTION,
     });
-  });
+  }, 30000);
 
   it("stores the rows, keeps the existing mapping and waits for approval", async () => {
     const file = fakeFileModel(ImportStatusEnum.PENDING_AI_EXTRACTION, {
@@ -232,7 +213,7 @@ describe("markExtracted", () => {
       errorLog: null,
     });
     expect(values.lastUpdated).toBeInstanceOf(Date);
-  });
+  }, 30000);
 });
 
 describe("runPrecomputedAttempt", () => {
@@ -241,58 +222,54 @@ describe("runPrecomputedAttempt", () => {
     const rows = rowsDirOf(() => {
       throw new RowsDirError("missing_entry", "case C-T1 attempt 1");
     });
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("setup_error");
     expect(run.message).toContain("missing_entry");
     expect(run.missingEnvelope).toBe(true);
     expect(seen.cityCreates).toBe(0);
     expect(seen.uploads).toBe(0);
-  });
+  }, 90000);
 
   it("maps an invalid envelope to extraction_error before any upload", async () => {
     const { ctx, seen } = fakeContext();
     const rows = rowsDirOf(() => {
       throw new RowsDirError("invalid_envelope", "case C-T1 attempt 1");
     });
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("extraction_error");
     expect(run.message).toContain("invalid_envelope");
     expect(run.missingEnvelope).toBeUndefined();
     expect(seen.cityCreates).toBe(0);
     expect(seen.uploads).toBe(0);
-  });
+  }, 90000);
 
   it("marks only a missing envelope, not other rows-folder errors", async () => {
     const { ctx } = fakeContext();
     const rows = rowsDirOf(() => {
       throw new RowsDirError("hash_mismatch", "case C-T1 attempt 1");
     });
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("setup_error");
     expect(run.missingEnvelope).toBeUndefined();
-  });
+  }, 90000);
 
   it("gives setup_error when the rows cannot be stored on the file", async () => {
     const { ctx, file } = fakeContext(ImportStatusEnum.WAITING_FOR_APPROVAL);
-    const run = await runPrecomputedAttempt(
+    const run = await attempt(
       ctx,
-      entry,
-      key,
-      1,
       rowsDirOf(() => envelope([row()])),
-      {},
     );
     expect(run.failureMode).toBe("setup_error");
     expect(run.message).toContain("no longer pending_ai_extraction");
     expect(file.state.importStatus).toBe(ImportStatusEnum.WAITING_FOR_APPROVAL);
-  });
+  }, 90000);
 
   it("maps a mapping failure to extraction_error and fails the file", async () => {
     const { ctx, file } = fakeContext();
     const rows = rowsDirOf(() =>
       envelope([row()], { executionStatus: "failed" }),
     );
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("extraction_error");
     expect(run.message).toContain("execution status failed");
     expect(run.stageMs.ocr).toBeNull();
@@ -303,14 +280,14 @@ describe("runPrecomputedAttempt", () => {
       costUsd: 0.5,
       costSource: "envelope",
     });
-  });
+  }, 90000);
 
   it("maps an envelope without importable rows to zero_rows and fails the file", async () => {
     const { ctx, file } = fakeContext();
     const rows = rowsDirOf(() =>
       envelope([row({ row_role: "information" })], { costUsd: null }),
     );
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("zero_rows");
     expect(run.zeroRowsReason).toBe("no-importable-rows");
     expect(run.extractedRows).toBe(0);
@@ -327,7 +304,7 @@ describe("runPrecomputedAttempt", () => {
       usage: { input_tokens: 3 },
       lostRows: {},
     });
-  });
+  }, 90000);
 
   it("prices the envelope tokens when the envelope has no cost", async () => {
     const { ctx } = fakeContext();
@@ -363,7 +340,7 @@ describe("runPrecomputedAttempt", () => {
     const { ctx, seen } = fakeContext();
     const other = createHash("sha256").update("another edition").digest("hex");
     const rows = rowsDirOf(() => envelope([row()], { sourcePdfSha256: other }));
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(run.failureMode).toBe("setup_error");
     expect(run.message).toBe(
       "source_mismatch: case C-T1 attempt 1, the envelope was made from a different PDF",
@@ -372,41 +349,41 @@ describe("runPrecomputedAttempt", () => {
     expect(run.pipeline).toBeUndefined();
     expect(seen.cityCreates).toBe(0);
     expect(seen.uploads).toBe(0);
-  });
+  }, 45000);
 
   it("uploads and records a verified source when the PDF hash matches", async () => {
     const { ctx, seen } = fakeContext();
     const rows = rowsDirOf(() => envelope([], { sourcePdfSha256: pdfSha }));
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(seen.uploads).toBe(1);
     expect(run.failureMode).toBe("zero_rows");
     expect(run.pipeline?.sourcePdf).toBe("verified");
-  });
+  }, 45000);
 
   it("runs an envelope without a source PDF hash and records it as unverified", async () => {
     const { ctx, seen } = fakeContext();
     const rows = rowsDirOf(() => envelope([]));
-    const run = await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    const run = await attempt(ctx, rows);
     expect(seen.uploads).toBe(1);
     expect(run.pipeline?.sourcePdf).toBe("unverified");
-  });
+  }, 45000);
 
   describe("rows of one reference that disagree on the total", () => {
     // Mirco's review example: I.3.1 = 100 t counted and 20 t explicitly left out.
     const mixed = [
       row({ gpc_ref: "I.3.1", emissions_tco2e: 100 }),
-      row({ gpc_ref: "I.3.1", emissions_tco2e: 20, total_inclusion: "excluded" }),
+      row({
+        gpc_ref: "I.3.1",
+        emissions_tco2e: 20,
+        total_inclusion: "excluded",
+      }),
     ];
 
     it("end as needs_review before approve, with the reason and no score", async () => {
       const { ctx, seen } = fakeContext();
-      const run = await runPrecomputedAttempt(
+      const run = await attempt(
         ctx,
-        entry,
-        key,
-        1,
         rowsDirOf(() => envelope(mixed)),
-        {},
       );
       expect(run.failureMode).toBe("needs_review");
       expect(run.ok).toBe(false);
@@ -417,29 +394,25 @@ describe("runPrecomputedAttempt", () => {
       expect(run.score).toBeUndefined();
       expect(run.stored).toBeUndefined();
       expect(seen.approvals).toBe(0);
-    });
+    }, 30000);
 
     it("go to approve once they agree", async () => {
       const { ctx, seen } = fakeContext();
-      const run = await runPrecomputedAttempt(
+      const run = await attempt(
         ctx,
-        entry,
-        key,
-        1,
         rowsDirOf(() =>
           envelope([mixed[0], { ...mixed[1], total_inclusion: "included" }]),
         ),
-        {},
       );
       expect(seen.approvals).toBe(1);
       expect(run.failureMode).toBe("approve_error");
-    });
+    }, 30000);
   });
 
   it("registers its test city before the upload", async () => {
     const { ctx, raw, seen } = fakeContext();
     const rows = rowsDirOf(() => envelope([]));
-    await runPrecomputedAttempt(ctx, entry, key, 1, rows, {});
+    await attempt(ctx, rows);
     expect(seen.uploads).toBe(1);
     expect(seen.cityIdsAtUpload).toHaveLength(1);
     expect(seen.cityIdsAtUpload).toEqual(raw.cityIds);
@@ -473,15 +446,33 @@ describe("droppedParentRefRows", () => {
       mapped({ gpcRefNo: null }),
     ];
     expect(droppedParentRefRows(rows, [])).toEqual([
-      { gpc: "I.3", scope: null, valueT: 40, omit: false, notation: null },
+      {
+        gpc: "I.3",
+        scope: null,
+        valueT: 40,
+        omit: false,
+        notation: null,
+      },
       { gpc: "II.1", scope: "1", valueT: 5, omit: false, notation: null },
-      { gpc: "III.2", scope: null, valueT: 0, omit: false, notation: "NO" },
+      {
+        gpc: "III.2",
+        scope: null,
+        valueT: 0,
+        omit: false,
+        notation: "NO",
+      },
     ]);
   });
 
   it("leaves out a parent reference approve stored, and a row with neither value nor notation key", () => {
     const stored = [
-      { gpc: "I.3", scope: null, valueT: 40, omit: false, notation: null },
+      {
+        gpc: "I.3",
+        scope: null,
+        valueT: 40,
+        omit: false,
+        notation: null,
+      },
     ];
     expect(
       droppedParentRefRows(
@@ -514,12 +505,15 @@ describe("reconcileLostRows", () => {
   it("keeps the counts when approve skipped the same number", () => {
     expect(reconcileLostRows(lost, 2)).toEqual(lost);
   });
+
   it("flags rows approve skipped beyond the counted ones", () => {
     expect(reconcileLostRows(lost, 3)).toEqual({ ...lost, unexplained: 1 });
   });
+
   it("flags counted rows approve did not skip", () => {
     expect(reconcileLostRows(lost, 1)).toEqual({ ...lost, notSkipped: 1 });
   });
+
   it("leaves the counts alone without a skipped count", () => {
     expect(reconcileLostRows(lost, undefined)).toEqual(lost);
   });

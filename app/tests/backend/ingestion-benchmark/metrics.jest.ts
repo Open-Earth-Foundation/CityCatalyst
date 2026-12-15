@@ -10,11 +10,11 @@ import {
 import { gateAgainstBaseline } from "@/backend/ingestion-benchmark/gate";
 import type {
   Block,
-  CaseResult,
   FailureMode,
   RunEntry,
 } from "@/backend/ingestion-benchmark/report";
 import type { FileScore } from "@/backend/ingestion-benchmark/score";
+import { caseResultOf as result } from "../../helpers/benchmark-results";
 
 const key = { id: "C-001", keyValueRows: 10 } as KeyFile;
 
@@ -61,27 +61,6 @@ function entry(
 
 function failed(run: number, failureMode: FailureMode): RunEntry {
   return entry(run, { ok: false, failureMode, score: null });
-}
-
-function result(
-  runs: RunEntry[],
-  partial: Partial<CaseResult> = {},
-): CaseResult {
-  return {
-    id: "C-001",
-    file: "a.pdf",
-    kind: "pdf",
-    targetYear: 2020,
-    keyId: "C-001",
-    ocr: { ok: true, code: null },
-    productFlowFailsAtOcr: false,
-    runs,
-    stableTotal: true,
-    block: "validated",
-    eligible: true,
-    totalOnly: false,
-    ...partial,
-  };
 }
 
 const three = (...runs: RunEntry[]) => result(runs);

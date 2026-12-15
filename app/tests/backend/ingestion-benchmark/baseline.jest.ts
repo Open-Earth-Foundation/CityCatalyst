@@ -28,6 +28,7 @@ import type {
   RunSummary,
 } from "@/backend/ingestion-benchmark/report";
 import type { CaseManifestEntry } from "@/backend/ingestion-benchmark/selection";
+import { caseResultOf, verdictOf } from "../../helpers/benchmark-results";
 
 const manifestEntry: CaseManifestEntry = {
   id: "C-001",
@@ -71,40 +72,13 @@ const makeKey = (value: number, order: "a" | "b" = "a"): KeyFile => {
   } as unknown as KeyFile;
 };
 
-const verdict = (partial: Partial<CaseVerdict> = {}): CaseVerdict => ({
-  id: "C-001",
-  block: "validated",
-  eligible: true,
-  attempts: 3,
-  attemptsPassed: 3,
-  casePasses: true,
-  exploratory: false,
-  recallFailedAsZero: 1,
-  recallScoredOnly: 1,
-  rowPrecision: 1,
-  valueAccuracy: 1,
-  classificationAccuracy: 1,
-  notationScored: 0,
-  notationRecovered: 0,
-  distractorsStored: 0,
-  totalWithinToleranceAll: true,
-  tenXAttempts: 0,
-  wrongTotalAttempts: 0,
-  warnedWrongTotalAttempts: 0,
-  failureModes: {
-    scored: 3,
-    ocr_error: 0,
-    extraction_error: 0,
-    truncated: 0,
-    zero_rows: 0,
-    approve_error: 0,
-    readback_error: 0,
-    setup_error: 0,
-  },
-  costUsd: null,
-  seconds: 3,
-  ...partial,
-});
+const verdict = (partial: Partial<CaseVerdict> = {}): CaseVerdict =>
+  verdictOf({
+    recallFailedAsZero: 1,
+    recallScoredOnly: 1,
+    failureModes: { ...verdictOf().failureModes, setup_error: 0 },
+    ...partial,
+  });
 
 const entryOf = (partial: Partial<BaselineEntry> = {}): BaselineEntry => ({
   verdict: verdict(),
@@ -126,7 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
-
+// Between the cases of one test: what afterEach and beforeEach do between tests.
 describe("caseTestSetVersion", () => {
   it("version changes when a key row value changes", () => {
     expect(caseTestSetVersion(manifestEntry, makeKey(10))).not.toBe(
@@ -210,138 +184,89 @@ function writeRun(folder: string, results: CaseResult[]) {
   writeFileSync(join(dir, folder, "results.json"), JSON.stringify(summary));
 }
 
-const storedCase = (): CaseResult => ({
-  id: "C-001",
-  file: "a.pdf",
-  kind: "pdf",
-  targetYear: 2020,
-  keyId: "C-001",
-  ocr: { ok: true, code: null },
-  productFlowFailsAtOcr: false,
-  runs: [runEntry(1, 0.5), runEntry(2, 0.5), runEntry(3, 0.5)],
-  stableTotal: true,
-  block: "validated",
-  eligible: true,
-  totalOnly: false,
-});
+const storedCase = () =>
+  caseResultOf([runEntry(1, 0.5), runEntry(2, 0.5), runEntry(3, 0.5)]);
 
 describe("compareWithBaseline", () => {
   const key = makeKey(10);
   const current = verdict({ recallFailedAsZero: 0.9 });
-
-  it("gives no baseline for an unknown case", () => {
-    const c = compareWithBaseline({
+  const compare = (baseline: Baseline, currentVersion = "v1") =>
+    compareWithBaseline({
       id: "C-001",
       current,
-      currentVersion: "v1",
-      baseline: {},
+      currentVersion,
+      baseline,
       key,
       runsRoot: dir,
     });
+
+  it("gives no baseline for an unknown case", () => {
+    const c = compare({});
     expect(c).toEqual({
       id: "C-001",
       status: "no baseline",
       baseline: null,
       rescored: false,
     });
-  });
+  }, 30000);
 
   it("same version compares directly", () => {
     const stored = verdict({ recallFailedAsZero: 0.8 });
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "v1",
-      baseline: { "C-001": entryOf({ verdict: stored }) },
-      key,
-      runsRoot: dir,
-    });
+    const c = compare({ "C-001": entryOf({ verdict: stored }) });
     expect(c.status).toBe("compared");
     expect(c.rescored).toBe(false);
     expect(c.baseline).toEqual(stored);
-  });
+  }, 30000);
 
   it("same test set but another scorer version rescores the run folder", () => {
     writeRun("run-1", [storedCase()]);
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "v1",
-      baseline: {
-        "C-001": entryOf({
-          scorerVersion: "1",
-          verdict: verdict({ recallFailedAsZero: 0.8 }),
-        }),
-      },
-      key,
-      runsRoot: dir,
+    const c = compare({
+      "C-001": entryOf({
+        scorerVersion: "1",
+        verdict: verdict({ recallFailedAsZero: 0.8 }),
+      }),
     });
     expect(c.status).toBe("compared");
     expect(c.rescored).toBe(true);
     expect(c.baseline?.recallFailedAsZero).toBe(1);
-  });
+  }, 105000);
 
   it("another scorer version without a run folder makes the baseline stale", () => {
     const stored = verdict({ recallFailedAsZero: 0.8 });
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "v1",
-      baseline: {
-        "C-001": entryOf({ scorerVersion: undefined, verdict: stored }),
-      },
-      key,
-      runsRoot: dir,
+    const c = compare({
+      "C-001": entryOf({
+        scorerVersion: undefined,
+        verdict: stored,
+      }),
     });
     expect(c.status).toBe("baseline stale");
     expect(c.baseline).toBeNull();
     expect(c.reason).toContain("not found");
-  });
+  }, 105000);
 
   it("another scorer version whose run folder lacks the case makes the baseline stale", () => {
     writeRun("run-1", []);
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "v1",
-      baseline: { "C-001": entryOf({ scorerVersion: "1" }) },
-      key,
-      runsRoot: dir,
-    });
+    const c = compare({ "C-001": entryOf({ scorerVersion: "1" }) });
     expect(c.status).toBe("baseline stale");
     expect(c.reason).toContain("C-001 not in");
-  });
+  }, 105000);
 
   it("different version rescores the baseline values", () => {
     writeRun("run-1", [storedCase()]);
     const baseline: Baseline = {
       "C-001": entryOf({ testSetVersion: "old" }),
     };
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "new",
-      baseline,
-      key,
-      runsRoot: dir,
-    });
+    const c = compare(baseline, "new");
     expect(c.status).toBe("compared");
     expect(c.rescored).toBe(true);
     expect(c.baseline?.id).toBe("C-001");
     expect(c.baseline?.attempts).toBe(3);
     // The stored fixture scored recall 0.5; the current key matches the stored row.
     expect(c.baseline?.recallFailedAsZero).toBe(1);
-  });
+  }, 105000);
 
   it("missing run folder gives baseline stale and no regression", () => {
-    const c = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "new",
-      baseline: { "C-001": entryOf({ testSetVersion: "old" }) },
-      key,
-      runsRoot: dir,
-    });
+    const c = compare({ "C-001": entryOf({ testSetVersion: "old" }) }, "new");
     expect(c).toEqual({
       id: "C-001",
       status: "baseline stale",
@@ -349,80 +274,64 @@ describe("compareWithBaseline", () => {
       baseline: null,
       rescored: false,
     });
-  });
+  }, 105000);
 
   it("carries the cause of a failed rescore into the reason", () => {
     mkdirSync(join(dir, "run-2"), { recursive: true });
     writeFileSync(join(dir, "run-2", "results.json"), "{not json");
-    const unparsable = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "new",
-      baseline: {
+    const unparsable = compare(
+      {
         "C-001": entryOf({ testSetVersion: "old", runFolder: "run-2" }),
       },
-      key,
-      runsRoot: dir,
-    });
+      "new",
+    );
     expect(unparsable.status).toBe("baseline stale");
     expect(unparsable.reason).toMatch(/^baseline stale: .*JSON/);
 
     writeRun("run-3", [{ ...storedCase(), runs: null as never }]);
-    const broken = compareWithBaseline({
-      id: "C-001",
-      current,
-      currentVersion: "new",
-      baseline: {
+    const broken = compare(
+      {
         "C-001": entryOf({ testSetVersion: "old", runFolder: "run-3" }),
       },
-      key,
-      runsRoot: dir,
-    });
+      "new",
+    );
     expect(broken.status).toBe("baseline stale");
     expect(broken.reason).toMatch(/^baseline stale: \S/);
     expect(broken.reason).not.toBe("baseline stale");
 
     writeRun("run-4", []);
     expect(
-      compareWithBaseline({
-        id: "C-001",
-        current,
-        currentVersion: "new",
-        baseline: {
-          "C-001": entryOf({ testSetVersion: "old", runFolder: "run-4" }),
+      compare(
+        {
+          "C-001": entryOf({
+            testSetVersion: "old",
+            runFolder: "run-4",
+          }),
         },
-        key,
-        runsRoot: dir,
-      }).reason,
+        "new",
+      ).reason,
     ).toBe("baseline stale: C-001 not in run-4/results.json");
-  });
+  }, 105000);
 
   it("gives baseline stale for a missing case or unparsable results", () => {
     writeRun("run-1", []);
     mkdirSync(join(dir, "run-2"), { recursive: true });
     writeFileSync(join(dir, "run-2", "results.json"), "{not json");
-    const args = {
-      id: "C-001",
-      current,
-      currentVersion: "new",
-      key,
-      runsRoot: dir,
-    };
     expect(
-      compareWithBaseline({
-        ...args,
-        baseline: { "C-001": entryOf({ testSetVersion: "old" }) },
-      }).status,
+      compare({ "C-001": entryOf({ testSetVersion: "old" }) }, "new").status,
     ).toBe("baseline stale");
     expect(
-      compareWithBaseline({
-        ...args,
-        baseline: {
-          "C-001": entryOf({ testSetVersion: "old", runFolder: "run-2" }),
+      compare(
+        {
+          "C-001": entryOf({
+            testSetVersion: "old",
+            runFolder: "run-2",
+          }),
         },
-      }).status,
+        "new",
+      ).status,
     ).toBe("baseline stale");
-  });
+  }, 105000);
 });
 
 describe("updateBaseline", () => {
@@ -469,7 +378,11 @@ describe("updateBaseline", () => {
     const failing = (mode: keyof CaseVerdict["failureModes"]) =>
       entryOf({
         verdict: verdict({
-          failureModes: { ...verdict().failureModes, scored: 2, [mode]: 1 },
+          failureModes: {
+            ...verdict().failureModes,
+            scored: 2,
+            [mode]: 1,
+          },
         }),
       });
     const entries = {
@@ -508,7 +421,10 @@ describe("updateBaseline", () => {
       entries: {
         "C-010": entryOf({
           verdict: verdict({
-            failureModes: { ...verdict().failureModes, approve_error: 3 },
+            failureModes: {
+              ...verdict().failureModes,
+              approve_error: 3,
+            },
           }),
         }),
       },

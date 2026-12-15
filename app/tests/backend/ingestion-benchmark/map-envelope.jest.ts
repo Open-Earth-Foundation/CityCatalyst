@@ -1,52 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
 import { mapEnvelope } from "@/backend/ingestion-benchmark/pipelines/map-envelope";
-import type {
-  EnvelopeRow,
-  ReadEnvelope,
-} from "@/backend/ingestion-benchmark/pipelines/rows-dir";
-
-const row = (over: Partial<EnvelopeRow> = {}): EnvelopeRow => ({
-  source_label: "Synthetic label",
-  gpc_ref: "I.1.1",
-  scope: 1,
-  emissions_tco2e: 10,
-  notation_key: null,
-  row_role: "emission",
-  total_inclusion: "included",
-  scope_basis: "explicit",
-  ...over,
-});
-
-const envelope = (
-  rows: EnvelopeRow[],
-  over: Partial<ReadEnvelope> = {},
-  data: Partial<ReadEnvelope["data"]> = {},
-): ReadEnvelope => ({
-  data: {
-    reporting_year: 2020,
-    reported_total_tco2e: 100,
-    total_basis: "basis",
-    reported_gross_total_tco2e: 110,
-    reported_net_total_tco2e: 90,
-    reported_removals_tco2e: 20,
-    total_kind: "gross",
-    reconciliation_tolerance_tco2e: null,
-    rows,
-    ...data,
-  },
-  usage: {},
-  executionStatus: "completed",
-  info: {
-    id: "precomputed",
-    study: null,
-    stage: null,
-    mode: null,
-    version: null,
-  },
-  costUsd: null,
-  sourcePdfSha256: null,
-  ...over,
-});
+import type { ReadEnvelope } from "@/backend/ingestion-benchmark/pipelines/rows-dir";
+import {
+  envelopeRow as row,
+  readEnvelope as envelope,
+} from "../../helpers/benchmark-envelope";
 
 const ok = (e: ReadEnvelope) => {
   const result = mapEnvelope(e);
@@ -88,7 +46,11 @@ describe("mapEnvelope", () => {
   it("maps a notation row with null totalCO2e and a canonical key", () => {
     const { rows } = ok(
       envelope([
-        row({ row_role: "notation", emissions_tco2e: 7, notation_key: "NE" }),
+        row({
+          row_role: "notation",
+          emissions_tco2e: 7,
+          notation_key: "NE",
+        }),
       ]),
     );
     expect(rows[0].totalCO2e).toBeNull();
@@ -114,7 +76,10 @@ describe("mapEnvelope", () => {
     const result = ok(envelope([row({ total_inclusion: "excluded" }), row()]));
     expect(result.rows).toHaveLength(2);
     expect(result.rows.map((r) => r.omitFromTotal)).toEqual([true, undefined]);
-    expect(result.attempt.totalInclusion).toEqual({ excluded: 1, included: 1 });
+    expect(result.attempt.totalInclusion).toEqual({
+      excluded: 1,
+      included: 1,
+    });
   });
 
   it("does not count excludedNotCarried", () => {

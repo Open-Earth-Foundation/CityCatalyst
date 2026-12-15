@@ -8,35 +8,14 @@ import {
   rescoreCase,
   stableTotal,
 } from "@/backend/ingestion-benchmark/rescore";
+import { keyFile, keyRow, storedValue } from "../../helpers/benchmark-keys";
 
-const key: KeyFile = {
-  id: "T-001",
-  city: "Test",
-  country: "Testland",
-  year: 2021,
-  fileName: "test.pdf",
-  expectedTotal: 100,
-  toleranceText: "±1 t",
-  tolerance: 1,
-  totalTolerance: 1,
-  keyValueRows: 1,
-  rows: [
-    {
-      row: 1,
-      description: "stationary",
-      year: 2021,
-      value: 100,
-      gpc: "I.1.1",
-      scope: "1",
-      ambiguous: false,
-      rowType: "Value",
-      notation: "",
-      scored: true,
-      note: "",
-    },
-  ],
-  distractors: [],
-};
+const key = keyFile(
+  [keyRow({ description: "stationary", value: 100, gpc: "I.1.1", scope: "1" })],
+  { expectedTotal: 100 },
+);
+
+const stored = [storedValue("I.1.1", "1", 100)];
 
 const run = (n: number, partial: Partial<RunEntry> = {}): RunEntry => ({
   run: n,
@@ -84,9 +63,6 @@ describe("stableTotal", () => {
 describe("rescoreCase", () => {
   it("rescores stored runs with the new key and leaves failed runs alone", () => {
     const failed = run(2, { ok: false, message: "boom" });
-    const stored = [
-      { gpc: "I.1.1", scope: "1", valueT: 100, omit: false, notation: null },
-    ];
     const rescored = rescoreCase(result([run(1, { stored }), failed]), key);
 
     expect(rescored.keyId).toBe("T-001");
@@ -96,9 +72,6 @@ describe("rescoreCase", () => {
   });
 
   it("scores a total-only case on the total, not row by row", () => {
-    const stored = [
-      { gpc: "I.1.1", scope: "1", valueT: 100, omit: false, notation: null },
-    ];
     const rescored = rescoreCase(
       { ...result([run(1, { stored })]), totalOnly: true },
       key,
@@ -117,12 +90,15 @@ describe("rescoreCase", () => {
         { ...key.rows[0], row: 2, gpc: "I.3.x", scope: "", value: 40 },
       ],
     };
-    const stored = [
-      { gpc: "I.1.1", scope: "1", valueT: 100, omit: false, notation: null },
-    ];
     const pipeline = {
       parentRefRows: [
-        { gpc: "I.3", scope: null, valueT: 40, omit: false, notation: null },
+        {
+          gpc: "I.3",
+          scope: null,
+          valueT: 40,
+          omit: false,
+          notation: null,
+        },
       ],
       variantScore: null,
     } as unknown as RunEntry["pipeline"];
@@ -137,9 +113,6 @@ describe("rescoreCase", () => {
   });
 
   it("adds no pipeline to a built-in run", () => {
-    const stored = [
-      { gpc: "I.1.1", scope: "1", valueT: 100, omit: false, notation: null },
-    ];
     expect(
       rescoreCase(result([run(1, { stored })]), key).runs[0].pipeline,
     ).toBeUndefined();

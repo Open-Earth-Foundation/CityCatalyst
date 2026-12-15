@@ -85,7 +85,10 @@ describe("adaptLegacyCase", () => {
   });
 
   it("takes textTables from the manifest, null while it is unknown", () => {
-    const unknown = manifest.map((entry) => ({ ...entry, textTables: null }));
+    const unknown = manifest.map((entry) => ({
+      ...entry,
+      textTables: null,
+    }));
     expect(adaptLegacyCase(legacyCase("C-007a"), manifest).textTables).toBe(
       true,
     );

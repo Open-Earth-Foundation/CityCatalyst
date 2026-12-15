@@ -26,8 +26,9 @@ Notes:
   Year 2022" heading, not in any row's quote, and the verifier ties year to the
   value's quote. This keeps the unresolved-scope variant at exactly one
   needs-review observation (Commercial).
-- Every observation's `interpretation` is `affirmed`, `absolute`, with a short
-  reason and `reasonQuote: null`, so the interpretation check flags no row.
+- Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
+  period `null` (no row prints a year), with a short reason and
+  `reasonQuote: null`, so the interpretation check flags no row.
 
 To replace these with a real capture, run the OCR and the extraction once with
 provider credentials, save them under the same names with `synthetic: false`
@@ -54,8 +55,10 @@ Its page sentences are the Riverton ones of the CRVA mock.
 `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) handle the
 same statements in English, Portuguese and Spanish. Each example behind a rule
 is written in the three languages as a one-sentence page that is also the
-cited quote, with a GHGI `candidate` whose interpretation is affirmed and
-absolute, so only the rules act. Amounts carry two group separators
+cited quote, with a GHGI `candidate` whose interpretation is affirmed, quantity
+`["absolute"]`, so only the rules act. Its `period` is what a careful reader
+gives the printed year: `other` for the publication-year cases, `reporting`
+for the other cases with a year, `null` without one. Amounts carry two group separators
 (`1,234,567`, `1.234.567`) so `ambiguous_number_format` never hides a rule.
 Each case records:
 
@@ -84,16 +87,14 @@ Each case records:
 Which rules the model's interpretation can replace:
 
 - `RATE` and `LIMIT_PREFIX` can be replaced by the current interpretation
-  contract: a careful reading is `per_unit` or `range`, which sends `value`,
-  and so the observation, to review. `RATE`'s `expected` is on `unit`, but a
-  `per_unit` reading downgrades `value`, not `unit`; so score a model run with
-  `expectedObservation`, not with `expected`. An approximate amount
-  ("about", "aproximadamente") has no quantity of its own: it counts as a
-  miss when the model reads it as `absolute`.
+  contract: a careful reading includes `per_unit`, `range`, `approximate` or
+  `bound`, which sends `value`, and so the observation, to review. `RATE`'s
+  `expected` is on `unit`, but a `per_unit` reading downgrades `value`, not
+  `unit`; so score a model run with `expectedObservation`, not with
+  `expected`.
 - The year rules (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`,
-  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) cannot be replaced until the
-  interpretation has a `period` property: today nothing in it says whether a
-  printed year is the inventory year or a publication date.
+  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) cannot be replaced yet: the
+  interpretation carries `period`, but the year claim does not depend on it.
 
 The "masked" counts apply to GHGI only, whose scope check is English-only
 (`scope_unresolved`). On a number field without a conversion and without a
@@ -117,5 +118,5 @@ released, issued, printed, copyright and edition; `PUBLICATION_SUBJECT`; and
 the `SENTENCE_START` branch, where a sentence opens with the year.
 
 `interpretations.ts` holds the interpretations test candidates use when the
-test is not about the interpretation: an affirmed absolute amount, and the same
-with no quantity for text values and notations.
+test is not about the interpretation: an affirmed absolute amount with no
+printed year, and the same with quantity `null` for text values and notations.

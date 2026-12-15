@@ -1122,7 +1122,8 @@ export function verifyObservations(
       if (outcomes.value?.status === "verified")
         outcomes.value = review(flags[0]);
       if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
-      const { statement, quantity, reason, reasonQuote } = obs.interpretation;
+      const { statement, quantity, period, reason, reasonQuote } =
+        obs.interpretation;
       for (const code of flags) {
         issueCount += 1;
         issues.push({
@@ -1130,7 +1131,7 @@ export function verifyObservations(
           code,
           observationId,
           field: "value",
-          detail: { statement, quantity, reason, reasonQuote },
+          detail: { statement, quantity, period, reason, reasonQuote },
         });
       }
     }

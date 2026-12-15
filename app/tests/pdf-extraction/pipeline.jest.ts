@@ -1640,7 +1640,7 @@ describe("number format of a document whose amount the interpretation sends to r
   // that the document writes a decimal comma.
   const PER_RESIDENT = {
     ...AFFIRMED_AMOUNT,
-    quantity: "per_unit",
+    quantity: ["per_unit"],
     reasonQuote: "for each resident",
   } as const;
   const PER_RESIDENT_SENTENCE =

@@ -1,9 +1,13 @@
 import type { Interpretation } from "@/backend/pdf-extraction/contracts";
 
-/** The model's reading of a plainly stated amount: nothing for code to flag. */
+/**
+ * The model's reading of a plainly stated amount with no printed year: nothing
+ * for code to flag.
+ */
 export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
-  quantity: "absolute",
+  quantity: ["absolute"],
+  period: null,
   reason: "The text states the amount.",
   reasonQuote: null,
 };

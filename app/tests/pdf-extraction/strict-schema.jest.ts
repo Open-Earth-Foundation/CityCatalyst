@@ -97,7 +97,8 @@ describe("strict candidate output", () => {
         group: null,
         interpretation: {
           statement: "affirmed",
-          quantity: "absolute",
+          quantity: ["absolute"],
+          period: "reporting",
           reason: "The sentence states the number of residents.",
           reasonQuote: null,
         },
@@ -150,7 +151,7 @@ describe("strict candidate output", () => {
     );
   });
 
-  it.each(["statement", "quantity", "reason", "reasonQuote"])(
+  it.each(["statement", "quantity", "period", "reason", "reasonQuote"])(
     "rejects an interpretation that omits %s",
     (key) => {
       const [observation] = output.observations;
@@ -167,9 +168,36 @@ describe("strict candidate output", () => {
     },
   );
 
-  it.each([
+  it.each<[string, unknown]>([
+    ["statement", "affirmed"],
+    ["statement", "negated"],
+    ["statement", "conditional"],
+    ["statement", "unclear"],
+    ["quantity", []],
+    ["quantity", ["per_unit"]],
+    ["quantity", ["share"]],
+    ["quantity", ["range"]],
+    ["quantity", ["bound"]],
+    ["quantity", ["approximate", "range", "per_unit"]],
+    ["quantity", null],
+    ["period", "other"],
+    ["period", "unclear"],
+    ["period", null],
+  ])("accepts an interpretation whose %s is %j", (key, value) => {
+    const [observation] = output.observations;
+    const interpretation = { ...observation.interpretation, [key]: value };
+    expect(
+      parse({ ...output, observations: [{ ...observation, interpretation }] })
+        .output.observations[0].interpretation,
+    ).toEqual(interpretation);
+  });
+
+  it.each<[string, unknown]>([
     ["statement", "doubtful"],
-    ["quantity", "estimate"],
+    ["quantity", ["estimate"]],
+    ["quantity", "absolute"],
+    ["quantity", ["absolute", "absolute"]],
+    ["period", "baseline"],
   ])("rejects an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };

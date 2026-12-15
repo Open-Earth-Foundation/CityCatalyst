@@ -141,7 +141,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   it("sends an amount per resident to review", () => {
     const interpretation: Interpretation = {
       statement: "affirmed",
-      quantity: "per_unit",
+      quantity: ["per_unit"],
+      period: null,
       reason: "The amount is per resident, not a total.",
       reasonQuote: "for each resident",
     };
@@ -164,7 +165,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         field: "value",
         detail: {
           statement: "affirmed",
-          quantity: "per_unit",
+          quantity: ["per_unit"],
+          period: null,
           reason: "The amount is per resident, not a total.",
           reasonQuote: "for each resident",
         },
@@ -187,7 +189,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         sentence,
         {
           statement: "negated",
-          quantity: "absolute",
+          quantity: ["absolute"],
+          period: null,
           reason: "The sentence says the amount was not reached.",
           reasonQuote,
         },
@@ -205,18 +208,31 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     },
   );
 
-  it("sends a conditional amount to review", () => {
-    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
-      ...AFFIRMED_AMOUNT,
-      statement: "conditional",
-    });
-    expect(result.observations[0].verification.fields.value?.issue).toBe(
-      "interpretation_flagged",
-    );
-  });
+  it.each(["conditional", "unclear"] as const)(
+    "sends a %s amount to review",
+    (statement) => {
+      const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+        ...AFFIRMED_AMOUNT,
+        statement,
+      });
+      expect(result.observations[0].verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+    },
+  );
 
-  it.each(["share", "range", null] as const)(
-    "sends a %j quantity to review on a field that accepts only absolute amounts",
+  it.each<[Interpretation["quantity"]]>([
+    [["per_unit"]],
+    [["share"]],
+    [["range"]],
+    [["approximate"]],
+    [["bound"]],
+    [["absolute", "approximate"]],
+    [[]],
+    [null],
+  ])(
+    "sends the quantity %j to review on a field that accepts only absolute amounts",
     (quantity) => {
       const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
         ...AFFIRMED_AMOUNT,
@@ -251,7 +267,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       "Residential Scope 1 emissions were **NOT**  1200 tCO2e.",
       {
         statement: "negated",
-        quantity: "absolute",
+        quantity: ["absolute"],
+        period: null,
         reason: "The sentence denies the amount.",
         reasonQuote: "were NOT 1200",
       },
@@ -274,7 +291,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   it("reports every failing check, the reasonQuote first", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
       statement: "negated",
-      quantity: "per_unit",
+      quantity: ["per_unit"],
+      period: null,
       reason: "Made up.",
       reasonQuote: "not in the quote",
     });
@@ -398,18 +416,21 @@ describe("the model's interpretation of a GHGI notation", () => {
     );
 
   it("ignores the quantity of a notation", () => {
-    const result = notation({ ...AFFIRMED_TEXT, quantity: "per_unit" });
+    const result = notation({ ...AFFIRMED_TEXT, quantity: ["per_unit"] });
     expect(result.observations[0].verification.status).toBe("verified");
     expect(interpretationIssues(result)).toEqual([]);
   });
 
-  it("sends a negated notation to review", () => {
-    const result = notation({ ...AFFIRMED_TEXT, statement: "negated" });
-    expect(result.observations[0].verification.fields.value).toEqual({
-      status: "needs_review",
-      issue: "interpretation_flagged",
-    });
-  });
+  it.each(["negated", "unclear"] as const)(
+    "sends a %s notation to review",
+    (statement) => {
+      const result = notation({ ...AFFIRMED_TEXT, statement });
+      expect(result.observations[0].verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+    },
+  );
 
   it("sends a notation whose reasonQuote is not in the cell to review", () => {
     const result = notation({ ...AFFIRMED_TEXT, reasonQuote: "not estimated" });
@@ -437,6 +458,11 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       "Flooding affects the eastern districts.",
       onPage(PAGE),
     );
+  // The population's printed year is the period it covers.
+  const POPULATION: Interpretation = {
+    ...AFFIRMED_AMOUNT,
+    period: "reporting",
+  };
   const population = (
     interpretation: Interpretation,
     adapter: ExtractionAdapter = twoFieldAdapter,
@@ -463,47 +489,64 @@ describe("the model's interpretation of the two-field adapter's values", () => {
   });
 
   it("ignores a quantity on a text value", () => {
-    const result = hazard({ ...AFFIRMED_TEXT, quantity: "per_unit" });
+    const result = hazard({ ...AFFIRMED_TEXT, quantity: ["per_unit"] });
     expect(result.observations[0].verification.status).toBe("verified");
   });
 
-  it("sends a negated text value to review", () => {
-    const result = hazard({ ...AFFIRMED_TEXT, statement: "negated" });
-    expect(result.observations[0].verification.fields.value).toEqual({
-      status: "needs_review",
-      issue: "interpretation_flagged",
-    });
-    expect(result.observations[0].verification.status).toBe("needs_review");
-  });
+  it.each(["negated", "unclear"] as const)(
+    "sends a %s text value to review",
+    (statement) => {
+      const result = hazard({ ...AFFIRMED_TEXT, statement });
+      expect(result.observations[0].verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(result.observations[0].verification.status).toBe("needs_review");
+    },
+  );
 
   it("keeps an affirmed absolute population verified", () => {
     expect(
-      population(AFFIRMED_AMOUNT).observations[0].verification.fields.value
-        ?.status,
+      population(POPULATION).observations[0].verification.fields.value?.status,
     ).toBe("verified");
   });
 
   it("sends a population without a quantity to review", () => {
     expect(
-      population(AFFIRMED_TEXT).observations[0].verification.fields.value,
+      population({ ...POPULATION, quantity: null }).observations[0].verification
+        .fields.value,
     ).toEqual({ status: "needs_review", issue: "interpretation_flagged" });
   });
 
-  it("accepts the quantities a field lists", () => {
+  describe("on a field that accepts absolute and approximate amounts", () => {
     const adapter: ExtractionAdapter = {
       ...twoFieldAdapter,
       fields: twoFieldAdapter.fields.map((f) =>
         f.id === "population"
-          ? { ...f, acceptedQuantities: ["absolute", "share"] }
+          ? { ...f, acceptedQuantities: ["absolute", "approximate"] }
           : f,
       ),
     };
-    const result = population(
-      { ...AFFIRMED_AMOUNT, quantity: "share" },
-      adapter,
-    );
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
+
+    it.each<[Interpretation["quantity"]]>([
+      [["approximate"]],
+      [["approximate", "absolute"]],
+    ])("accepts the quantity %j", (quantity) => {
+      const result = population({ ...POPULATION, quantity }, adapter);
+      expect(result.observations[0].verification.fields.value?.status).toBe(
+        "verified",
+      );
+    });
+
+    it.each<[Interpretation["quantity"]]>([[["approximate", "range"]], [[]]])(
+      "sends the quantity %j to review",
+      (quantity) => {
+        const result = population({ ...POPULATION, quantity }, adapter);
+        expect(result.observations[0].verification.fields.value).toEqual({
+          status: "needs_review",
+          issue: "interpretation_flagged",
+        });
+      },
     );
   });
 
@@ -515,11 +558,11 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       ),
     };
     expect(
-      population(AFFIRMED_AMOUNT, adapter).observations[0].verification.fields
-        .value?.status,
+      population(POPULATION, adapter).observations[0].verification.fields.value
+        ?.status,
     ).toBe("verified");
     expect(
-      population({ ...AFFIRMED_AMOUNT, quantity: "per_unit" }, adapter)
+      population({ ...POPULATION, quantity: ["per_unit"] }, adapter)
         .observations[0].verification.fields.value?.issue,
     ).toBe("interpretation_flagged");
   });

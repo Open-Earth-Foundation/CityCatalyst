@@ -82,6 +82,7 @@ The model's reading of the value. Model-sourced; code only checks that `reasonQu
 "interpretation": {
   "statement": "affirmed" | "negated" | "conditional" | "unclear",
   "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"],
+  "period": "reporting" | "other" | "unclear" | null,
   "reason": "short justification",
   "reasonQuote": "for each resident" | null,
   "assessment": "single_model" | "independent"
@@ -90,6 +91,7 @@ The model's reading of the value. Model-sourced; code only checks that `reasonQu
 
 - `quantity` is a set, so "approximately 10–15 tCO₂e per resident" is `["approximate", "range", "per_unit"]`. An empty set means the model could not tell.
 - `unclear` lets the model say it is unsure instead of guessing.
+- `period` says what the printed year is to the value: the period it covers (`reporting`), another date such as a publication, baseline or target year (`other`), or `unclear`. It is `null` when no year is printed.
 - `assessment` records whether a second, independent model call agreed (PR 3). Until then every interpretation is `single_model`.
 
 ### Acceptance
@@ -156,5 +158,6 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 ## Rollout
 
 - PR 1 keeps the agreed changes in contract version "1". Its empty-result rule (`qualityStatus` is `needs_review` with no observations) is a stopgap until this lands.
+- The interpretation changes (`unclear`, the `quantity` set and `period`) land in PR 1; `assessment` lands in PR 3.
 - The first step of PR 2, before anything is persisted, implements this contract.
 - Nothing is stored yet, so no data migration is needed.

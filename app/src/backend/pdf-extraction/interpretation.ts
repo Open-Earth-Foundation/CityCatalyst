@@ -2,8 +2,8 @@
  * Checks the model's interpretation of a value. Whether a sentence denies an
  * amount ("were NOT 1200 t") or gives it per resident is natural language,
  * which the model reads; code only checks that the words it cites come from
- * the value's quote, and sends anything other than an affirmed amount of an
- * accepted kind to review. It never verifies anything.
+ * the value's quote, and sends anything other than an affirmed amount of
+ * accepted kinds to review. It never verifies anything.
  */
 import type {
   AdapterField,
@@ -45,14 +45,17 @@ export function checkInterpretation(input: {
   ) {
     codes.push("interpretation_unsupported");
   }
-  // Only amounts have a quantity; text values and notations ignore it.
+  // Only amounts have a quantity; text values and notations ignore it. An
+  // empty set means the model could not tell what kind of amount it is.
   const amount = field.valueKind === "number" && input.valueKind === "value";
   const accepted = field.acceptedQuantities ?? DEFAULT_QUANTITIES;
+  const { quantity } = interpretation;
   if (
     interpretation.statement !== "affirmed" ||
     (amount &&
-      (interpretation.quantity === null ||
-        !accepted.includes(interpretation.quantity)))
+      (quantity === null ||
+        quantity.length === 0 ||
+        quantity.some((kind) => !accepted.includes(kind))))
   ) {
     codes.push("interpretation_flagged");
   }

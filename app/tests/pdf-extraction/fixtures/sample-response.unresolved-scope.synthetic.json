@@ -32,7 +32,8 @@
           "group": null,
           "interpretation": {
             "statement": "affirmed",
-            "quantity": "absolute",
+            "quantity": ["absolute"],
+            "period": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -60,7 +61,8 @@
           "group": null,
           "interpretation": {
             "statement": "affirmed",
-            "quantity": "absolute",
+            "quantity": ["absolute"],
+            "period": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -88,7 +90,8 @@
           "group": null,
           "interpretation": {
             "statement": "affirmed",
-            "quantity": "absolute",
+            "quantity": ["absolute"],
+            "period": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -116,7 +119,8 @@
           "group": null,
           "interpretation": {
             "statement": "affirmed",
-            "quantity": "absolute",
+            "quantity": ["absolute"],
+            "period": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }

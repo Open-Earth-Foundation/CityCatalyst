@@ -12,8 +12,9 @@ Every observation returns `group`: `null` unless the adapter's prompt says the f
 
 Every observation also returns `interpretation`, your reading of what the document says about the value:
 
-- `statement`: `affirmed` when the document states the value as fact; `negated` when it denies it ("were not 1,200 t"); `conditional` when it depends on something else, such as a scenario, a target or an "if". A printed notation (such as "NO" or "NE") is `affirmed`: it reports the notation, it does not negate the value.
-- `quantity`: for a number value, what kind of amount it is. `absolute` for an amount of the whole, a component row as well as a total; `per_unit` for an amount per person, per household, per area, per unit of activity or similar ("12 t for each resident"); `share` for a percentage or fraction; `range` for a span or bound ("between 100 and 200", "up to 50"). Use `null` for a text value and for a notation. An annual total in a "/yr" or "per year" column is `absolute`, not `per_unit`.
+- `statement`: `affirmed` when the document states the value as fact; `negated` when it denies it ("were not 1,200 t"); `conditional` when it depends on something else, such as a scenario, a target or an "if"; `unclear` when you cannot tell.
+- `quantity`: for a number value, every kind of amount it is, each once: `absolute` an amount of the whole; `per_unit` an amount per person, area, unit of activity or similar ("12 t for each resident"); `share` a percentage or fraction; `range` a span between two amounts; `approximate` an amount given as approximate ("about 1,200 t"); `bound` an upper or lower limit ("up to 50 t"). Use `[]` when you cannot tell, and `null` for a text value and for a notation.
+- `period`: what the printed `year` is to the value: `reporting` when it is the period the value covers; `other` when it is another date, such as a publication, baseline or target year; `unclear` when you cannot tell. Use `null` when no year is printed.
 - `reason`: one short sentence that explains your reading.
 - `reasonQuote`: the words that show your reading, copied verbatim from the quote of the evidence item that `claimEvidence.value` cites, or `null` when no particular words do.
 - For a table cell, `reasonQuote` is usually `null`: the cell is the quote, and words from the row or column header belong in `locator`, not in `reasonQuote`.

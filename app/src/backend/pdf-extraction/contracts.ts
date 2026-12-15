@@ -85,25 +85,44 @@ export const INTERPRETATION_STATEMENTS = [
   "affirmed",
   "negated",
   "conditional",
+  "unclear",
 ] as const;
 export const INTERPRETATION_QUANTITIES = [
   "absolute",
   "per_unit",
   "share",
   "range",
+  "approximate",
+  "bound",
 ] as const;
 export type InterpretationQuantity = (typeof INTERPRETATION_QUANTITIES)[number];
+export const INTERPRETATION_PERIODS = [
+  "reporting",
+  "other",
+  "unclear",
+] as const;
 
 /**
  * How the model reads the sentence or cell around a value: whether the
- * document states it, denies it or makes it depend on something, and what kind
- * of amount a number is. Code cannot read natural language reliably, so it
- * only checks the words the model cites and sends anything unusual to review.
+ * document states it, denies it or makes it depend on something, what kinds
+ * of amount a number is, and what its printed year is to it. Code cannot read
+ * natural language reliably, so it only checks the words the model cites and
+ * sends anything unusual to review.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
-  /** Number values only; null for text values and notations. */
-  quantity: InterpretationQuantity | null;
+  /**
+   * Number values only: every kind the amount is, each once ("about 10-15 t
+   * per resident" is approximate, range and per_unit); empty when the model
+   * cannot tell. Null for text values and notations.
+   */
+  quantity: readonly InterpretationQuantity[] | null;
+  /**
+   * What the printed year is to the value: the period it covers, another date
+   * (publication, baseline, target year) or unclear. Null when no year is
+   * printed.
+   */
+  period: (typeof INTERPRETATION_PERIODS)[number] | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
@@ -112,7 +131,13 @@ export interface Interpretation {
 
 const interpretationSchema = z.strictObject({
   statement: z.enum(INTERPRETATION_STATEMENTS),
-  quantity: z.enum(INTERPRETATION_QUANTITIES).nullable(),
+  quantity: z
+    .array(z.enum(INTERPRETATION_QUANTITIES))
+    .refine((kinds) => new Set(kinds).size === kinds.length, {
+      message: "quantity lists a kind more than once",
+    })
+    .nullable(),
+  period: z.enum(INTERPRETATION_PERIODS).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),
 });
@@ -202,9 +227,10 @@ export interface AdapterField {
    */
   notations?: readonly string[];
   /**
-   * The kinds of amount a number field reports. Without a list a number field
-   * accepts only "absolute". Registration reports a list on a text field and
-   * an empty list.
+   * The kinds of amount a number field reports. An amount stays verified only
+   * when the model reads at least one kind and every kind it reads is listed.
+   * Without a list a number field accepts only "absolute". Registration
+   * reports a list on a text field and an empty list.
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
   /**
@@ -269,7 +295,7 @@ export interface Issue {
    * reading; group issues carry `check` and the field or group they concern
    * (see `checkGroups` in pipeline.ts).
    */
-  detail?: Record<string, string | number | null>;
+  detail?: Record<string, string | number | readonly string[] | null>;
 }
 
 export interface CheckedObservation {
@@ -294,7 +320,7 @@ export interface CheckedObservation {
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
    * code checks only that `reasonQuote` comes from the cited quote and sends
-   * anything other than an affirmed amount of an accepted kind to review. The
+   * anything other than an affirmed amount of accepted kinds to review. The
    * number itself is code-verified on the page.
    */
   interpretation: Interpretation;

@@ -3,6 +3,7 @@
 // MODE=details verifies the source drawer with a controlled activity record.
 // PROFILE=desktop|mobile and CASE=small|medium|heavy split browser runs.
 // BROWSER_RUNS limits the desired sample count per case. Completed samples resume.
+import { screenOptions, throttleMobile } from "./browser-profiles.mjs";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -266,23 +267,14 @@ if (!process.env.MODE || process.env.MODE === "browser") {
           const mobile = profile === "mobile";
           const context = await browser.newContext({
             storageState: state,
-            viewport: mobile
-              ? { width: 390, height: 844 }
-              : { width: 1440, height: 900 },
-            deviceScaleFactor: mobile ? 3 : 1,
+            ...screenOptions(mobile),
           });
           try {
             const page = await context.newPage();
             page.setDefaultTimeout(60000);
             if (mobile) {
               const cdp = await context.newCDPSession(page);
-              await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-              await cdp.send("Network.emulateNetworkConditions", {
-                offline: false,
-                latency: 150,
-                downloadThroughput: 1_600_000 / 8,
-                uploadThroughput: 750_000 / 8,
-              });
+              await throttleMobile(cdp);
             }
             const navigatedAt = performance.now();
             await page.goto(`${base}/en/cities/${cityId}/GHGI/${id}/`, {

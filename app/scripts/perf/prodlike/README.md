@@ -18,6 +18,8 @@ Results and working files go to `$PERF_HOME` (default `~/.cache/citycatalyst-per
 
    ```bash
    cd app
+   export PERF_HOME="${PERF_HOME:-$HOME/.cache/citycatalyst-perf2}"
+   mkdir -p "$PERF_HOME"
    createdb cc_app_perf                      # any PostgreSQL you can reach; the name must contain "perf"
    DATABASE_NAME=cc_app_perf npm run db:migrate
    DATABASE_NAME=cc_app_perf npm run db:seed
@@ -40,8 +42,8 @@ Results and working files go to `$PERF_HOME` (default `~/.cache/citycatalyst-per
 3. Images to compare. The real thing is the Dockerfile's `release` target:
 
    ```bash
-   docker build --target release -t cc-web:base app      # from a checkout of the base commit
-   docker build --target release -t cc-web:new app       # from the branch
+   docker build --target release -t cc-web:base .        # from a checkout of the base commit
+   docker build --target release -t cc-web:new .         # from the branch
    ```
 
 Authenticated runs mint a local NextAuth fixture session with the generated secret in

@@ -4,6 +4,7 @@
 // Start Next with GLOBAL_API_URL=http://127.0.0.1:3210 for all three scenarios.
 // Optional arguments after the mode select api, desktop, or mobile, followed by
 // the number of browser runs. For example, normal mobile 2 bounds a lock hold.
+import { screenOptions, throttleMobile } from "./browser-profiles.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -102,22 +103,13 @@ async function measureBrowser(browser, profile, cityId) {
   const mobile = profile === "mobile";
   const context = await browser.newContext({
     storageState,
-    viewport: mobile
-      ? { width: 390, height: 844 }
-      : { width: 1440, height: 900 },
-    deviceScaleFactor: mobile ? 3 : 1,
+    ...screenOptions(mobile),
   });
   try {
     const page = await context.newPage();
     if (mobile) {
       const cdp = await context.newCDPSession(page);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await cdp.send("Network.emulateNetworkConditions", {
-        offline: false,
-        latency: 150,
-        downloadThroughput: 1_600_000 / 8,
-        uploadThroughput: 750_000 / 8,
-      });
+      await throttleMobile(cdp);
     }
     const cityName =
       cityId === populated ? "ZZ Perf Populated City" : "ZZ Perf Empty City";

@@ -1,8 +1,21 @@
 # Application performance benchmarks
 
-Repeatable measurements for four signed-in paths: the city dashboard, sector emissions
-results, the chat launcher, and the onboarding completion page. Everything here is local
-tooling; nothing runs in CI.
+Use these scripts to compare [the dashboard and sector changes](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3505)
+and [the server and page changes](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3525).
+The benchmark branch contains only the tools. Run them against the application revision you want to measure.
+
+From the repository root in a clean checkout of each revision, copy the same scripts into both builds.
+
+```bash
+git fetch origin perf/app-benchmarks
+git restore --source=FETCH_HEAD --worktree -- app/scripts/perf
+```
+
+- For container memory, API timings and page loads over HTTP/2, follow the
+  [production-like stack guide](prodlike/README.md). Use a dedicated local Docker environment.
+- For dashboard, sector results, chat and onboarding, follow the instructions below.
+- The [December report](https://github.com/Open-Earth-Foundation/CityCatalyst/blob/178a8c394a009d9606c47f58d9fe32fc08810705/app/docs/PerformanceTuning.md)
+  records earlier builds and their limitations.
 
 ## Setup
 

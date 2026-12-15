@@ -11,7 +11,7 @@
 //     "state": "state.json",                  // written by login.mjs; one file works for every port
 //     "out": "matrix.json",                   // results, rewritten after every run; reruns resume
 //     "rounds": 10,
-//     "profiles": ["local", "broadband"],     // see NETWORK below
+//     "profiles": ["local", "broadband"],     // see browser-profiles.mjs
 //     "variants": [
 //       { "name": "base", "baseUrl": "http://localhost:3110", "summaryApi": false,
 //         "scenarios": { "local": ["dashboard"], "broadband": ["dashboard"], "server": true } }
@@ -32,6 +32,7 @@
 // each freshly launched browser loads one discarded page, so no build gets the cold runs.
 // The order of builds is shuffled per round, profile, and scenario from a fixed seed.
 // A failed run is retried once, then listed under "failures" and retried on the next start.
+import { NETWORK, desktopViewport } from "./browser-profiles.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -39,18 +40,6 @@ import { chromium } from "@playwright/test";
 const plan = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const { state, out, rounds, profiles, variants } = plan;
 
-// Both profiles: 1440x900, device scale factor 1, no CPU slowdown.
-const NETWORK = {
-  // Browser and server on the same machine: no network delay at all.
-  local: null,
-  // The connection Lighthouse's desktop preset assumes: 40 ms latency, 10 Mbps.
-  broadband: {
-    offline: false,
-    latency: 40,
-    downloadThroughput: 10_000_000 / 8,
-    uploadThroughput: 10_000_000 / 8,
-  },
-};
 const BROWSER_SCENARIOS = [
   "dashboard",
   "dashboardEmpty",
@@ -168,7 +157,7 @@ function requestSummary() {
 async function openPage(browser, profile) {
   const context = await browser.newContext({
     storageState: state,
-    viewport: { width: 1440, height: 900 },
+    viewport: desktopViewport,
     deviceScaleFactor: 1,
   });
   const page = await context.newPage();

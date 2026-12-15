@@ -1,6 +1,7 @@
 // From app/, against a production server, with STATE written by scripts/perf/login.mjs:
 // BASE_URL=http://localhost:3000 STATE=state.json SCREENSHOT_DIR=screens \
 //   node scripts/perf/chat-and-onboarding.mjs
+import { screenOptions, throttleMobile } from "./browser-profiles.mjs";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -121,10 +122,7 @@ async function endProfile(cdp) {
 async function scenario(route, index, { mobile = true, verify = false } = {}) {
   const context = await browser.newContext({
     storageState: STATE,
-    viewport: mobile
-      ? { width: 390, height: 844 }
-      : { width: 1440, height: 900 },
-    deviceScaleFactor: mobile ? 3 : 1,
+    ...screenOptions(mobile),
     isMobile: mobile,
     hasTouch: mobile,
   });
@@ -132,13 +130,7 @@ async function scenario(route, index, { mobile = true, verify = false } = {}) {
   const cdp = await context.newCDPSession(page);
   try {
     if (mobile) {
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await cdp.send("Network.emulateNetworkConditions", {
-        offline: false,
-        latency: 150,
-        downloadThroughput: 1_600_000 / 8,
-        uploadThroughput: 750_000 / 8,
-      });
+      await throttleMobile(cdp);
     }
     const modelRequests = [];
     cdp.on("Fetch.requestPaused", ({ request, requestId }) => {

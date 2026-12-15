@@ -18,6 +18,7 @@
 // --dump <file> also keeps every request's start and end time per run (the waterfall).
 // --profile <dir> writes a main-thread CPU profile per build and page (last run wins);
 //   read it with profile-summary.mjs. Profiling slows the page, so do not time those runs.
+import { NETWORK, desktopViewport } from "../browser-profiles.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,17 +47,6 @@ const pages = JSON.parse(fs.readFileSync(options.pages, "utf8"))
   .map((p) => ({ auth: true, ...p, path: fill(p.path) }))
   .filter((p) => !options.only || options.only.split(",").includes(p.name));
 
-// Both profiles: 1440x900, no CPU slowdown.
-const NETWORK = {
-  local: null, // browser and server on one machine
-  // Lighthouse's desktop preset: 40 ms latency, 10 Mbps.
-  broadband: {
-    offline: false,
-    latency: 40,
-    downloadThroughput: 10_000_000 / 8,
-    uploadThroughput: 10_000_000 / 8,
-  },
-};
 const QUIET_MS = 800;
 const TIMEOUT_MS = 90_000;
 
@@ -68,7 +58,7 @@ const browser = await chromium.launch(
 
 async function run(base, page_, profile) {
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
+    viewport: desktopViewport,
     storageState: page_.auth ? base.state : undefined,
   });
   const origin = new URL(base.url).origin;

@@ -12,6 +12,10 @@ Open **PDF sources and extraction notes** in the review step to compare printed 
 
 Use the `visual_pdf` model role for selection, correction and extraction. A deployment with only the older `pdf_extraction` role uses that model for all three calls and needs image input, tool calls and structured output support.
 
+## Benchmark the Markdown
+
+See the [whole-document comparison](../benchmarks/markdown/RESULTS.md) for a 30-page digital PDF, two simulated scans, page-level fidelity and measured costs. The [direct Mistral test](../benchmarks/markdown/DIRECT.md) also checks whether page notes survive when OCR groups them with footers. The [offline replay](../benchmarks/markdown/README.md) scores all pages before extraction. It requires no API key.
+
 ## Run a report
 
 From `app/`, use Node 22.13+ and install dependencies with `npm ci`. Set `MISTRAL_API_KEY` and `OPENAI_API_KEY` in the process environment. The `visual_pdf` role in `llm_config.yaml` selects Terra for page selection, visual correction and extraction. For OpenRouter, set `LLM_BASE_URL=https://openrouter.ai/api/v1`, put the router key for the authorized workspace in `OPENAI_API_KEY` for this process and use a copy of the YAML with `visual_pdf.name` set to `openai/gpt-6.1-terra`. Point `LLM_CONFIG_PATH` at that copy.

@@ -208,8 +208,8 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
  *       - inventory
  *       - activity
  *     operationId: getInventoryActivityValueId
- *     summary: Get a single activity value by ID (edit access).
- *     description: Fetches the activity value with nested inventory/gas values for the inventory. Requires a signed‑in user with edit access to the inventory. Response is wrapped in '{' data '}'.
+ *     summary: Get a single activity value by ID (read access).
+ *     description: Fetches the activity value with nested inventory/gas values for the inventory. Requires read access to the inventory (members, or anyone for public inventories). Response is wrapped in '{' data '}'.
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -329,7 +329,7 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
 export const GET = apiHandler(async (_req, { params, session }) => {
   const id = z.string().uuid().parse(params.id);
   // just for access control
-  await PermissionService.canEditInventory(session, params.inventory);
+  await PermissionService.canAccessInventory(session, params.inventory);
 
   const data = await db.models.ActivityValue.findOne({
     where: { id },

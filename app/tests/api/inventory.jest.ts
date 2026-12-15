@@ -458,6 +458,46 @@ describe("Inventory API", () => {
     expect(issues.length).toEqual(1);
   });
 
+  it("should reject an update without a session on a public inventory", async () => {
+    await inventory.update({ isPublic: true });
+    Auth.getServerSession = jest.fn(() => Promise.resolve(null));
+
+    const res = await updateInventory(mockRequest(inventoryData2), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 401);
+    await inventory.reload();
+    expect(inventory.year).toEqual(inventoryData.year);
+  });
+
+  it("should reject an update from a non-member on a public inventory", async () => {
+    await inventory.update({ isPublic: true });
+    const outsiderSession: AppSession = {
+      user: { id: randomUUID(), role: Roles.User },
+      expires: "1h",
+    };
+    Auth.getServerSession = jest.fn(() => Promise.resolve(outsiderSession));
+
+    const res = await updateInventory(mockRequest(inventoryData2), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 403);
+    await inventory.reload();
+    expect(inventory.year).toEqual(inventoryData.year);
+  });
+
+  it("should let a collaborator update a public inventory", async () => {
+    await inventory.update({ isPublic: true });
+    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+
+    const res = await updateInventory(mockRequest(inventoryData2), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    await inventory.reload();
+    expect(inventory.year).toEqual(inventoryData2.year);
+  });
+
   it("should delete an inventory as org admin", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
 

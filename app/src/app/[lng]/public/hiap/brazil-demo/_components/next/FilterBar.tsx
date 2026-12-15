@@ -1,22 +1,24 @@
 "use client";
 import React from "react";
-import { Box, HStack, VStack } from "@chakra-ui/react";
+import { HStack } from "@chakra-ui/react";
 import type { TFunction } from "i18next";
-import { Overline } from "@/components/package/Texts/Overline";
-import { BodySmall } from "@/components/package/Texts/Body";
 import type { useLabels } from "../../_lib/useLabels";
 import { ADAPTA_SECTORS, RISK_CELLS } from "../../_lib/riskCells";
 import { CO_BENEFIT_KEYS } from "../../_lib/coBenefits";
 import { pick } from "../../_lib/localized";
 import { TextLink } from "./TextLink";
-import { FacetMenu, FilterChip, ShortcutChip } from "./ListControls";
+import { FilterChip } from "./ListControls";
+import {
+  LiveFilterPanel,
+  type FilterGroup,
+  type QuickPick,
+} from "./LiveFilters";
 import {
   EMPTY_FILTERS,
   FACET_KEYS,
-  FACETS_ADDRESSES,
-  FACETS_TAKES,
-  facetCount,
+  facetValues,
   LEVEL_TONE,
+  matchesFilters,
   PRIORITY_SHORTCUTS,
   type FacetKey,
   type RankedRow,
@@ -28,62 +30,15 @@ interface Option {
   label: string;
 }
 
-/** A labelled row of the controls: the label column, then the controls. */
-function ControlRow({
-  label,
-  testId,
-  children,
-}: {
-  label: string;
-  testId?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <HStack
-      gap="s"
-      flexWrap="wrap"
-      alignItems="center"
-      data-testid={testId}
-    >
-      <Box
-        w={{ base: "full", md: "140px" }}
-        flexShrink={0}
-        display={{ base: label ? "block" : "none", md: "block" }}
-      >
-        <Overline color="content.tertiary">{label}</Overline>
-      </Box>
-      {children}
-    </HStack>
-  );
-}
+type Facets = Record<FacetKey, { title: string; options: Option[] }>;
 
-/**
- * The one controls cluster at the head of the list (review round 2: keep
- * filters and preferences together): one-click shortcuts for what a city
- * looks for first; the eight filters, with live counts and dead ends
- * disabled; and, on its own row, the preferences that change the order.
- * One line says the difference: filters narrow, preferences re-order.
- */
-export function FilterBar({
-  rows,
-  filters,
-  onChange,
-  lng,
-  t,
-  labels,
-  orderControls,
-}: {
-  /** The "change the order" row: the preferences button and what the order uses. */
-  orderControls?: React.ReactNode;
-  /** All ranked rows; the counts are computed over them. */
-  rows: RankedRow[];
-  filters: RowFilters;
-  onChange: (next: RowFilters) => void;
-  lng: string;
-  t: TFunction;
-  labels: ReturnType<typeof useLabels>;
-}) {
-  const facets: Record<FacetKey, { title: string; options: Option[] }> = {
+/** The eight facets of the list, with their titles and option labels. */
+function buildFacets(
+  lng: string,
+  t: TFunction,
+  labels: ReturnType<typeof useLabels>,
+): Facets {
+  return {
     sector: {
       title: t("next-filter-sectors"),
       options: ADAPTA_SECTORS.map((k) => ({
@@ -142,22 +97,40 @@ export function FilterBar({
       })),
     },
   };
+}
 
-  // A chip names its dimension once: "High risk", "Low cost", a sector or
-  // hazard by its own name, the rest as "Legal capacity: Feasible".
-  const chipLabel = (key: FacetKey, value: string, label: string) => {
-    if (key === "level") return t(`next-risk-level-${LEVEL_TONE[value]}`);
-    if (
-      key === "cost" ||
-      key === "sector" ||
-      key === "hazard" ||
-      key === "benefit"
-    )
-      return label;
-    return `${facets[key].title}: ${label}`;
-  };
-  const isShortcut = (key: FacetKey, value: string) =>
-    PRIORITY_SHORTCUTS.some((s) => s.key === key && s.value === value);
+export const countActive = (f: RowFilters) =>
+  FACET_KEYS.reduce((n, k) => n + f[k].length, 0);
+
+interface FilterProps {
+  /** All rows on the list; options and "Show N actions" read them. */
+  rows: RankedRow[];
+  filters: RowFilters;
+  onChange: (next: RowFilters) => void;
+  lng: string;
+  t: TFunction;
+  labels: ReturnType<typeof useLabels>;
+}
+
+/**
+ * The one place to narrow the list (review round 3): a few quick picks and
+ * the eight facets as chips, nothing preselected. Every choice applies at
+ * once, so the list is read while filtering. An option no action on the
+ * list holds is left out. Filters never change the order.
+ */
+export function ActionFilters({
+  rows,
+  filters,
+  onChange,
+  lng,
+  t,
+  labels,
+  wide,
+  open,
+  onClose,
+}: FilterProps & { wide: boolean; open: boolean; onClose: () => void }) {
+  const facets = buildFacets(lng, t, labels);
+  const shown = rows.filter((r) => matchesFilters(r, filters)).length;
   const toggle = (key: FacetKey, value: string) =>
     onChange({
       ...filters,
@@ -165,83 +138,102 @@ export function FilterBar({
         ? filters[key].filter((v) => v !== value)
         : [...filters[key], value],
     });
-  // A pressed shortcut is its own chip; it is not repeated below.
-  const active = FACET_KEYS.flatMap((k) =>
-    filters[k]
-      .filter((v) => !isShortcut(k, v))
-      .map((v) => ({
-        key: k,
-        value: v,
-        label: facets[k].options.find((o) => o.value === v)?.label ?? v,
-      })),
-  );
-  const anyActive = FACET_KEYS.some((k) => filters[k].length > 0);
-
+  const groups: FilterGroup[] = FACET_KEYS.map((k) => ({
+    key: k,
+    title: facets[k].title,
+    options: facets[k].options.filter(
+      (o) =>
+        filters[k].includes(o.value) ||
+        rows.some((r) => facetValues(r, k).includes(o.value)),
+    ),
+    selected: filters[k],
+    onChange: (next: string[]) => onChange({ ...filters, [k]: next }),
+  })).filter((g) => g.options.length > 1 || g.selected.length > 0);
+  const quick: QuickPick[] = PRIORITY_SHORTCUTS.map((s) => ({
+    id: s.id,
+    label: t(`next-shortcut-${s.id}`),
+    pressed: filters[s.key].includes(s.value),
+    onToggle: () => toggle(s.key, s.value),
+  }));
   return (
-    <VStack alignItems="stretch" gap="m">
-      <BodySmall color="content.secondary">{t("next-controls-hint")}</BodySmall>
-      <ControlRow label={t("next-shortcuts-title")} testId="priority-shortcuts">
-        {PRIORITY_SHORTCUTS.map((s) => (
-          <ShortcutChip
-            key={s.id}
-            label={t(`next-shortcut-${s.id}`)}
-            count={facetCount(rows, filters, s.key, s.value)}
-            pressed={filters[s.key].includes(s.value)}
-            onToggle={() => toggle(s.key, s.value)}
-          />
-        ))}
-      </ControlRow>
-      {/* Two lines of four, so neither wraps: what the action addresses,
-          then what it takes. The second line continues the first. */}
-      <VStack alignItems="stretch" gap="s">
-        {[FACETS_ADDRESSES, FACETS_TAKES].map((keys, i) => (
-          <ControlRow
-            key={keys.join()}
-            label={i === 0 ? t("next-filter-row") : ""}
-          >
-            {keys.map((k) => (
-              <FacetMenu
-                key={k}
-                label={facets[k].title}
-                options={facets[k].options}
-                counts={facets[k].options.map((o) =>
-                  facetCount(rows, filters, k, o.value),
-                )}
-                selected={filters[k]}
-                onChange={(next) => onChange({ ...filters, [k]: next })}
-              />
-            ))}
-          </ControlRow>
-        ))}
-      </VStack>
-      {anyActive && (
-        <HStack gap="s" flexWrap="wrap" alignItems="center">
-          {active.map((a) => (
-            <FilterChip
-              key={`${a.key}-${a.value}`}
-              label={chipLabel(a.key, a.value, a.label)}
-              ariaLabel={t("next-filter-remove", {
-                facet: facets[a.key].title,
-                value: a.label,
-              })}
-              onRemove={() =>
-                onChange({
-                  ...filters,
-                  [a.key]: filters[a.key].filter((v) => v !== a.value),
-                })
-              }
-            />
-          ))}
-          <TextLink arrow={false} muted onClick={() => onChange(EMPTY_FILTERS)}>
-            {t("next-filters-clear")}
-          </TextLink>
-        </HStack>
-      )}
-      {orderControls && (
-        <Box pt="m" borderTopWidth="1px" borderColor="border.overlay">
-          <ControlRow label={t("next-order-row")}>{orderControls}</ControlRow>
-        </Box>
-      )}
-    </VStack>
+    <LiveFilterPanel
+      wide={wide}
+      open={open}
+      onClose={onClose}
+      groups={groups}
+      quick={quick}
+      quickTitle={t("next-quick-picks")}
+      defaultOpen={["sector", "cost"]}
+      activeCount={countActive(filters)}
+      onClear={() => onChange(EMPTY_FILTERS)}
+      doneLabel={
+        shown === 0
+          ? t("next-filters-none")
+          : t("next-filters-show", { count: shown })
+      }
+      t={t}
+    />
+  );
+}
+
+/** The filters in use, above the list: one removable chip each, and "Clear". */
+export function ActiveFilters({
+  filters,
+  onChange,
+  lng,
+  t,
+  labels,
+}: Omit<FilterProps, "rows">) {
+  if (countActive(filters) === 0) return null;
+  const facets = buildFacets(lng, t, labels);
+  // A chip names its dimension once: "High risk", "Low cost", a sector or
+  // hazard by its own name, the rest as "Legal feasibility: Feasible".
+  const chipLabel = (key: FacetKey, value: string, label: string) => {
+    if (key === "level") return t(`next-risk-level-${LEVEL_TONE[value]}`);
+    if (
+      key === "cost" ||
+      key === "sector" ||
+      key === "hazard" ||
+      key === "benefit" ||
+      key === "timeline"
+    )
+      return label;
+    return `${facets[key].title}: ${label}`;
+  };
+  const active = FACET_KEYS.flatMap((k) =>
+    filters[k].map((v) => ({
+      key: k,
+      value: v,
+      label: facets[k].options.find((o) => o.value === v)?.label ?? v,
+    })),
+  );
+  return (
+    <HStack
+      gap="s"
+      flexWrap="wrap"
+      alignItems="center"
+      px={{ base: "l", md: "xl" }}
+      data-testid="active-filters"
+    >
+      {active.map((a) => (
+        <FilterChip
+          key={`${a.key}-${a.value}`}
+          label={chipLabel(a.key, a.value, a.label)}
+          ariaLabel={t("next-filter-remove", {
+            facet: facets[a.key].title,
+            value: a.label,
+          })}
+          onRemove={() =>
+            onChange({
+              ...filters,
+              [a.key]: filters[a.key].filter((v) => v !== a.value),
+            })
+          }
+        />
+      ))}
+      <TextLink arrow={false} muted onClick={() => onChange(EMPTY_FILTERS)}>
+        {t("next-filters-clear")}
+      </TextLink>
+    </HStack>
   );
 }

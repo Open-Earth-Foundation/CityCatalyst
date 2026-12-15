@@ -23,6 +23,7 @@ import { GRADE_LABEL, legalGrade, type LegalGrade } from "../../_lib/legal";
 import {
   fundingResult,
   GAP_LABEL,
+  GAP_SHORT,
   type FundingGap,
   type FundingTier,
 } from "../../_lib/finance";
@@ -83,12 +84,6 @@ const TIMELINE_ORDER: Record<Timeline, number> = {
   "5-10 years": 1,
   ">10 years": 2,
 };
-const POLICY_ORDER: Record<PolicyGrade, number> = {
-  strong: 0,
-  medium: 1,
-  weak: 2,
-  none: 3,
-};
 
 export interface RankedRow {
   action: AdaptationAction;
@@ -112,6 +107,8 @@ export interface RankedRow {
   legalTone: MeedTone;
   funding: FundingGap;
   fundingLabel: string;
+  /** The gap in two or three words, for a row of the list. */
+  fundingShort: string;
   fundingTier: FundingTier;
   policy: PolicyGrade;
   timeline: Timeline;
@@ -151,6 +148,7 @@ export function buildRows(data: TrackData, lng: string): RankedRow[] {
         legalTone: legalTone(legal),
         funding: funding.gap,
         fundingLabel: pick(GAP_LABEL[funding.gap], lng),
+        fundingShort: pick(GAP_SHORT[funding.gap], lng),
         fundingTier: funding.tier,
         policy: policyGrade(action.policy.score),
         timeline: action.timeline,
@@ -316,51 +314,34 @@ export function filtersToSearch(f: RowFilters): string {
   return params.toString();
 }
 
-export type SortKey =
-  | "priority"
-  | "risk"
-  | "benefit"
-  | "cost"
-  | "legal"
-  | "funding"
-  | "policy"
-  | "timeline";
+/** One sort: the suggested order, or one of three levels, either way round. */
+export type SortKey = "priority" | "risk" | "cost" | "timeline";
 
-export const SORT_KEYS: SortKey[] = [
-  "priority",
-  "risk",
-  "benefit",
-  "cost",
-  "legal",
-  "funding",
-  "policy",
-  "timeline",
-];
+export const SORT_KEYS: SortKey[] = ["priority", "risk", "cost", "timeline"];
 
-/** Stable sort on one column; ties fall back to the ranking order. */
-export function sortRows(rows: RankedRow[], key: SortKey): RankedRow[] {
+/**
+ * Stable sort on one level; ties fall back to the suggested order. Each key
+ * has a natural direction (highest risk, lowest cost, soonest first);
+ * `reversed` turns it round. The suggested order has no direction.
+ */
+export function sortRows(
+  rows: RankedRow[],
+  key: SortKey,
+  reversed = false,
+): RankedRow[] {
+  if (key === "priority") return [...rows].sort((a, b) => a.rank - b.rank);
   const by = (r: RankedRow): number => {
     switch (key) {
       case "risk":
         return -r.riskIndex;
-      case "benefit":
-        return -r.benefitCount;
       case "cost":
         return COST_ORDER[r.cost];
-      case "legal":
-        return -r.action.legal.score;
-      case "funding":
-        // T1 (self-deliverable) first … T4 last; localeCompare only gave ±1.
-        return Number(r.fundingTier.slice(1));
-      case "policy":
-        return POLICY_ORDER[r.policy];
-      case "timeline":
-        return TIMELINE_ORDER[r.timeline];
       default:
-        return r.rank;
+        return TIMELINE_ORDER[r.timeline];
     }
   };
-  return [...rows].sort((a, b) => by(a) - by(b) || a.rank - b.rank);
+  const sign = reversed ? -1 : 1;
+  return [...rows].sort((a, b) => sign * (by(a) - by(b)) || a.rank - b.rank);
 }
 
 /**

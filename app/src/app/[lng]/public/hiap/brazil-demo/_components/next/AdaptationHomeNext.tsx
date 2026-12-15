@@ -1,8 +1,7 @@
 "use client";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { BodyMedium } from "@/components/package/Texts/Body";
-import { Overline } from "@/components/package/Texts/Overline";
 import { TitleLarge } from "@/components/package/Texts/Title";
 import { buildReportPdf } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf";
 import { useTrack } from "../../_lib/useTrack";
@@ -10,11 +9,9 @@ import { useDemoState } from "../../_lib/state";
 import { useDemoT, useTrackT } from "../../_lib/useDemoT";
 import { useLabels } from "../../_lib/useLabels";
 import { SCREEN_IDS, trackHref } from "../../_lib/hrefs";
-import { RISK_CELL_BY_KEY } from "../../_lib/riskCells";
-import { ACTION_BY_ID, ADAPTATION_ACTIONS } from "../../_lib/actions";
+import { ACTION_BY_ID } from "../../_lib/actions";
 import { buildDemoReport } from "../../_lib/report";
 import { downloadCsv } from "../../_lib/csv";
-import { rankAdaptation } from "../../_lib/ranking";
 import { pick } from "../../_lib/localized";
 import { DemoHero, HeroLink } from "../DemoHero";
 import { TrackTabs } from "../TrackTabs";
@@ -23,16 +20,15 @@ import { useSearchParam, writeSearchParams } from "./ListControls";
 import {
   DEFAULT_PRIORITIES,
   PreferencesSheet,
+  samePriorities,
+  SHOW_PREFERENCES,
   type RankingPriorities,
 } from "./PreferencesSheet";
-import { RankingBasis } from "./RankingBasis";
 import { RankingRecipe } from "./RankingRecipe";
 import { TopRisks } from "./TopRisks";
 import { RankedActionsTable } from "./RankedActionsTable";
-import { TextLink } from "./TextLink";
 import { ActionDrawer } from "./ActionDrawer";
 import { CityContextDialog } from "./CityContextDialog";
-import { isCustomWeights } from "./WeightSliders";
 import {
   applyCityOrder,
   buildRows,
@@ -102,10 +98,7 @@ export function AdaptationHomeNext({
     setPreferences,
     setCityOrder,
   } = data;
-  const { setSelectedIds, setImplementedIds } = useDemoState(
-    city.slug,
-    track,
-  );
+  const { setSelectedIds, setImplementedIds } = useDemoState(city.slug, track);
   const { t } = useDemoT(lng);
   const tResults = useTrackT(lng, track, "meed-results");
   const tPre = useTrackT(lng, track, "meed-preflight");
@@ -145,8 +138,6 @@ export function AdaptationHomeNext({
     writeSearchParams({ action: id });
   }, []);
   const [isGenerating, setIsGenerating] = useState(false);
-  // How many actions changed place in the last update, shown once.
-  const [movedAfterUpdate, setMovedAfterUpdate] = useState<number | null>(null);
 
   // Selection and "already implemented" are kept with the city's order.
   const selectedIds = useMemo(
@@ -186,6 +177,14 @@ export function AdaptationHomeNext({
         .map((n) => n.action),
     [adaptation],
   );
+  const notRankedBy = (reasons: string[]) =>
+    (adaptation?.notRanked ?? [])
+      .filter((n) => reasons.includes(n.reason))
+      .map((n) => n.action);
+  // Outside the order, never hidden: what prepares or accompanies the
+  // actions above, and what AdaptaBrasil has no municipal data for.
+  const supporting = notRankedBy(["complementary"]);
+  const outsideData = notRankedBy(["outside_coverage"]);
   const reasonOf = (id: string) =>
     adaptation?.notRanked.find((n) => n.action.id === id)?.reason ?? null;
 
@@ -203,24 +202,17 @@ export function AdaptationHomeNext({
     timeline: prefs.timeline,
     weights: prefs.weights,
   };
-  const priorityLabels = [
-    ...prefs.priorityRisks.map((k) => pick(RISK_CELL_BY_KEY[k].label, lng)),
-    ...prefs.coBenefits.map((k) => labels.coBenefit(k)),
-    ...prefs.timeline.map((k) => labels.timeline(k)),
-    ...prefs.sectors.map((k) => labels.sector(k)),
-  ];
+  // Without preferences the order always uses the method's defaults: any
+  // priorities kept from an earlier version are dropped once.
+  const stalePriorities =
+    !SHOW_PREFERENCES && !samePriorities(applied, DEFAULT_PRIORITIES);
+  useEffect(() => {
+    if (isReady && stalePriorities) setPreferences({ ...DEFAULT_PRIORITIES });
+  }, [isReady, stalePriorities, setPreferences]);
 
   // A new order from the city's preferences: apply, say how many actions
   // changed place, and bring the list into view where that is said.
   const runRanking = (next: RankingPriorities) => {
-    const before = rows.map((r) => r.action.id);
-    const after = rankAdaptation(city, ADAPTATION_ACTIONS, {
-      ...prefs,
-      ...next,
-    })
-      .ranked.map((s) => s.action.id)
-      .filter((id) => !implementedIds.includes(id));
-    setMovedAfterUpdate(after.filter((id, i) => before[i] !== id).length);
     setPreferences(next);
     setPanelOpen(false);
     scrollTo("actions");
@@ -337,15 +329,6 @@ export function AdaptationHomeNext({
   const openRow: RankedRow | null = openId
     ? (rowById.get(openId) ?? null)
     : null;
-  const firstId = applyCityOrder(rows, cityOrder)[0]?.action.id ?? null;
-
-  // What a city does here, in four verbs: one line, each one a way in.
-  const ways: { key: string; onClick: () => void }[] = [
-    { key: "see", onClick: () => scrollTo("action-list") },
-    { key: "adjust", onClick: () => setPanelOpen(true) },
-    { key: "export", onClick: () => scrollTo("action-list") },
-    { key: "open", onClick: () => firstId && setOpenId(firstId) },
-  ];
 
   return (
     <Box
@@ -371,7 +354,7 @@ export function AdaptationHomeNext({
               <Text fontSize="body.md" color="background.overlay">
                 {t("next-hero-identified", { count: ranked.length })}
               </Text>
-              <HeroLink onClick={() => scrollTo("actions")}>
+              <HeroLink onClick={() => scrollTo("action-list")}>
                 {t("next-hero-see")}
               </HeroLink>
             </HStack>
@@ -402,51 +385,17 @@ export function AdaptationHomeNext({
               id="actions"
               title={t("next-section-actions")}
               body={
-                <VStack alignItems="stretch" gap="s">
-                  <BodyMedium color="content.secondary">
-                    {t("next-section-actions-body")}
-                  </BodyMedium>
-                  <HStack
-                    as="nav"
-                    aria-label={t("next-ways-title")}
-                    gap={{ base: "m", md: "l" }}
-                    rowGap="xs"
-                    flexWrap="wrap"
-                    alignItems="center"
-                    data-testid="ways-in"
-                  >
-                    <Overline
-                      color="content.tertiary"
-                      w={{ base: "full", md: "auto" }}
-                    >
-                      {t("next-ways-title")}
-                    </Overline>
-                    {ways.map((w) => (
-                      <TextLink key={w.key} arrow={false} onClick={w.onClick}>
-                        {t(`next-ways-${w.key}`)}
-                      </TextLink>
-                    ))}
-                  </HStack>
-                </VStack>
+                <BodyMedium color="content.secondary">
+                  {t("next-section-actions-body")}
+                </BodyMedium>
               }
             >
               <Box id="action-list" scrollMarginTop="l">
                 <RankedActionsTable
                   rows={rows}
                   cityOrder={cityOrder}
-                  reasonOf={reasonOf}
                   filters={filters}
                   onFiltersChange={setFilters}
-                  orderControls={
-                    <RankingBasis
-                      priorities={priorityLabels}
-                      customWeights={isCustomWeights(prefs.weights)}
-                      movedAfterUpdate={movedAfterUpdate}
-                      onAdjust={() => setPanelOpen(true)}
-                      onDefault={() => runRanking({ ...DEFAULT_PRIORITIES })}
-                      t={t}
-                    />
-                  }
                   lng={lng}
                   t={t}
                   tResults={tResults}
@@ -455,6 +404,8 @@ export function AdaptationHomeNext({
                   onToggleSelect={toggleSelect}
                   onSelectMany={setSelectedIds}
                   onOpen={(row) => setOpenId(row.action.id)}
+                  supporting={supporting}
+                  outsideData={outsideData}
                   implemented={implemented}
                   leftOut={leftOut}
                   onImplemented={markImplemented}
@@ -469,7 +420,6 @@ export function AdaptationHomeNext({
                   isGenerating={isGenerating}
                   savedAt={state.savedAt ?? null}
                   onOpenAction={setOpenId}
-                  cityName={city.name}
                 />
               </Box>
             </Section>
@@ -485,7 +435,7 @@ export function AdaptationHomeNext({
         )}
       </Box>
 
-      {panelOpen && isReady && (
+      {SHOW_PREFERENCES && panelOpen && isReady && (
         <PreferencesSheet
           cityName={city.name}
           applied={applied}
@@ -516,8 +466,6 @@ export function AdaptationHomeNext({
           t={t}
           tResults={tResults}
           labels={labels}
-          isRanked={(id) => rowById.has(id)}
-          reasonOf={reasonOf}
           onClose={() => setOpenId(null)}
           onOpenAction={setOpenId}
           isSelected={selectedIds.includes(openAction.id)}
@@ -528,10 +476,9 @@ export function AdaptationHomeNext({
       <ConceptNotice
         lng={lng}
         points={[
-          t("next-notice-proposal"),
-          t("next-notice-order"),
-          t("next-notice-enabling"),
-          t("next-notice-weights"),
+          t("next-notice-round3"),
+          t("next-notice-filters-only"),
+          t("next-notice-groups"),
         ]}
       />
     </Box>

@@ -1,0 +1,100 @@
+[
+  {
+    "gpc": "I.2.2",
+    "scope": "2",
+    "valueT": 6973853,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.8.1",
+    "scope": "1",
+    "valueT": 258527,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.3.1",
+    "scope": "1",
+    "valueT": 1618164,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.3.2",
+    "scope": "2",
+    "valueT": 2491856,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.2",
+    "scope": "2",
+    "valueT": 4321957,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.4.1",
+    "scope": "1",
+    "valueT": 2643,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.1.1",
+    "scope": "1",
+    "valueT": 14833771,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.2.2",
+    "scope": "2",
+    "valueT": 556076,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.2.1",
+    "scope": "1",
+    "valueT": 14761,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.3.1",
+    "scope": "1",
+    "valueT": 69131.1,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.1",
+    "scope": "1",
+    "valueT": 12270775,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "III.1.2",
+    "scope": "3",
+    "valueT": 1509381,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "III.4.1",
+    "scope": "1",
+    "valueT": 220929,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.2.1",
+    "scope": "1",
+    "valueT": 6793509,
+    "omit": false,
+    "notation": null
+  }
+]

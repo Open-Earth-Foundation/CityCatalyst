@@ -120,7 +120,7 @@ export interface Interpretation {
   /**
    * What the printed year is to the value: the period it covers, another date
    * (publication, baseline, target year) or unclear. Null when no year is
-   * printed.
+   * printed. The year claim verifies only as the reporting period.
    */
   period: (typeof INTERPRETATION_PERIODS)[number] | null;
   /** One short sentence. */
@@ -131,12 +131,9 @@ export interface Interpretation {
 
 const interpretationSchema = z.strictObject({
   statement: z.enum(INTERPRETATION_STATEMENTS),
-  quantity: z
-    .array(z.enum(INTERPRETATION_QUANTITIES))
-    .refine((kinds) => new Set(kinds).size === kinds.length, {
-      message: "quantity lists a kind more than once",
-    })
-    .nullable(),
+  // A repeated kind is flagged by checkInterpretation: one slip in the
+  // model's reading must not fail the whole run.
+  quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),

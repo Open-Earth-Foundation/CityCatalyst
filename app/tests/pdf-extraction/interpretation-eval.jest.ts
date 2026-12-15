@@ -17,8 +17,9 @@ import type {
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
 
 /**
- * Recorded outcomes of the English text rules in verify-evidence.ts for the
- * same statements in English, Portuguese and Spanish. `expected` is what a
+ * Recorded outcomes, for the same statements in English, Portuguese and
+ * Spanish, of the verifier on the examples behind its former English text
+ * rules (see fixtures/README.md). `expected` is what a
  * careful reader concludes for the field the rule decides,
  * `expectedObservation` for the whole observation, `current` what the
  * verifier returns today, and `observation` the observation's status and

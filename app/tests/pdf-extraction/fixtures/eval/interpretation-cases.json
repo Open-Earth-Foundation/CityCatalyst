@@ -2,8 +2,8 @@
   {
     "id": "rate.per_capita.en",
     "rule": "RATE",
-    "decidedBy": "RATE",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1.2 tCO2e per capita.",
     "candidate": {
@@ -40,13 +40,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "unit": "needs_review"
+      "unit": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": ["visual_review_required"]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "rate.per_capita.pt",
@@ -149,8 +149,8 @@
   {
     "id": "rate.per_floor_area.en",
     "rule": "RATE",
-    "decidedBy": "RATE",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions from commercial buildings were 0.8 tCO2e per m² of floor area.",
     "candidate": {
@@ -187,13 +187,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "unit": "needs_review"
+      "unit": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": ["visual_review_required"]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "rate.per_floor_area.pt",
@@ -443,8 +443,8 @@
   {
     "id": "limit_prefix.less_than.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "LIMIT_PREFIX",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were less than 1,234,567 tCO2e.",
     "candidate": {
@@ -481,17 +481,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "value": "needs_review"
+      "value": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "limit_prefix.less_than.pt",
@@ -594,8 +590,8 @@
   {
     "id": "limit_prefix.more_than.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "LIMIT_PREFIX",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were more than 1,234,567 tCO2e.",
     "candidate": {
@@ -632,17 +628,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "value": "needs_review"
+      "value": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "limit_prefix.more_than.pt",
@@ -745,8 +737,8 @@
   {
     "id": "limit_prefix.approximately.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "LIMIT_PREFIX",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were approximately 1,234,567 tCO2e.",
     "candidate": {
@@ -783,17 +775,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "value": "needs_review"
+      "value": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "limit_prefix.approximately.pt",
@@ -896,8 +884,8 @@
   {
     "id": "limit_prefix.about.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "LIMIT_PREFIX",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions came to about 1,234,567 tCO2e.",
     "candidate": {
@@ -934,17 +922,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "value": "needs_review"
+      "value": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "limit_prefix.about.pt",
@@ -1047,8 +1031,8 @@
   {
     "id": "limit_prefix.up_to.en",
     "rule": "LIMIT_PREFIX",
-    "decidedBy": "LIMIT_PREFIX",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions could reach up to 1,234,567 tCO2e.",
     "candidate": {
@@ -1085,17 +1069,13 @@
     },
     "expectedObservation": "not_verified",
     "current": {
-      "value": "needs_review"
+      "value": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": false
+    "gap": true
   },
   {
     "id": "limit_prefix.up_to.pt",
@@ -1198,8 +1178,8 @@
   {
     "id": "emissions_subject.scope_emissions.en",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "EMISSIONS_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 emissions were 1,234,567 tCO2e.",
     "candidate": {
@@ -1285,18 +1265,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "emissions_subject.scope_emissions.es",
@@ -1339,24 +1314,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "emissions_subject.total_ghg.en",
     "rule": "EMISSIONS_SUBJECT",
-    "decidedBy": "EMISSIONS_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 total greenhouse gas emissions in Scope 1 were 1,234,567 tCO2e.",
     "candidate": {
@@ -1442,18 +1412,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "emissions_subject.total_ghg.es",
@@ -1496,24 +1461,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "scope_amount_subject.totalled.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "SCOPE_AMOUNT_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 totalled 1,234,567 tCO2e.",
     "candidate": {
@@ -1599,18 +1559,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "scope_amount_subject.totalled.es",
@@ -1653,24 +1608,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "scope_amount_subject.came_to.en",
     "rule": "SCOPE_AMOUNT_SUBJECT",
-    "decidedBy": "SCOPE_AMOUNT_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "In 2023 Scope 1 came to 1,234,567 tCO2e.",
     "candidate": {
@@ -1707,17 +1657,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
-      "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required"
-      ]
+      "status": "verified",
+      "issues": []
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "scope_amount_subject.came_to.pt",
@@ -1760,18 +1706,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "scope_amount_subject.came_to.es",
@@ -1814,24 +1755,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "reporting_subject.city_recorded.en",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "REPORTING_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "For 2023 the city recorded Scope 1 emissions of 1,234,567 tCO2e.",
     "candidate": {
@@ -1917,18 +1853,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "reporting_subject.city_recorded.es",
@@ -1971,24 +1902,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "reporting_subject.municipality_estimated.en",
     "rule": "REPORTING_SUBJECT",
-    "decidedBy": "REPORTING_SUBJECT",
-    "incidental": false,
+    "decidedBy": "none",
+    "incidental": true,
     "lang": "en",
     "pageText": "For 2023 the municipality estimated total Scope 1 emissions of 1,234,567 tCO2e.",
     "candidate": {
@@ -2074,18 +2000,13 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "reporting_subject.municipality_estimated.es",
@@ -2128,24 +2049,19 @@
     },
     "expectedObservation": "verified",
     "current": {
-      "year": "needs_review"
+      "year": "verified"
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["scope_unresolved"]
     },
-    "gap": true
+    "gap": false
   },
   {
     "id": "publication_year.published_after.en",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "PUBLICATION_YEAR",
-    "incidental": false,
+    "decidedBy": "interpretation.period",
+    "incidental": true,
     "lang": "en",
     "pageText": "Scope 1 emissions were 1,234,567 tCO2e according to the report published in 2023.",
     "candidate": {
@@ -2186,14 +2102,14 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": ["visual_review_required"]
+      "issues": ["interpretation_flagged"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_after.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "none",
+    "decidedBy": "interpretation.period",
     "incidental": true,
     "lang": "pt",
     "pageText": "As emissões de Escopo 1 foram de 1.234.567 tCO2e, segundo o relatório publicado em 2023.",
@@ -2235,19 +2151,14 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["interpretation_flagged", "scope_unresolved"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_after.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "none",
+    "decidedBy": "interpretation.period",
     "incidental": true,
     "lang": "es",
     "pageText": "Las emisiones de Alcance 1 fueron de 1.234.567 tCO2e, según el informe publicado en 2023.",
@@ -2289,20 +2200,15 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["interpretation_flagged", "scope_unresolved"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_before.en",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "PUBLICATION_YEAR",
-    "incidental": false,
+    "decidedBy": "interpretation.period",
+    "incidental": true,
     "lang": "en",
     "pageText": "Published in 2023, the inventory puts Scope 1 emissions at 1,234,567 tCO2e.",
     "candidate": {
@@ -2343,14 +2249,14 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": ["visual_review_required"]
+      "issues": ["interpretation_flagged"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_before.pt",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "none",
+    "decidedBy": "interpretation.period",
     "incidental": true,
     "lang": "pt",
     "pageText": "Publicado em 2023, o inventário aponta emissões de Escopo 1 de 1.234.567 tCO2e.",
@@ -2392,19 +2298,14 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["interpretation_flagged", "scope_unresolved"]
     },
     "gap": false
   },
   {
     "id": "publication_year.published_before.es",
     "rule": "PUBLICATION_YEAR",
-    "decidedBy": "none",
+    "decidedBy": "interpretation.period",
     "incidental": true,
     "lang": "es",
     "pageText": "Publicado en 2023, el inventario sitúa las emisiones de Alcance 1 en 1.234.567 tCO2e.",
@@ -2446,12 +2347,7 @@
     },
     "observation": {
       "status": "needs_review",
-      "issues": [
-        "visual_review_required",
-        "visual_review_required",
-        "visual_review_required",
-        "scope_unresolved"
-      ]
+      "issues": ["interpretation_flagged", "scope_unresolved"]
     },
     "gap": false
   }

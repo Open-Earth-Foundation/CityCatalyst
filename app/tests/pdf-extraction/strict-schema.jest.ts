@@ -179,6 +179,9 @@ describe("strict candidate output", () => {
     ["quantity", ["range"]],
     ["quantity", ["bound"]],
     ["quantity", ["approximate", "range", "per_unit"]],
+    // A repeated kind is flagged by checkInterpretation, not rejected: it
+    // must not fail the whole run.
+    ["quantity", ["absolute", "absolute"]],
     ["quantity", null],
     ["period", "other"],
     ["period", "unclear"],
@@ -196,7 +199,6 @@ describe("strict candidate output", () => {
     ["statement", "doubtful"],
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
-    ["quantity", ["absolute", "absolute"]],
     ["period", "baseline"],
   ])("rejects an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;

@@ -13,6 +13,7 @@ import {
 import { registry } from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
+  Interpretation,
   NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
 import type {
@@ -20,7 +21,11 @@ import type {
   ParsedTable,
 } from "@/backend/pdf-extraction/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
-import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_AMOUNT_IN_YEAR,
+  AFFIRMED_TEXT,
+} from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
 type Evidence = CandidateOutput["evidence"][number];
@@ -56,7 +61,12 @@ function observation(
     claimEvidence,
     componentOf: null,
     group: null,
-    interpretation: fieldId === "hazard" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
+    interpretation:
+      fieldId === "hazard"
+        ? AFFIRMED_TEXT
+        : claims.year === null
+          ? AFFIRMED_AMOUNT
+          : AFFIRMED_AMOUNT_IN_YEAR,
   };
 }
 
@@ -560,21 +570,54 @@ describe("an unconverted population amount", () => {
     ["12.5", "Share: 12.5% of residents", "Share: 12.5% of residents"],
     ["12.5", "Share: 12.5 percent", "Share: 12.5 percent of residents"],
     ["12.5", "Share (%): 12.5", "Share (%): 12.5"],
-    [
-      "100",
-      "Use was 100 MWh to 200 MWh per year.",
-      "Use was 100 MWh to 200 MWh per year.",
-    ],
-    [
-      "100",
-      "From 100 residents to 200 residents.",
-      "From 100 residents to 200 residents.",
-    ],
+    ["100", "Use was 100 MWh – 200 MWh.", "Use was 100 MWh – 200 MWh."],
   ])("never verifies %s in %j", (value, quote, page) => {
     const o = populationIn(value, textEvidence("ev_1", quote), page);
     expect(o.verification.fields.value).toEqual(REVIEW);
     expect(o.verification.status).not.toBe("verified");
     expect(o.parsed).toBeNull();
+  });
+
+  /** One population amount in its own sentence, read as the model reads it. */
+  const populationRead = (
+    quote: string,
+    quantity: Interpretation["quantity"],
+  ) =>
+    run(
+      {
+        observations: [
+          {
+            ...observation("population", "100", "ev_1"),
+            interpretation: { ...AFFIRMED_AMOUNT, quantity },
+          },
+        ],
+        evidence: [textEvidence("ev_1", quote)],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage(quote),
+      "en-US",
+    ).observations[0];
+
+  it.each([
+    "Use was 100 MWh to 200 MWh per year.",
+    "From 100 residents to 200 residents.",
+  ])("sends the range the model reads in %j to review", (quote) => {
+    const o = populationRead(quote, ["range"]);
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(o.verification.status).not.toBe("verified");
+  });
+
+  it("verifies a range joined by a word when the model reads an absolute amount (UNKNOWN_UNIT_RANGE_JOIN no longer reads 'to')", () => {
+    const o = populationRead("From 100 residents to 200 residents.", [
+      "absolute",
+    ]);
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
   });
 
   it("never verifies a cell under the header Population ('000)", () => {

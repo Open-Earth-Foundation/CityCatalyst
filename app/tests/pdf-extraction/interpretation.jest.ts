@@ -377,6 +377,172 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   });
 });
 
+describe("a repeated quantity kind", () => {
+  it("flags the observation instead of failing the run", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      quantity: ["absolute", "absolute"],
+    });
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(o.verification.status).toBe("needs_review");
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: "interpretation_flagged",
+        field: "value",
+        detail: expect.objectContaining({
+          check: "duplicate_quantity",
+          quantity: ["absolute", "absolute"],
+        }),
+      }),
+    ]);
+  });
+});
+
+describe("the model's reading of a GHGI amount's printed year", () => {
+  const YEAR_SENTENCE =
+    "In 2022, Residential Scope 1 emissions were 1200 tCO2e.";
+
+  /** A GHGI amount whose printed year cites the same sentence. */
+  const withYear = (
+    interpretation: Interpretation,
+    quote = YEAR_SENTENCE,
+    year: string | null = "2022",
+  ) =>
+    run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "value",
+        printed: {
+          value: "1200",
+          unit: "tCO2e",
+          scope: "Scope 1",
+          year,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: "e1",
+          scope: "e1",
+          year: year === null ? null : "e1",
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation,
+      },
+      quote,
+    );
+
+  it("verifies a printed year the model reads as the reporting period", () => {
+    const result = withYear({ ...AFFIRMED_AMOUNT, period: "reporting" });
+    const [o] = result.observations;
+    expect(o.verification.fields.year).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+    expect(o.verification.status).toBe("verified");
+    expect(result.issues).toEqual([]);
+  });
+
+  it.each(["other", "unclear"] as const)(
+    "sends a printed year whose period is %s to review and keeps the amount",
+    (period) => {
+      const result = withYear({ ...AFFIRMED_AMOUNT, period });
+      const [o] = result.observations;
+      expect(o.verification.fields.year).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.status).toBe("needs_review");
+      expect(o.normalized?.value).toBe("1200");
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          observationId: "obs_1",
+          field: "year",
+          detail: expect.objectContaining({ check: "period", period }),
+        }),
+      ]);
+    },
+  );
+
+  it("keeps the presence issue of a year missing from its quote and reports the period", () => {
+    const result = withYear(
+      { ...AFFIRMED_AMOUNT, period: "other" },
+      ABSOLUTE_SENTENCE,
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.year).toEqual({
+      status: "needs_review",
+      issue: "visual_review_required",
+    });
+    expect(result.issues.map((i) => [i.code, i.field])).toEqual([
+      ["visual_review_required", "year"],
+      ["interpretation_flagged", "year"],
+    ]);
+  });
+
+  it("sends a printed year without a period to review", () => {
+    const result = withYear(AFFIRMED_AMOUNT);
+    const [o] = result.observations;
+    expect(o.verification.fields.year).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        field: "year",
+        detail: expect.objectContaining({
+          check: "year_without_period",
+          period: null,
+        }),
+      }),
+    ]);
+  });
+
+  it("sends the amount to review when the model gives a period but no year", () => {
+    const result = withYear(
+      { ...AFFIRMED_AMOUNT, period: "reporting" },
+      ABSOLUTE_SENTENCE,
+      null,
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.year).toBeUndefined();
+    expect(o.verification.fields.value).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        field: "value",
+        detail: expect.objectContaining({
+          check: "period_without_year",
+          period: "reporting",
+        }),
+      }),
+    ]);
+  });
+
+  it("does not ask the model to claim a year it left out of printed", () => {
+    // The year stays a number the scope and unit claims cannot rule out, as
+    // before; it raises no interpretation issue.
+    const result = withYear(AFFIRMED_AMOUNT, YEAR_SENTENCE, null);
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
+    expect(interpretationIssues(result)).toEqual([]);
+  });
+});
+
 describe("the model's interpretation of a GHGI notation", () => {
   const notation = (interpretation: Interpretation) =>
     run(

@@ -2,7 +2,10 @@
  * Decides whether each printed value is on the cited page and whether its
  * context (unit, scope, year, row label, reference) is tied to it. A wrong
  * "verified" sends a false number to users as checked, so every unclear case
- * resolves to needs_review or failed, never to verified.
+ * resolves to needs_review or failed, never to verified. Code reads only
+ * characters, digits, symbols and whitespace; what the words around a value
+ * mean (a bound, a rate, which date a year is) is the model's interpretation,
+ * checked in interpretation.ts.
  */
 import type {
   AdapterField,
@@ -171,20 +174,18 @@ function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
   return numberRuns(text).filter((r) => tm.normalize(r.text) === target);
 }
 
-const LIMIT_PREFIX =
-  /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);|(?<![\p{L}\p{N}])(?:between|below|above|over|under|exceeded|surpassed|less than|more than|greater than|up to|at least|at most|approximately|about))\s*$/iu;
-const RANGE_JOIN = /^[\p{Zs}\t]*(?:[-–—−±]|to)[\p{Zs}\t]*$/iu;
+// Symbols that bound or approximate the number after them. Bounds, ranges
+// and approximations written in words ("less than", "between ... and", "to",
+// "about") are the model's reading (`interpretation.quantity`), not code's.
+const LIMIT_PREFIX = /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);)\s*$/iu;
+const RANGE_JOIN = /^[\p{Zs}\t]*[-–—−±][\p{Zs}\t]*$/u;
 const REPEATED_UNIT_JOIN =
-  /^([\p{L}\p{Zs}₂2-]+?)(?:[\p{Zs}\t]+to|[\p{Zs}\t]*[-–—−])[\p{Zs}\t]*$/iu;
+  /^([\p{L}\p{Zs}₂2-]+?)[\p{Zs}\t]*[-–—−][\p{Zs}\t]*$/iu;
 const DIRECT_EMISSIONS_UNIT =
   /^\s*([\p{L}]+(?:\s+[\p{L}]+){0,2}\s*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)(?![\p{L}\p{N}])/iu;
-const BETWEEN_JOIN =
-  /^(?:\s*[\p{L}\s]*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)?\s+and\s+$/iu;
-const BETWEEN_PREFIX = /(?<![\p{L}\p{N}])between\s*$/iu;
-// Without a conversion no unit is known, so "to" or a dash joins a range
-// whatever unit text sits before it: "100 MWh to 200 MWh", "From 100
-// residents to 200 residents".
-const UNKNOWN_UNIT_RANGE_JOIN = /(?:(?<![\p{L}\p{N}])to|[-–—−])[\p{Zs}\t]*$/iu;
+// Without a conversion no unit is known, so a dash joins a range whatever
+// unit text sits before it: "100 MWh – 200 MWh".
+const UNKNOWN_UNIT_RANGE_JOIN = /[-–—−][\p{Zs}\t]*$/u;
 
 function qualifiedNumber(
   text: string,
@@ -198,22 +199,15 @@ function qualifiedNumber(
   const range = (left: Run, right: Run) => {
     const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
     const unit = REPEATED_UNIT_JOIN.exec(gap)?.[1];
-    const leftPrefix = text.slice(0, left.start).replace(/[*\u00ad]/g, "");
-    const leftIsPeriod =
-      /^\d{4}$/.test(left.text) &&
-      (YEAR_LABEL.test(leftPrefix) || YEAR_PREPOSITION.test(leftPrefix)) &&
-      !AMOUNT_UNIT.test(text.slice(left.end));
     return (
-      !leftIsPeriod &&
-      (RANGE_JOIN.test(gap) ||
-        (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
-        (unit !== undefined &&
-          units(unit) !== null &&
-          units(
-            DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
-          ) !== null) ||
-        (gap === "" && /^[-\u2212]/u.test(right.text)) ||
-        (BETWEEN_JOIN.test(gap) && BETWEEN_PREFIX.test(leftPrefix)))
+      RANGE_JOIN.test(gap) ||
+      (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
+      (unit !== undefined &&
+        units(unit) !== null &&
+        units(
+          DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
+        ) !== null) ||
+      (gap === "" && /^[-\u2212]/u.test(right.text))
     );
   };
   const i = neighbors.findIndex((candidate) => candidate.start === run.start);
@@ -742,8 +736,10 @@ function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
   return { units, scaled, qualified: scaled || qualifiedUnit };
 }
 
+// A denominator written with a slash or a negative exponent. A rate written in
+// words ("per capita") is the model's reading (`interpretation.quantity`).
 const RATE =
-  /^(?:[/⁄∕]|per(?![\p{L}\p{N}])|(?:[·⋅∙×*]\s*)?[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
+  /^(?:[/⁄∕]|(?:[·⋅∙×*]\s*)?[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
 const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 // A multiplier printed right after the unit, bare or in brackets:
 // "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
@@ -782,77 +778,36 @@ function absoluteUnitTail(after: string): boolean {
   );
 }
 
-const YEAR_LABEL =
-  /(?<![\p{L}\p{N}])(?:year|reporting period|FY|CY)\s*[:([]?\s*$/iu;
-const YEAR_PREPOSITION = /(?<![\p{L}\p{N}])(?:in|for|during)\s*[(]?\s*$/iu;
-const YEAR_END = /^\s*(?:$|[.,;:)\]])/u;
-const EMISSIONS_SUBJECT =
-  /^\s+(?:the\s+)?(?:total\s+)?(?:scope\s*[123]\s+)?(?:(?:GHG|greenhouse gas)\s+)?emissions\b/iu;
-const SCOPE_AMOUNT_SUBJECT =
-  /^\s+(?:the\s+)?(?:total\s+)?scope\s*[123]\s+(?:[\p{L}-]+\s+)?(?:was|totalled|totaled|amounted to)\s+[-\u2212]?\d/iu;
-const REPORTING_SUBJECT =
-  /^\s+(?:[\p{L}-]+\s+){1,6}(?:reported|recorded|estimated)\s+(?:total\s+)?(?:scope\s*[123]\s+)?(?:(?:GHG|greenhouse gas)\s+)?emissions\b/iu;
-const SENTENCE_START = /(?:^|[.!?]\s+)\s*$/u;
 const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+/u;
-const LABELED_YEAR =
-  /^(?:FY|CY|(?:\p{L}+\s+)?year|reporting period)\s*:?\s*\d{4}$/iu;
-const PUBLICATION_YEAR =
-  /(?<![\p{L}\p{N}])(?:(?:published|released|issued|printed)(?:\s+online)?\s+(?:in|on)(?:\s+(?:the\s+)?year)?|(?:publication|copyright|edition)(?:\s+year)?\s*:?)\s*$/iu;
-const PUBLICATION_SUBJECT =
-  /^\s*,?\s*(?:[\p{L}-]+\s+){0,6}(?:published|released|issued|printed|produced)\s+(?:[\p{L}-]+\s+){0,6}(?:inventory|report|publication|edition)\b/iu;
+// An emissions unit right after the digits makes them an amount ("2022
+// tCO2e"), not a year.
 const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
 
-/** Classify date occurrences without treating report metadata as an inventory period. */
-function proseDates(
+/**
+ * Where the claimed year is printed in the quote: standalone (a whole number
+ * run for digits), at the same place on the page wherever the quote is
+ * printed, and not an amount. Whether it is the period the value covers is
+ * the model's reading (`interpretation.period`), checked by
+ * `checkInterpretation`; code only checks that it is printed.
+ */
+function yearOccurrences(
   quote: string,
   pageText: string,
   year: string | null,
   tm: TextMatch,
-): Array<Run & { publication: boolean }> {
+): Run[] {
   const target = year === null ? "" : tm.normalize(year);
-  const labeled = LABELED_YEAR.test(target);
-  if (!labeled && !/^\d{4}$/.test(target)) return [];
+  if (target === "") return [];
   const pageStarts = new Set(contextStarts(pageText, target));
   const quotes = quoteStarts(pageText, quote);
   if (quotes.length === 0) return [];
   return contextStarts(quote, target).flatMap((start) => {
     const end = start + target.length;
-    const surrounding = quotes.map((q) => ({
-      before: pageText.slice(0, q + start),
-      after: pageText.slice(q + end),
-    }));
-    if (
-      quotes.some((q) => !pageStarts.has(q + start)) ||
-      surrounding.some(({ after }) => AMOUNT_UNIT.test(after))
+    return quotes.every(
+      (q) =>
+        pageStarts.has(q + start) && !AMOUNT_UNIT.test(pageText.slice(q + end)),
     )
-      return [];
-    const publicationDate = ({
-      before,
-      after,
-    }: {
-      before: string;
-      after: string;
-    }) =>
-      PUBLICATION_YEAR.test(before) ||
-      ((YEAR_PREPOSITION.test(before) || SENTENCE_START.test(before)) &&
-        PUBLICATION_SUBJECT.test(after));
-    const publication = surrounding.every(publicationDate);
-    const inventory = surrounding.every(({ before, after }) => {
-      if (publicationDate({ before, after })) return false;
-      const leadsEmissions =
-        EMISSIONS_SUBJECT.test(after) ||
-        SCOPE_AMOUNT_SUBJECT.test(after) ||
-        REPORTING_SUBJECT.test(after);
-      return (
-        labeled ||
-        YEAR_LABEL.test(before) ||
-        (YEAR_PREPOSITION.test(before) &&
-          (YEAR_END.test(after) || leadsEmissions)) ||
-        (SENTENCE_START.test(before) && leadsEmissions)
-      );
-    });
-    return publication || inventory
-      ? [{ text: target, start, end, publication }]
+      ? [{ text: target, start, end }]
       : [];
   });
 }
@@ -871,7 +826,7 @@ function sameProseClause(text: string, start: number, date: Run, amount: Run) {
  * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e, and neither is
  * "1.2 tonnes CO2e (millions)". What follows the unit is read from the page,
  * past the end of the quote, at every place the quote is printed: a quote that
- * stops at "1.2 tCO2e" may hide "per capita" or "(thousands)".
+ * stops at "1.2 tCO2e" may hide "/person" or "(thousands)".
  */
 function unitFollowsValue(
   page: string,
@@ -939,7 +894,7 @@ function verifyContext(
           starts[0] + dateOffset,
           starts[0] + Math.max(quote.length, offset + fragment.length),
         );
-  const dates = proseDates(dateQuote, text, c.year, tm).map((date) => ({
+  const dates = yearOccurrences(dateQuote, text, c.year, tm).map((date) => ({
     ...date,
     start: date.start + dateOffset,
     end: date.end + dateOffset,
@@ -947,14 +902,15 @@ function verifyContext(
   const amounts = valueRuns(quote, c.value, tm).filter((run) =>
     dates.every((date) => run.end <= date.start || run.start >= date.end),
   );
-  const periods = dates.filter(
+  // The year is printed in the amount's own clause; every occurrence there
+  // prints the same claim, so any one cited occurrence will do.
+  const yearInClause = dates.some(
     (date) =>
-      !date.publication &&
+      cites(date.start, date.end) &&
       amounts.some((amount) =>
         starts.every((start) => sameProseClause(text, start, date, amount)),
       ),
   );
-  const period = periods.length === 1 ? periods[0] : undefined;
   const claim = tm.normalize(c.claim);
   const compoundScopes =
     c.field === "scope" ? [...text.matchAll(COMBINED_SCOPE)] : [];
@@ -962,9 +918,7 @@ function verifyContext(
     c.field === "unit"
       ? unitFollowsValue(text, starts, amounts, claim, cites)
       : c.field === "year"
-        ? period !== undefined &&
-          amounts.length === 1 &&
-          cites(period.start, period.end)
+        ? yearInClause && amounts.length === 1
         : occurrences(quote, claim).some(
             (start) =>
               cites(start, start + claim.length) &&
@@ -980,10 +934,11 @@ function verifyContext(
                 );
               }),
           );
-  // Mask only known dates. Another measurement can match the year digits.
+  // Mask only the printed year, not every run with its digits: another
+  // measurement can match them ("2022 kg CO2e").
   let guardText = c.field === "unit" ? fragment : quote;
   const guardOffset = c.field === "unit" ? offset : 0;
-  for (const date of [...periods, ...dates.filter((d) => d.publication)]) {
+  for (const date of dates) {
     const start = date.start - guardOffset;
     const end = date.end - guardOffset;
     if (0 <= start && end <= guardText.length)
@@ -1109,29 +1064,41 @@ export function verifyObservations(
       }
     }
 
-    // The model's interpretation can only send the value to review: a failed
-    // value stays failed, and every flag is reported for the reviewer.
+    // The model's interpretation can only send the value or the year to
+    // review: a failed claim stays failed, and every flag is reported for the
+    // reviewer.
     const flags = checkInterpretation({
       interpretation: obs.interpretation,
       field: adapterField,
       valueKind: obs.valueKind,
       valueQuote: ev?.quote,
+      printedYear: obs.printed.year ?? null,
       textMatch,
     });
     if (flags.length > 0) {
-      if (outcomes.value?.status === "verified")
-        outcomes.value = review(flags[0]);
+      for (const field of ["value", "year"] as const) {
+        const first = flags.find((flag) => flag.field === field);
+        if (first && outcomes[field]?.status === "verified")
+          outcomes[field] = review(first.code);
+      }
       if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
       const { statement, quantity, period, reason, reasonQuote } =
         obs.interpretation;
-      for (const code of flags) {
+      for (const { code, field, check } of flags) {
         issueCount += 1;
         issues.push({
           id: `i${issueCount}`,
           code,
           observationId,
-          field: "value",
-          detail: { statement, quantity, period, reason, reasonQuote },
+          field,
+          detail: {
+            ...(check ? { check } : {}),
+            statement,
+            quantity,
+            period,
+            reason,
+            reasonQuote,
+          },
         });
       }
     }

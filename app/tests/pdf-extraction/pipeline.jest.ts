@@ -21,10 +21,15 @@ import type {
   CandidateOutput,
   CheckedObservation,
   ExtractionAdapter,
+  Interpretation,
   Issue,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
-import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_AMOUNT_IN_YEAR,
+  AFFIRMED_TEXT,
+} from "./fixtures/interpretations";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
 const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
@@ -101,6 +106,7 @@ describe("checked evidence for a single observation", () => {
     claimEvidence: Observation["claimEvidence"],
     otherEvidence: Evidence[] = [],
     adapter: ExtractionAdapter = ghgiAdapter,
+    interpretation?: Interpretation,
   ) {
     const data: CandidateOutput = {
       observations: [
@@ -123,7 +129,9 @@ describe("checked evidence for a single observation", () => {
           },
           componentOf: null,
           group: null,
-          interpretation: AFFIRMED_AMOUNT,
+          interpretation:
+            interpretation ??
+            (printed.year == null ? AFFIRMED_AMOUNT : AFFIRMED_AMOUNT_IN_YEAR),
         },
       ],
       evidence: [valueEvidence, ...otherEvidence].map((e) => ({
@@ -152,6 +160,7 @@ describe("checked evidence for a single observation", () => {
     printed: Partial<Observation["printed"]>,
     claimEvidence: Observation["claimEvidence"],
     otherEvidence: Evidence[] = [],
+    interpretation?: Interpretation,
   ) {
     return checkResult(
       markdown,
@@ -159,8 +168,16 @@ describe("checked evidence for a single observation", () => {
       printed,
       claimEvidence,
       otherEvidence,
+      ghgiAdapter,
+      interpretation,
     ).observations[0];
   }
+
+  /** The model's reading of an amount of the given kinds. */
+  const reading = (
+    quantity: Interpretation["quantity"],
+    period: Interpretation["period"] = null,
+  ): Interpretation => ({ ...AFFIRMED_AMOUNT, quantity, period });
 
   /** One prose observation whose scope claim cites the same sentence. */
   function scoped(
@@ -357,12 +374,21 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe(normalized);
   });
 
-  function prose(quote: string, value = "2022") {
+  function prose(
+    quote: string,
+    value = "2022",
+    interpretation?: Interpretation,
+    year: string | null = "2022",
+  ) {
     return check(
       quote,
       { id: "sentence", page: 1, kind: "text", quote },
-      { value, year: "2022" },
-      { scope: "sentence", unit: "sentence", year: "sentence" },
+      { value, year },
+      year === null
+        ? { scope: "sentence", unit: "sentence" }
+        : { scope: "sentence", unit: "sentence", year: "sentence" },
+      [],
+      interpretation,
     );
   }
 
@@ -419,8 +445,6 @@ describe("checked evidence for a single observation", () => {
     "Scope 1 emissions were 1.25 tCO2e and removals were 2022 kg CO2e.",
     "Scope 1 emissions were 1.25 tCO2e in 2022 kg CO2e.",
     "Scope 1 emissions were 1.25 tCO2e in 2022 and removals were 2022 kg CO2e.",
-    "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
-    "Scope 1 emissions were 1.25 tCO2e for 2022 Scope 1 facilities.",
   ])(
     "keeps a second quantity visible even when it spells the claimed year in %s",
     (quote) => {
@@ -431,23 +455,61 @@ describe("checked evidence for a single observation", () => {
   );
 
   it.each([
-    "(per capita)",
-    ")/person",
-    "– per capita",
-    "(x 10^3)",
-    "[× 10³]",
-    "(10^3)",
-  ])("checks past a prose quote for the unit qualifier %s", (qualifier) => {
-    const quote = "Scope 1 emissions were 1.25 tCO2e";
-    const observation = check(
-      quote + " " + qualifier,
-      { id: "sentence", page: 1, kind: "text", quote },
-      {},
-      { scope: "sentence", unit: "sentence" },
+    "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
+    "Scope 1 emissions were 1.25 tCO2e for 2022 Scope 1 facilities.",
+  ])(
+    "keeps a second quantity visible when the model claims no year in %s",
+    (quote) => {
+      const observation = prose(quote, "1.25", AFFIRMED_AMOUNT, null);
+      expect(observation.verification.fields.year).toBeUndefined();
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it("verifies digits the model wrongly claims as the reporting year (YEAR_PREPOSITION and YEAR_END removed)", () => {
+    const observation = prose(
+      "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
+      "1.25",
     );
-    expect(observation.verification.fields.unit?.status).toBe("needs_review");
-    expect(observation.normalized).toBeNull();
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
   });
+
+  it.each(["(per capita)", "– per capita"])(
+    "sends the per-unit amount the model reads past the quote in %s to review",
+    (qualifier) => {
+      const quote = "Scope 1 emissions were 1.25 tCO2e";
+      const observation = check(
+        quote + " " + qualifier,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { scope: "sentence", unit: "sentence" },
+        [],
+        reading(["per_unit"]),
+      );
+      expect(observation.verification.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it.each([")/person", "(x 10^3)", "[× 10³]", "(10^3)"])(
+    "checks past a prose quote for the unit qualifier %s",
+    (qualifier) => {
+      const quote = "Scope 1 emissions were 1.25 tCO2e";
+      const observation = check(
+        quote + " " + qualifier,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
 
   it.each(["Scope 1 (tCO2e) / person", "Scope 1 (tCO2e) (x 10^3)"])(
     "does not inherit an absolute unit from %s",
@@ -587,12 +649,6 @@ describe("checked evidence for a single observation", () => {
       "",
       "needs_review",
     ],
-    [
-      "Scope 1 emissions were 1.25 tCO2e",
-      "1.25 tCO2e",
-      " (per capita).",
-      "needs_review",
-    ],
   ])(
     "checks the location and support of an independent unit quote %s / %s",
     (valueQuote, unitQuote, after, status) => {
@@ -609,6 +665,20 @@ describe("checked evidence for a single observation", () => {
       );
     },
   );
+
+  it("does not convert the per-unit amount the model reads after an independent unit quote", () => {
+    const valueQuote = "Scope 1 emissions were 1.25 tCO2e";
+    const observation = check(
+      valueQuote + " (per capita).",
+      { id: "sentence", page: 1, kind: "text", quote: valueQuote },
+      {},
+      { unit: "unit", scope: "sentence" },
+      [{ id: "unit", page: 1, kind: "text", quote: "1.25 tCO2e" }],
+      reading(["per_unit"]),
+    );
+    expect(observation.verification.status).toBe("needs_review");
+    expect(observation.normalized).toBeNull();
+  });
 
   it("preserves an independently proven amount when the claimed year is unverified", () => {
     const unitQuote = "Scope 1 emissions were 1.25 tCO2e";
@@ -649,26 +719,34 @@ describe("checked evidence for a single observation", () => {
     });
   });
 
-  it.each([
+  it.each<[string, string, Interpretation["quantity"]]>([
     [
       "Scope 1 emissions were between 0.75 and ",
       "Scope 1 emissions were between 0.75 and 1.25 tCO2e in 2022.",
+      ["range"],
     ],
-    ["Scope 1 emissions were < ", "1.25 tCO2e in 2022."],
-    ["Scope 1 emissions were at least ", "1.25 tCO2e in 2022."],
-    ["Scope 1 emissions were 0.75–", "1.25 tCO2e in 2022."],
-  ])("keeps a bound unconverted when cited after %s", (before, valueQuote) => {
-    const unitQuote = "1.25 tCO2e in 2022.";
-    const observation = check(
-      before + unitQuote,
-      { id: "sentence", page: 1, kind: "text", quote: valueQuote },
-      { year: "2022" },
-      { scope: "sentence", unit: "unit", year: "sentence" },
-      [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
-    );
-    expect(observation.verification.fields.value?.status).toBe("needs_review");
-    expect(observation.normalized).toBeNull();
-  });
+    // Symbols stay a code check: an absolute reading still goes to review.
+    ["Scope 1 emissions were < ", "1.25 tCO2e in 2022.", ["absolute"]],
+    ["Scope 1 emissions were at least ", "1.25 tCO2e in 2022.", ["bound"]],
+    ["Scope 1 emissions were 0.75–", "1.25 tCO2e in 2022.", ["absolute"]],
+  ])(
+    "keeps a bound unconverted when cited after %s",
+    (before, valueQuote, quantity) => {
+      const unitQuote = "1.25 tCO2e in 2022.";
+      const observation = check(
+        before + unitQuote,
+        { id: "sentence", page: 1, kind: "text", quote: valueQuote },
+        { year: "2022" },
+        { scope: "sentence", unit: "unit", year: "sentence" },
+        [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
+        reading(quantity, "reporting"),
+      );
+      expect(observation.verification.fields.value?.status).toBe(
+        "needs_review",
+      );
+      expect(observation.normalized).toBeNull();
+    },
+  );
 
   it("does not convert a quoted upper bound or a range endpoint in a table", () => {
     const bound = prose("Scope 1 emissions were <1.25 tCO2e in 2022.", "1.25");
@@ -704,18 +782,30 @@ describe("checked evidence for a single observation", () => {
   );
 
   it.each(["published in 2022", "published in the year 2022"])(
-    "preserves the exact amount without treating %s as an inventory year",
+    "preserves the exact amount when the model reads %s as another date",
     (publication) => {
       const observation = prose(
         "Scope 1 emissions were 1.25 tCO2e according to the report " +
           publication +
           ".",
         "1.25",
+        reading(["absolute"], "other"),
       );
-      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.verification.fields.year).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
+
+  it("verifies a publication year the model wrongly reads as the reporting period (PUBLICATION_YEAR removed)", () => {
+    const observation = prose(
+      "Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
+      "1.25",
+    );
+    expect(observation.verification.fields.year?.status).toBe("verified");
+  });
 
   it("uses the inventory year when the publication year has the same digits", () => {
     const observation = prose(
@@ -918,25 +1008,48 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  it.each([
-    "exceeded ",
-    "was over ",
-    "were 0.75 tCO2e to ",
-    "were 0.75 tCO2e–",
+  it.each<[string, Interpretation["quantity"]]>([
+    ["exceeded ", ["bound"]],
+    ["was over ", ["bound"]],
+    ["were 0.75 tCO2e to ", ["range"]],
+    ["were 0.75 tCO2e–", ["absolute"]],
   ])(
     "sends a value preceded by %s to review even when the quote starts at the number",
-    (before) => {
+    (before, quantity) => {
       const quote = "1.25 tCO2e.";
       const observation = check(
         "Scope 1 emissions " + before + quote,
         { id: "sentence", page: 1, kind: "text", quote },
         {},
         { unit: "sentence" },
+        [],
+        reading(quantity),
       );
       expect(observation.verification.fields.value?.status).toBe(
         "needs_review",
       );
       expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it.each([
+    ["LIMIT_PREFIX", "Scope 1 emissions were at least 1.25 tCO2e."],
+    ["BETWEEN_JOIN", "Scope 1 emissions were between 0.75 and 1.25 tCO2e."],
+    ["RANGE_JOIN", "Scope 1 emissions were 0.75 to 1.25 tCO2e."],
+    ["REPEATED_UNIT_JOIN", "Scope 1 emissions were 0.75 tCO2e to 1.25 tCO2e."],
+  ])(
+    "verifies the amount when the model reads an absolute amount where %s read words",
+    (_rule, quote) => {
+      const observation = check(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        {},
+        { unit: "sentence" },
+      );
+      expect(observation.verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
     },
   );
 
@@ -1018,13 +1131,26 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  it("keeps an introductory publication date separate from its inventory's measurements", () => {
+  const PUBLISHED_BEFORE =
+    "In 2022, the city published its inventory, which put Scope 1 emissions at 1.25 tCO2e.";
+
+  it("keeps an introductory publication date the model reads as another date separate from its inventory's measurements", () => {
     const observation = prose(
-      "In 2022, the city published its inventory, which put Scope 1 emissions at 1.25 tCO2e.",
+      PUBLISHED_BEFORE,
       "1.25",
+      reading(["absolute"], "other"),
     );
-    expect(observation.verification.fields.year?.status).toBe("needs_review");
+    expect(observation.verification.fields.year).toEqual({
+      status: "needs_review",
+      issue: "interpretation_flagged",
+    });
     expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("verifies an introductory publication date the model wrongly reads as the reporting period (PUBLICATION_SUBJECT removed)", () => {
+    expect(
+      prose(PUBLISHED_BEFORE, "1.25").verification.fields.year?.status,
+    ).toBe("verified");
   });
 });
 

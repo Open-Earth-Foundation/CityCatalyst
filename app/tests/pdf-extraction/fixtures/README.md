@@ -50,10 +50,14 @@ and no other item cites it, so the name and the description of one water body
 cite the same sentence, which holds only that body.
 Its page sentences are the Riverton ones of the CRVA mock.
 
-`eval/interpretation-cases.json` records how the English text rules in
-`verify-evidence.ts` (`RATE`, `LIMIT_PREFIX`, `EMISSIONS_SUBJECT`,
-`SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) handle the
-same statements in English, Portuguese and Spanish. Each example behind a rule
+`eval/interpretation-cases.json` records how the verifier handles, in
+English, Portuguese and Spanish, the statements behind the English text rules
+that `verify-evidence.ts` had until Task 7P (`RATE`, `LIMIT_PREFIX`,
+`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`,
+`PUBLICATION_YEAR`). Only `RATE`'s slash and exponent forms and
+`LIMIT_PREFIX`'s symbols remain code checks; the rest is the model's
+interpretation now. The `rule` field keeps the rule each example was written
+for. Each example behind a rule
 is written in the three languages as a one-sentence page that is also the
 cited quote, with a GHGI `candidate` whose interpretation is affirmed, quantity
 `["absolute"]`, so only the rules act. Its `period` is what a careful reader
@@ -74,33 +78,29 @@ Each case records:
   unrelated issue, such as `scope_unresolved` for every "Escopo 1" or
   "Alcance 1".
 - `decidedBy`: the guard that decides `current`, read from the code path:
-  the rule itself, `YEAR_PREPOSITION`, or `none` when no guard fires.
-  `incidental` is true when that is not the case's `rule`. No guard fires for
-  a PT/ES year case: `YEAR_PREPOSITION` knows only in, for and during, and
-  the sentence-start branch needs the English-only subject patterns, so its
-  year goes to review by default.
-  Were `YEAR_PREPOSITION` to learn "em" or "en", only the `publication_year`
-  cases would flip: "publicado em 2023" would verify as the inventory year,
-  while the English-only subject rules would still send the other PT/ES years
-  to review.
+  `RATE` for the slash cases, `interpretation.period` where the year's
+  `period` sends it to review, or `none` when no guard fires.
+  `incidental` is true when that is not the case's `rule`. A year verifies in
+  every language when it is printed in the amount's clause and its `period`
+  is `reporting`, so the year cases no longer depend on English words.
 
-Which rules the model's interpretation can replace:
+How the model's interpretation replaces the removed rules:
 
-- `RATE` and `LIMIT_PREFIX` can be replaced by the current interpretation
-  contract: a careful reading includes `per_unit`, `range`, `approximate` or
-  `bound`, which sends `value`, and so the observation, to review. `RATE`'s
-  `expected` is on `unit`, but a `per_unit` reading downgrades `value`, not
-  `unit`; so score a model run with `expectedObservation`, not with
-  `expected`.
+- `RATE`'s "per" and `LIMIT_PREFIX`'s words: a careful reading includes
+  `per_unit`, `range`, `approximate` or `bound`, which sends `value`, and so
+  the observation, to review. The cases carry quantity `["absolute"]`, so the
+  English ones now verify where `expected` does not: that is the reading the
+  rule used to overrule. `RATE`'s `expected` is on `unit`, but a `per_unit`
+  reading downgrades `value`, not `unit`; so score a model run with
+  `expectedObservation`, not with `expected`.
 - The year rules (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`,
-  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`) cannot be replaced yet: the
-  interpretation carries `period`, but the year claim does not depend on it.
+  `REPORTING_SUBJECT`, `PUBLICATION_YEAR`): the year claim verifies only when
+  `period` is `reporting`; `other` or `unclear` sends it to review with
+  `interpretation_flagged`.
 
 The "masked" counts apply to GHGI only, whose scope check is English-only
-(`scope_unresolved`). On a number field without a conversion and without a
-scope claim, such PT/ES sentences (an approximate amount, a per-resident
-amount printed without a unit) verify at observation level today, and only
-the model's interpretation guards them.
+(`scope_unresolved`). Without such a check, the sentences above verify at
+observation level unless the model's interpretation flags them.
 
 `interpretation-eval.jest.ts` asserts `current` and `observation`, so a rule
 change shows up as a test diff, and prints per language the gaps against
@@ -110,13 +110,11 @@ Re-record `current`, `observation` and `gap` on purpose when a rule changes;
 never edit `expected` or `expectedObservation` to match.
 
 Alternatives deliberately not covered: the `LIMIT_PREFIX` symbols and entities
-(`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`) and its words between, below, above,
-over, under, exceeded, surpassed, greater than, at least and at most; the
-`RATE` exponent forms (`⁻¹`, `^-1`, `-1`) and multiplication-dot forms; the
-`SCOPE_AMOUNT_SUBJECT` verbs was and amounted to; the `PUBLICATION_YEAR` words
-released, issued, printed, copyright and edition; `PUBLICATION_SUBJECT`; and
-the `SENTENCE_START` branch, where a sentence opens with the year.
+(`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`) and the `RATE` exponent forms (`⁻¹`,
+`^-1`, `-1`) and multiplication-dot forms, which remain code checks with their
+own tests.
 
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount with no
-printed year, and the same with quantity `null` for text values and notations.
+printed year, the same with `period: "reporting"` for an amount that prints
+its year, and the same with quantity `null` for text values and notations.

@@ -4,6 +4,7 @@ import {
   type CandidateOutput,
   CLAIM_FIELDS,
   type ClaimField,
+  type Interpretation,
 } from "@/backend/pdf-extraction/contracts";
 import type { PageText } from "@/backend/pdf-extraction/page-text";
 import {
@@ -12,7 +13,11 @@ import {
 } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
-import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_AMOUNT_IN_YEAR,
+  AFFIRMED_TEXT,
+} from "./fixtures/interpretations";
 
 type Evidence = CandidateOutput["evidence"][number];
 type Observation = CandidateOutput["observations"][number];
@@ -32,6 +37,8 @@ interface ObsInput {
   /** Overrides the default claimEvidence (every non-null claim cites ev_1); claims left out cite null. */
   claimEvidence?: Partial<Record<ClaimField, string>>;
   extraEvidence?: Evidence[];
+  /** Defaults to an affirmed amount, with a reporting period when a year is printed. */
+  interpretation?: Interpretation;
 }
 
 const verify = (
@@ -69,7 +76,12 @@ function observation(input: ObsInput): Observation {
     componentOf: null,
     group: null,
     interpretation:
-      input.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
+      input.interpretation ??
+      (input.valueKind === "notation"
+        ? AFFIRMED_TEXT
+        : printed.year === null
+          ? AFFIRMED_AMOUNT
+          : AFFIRMED_AMOUNT_IN_YEAR),
   };
 }
 
@@ -1188,18 +1200,6 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
       "tCO2e",
     ],
     [
-      "Residential: 1.2 tCO2e per capita in Scope 1",
-      "Residential: 1.2 tCO2e per capita in Scope 1",
-      "1.2",
-      "tCO2e",
-    ],
-    [
-      "Residential: 1,200 kg CO2e Per Person in Scope 1",
-      "Residential: 1,200 kg CO2e Per Person in Scope 1",
-      "1,200",
-      "kg CO2e",
-    ],
-    [
       "Residential: 1,200 tCO2e/yr in Scope 1",
       "Residential: 1,200 tCO2e/yr in Scope 1",
       "1,200",
@@ -1226,6 +1226,38 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     });
   });
 
+  // A rate written in words is the model's reading, not a unit rule.
+  const PER_UNIT: Interpretation = {
+    ...AFFIRMED_AMOUNT,
+    quantity: ["per_unit"],
+    reason: "The amount is per person.",
+  };
+
+  it.each([
+    ["Residential: 1.2 tCO2e per capita in Scope 1", "1.2", "tCO2e"],
+    ["Residential: 1,200 kg CO2e Per Person in Scope 1", "1,200", "kg CO2e"],
+  ])(
+    "sends the per-unit amount the model reads in %j to review",
+    (text, value, unit) => {
+      const [v] = verify(
+        obs({ value, unit, quote: text, interpretation: PER_UNIT }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(v.status).toBe("needs_review");
+    },
+  );
+
+  it("verifies a rate written in words when the model reads an absolute amount (RATE no longer reads 'per')", () => {
+    const text = "Residential: 1.2 tCO2e per capita in Scope 1";
+    const v = prosePage(text, text, "1.2", "tCO2e");
+    expect(v.status).toBe("verified");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
   it.each([
     ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200"],
     ["Residential buildings: 1,200tCO2e in Scope 1", "1,200"],
@@ -1235,17 +1267,8 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
   });
 
-  it.each([
-    [["Sector", "Scope 1 (tCO2e per capita)"]],
-    [["Sector", "Scope 1 (tCO2e/cap)"]],
-    [["Sector (tCO2e per capita)", "Scope 1"]],
-  ])("sends a per-unit header to review: %j", (headers) => {
-    const table = {
-      id: "p46_t1",
-      headers,
-      rows: [["Residential", "1.2"]],
-    };
-    const [v] = verify(
+  const perUnitTable = (headers: string[], interpretation?: Interpretation) =>
+    verify(
       obs({
         value: "1.2",
         unit: "tCO2e",
@@ -1253,9 +1276,32 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
         page: 46,
         kind: "table",
         locator: { rowLabel: "Residential", columnHeader: headers[1] },
+        interpretation,
       }),
-      pageMap({ page: 46, text: "...", tables: [table] }),
-    );
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [{ id: "p46_t1", headers, rows: [["Residential", "1.2"]] }],
+      }),
+    )[0];
+
+  it.each([
+    [["Sector", "Scope 1 (tCO2e per capita)"]],
+    [["Sector (tCO2e per capita)", "Scope 1"]],
+  ])(
+    "sends the per-unit amount the model reads under %j to review",
+    (headers) => {
+      const v = perUnitTable(headers, PER_UNIT);
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(v.status).toBe("needs_review");
+    },
+  );
+
+  it("sends a per-unit header written with a slash to review", () => {
+    const v = perUnitTable(["Sector", "Scope 1 (tCO2e/cap)"]);
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
       status: "needs_review",
@@ -1368,20 +1414,34 @@ describe("page text after the quote (R30, R32)", () => {
     )[0];
 
   it.each([
+    ["Residential: 1.2 tCO2e per capita in Scope 1", "Residential: 1.2 tCO2e"],
     [
-      "Residential: 1.2 tCO2e per capita in Scope 1",
-      "Residential: 1.2 tCO2e",
-      "1.2",
+      "Scope 1 residential: 1.2 tCO2e per capita",
+      "Scope 1 residential: 1.2 tCO2e",
     ],
+  ])(
+    "sends the per-unit amount the model reads after the quote in %j to review",
+    (text, quote) => {
+      const v = check(text, quote, "1.2", "tCO2e", {
+        interpretation: {
+          ...AFFIRMED_AMOUNT,
+          quantity: ["per_unit"],
+          reason: "The page goes on to say the amount is per capita.",
+        },
+      });
+      expect(v.fields.value).toEqual({
+        status: "needs_review",
+        issue: "interpretation_flagged",
+      });
+      expect(v.status).not.toBe("verified");
+    },
+  );
+
+  it.each([
     [
       "Residential 1,200 tCO2e/yr in Scope 1",
       "Residential 1,200 tCO2e",
       "1,200",
-    ],
-    [
-      "Scope 1 residential: 1.2 tCO2e per capita",
-      "Scope 1 residential: 1.2 tCO2e",
-      "1.2",
     ],
   ])(
     "sends the unit to review for a rate printed after the quote in %j",

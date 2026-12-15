@@ -10,6 +10,7 @@ import {
   getIdentityPublicConfig,
   isIdentityLoginEnabledClient,
 } from "@/lib/identity/config";
+import { getLoginCallbackUrl } from "@/util/login-callback-url";
 
 export default function Login(props: { params: Promise<{ lng: string }> }) {
   const { lng } = use(props.params);
@@ -22,13 +23,7 @@ export default function Login(props: { params: Promise<{ lng: string }> }) {
 
   const searchParams = useSearchParams();
   const queryParams = Object.fromEntries(searchParams.entries());
-  let callbackUrl = decodeURIComponent(queryParams.callbackUrl || "");
-  if (callbackUrl && !callbackUrl.startsWith("/")) {
-    callbackUrl = "";
-  }
-  if (!callbackUrl && !("token" in queryParams)) {
-    callbackUrl = `/`;
-  }
+  const callbackUrl = getLoginCallbackUrl(queryParams);
 
   const identityConfigured =
     isIdentityLoginEnabledClient() || getIdentityPublicConfig() != null;

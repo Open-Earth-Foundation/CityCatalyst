@@ -1,77 +1,82 @@
 import { db } from "@/models";
-import { QueryTypes } from "sequelize";
+import { hasOrgOwnerLevelAccess, hasProjectOwnerLevelAccess } from "@/backend/RoleBasedAccessService";
 import { UserRole, type PermissionContext } from "./PermissionTypes";
-
-interface RoleFacts {
-  is_org_admin: boolean;
-  is_project_admin: boolean;
-  is_collaborator: boolean;
-}
 
 /**
  * Handles role checking and hierarchy logic
  */
 export class RoleChecker {
+  
   /**
-   * Get user's role in organization with context awareness.
-   *
-   * The three membership checks run as one statement so a permission check
-   * costs one round trip instead of up to three sequential ones. Precedence:
-   * ORG_ADMIN, then PROJECT_ADMIN, then COLLABORATOR.
+   * Get user's role in organization with context awareness
    */
   static async getUserRoleInOrganization(
-    userId: string,
+    userId: string, 
     organizationId: string,
-    context: PermissionContext = {},
+    context: PermissionContext = {}
   ): Promise<UserRole> {
-    // A project in the context narrows the project-admin check to that project.
-    const projectAdminCheck = context.projectId
-      ? `EXISTS (
-          SELECT 1 FROM "ProjectAdmin"
-          WHERE project_id = :projectId AND user_id = :userId
-        )`
-      : `EXISTS (
-          SELECT 1 FROM "ProjectAdmin" pa
-          JOIN "Project" p ON p.project_id = pa.project_id
-          WHERE pa.user_id = :userId AND p.organization_id = :organizationId
-        )`;
+    // Check org admin first (highest priority)
+    const isOrgAdmin = await hasOrgOwnerLevelAccess(organizationId, userId);
+    if (isOrgAdmin) return UserRole.ORG_ADMIN;
 
-    // A project-level check includes only collaborators in that project's cities.
-    const collaboratorCheck = context.cityId
-      ? `EXISTS (
-          SELECT 1 FROM "CityUser"
-          WHERE city_id = :cityId AND user_id = :userId
-        )`
-      : `EXISTS (
-          SELECT 1 FROM "CityUser" cu
-          JOIN "City" c ON c.city_id = cu.city_id
-          JOIN "Project" p ON p.project_id = c.project_id
-          WHERE cu.user_id = :userId AND p.organization_id = :organizationId
-            ${context.projectId ? "AND c.project_id = :projectId" : ""}
-        )`;
+    // Check project admin (with context if available for performance)
+    const isProjectAdmin = context.projectId
+      ? await hasProjectOwnerLevelAccess(context.projectId, userId)
+      : await this.isProjectAdminInOrg(userId, organizationId);
+    if (isProjectAdmin) return UserRole.PROJECT_ADMIN;
 
-    const [facts] = await db.sequelize!.query<RoleFacts>(
-      `SELECT
-        EXISTS (
-          SELECT 1 FROM "OrganizationAdmin"
-          WHERE organization_id = :organizationId AND user_id = :userId
-        ) AS is_org_admin,
-        ${projectAdminCheck} AS is_project_admin,
-        ${collaboratorCheck} AS is_collaborator`,
-      {
-        replacements: {
-          userId,
-          organizationId,
-          ...(context.projectId ? { projectId: context.projectId } : {}),
-          ...(context.cityId ? { cityId: context.cityId } : {}),
-        },
-        type: QueryTypes.SELECT,
-      },
-    );
+    // Check collaborator (with context if available for performance)
+    const isCollaborator = context.cityId
+      ? await this.hasAccessToCity(context.cityId, userId)
+      : await this.isCollaboratorInOrg(userId, organizationId);
+    if (isCollaborator) return UserRole.COLLABORATOR;
 
-    if (facts?.is_org_admin) return UserRole.ORG_ADMIN;
-    if (facts?.is_project_admin) return UserRole.PROJECT_ADMIN;
-    if (facts?.is_collaborator) return UserRole.COLLABORATOR;
     return UserRole.NO_ACCESS;
+  }
+
+  /**
+   * Check if user is project admin in any project within this organization
+   */
+  private static async isProjectAdminInOrg(userId: string, organizationId: string): Promise<boolean> {
+    const projectAdmin = await db.models.ProjectAdmin.findOne({
+      where: { userId },
+      include: [{
+        model: db.models.Project,
+        as: 'project',
+        where: { organizationId },
+        attributes: ['projectId']
+      }]
+    });
+    return !!projectAdmin;
+  }
+
+  /**
+   * Check if user is a collaborator in any city within this organization
+   */
+  private static async isCollaboratorInOrg(userId: string, organizationId: string): Promise<boolean> {
+    const collaborator = await db.models.CityUser.findOne({
+      where: { userId },
+      include: [{
+        model: db.models.City,
+        as: 'city',
+        include: [{
+          model: db.models.Project,
+          as: 'project',
+          where: { organizationId },
+          attributes: ['projectId']
+        }]
+      }]
+    });
+    return !!collaborator;
+  }
+
+  /**
+   * Check if user has access to specific city
+   */
+  private static async hasAccessToCity(cityId: string, userId: string): Promise<boolean> {
+    const cityUser = await db.models.CityUser.findOne({
+      where: { cityId, userId }
+    });
+    return !!cityUser;
   }
 }

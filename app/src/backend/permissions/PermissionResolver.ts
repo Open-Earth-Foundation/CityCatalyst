@@ -1,95 +1,64 @@
 import { db } from "@/models";
-import {
-  createPermissionError,
-  PERMISSION_ERRORS,
-} from "@/util/permission-errors";
+import { createPermissionError, PERMISSION_ERRORS } from "@/util/permission-errors";
 import type { PermissionContext } from "./PermissionTypes";
-
-export interface InventoryAccessFacts extends PermissionContext {
-  isPublic: boolean;
-}
-
-export type InventoryFactsLoader = () => Promise<InventoryAccessFacts | null>;
 
 /**
  * Handles organization context resolution from any resource context
  */
 export class PermissionResolver {
-  /** Resolve parents from the most specific resource, never from caller hints. */
-  static async resolveContext(
-    context: PermissionContext,
-    loadInventoryFacts: InventoryFactsLoader,
-  ): Promise<PermissionContext> {
-    if (context.inventoryId) {
-      const inventory = await loadInventoryFacts();
-      return {
-        inventoryId: context.inventoryId,
-        cityId: inventory?.cityId,
-        projectId: inventory?.projectId,
-        organizationId: inventory?.organizationId,
-      };
-    }
-    if (context.cityId) {
-      const city = await db.models.City.findByPk(context.cityId, {
-        attributes: ["projectId"],
-        include: [
-          {
-            model: db.models.Project,
-            as: "project",
-            attributes: ["organizationId"],
-          },
-        ],
-      });
-      return {
-        cityId: context.cityId,
-        projectId: city?.projectId,
-        organizationId: city?.project?.organizationId,
-      };
-    }
-    if (context.projectId) {
-      const project = await db.models.Project.findByPk(context.projectId, {
-        attributes: ["organizationId"],
-      });
-      return {
-        projectId: context.projectId,
-        organizationId: project?.organizationId,
-      };
-    }
-    return { organizationId: context.organizationId };
+  
+  /**
+   * Resolve organization ID from any context
+   */
+  static async resolveOrganizationId(context: PermissionContext): Promise<string | null> {
+    if (context.organizationId) return context.organizationId;
+    if (context.projectId) return this.getOrgFromProject(context.projectId);
+    if (context.cityId) return this.getOrgFromCity(context.cityId);
+    if (context.inventoryId) return this.getOrgFromInventory(context.inventoryId);
+    return null;
   }
 
   /**
-   * Read an inventory's public flag and its organization in one query. The
-   * public check and the organization lookup each used to load the inventory
-   * (the latter with every City column, including the boundary geometry).
+   * Get organization ID from project ID
    */
-  static async getInventoryFacts(
-    inventoryId: string,
-  ): Promise<InventoryAccessFacts | null> {
-    const inventory = await db.models.Inventory.findByPk(inventoryId, {
-      attributes: ["inventoryId", "isPublic"],
-      include: [
-        {
-          model: db.models.City,
-          as: "city",
-          attributes: ["cityId", "projectId"],
-          include: [
-            {
-              model: db.models.Project,
-              as: "project",
-              attributes: ["projectId", "organizationId"],
-            },
-          ],
-        },
-      ],
+  private static async getOrgFromProject(projectId: string): Promise<string | null> {
+    const project = await db.models.Project.findByPk(projectId, {
+      attributes: ['organizationId']
     });
-    if (!inventory) return null;
-    return {
-      isPublic: !!inventory.isPublic,
-      cityId: inventory.city?.cityId,
-      projectId: inventory.city?.projectId,
-      organizationId: inventory.city?.project?.organizationId,
-    };
+    return project?.organizationId || null;
+  }
+
+  /**
+   * Get organization ID from city ID
+   */
+  private static async getOrgFromCity(cityId: string): Promise<string | null> {
+    const city = await db.models.City.findByPk(cityId, {
+      attributes: ['projectId'],
+      include: [{
+        model: db.models.Project,
+        as: 'project',
+        attributes: ['organizationId']
+      }]
+    });
+    return city?.project?.organizationId || null;
+  }
+
+  /**
+   * Get organization ID from inventory ID
+   */
+  private static async getOrgFromInventory(inventoryId: string): Promise<string | null> {
+    const inventory = await db.models.Inventory.findByPk(inventoryId, {
+      include: [{
+        model: db.models.City,
+        as: 'city',
+        include: [{
+          model: db.models.Project,
+          as: 'project',
+          attributes: ['organizationId']
+        }]
+      }]
+    });
+    return inventory?.city?.project?.organizationId || null;
   }
 
   /**
@@ -97,16 +66,13 @@ export class PermissionResolver {
    */
   static async ensureOrganizationActive(organizationId: string): Promise<void> {
     const org = await db.models.Organization.findByPk(organizationId, {
-      attributes: ["active", "name"],
+      attributes: ['active', 'name']
     });
-
+    
     if (!org) {
-      throw createPermissionError(
-        PERMISSION_ERRORS.ORGANIZATION_NOT_FOUND,
-        404,
-      );
+      throw createPermissionError(PERMISSION_ERRORS.ORGANIZATION_NOT_FOUND, 404);
     }
-
+    
     if (!org.active) {
       throw createPermissionError(PERMISSION_ERRORS.ORGANIZATION_INACTIVE);
     }

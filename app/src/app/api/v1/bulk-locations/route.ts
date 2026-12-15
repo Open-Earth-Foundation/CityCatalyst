@@ -123,12 +123,8 @@ export const GET = apiHandler(async (_req, { session, searchParams }) => {
     );
   }
 
-  // Check access to the scope whose cities are listed below: projectId wins,
-  // so an organizationId must not stand in for access to a foreign project.
-  await PermissionService.checkAccess(
-    session,
-    projectId ? { projectId } : { organizationId },
-  );
+  // check access to organization or project
+  await PermissionService.checkAccess(session, { organizationId, projectId });
   let cities: City[] = [];
 
   if (projectId) {
@@ -144,8 +140,6 @@ export const GET = apiHandler(async (_req, { session, searchParams }) => {
           model: db.models.Project,
           as: "project",
           attributes: [],
-          // Without required, Project is a LEFT JOIN and every city is returned.
-          required: true,
           include: [
             {
               model: db.models.Organization,

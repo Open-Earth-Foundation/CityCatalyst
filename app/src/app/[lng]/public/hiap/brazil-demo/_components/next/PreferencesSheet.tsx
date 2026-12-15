@@ -41,6 +41,13 @@ const TIMELINES: Timeline[] = ["<5 years", "5-10 years", ">10 years"];
  */
 export const SHOW_SECTOR_PREFERENCE = true;
 
+/**
+ * Whether the home offers preferences that re-order the list. Off since the
+ * 18 Nov decision: a city's choices are filters, and the order always uses
+ * the method's defaults. One switch, so the answer on weights flips here.
+ */
+export const SHOW_PREFERENCES = false;
+
 /** The parts of the preferences a city sets here; exclusions live on the list. */
 export type RankingPriorities = Pick<
   DemoPreferences,

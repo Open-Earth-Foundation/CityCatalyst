@@ -1,0 +1,43 @@
+[
+ {
+  "name": "login",
+  "path": "/en/auth/login/",
+  "auth": false
+ },
+ {
+  "name": "root",
+  "path": "/"
+ },
+ {
+  "name": "cityHome",
+  "path": "/en/cities/{city}/"
+ },
+ {
+  "name": "dashboard",
+  "path": "/en/cities/{city}/dashboard/"
+ },
+ {
+  "name": "ghgiHome",
+  "path": "/en/cities/{city}/GHGI/{inventory}/"
+ },
+ {
+  "name": "dataStep",
+  "path": "/en/cities/{city}/GHGI/{inventory}/data/1/"
+ },
+ {
+  "name": "subsector",
+  "path": "/en/cities/{city}/GHGI/{inventory}/data/2/48fcfadb-90ed-34aa-80d9-fa31a90bef80/"
+ },
+ {
+  "name": "subsectorHuge",
+  "path": "/en/cities/{city}/GHGI/{inventory}/data/1/abe4c7b0-242d-3ed2-a146-48885d6fb38d/"
+ },
+ {
+  "name": "hiap",
+  "path": "/en/cities/{city}/HIAP/{inventory}/"
+ },
+ {
+  "name": "settings",
+  "path": "/en/settings/"
+ }
+]

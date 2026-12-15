@@ -125,7 +125,7 @@ describe("City Transfer API", () => {
     });
   }, 60000);
 
-  //
+
   it("should throw an error if user is not an admin", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
 

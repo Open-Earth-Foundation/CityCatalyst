@@ -472,6 +472,22 @@ describe("Action Plan Generation", () => {
         hiapServiceWrapper.getCityContextAndEmissionsData,
       ).toHaveBeenCalledWith(inventoryId);
     });
+
+    it("extracts country code from locode (first 2 chars)", async () => {
+      // Locode mismatch would fail DB validation; this test only covers countryCode.
+      jest.spyOn(ActionPlanService, "upsertActionPlan").mockResolvedValueOnce({
+        actionPlan: { id: randomUUID() } as ActionPlan,
+        created: false,
+      });
+
+      await runJob({ cityLocode: "CR SJ" });
+
+      const startCall = mockFetch.mock.calls.find((call) =>
+        String(call[0]).includes("start_plan_creation"),
+      );
+      const body = JSON.parse((startCall as { body: string }[])[1].body);
+      expect(body.countryCode).toBe("CR");
+    });
   });
 
   // Until now these lines ran only when a poll timer left over from another

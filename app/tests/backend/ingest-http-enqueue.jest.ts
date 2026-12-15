@@ -19,6 +19,8 @@ import { INGEST_MODULES, IngestItemError } from "@/backend/ingest/types";
 import { Roles } from "@/util/types";
 import type { AppSession } from "@/lib/auth";
 
+jest.setTimeout(45_000);
+
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const USER_A = "11111111-1111-1111-1111-111111111111";
 
@@ -165,7 +167,7 @@ describe("HTTP ingest enqueue access (CC-1219)", () => {
     await expect(assertCanEnqueueIngest(session, {})).rejects.toMatchObject({
       status: 400,
     });
-  }, 45000);
+  });
 
   it("checks city access when cityId is set", async () => {
     const spy = jest
@@ -173,7 +175,7 @@ describe("HTTP ingest enqueue access (CC-1219)", () => {
       .mockResolvedValue({} as never);
     await assertCanEnqueueIngest(session, { cityId: CITY_ID });
     expect(spy).toHaveBeenCalledWith(session, CITY_ID);
-  }, 45000);
+  });
 
   it("checks inventory access when inventoryId is set", async () => {
     const spy = jest
@@ -183,5 +185,5 @@ describe("HTTP ingest enqueue access (CC-1219)", () => {
       inventoryId: "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa",
     });
     expect(spy).toHaveBeenCalled();
-  }, 45000);
+  });
 });

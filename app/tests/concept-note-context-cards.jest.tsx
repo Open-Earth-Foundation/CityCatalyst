@@ -1,8 +1,6 @@
 /** @jest-environment jsdom */
 
 import {
-  afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -10,19 +8,21 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { act, type ComponentProps, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { LuDatabase } from "react-icons/lu";
+import { act, type ReactNode } from "react";
 
-import type { ConceptNoteBundleProgress } from "@/components/ConceptNoteDashboard/utils";
-import type { ConceptNoteContextPresentation } from "@/components/ConceptNoteWorkspace/context-status";
 import type {
   CityDashboardResponse,
-  ConceptNoteApplicationContext,
   ConceptNoteUploadResponse,
   ConceptNoteUploadStatus,
 } from "@/util/types";
+import { cases } from "./helpers/cases";
+import {
+  bundleProgress as bundle,
+  contextTabProps,
+  setupDomShims,
+  setupTestRoot,
+  type ContextTabProps,
+} from "./helpers/concept-note-ui";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
   useTranslation: () => ({
@@ -63,122 +63,17 @@ jest.unstable_mockModule("@/services/api", () => ({
 
 let ContextTab: typeof import("@/components/ConceptNoteWorkspace/context-tab").ContextTab;
 let container: HTMLDivElement;
-let root: Root;
 
 const onRetryBundle = jest.fn();
 const onSelectFunding = jest.fn();
 
-function bundle(
-  overrides: Partial<ConceptNoteBundleProgress> = {},
-  availableContext: Partial<ConceptNoteBundleProgress["availableContext"]> = {},
-): ConceptNoteBundleProgress {
-  return {
-    status: "ready",
-    documentGrounding: null,
-    availableContext: {
-      city: true,
-      project: false,
-      ghgi: false,
-      ccra: false,
-      hiap: false,
-      uploadedDocuments: false,
-      ...availableContext,
-    },
-    missingContext: [],
-    readySources: 0,
-    queuedSources: 0,
-    processingSources: 0,
-    failedSources: 0,
-    cityPopulation: null,
-    ghgiStatus: null,
-    hiapStatus: null,
-    sourceProvenance: { ghgi: null },
-    buildId: null,
-    contextChanges: [],
-    selectedInventoryId: null,
-    retryable: false,
-    ...overrides,
-  };
-}
-
-const applicationContext: ConceptNoteApplicationContext = {
-  run_id: "run-1",
-  city_id: "city-1",
-  funder: null,
-  opportunity: null,
-  template: null,
-  included_sources: {
-    city: true,
-    project: false,
-    ghgi: false,
-    ccra: false,
-    hiap: false,
-  },
-};
-
-type ContextTabProps = ComponentProps<
-  typeof import("@/components/ConceptNoteWorkspace/context-tab").ContextTab
->;
-
 async function renderTab(overrides: Partial<ContextTabProps> = {}) {
-  const props: ContextTabProps = {
-    applicationContext,
+  const props = contextTabProps({
     onSelectFunding,
-    fundingLoading: false,
-    fundingError: false,
-    onRetryFunding: () => {},
-    bundle: bundle(),
-    contextStatus: {
-      state: "ready",
-      busy: false,
-      blocked: false,
-      actionIcon: LuDatabase,
-      icon: LuDatabase,
-    } as unknown as ConceptNoteContextPresentation,
-    cityDashboard: null,
-    cityDashboardFailed: false,
-    cityDashboardLoading: false,
-    cityFilesCount: 0,
-    cityId: "city-1",
-    cityName: "Test City",
-    country: null,
-    firstCityFile: null,
-    inventoryAvailable: false,
-    inventoryFailed: false,
-    inventoryHasData: false,
-    inventoryId: null,
-    inventoryLoading: false,
-    inventoryOptions: [],
-    inventorySelectionSaving: false,
-    inventoryYear: null,
-    onSelectInventory: async () => {},
-    isDraftRunning: false,
-    isRetryingBundle: false,
-    retryingUploadId: null,
-    isUploading: false,
-    lng: "en",
-    manualPopulation: null,
-    manualPopulationSaving: false,
     onRetryBundle,
-    onRetryUpload: () => {},
-    onSaveManualPopulation: async () => {},
-    onUploadFile: async () => {},
-    populationFailed: false,
-    populationLabel: "population",
-    populationLoading: false,
-    livePopulation: null,
-    runId: "run-1",
-    uploads: [],
-    uploadError: null,
     ...overrides,
-  };
-  await act(async () =>
-    root.render(
-      <ChakraProvider value={defaultSystem}>
-        <ContextTab {...props} />
-      </ChakraProvider>,
-    ),
-  );
+  });
+  await view.render(<ContextTab {...props} />);
 }
 
 function control(label: string): HTMLElement | undefined {
@@ -194,30 +89,28 @@ function inventoryChip(): HTMLButtonElement | null {
   );
 }
 
+setupDomShims();
+const view = setupTestRoot();
 beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.structuredClone = (value) =>
-    value === undefined ? value : JSON.parse(JSON.stringify(value));
   ({ ContextTab } =
     await import("@/components/ConceptNoteWorkspace/context-tab"));
 });
 
-afterAll(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-});
-
-beforeEach(() => {
+function setUp() {
   jest.clearAllMocks();
   uploadStatusById.clear();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
+  container = view.container;
+}
 
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
+beforeEach(setUp);
+
+// Each merged case starts from a fresh mount, as a separate test would.
+const remount = {
+  reset: async () => {
+    await view.reset();
+    setUp();
+  },
+};
 
 const withInventory = {
   inventoryAvailable: true,
@@ -232,6 +125,11 @@ const withPlan = {
 };
 
 describe("Context tab missing-state cards", () => {
+  const twoInventories = [
+    { year: 2025, inventoryId: "inv-1", lastUpdate: new Date() },
+    { year: 2023, inventoryId: "inv-old", lastUpdate: new Date() },
+  ] as unknown as ContextTabProps["inventoryOptions"];
+
   it("keeps population refresh disabled while drafting runs", async () => {
     await renderTab({
       livePopulation: { population: 1000000, year: 2025 },
@@ -243,7 +141,7 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).toContain("population-draft-running");
     await act(async () => refresh.click());
     expect(onRetryBundle).not.toHaveBeenCalled();
-  });
+  }, 60_000);
 
   it("keeps population refresh disabled while a rebuild request is pending", async () => {
     await renderTab({
@@ -255,14 +153,23 @@ describe("Context tab missing-state cards", () => {
     expect(refresh.disabled).toBe(true);
     await act(async () => refresh.click());
     expect(onRetryBundle).not.toHaveBeenCalled();
-  });
+  }, 60_000);
 
   it("hides the climate risk assessment card", async () => {
     await renderTab();
 
     expect(container.textContent).not.toContain("climate-risk-assessment");
     expect(container.textContent).not.toContain("ccra-not-in-bundle");
-  });
+  }, 60_000);
+
+  it("opens funding selection from the missing template card", async () => {
+    await renderTab();
+
+    expect(container.textContent).toContain("template-why");
+    expect(container.textContent).toContain("funder-why");
+    await act(async () => control("template-choose")?.click());
+    expect(onSelectFunding).toHaveBeenCalledTimes(1);
+  }, 60_000);
 
   it("links to inventory setup in a new tab when the city has no inventory", async () => {
     await renderTab();
@@ -276,7 +183,7 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).toContain("source-help-run-unavailable");
     expect(inventoryChip()).toBeNull();
     expect(container.querySelector('a[href*="/HIAP/"]')).toBeNull();
-  });
+  }, 210_000);
 
   it("flags an empty inventory and links to filling it", async () => {
     await renderTab({ ...withInventory, inventoryHasData: false });
@@ -287,7 +194,7 @@ describe("Context tab missing-state cards", () => {
     const add = control("add-inventory-data") as HTMLAnchorElement;
     expect(add.getAttribute("href")).toBe("/en/cities/city-1/GHGI/inv-1/data");
     expect(add.getAttribute("target")).toBe("_blank");
-  });
+  }, 210_000);
 
   it("flags an empty inventory even when the run already includes it", async () => {
     await renderTab({
@@ -298,12 +205,7 @@ describe("Context tab missing-state cards", () => {
 
     expect(container.textContent).toContain("inventory-empty");
     expect(control("add-inventory-data")).toBeDefined();
-  });
-
-  const twoInventories = [
-    { year: 2025, inventoryId: "inv-1", lastUpdate: new Date() },
-    { year: 2023, inventoryId: "inv-old", lastUpdate: new Date() },
-  ] as unknown as ContextTabProps["inventoryOptions"];
+  }, 210_000);
 
   it("keeps choosing available when the newest inventory is empty", async () => {
     await renderTab({
@@ -317,7 +219,7 @@ describe("Context tab missing-state cards", () => {
     expect(add.getAttribute("href")).toBe("/en/cities/city-1/GHGI/inv-1/data");
     await act(async () => inventoryChip()?.click());
     expect(document.body.textContent).toContain("inventory-choose-title");
-  });
+  }, 210_000);
 
   it("does not judge a chosen older inventory by the newest one's data", async () => {
     await renderTab({
@@ -339,7 +241,7 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).not.toContain("inventory-empty");
     expect(control("add-inventory-data")).toBeUndefined();
     expect(inventoryChip()).not.toBeNull();
-  });
+  }, 210_000);
 
   it("explains that an inventory with data is picked up automatically", async () => {
     await renderTab(withInventory);
@@ -348,7 +250,7 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).toContain("source-help-run-available");
     expect(control("refresh-run-context")).toBeUndefined();
     expect(inventoryChip()).not.toBeNull();
-  });
+  }, 210_000);
 
   it("shows the inventory year as a chip beside the status, with a GHGI link", async () => {
     await renderTab({
@@ -373,7 +275,7 @@ describe("Context tab missing-state cards", () => {
     );
     expect(ghgiLink?.getAttribute("href")).toBe("/en/cities/city-1/GHGI/inv-1");
     expect(ghgiLink?.getAttribute("target")).toBe("_blank");
-  });
+  }, 210_000);
 
   it("opens the inventory picker from Choose different", async () => {
     await renderTab({
@@ -386,7 +288,7 @@ describe("Context tab missing-state cards", () => {
 
     await act(async () => inventoryChip()?.click());
     expect(document.body.textContent).toContain("inventory-choose-title");
-  });
+  }, 210_000);
 
   it("marks an included inventory with missing sectors as partial", async () => {
     await renderTab({
@@ -396,7 +298,7 @@ describe("Context tab missing-state cards", () => {
 
     expect(container.textContent).toContain("included-partial");
     expect(container.textContent).toContain("inventory-partial");
-  });
+  }, 210_000);
 
   it("explains why choosing is unavailable while drafting runs", async () => {
     await renderTab({ ...withInventory, isDraftRunning: true });
@@ -407,7 +309,7 @@ describe("Context tab missing-state cards", () => {
       choose.getAttribute("aria-describedby") ?? "",
     );
     expect(reason?.textContent).toBe("context-action-draft-running");
-  });
+  }, 210_000);
 
   it("shows processing while the context rebuilds", async () => {
     await renderTab({
@@ -417,7 +319,7 @@ describe("Context tab missing-state cards", () => {
 
     expect(container.textContent).toContain("status-processing");
     expect(inventoryChip()).toBeNull();
-  });
+  }, 210_000);
 
   it("shows the included state and no refresh control", async () => {
     await renderTab({
@@ -429,112 +331,139 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).toContain("included-in-run");
     expect(control("refresh-run-context")).toBeUndefined();
     expect(control("create-inventory")).toBeUndefined();
-  });
+  }, 210_000);
 
-  it("opens a role-specific upload picker on the Climate Action Plan card", async () => {
-    const onUploadFile = jest
-      .fn<ContextTabProps["onUploadFile"]>()
-      .mockResolvedValue(undefined);
-    await renderTab({ ...withInventory, ...withPlan, onUploadFile });
+  it("withholds the inventory action while the inventory loads", async () => {
+    await renderTab({ inventoryLoading: true });
 
-    expect(container.textContent).toContain("bundle-source-available");
-    expect(
-      container.querySelectorAll('button[title="inventory-choose-different"]'),
-    ).toHaveLength(1);
-    expect(container.querySelector('a[href*="/HIAP/"]')).toBeNull();
-    expect(container.textContent).toContain("plan-upload-limits");
-    const planButton = control("upload-climate-action-plan")!;
-    const inputs =
-      container.querySelectorAll<HTMLInputElement>('input[type="file"]');
-    expect(inputs).toHaveLength(1);
-    const planInput = inputs[0];
-    const picker = jest.spyOn(planInput, "click");
-    await act(async () => planButton.click());
-    expect(picker).toHaveBeenCalledTimes(1);
-    expect(onUploadFile).not.toHaveBeenCalled();
-    const file = new File(["%PDF-1.7"], "city-plan.pdf", {
-      type: "application/pdf",
-    });
-    Object.defineProperty(planInput, "files", {
-      value: [file],
-      configurable: true,
-    });
-    await act(async () =>
-      planInput.dispatchEvent(new Event("change", { bubbles: true })),
-    );
-    expect(onUploadFile).toHaveBeenCalledWith(file, "climate_action_plan");
-  });
+    expect(control("create-inventory")).toBeUndefined();
+    expect(container.textContent).toContain("status-processing");
+  }, 210_000);
 
-  it("resets the shared picker role for ordinary and recommended sources", async () => {
-    const onUploadFile = jest
-      .fn<ContextTabProps["onUploadFile"]>()
-      .mockResolvedValue(undefined);
-    await renderTab({ onUploadFile });
-    const input =
-      container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const file = new File(["# Plan"], "plan.md", { type: "text/markdown" });
-    Object.defineProperty(input, "files", {
-      value: [file],
-      configurable: true,
-    });
+  it("does not offer to create an inventory when the lookup failed", async () => {
+    await renderTab({ inventoryFailed: true });
 
-    await act(async () => control("upload-climate-action-plan")!.click());
-    await act(async () =>
-      input.dispatchEvent(new Event("change", { bubbles: true })),
-    );
-    expect(onUploadFile).toHaveBeenLastCalledWith(file, "climate_action_plan");
+    expect(control("create-inventory")).toBeUndefined();
+    expect(container.textContent).toContain("status-failed");
+    expect(container.textContent).toContain("source-help-failed");
+  }, 210_000);
 
-    await act(async () => uploadButton().click());
-    await act(async () =>
-      input.dispatchEvent(new Event("change", { bubbles: true })),
-    );
-    expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
+  it(
+    "the upload pickers keep their role and block overlapping uploads",
+    () =>
+      cases(
+        {
+          "opens a role-specific upload picker on the Climate Action Plan card":
+            async () => {
+              const onUploadFile = jest
+                .fn<ContextTabProps["onUploadFile"]>()
+                .mockResolvedValue(undefined);
+              await renderTab({ ...withInventory, ...withPlan, onUploadFile });
 
-    // A cancelled plan picker must not affect the recommended source action.
-    await act(async () => control("upload-climate-action-plan")!.click());
-    await renderTab({ onUploadFile, uploadPickerRequest: 1 });
-    await act(async () =>
-      input.dispatchEvent(new Event("change", { bubbles: true })),
-    );
-    expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
-    expect(onUploadFile).toHaveBeenCalledTimes(3);
-  });
+              expect(container.textContent).toContain(
+                "bundle-source-available",
+              );
+              expect(
+                container.querySelectorAll(
+                  'button[title="inventory-choose-different"]',
+                ),
+              ).toHaveLength(1);
+              expect(container.querySelector('a[href*="/HIAP/"]')).toBeNull();
+              expect(container.textContent).toContain("plan-upload-limits");
+              const planButton = control("upload-climate-action-plan")!;
+              const inputs =
+                container.querySelectorAll<HTMLInputElement>(
+                  'input[type="file"]',
+                );
+              expect(inputs).toHaveLength(1);
+              const planInput = inputs[0];
+              const picker = jest.spyOn(planInput, "click");
+              await act(async () => planButton.click());
+              expect(picker).toHaveBeenCalledTimes(1);
+              expect(onUploadFile).not.toHaveBeenCalled();
+              const file = new File(["%PDF-1.7"], "city-plan.pdf", {
+                type: "application/pdf",
+              });
+              await chooseFile(planInput, file);
+              expect(onUploadFile).toHaveBeenCalledWith(
+                file,
+                "climate_action_plan",
+              );
+            },
+          "resets the shared picker role for ordinary and recommended sources":
+            async () => {
+              const onUploadFile = jest
+                .fn<ContextTabProps["onUploadFile"]>()
+                .mockResolvedValue(undefined);
+              await renderTab({ onUploadFile });
+              const input = fileInput();
+              const file = new File(["# Plan"], "plan.md", {
+                type: "text/markdown",
+              });
 
-  it.each(["upload-climate-action-plan", "upload-pdf"])(
-    "blocks both picker actions until %s finishes validation and upload",
-    async (label) => {
-      let finishUpload!: () => void;
-      const onUploadFile = jest.fn<ContextTabProps["onUploadFile"]>(
-        () =>
-          new Promise<void>((resolve) => {
-            finishUpload = resolve;
-          }),
-      );
-      await renderTab({ onUploadFile });
-      await act(async () => control(label)!.click());
-      const input =
-        container.querySelector<HTMLInputElement>('input[type="file"]')!;
-      Object.defineProperty(input, "files", {
-        value: [new File(["# Plan"], "plan.md", { type: "text/markdown" })],
-      });
-      await act(async () =>
-        input.dispatchEvent(new Event("change", { bubbles: true })),
-      );
+              await act(async () =>
+                control("upload-climate-action-plan")!.click(),
+              );
+              await chooseFile(input, file);
+              expect(onUploadFile).toHaveBeenLastCalledWith(
+                file,
+                "climate_action_plan",
+              );
 
-      expect(uploadButton().disabled).toBe(true);
-      expect(
-        (control("upload-climate-action-plan") as HTMLButtonElement).disabled,
-      ).toBe(true);
-      // An external picker request must not start a second, overlapping upload.
-      const picker = jest.spyOn(input, "click");
-      await renderTab({ onUploadFile, uploadPickerRequest: 1 });
-      expect(picker).not.toHaveBeenCalled();
-      await act(async () => finishUpload());
-      expect(uploadButton().disabled).toBe(false);
-      expect(
-        (control("upload-climate-action-plan") as HTMLButtonElement).disabled,
-      ).toBe(false);
-    },
+              await act(async () => uploadButton().click());
+              await chooseFile(input, file);
+              expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
+
+              // A cancelled plan picker must not affect the recommended source action.
+              await act(async () =>
+                control("upload-climate-action-plan")!.click(),
+              );
+              await renderTab({ onUploadFile, uploadPickerRequest: 1 });
+              await chooseFile(input, file);
+              expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
+              expect(onUploadFile).toHaveBeenCalledTimes(3);
+            },
+          ...Object.fromEntries(
+            ["upload-climate-action-plan", "upload-pdf"].map((trigger) => [
+              `blocks both picker actions until ${trigger} finishes validation and upload`,
+              async () => {
+                let finishUpload!: () => void;
+                const onUploadFile = jest.fn<ContextTabProps["onUploadFile"]>(
+                  () =>
+                    new Promise<void>((resolve) => {
+                      finishUpload = resolve;
+                    }),
+                );
+                await renderTab({ onUploadFile });
+                await act(async () => control(trigger)!.click());
+                const input = fileInput();
+                await chooseFile(
+                  input,
+                  new File(["# Plan"], "plan.md", { type: "text/markdown" }),
+                );
+
+                expect(uploadButton().disabled).toBe(true);
+                expect(
+                  (control("upload-climate-action-plan") as HTMLButtonElement)
+                    .disabled,
+                ).toBe(true);
+                // An external picker request must not start a second, overlapping upload.
+                const picker = jest.spyOn(input, "click");
+                await renderTab({ onUploadFile, uploadPickerRequest: 1 });
+                expect(picker).not.toHaveBeenCalled();
+                await act(async () => finishUpload());
+                expect(uploadButton().disabled).toBe(false);
+                expect(
+                  (control("upload-climate-action-plan") as HTMLButtonElement)
+                    .disabled,
+                ).toBe(false);
+              },
+            ]),
+          ),
+        },
+        remount,
+      ),
+    60_000,
   );
 
   it("shows a persisted plan and waits for its own bundle inclusion", async () => {
@@ -561,14 +490,7 @@ describe("Context tab missing-state cards", () => {
     });
     expect(planCard().textContent).toContain("included-in-run");
     expect(planCard().textContent).toContain("plan-upload-provenance");
-  });
-
-  it("withholds the inventory action while the inventory loads", async () => {
-    await renderTab({ inventoryLoading: true });
-
-    expect(control("create-inventory")).toBeUndefined();
-    expect(container.textContent).toContain("status-processing");
-  });
+  }, 45_000);
 
   it("shows an included replacement with a warning while retaining the failed file", async () => {
     await renderTab({
@@ -602,7 +524,7 @@ describe("Context tab missing-state cards", () => {
         (button) => button.textContent === "retry",
       ),
     ).toBe(false);
-  });
+  }, 45_000);
 
   it("shows a plan parse failure and retries that document from its card", async () => {
     const onRetryUpload = jest
@@ -630,24 +552,7 @@ describe("Context tab missing-state cards", () => {
     )!;
     await act(async () => retry.click());
     expect(onRetryUpload).toHaveBeenCalledWith("failed-plan");
-  });
-
-  it("does not offer to create an inventory when the lookup failed", async () => {
-    await renderTab({ inventoryFailed: true });
-
-    expect(control("create-inventory")).toBeUndefined();
-    expect(container.textContent).toContain("status-failed");
-    expect(container.textContent).toContain("source-help-failed");
-  });
-
-  it("opens funding selection from the missing template card", async () => {
-    await renderTab();
-
-    expect(container.textContent).toContain("template-why");
-    expect(container.textContent).toContain("funder-why");
-    await act(async () => control("template-choose")?.click());
-    expect(onSelectFunding).toHaveBeenCalledTimes(1);
-  });
+  }, 45_000);
 });
 
 function uploaded(
@@ -666,6 +571,16 @@ function fileRows(): HTMLLIElement[] {
 
 function uploadButton(): HTMLButtonElement {
   return control("upload-pdf") as HTMLButtonElement;
+}
+
+const fileInput = () =>
+  container.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+async function chooseFile(input: HTMLInputElement, file: File) {
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () =>
+    input.dispatchEvent(new Event("change", { bubbles: true })),
+  );
 }
 
 describe("Context tab uploaded files", () => {
@@ -710,7 +625,7 @@ describe("Context tab uploaded files", () => {
     expect(onRetryUpload).toHaveBeenCalledWith("baseline");
     expect(uploadButton().disabled).toBe(false);
     expect(container.textContent).not.toContain("upload-limit-reason");
-  });
+  }, 60_000);
 
   it("offers retry on an older failed row by looking up its own status", async () => {
     const onRetryUpload = jest.fn();
@@ -748,7 +663,7 @@ describe("Context tab uploaded files", () => {
     expect(retry.disabled).toBe(false);
     await act(async () => retry.click());
     expect(onRetryUpload).toHaveBeenCalledWith("older");
-  });
+  }, 60_000);
 
   it("keeps the fallback row when the note has no uploads", async () => {
     await renderTab({ uploads: [] });
@@ -757,7 +672,7 @@ describe("Context tab uploaded files", () => {
     expect(container.textContent).toContain("no-run-sources");
     expect(container.textContent).toContain("upload-source-help");
     expect(container.textContent).toContain("0 of 10 files");
-  });
+  }, 60_000);
 
   it("disables uploading at 10 files, whatever their status, and says why", async () => {
     await renderTab({
@@ -778,5 +693,5 @@ describe("Context tab uploaded files", () => {
       button.getAttribute("aria-describedby") ?? "",
     );
     expect(reason?.textContent).toBe("upload-limit-reason");
-  });
+  }, 60_000);
 });

@@ -1,52 +1,15 @@
 /** @jest-environment jsdom */
 
-import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
+import { expect, it, jest } from "@jest/globals";
 import { ReadableStream } from "node:stream/web";
-import { TextDecoder, TextEncoder } from "node:util";
-import { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { useSSEStream, type SSEStreamController } from "@/hooks/useSSEStream";
+import { TextEncoder } from "node:util";
+import { act } from "react";
 import { logger } from "@/modules/shared/logger";
+import { setupSSEHarness } from "./helpers/sse-harness";
 
-const originalFetch = globalThis.fetch;
-const originalTextDecoder = globalThis.TextDecoder;
 const onMessage = jest.fn();
 const onComplete = jest.fn();
-let controller: SSEStreamController;
-let root: Root;
-let container: HTMLDivElement;
-
-function Harness() {
-  const stream = useSSEStream({ onMessage, onComplete });
-  useEffect(() => {
-    controller = stream;
-  }, [stream]);
-  return null;
-}
-
-beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  Object.defineProperty(globalThis, "TextDecoder", {
-    configurable: true,
-    value: TextDecoder,
-  });
-  onMessage.mockClear();
-  onComplete.mockClear();
-  container = document.createElement("div");
-  root = createRoot(container);
-  await act(async () => root.render(<Harness />));
-});
-
-afterEach(async () => {
-  await act(async () => root.unmount());
-  globalThis.fetch = originalFetch;
-  Object.defineProperty(globalThis, "TextDecoder", {
-    configurable: true,
-    value: originalTextDecoder,
-  });
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  jest.restoreAllMocks();
-});
+const sse = setupSSEHarness({ onMessage, onComplete });
 
 it("ignores initial and recurring heartbeat comments while handling events", async () => {
   const warning = jest.spyOn(logger, "warn").mockImplementation(() => logger);
@@ -69,7 +32,7 @@ it("ignores initial and recurring heartbeat comments while handling events", asy
     body,
   })) as unknown as typeof fetch;
 
-  await act(async () => controller.startStream("/api/v1/chat/messages"));
+  await act(async () => sse.controller.startStream("/api/v1/chat/messages"));
 
   expect(onMessage).toHaveBeenCalledWith("Hello", 0);
   expect(onComplete).toHaveBeenCalledTimes(1);

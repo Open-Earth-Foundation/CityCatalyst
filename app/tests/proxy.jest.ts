@@ -14,7 +14,9 @@ jest.unstable_mockModule("next/server", () => ({
   after: jest.fn((cb: () => void) => cb()),
 }));
 jest.mock("next/server", () => {
-  const actual = jest.requireActual("next/server") as typeof import("next/server");
+  const actual = jest.requireActual(
+    "next/server",
+  ) as typeof import("next/server");
   return {
     ...actual,
     after: jest.fn((cb: () => void) => cb()),
@@ -43,9 +45,8 @@ jest.mock("@/lib/analytics-server", () => ({
 }));
 
 const { withAuth } = await import("next-auth/middleware");
-const { maybeRedirectLegacyInventoryUrl } = await import(
-  "@/util/legacy-inventory-middleware"
-);
+const { maybeRedirectLegacyInventoryUrl } =
+  await import("@/util/legacy-inventory-middleware");
 const { trackServerPageView } = await import("@/lib/analytics-server");
 const { proxy } = await import("@/proxy");
 
@@ -54,9 +55,10 @@ const { proxy } = await import("@/proxy");
 const mockedWithAuth = withAuth as unknown as jest.MockedFunction<
   (...args: unknown[]) => Promise<NextResponse>
 >;
-const mockedMaybeRedirect = maybeRedirectLegacyInventoryUrl as jest.MockedFunction<
-  typeof maybeRedirectLegacyInventoryUrl
->;
+const mockedMaybeRedirect =
+  maybeRedirectLegacyInventoryUrl as jest.MockedFunction<
+    typeof maybeRedirectLegacyInventoryUrl
+  >;
 const mockedTrackServerPageView = trackServerPageView as jest.MockedFunction<
   typeof trackServerPageView
 >;

@@ -1,6 +1,5 @@
 import {
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -51,13 +50,7 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/backend/NativeInputCatalogService", () => ({
-  registerNativeInput,
-  supersedeNativeInput,
-  withdrawNativeInput,
-}));
-jest.mock("@/backend/NativeInputCatalogService", () => ({
   registerNativeInput,
   supersedeNativeInput,
   withdrawNativeInput,
@@ -66,34 +59,21 @@ jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
 }));
 
-let registerHIAPRanking: typeof import("@/backend/hiap/HiapNativeInputCatalogService").registerHIAPRanking;
-let resolveHIAPCatalogScope: typeof import("@/backend/hiap/HiapNativeInputCatalogService").resolveHIAPCatalogScope;
-let buildHIAPRankingInput: typeof import("@/backend/hiap/HiapNativeInputCatalogService").buildHIAPRankingInput;
-let buildHIAPActionPlanInput: typeof import("@/backend/hiap/HiapNativeInputCatalogService").buildHIAPActionPlanInput;
-let buildHIAPSelectionInput: typeof import("@/backend/hiap/HiapNativeInputCatalogService").buildHIAPSelectionInput;
-let backfillMissingHIAPRankingsPage: typeof import("@/backend/hiap/HiapNativeInputCatalogService").backfillMissingHIAPRankingsPage;
-let backfillMissingHIAPActionPlansPage: typeof import("@/backend/hiap/HiapNativeInputCatalogService").backfillMissingHIAPActionPlansPage;
-let registerHIAPSelections: typeof import("@/backend/hiap/HiapNativeInputCatalogService").registerHIAPSelections;
-let registerHIAPActionPlan: typeof import("@/backend/hiap/HiapNativeInputCatalogService").registerHIAPActionPlan;
-let withdrawHIAPActionPlanCatalog: typeof import("@/backend/hiap/HiapNativeInputCatalogService").withdrawHIAPActionPlanCatalog;
-let withdrawHIAPCatalogForCity: typeof import("@/backend/hiap/HiapNativeInputCatalogService").withdrawHIAPCatalogForCity;
+const {
+  registerHIAPRanking,
+  resolveHIAPCatalogScope,
+  buildHIAPRankingInput,
+  buildHIAPActionPlanInput,
+  buildHIAPSelectionInput,
+  backfillMissingHIAPRankingsPage,
+  backfillMissingHIAPActionPlansPage,
+  registerHIAPSelections,
+  registerHIAPActionPlan,
+  withdrawHIAPActionPlanCatalog,
+  withdrawHIAPCatalogForCity,
+} = await import("@/backend/hiap/HiapNativeInputCatalogService");
 
-beforeAll(async () => {
-  ({
-    registerHIAPRanking,
-    resolveHIAPCatalogScope,
-    buildHIAPRankingInput,
-    buildHIAPActionPlanInput,
-    buildHIAPSelectionInput,
-    backfillMissingHIAPRankingsPage,
-    backfillMissingHIAPActionPlansPage,
-    registerHIAPSelections,
-    registerHIAPActionPlan,
-    withdrawHIAPActionPlanCatalog,
-    withdrawHIAPCatalogForCity,
-  } = await import("@/backend/hiap/HiapNativeInputCatalogService"));
-});
-
+/** Also run between the cases of a merged test, so each starts like a separate test. */
 beforeEach(() => {
   inventoryModel.findByPk.mockResolvedValue({
     inventoryId: "inventory-1",
@@ -135,17 +115,13 @@ const ranking = {
   status: "SUCCESS",
 } as never;
 
+const rankedRows = (isSelected = false) => [
+  { actionId: "action-1", rank: 1, lang: "en", type: "mitigation", isSelected },
+];
+
 describe("HiapNativeInputCatalogService", () => {
   it("keeps the public HIAP input builders available", async () => {
-    rankedModel.findAll.mockResolvedValue([
-      {
-        actionId: "action-1",
-        rank: 1,
-        lang: "en",
-        type: "mitigation",
-        isSelected: false,
-      },
-    ]);
+    rankedModel.findAll.mockResolvedValue(rankedRows());
     const scope = await resolveHIAPCatalogScope({
       inventoryId: "inventory-1",
     });
@@ -189,15 +165,7 @@ describe("HiapNativeInputCatalogService", () => {
   });
 
   it("scopes new rows to city and project and never writes the creator userId", async () => {
-    rankedModel.findAll.mockResolvedValue([
-      {
-        actionId: "action-1",
-        rank: 1,
-        lang: "en",
-        type: "mitigation",
-        isSelected: true,
-      },
-    ]);
+    rankedModel.findAll.mockResolvedValue(rankedRows(true));
     unrankedModel.findAll.mockResolvedValue([]);
     rankingModel.findOne = jest.fn().mockResolvedValue(ranking as never);
 
@@ -257,15 +225,7 @@ describe("HiapNativeInputCatalogService", () => {
       created: new Date("2026-01-02T00:00:00.000Z"),
     };
     rankingModel.findAll.mockResolvedValue([first, second]);
-    rankedModel.findAll.mockResolvedValue([
-      {
-        actionId: "action-1",
-        rank: 1,
-        lang: "en",
-        type: "mitigation",
-        isSelected: false,
-      },
-    ]);
+    rankedModel.findAll.mockResolvedValue(rankedRows());
 
     const page = await backfillMissingHIAPRankingsPage({ limit: 2 });
 
@@ -303,15 +263,7 @@ describe("HiapNativeInputCatalogService", () => {
         created: new Date("2026-01-02T00:00:00.000Z"),
       },
     ]);
-    rankedModel.findAll.mockResolvedValue([
-      {
-        actionId: "action-1",
-        rank: 1,
-        lang: "en",
-        type: "mitigation",
-        isSelected: false,
-      },
-    ]);
+    rankedModel.findAll.mockResolvedValue(rankedRows());
     registerNativeInput
       .mockRejectedValueOnce(new Error("temporary failure"))
       .mockResolvedValueOnce({
@@ -364,15 +316,7 @@ describe("HiapNativeInputCatalogService", () => {
   });
 
   it("registers only a successful persisted ranking and keeps content out of labels", async () => {
-    rankedModel.findAll.mockResolvedValue([
-      {
-        actionId: "action-1",
-        rank: 1,
-        lang: "en",
-        type: "mitigation",
-        isSelected: false,
-      },
-    ]);
+    rankedModel.findAll.mockResolvedValue(rankedRows());
 
     await registerHIAPRanking(ranking);
 
@@ -426,7 +370,10 @@ describe("HiapNativeInputCatalogService", () => {
       {
         id: "catalog-other-type",
         sourceType: "hiap_unranked_selection",
-        labels: { actionId: "adaptation-action", actionType: "adaptation" },
+        labels: {
+          actionId: "adaptation-action",
+          actionType: "adaptation",
+        },
       },
     ]);
 

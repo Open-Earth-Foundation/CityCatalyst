@@ -60,6 +60,20 @@ function readDependencies(
   });
 }
 
+function authorizedInput() {
+  return {
+    city_id: authorizedEntry.cityId,
+    inventory_id: authorizedEntry.inventoryId,
+  };
+}
+
+function readyAdapter(result: unknown) {
+  return {
+    probeReadiness: jest.fn(async () => true),
+    executeSelected: jest.fn(async () => result),
+  };
+}
+
 describe("NativeInputCatalog capability service", () => {
   it("returns only safe metadata for an authorized readiness-positive entry", async () => {
     const deps = dependencies([authorizedEntry]);
@@ -122,7 +136,10 @@ describe("NativeInputCatalog capability service", () => {
       .mockResolvedValueOnce(false);
     const deps = dependencies(
       [
-        { ...authorizedEntry, id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+        {
+          ...authorizedEntry,
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        },
         withdrawn,
         unsupported,
         denied,
@@ -133,7 +150,9 @@ describe("NativeInputCatalog capability service", () => {
         ),
         getSourceAdapter: jest.fn(() => ({
           probeReadiness: probe,
-          executeSelected: jest.fn(async () => ({ content: "must not run" })),
+          executeSelected: jest.fn(async () => ({
+            content: "must not run",
+          })),
         })),
       },
     );
@@ -164,30 +183,50 @@ describe("NativeInputCatalog capability service", () => {
     });
   });
 
-  it.each(["organizationId", "projectId", "cityId", "inventoryId"] as const)(
-    "omits an entry for a conflicting %s request scope",
-    async (field) => {
-      const scopedEntry = {
-        ...authorizedEntry,
-        [field]: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-      };
-      const request = {
-        [field]: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
-      } as NativeInputDiscoveryRequest;
+  for (const [caseLabel, body] of (
+    ["organizationId", "projectId", "cityId", "inventoryId"] as const
+  ).map(
+    (field) =>
+      [
+        `omits an entry for a conflicting ${field} request scope`,
+        async () => {
+          const scopedEntry = {
+            ...authorizedEntry,
+            [field]: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          };
+          const request = {
+            [field]: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          } as NativeInputDiscoveryRequest;
 
-      await expect(
-        authorizeCatalogScope(session, request, scopedEntry),
-      ).resolves.toBe(false);
-    },
-  );
+          await expect(
+            authorizeCatalogScope(session, request, scopedEntry),
+          ).resolves.toBe(false);
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
+
+  it("never exposes a row without any scope field", async () => {
+    const unscoped = {
+      ...authorizedEntry,
+      userId: null,
+      inventoryId: null,
+      cityId: null,
+    };
+
+    await expect(
+      authorizeCatalogScope(
+        session,
+        { userId: session.user.id },
+        unscoped as never,
+      ),
+    ).resolves.toBe(false);
+  });
 
   it("revalidates and executes exactly the selected bounded capability", async () => {
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({
-        completion: { filled: 10, required: 12 },
-      })),
-    };
+    const adapter = readyAdapter({
+      completion: { filled: 10, required: 12 },
+    });
     const deps = readDependencies(adapter);
 
     await expect(
@@ -198,10 +237,7 @@ describe("NativeInputCatalog capability service", () => {
           capabilityId: "ghgi.inventory.status_overview",
           cityId: authorizedEntry.cityId,
           inventoryId: authorizedEntry.inventoryId,
-          input: {
-            city_id: authorizedEntry.cityId,
-            inventory_id: authorizedEntry.inventoryId,
-          },
+          input: authorizedInput(),
         },
         session,
         deps,
@@ -221,6 +257,85 @@ describe("NativeInputCatalog capability service", () => {
     );
   });
 
+  it("keeps caller-supplied city and inventory input instead of overwriting it", async () => {
+    const adapter = readyAdapter({ completion: { filled: 10 } });
+    const deps = readDependencies(adapter);
+    const callerInput = {
+      city_id: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      inventory_id: "bbbbbbbb-bbbb-4bbb-8bbb-000000000002",
+    };
+
+    await readNativeInputCapability(
+      {
+        userId: session.user.id,
+        catalogId: authorizedEntry.id,
+        capabilityId: "ghgi.inventory.status_overview",
+        input: callerInput,
+      },
+      session,
+      deps,
+    );
+
+    expect(adapter.executeSelected).toHaveBeenCalledWith(
+      expect.objectContaining({ input: callerInput }),
+    );
+  });
+
+  it("fills missing city and inventory input from the authorized catalog row", async () => {
+    const adapter = readyAdapter({ completion: { filled: 10 } });
+    const deps = readDependencies(adapter);
+
+    await readNativeInputCapability(
+      {
+        userId: session.user.id,
+        catalogId: authorizedEntry.id,
+        capabilityId: "ghgi.inventory.status_overview",
+        inventoryId: authorizedEntry.inventoryId,
+        input: {},
+      },
+      session,
+      deps,
+    );
+
+    expect(adapter.executeSelected).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: {
+          city_id: authorizedEntry.cityId,
+          inventory_id: authorizedEntry.inventoryId,
+        },
+      }),
+    );
+  });
+
+  it("redacts forbidden fields from a selected bounded result", async () => {
+    const adapter = {
+      probeReadiness: jest.fn(async () => true),
+      executeSelected: jest.fn(async () => ({
+        bounded: true,
+        s3_key: "private/raw/inventory.csv",
+        signed_url: "https://storage.example/signed",
+        inventory_id: authorizedEntry.inventoryId,
+      })),
+    };
+    const deps = readDependencies(adapter);
+
+    await expect(
+      readNativeInputCapability(
+        {
+          catalogId: authorizedEntry.id,
+          capabilityId: "ghgi.inventory.status_overview",
+          input: authorizedInput(),
+        },
+        session,
+        deps,
+      ),
+    ).resolves.toEqual({
+      action: "ghgi.inventory.status_overview",
+      success: true,
+      data: { bounded: true },
+    });
+  });
+
   describe("candidate scope filter", () => {
     const fields = [
       "organizationId",
@@ -229,30 +344,42 @@ describe("NativeInputCatalog capability service", () => {
       "inventoryId",
     ] as const;
 
-    it.each(fields)(
-      "matches %s only when the request omits it, the row omits it, or both are equal",
-      (field) => {
-        const row = (value: string | null) =>
-          ({ ...authorizedEntry, userId: null, [field]: value }) as never;
-        const request = (value?: string) =>
-          (value ? { [field]: value } : {}) as never;
+    for (const [caseLabel, body] of fields.map(
+      (field) =>
+        [
+          `matches ${field} only when the request omits it, the row omits it, or both are equal`,
+          () => {
+            const row = (value: string | null) =>
+              ({
+                ...authorizedEntry,
+                userId: null,
+                [field]: value,
+              }) as never;
+            const request = (value?: string) =>
+              (value ? { [field]: value } : {}) as never;
 
-        expect(requestMatchesEntry(request(), row("a"))).toBe(true);
-        expect(requestMatchesEntry(request("a"), row(null))).toBe(true);
-        expect(requestMatchesEntry(request("a"), row("a"))).toBe(true);
-        expect(requestMatchesEntry(request("a"), row("b"))).toBe(false);
-      },
-    );
+            expect(requestMatchesEntry(request(), row("a"))).toBe(true);
+            expect(requestMatchesEntry(request("a"), row(null))).toBe(true);
+            expect(requestMatchesEntry(request("a"), row("a"))).toBe(true);
+            expect(requestMatchesEntry(request("a"), row("b"))).toBe(false);
+          },
+        ] as const,
+    ))
+      it(caseLabel, body);
 
-    it.each(fields)(
-      "builds the SQL condition for %s as null-or-equal, and nothing when absent",
-      (field) => {
-        expect(buildCandidateScopeConditions({})).toEqual([]);
-        expect(buildCandidateScopeConditions({ [field]: "a" })).toEqual([
-          { [Op.or]: [{ [field]: null }, { [field]: "a" }] },
-        ]);
-      },
-    );
+    for (const [caseLabel, body] of fields.map(
+      (field) =>
+        [
+          `builds the SQL condition for ${field} as null-or-equal, and nothing when absent`,
+          () => {
+            expect(buildCandidateScopeConditions({})).toEqual([]);
+            expect(buildCandidateScopeConditions({ [field]: "a" })).toEqual([
+              { [Op.or]: [{ [field]: null }, { [field]: "a" }] },
+            ]);
+          },
+        ] as const,
+    ))
+      it(caseLabel, body);
 
     it("returns the caller's row on the first page when many other rows precede it", async () => {
       const others = Array.from({ length: 450 }, (_, index) => ({
@@ -297,23 +424,6 @@ describe("NativeInputCatalog capability service", () => {
     });
   });
 
-  it("never exposes a row without any scope field", async () => {
-    const unscoped = {
-      ...authorizedEntry,
-      userId: null,
-      inventoryId: null,
-      cityId: null,
-    };
-
-    await expect(
-      authorizeCatalogScope(
-        session,
-        { userId: session.user.id },
-        unscoped as never,
-      ),
-    ).resolves.toBe(false);
-  });
-
   it("does not filter candidates by the creator userId", () => {
     expect(
       buildCandidateScopeConditions({
@@ -326,33 +436,6 @@ describe("NativeInputCatalog capability service", () => {
         userId: "99999999-9999-4999-8999-999999999999",
       } as never),
     ).toBe(true);
-  });
-
-  it("keeps caller-supplied city and inventory input instead of overwriting it", async () => {
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({ completion: { filled: 10 } })),
-    };
-    const deps = readDependencies(adapter);
-    const callerInput = {
-      city_id: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
-      inventory_id: "bbbbbbbb-bbbb-4bbb-8bbb-000000000002",
-    };
-
-    await readNativeInputCapability(
-      {
-        userId: session.user.id,
-        catalogId: authorizedEntry.id,
-        capabilityId: "ghgi.inventory.status_overview",
-        input: callerInput,
-      },
-      session,
-      deps,
-    );
-
-    expect(adapter.executeSelected).toHaveBeenCalledWith(
-      expect.objectContaining({ input: callerInput }),
-    );
   });
 
   it("returns the stable 404 for an unauthorized HIAP-MEED entry", async () => {
@@ -389,68 +472,45 @@ describe("NativeInputCatalog capability service", () => {
     expect(adapter.executeSelected).not.toHaveBeenCalled();
   });
 
-  it("fills missing city and inventory input from the authorized catalog row", async () => {
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({ completion: { filled: 10 } })),
-    };
-    const deps = readDependencies(adapter);
+  for (const [caseLabel, body] of (
+    [
+      ["missing catalog", null],
+      ["withdrawn catalog", { ...authorizedEntry, availability: "withdrawn" }],
+      ["forged capability", { ...authorizedEntry, kind: "unsupported" }],
+    ] as const
+  ).map(
+    ([label, entry]) =>
+      [
+        `returns one stable error for ${label} selection`,
+        async () => {
+          const adapter = {
+            probeReadiness: jest.fn(async () => true),
+            executeSelected: jest.fn(),
+          };
+          const deps = readDependencies(adapter, {
+            findCatalogEntryById: jest.fn(async () => entry),
+          });
 
-    await readNativeInputCapability(
-      {
-        userId: session.user.id,
-        catalogId: authorizedEntry.id,
-        capabilityId: "ghgi.inventory.status_overview",
-        inventoryId: authorizedEntry.inventoryId,
-        input: {},
-      },
-      session,
-      deps,
-    );
-
-    expect(adapter.executeSelected).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: {
-          city_id: authorizedEntry.cityId,
-          inventory_id: authorizedEntry.inventoryId,
+          await expect(
+            readNativeInputCapability(
+              {
+                catalogId: authorizedEntry.id,
+                capabilityId: "ghgi.inventory.status_overview",
+                input: authorizedInput(),
+              },
+              session,
+              deps,
+            ),
+          ).rejects.toMatchObject({
+            statusCode: 404,
+            code: "capability_unavailable",
+            message: "Requested capability is unavailable.",
+          });
+          expect(adapter.executeSelected).not.toHaveBeenCalled();
         },
-      }),
-    );
-  });
-
-  it.each([
-    ["missing catalog", null],
-    ["withdrawn catalog", { ...authorizedEntry, availability: "withdrawn" }],
-    ["forged capability", { ...authorizedEntry, kind: "unsupported" }],
-  ])("returns one stable error for %s selection", async (_label, entry) => {
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(),
-    };
-    const deps = readDependencies(adapter, {
-      findCatalogEntryById: jest.fn(async () => entry),
-    });
-
-    await expect(
-      readNativeInputCapability(
-        {
-          catalogId: authorizedEntry.id,
-          capabilityId: "ghgi.inventory.status_overview",
-          input: {
-            city_id: authorizedEntry.cityId,
-            inventory_id: authorizedEntry.inventoryId,
-          },
-        },
-        session,
-        deps,
-      ),
-    ).rejects.toMatchObject({
-      statusCode: 404,
-      code: "capability_unavailable",
-      message: "Requested capability is unavailable.",
-    });
-    expect(adapter.executeSelected).not.toHaveBeenCalled();
-  });
+      ] as const,
+  ))
+    it(caseLabel, body);
 
   it("normalizes stale authorization and forbidden adapter data without disclosure", async () => {
     const adapter = {
@@ -470,10 +530,7 @@ describe("NativeInputCatalog capability service", () => {
         {
           catalogId: authorizedEntry.id,
           capabilityId: "ghgi.inventory.status_overview",
-          input: {
-            city_id: authorizedEntry.cityId,
-            inventory_id: authorizedEntry.inventoryId,
-          },
+          input: authorizedInput(),
         },
         session,
         deps,
@@ -487,94 +544,62 @@ describe("NativeInputCatalog capability service", () => {
     expect(adapter.executeSelected).not.toHaveBeenCalled();
   });
 
-  it("redacts forbidden fields from a selected bounded result", async () => {
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({
-        bounded: true,
-        s3_key: "private/raw/inventory.csv",
-        signed_url: "https://storage.example/signed",
-        inventory_id: authorizedEntry.inventoryId,
-      })),
-    };
-    const deps = readDependencies(adapter);
-
-    await expect(
-      readNativeInputCapability(
+  for (const [caseLabel, body] of (
+    [
+      [
+        "readiness-negative",
         {
-          catalogId: authorizedEntry.id,
-          capabilityId: "ghgi.inventory.status_overview",
-          input: {
-            city_id: authorizedEntry.cityId,
-            inventory_id: authorizedEntry.inventoryId,
-          },
+          getSourceAdapter: jest.fn(() => ({
+            probeReadiness: jest.fn(async () => false),
+            executeSelected: jest.fn(),
+          })),
         },
-        session,
-        deps,
-      ),
-    ).resolves.toEqual({
-      action: "ghgi.inventory.status_overview",
-      success: true,
-      data: { bounded: true },
-    });
-  });
+      ],
+      ["malformed input", undefined],
+      ["missing adapter", { getSourceAdapter: jest.fn(() => null) }],
+      [
+        "upstream failure",
+        {
+          getSourceAdapter: jest.fn(() => ({
+            probeReadiness: jest.fn(async () => true),
+            executeSelected: jest.fn(async () => {
+              throw new Error("private upstream details");
+            }),
+          })),
+        },
+      ],
+    ] as const
+  ).map(
+    ([label, override]) =>
+      [
+        `normalizes ${label} selected-read failures`,
+        async () => {
+          const adapter = readyAdapter({ bounded: true });
+          const input =
+            label === "malformed input"
+              ? { city_id: "not-a-uuid" }
+              : authorizedInput();
+          const deps = readDependencies(adapter, override ?? undefined);
 
-  it.each([
-    [
-      "readiness-negative",
-      {
-        getSourceAdapter: jest.fn(() => ({
-          probeReadiness: jest.fn(async () => false),
-          executeSelected: jest.fn(),
-        })),
-      },
-    ],
-    ["malformed input", undefined],
-    ["missing adapter", { getSourceAdapter: jest.fn(() => null) }],
-    [
-      "upstream failure",
-      {
-        getSourceAdapter: jest.fn(() => ({
-          probeReadiness: jest.fn(async () => true),
-          executeSelected: jest.fn(async () => {
-            throw new Error("private upstream details");
-          }),
-        })),
-      },
-    ],
-  ] as const)(
-    "normalizes %s selected-read failures",
-    async (label, override) => {
-      const adapter = {
-        probeReadiness: jest.fn(async () => true),
-        executeSelected: jest.fn(async () => ({ bounded: true })),
-      };
-      const input =
-        label === "malformed input"
-          ? { city_id: "not-a-uuid" }
-          : {
-              city_id: authorizedEntry.cityId,
-              inventory_id: authorizedEntry.inventoryId,
-            };
-      const deps = readDependencies(adapter, override ?? undefined);
-
-      await expect(
-        readNativeInputCapability(
-          {
-            catalogId: authorizedEntry.id,
-            capabilityId: "ghgi.inventory.status_overview",
-            input,
-          },
-          session,
-          deps,
-        ),
-      ).rejects.toMatchObject({
-        statusCode: 404,
-        code: "capability_unavailable",
-        message: "Requested capability is unavailable.",
-      });
-    },
-  );
+          await expect(
+            readNativeInputCapability(
+              {
+                catalogId: authorizedEntry.id,
+                capabilityId: "ghgi.inventory.status_overview",
+                input,
+              },
+              session,
+              deps,
+            ),
+          ).rejects.toMatchObject({
+            statusCode: 404,
+            code: "capability_unavailable",
+            message: "Requested capability is unavailable.",
+          });
+        },
+      ] as const,
+  ))
+    it(caseLabel, body);
 
   it("rejects a selected result that exceeds the bounded response size", async () => {
     const adapter = {
@@ -589,10 +614,7 @@ describe("NativeInputCatalog capability service", () => {
         {
           catalogId: authorizedEntry.id,
           capabilityId: "ghgi.inventory.status_overview",
-          input: {
-            city_id: authorizedEntry.cityId,
-            inventory_id: authorizedEntry.inventoryId,
-          },
+          input: authorizedInput(),
         },
         session,
         readDependencies(adapter),
@@ -630,12 +652,9 @@ describe("NativeInputCatalog capability service", () => {
         entry,
       ]),
     );
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({
-        completion: { filled: 4, required: 12 },
-      })),
-    };
+    const adapter = readyAdapter({
+      completion: { filled: 4, required: 12 },
+    });
     const deps = dependencies(
       [...inaccessible, ...incompatible, laterAuthorized],
       {
@@ -707,10 +726,7 @@ describe("NativeInputCatalog capability service", () => {
     const catalogById = new Map(
       [...inaccessible, laterAuthorized].map((entry) => [entry.id, entry]),
     );
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({ bounded: true })),
-    };
+    const adapter = readyAdapter({ bounded: true });
     const findActiveCatalogEntries = keysetFind([
       ...inaccessible,
       laterAuthorized,
@@ -744,7 +760,9 @@ describe("NativeInputCatalog capability service", () => {
     (deps.authorizeCatalogScope as jest.Mock).mockClear();
 
     const secondPage = (await discoverNativeInputs(
-      { cursor: firstPage.continuationCursor } as NativeInputDiscoveryRequest,
+      {
+        cursor: firstPage.continuationCursor,
+      } as NativeInputDiscoveryRequest,
       session,
       deps,
     )) as {
@@ -789,10 +807,7 @@ describe("NativeInputCatalog capability service", () => {
       }),
     );
     const catalogById = new Map(authorized.map((entry) => [entry.id, entry]));
-    const adapter = {
-      probeReadiness: jest.fn(async () => true),
-      executeSelected: jest.fn(async () => ({ bounded: true })),
-    };
+    const adapter = readyAdapter({ bounded: true });
     const deps = dependencies(authorized, {
       findActiveCatalogEntries: keysetFind(authorized),
       findCatalogEntryById: jest.fn(async (catalogId: string) => {
@@ -806,7 +821,9 @@ describe("NativeInputCatalog capability service", () => {
       continuationCursor?: string;
     };
     const secondPage = (await discoverNativeInputs(
-      { cursor: firstPage.continuationCursor } as NativeInputDiscoveryRequest,
+      {
+        cursor: firstPage.continuationCursor,
+      } as NativeInputDiscoveryRequest,
       session,
       deps,
     )) as {

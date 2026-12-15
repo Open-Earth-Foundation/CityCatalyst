@@ -10,7 +10,7 @@ import {
 } from "@/components/StationaryEnergyDraft/stationary-energy-chat-controller-helpers";
 
 describe("stationary energy chat tools", () => {
-  it("resolves Stationary Energy tool messages from translation keys only", () => {
+  it("resolves Stationary Energy tool messages from translation keys only", async () => {
     const t = ((key: string, params?: Record<string, unknown>) =>
       `${key}:${JSON.stringify(params ?? {})}`) as Parameters<
       typeof resolveStationaryEnergyToolMessage
@@ -39,7 +39,7 @@ describe("stationary energy chat tools", () => {
     ).toBe("tool-message-generic-summary:{}");
   });
 
-  it("resolves chat start-draft tool failures to retryable user copy", () => {
+  it("resolves chat start-draft tool failures to retryable user copy", async () => {
     const t = ((key: string, params?: Record<string, unknown>) =>
       `${key}:${JSON.stringify(params ?? {})}`) as Parameters<
       typeof resolveStationaryEnergyStartDraftFailureMessage
@@ -70,7 +70,7 @@ describe("stationary energy chat tools", () => {
     ).toBeNull();
   });
 
-  it("blocks inventory confirmation cards when save is not currently allowed", () => {
+  it("blocks inventory confirmation cards when save is not currently allowed", async () => {
     expect(
       resolveInventorySaveConfirmationRequest({
         canSaveToInventory: false,
@@ -110,7 +110,7 @@ describe("stationary energy chat tools", () => {
     });
   });
 
-  it("only treats executing tool events without a UI payload as tool starts", () => {
+  it("only treats executing tool events without a UI payload as tool starts", async () => {
     expect(
       toolStartedEventName({
         name: "stationary_energy_start_draft",
@@ -133,7 +133,7 @@ describe("stationary energy chat tools", () => {
     ).toBeNull();
   });
 
-  it("resumes only requests that asked for more than starting the run", () => {
+  it("resumes only requests that asked for more than starting the run", async () => {
     const started = {
       success: true,
       ui_event: "stationary_energy_draft_started" as const,
@@ -166,7 +166,7 @@ describe("stationary energy chat tools", () => {
     ).toBeNull();
   });
 
-  it("shows the running tool, then thinking, then the wait for a started run", () => {
+  it("shows the running tool, then thinking, then the wait for a started run", async () => {
     const t = ((key: string) => key) as Parameters<
       typeof resolveChatActivityLabel
     >[0];
@@ -203,7 +203,10 @@ describe("stationary energy chat tools", () => {
       }),
     ).toBeNull();
     expect(
-      resolveChatActivityLabel(t, { ...idle, awaitingDraftStartResume: true }),
+      resolveChatActivityLabel(t, {
+        ...idle,
+        awaitingDraftStartResume: true,
+      }),
     ).toBe("chat-activity-run-loading");
     expect(resolveChatActivityLabel(t, idle)).toBeNull();
   });

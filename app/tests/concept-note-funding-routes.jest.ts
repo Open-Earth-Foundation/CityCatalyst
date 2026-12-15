@@ -86,47 +86,24 @@ describe("Funding selection API boundary", () => {
       }),
     );
   });
-  it("requires authentication for both reading and saving", async () => {
-    await expect(
-      catalogue(new Request("http://localhost"), { ...context, session: null }),
-    ).rejects.toMatchObject({ statusCode: 401 });
-    await expect(
-      save(request(), { ...context, session: null }),
-    ).rejects.toMatchObject({ statusCode: 401 });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
+
+  it("checks city access before forwarding a choice (status 200)", async () => {
+    const response = await save(request(), context);
+    expect(response.status).toBe(200);
+    expect(callConceptNoteApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "PATCH",
+        body: {
+          ...selection,
+          custom_template: null,
+          expected_custom_template_id: null,
+        },
+        userId: "owner",
+        searchParams: { user_id: "owner" },
+      }),
+    );
   });
-  it.each([200, 403])(
-    "checks city access before forwarding a choice (status %s)",
-    async (status) => {
-      if (status === 403) {
-        canAccessCity.mockRejectedValue(
-          Object.assign(new Error("Forbidden"), { statusCode: 403 }),
-        );
-        await expect(
-          catalogue(new Request("http://localhost"), context),
-        ).rejects.toMatchObject({ statusCode: 403 });
-        await expect(save(request(), context)).rejects.toMatchObject({
-          statusCode: 403,
-        });
-        expect(callConceptNoteApi).not.toHaveBeenCalled();
-      } else {
-        const response = await save(request(), context);
-        expect(response.status).toBe(200);
-        expect(callConceptNoteApi).toHaveBeenCalledWith(
-          expect.objectContaining({
-            method: "PATCH",
-            body: {
-              ...selection,
-              custom_template: null,
-              expected_custom_template_id: null,
-            },
-            userId: "owner",
-            searchParams: { user_id: "owner" },
-          }),
-        );
-      }
-    },
-  );
+
   it("forwards an own template that replaces the funder", async () => {
     const body = {
       ...selection,
@@ -139,12 +116,50 @@ describe("Funding selection API boundary", () => {
       expect.objectContaining({ body }),
     );
   });
+
+  it("preserves upstream conflicts for the user to resolve", async () => {
+    callConceptNoteApi.mockResolvedValue(
+      Response.json({ detail: "Selection changed" }, { status: 409 }),
+    );
+    const response = await save(request(), context);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      detail: "Selection changed",
+    });
+  });
+  it("requires authentication for both reading and saving", async () => {
+    await expect(
+      catalogue(new Request("http://localhost"), {
+        ...context,
+        session: null,
+      }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+    await expect(
+      save(request(), { ...context, session: null }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
+  it("checks city access before forwarding a choice (status 403)", async () => {
+    canAccessCity.mockRejectedValue(
+      Object.assign(new Error("Forbidden"), { statusCode: 403 }),
+    );
+    await expect(
+      catalogue(new Request("http://localhost"), context),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(save(request(), context)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
+  });
+
   it("rejects an own template alongside a funder", async () => {
     await expect(
       save(request({ ...selection, custom_template: ownTemplate }), context),
     ).rejects.toMatchObject({ name: "ZodError" });
     expect(callConceptNoteApi).not.toHaveBeenCalled();
   });
+
   it("rejects programme-only choices before any upstream call", async () => {
     await expect(
       save(
@@ -157,13 +172,5 @@ describe("Funding selection API boundary", () => {
       ),
     ).rejects.toMatchObject({ name: "ZodError" });
     expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-  it("preserves upstream conflicts for the user to resolve", async () => {
-    callConceptNoteApi.mockResolvedValue(
-      Response.json({ detail: "Selection changed" }, { status: 409 }),
-    );
-    const response = await save(request(), context);
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ detail: "Selection changed" });
   });
 });

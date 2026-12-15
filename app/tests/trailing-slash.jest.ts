@@ -1,3 +1,4 @@
+import { fetchBaseQuery } from "@/modules/shared/canonical-base-query";
 import { describe, expect, it } from "@jest/globals";
 import { withTrailingSlash } from "@/util/trailing-slash";
 
@@ -40,4 +41,40 @@ describe("withTrailingSlash", () => {
   it("keeps a dot in an earlier segment from counting as a file extension", () => {
     expect(withTrailingSlash("city/v1.2/boundary")).toBe("city/v1.2/boundary/");
   });
+});
+
+it("passes canonical paths and request options to the configured fetch function", async () => {
+  const requests: Request[] = [];
+  const query = fetchBaseQuery({
+    baseUrl: "https://example.test/api/v1/",
+    credentials: "include",
+    fetchFn: async (input) => {
+      requests.push(new Request(input));
+      return Response.json({ ok: true });
+    },
+  });
+  const api = {
+    signal: new AbortController().signal,
+    abort: () => {},
+    dispatch: () => {
+      throw new Error("Unexpected dispatch");
+    },
+    getState: () => ({}),
+    extra: undefined,
+    endpoint: "test",
+    type: "query" as const,
+  };
+  await query("user?lang=en", api, {});
+  await query(
+    { url: "city/abc", method: "POST", body: { name: "Test" } },
+    api,
+    {},
+  );
+  expect(requests.map((request) => request.url)).toEqual([
+    "https://example.test/api/v1/user/?lang=en",
+    "https://example.test/api/v1/city/abc/",
+  ]);
+  expect(requests[1].credentials).toBe("include");
+  expect(requests[1].method).toBe("POST");
+  expect(await requests[1].json()).toEqual({ name: "Test" });
 });

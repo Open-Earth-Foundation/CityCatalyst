@@ -1,5 +1,5 @@
 import type { PostHog } from "posthog-js";
-import { env, FeatureFlags, hasFeatureFlag } from "@/modules/shared";
+import { env, FeatureFlags, hasFeatureFlag, logger } from "@/modules/shared";
 import Cookies from "js-cookie";
 import {
   CONSENT_COOKIE_NAME,
@@ -107,7 +107,7 @@ export function initializeAnalytics() {
     .catch((error: unknown) => {
       loadStarted = false;
       pendingCalls.length = 0;
-      console.warn("Failed to load analytics", error);
+      logger.warn({ err: error }, "Failed to load analytics");
     });
 }
 

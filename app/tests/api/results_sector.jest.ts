@@ -377,9 +377,19 @@ describe("Results API", () => {
           co2eq: 777n,
         },
       ]);
+      // Equal timestamps are common in bulk imports. The lowest id wins
+      // among the earliest activities, regardless of insertion order.
+      const suffix = randomUUID().slice(1);
       await db.models.ActivityValue.bulkCreate([
         {
-          id: randomUUID(),
+          id: `f${suffix}`,
+          inventoryValueId: omittedId,
+          datasourceId: valueSource,
+          co2eq: 0n,
+          created: new Date("2024-01-01"),
+        },
+        {
+          id: `1${suffix}`,
           inventoryValueId: omittedId,
           datasourceId: activitySource,
           co2eq: -9007199254740993n,
@@ -439,7 +449,7 @@ describe("Results API", () => {
         byScope: summarize(fullData.byScope),
         omittedFromTotal: summarize(fullData.omittedFromTotal),
       });
-      expect(fullData.omittedFromTotal[0].activities).toHaveLength(2);
+      expect(fullData.omittedFromTotal[0].activities).toHaveLength(3);
       expect(summaryData.grossTotalEmissions).toBe("1250");
       expect(summaryData.byScope).toContainEqual(
         expect.objectContaining({

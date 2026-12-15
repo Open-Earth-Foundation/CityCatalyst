@@ -1,34 +1,8 @@
 // The RTK Query base API (CC-1312): where requests go and the cache tag names.
 // Each package adds its endpoints with baseApi.injectEndpoints(); for now they
 // are all still in src/services/api.ts.
-import {
-  createApi,
-  fetchBaseQuery,
-  type BaseQueryFn,
-  type FetchArgs,
-  type FetchBaseQueryError,
-} from "@reduxjs/toolkit/query/react";
-import { withTrailingSlash } from "@/util/trailing-slash";
-
-const rawBaseQuery = fetchBaseQuery({
-  baseUrl: "/api/v1/",
-  credentials: "include",
-});
-
-// Every endpoint goes out on its canonical, slash-terminated path so that
-// Next.js does not answer with a 308 redirect before the real response.
-const canonicalPathBaseQuery: BaseQueryFn<
-  string | FetchArgs,
-  unknown,
-  FetchBaseQueryError
-> = (args, queryApi, extraOptions) =>
-  rawBaseQuery(
-    typeof args === "string"
-      ? withTrailingSlash(args)
-      : { ...args, url: withTrailingSlash(args.url) },
-    queryApi,
-    extraOptions,
-  );
+import { createApi } from "@reduxjs/toolkit/query/react";
+import { fetchBaseQuery } from "./canonical-base-query";
 
 export const baseApi = createApi({
   reducerPath: "api",
@@ -88,6 +62,6 @@ export const baseApi = createApi({
     "ConceptNoteFundingCatalogue",
     "ConceptNoteFunderImport",
   ],
-  baseQuery: canonicalPathBaseQuery,
+  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
   endpoints: () => ({}),
 });

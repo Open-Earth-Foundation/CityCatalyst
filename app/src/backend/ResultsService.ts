@@ -383,14 +383,14 @@ const fetchInventoryValuesBySector = async (
          SELECT av.datasource_id
          FROM "ActivityValue" av
          WHERE av.inventory_value_id = iv.id AND av.datasource_id IS NOT NULL
-         ORDER BY av.created
+         ORDER BY av.created, av.id
          LIMIT 1
        ) av_source ON true`
     : `LEFT JOIN (
          SELECT av.inventory_value_id,
                 COALESCE(SUM(av.co2eq), 0)::text AS activity_co2eq,
                 SUM(ABS(av.co2eq::numeric))::text AS activity_absolute_co2eq,
-                (ARRAY_AGG(av.datasource_id ORDER BY av.created) FILTER (
+                (ARRAY_AGG(av.datasource_id ORDER BY av.created, av.id) FILTER (
                   WHERE iv_activity.datasource_id IS NULL AND av.datasource_id IS NOT NULL
                 ))[1] AS datasource_id
          FROM "ActivityValue" av

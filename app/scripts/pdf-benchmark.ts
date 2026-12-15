@@ -94,7 +94,7 @@ import {
   type CaseManifestEntry,
 } from "@/backend/ingestion-benchmark/selection";
 import { parseArgs, type CliOptions } from "./pdf-benchmark/args";
-import type { LocalConfig } from "./pdf-benchmark/run-case";
+import type { LocalConfig, VisualRowsDump } from "./pdf-benchmark/run-case";
 
 const MANIFEST_PATH = "benchmarks/pdf/cases.json";
 const PRICES_PATH = "benchmarks/pdf/prices.json";
@@ -550,12 +550,14 @@ export async function main(argv: string[]): Promise<number> {
   const results: CaseResult[] = [];
   // OCR text of every group, written to the run folder at the end.
   const ocrTexts = new Map<string, string>();
+  const visualRows = new Map<string, VisualRowsDump>();
   const groups = groupsOf(selected);
   try {
     attempts: for (const [index, group] of groups.entries()) {
       if (index > 0) {
         // Each group gets a fresh context, so its test cities are removed before the next.
         for (const [k, text] of ctx.ocrTexts) ocrTexts.set(k, text);
+        for (const [k, dump] of ctx.visualRows) visualRows.set(k, dump);
         await disposeContext(ctx);
         ctx = await createContext(config);
         dropAppSigintListeners();
@@ -623,6 +625,7 @@ export async function main(argv: string[]): Promise<number> {
       }
     }
     for (const [k, text] of ctx.ocrTexts) ocrTexts.set(k, text);
+    for (const [k, dump] of ctx.visualRows) visualRows.set(k, dump);
 
     const caseVersions = new Map(
       results.map((result) => [
@@ -789,6 +792,16 @@ export async function main(argv: string[]): Promise<number> {
       const dir = join(runFolder, "cases", caseId, `attempt-${attempt}`);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "ocr.md"), text);
+    }
+    // Visual rows hold printed labels and values: document text, git-ignored too.
+    for (const [attemptKey, dump] of visualRows) {
+      const [caseId, attempt] = attemptKey.split("/");
+      const dir = join(runFolder, "cases", caseId, `attempt-${attempt}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "visual-rows.json"),
+        `${JSON.stringify(dump, null, 2)}\n`,
+      );
     }
 
     appendIndexLine(

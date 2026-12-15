@@ -191,3 +191,4 @@ docs/ingestion-accuracy-runs/.ocr-text/
 
 # Benchmark OCR text per attempt (third-party documents)
 docs/ingestion-accuracy-runs/**/ocr.md
+docs/ingestion-accuracy-runs/**/visual-rows.json

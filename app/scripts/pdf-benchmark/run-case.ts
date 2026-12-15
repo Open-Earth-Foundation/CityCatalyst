@@ -83,6 +83,8 @@ export type RunContext = {
   ocrRuns: Map<string, OcrRun[]>;
   /** OCR text per `<caseId>/<attempt>`, written to the run folder once its name is known. */
   ocrTexts: Map<string, string>;
+  /** Visual rows and notes per `<caseId>/<attempt>`, written beside the OCR text. */
+  visualRows: Map<string, VisualRowsDump>;
   uploadedKeys: string[];
   cityIds: string[];
   importedFileIds: string[];
@@ -92,6 +94,22 @@ export type RunContext = {
   /** True when every test city was removed. */
   cleanedUp: boolean;
 };
+
+/** What the visual extractor proposed for one attempt, before import rules. Document text. */
+export type VisualRowsDump = { rows: unknown[]; visual: unknown };
+
+/** The visual rows of a stored mappingConfiguration, or null for a legacy or failed attempt. */
+export function visualRowsOf(
+  mappingConfiguration: unknown,
+): VisualRowsDump | null {
+  const config = mappingConfiguration as {
+    rows?: unknown;
+    extractionSummary?: { visual?: unknown };
+  } | null;
+  const visual = config?.extractionSummary?.visual;
+  if (visual == null || !Array.isArray(config?.rows)) return null;
+  return { rows: config.rows, visual };
+}
 
 export function pdfPathFor(
   config: LocalConfig,
@@ -151,6 +169,7 @@ export async function createContext(config: LocalConfig): Promise<RunContext> {
     config,
     ocrRuns: new Map(),
     ocrTexts: new Map(),
+    visualRows: new Map(),
     uploadedKeys: [],
     cityIds: [],
     importedFileIds: [],
@@ -606,6 +625,11 @@ export async function runAttempt(
             `${entry.id}/${attempt}`,
             await ctx.storage.getTextFile(job.resultS3Key),
           );
+        }
+        const visualRows = visualRowsOf(stored?.mappingConfiguration);
+        if (visualRows) {
+          // Document text: kept in memory until the run folder exists.
+          ctx.visualRows.set(`${entry.id}/${attempt}`, visualRows);
         }
         const summary = (
           stored?.mappingConfiguration as {

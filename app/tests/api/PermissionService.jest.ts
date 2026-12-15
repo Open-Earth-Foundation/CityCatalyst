@@ -748,6 +748,12 @@ describe("PermissionService", () => {
         role: UserRole.ORG_ADMIN,
         organizationId: "system",
       });
+      await expect(
+        PermissionService.canAccessInventory(
+          createSession(systemAdminUserId, Roles.Admin),
+          context.inventoryId,
+        ),
+      ).rejects.toMatchObject({ status: 404 });
     });
 
     it("city, project and mixed contexts", async () => {
@@ -802,6 +808,103 @@ describe("PermissionService", () => {
           projectId: testData.projectId,
         }),
       ).toEqual({ status: 403 });
+    });
+
+    it("limits access to the assigned city and project within an organization", async () => {
+      const projectId = randomUUID();
+      const cityId = randomUUID();
+      const siblingCityId = randomUUID();
+      const siblingInventory = randomUUID();
+      const otherInventory = randomUUID();
+      const publicInventory = randomUUID();
+      await db.models.Project.create({
+        projectId,
+        organizationId: testData.organizationId,
+        name: "Second project",
+        description: "Role matrix",
+        cityCountLimit: 2,
+      });
+      try {
+        await db.models.City.bulkCreate([
+          { cityId, projectId, name: "Other project city" },
+          {
+            cityId: siblingCityId,
+            projectId: testData.projectId,
+            name: "Sibling city",
+          },
+        ]);
+        await db.models.Inventory.bulkCreate([
+          {
+            inventoryId: siblingInventory,
+            cityId: siblingCityId,
+            inventoryName: "Sibling",
+            year: 2022,
+          },
+          {
+            inventoryId: otherInventory,
+            cityId,
+            inventoryName: "Other",
+            year: 2022,
+          },
+          {
+            inventoryId: publicInventory,
+            cityId,
+            inventoryName: "Public",
+            year: 2021,
+            isPublic: true,
+          },
+        ]);
+
+        expect(
+          await roleOf(projectAdminUserId, { inventoryId: siblingInventory }),
+        ).toMatchObject({
+          role: UserRole.PROJECT_ADMIN,
+        });
+        expect(
+          await roleOf(collaboratorUserId, { inventoryId: siblingInventory }),
+        ).toEqual({ status: 403 });
+        for (const userId of [collaboratorUserId, projectAdminUserId]) {
+          for (const scope of [
+            { projectId },
+            { cityId },
+            { inventoryId: otherInventory },
+          ]) {
+            expect(await roleOf(userId, scope)).toEqual({ status: 403 });
+          }
+          expect(
+            await roleOf(userId, { inventoryId: publicInventory }),
+          ).toMatchObject({
+            role: UserRole.PUBLIC_READER,
+          });
+          await expect(
+            PermissionService.canAccessInventory(
+              createSession(userId),
+              publicInventory,
+              { allowPublicRead: false },
+            ),
+          ).rejects.toMatchObject({ status: 403 });
+          expect(
+            await roleOf(userId, {
+              inventoryId: otherInventory,
+              cityId: testData.cityId,
+              projectId: testData.projectId,
+            }),
+          ).toEqual({ status: 403 });
+        }
+        expect(
+          await roleOf(orgAdminUserId, { inventoryId: otherInventory }),
+        ).toMatchObject({
+          role: UserRole.ORG_ADMIN,
+        });
+      } finally {
+        await db.models.Inventory.destroy({
+          where: { cityId: [cityId, siblingCityId] },
+        });
+        await db.models.City.destroy({
+          where: { cityId: [cityId, siblingCityId] },
+        });
+        await db.models.Project.destroy({ where: { projectId } });
+      }
     });
 
     it("keeps the inventory resource and its total", async () => {

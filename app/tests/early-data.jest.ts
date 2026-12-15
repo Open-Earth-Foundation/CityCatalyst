@@ -48,10 +48,8 @@ describe("earlyDataPaths", () => {
 
   it("asks for the shell requests on any signed-in page", () => {
     expect(earlyDataPaths("/pt/cities/")).toEqual(shell);
-    expect(earlyDataPaths("/en/settings/")).toEqual([
-      ...shell,
-      "/api/v1/user/permissions/",
-    ]);
+    // The permissions endpoint needs a resource id, unavailable on this page.
+    expect(earlyDataPaths("/en/settings/")).toEqual(shell);
   });
 
   it("adds the city requests on the city home", () => {

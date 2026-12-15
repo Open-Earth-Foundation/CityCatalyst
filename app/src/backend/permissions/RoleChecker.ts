@@ -36,10 +36,7 @@ export class RoleChecker {
           WHERE pa.user_id = :userId AND p.organization_id = :organizationId
         )`;
 
-    // A city in the context narrows the collaborator check to that city.
-    // Without one, the user is a collaborator if they belong to any city of
-    // this organization. CityUser has no organization column, so the check
-    // goes through the city's project to reach the organization.
+    // A project-level check includes only collaborators in that project's cities.
     const collaboratorCheck = context.cityId
       ? `EXISTS (
           SELECT 1 FROM "CityUser"
@@ -50,6 +47,7 @@ export class RoleChecker {
           JOIN "City" c ON c.city_id = cu.city_id
           JOIN "Project" p ON p.project_id = c.project_id
           WHERE cu.user_id = :userId AND p.organization_id = :organizationId
+            ${context.projectId ? "AND c.project_id = :projectId" : ""}
         )`;
 
     const [facts] = await db.sequelize!.query<RoleFacts>(

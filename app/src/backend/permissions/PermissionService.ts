@@ -99,10 +99,8 @@ export class PermissionService {
         hasAccess: true,
         userRole: UserRole.ORG_ADMIN,
         organizationId:
-          (await PermissionResolver.resolveOrganizationId(
-            context,
-            loadInventoryFacts,
-          )) || "system",
+          (await PermissionResolver.resolveContext(context, loadInventoryFacts))
+            .organizationId || "system",
         resource,
       };
     }
@@ -154,11 +152,11 @@ export class PermissionService {
       context,
     ),
   ): Promise<ResourceAccess> {
-    // Resolve organization context
-    const orgId = await PermissionResolver.resolveOrganizationId(
+    const scope = await PermissionResolver.resolveContext(
       context,
       loadInventoryFacts,
     );
+    const orgId = scope.organizationId;
     if (!orgId) {
       // If we can't resolve organization context, the resource likely doesn't exist
       // Return 404 instead of 403 to allow proper API error handling
@@ -174,7 +172,7 @@ export class PermissionService {
     const userRole = await RoleChecker.getUserRoleInOrganization(
       userId,
       orgId,
-      context,
+      scope,
     );
 
     if (userRole === UserRole.NO_ACCESS) {
@@ -252,11 +250,7 @@ export class PermissionService {
       return {
         hasAccess: true,
         userRole: UserRole.PUBLIC_READER,
-        organizationId:
-          (await PermissionResolver.resolveOrganizationId(
-            context,
-            loadInventoryFacts,
-          )) || "public",
+        organizationId: inventory.organizationId || "public",
         resource,
       };
     }

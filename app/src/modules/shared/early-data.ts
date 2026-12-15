@@ -51,9 +51,6 @@ export function earlyDataPaths(pathname: string): string[] {
     "/api/v1/modules/",
     "/api/v1/user/organizations/",
   ];
-  if (section === "settings" && segments.length === 2) {
-    paths.push("/api/v1/user/permissions/");
-  }
   if (section === "cities" && uuid.test(segments[2] || "")) {
     const cityId = segments[2];
     const city = "/api/v1/city/" + cityId + "/";

@@ -43,6 +43,8 @@
  *     responses:
  *       200:
  *         description: Job finished (or awaiting review)
+ *       400:
+ *         description: Target identifiers must describe the same resource hierarchy
  *       401:
  *         description: Unauthorized
  *       403:
@@ -53,10 +55,8 @@
  *         description: document_withdrawn, document_superseded, or document_unavailable
  */
 
-import {
-  assertCanAccessIngestDocument,
-  assertCanEnqueueIngest,
-} from "@/backend/ingest/access";
+import { assertCanAccessIngestDocument } from "@/backend/ingest/access";
+import { resolveDocumentTarget } from "@/backend/ingest/document-target";
 import { createIngestRunner } from "@/backend/ingest/http";
 import { SequelizeIngestDocumentPool } from "@/backend/ingest/IngestDocumentPoolService";
 import { createIngestPlugin } from "@/backend/ingest/registry";
@@ -88,22 +88,7 @@ export const POST = apiHandler(async (req, { session, params }) => {
   }
   await assertCanAccessIngestDocument(session, document);
 
-  // The body can point the job at another inventory, city, project or org.
-  // Check that target the same way a new upload is checked.
-  const scope = {
-    inventoryId: body.inventoryId,
-    cityId: body.cityId,
-    projectId: body.projectId,
-    organizationId: body.organizationId,
-  };
-  if (
-    scope.inventoryId ||
-    scope.cityId ||
-    scope.projectId ||
-    scope.organizationId
-  ) {
-    await assertCanEnqueueIngest(session, scope);
-  }
+  const scope = await resolveDocumentTarget(session, body);
 
   let plugin;
   try {

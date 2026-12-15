@@ -50,7 +50,10 @@ function postRequest(body: unknown): NextRequest {
 }
 
 function sessionFor(userId: string): AppSession {
-  return { user: { id: userId, role: Roles.User }, expires: "1h" } as AppSession;
+  return {
+    user: { id: userId, role: Roles.User },
+    expires: "1h",
+  } as AppSession;
 }
 
 describe("POST /api/v1/modules/{module}/ingest/from-document/{documentId}", () => {
@@ -110,7 +113,9 @@ describe("POST /api/v1/modules/{module}/ingest/from-document/{documentId}", () =
 
   afterAll(async () => {
     await db.models.IngestJob.destroy({
-      where: { uploadedByUserId: { [Op.in]: [collaboratorId, projectAdminId] } },
+      where: {
+        uploadedByUserId: { [Op.in]: [collaboratorId, projectAdminId] },
+      },
     });
     await db.models.NativeInputCatalog.destroy({
       where: { userId: collaboratorId },
@@ -156,21 +161,89 @@ describe("POST /api/v1/modules/{module}/ingest/from-document/{documentId}", () =
 
   // A project admin of the document's project can read the document but has
   // no role in the other organization.
-  it("returns 403 and imports nothing when the body names another organization's inventory", async () => {
+  it.each([false, true])(
+    "requires target membership before enqueueing (isPublic=%s)",
+    async (isPublic) => {
+      jest
+        .spyOn(Auth, "getServerSession")
+        .mockResolvedValue(sessionFor(projectAdminId));
+      const importEcrf = stubGhgiPipeline();
+      await db.models.Inventory.update(
+        { isPublic },
+        { where: { inventoryId: otherInventoryId } },
+      );
+      const where = { uploadedByUserId: projectAdminId };
+      const count = await db.models.IngestJob.count({ where });
+      const res = await post({ inventoryId: otherInventoryId });
+
+      expect(res.status).toBe(403);
+      expect(importEcrf).not.toHaveBeenCalled();
+      expect(await db.models.IngestJob.count({ where })).toBe(count);
+    },
+  );
+
+  it("rejects a project with an inconsistent organization", async () => {
     jest
       .spyOn(Auth, "getServerSession")
       .mockResolvedValue(sessionFor(projectAdminId));
+    const res = await post({
+      projectId: ownData.projectId,
+      organizationId: otherData.organizationId,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it.each(["cityId", "projectId", "organizationId"] as const)(
+    "rejects a conflicting %s before creating a job",
+    async (field) => {
+      jest
+        .spyOn(Auth, "getServerSession")
+        .mockResolvedValue(sessionFor(collaboratorId));
+      const importEcrf = stubGhgiPipeline();
+      const count = await db.models.IngestJob.count({
+        where: { uploadedByUserId: collaboratorId },
+      });
+      const res = await post({
+        inventoryId: ownInventoryId,
+        [field]: otherData[field],
+      });
+      expect(res.status).toBe(400);
+      expect(importEcrf).not.toHaveBeenCalled();
+      expect(
+        await db.models.IngestJob.count({
+          where: { uploadedByUserId: collaboratorId },
+        }),
+      ).toBe(count);
+    },
+  );
+
+  it("uses the target inventory's hierarchy instead of the document's city", async () => {
+    jest.spyOn(Auth, "getServerSession").mockResolvedValue({
+      ...sessionFor(projectAdminId),
+      user: { id: projectAdminId, role: Roles.Admin },
+    });
     const importEcrf = stubGhgiPipeline();
-
     const res = await post({ inventoryId: otherInventoryId });
-
-    expect(res.status).toBe(403);
-    expect(importEcrf).not.toHaveBeenCalled();
-    expect(
-      await db.models.IngestJob.count({
-        where: { uploadedByUserId: projectAdminId },
-      }),
-    ).toBe(0);
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    const job = await db.models.IngestJob.findByPk(data.id);
+    expect(job).toMatchObject({
+      cityId: otherData.cityId,
+      projectId: otherData.projectId,
+      organizationId: otherData.organizationId,
+    });
+    const item = await db.models.IngestItem.findOne({
+      where: { jobId: data.id },
+    });
+    expect(item).toMatchObject({
+      targetCityId: otherData.cityId,
+      targetInventoryId: otherInventoryId,
+    });
+    expect(importEcrf).toHaveBeenCalledWith(
+      otherInventoryId,
+      ecrfResult,
+      expect.anything(),
+    );
   });
 
   it("imports into the caller's own inventory", async () => {
@@ -179,7 +252,12 @@ describe("POST /api/v1/modules/{module}/ingest/from-document/{documentId}", () =
       .mockResolvedValue(sessionFor(collaboratorId));
     const importEcrf = stubGhgiPipeline();
 
-    const res = await post({ inventoryId: ownInventoryId });
+    const res = await post({
+      inventoryId: ownInventoryId,
+      cityId: ownData.cityId,
+      projectId: ownData.projectId,
+      organizationId: ownData.organizationId,
+    });
 
     expect(res.status).toBe(200);
     expect(importEcrf).toHaveBeenCalledWith(

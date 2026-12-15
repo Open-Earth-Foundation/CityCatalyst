@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-19 02:11 UTC (exploratory)
 
+> Historical scope: this is the exploratory result recorded on 19 November 2026, not a result for the current implementation. The per-attempt artifacts were removed before merge and remain in commit `54b066c8acf67898fe78477b9bb2b153ee904c60` at this run's path (`results.json` and `cases/C-025/attempt-{1,2,3}/extracted-values.json`); see the [study artifact note](../external-pipelines-2026-11-19.md). Those artifacts confirm three empty extracted-value arrays and three `zero_rows` failures despite completed envelopes reporting a total. The original `0k / 0k` token cell reflects the runner's zero call counters: the archived envelopes separately record input/output tokens of 699,468/8,171, 731,678/7,673 and 645,591/6,833. No model or priced cost is established by those token counts. The source-PDF statements below are unscored pipeline claims, not independently verified source facts.
+
 - Commit: `c5dec265a` on `david/cc-1295-benchmark-external-document-extraction`
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-20 12:40 UTC (exploratory)
 
+Historical snapshot of the exploratory run at the commit and scorer version below; these results do not describe the current implementation. The original report and all 12 attempt artifacts were verified against `results.json` and `extracted-values.json` in commit `1933534e38386c4fe26260f2bbd3e5325e01bb3b` (the JSON artifacts were removed before merge). See [the re-score study](../cc-1311-rescore-2026-11-20.md) for context.
+
 - Commit: `df11e0909` on `david/cc-1311-subsector-values` (dirty working tree)
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

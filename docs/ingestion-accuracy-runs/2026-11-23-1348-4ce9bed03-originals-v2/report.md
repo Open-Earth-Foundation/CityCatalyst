@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 13:48 UTC (exploratory) (rescore)
 
+> Historical rescore snapshot, not a current pipeline evaluation. “Current scorer and answer keys” below refers to this run on 2026-11-23. The archived `results.json` and all 12 `cases/*/attempt-*/extracted-values.json` files are available at commit `80faf7ebd8a7f9f45297265b1f81a1cbd7931da4` under this report's directory; they were removed from the working tree before merge (see [rescore summary](../subsector-scoring-rescore-2026-11-23.md)). All four selected cases were scored on totals only: the reported zero unscoped rows is a scorer convention for these cases, not evidence that every stored row has a scope. Token usage and import timings are retained from the source run; rescoring did not make OCR or LLM calls.
+
 - Commit: `4ce9bed03` on `david/benchmark-subsector-scoring` (dirty working tree)
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

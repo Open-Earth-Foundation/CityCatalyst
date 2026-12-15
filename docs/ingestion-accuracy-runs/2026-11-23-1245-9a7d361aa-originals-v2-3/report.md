@@ -1,5 +1,7 @@
 # PDF benchmark run 2026-11-23 12:45 UTC (exploratory) (rescore)
 
+> Historical snapshot: these results use scorer version 3 and the answer keys available on 2026-11-23; “current scorer” below refers to that rescore date. The per-attempt `results.json` and case artifacts were removed before merge and remain available in commit `80faf7ebd8a7f9f45297265b1f81a1cbd7931da4` under this report’s directory. See the [rescore summary](../subsector-scoring-rescore-2026-11-23.md) for provenance.
+
 - Commit: `9a7d361aa` on `david/benchmark-subsector-scoring` (dirty working tree)
 - Pipeline: precomputed (originals-v2/round2)
 - Exploratory: pipeline

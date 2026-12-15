@@ -72,6 +72,9 @@ describe("Admin bulk inventory import job API", () => {
   let jobId: string;
   let failedItemId: string;
   let enqueuedJobId: string;
+  // Other suites create jobs in the default project while this one runs, so
+  // the "latest job" assertion needs a project only this suite writes to.
+  let listProjectId: string;
   const createdCityIds: string[] = [];
   const PREFIX = `XX_IMP005_${randomUUID().slice(0, 8)}_`;
 
@@ -84,6 +87,15 @@ describe("Admin bulk inventory import job API", () => {
       email: "test@example.com",
       role: Roles.Admin,
     });
+    const defaultProject = await db.models.Project.findByPk(DEFAULT_PROJECT_ID);
+    const listProject = await db.models.Project.create({
+      projectId: randomUUID(),
+      name: `${PREFIX}list`,
+      description: `${PREFIX}list project`,
+      cityCountLimit: 10,
+      organizationId: defaultProject!.organizationId,
+    });
+    listProjectId = listProject.projectId;
   });
 
   afterAll(async () => {
@@ -99,13 +111,16 @@ describe("Admin bulk inventory import job API", () => {
       });
       await db.models.City.destroy({ where: { cityId: createdCityIds } });
     }
+    if (listProjectId) {
+      await db.models.Project.destroy({ where: { projectId: listProjectId } });
+    }
     if (db.sequelize) await db.sequelize.close();
   });
 
   it("creates a job and items that an admin can list", async () => {
     const job = await db.models.BulkInventoryImportJob.create({
       id: randomUUID(),
-      projectId: DEFAULT_PROJECT_ID,
+      projectId: listProjectId,
       year: 2023,
       userId: testUserID,
       status: BulkInventoryImportJobStatus.PENDING,
@@ -134,7 +149,7 @@ describe("Admin bulk inventory import job API", () => {
       resolvedYear: 2023,
     });
 
-    const listRes = await getLatestJobAsAdmin(DEFAULT_PROJECT_ID);
+    const listRes = await getLatestJobAsAdmin(listProjectId);
     expect(listRes.status).toBe(200);
     const listBody = await listRes.json();
     expect(listBody.data.id).toBe(jobId);

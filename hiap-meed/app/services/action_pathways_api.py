@@ -121,7 +121,10 @@ class ActionPathwaysApiService:
 
     def list_actions(self) -> ActionPathwaysFetchResult:
         """
-        Fetch and validate the complete action catalogue with all languages.
+        Fetch and validate the action catalogue with all languages.
+
+        The request sends no ``limit``, so the Global API default of 500 rows
+        applies; a larger catalogue is truncated.
 
         HIAP-MEED always sends ``lang=all`` so prioritization, reports, and the
         public read endpoint start from the same actions and translations.

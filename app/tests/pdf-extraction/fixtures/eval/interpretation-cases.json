@@ -2711,7 +2711,7 @@
     "id": "emissions_subject.other_year.en",
     "rule": "EMISSIONS_SUBJECT",
     "lang": "en",
-    "pageText": "In 2023 the council approved a plan and Scope 1 emissions were 1,234,567 tCO2e.",
+    "pageText": "Scope 1 emissions were 1,234,567 tCO2e and the plan the council approved in 2023 sets new targets.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
@@ -2738,7 +2738,7 @@
       "statement": "affirmed",
       "quantity": ["absolute"],
       "period": "other",
-      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
     "expectedObservation": "not_verified",
@@ -2748,7 +2748,7 @@
     "id": "emissions_subject.other_year.pt",
     "rule": "EMISSIONS_SUBJECT",
     "lang": "pt",
-    "pageText": "Em 2023 a câmara aprovou um plano e as emissões de Escopo 1 foram de 1.234.567 tCO2e.",
+    "pageText": "As emissões de Escopo 1 foram de 1.234.567 tCO2e e o plano que a câmara aprovou em 2023 fixa novas metas.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
@@ -2775,7 +2775,7 @@
       "statement": "affirmed",
       "quantity": ["absolute"],
       "period": "other",
-      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
     "expectedObservation": "not_verified",
@@ -2785,7 +2785,7 @@
     "id": "emissions_subject.other_year.es",
     "rule": "EMISSIONS_SUBJECT",
     "lang": "es",
-    "pageText": "En 2023 el concejo aprobó un plan y las emisiones de Alcance 1 fueron de 1.234.567 tCO2e.",
+    "pageText": "Las emisiones de Alcance 1 fueron de 1.234.567 tCO2e y el plan que el concejo aprobó en 2023 fija nuevas metas.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
@@ -2812,7 +2812,7 @@
       "statement": "affirmed",
       "quantity": ["absolute"],
       "period": "other",
-      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
     "expectedObservation": "not_verified",
@@ -2933,7 +2933,7 @@
     "id": "reporting_subject.other_year.en",
     "rule": "REPORTING_SUBJECT",
     "lang": "en",
-    "pageText": "The city adopted its climate plan in 2023 and recorded Scope 1 emissions of 1,234,567 tCO2e.",
+    "pageText": "The city recorded Scope 1 emissions of 1,234,567 tCO2e and the plan it adopted in 2023 sets new targets.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
@@ -2970,7 +2970,7 @@
     "id": "reporting_subject.other_year.pt",
     "rule": "REPORTING_SUBJECT",
     "lang": "pt",
-    "pageText": "A cidade adotou seu plano climático em 2023 e registrou emissões de Escopo 1 de 1.234.567 tCO2e.",
+    "pageText": "A cidade registrou emissões de Escopo 1 de 1.234.567 tCO2e e o plano que adotou em 2023 fixa novas metas.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",
@@ -3007,7 +3007,7 @@
     "id": "reporting_subject.other_year.es",
     "rule": "REPORTING_SUBJECT",
     "lang": "es",
-    "pageText": "La ciudad adoptó su plan climático en 2023 y registró emisiones de Alcance 1 de 1.234.567 tCO2e.",
+    "pageText": "La ciudad registró emisiones de Alcance 1 de 1.234.567 tCO2e y el plan que adoptó en 2023 fija nuevas metas.",
     "candidate": {
       "fieldId": "ghgi.emissions_cell",
       "valueKind": "value",

@@ -13,6 +13,7 @@ type WrongReading = {
  * catches the sentence: a wrong reading that verifies is "wronglyAccepted",
  * one that sends a verifiable row to review is "wronglyRejected". QUANTITY_SET
  * (a dash range) has none: the range check in code reviews it under any reading.
+ * The same holds for the slash rate; the "did not reach" bound has no code check.
  */
 export const WRONG_READINGS: Record<string, WrongReading[]> = {
   // "1.2 tCO2e per capita" read as a plain amount.

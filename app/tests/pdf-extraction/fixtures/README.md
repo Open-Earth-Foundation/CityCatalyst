@@ -119,8 +119,11 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 | the same three                                                   | the reporting year read as `unclear`/`other` | wronglyRejected | 2 each             |
 | `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
 
-The slash rate, the dash range and the "did not reach" bound have another
-code check, so they are `not_verified` under any reading.
+The slash rate and the dash range have another code check, so they are
+`not_verified` under any reading. The "did not reach" bound has none: it stays
+`not_verified` under the `NEGATION` wrong reading only because that patch keeps
+the careful reading's quantity `["bound"]`; read as `affirmed` with
+`["absolute"]`, "Scope 1 emissions did not reach 1200 tCO2e." verifies.
 
 How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
@@ -132,21 +135,19 @@ remain code checks with their own tests.
 
 ### English vocabulary kept on purpose
 
-The code still reads these words or symbols (current lines):
+The code still reads these words or symbols:
 
-- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` CO/CH/N/SF/NF (:94); `isLabelToken`
-  scope label `scope` and roman section numerals (:103-104);
-  `SPACED_SCOPE_LABEL` (:111); `DIRECT_EMISSIONS_UNIT` CO2e/CO2eq/equivalents
-  (:184-185); `CO2E` (:684); `BORROWING_HEADER`, which includes the word
-  "total" (:685); `MULTIPLIER` thousand(s), million(s), billion(s), k, Gg, Mg
-  (:703); `SCALED`, "in" before a multiplier (:746); `PERCENT` and
-  `PERCENT_AFTER`, "per cent", "percent(age)" (:747-748); `AMOUNT_UNIT` CO2e
-  after digits (:784); `COMBINED_SCOPE`, `scope` with `and`/`to` between scope
-  digits (:959-960).
-- `adapters/ghgi-inventory/units.ts`: the kg/t/kt/Mt symbols and the
-  tonne/kilogram/kilotonne/megatonne/"million tonnes" words (:7-29) and the
-  CO2e suffix pattern (:38).
-- `adapters/ghgi-inventory/checks.ts:84`: `SCOPE = /^scope\s?[1-3]$/i`.
+- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `isLabelToken`
+  (scope label `scope`, roman section numerals); `SPACED_SCOPE_LABEL`;
+  `DIRECT_EMISSIONS_UNIT` (CO2e/CO2eq/equivalents); `CO2E`; `BORROWING_HEADER`,
+  which includes the word "total"; `MULTIPLIER` (thousand(s), million(s),
+  billion(s), k, Gg, Mg); `SCALED` ("in" before a multiplier); `PERCENT` and
+  `PERCENT_AFTER` ("per cent", "percent(age)"); `AMOUNT_UNIT` (CO2e after
+  digits); `COMBINED_SCOPE` (`scope` with `and`/`to` between scope digits).
+- `adapters/ghgi-inventory/units.ts`: the kg/t/kt/Mt symbols, the
+  tonne/kilogram/kilotonne/megatonne/"million tonnes" words and the CO2e
+  suffix pattern.
+- `adapters/ghgi-inventory/checks.ts`: `SCOPE` (`scope` followed by 1-3).
 
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute amount with no

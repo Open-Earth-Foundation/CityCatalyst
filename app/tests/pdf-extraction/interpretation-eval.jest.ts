@@ -28,7 +28,8 @@ const REMOVED_RULES = [
   "PUBLICATION_YEAR",
 ];
 // Cases per language the wrong reading turns into a wrong outcome: the slash
-// rate and the "did not reach" bound stay in review for another reason.
+// rate and the dash range have another code check; the "did not reach" bound
+// stays in review only because the NEGATION patch keeps its quantity ["bound"].
 const WRONG_OUTCOMES: Record<string, number> = {
   "RATE wronglyAccepted": 3,
   "LIMIT_PREFIX wronglyAccepted": 5,

@@ -76,12 +76,12 @@ Each claim outcome keeps its `method` and issue codes. The observation-level out
 
 ### Interpretation
 
-The model's reading of the value. Model-sourced; code only checks that `reasonQuote` is in the cited quote.
+The model's reading of the value. Model-sourced. In PR 1 code checks that `reasonQuote` is in the cited quote, that `quantity` is not empty or repeated, and that the year and `period` agree; a year verifies only when `period` is `reporting`.
 
 ```json
 "interpretation": {
   "statement": "affirmed" | "negated" | "conditional" | "unclear",
-  "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"],
+  "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"] | null,
   "period": "reporting" | "other" | "unclear" | null,
   "reason": "short justification",
   "reasonQuote": "for each resident" | null,
@@ -89,7 +89,7 @@ The model's reading of the value. Model-sourced; code only checks that `reasonQu
 }
 ```
 
-- `quantity` is a set, so "approximately 10–15 tCO₂e per resident" is `["approximate", "range", "per_unit"]`. An empty set means the model could not tell.
+- `quantity` is a set, so "approximately 10–15 tCO₂e per resident" is `["approximate", "range", "per_unit"]`. An empty set means the model could not tell; `null` is for text values and notations.
 - `unclear` lets the model say it is unsure instead of guessing.
 - `period` says what the printed year is to the value: the period it covers (`reporting`), another date such as a publication, baseline or target year (`other`), or `unclear`. It is `null` when no year is printed.
 - `assessment` records whether a second, independent model call agreed (PR 3). Until then every interpretation is `single_model`.
@@ -142,18 +142,18 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 
 ## Mapping from the PR 1 contract
 
-| PR 1 (contract version "1")                                              | Proposed                                                              |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `FieldStatus` per claim: `verified`, `needs_review`, `failed`            | `verified`, `inconclusive`, `failed`, `not_checked`, `not_applicable` |
-| `verification.status` per observation                                    | derived from its claims                                               |
-| `qualityStatus`                                                          | removed; `summary` counts instead                                     |
-| `RunStatus.counts` `{candidates, verified, needsReview, failed}`         | `summary`                                                             |
-| `RunStatus.reviewRequired`                                               | derived from `human_judgment` issues                                  |
-| `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`      | split into coverage (stored) and extraction (derived)                 |
-| `interpretation.statement` (3 values), `quantity` (single value or null) | `unclear` added; `quantity` becomes a set; `assessment` added         |
-| `interpretation_flagged` issue, `acceptedQuantities`                     | adapter acceptance rule; `rejected` without an issue for a person     |
-| `Issue`                                                                  | adds `kind`                                                           |
-| `JobStatus`                                                              | unchanged                                                             |
+| PR 1 (contract version "1")                                              | Proposed                                                                                            |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `FieldStatus` per claim: `verified`, `needs_review`, `failed`            | `verified`, `inconclusive`, `failed`, `not_checked`, `not_applicable`                               |
+| `verification.status` per observation                                    | derived from its claims                                                                             |
+| `qualityStatus`                                                          | removed; `summary` counts instead                                                                   |
+| `RunStatus.counts` `{candidates, verified, needsReview, failed}`         | `summary`                                                                                           |
+| `RunStatus.reviewRequired`                                               | derived from `human_judgment` issues                                                                |
+| `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`      | split into coverage (stored) and extraction (derived)                                               |
+| `interpretation.statement` (3 values), `quantity` (single value or null) | PR 1 shape in code: `unclear` added, `quantity` a set or null, `period` added; PR 2/3: `assessment` |
+| `interpretation_flagged` issue, `acceptedQuantities`                     | PR 2/3: adapter acceptance rule replaces them; `rejected` without an issue for a person             |
+| `Issue`                                                                  | adds `kind`                                                                                         |
+| `JobStatus`                                                              | unchanged                                                                                           |
 
 ## Rollout
 

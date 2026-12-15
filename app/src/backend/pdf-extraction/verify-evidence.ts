@@ -2,8 +2,9 @@
  * Decides whether each printed value is on the cited page and whether its
  * context (unit, scope, year, row label, reference) is tied to it. A wrong
  * "verified" sends a false number to users as checked, so every unclear case
- * resolves to needs_review or failed, never to verified. Code reads only
- * characters, digits, symbols and whitespace; what the words around a value
+ * resolves to needs_review or failed, never to verified. Code does mechanical
+ * checks plus the number, unit and scope vocabulary listed in
+ * tests/pdf-extraction/fixtures/README.md; what the other words around a value
  * mean (a bound, a rate, which date a year is) is the model's interpretation,
  * checked in interpretation.ts.
  */

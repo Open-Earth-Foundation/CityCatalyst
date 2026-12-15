@@ -400,6 +400,16 @@ describe("a repeated quantity kind", () => {
       }),
     ]);
   });
+
+  it("reports a repeated kind the field does not accept once", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      quantity: ["per_unit", "per_unit"],
+    });
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_flagged", "value"],
+    ]);
+  });
 });
 
 describe("the model's reading of a GHGI amount's printed year", () => {

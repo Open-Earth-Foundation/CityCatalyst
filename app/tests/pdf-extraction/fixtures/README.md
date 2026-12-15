@@ -81,8 +81,9 @@ Each case records:
   `RATE` for the slash cases, `interpretation.period` where the year's
   `period` sends it to review, or `none` when no guard fires.
   `incidental` is true when that is not the case's `rule`. A year verifies in
-  every language when it is printed in the amount's clause and its `period`
-  is `reporting`, so the year cases no longer depend on English words.
+  every language when it is four digits printed once in the quote, in the
+  amount's clause, and its `period` is `reporting`, so the year cases no
+  longer depend on English words.
 
 How the model's interpretation replaces the removed rules:
 

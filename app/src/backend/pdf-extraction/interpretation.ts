@@ -76,8 +76,12 @@ export function checkInterpretation(input: {
         quantity.some((kind) => !accepted.includes(kind))))
   ) {
     flags.push({ code: "interpretation_flagged", field: "value" });
-  }
-  if (amount && quantity !== null && new Set(quantity).size < quantity.length)
+  } else if (
+    amount &&
+    quantity !== null &&
+    new Set(quantity).size < quantity.length
+  )
+    // Only worth its own issue when nothing else already flags the value.
     flags.push({
       code: "interpretation_flagged",
       field: "value",

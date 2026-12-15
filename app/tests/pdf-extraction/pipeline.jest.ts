@@ -407,11 +407,18 @@ describe("checked evidence for a single observation", () => {
   it.each([
     "In 2022, Scope 1 emissions were 2022 tCO2e.",
     "Scope 1 emissions were 2022 tCO2e in 2022.",
-  ])("verifies distinct occurrences for value and year in %s", (quote) => {
-    const observation = prose(quote);
-    expect(observation.verification.status).toBe("verified");
-    expect(observation.normalized?.value).toBe("2022");
-  });
+  ])(
+    "sends the year to review when the amount prints the same digits in %s",
+    (quote) => {
+      // Digits printed twice may be two quantities: code cannot tell which
+      // one is the year, so it masks neither, and the unit cannot be tied to
+      // a single amount either.
+      const observation = prose(quote);
+      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.verification.fields.unit?.status).toBe("needs_review");
+      expect(observation.normalized).toBeNull();
+    },
+  );
 
   it.each([
     "Scope 1 emissions were 2022 tCO2e, and removals were 2022 tCO2e.",
@@ -807,13 +814,36 @@ describe("checked evidence for a single observation", () => {
     expect(observation.verification.fields.year?.status).toBe("verified");
   });
 
-  it("uses the inventory year when the publication year has the same digits", () => {
+  it("sends a year printed twice to review even when both are the same date", () => {
     const observation = prose(
       "In 2022, Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
       "1.25",
     );
-    expect(observation.verification.status).toBe("verified");
-    expect(observation.normalized?.value).toBe("1.25");
+    expect(observation.verification.fields.year?.status).toBe("needs_review");
+    expect(observation.verification.status).toBe("needs_review");
+  });
+
+  it.each([
+    "Scope 1 emissions in 2022 were 2022 t and the city total 1.25 tCO2e.",
+    "In 2022 Scope 1 emissions were 2022 t, with 1.25 tCO2e from transport.",
+    "In 2022 Scope 1 energy use was 2022 MWh and 1.25 tCO2e were emitted.",
+  ])(
+    "keeps a second quantity with the year's digits visible to the scope check in %s",
+    (quote) => {
+      const observation = prose(quote, "1.25");
+      expect(observation.verification.fields.year?.status).toBe("needs_review");
+      expect(observation.verification.fields.scope?.status).toBe(
+        "needs_review",
+      );
+      expect(observation.verification.status).toBe("needs_review");
+    },
+  );
+
+  it("records the verification rule version", () => {
+    expect(
+      prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
+        .ruleVersion,
+    ).toBe("2+1");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {

@@ -21,7 +21,7 @@ import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import type { TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "1";
+export const VERIFY_RULE_VERSION = "2";
 
 export interface ObservationVerification {
   observationId: string;
@@ -784,11 +784,13 @@ const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+/u;
 const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
 
 /**
- * Where the claimed year is printed in the quote: standalone (a whole number
- * run for digits), at the same place on the page wherever the quote is
- * printed, and not an amount. Whether it is the period the value covers is
- * the model's reading (`interpretation.period`), checked by
- * `checkInterpretation`; code only checks that it is printed.
+ * Where the claimed year (four digits) is printed in the quote: exactly once
+ * as a whole number run, at the same place on the page wherever the quote is
+ * printed, and not an amount. Digits printed twice may be a
+ * second quantity ("in 2022 ... 2022 t"), so neither occurrence counts and
+ * neither is masked from the other-number guard. Whether the year is the
+ * period the value covers is the model's reading (`interpretation.period`),
+ * checked by `checkInterpretation`; code only checks that it is printed.
  */
 function yearOccurrences(
   quote: string,
@@ -800,16 +802,16 @@ function yearOccurrences(
   if (target === "") return [];
   const pageStarts = new Set(contextStarts(pageText, target));
   const quotes = quoteStarts(pageText, quote);
-  if (quotes.length === 0) return [];
-  return contextStarts(quote, target).flatMap((start) => {
-    const end = start + target.length;
-    return quotes.every(
-      (q) =>
-        pageStarts.has(q + start) && !AMOUNT_UNIT.test(pageText.slice(q + end)),
-    )
-      ? [{ text: target, start, end }]
-      : [];
-  });
+  const inQuote = contextStarts(quote, target);
+  if (quotes.length === 0 || inQuote.length !== 1) return [];
+  const start = inQuote[0];
+  const end = start + target.length;
+  return quotes.every(
+    (q) =>
+      pageStarts.has(q + start) && !AMOUNT_UNIT.test(pageText.slice(q + end)),
+  )
+    ? [{ text: target, start, end }]
+    : [];
 }
 
 function sameProseClause(text: string, start: number, date: Run, amount: Run) {
@@ -902,8 +904,7 @@ function verifyContext(
   const amounts = valueRuns(quote, c.value, tm).filter((run) =>
     dates.every((date) => run.end <= date.start || run.start >= date.end),
   );
-  // The year is printed in the amount's own clause; every occurrence there
-  // prints the same claim, so any one cited occurrence will do.
+  // The year is printed in the amount's own clause.
   const yearInClause = dates.some(
     (date) =>
       cites(date.start, date.end) &&
@@ -1023,6 +1024,12 @@ export function verifyObservations(
       // notation has no unit at all.
       if (field === "unit" && (!conversion || notation)) {
         outcomes.unit = review("visual_review_required");
+        continue;
+      }
+      // A year claim is four digits. Anything else ("FY2022", "12", a word)
+      // may not be a year at all: a person checks it.
+      if (field === "year" && !/^\d{4}$/.test(textMatch.normalize(claim))) {
+        outcomes.year = review("visual_review_required");
         continue;
       }
       // Context is only tied to a value that is on the page; without one,

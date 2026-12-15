@@ -47,7 +47,7 @@ function obs(
       ? { value: normalized, unit: "t_CO2e", rule: "identity" }
       : null,
     interpretation: opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
-    verification: { status: "verified", fields: {}, ruleVersion: "1" },
+    verification: { status: "verified", fields: {}, ruleVersion: "2+1" },
   };
 }
 

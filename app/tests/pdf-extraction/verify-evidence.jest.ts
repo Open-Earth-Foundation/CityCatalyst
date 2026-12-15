@@ -1400,6 +1400,58 @@ describe("a quote that names a second scope", () => {
   });
 });
 
+describe("the shape of a year claim", () => {
+  it.each([
+    ["12", "Over 12 months, Scope 1 emissions were 1.25 tCO2e."],
+    ["Scope 1", "Scope 1 emissions were 1.25 tCO2e."],
+    ["tCO2e", "Scope 1 emissions were 1.25 tCO2e."],
+    ["emissions", "Scope 1 emissions were 1.25 tCO2e."],
+  ])(
+    "sends the year claim %j, which is not four digits, to review",
+    (year, text) => {
+      const [v] = verify(
+        obs({ value: "1.25", year, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.year).toEqual({
+        status: "needs_review",
+        issue: "visual_review_required",
+      });
+    },
+  );
+});
+
+describe("the shape of a table year claim", () => {
+  it.each([
+    ["2022", "verified"],
+    ["FY2022", "needs_review"],
+  ])("checks the year claim %j in a column header", (year, status) => {
+    const header = `${year} Scope 1 (tCO2e)`;
+    const [v] = verify(
+      obs({
+        value: "1,200",
+        year,
+        quote: "1,200",
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader: header },
+      }),
+      pageMap({
+        page: 1,
+        text: "...",
+        tables: [
+          {
+            id: "t1",
+            headers: ["Sector", header],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+    );
+    expect(v.fields.year?.status).toBe(status);
+  });
+});
+
 describe("page text after the quote (R30, R32)", () => {
   const check = (
     text: string,

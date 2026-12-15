@@ -2,9 +2,15 @@
 
 This document defines the planned mechanism for validating whether HIAP-MEED mitigation rankings align with domain judgment and real-world planning practice.
 
+## Implementation status (verified 2026-12-10)
+
+This is the Month 8 benchmark proposal, not a completed evaluation report. No expert/practice ranking dataset, Precision@K/Spearman evaluator, or measured results for this proposal were identified in `hiap-meed/app/`, `hiap-meed/data/`, or `hiap-meed/tests/`. The examples below are illustrative calculations, not benchmark results.
+
+The current ranking implementation is in [`final_scoring.py`](../app/modules/prioritizer/blocks/final_scoring.py); existing [prioritization smoke tests](../tests/integration/test_prioritize_smoke.py) check service behavior. The separate [`evaluate_authority_scope_corpus.py`](../app/scripts/evaluate_authority_scope_corpus.py) validates authority-scope classification and does not evaluate ranking agreement. None establishes expert/practice alignment.
+
 ## Purpose
 
-For the Month 8 milestone, we perform an initial validation of mitigation prioritization quality. The goal is to test whether the model's action ranking is directionally consistent with:
+For the Month 8 milestone, the proposal is to perform an initial validation of mitigation prioritization quality. The goal is to test whether the model's action ranking is directionally consistent with:
 
 - independent climate planning experts, and
 - established Chilean climate planning instruments.
@@ -13,7 +19,7 @@ This is not intended as a final production-grade evaluation framework yet. It is
 
 ## Benchmark Sources
 
-Two complementary references are used.
+Two complementary references are proposed.
 
 ### 1) Expert benchmark
 
@@ -28,7 +34,7 @@ Model rankings are compared against priorities reflected in Chilean planning ins
 
 ## Alignment Metrics
 
-We evaluate alignment with two ranking metrics.
+The proposed evaluation uses two ranking metrics.
 
 ### Precision@K
 
@@ -74,7 +80,7 @@ Rank differences (`d = model_rank - expert_rank`):
 - `A1: -1`, `A2: +1`, `A3: -1`, `A4: +1`
 - Squared differences: `1, 1, 1, 1` -> sum = `4`
 
-Using `n=4`:
+For rankings without ties, using `n=4`:
 
 `rho = 1 - (6 * sum(d^2)) / (n * (n^2 - 1))`
 
@@ -84,13 +90,15 @@ Interpretation:
 
 - `0.60` indicates moderate positive agreement in ordering.
 
+The simplified formula above assumes no ties. The current scorer assigns equal final scores the same competitive rank (for example `1, 2, 3, 3, 5`), while ordering tied actions deterministically by pillar scores and then action ID. A benchmark implementation must define whether it compares that ordered list or score ties; for tied values, compute Spearman as Pearson correlation of average ranks rather than applying the no-ties formula to competitive ranks.
+
 ## Planned Evaluation Procedure
 
 1. Use the same city context and candidate action set for model and benchmark generation.
 2. Build expert benchmark rankings from independent professionals.
 3. Extract practice benchmark priorities from PARCC/PACCC sources and convert them into comparable ranked action lists.
-4. Compute `Precision@K` (for selected K values such as `3`, `5`, `10`).
-5. Compute Spearman rank correlation for full-list ordering consistency.
+4. Compute `Precision@K` (for selected K values such as `3`, `5`, `10`), with at least K distinct actions in both lists and an explicit rule for ties at the cutoff.
+5. Compute Spearman rank correlation for full-list ordering consistency, matching the same action IDs and recording how ties, missing actions, and constant rankings are handled. Obtain the full candidate ranking rather than a `top_n`-truncated response.
 6. Report results separately for:
    - model vs expert benchmark
    - model vs practice benchmark

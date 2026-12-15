@@ -38,26 +38,30 @@ describe("CRVA_GROUPS", () => {
 });
 
 describe("groupJsonSchema", () => {
-  it.each(CRVA_GROUPS.map((g) => [g.id, g] as const))(
-    "%s holds only its own fields, all required",
-    (_id, group) => {
-      const schema = groupJsonSchema(group, {
-        referencePass: true,
-      }) as JsonObject;
-      const extra = group.id === "E1" ? [RISK_ROWS_KEY] : [];
-      expect(Object.keys(schema.properties)).toEqual([
-        ...group.fieldIds,
-        ...extra,
-      ]);
-      expect(schema.required).toEqual([...group.fieldIds, ...extra]);
-      expect(schema.additionalProperties).toBe(false);
-      for (const id of group.fieldIds) {
-        expect(schema.properties[id].items).toEqual(
-          CRVA_ITEM_SCHEMAS[id as CrvaFieldId],
-        );
-      }
-    },
-  );
+  for (const [label, body] of CRVA_GROUPS.map(
+    (group) =>
+      [
+        `${group.id} holds only its own fields, all required`,
+        () => {
+          const schema = groupJsonSchema(group, {
+            referencePass: true,
+          }) as JsonObject;
+          const extra = group.id === "E1" ? [RISK_ROWS_KEY] : [];
+          expect(Object.keys(schema.properties)).toEqual([
+            ...group.fieldIds,
+            ...extra,
+          ]);
+          expect(schema.required).toEqual([...group.fieldIds, ...extra]);
+          expect(schema.additionalProperties).toBe(false);
+          for (const id of group.fieldIds) {
+            expect(schema.properties[id].items).toEqual(
+              CRVA_ITEM_SCHEMAS[id as CrvaFieldId],
+            );
+          }
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("gives E1 risk table rows with the cell coordinates", () => {
     const e1 = CRVA_GROUPS.find((g) => g.id === "E1")!;
@@ -86,27 +90,33 @@ describe("groupJsonSchema", () => {
 });
 
 describe("groupUserPrompt", () => {
-  it.each(CRVA_GROUPS.map((g) => [g.id, g] as const))(
-    "%s keeps the rules and only its own field guide entries",
-    (_id, group) => {
-      const prompt = groupUserPrompt("<role>Default</role>", group, {
-        referencePass: true,
-      });
-      expect(prompt.includes("Example item (from another report)")).toBe(false);
-      expect(prompt.startsWith("<role>Default</role>")).toBe(true);
-      for (const tag of [
-        "<value_rules>",
-        "<detail_rules>",
-        "<granularity_rules>",
-      ]) {
-        expect(prompt).toContain(tag);
-      }
-      for (const id of CRVA_FIELD_IDS) {
-        const inGroup = group.fieldIds.includes(id as CrvaFieldId);
-        expect(prompt.includes(`### ${id} `)).toBe(inGroup);
-      }
-    },
-  );
+  for (const [label, body] of CRVA_GROUPS.map(
+    (group) =>
+      [
+        `${group.id} keeps the rules and only its own field guide entries`,
+        () => {
+          const prompt = groupUserPrompt("<role>Default</role>", group, {
+            referencePass: true,
+          });
+          expect(prompt.includes("Example item (from another report)")).toBe(
+            false,
+          );
+          expect(prompt.startsWith("<role>Default</role>")).toBe(true);
+          for (const tag of [
+            "<value_rules>",
+            "<detail_rules>",
+            "<granularity_rules>",
+          ]) {
+            expect(prompt).toContain(tag);
+          }
+          for (const id of CRVA_FIELD_IDS) {
+            const inGroup = group.fieldIds.includes(id as CrvaFieldId);
+            expect(prompt.includes(`### ${id} `)).toBe(inGroup);
+          }
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("asks E1 for one row per table cell, quoting the caption", () => {
     const e1 = CRVA_GROUPS.find((g) => g.id === "E1")!;
@@ -273,7 +283,11 @@ describe("mergeEnvelopes", () => {
 
   it("reports a failed job", () => {
     const env = mergeEnvelopes([
-      { execution_status: "completed", result: { data: {}, fields: [] }, usage: {} },
+      {
+        execution_status: "completed",
+        result: { data: {}, fields: [] },
+        usage: {},
+      },
       { execution_status: "repair_error", usage: {} },
     ]);
     expect(env.execution_status).toBe("partial: repair_error");

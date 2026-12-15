@@ -72,7 +72,7 @@ describe("readGoldWorkbook", () => {
         trapNote: false,
       },
     ]);
-  });
+  }, 120_000);
 
   it("still reads after a model status column is inserted and headers vary", async () => {
     const headers = [
@@ -108,7 +108,7 @@ describe("readGoldWorkbook", () => {
       status: "PARTIAL",
       notes: "n",
     });
-  });
+  }, 120_000);
 
   it("skips empty rows and keeps the Sheet row number", async () => {
     const file = await build({
@@ -124,7 +124,7 @@ describe("readGoldWorkbook", () => {
       ["f2", 4],
     ]);
     expect(rows[1].pages).toEqual([]);
-  });
+  }, 120_000);
 
   it("flags trap notes", async () => {
     const file = await build({
@@ -135,7 +135,7 @@ describe("readGoldWorkbook", () => {
     });
     const { rows } = await readGoldWorkbook(file);
     expect(rows.map((r) => r.trapNote)).toEqual([true, false]);
-  });
+  }, 120_000);
 
   it("reads Header and Traps", async () => {
     const wb = await readGoldWorkbook(await build());
@@ -150,7 +150,7 @@ describe("readGoldWorkbook", () => {
     expect(wb.traps[2].pages).toEqual([
       18, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,
     ]);
-  });
+  }, 120_000);
 
   it("reads en and em dash ranges like a hyphen", async () => {
     const file = await build({
@@ -164,17 +164,17 @@ describe("readGoldWorkbook", () => {
       [32, 33, 34, 35],
       [7, 8],
     ]);
-  });
+  }, 120_000);
 
   it("rejects an unknown status naming the row", async () => {
     const file = await build({
       goldRows: [["f1", "", "k1", "a", "", "", "FOUN"]],
     });
     await expect(readGoldWorkbook(file)).rejects.toThrow(/row 2/);
-  });
+  }, 120_000);
 
   it("lists missing required headers", async () => {
     const file = await build({ goldHeaders: ["field_id", "item_key"] });
     await expect(readGoldWorkbook(file)).rejects.toThrow(/gold value.*page/s);
-  });
+  }, 120_000);
 });

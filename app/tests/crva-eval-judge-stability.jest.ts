@@ -5,32 +5,10 @@ import {
 } from "../scripts/crva-eval/judge-stability";
 import { outDirName } from "../scripts/crva-eval/score-run";
 import type { ScoredRow } from "../scripts/crva-eval/types";
+import { scoredRow } from "./helpers/crva-eval-fixtures";
 
-function row(partial: Partial<ScoredRow>): ScoredRow {
-  return {
-    kind: "gold",
-    rowNumber: 2,
-    fieldId: "A1.2a",
-    itemKey: "k",
-    goldStatus: "FOUND",
-    goldValue: "",
-    goldEvidence: "",
-    goldPages: [],
-    isV0Field: true,
-    trap: false,
-    modelValue: "v",
-    modelEvidence: "e",
-    modelStatus: "FOUND",
-    verdict: "Correct",
-    notes: "",
-    reason: "",
-    uncertain: false,
-    partialReason: null,
-    cause: null,
-    judgeVerdict: null,
-    ...partial,
-  };
-}
+const row = (partial: Partial<ScoredRow>) =>
+  scoredRow({ modelValue: "v", modelEvidence: "e", ...partial });
 
 const a = [
   row({ rowNumber: 2 }),
@@ -73,7 +51,11 @@ describe("judgeStability", () => {
   const result = judgeStability(a, b);
 
   it("compares gold rows by row number, skipping N/A", () => {
-    expect(result.gold).toEqual({ total: 3, sameVerdict: 2, sameStatus: 2 });
+    expect(result.gold).toEqual({
+      total: 3,
+      sameVerdict: 2,
+      sameStatus: 2,
+    });
   });
 
   it("compares model values by field, value and evidence", () => {
@@ -105,7 +87,10 @@ describe("judgeStability", () => {
     const many = Array.from({ length: 60 }, (_, i) =>
       row({ rowNumber: i + 10, modelValue: `m${i}` }),
     );
-    const flipped = many.map((r) => ({ ...r, verdict: "Omission" as const }));
+    const flipped = many.map((r) => ({
+      ...r,
+      verdict: "Omission" as const,
+    }));
     expect(judgeStability(many, flipped).changed).toHaveLength(50);
   });
 });
@@ -160,6 +145,7 @@ describe("score-run --out", () => {
     expect(outDirName(undefined, "2")).toBe("score-run-2");
     expect(outDirName("score-run-1-b", "1")).toBe("score-run-1-b");
   });
+
   it("rejects paths and empty names", () => {
     for (const bad of ["a/b", "a\\b", "..", ".", "", "../x"]) {
       expect(() => outDirName(bad, "1")).toThrow("plain directory name");

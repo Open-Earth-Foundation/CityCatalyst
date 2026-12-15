@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
+import { withTempDir } from "./helpers/crva-cli";
 import {
   agentInstructions,
   type Variant,
@@ -32,7 +32,7 @@ import {
 describe("agentInstructions", () => {
   const variants: Variant[] = ["A", "B"];
 
-  it.each(variants)("variant %s has fields, rules and output contract", (v) => {
+  function hasFieldsRulesAndOutputContract(v: Variant) {
     const text = agentInstructions(v, 12);
     for (const id of CRVA_FIELD_IDS) expect(text).toContain(id);
     for (const line of crvaFieldList(CRVA_FIELD_IDS as CrvaFieldId[]).split(
@@ -43,7 +43,16 @@ describe("agentInstructions", () => {
     expect(text).toContain("output/values.jsonl");
     expect(text).toContain("the quote is copied exactly from that page");
     expect(text).not.toContain("OPENAI_API_KEY");
-  });
+  }
+
+  for (const [label, body] of variants.map(
+    (v) =>
+      [
+        `variant ${v} has fields, rules and output contract`,
+        () => hasFieldsRulesAndOutputContract(v),
+      ] as const,
+  ))
+    it(label, body);
 
   it("describes each variant's own layout", () => {
     const a = agentInstructions("A", 12);
@@ -87,6 +96,17 @@ describe("assembleBundle", () => {
     quote: "El financiamiento del plan",
   };
 
+  const assemble = (text: string) => {
+    const { candidates, badLines } = parseValuesJsonl(text);
+    return assembleBundle({
+      file: "plan.pdf",
+      candidates,
+      badLines,
+      ocr,
+      extractionModel: "gpt-test",
+    });
+  };
+
   it("applies v0 checks and builds a valid bundle", () => {
     const bundle = assembleBundle({
       file: "plan.pdf",
@@ -108,17 +128,6 @@ describe("assembleBundle", () => {
     expect(bundle.figures).toEqual(ocr.figures);
     expect(() => CrvaDraftBundleSchema.parse(bundle)).not.toThrow();
   });
-
-  const assemble = (text: string) => {
-    const { candidates, badLines } = parseValuesJsonl(text);
-    return assembleBundle({
-      file: "plan.pdf",
-      candidates,
-      badLines,
-      ocr,
-      extractionModel: "gpt-test",
-    });
-  };
 
   // v0 parity (ruling R7): these pin behaviour shared with extract-crva-fields.ts.
   it("keeps a value whose line has an extra top-level key", () => {
@@ -176,15 +185,11 @@ describe("prepareWorkspace", () => {
   };
 
   async function inTempDir(fn: (dir: string, pdf: string) => Promise<void>) {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "crva-ws-test-"));
-    const pdf = path.join(dir, "source.pdf");
-    await writeFile(pdf, "%PDF-fake");
-    const ws = path.join(dir, "ws");
-    try {
-      await fn(ws, pdf);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    await withTempDir("crva-ws-test-", async (dir) => {
+      const pdf = path.join(dir, "source.pdf");
+      await writeFile(pdf, "%PDF-fake");
+      await fn(path.join(dir, "ws"), pdf);
+    });
   }
 
   it("variant A holds one page file per OCR page and an empty output/", () =>

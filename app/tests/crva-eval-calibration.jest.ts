@@ -10,31 +10,18 @@ import {
   sampleCsv,
 } from "../scripts/crva-eval/calibration";
 import type { ScoredRow, Verdict } from "../scripts/crva-eval/types";
+import { scoredRow } from "./helpers/crva-eval-fixtures";
 
 function row(partial: Partial<ScoredRow>): ScoredRow {
-  return {
-    kind: "gold",
-    rowNumber: 2,
-    fieldId: "A1.2a",
-    itemKey: "k",
-    goldStatus: "FOUND",
+  return scoredRow({
     goldValue: 'gold, "quoted"\nline',
     goldEvidence: "ev",
     goldPages: [1, 2],
-    isV0Field: true,
-    trap: false,
     modelValue: "m",
     modelEvidence: "me",
-    modelStatus: "FOUND",
-    verdict: "Correct",
-    notes: "",
     reason: "r",
-    uncertain: false,
-    partialReason: null,
-    cause: null,
-    judgeVerdict: null,
     ...partial,
-  };
+  });
 }
 
 function dataset(): ScoredRow[] {
@@ -144,17 +131,28 @@ describe("calibrationSample", () => {
 });
 
 describe("sample CSV", () => {
-  it.each([
-    ["the answer key", sampleCsv],
-    ["the reviewer copy", reviewerCsv],
-  ] as const)("escapes spreadsheet formulas in %s", (_name, exportCsv) => {
-    const rows = [row({ modelValue: "=1+1", goldEvidence: "\tquoted text" })];
-    const [record] = parse(exportCsv(rows, rows), { columns: true });
-    expect(record).toMatchObject({
-      "model value": "'=1+1",
-      "gold evidence": "'\tquoted text",
-    });
-  });
+  for (const [label, body] of (
+    [
+      ["the answer key", sampleCsv],
+      ["the reviewer copy", reviewerCsv],
+    ] as const
+  ).map(
+    ([name, exportCsv]) =>
+      [
+        `escapes spreadsheet formulas in ${name}`,
+        () => {
+          const rows = [
+            row({ modelValue: "=1+1", goldEvidence: "\tquoted text" }),
+          ];
+          const [record] = parse(exportCsv(rows, rows), { columns: true });
+          expect(record).toMatchObject({
+            "model value": "'=1+1",
+            "gold evidence": "'\tquoted text",
+          });
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("round trips with ids and blank reviewer columns", () => {
     const rows = dataset();
@@ -355,7 +353,10 @@ describe("reviewer value normalisation", () => {
 
   it("lists unrecognised values and counts them as disagreements", () => {
     const a = agreement([
-      rec({ "reviewer verdict": "Totally wrong", "reviewer cause": "vibes" }),
+      rec({
+        "reviewer verdict": "Totally wrong",
+        "reviewer cause": "vibes",
+      }),
     ]);
     expect(a.agreed).toBe(0);
     expect(a.unrecognised).toEqual([

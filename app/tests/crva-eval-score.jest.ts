@@ -19,6 +19,7 @@ import type {
   Judgment,
   ScoredRow,
 } from "../scripts/crva-eval/types";
+import { judgment, scoredRow } from "./helpers/crva-eval-fixtures";
 
 function goldRow(partial: Partial<GoldRow>): GoldRow {
   return {
@@ -42,22 +43,6 @@ function sourceValue(name: string, page = 179): CrvaDraftValue {
     source: { file: "ba.pdf", page, quote: "2 Balay M. 1961…" },
     origin: "ai_draft",
     confirmed: false,
-  };
-}
-
-function judgment(overrides: Partial<Judgment>): Judgment {
-  return {
-    valueIndex: 0,
-    itemKey: "Balay (1961)",
-    verdict: "Correct",
-    modelStatus: "FOUND",
-    reason: "Same reference.",
-    uncertain: false,
-    goldGap: false,
-    misattributedTo: null,
-    partialReason: null,
-    cause: null,
-    ...overrides,
   };
 }
 
@@ -128,6 +113,15 @@ describe("scoreRun without matches", () => {
     expect(row.uncertain).toBe(false);
   });
 
+  it("a v0 field with values but no judgments is uncertain", () => {
+    const [row] = score([goldRow({})], [sourceValue("x")], {});
+    expect(row).toMatchObject({
+      verdict: "Omission",
+      uncertain: true,
+      reason: "field not judged",
+    });
+  });
+
   describe("figure-only PARTIAL", () => {
     const figureRow = goldRow({ evidence: "Figura 3. Mapa de riesgo" });
     const captioned = [{ page: 179, imageId: "i", caption: "Mapa" }];
@@ -151,18 +145,25 @@ describe("scoreRun without matches", () => {
       expect(row.modelStatus).toBe("PARTIAL");
     });
 
-    it.each(["figuras", "mapas", "gráficos", "figures", "maps", "charts"])(
-      "matches the plural %s",
-      (word) => {
-        const [row] = score(
-          [goldRow({ evidence: `ver ${word} 3 y 4` })],
-          [],
-          {},
-          { figures: captioned },
-        );
-        expect(row.modelStatus).toBe("PARTIAL");
-      },
-    );
+    for (const [label, body] of Object.entries(
+      Object.fromEntries(
+        ["figuras", "mapas", "gráficos", "figures", "maps", "charts"].map(
+          (word) => [
+            `matches the plural ${word}`,
+            () => {
+              const [row] = score(
+                [goldRow({ evidence: `ver ${word} 3 y 4` })],
+                [],
+                {},
+                { figures: captioned },
+              );
+              expect(row.modelStatus).toBe("PARTIAL");
+            },
+          ],
+        ),
+      ),
+    ))
+      it(label, body);
 
     it("does not apply when the figure has no caption", () => {
       const [row] = score(
@@ -184,15 +185,6 @@ describe("scoreRun without matches", () => {
         verdict: "Omission",
         modelStatus: "NOT_FOUND",
       });
-    });
-  });
-
-  it("a v0 field with values but no judgments is uncertain", () => {
-    const [row] = score([goldRow({})], [sourceValue("x")], {});
-    expect(row).toMatchObject({
-      verdict: "Omission",
-      uncertain: true,
-      reason: "field not judged",
     });
   });
 });
@@ -454,7 +446,11 @@ describe("partial reason and cause", () => {
     const rows = score([goldRow({})], [sourceValue("a"), sourceValue("b")], {
       "A1.2a": [
         judgment({ valueIndex: 0 }),
-        judgment({ valueIndex: 1, verdict: "Wrong content", cause: "scope" }),
+        judgment({
+          valueIndex: 1,
+          verdict: "Wrong content",
+          cause: "scope",
+        }),
       ],
     });
     expect(rows[1]).toMatchObject({
@@ -679,29 +675,8 @@ describe("gold side of scored rows", () => {
 });
 
 describe("reviewSample", () => {
-  const row = (i: number, extra: Partial<ScoredRow> = {}): ScoredRow => ({
-    kind: "gold",
-    rowNumber: i,
-    fieldId: "A1.1",
-    itemKey: `k${i}`,
-    goldStatus: "FOUND",
-    goldValue: "",
-    goldEvidence: "",
-    goldPages: [],
-    isV0Field: true,
-    trap: false,
-    modelValue: "",
-    modelEvidence: "",
-    modelStatus: "FOUND",
-    verdict: "Correct",
-    notes: "",
-    reason: "",
-    uncertain: false,
-    partialReason: null,
-    cause: null,
-    judgeVerdict: null,
-    ...extra,
-  });
+  const row = (i: number, extra: Partial<ScoredRow> = {}) =>
+    scoredRow({ rowNumber: i, fieldId: "A1.1", itemKey: `k${i}`, ...extra });
 
   it("returns uncertain rows plus 30 others, deterministically", () => {
     const rows = [

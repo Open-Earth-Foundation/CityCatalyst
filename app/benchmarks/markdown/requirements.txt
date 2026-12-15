@@ -1,6 +1,0 @@
-beautifulsoup4==4.15.0
-markdown-it-py==4.3.0
-pillow==13.0.0
-pypdfium2==5.15.2
-rapidfuzz==3.14.7
-reportlab==5.1.3

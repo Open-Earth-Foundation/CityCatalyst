@@ -7,7 +7,7 @@ A command that runs PDF inventories through the real GHGI import flow (upload, O
 - Command: `npx tsx scripts/pdf-benchmark.ts` from `app/`.
 - Code: `app/src/backend/ingestion-benchmark/` (scoring, metrics, baseline, report, MLflow) and `app/scripts/pdf-benchmark/` (runner).
 - Data: `app/benchmarks/pdf/` (`cases.json`, `baseline.json`, `prices.json`, `config.example.json`, `schemas/`).
-- `prices.json` holds the built-in model prices (by model name), plus `models` (USD per million tokens, with `source` and `date`) that prices the envelopes of an external pipeline.
+- `prices.json` holds the built-in model prices (by model name; they have no cached-input rate, so the cost of a model whose provider caches prompts is an upper bound), plus `models` (USD per million tokens, with `source` and `date`) that prices the envelopes of an external pipeline.
 - Output: one folder per run in `docs/ingestion-accuracy-runs/`, plus a line in `docs/ingestion-accuracy-runs/INDEX.md`. The folder is named `<date>-<HHMM>-<commit>`, with `-<study>` added for an [external pipeline](#external-pipelines) run. A run never overwrites a folder: if the name exists (two runs finishing in the same minute), it adds `-2`, `-3` and so on.
 
 ## Prerequisites

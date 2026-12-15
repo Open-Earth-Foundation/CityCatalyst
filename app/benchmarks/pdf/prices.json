@@ -4,5 +4,15 @@
     "llmOutputPerMTok": 1.2,
     "ocrPerPage": 0.002
   },
+  "openai/gpt-6.1-terra": {
+    "llmInputPerMTok": 1.0,
+    "llmOutputPerMTok": 5.0,
+    "ocrPerPage": 0.002
+  },
+  "openai/gpt-6.1-sol": {
+    "llmInputPerMTok": 2.0,
+    "llmOutputPerMTok": 10.0,
+    "ocrPerPage": 0.002
+  },
   "models": {}
 }

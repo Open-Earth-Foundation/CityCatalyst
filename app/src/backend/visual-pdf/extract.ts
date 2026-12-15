@@ -14,7 +14,7 @@ const correction = z.object({
   uncertainties: z.array(z.string()),
 });
 
-const correctPrompt = `Compare the OCR Markdown against the supplied PDF page image. Fix every visible transcription error including digits, minus signs, separators, units, charts, missing text, headers and table alignment. Keep the original language, order, empty cells, and errors printed in the source. Return the complete corrected Markdown and list any remaining ambiguities, identifying the affected text or cell. Use [] if none. Do not invent or calculate values.`;
+export const correctPrompt = `Compare the OCR Markdown against the supplied PDF page image. Fix every visible transcription error including digits, minus signs, separators, units, charts, missing text, headers and table alignment. Keep the original language, order, empty cells, and errors printed in the source. Return the complete corrected Markdown and list any remaining ambiguities, identifying the affected text or cell. Use [] if none. Do not invent or calculate values.`;
 
 const systemPrompt = (prompt: string) =>
   prompt +
@@ -131,6 +131,10 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
   bytes: Buffer,
   task: PdfTask<T>,
   client: Pick<LLMClient, "complete"> = createLLMClient(),
+  stored?: {
+    pageMarkdown: readonly string[];
+    onProgress?: (current: number, total: number) => Promise<void>;
+  },
 ): Promise<{
   pages: VisualPage[];
   selectedPages: number[];
@@ -143,9 +147,11 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
   let selectedPages: number[];
   try {
     const pdf = await loading.promise;
-    const ocr = await convertPdfUrlToMarkdown(
-      `data:application/pdf;base64,${bytes.toString("base64")}`,
-    );
+    const ocr =
+      stored ??
+      (await convertPdfUrlToMarkdown(
+        `data:application/pdf;base64,${bytes.toString("base64")}`,
+      ));
     if (pdf.numPages !== ocr.pageMarkdown.length)
       throw new Error("OCR and PDF page counts differ");
 
@@ -158,7 +164,10 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
 
     // Keep unselected OCR in the extraction context. Render at most three images at once.
     pages = raw.map((p) => ({ ...p, rawMarkdown: p.markdown }));
+    // After selection, each image batch and the final full-report call are one step.
     const batchSize = 3;
+    const steps = Math.ceil(selectedPages.length / batchSize) + 1;
+    await stored?.onProgress?.(1, steps);
     for (let i = 0; i < selectedPages.length; i += batchSize) {
       const results = await Promise.allSettled(
         selectedPages.slice(i, i + batchSize).map(async (page) => {
@@ -176,6 +185,7 @@ export async function extractVisualPdf<T extends z.ZodTypeAny>(
       for (const result of results) {
         if (result.status === "rejected") throw result.reason;
       }
+      await stored?.onProgress?.(2 + i / batchSize, steps);
     }
   } finally {
     await loading.destroy();

@@ -11,7 +11,7 @@
  * Example:
  *   const client = createLLMClient();
  *   const { content } = await client.complete({
- *     use: "pdf_extraction",
+ *     use: "visual_pdf",
  *     messages: [{ role: "system", content: "..." }, { role: "user", content: "..." }],
  *     jsonMode: true,
  *   });

@@ -297,6 +297,7 @@ export async function buildImportResult(
   const mappingConfiguration = (importedFile.mappingConfiguration || {}) as {
     rows?: unknown;
     keyValueShaped?: boolean;
+    extractionSummary?: { visual?: unknown };
   };
   const validationResults =
     (importedFile.validationResults as ImportValidationResults) || {};
@@ -330,9 +331,13 @@ export async function buildImportResult(
       adapterType === "near-ecrf");
 
   if (useExtractedRows) {
+    // A missing visual reference is an explicit unknown, even for familiar labels.
+    const options = {
+      inferMissingReferences: !mappingConfiguration.extractionSummary?.visual,
+    };
     const legacyBase =
       !namespaced && mappingOverrides
-        ? await ECRFImportService.fromExtractedRows(storedRows)
+        ? await ECRFImportService.fromExtractedRows(storedRows, options)
         : null;
     const correctedRows = storedRows.map((row, index) => {
       const rowOverrides = namespaced
@@ -348,7 +353,10 @@ export async function buildImportResult(
           )
         : row;
     });
-    let importResult = await ECRFImportService.fromExtractedRows(correctedRows);
+    let importResult = await ECRFImportService.fromExtractedRows(
+      correctedRows,
+      options,
+    );
     if (legacyBase)
       for (const row of importResult.rows) {
         const original = legacyBase.rows[row.rowIndex]?.review;

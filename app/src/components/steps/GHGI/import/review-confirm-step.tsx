@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { MdOutlineMap, MdWarning } from "react-icons/md";
 import { ConfirmDocumentIcon, EditIconOutlineSquare } from "@/components/icons";
 import { LuChartColumn, LuRows4 } from "react-icons/lu";
+import PdfSourceNotes from "./pdf-source-notes";
 import ReportingLevelWarning from "./reporting-level-warning";
 import NiccdiesInventoryFieldTable from "./niccdies-inventory-field-table";
 import { extractionReviewNotes } from "@/util/GHGI/extraction-summary";
@@ -142,8 +143,7 @@ export default function ReviewConfirmStep({
       | undefined
   )?.cityContext;
   const cityMasterData = data?.cityMasterData;
-  const formatTonnes = (value: number) =>
-    Math.round(value).toLocaleString(lng);
+  const formatTonnes = (value: number) => Math.round(value).toLocaleString(lng);
   const formatCityMetric = (value?: number | null) =>
     value != null && Number.isFinite(value)
       ? value.toLocaleString(lng)
@@ -159,8 +159,7 @@ export default function ReviewConfirmStep({
         cityMasterData?.population != null &&
         cityContext.population !== cityMasterData.population) ||
       (cityContext?.landAreaKm2 != null && cityMasterData?.areaKm2 == null) ||
-      (cityContext?.population != null &&
-        cityMasterData?.population == null));
+      (cityContext?.population != null && cityMasterData?.population == null));
   const {
     reconciliation,
     reconciledPages,
@@ -327,7 +326,11 @@ export default function ReviewConfirmStep({
                   color="content.tertiary"
                   mt="2px"
                 />
-                <VStack alignItems="flex-start" gap="4px" justifyContent="center">
+                <VStack
+                  alignItems="flex-start"
+                  gap="4px"
+                  justifyContent="center"
+                >
                   <HStack alignItems="flex-start" gap="4px">
                     <Text fontSize="headline.sm" fontWeight="bold">
                       {formatNumber(
@@ -336,7 +339,7 @@ export default function ReviewConfirmStep({
                       )}
                     </Text>
                     <Text fontSize="headline.sm" fontWeight="bold">
-                      tCO2e
+                      {t("import-review-col-value")}
                     </Text>
                   </HStack>
                   <Text fontSize="body.sm" color="content.tertiary">
@@ -354,36 +357,42 @@ export default function ReviewConfirmStep({
                     {formatTonnes(extractionSummary.importedSum)}
                   </Text>
                   <Text fontSize="headline.sm" fontWeight="bold">
-                    tCO₂e
+                    {t("import-review-col-value")}
                   </Text>
                 </HStack>
                 <Text fontSize="body.sm" color="content.tertiary">
-                  {t("import-total-to-import")}
+                  {extractionSummary.visual
+                    ? t("pdf-extracted-sum")
+                    : t("import-total-to-import")}
                 </Text>
               </VStack>
             </HStack>
           )}
         </HStack>
       </VStack>
-      {isNiccdies &&
-        reconciliation != null &&
-        !reconciliation.mismatch && (
-          <Text fontSize="body.sm" color="content.secondary" mb={8}>
-            {t("niccdies-totals-match", {
-              value: formatNumber(
-                Math.round(reconciliation.reportedTotal),
-                numberFormat,
-              ),
-            })}
-          </Text>
-        )}
+      {extractionSummary?.visual && (
+        <PdfSourceNotes
+          t={t}
+          notes={extractionSummary.visual}
+          rows={data?.mappingConfiguration?.rows ?? []}
+        />
+      )}
+      {isNiccdies && reconciliation != null && !reconciliation.mismatch && (
+        <Text fontSize="body.sm" color="content.secondary" mb={8}>
+          {t("niccdies-totals-match", {
+            value: formatNumber(
+              Math.round(reconciliation.reportedTotal),
+              numberFormat,
+            ),
+          })}
+        </Text>
+      )}
       {hasFileCityContext && cityAndFileDiffer && (
         <Text fontSize="body.sm" color="content.secondary" mb={4}>
           {/* escapeValue false: nested t("…-na") yields "N/A"; i18next would
               otherwise HTML-escape "/" to &#x2F; in the outer string. React
               still escapes when rendering Text children. */}
-          {cityMasterData?.areaKm2 != null ||
-          cityMasterData?.population != null
+          {cityMasterData?.areaKm2 != null || cityMasterData?.population != null
             ? t("import-ciris-city-compare", {
                 fileArea: formatCityMetric(cityContext?.landAreaKm2),
                 filePopulation: formatCityMetric(cityContext?.population),

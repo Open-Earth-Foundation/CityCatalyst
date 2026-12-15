@@ -1,6 +1,16 @@
 # Visual PDF extraction
 
-This opt-in Node module returns model observations to a caller. The existing inventory import, approval and persistence flows are unchanged. The caller decides which observations to display, whether to ask for confirmation, and how to store decisions.
+CityCatalyst uses visual extraction for GHGI inventory PDF imports. The same page correction code can serve other document tasks. Spreadsheet imports and the CNB document flow keep their existing behavior.
+
+## Inventory imports
+
+The worker reads the inventory's city and year, the original PDF and the saved Mistral pages. It takes page boundaries from the structured OCR artifact, or from the stored page markers for older jobs. Retrying extraction reuses OCR. A missing PDF, invalid page alignment or incomplete model response fails the job before approval. The worker loads the renderer only for PDF extraction.
+
+The worker saves the model's rows in source order, the reported total, physical page numbers, printed values and uncertainty notes. The original OCR stays intact. The corrected Markdown is used in memory for extraction. The worker does not persist another document copy or ask for scope suggestions.
+
+Open **PDF sources and extraction notes** in the review step to compare printed values with tonnes of CO2e before applying edits. The displayed sum excludes omitted rows and never changes the selection or the data. Uncertainty notes are informational. The usual import rules still apply at preview and approval, including catalogue conflicts and skipped rows such as a zero with no notation key.
+
+Use the `visual_pdf` model role for selection, correction and extraction. A deployment with only the older `pdf_extraction` role uses that model for all three calls and needs image input, tool calls and structured output support.
 
 ## Run a report
 
@@ -10,7 +20,7 @@ From `app/`, use Node 22.13+ and install dependencies with `npm ci`. Set `MISTRA
 npx tsx scripts/visual-pdf.ts report.pdf "São Paulo, Brazil" 2022 > result.json
 ```
 
-Only send documents authorized for both providers. Run in a worker and keep the output private because it contains the document text.
+The standalone CLI starts a new OCR request. Only send documents authorized for both providers. Run in a worker and keep the output private because it contains the document text.
 
 **Every page becomes Markdown.** The 50-page limit applies only to images selected for visual correction. The GHGI extractor reads the Markdown of every page, including pages beyond page 50.
 

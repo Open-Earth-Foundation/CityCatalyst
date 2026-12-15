@@ -1,6 +1,6 @@
 /**
  * The PDF extraction model and reasoning effort the application uses, read from
- * the same resolved configuration (llm_config.yaml, role `pdf_extraction`), so
+ * the same resolved configuration (llm_config.yaml, role `visual_pdf`), so
  * reports, baseline entries, MLflow and price selection name the model that ran.
  */
 import type { LLMFileConfig } from "@/modules/shared/server";
@@ -15,7 +15,7 @@ export function pdfExtractionModel(
   file: LLMFileConfig,
   provider: string,
 ): ExtractionModel {
-  const { name, reasoningEffort } = file.models.pdf_extraction;
+  const { name, reasoningEffort } = file.models.visual_pdf;
   return {
     model: name.includes("/") ? name : `${provider}/${name}`,
     reasoningEffort: reasoningEffort ?? null,

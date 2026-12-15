@@ -2,12 +2,9 @@ import { describe, expect, it } from "@jest/globals";
 import { pdfExtractionModel } from "@/backend/ingestion-benchmark/model-config";
 import type { LLMFileConfig } from "@/modules/shared/llm/types";
 
-const file = (
-  pdf: LLMFileConfig["models"]["pdf_extraction"],
-): LLMFileConfig => ({
+const file = (pdf: LLMFileConfig["models"]["visual_pdf"]): LLMFileConfig => ({
   models: {
-    pdf_extraction: pdf,
-    visual_pdf: { name: "vision" },
+    visual_pdf: pdf,
     crva_extraction: { name: "other" },
     file_interpretation: { name: "gpt-4o-mini" },
   },
@@ -16,7 +13,7 @@ const file = (
 });
 
 describe("pdfExtractionModel", () => {
-  it("names the pdf_extraction model with its provider, as prices.json does", () => {
+  it("names the visual_pdf model with its provider, as prices.json does", () => {
     expect(
       pdfExtractionModel(file({ name: "gpt-5.6-luna" }), "openai"),
     ).toEqual({ model: "openai/gpt-5.6-luna", reasoningEffort: null });

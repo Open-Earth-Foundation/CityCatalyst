@@ -28,6 +28,19 @@ export type ExtractionSummary = {
   droppedRows: Partial<Record<DroppedRowReason, number>>;
   /** Sum of imported totalCO2e in tonnes, without rows left out of inventory totals (I.4.4). */
   importedSum: number;
+  /** Optional evidence from the whole-report visual extractor. */
+  visual?: {
+    reportedTotal: {
+      label: string;
+      page: number | null;
+      printedValue: string | null;
+      unit: string | null;
+      valueT: number | null;
+      uncertainty: string | null;
+    } | null;
+    uncertainties: string[];
+    pageUncertainties: { page: number; reason: string }[];
+  };
   /** CIRIS Path A reconciliation (not a PDF extraction). */
   source?: "ciris";
   /** Sector labels where eCRF_3 and the CIRIS Report disagree. */
@@ -56,7 +69,7 @@ export type ExtractionSummary = {
 /**
  * True for a total that can stand for the whole city: level "total" and no scope.
  * A scope total covers one scope column only. Sector totals are already stored as
- * "subtotal" when the extraction recognizes them (finalizeExtractedRows).
+ * "subtotal" in legacy imports.
  */
 export function isGrandTotal(total: ReportedTotal): boolean {
   return total.level === "total" && !total.scope;
@@ -424,8 +437,9 @@ export type ExtractionReviewNotes = {
 export function extractionReviewNotes(
   summary: ExtractionSummary | null,
 ): ExtractionReviewNotes {
-  const reconciliation = reconcileExtraction(summary);
-  const warning = removalsWarning(summary);
+  // Visual extraction presents the source and the model's notes for optional review.
+  const reconciliation = summary?.visual ? null : reconcileExtraction(summary);
+  const warning = summary?.visual ? null : removalsWarning(summary);
   return {
     reconciliation,
     removalsWarning: warning,

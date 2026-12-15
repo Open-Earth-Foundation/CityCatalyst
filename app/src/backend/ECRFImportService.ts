@@ -1142,6 +1142,7 @@ export default class ECRFImportService {
    */
   public static async fromExtractedRows(
     extractedRows: ExtractedRow[],
+    { inferMissingReferences = true } = {},
   ): Promise<ECRFImportResult> {
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -1191,22 +1192,21 @@ export default class ECRFImportService {
         row.sector?.trim() ?? "",
         row.subsector?.trim() ?? "",
       );
-      const activityHint =
-        row.activityType?.trim() || row.category?.trim() || undefined;
-      let gpcRefNo =
-        row.gpcRefNo?.trim() ||
-        resolveGpcRefFromLabels({
+      let gpcRefNo = row.gpcRefNo?.trim() || null;
+      if (!gpcRefNo && inferMissingReferences) {
+        gpcRefNo = resolveGpcRefFromLabels({
           sector: row.sector,
           subsector: row.subsector,
-          fuelTypeOrActivity: activityHint,
+          fuelTypeOrActivity: row.activityType?.trim() || row.category,
           scopeLabel: row.scope,
-        }) ||
-        null;
+        });
+      }
 
       if (!gpcRefNo) {
-        errors.push(
-          `Row ${sourceRowNumber}: Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`,
-        );
+        const message = inferMissingReferences
+          ? `Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`
+          : "No GPC reference was extracted for this row";
+        errors.push(`Row ${sourceRowNumber}: ${message}`);
         rows.push({
           gpcRefNo: "",
           sectorId: "",
@@ -1216,11 +1216,11 @@ export default class ECRFImportService {
           rowIndex: i,
           sourceRowNumber,
           sourceLabel:
-            [sector, subsector].filter(Boolean).join(" / ") || undefined,
+            [sector, subsector].filter(Boolean).join(" / ") ||
+            row.category ||
+            undefined,
           issue: "gpc-reference-unresolved",
-          errors: [
-            `Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`,
-          ],
+          errors: [message],
         });
         continue;
       }

@@ -153,3 +153,41 @@ describe("selectCases --all", () => {
     expect(groups.flat()).toEqual(many);
   });
 });
+
+describe("named sets", () => {
+  it("selects entries tagged with a named set", () => {
+    const m = [entry("C-005", { sets: ["worst-cases"] }), entry("C-004")];
+    expect(selectCases(m, { set: "worst-cases" }).map((c) => c.id)).toEqual([
+      "C-005",
+    ]);
+  });
+
+  it("a named set still filters with --eligible", () => {
+    const m = [entry("C-005", { sets: ["worst-cases"] })];
+    expect(() =>
+      selectCases(m, { set: "worst-cases", eligible: true }),
+    ).toThrow(SelectionError);
+  });
+
+  it("a block selection ignores sets", () => {
+    const m = [entry("C-005", { sets: ["worst-cases"] }), entry("C-004")];
+    expect(selectCases(m, { set: "validated" }).map((c) => c.id)).toEqual([
+      "C-005",
+      "C-004",
+    ]);
+  });
+
+  it("an unknown sets name is not selectable", () => {
+    const m = [entry("C-005", { sets: ["other"] })];
+    expect(() => selectCases(m, { set: "worst-cases" })).toThrow(
+      SelectionError,
+    );
+  });
+
+  it("the manifest tags exactly the five worst cases", () => {
+    const m = loadManifest(join(process.cwd(), "benchmarks/pdf/cases.json"));
+    expect(
+      m.filter((c) => c.sets?.includes("worst-cases")).map((c) => c.id),
+    ).toEqual(["C-005", "C-017", "C-018", "C-019", "C-020"]);
+  });
+});

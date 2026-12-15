@@ -17,7 +17,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "NYC - 2015.pdf"
+    "fileName": "NYC - 2015.pdf",
+    "sets": [
+      "worst-cases"
+    ]
   },
   {
     "id": "C-006",
@@ -137,7 +140,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Phoenix, USA 2022.pdf"
+    "fileName": "Phoenix, USA 2022.pdf",
+    "sets": [
+      "worst-cases"
+    ]
   },
   {
     "id": "C-018",
@@ -147,7 +153,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Santiago, Chile 2022.pdf"
+    "fileName": "Santiago, Chile 2022.pdf",
+    "sets": [
+      "worst-cases"
+    ]
   },
   {
     "id": "C-019",
@@ -157,7 +166,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Peñalolén, Chile 2022.pdf"
+    "fileName": "Peñalolén, Chile 2022.pdf",
+    "sets": [
+      "worst-cases"
+    ]
   },
   {
     "id": "C-020",
@@ -167,7 +179,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Guadalajara, México 2022.pdf"
+    "fileName": "Guadalajara, México 2022.pdf",
+    "sets": [
+      "worst-cases"
+    ]
   },
   {
     "id": "C-021",

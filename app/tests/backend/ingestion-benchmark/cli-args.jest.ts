@@ -39,6 +39,10 @@ describe("parseArgs", () => {
     });
   });
 
+  it("parses --set worst-cases", () => {
+    expect(parseArgs(["--set", "worst-cases"]).set).toBe("worst-cases");
+  });
+
   it("rejects an unknown flag", () => {
     expect(() => parseArgs(["--bogus"])).toThrow(/Unknown flag: --bogus/);
   });

@@ -53,6 +53,9 @@ npx tsx scripts/pdf-benchmark.ts --cases C-004,C-010
 npx tsx scripts/pdf-benchmark.ts --set validated --eligible --dry-run
 npx tsx scripts/pdf-benchmark.ts --set validated --eligible
 
+# Run a named set: the cases tagged with it in the manifest, from any block.
+npx tsx scripts/pdf-benchmark.ts --set worst-cases --dry-run
+
 # Run and record the result as the new baseline for these cases.
 npx tsx scripts/pdf-benchmark.ts --cases C-004,C-010 --update-baseline
 
@@ -63,7 +66,7 @@ npx tsx scripts/pdf-benchmark.ts --rescore ../docs/ingestion-accuracy-runs/<run-
 | Flag                             | Effect                                                                                                                                                                                                          |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--cases C-004,C-010`            | Explicit case ids.                                                                                                                                                                                              |
-| `--set validated\|held-out\|dev` | All cases of one block. `--cases`, `--set` or `--all` is required, only one.                                                                                                                                    |
+| `--set validated\|held-out\|dev\|worst-cases` | All cases of one block, or of a named set: the cases whose manifest entry lists it in `sets` (`worst-cases`: C-005, C-017, C-018, C-019, C-020, the weakest GHGI cases as of 2026-12). A named set cuts across blocks; the report still groups results by block. `--cases`, `--set` or `--all` is required, only one. |
 | `--eligible`                     | Keep cases with `textTables: true` that are not total-only. Combines with `--set`.                                                                                                                              |
 | `--all`                          | Every case in the manifest, run in groups of at most 10 files with one report. Exclusive with `--cases` and `--set`. Cases whose PDF or key is missing locally are left out and the run is marked `incomplete`. |
 | `--runs N`                       | Attempts per case. Default 3. Any other value marks the run `exploratory`: it is reported but cannot update the baseline.                                                                                       |
@@ -89,7 +92,7 @@ With `--all`, a missing PDF or key does not stop the run: the case is left out a
    npx tsx scripts/pdf-benchmark/export-answer-keys.ts /path/to/GHGI_PDF_answer_keys.xlsx /path/to/answer-keys.json
    ```
 
-3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`. Held-out cases are kept out of rule writing; do not tune the import on them.
+3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`, optional `sets` (named sets the case belongs to, for `--set`). Held-out cases are kept out of rule writing; do not tune the import on them.
 4. Put the PDF in a folder listed in `pdfDir`.
 5. Run `--cases <id> --dry-run`, then one real run: `--cases <id>`.
 

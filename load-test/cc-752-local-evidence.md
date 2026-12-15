@@ -2,6 +2,8 @@
 
 Date: 2026-08-21
 
+Historical report: the measurements below describe the two commits and local setup recorded here, not the current branch or a deployed environment. Raw k6 summaries and process-memory samples are not included in `load-test/`; this documentation audit did not reproduce or independently validate those measurements.
+
 ## Test setup
 
 - Target: local CityCatalyst production build, backed by PostgreSQL 16 in Docker.
@@ -32,3 +34,11 @@ Date: 2026-08-21
 The local comparison reproduces the failure mode: the old cron endpoint performs the catalog backfills synchronously, becomes saturated, and grows to approximately 1 GiB of process memory. The fixed endpoint only polls HIAP jobs and remains responsive under the same synthetic load and database profile.
 
 This is controlled local evidence, not production or Kubernetes evidence. The next validation step is the same k6 profile against an approved staging target while collecting pod restarts and `kubectl top` memory samples.
+## Verified scope of the current implementation
+
+- `app/src/app/api/v1/cron/check-hiap-jobs/route.ts` returns `checkedJobs`, `completedJobs`, `startedBatches`, and `durationMs` without catalog-backfill counters. It also checks pending jobs and can start queued batches; “polling-only” means catalog reconciliation is excluded, not that the endpoint has no side effects.
+- `app/scripts/hiap-catalog-backfill.ts` runs catalog repair separately. The route regression test in `app/tests/api/check-hiap-jobs-route.jest.ts` asserts that the polling request does not invoke the legacy backfills or return their counters.
+- `app/scripts/seed-hiap-load-test.ts` creates successful rankings, with three actions per ranking. This fixture exercises polling with no pending work when the database contains only the fixture; it does not establish performance while checking active jobs or starting queued batches. Its payload setting creates a 32 KiB string inside `subactions`; the serialized JSON object has additional overhead.
+- `load-test/hiap_cron.js` performs two checks per request: HTTP 200 and the response contract. Thus the reported 240/240 checks for 120 requests is the combined check count, not 240 separate response-contract checks. The recorded 2 requests/second for 60 seconds is a run-specific profile; the current script defaults to 1 request/second for five minutes.
+
+The baseline commit contains synchronous catalog-backfill calls, and the fixed commit removes them. That source comparison supports the implementation explanation, but does not independently verify the latency, memory, or failure-rate results above. Staging and Kubernetes validation remain outside this historical local report.

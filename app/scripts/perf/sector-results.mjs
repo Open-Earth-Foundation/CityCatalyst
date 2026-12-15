@@ -1,4 +1,4 @@
-// From app/: BASE_URL=http://localhost:3102 PHASE=before ~/.cache/citycatalyst-perf/exclusive.sh agent2-before node scripts/perf/sector-results.mjs
+// From app/: BASE_URL=http://localhost:3102 PHASE=before node scripts/perf/sector-results.mjs
 // Repeat with PHASE=after. MODE=api or MODE=browser runs one half.
 // MODE=details verifies the source drawer with a controlled activity record.
 // PROFILE=desktop|mobile and CASE=small|medium|heavy split browser runs.
@@ -14,7 +14,7 @@ const shared =
   process.env.PERF_DIR ?? join(homedir(), ".cache/citycatalyst-perf");
 const base = process.env.BASE_URL ?? "http://localhost:3102";
 const phase = process.env.PHASE ?? "before";
-const out = join(shared, "results", `agent2-${phase}`);
+const out = join(shared, "results", `sector-${phase}`);
 await mkdir(out, { recursive: true });
 const { populatedCity } = JSON.parse(
   await readFile(join(shared, "fixtures.json")),
@@ -121,7 +121,7 @@ if (!process.env.MODE || process.env.MODE === "api") {
         const name = `${id}-${sector}`;
         const baseline = JSON.parse(
           await readFile(
-            join(shared, "results", "agent2-before", name + ".json"),
+            join(shared, "results", "sector-before", name + ".json"),
           ),
         );
         const legacy = JSON.parse(await readFile(join(out, name + ".json")));
@@ -229,7 +229,7 @@ if (process.env.MODE === "details") {
     if (phase === "after") {
       const previous = JSON.parse(
         await readFile(
-          join(shared, "results", "agent2-before", "details.json"),
+          join(shared, "results", "sector-before", "details.json"),
         ),
       );
       assert.deepEqual(report.details, previous);

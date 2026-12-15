@@ -81,3 +81,19 @@ instead, and writes its results to that file after every run.
 - `next start` listens on every interface. Pass `-H 127.0.0.1` for benchmark servers.
 - The dashboard's HIAP read path writes selection state, so use a private copy of the
   database if others share the fixture.
+
+## Compare sector totals
+
+In `app/`, use the same synthetic fixture for both servers. Keep storage files
+outside the checkout. The commands below assume both local servers share a
+fixture session secret and use HTTP. Use separate session files if they differ.
+
+```bash
+export PERF_DIR="$HOME/.cache/citycatalyst-perf"
+export STORAGE_STATE="$PERF_DIR/state.json"
+node scripts/perf/login.mjs http://localhost:3100 "$STORAGE_STATE" >/dev/null
+BASE_URL=http://localhost:3100 PHASE=before MODE=api node scripts/perf/sector-results.mjs
+BASE_URL=http://localhost:3101 PHASE=after MODE=api node scripts/perf/sector-results.mjs
+```
+
+The second run checks full responses and summary totals for six sectors across two inventories.

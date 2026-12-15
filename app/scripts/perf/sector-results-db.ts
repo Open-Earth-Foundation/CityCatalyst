@@ -1,4 +1,4 @@
-// From app/: ~/.cache/citycatalyst-perf/exclusive.sh agent2-db node --env-file=.env --import tsx scripts/perf/sector-results-db.ts
+// From app/: node --env-file=.env --import tsx scripts/perf/sector-results-db.ts
 // The app's production listener is measured by sector-results.mjs. This script
 // runs the same service and route serialization directly to isolate their costs.
 import { readFileSync } from "node:fs";

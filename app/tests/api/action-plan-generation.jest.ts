@@ -13,6 +13,7 @@ import {
   jest,
 } from "@jest/globals";
 import { db } from "@/models";
+import type { ActionPlan } from "@/models/ActionPlan";
 import { randomUUID } from "node:crypto";
 import { setupTests } from "../helpers";
 import {
@@ -323,7 +324,7 @@ describe("Action Plan Generation", () => {
     it("sends correct payload to start_plan_creation", async () => {
       // Locode mismatch would fail DB validation; this test only covers HIAP payload.
       jest.spyOn(ActionPlanService, "upsertActionPlan").mockResolvedValueOnce({
-        actionPlan: { id: randomUUID() } as any,
+        actionPlan: { id: randomUUID() } as ActionPlan,
         created: false,
       });
 
@@ -545,7 +546,7 @@ describe("Action Plan Generation", () => {
     it("extracts country code from locode (first 2 chars)", async () => {
       // Locode mismatch would fail DB validation; this test only covers countryCode.
       jest.spyOn(ActionPlanService, "upsertActionPlan").mockResolvedValueOnce({
-        actionPlan: { id: randomUUID() } as any,
+        actionPlan: { id: randomUUID() } as ActionPlan,
         created: false,
       });
 

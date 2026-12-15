@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { Box, Drawer, HStack, Icon, Portal, VStack } from "@chakra-ui/react";
+import { Box, HStack, Icon, Portal, VStack } from "@chakra-ui/react";
 import type { IconType } from "react-icons";
 import {
   LuBus,
@@ -15,6 +15,15 @@ import {
 } from "react-icons/lu";
 import type { TFunction } from "i18next";
 import type { MeedTone } from "@/app/[lng]/cities/[cityId]/MEED/components/MeedStatusTag";
+import {
+  DrawerBackdrop,
+  DrawerBody,
+  DrawerCloseTrigger,
+  DrawerContent,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { CloseButton } from "@/components/ui/close-button";
 import { BodyMedium, BodySmall } from "@/components/package/Texts/Body";
 import { Overline } from "@/components/package/Texts/Overline";
@@ -231,7 +240,7 @@ export function ShiftDrawer({
     ? row.interventions
     : row.interventions.slice(0, FIRST_INTERVENTIONS);
   return (
-    <Drawer.Root
+    <DrawerRoot
       open
       onOpenChange={(e) => {
         if (!e.open) onClose();
@@ -240,169 +249,167 @@ export function ShiftDrawer({
       size={{ base: "full", md: "lg" }}
     >
       <Portal>
-        <Drawer.Backdrop />
-        <Drawer.Positioner>
-          <Drawer.Content bg="base.light" data-testid="shift-drawer">
-            <Drawer.Header
-              display="flex"
-              flexDirection="column"
-              alignItems="stretch"
-              gap="m"
-              px="xl"
-              pt="xl"
-              pb="l"
-              borderBottomWidth="1px"
-              borderColor="border.overlay"
+        <DrawerBackdrop />
+        <DrawerContent portalled={false} bg="base.light" data-testid="shift-drawer">
+          <DrawerHeader
+            display="flex"
+            flexDirection="column"
+            alignItems="stretch"
+            gap="m"
+            px="xl"
+            pt="xl"
+            pb="l"
+            borderBottomWidth="1px"
+            borderColor="border.overlay"
+          >
+            <HStack
+              justifyContent="space-between"
+              alignItems="center"
+              gap="s"
             >
-              <HStack
-                justifyContent="space-between"
-                alignItems="center"
-                gap="s"
-              >
-                <HStack gap="xs" alignItems="center">
-                  <Icon
-                    as={SECTOR_ICON[row.sector]}
-                    boxSize="16px"
-                    color="content.secondary"
-                  />
-                  <Overline color="content.tertiary">
-                    {sectorLabel} · {t(`m-kind-${shift.kind}`)}
-                  </Overline>
-                </HStack>
-                <Drawer.CloseTrigger asChild>
-                  <CloseButton
-                    size="sm"
-                    color="content.secondary"
-                    aria-label={t("next-drawer-close")}
-                  />
-                </Drawer.CloseTrigger>
+              <HStack gap="xs" alignItems="center">
+                <Icon
+                  as={SECTOR_ICON[row.sector]}
+                  boxSize="16px"
+                  color="content.secondary"
+                />
+                <Overline color="content.tertiary">
+                  {sectorLabel} · {t(`m-kind-${shift.kind}`)}
+                </Overline>
               </HStack>
-              <Drawer.Title asChild>
-                <TitleLarge color="content.primary">{name}</TitleLarge>
-              </Drawer.Title>
-              <BodyMedium color="content.primary">
-                {pick(shift.definition, lng)}
-              </BodyMedium>
-              {shift.groups.length > 0 && (
-                <BodySmall color="content.secondary" data-testid="shift-covers">
-                  {t("m-next-covers")}:{" "}
-                  {shift.groups.map((g) => pick(g, lng)).join(" · ")}
-                </BodySmall>
-              )}
-            </Drawer.Header>
+              <DrawerCloseTrigger asChild>
+                <CloseButton
+                  size="sm"
+                  color="content.secondary"
+                  aria-label={t("next-drawer-close")}
+                />
+              </DrawerCloseTrigger>
+            </HStack>
+            <DrawerTitle asChild>
+              <TitleLarge color="content.primary">{name}</TitleLarge>
+            </DrawerTitle>
+            <BodyMedium color="content.primary">
+              {pick(shift.definition, lng)}
+            </BodyMedium>
+            {shift.groups.length > 0 && (
+              <BodySmall color="content.secondary" data-testid="shift-covers">
+                {t("m-next-covers")}:{" "}
+                {shift.groups.map((g) => pick(g, lng)).join(" · ")}
+              </BodySmall>
+            )}
+          </DrawerHeader>
 
-            <Drawer.Body px="xl" py="0">
-              <VStack alignItems="stretch" gap="xl" pb="xl">
-                <VStack alignItems="stretch" gap="m" pt="xl">
-                  <Overline color="content.tertiary">
-                    {t("next-drawer-glance")}
-                  </Overline>
-                  <Box
-                    display="grid"
-                    gridTemplateColumns={{ base: "1fr", sm: "1fr 1fr" }}
-                    gap="l"
-                  >
-                    <Fact
-                      icon={LuTrendingDown}
-                      label={t("m-next-fact-reduction")}
-                      info={t("m-next-info-reduction")}
-                      tone={REDUCTION_TONE[row.reduction]}
-                    >
-                      {t(`m-next-reduction-${row.reduction}`)}
-                    </Fact>
-                    <PlainFact
-                      icon={LuCalendarClock}
-                      label={t("m-next-fact-timeline")}
-                    >
-                      {t(`m-next-timeline-${shift.timeline ?? "none"}`)}
-                    </PlainFact>
-                    <PlainFact
-                      icon={LuLandmark}
-                      label={t("m-next-fact-reference")}
-                    >
-                      {shift.policyDocuments.length > 0
-                        ? t("m-next-ref-yes")
-                        : t("m-next-ref-no")}
-                    </PlainFact>
-                    <PlainFact
-                      icon={LuTrendingDown}
-                      label={t("m-next-fact-range")}
-                    >
-                      {t("m-next-range", {
-                        min: formatTonnes(row.reductionRange[0], lng),
-                        max: formatTonnes(row.reductionRange[1], lng),
-                      })}
-                    </PlainFact>
-                  </Box>
-                  <BodySmall
-                    color="content.secondary"
-                    data-testid="shift-open-note"
-                  >
-                    {t("m-next-not-shift-level")}
-                  </BodySmall>
-                </VStack>
-
-                <Section
-                  title={t("m-next-interventions", {
-                    count: row.interventions.length,
-                  })}
+          <DrawerBody px="xl" py="0">
+            <VStack alignItems="stretch" gap="xl" pb="xl">
+              <VStack alignItems="stretch" gap="m" pt="xl">
+                <Overline color="content.tertiary">
+                  {t("next-drawer-glance")}
+                </Overline>
+                <Box
+                  display="grid"
+                  gridTemplateColumns={{ base: "1fr", sm: "1fr 1fr" }}
+                  gap="l"
                 >
-                  <BodySmall color="content.secondary">
-                    {row.interventions.length > 0
-                      ? t("m-next-interventions-note")
-                      : t("m-next-interventions-none")}
-                  </BodySmall>
-                  {shown.map((i) => (
-                    <Intervention key={i.id} i={i} t={t} />
-                  ))}
-                  {row.interventions.length > FIRST_INTERVENTIONS && (
-                    <Box>
-                      <TextLink arrow={false} onClick={() => setAll(!all)}>
-                        {all
-                          ? t("m-next-show-fewer")
-                          : t("m-next-show-all", {
-                              count: row.interventions.length,
-                            })}
-                      </TextLink>
-                    </Box>
-                  )}
-                </Section>
-
-                <Section title={t("m-next-fact-reference")}>
-                  <BodySmall color="content.secondary">
+                  <Fact
+                    icon={LuTrendingDown}
+                    label={t("m-next-fact-reduction")}
+                    info={t("m-next-info-reduction")}
+                    tone={REDUCTION_TONE[row.reduction]}
+                  >
+                    {t(`m-next-reduction-${row.reduction}`)}
+                  </Fact>
+                  <PlainFact
+                    icon={LuCalendarClock}
+                    label={t("m-next-fact-timeline")}
+                  >
+                    {t(`m-next-timeline-${shift.timeline ?? "none"}`)}
+                  </PlainFact>
+                  <PlainFact
+                    icon={LuLandmark}
+                    label={t("m-next-fact-reference")}
+                  >
                     {shift.policyDocuments.length > 0
-                      ? t("m-next-policy-note")
-                      : t("m-next-reference-none")}
-                  </BodySmall>
-                  {shift.policyDocuments.map((d) => (
-                    <BodyMedium key={d} color="content.primary">
-                      {d}
-                    </BodyMedium>
-                  ))}
-                  {shift.policyProvision && (
-                    <BodySmall color="content.secondary">
-                      {t("m-next-reference-provision", {
-                        provision: shift.policyProvision,
-                      })}
-                    </BodySmall>
-                  )}
-                </Section>
-
-                <Section title={t("m-next-funding-title")}>
-                  <BodySmall color="content.secondary">
-                    {t("m-next-funding-note")}
-                  </BodySmall>
-                </Section>
-
-                <BodySmall color="content.tertiary">
-                  {t("m-next-illustrative")}
+                      ? t("m-next-ref-yes")
+                      : t("m-next-ref-no")}
+                  </PlainFact>
+                  <PlainFact
+                    icon={LuTrendingDown}
+                    label={t("m-next-fact-range")}
+                  >
+                    {t("m-next-range", {
+                      min: formatTonnes(row.reductionRange[0], lng),
+                      max: formatTonnes(row.reductionRange[1], lng),
+                    })}
+                  </PlainFact>
+                </Box>
+                <BodySmall
+                  color="content.secondary"
+                  data-testid="shift-open-note"
+                >
+                  {t("m-next-not-shift-level")}
                 </BodySmall>
               </VStack>
-            </Drawer.Body>
-          </Drawer.Content>
-        </Drawer.Positioner>
+
+              <Section
+                title={t("m-next-interventions", {
+                  count: row.interventions.length,
+                })}
+              >
+                <BodySmall color="content.secondary">
+                  {row.interventions.length > 0
+                    ? t("m-next-interventions-note")
+                    : t("m-next-interventions-none")}
+                </BodySmall>
+                {shown.map((i) => (
+                  <Intervention key={i.id} i={i} t={t} />
+                ))}
+                {row.interventions.length > FIRST_INTERVENTIONS && (
+                  <Box>
+                    <TextLink arrow={false} onClick={() => setAll(!all)}>
+                      {all
+                        ? t("m-next-show-fewer")
+                        : t("m-next-show-all", {
+                            count: row.interventions.length,
+                          })}
+                    </TextLink>
+                  </Box>
+                )}
+              </Section>
+
+              <Section title={t("m-next-fact-reference")}>
+                <BodySmall color="content.secondary">
+                  {shift.policyDocuments.length > 0
+                    ? t("m-next-policy-note")
+                    : t("m-next-reference-none")}
+                </BodySmall>
+                {shift.policyDocuments.map((d) => (
+                  <BodyMedium key={d} color="content.primary">
+                    {d}
+                  </BodyMedium>
+                ))}
+                {shift.policyProvision && (
+                  <BodySmall color="content.secondary">
+                    {t("m-next-reference-provision", {
+                      provision: shift.policyProvision,
+                    })}
+                  </BodySmall>
+                )}
+              </Section>
+
+              <Section title={t("m-next-funding-title")}>
+                <BodySmall color="content.secondary">
+                  {t("m-next-funding-note")}
+                </BodySmall>
+              </Section>
+
+              <BodySmall color="content.tertiary">
+                {t("m-next-illustrative")}
+              </BodySmall>
+            </VStack>
+          </DrawerBody>
+        </DrawerContent>
       </Portal>
-    </Drawer.Root>
+    </DrawerRoot>
   );
 }
 

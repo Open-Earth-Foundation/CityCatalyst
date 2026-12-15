@@ -182,7 +182,7 @@ export default function ReviewConfirmStep({
         return {
           sourceColumn: row.sourceLabel,
           mappedField: mapped,
-          sampleValue: `${formatNumber(row.value, numberFormat)} tCO2e`,
+          sampleValue: `${formatNumber(row.value, numberFormat)} ${t("import-review-col-value")}`,
         };
       })
     : [];
@@ -336,7 +336,7 @@ export default function ReviewConfirmStep({
                       )}
                     </Text>
                     <Text fontSize="headline.sm" fontWeight="bold">
-                      tCO2e
+                      {t("import-review-col-value")}
                     </Text>
                   </HStack>
                   <Text fontSize="body.sm" color="content.tertiary">
@@ -354,7 +354,7 @@ export default function ReviewConfirmStep({
                     {formatTonnes(extractionSummary.importedSum)}
                   </Text>
                   <Text fontSize="headline.sm" fontWeight="bold">
-                    tCO₂e
+                    {t("import-review-col-value")}
                   </Text>
                 </HStack>
                 <Text fontSize="body.sm" color="content.tertiary">

@@ -28,6 +28,10 @@ export const DrawerCloseTrigger = React.forwardRef<
   HTMLButtonElement,
   ChakraDrawer.CloseTriggerProps
 >(function DrawerCloseTrigger(props, ref) {
+  if (props.asChild) {
+    return <ChakraDrawer.CloseTrigger ref={ref} {...props} />
+  }
+
   return (
     <ChakraDrawer.CloseTrigger
       position="absolute"

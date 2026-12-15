@@ -316,11 +316,6 @@
       "count": 1
     }
   },
-  "src/components/ChatBot/chat-popover.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/components/ChatBot/clima-ai-assistant-disclaimer-dialog.tsx": {
     "conventions/ui-wrapper-compound": {
       "count": 9
@@ -588,11 +583,6 @@
       "count": 2
     }
   },
-  "src/components/steps/GHGI/import/review-confirm-step.tsx": {
-    "i18next/no-literal-string": {
-      "count": 1
-    }
-  },
   "src/components/steps/GHGI/set-population-data-step.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -664,11 +654,6 @@
   },
   "src/util/translate.ts": {
     "conventions/no-console": {
-      "count": 2
-    }
-  },
-  "tests/api/action-plan-generation.jest.ts": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 2
     }
   },

@@ -26,4 +26,4 @@ An inventory with `isPublic` grants `PUBLIC_READER` by default, to anonymous and
 
 ## Options and errors
 
-`requireActive` is opt-in (`canCreateCity` enables it) and is separate from the frozen-organization mutation check in `app/src/util/api.ts`, which has its own exceptions; neither applies to every permission check. Missing resources normally produce typed 404s from `app/src/util/permission-errors.ts`, but the inventory loader in `ResourceLoader.ts` throws a plain error when no inventory exists, for example on the global-admin path.
+`requireActive` is opt-in (`canCreateCity` enables it) and is separate from the frozen-organization mutation check in `app/src/util/api.ts`, which has its own exceptions; neither applies to every permission check. A missing inventory returns a typed 404 when loading the resource.

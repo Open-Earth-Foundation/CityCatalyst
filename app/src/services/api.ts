@@ -423,17 +423,14 @@ export const api = baseApi.injectEndpoints({
         {
           inventoryId: string;
           sector: string;
+          includeActivities?: boolean;
         }
       >({
-        query: ({
-          inventoryId,
-          sector,
-        }: {
-          inventoryId: string;
-          sector: string;
-        }) => {
-          return `inventory/${inventoryId}/results/${sector}`;
-        },
+        query: ({ inventoryId, sector, includeActivities }) => ({
+          url: `inventory/${inventoryId}/results/${sector}`,
+          params:
+            includeActivities === false ? { includeActivities } : undefined,
+        }),
         transformResponse: (response: { data: SectorBreakdownResponse }) =>
           response.data,
         providesTags: ["SectorBreakdown"],
@@ -2031,7 +2028,7 @@ export const api = baseApi.injectEndpoints({
         query: ({ cityId, lng = "en", isPublic = false }) => {
           const basePath = isPublic
             ? `public/city/${cityId}/dashboard`
-            : `city/${cityId}/dashboard`;
+            : `city/${cityId}/dashboard/`;
           return `${basePath}?lng=${lng}`;
         },
         transformResponse: (response: { data: CityDashboardResponse }) =>

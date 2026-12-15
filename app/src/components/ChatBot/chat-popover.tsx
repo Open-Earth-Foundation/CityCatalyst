@@ -2,7 +2,7 @@
 
 import { Icon, PopoverHeader, useDisclosure } from "@chakra-ui/react";
 import React, { useCallback, useEffect, useState } from "react";
-import type { ChatBotProps } from "./chat-bot";
+import ChatBot, { type ChatBotProps } from "./chat-bot";
 import ClimaAIAssistantDisclaimerDialog from "./clima-ai-assistant-disclaimer-dialog";
 import { useTranslation } from "@/i18n/client";
 import { AskAiIcon } from "../icons";
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/popover";
 
 import { Button } from "@/components/ui/button";
-import { toaster } from "@/components/ui/toaster";
 import { OpenChangeDetails } from "@zag-js/popover";
 import { api } from "@/services/api";
 import { useAIButtonPosition } from "@/hooks/useAIButtonPosition";
@@ -29,42 +28,13 @@ export default function ChatPopover({
   lng?: string;
   inventoryId?: string; // optional value to override the default inventory ID
 }) {
-  const { open, onOpen: showChat, onClose } = useDisclosure();
-  const inputRef = React.useRef<HTMLTextAreaElement>(null);
+  const { open, onOpen, onClose } = useDisclosure();
+  const inputRef = React.useRef(null);
   const { t } = useTranslation(lng as string, "chat");
-  const [ChatBot, setChatBot] = useState<React.ComponentType<ChatBotProps>>();
-  const [isOpening, setIsOpening] = useState(false);
-
-  // Start fetching the chat body when someone reaches for the launcher, so
-  // the first open rarely waits for the whole download. Sessions that never
-  // approach the button still skip it.
-  const preloadChat = useCallback(() => {
-    void import("./chat-bot").catch(() => undefined);
-  }, []);
-
-  const onOpen = useCallback(async () => {
-    if (ChatBot) {
-      showChat();
-      return;
-    }
-    if (isOpening) return;
-
-    setIsOpening(true);
-    try {
-      const { default: ChatContent } = await import("./chat-bot");
-      // Mount the input when opening so the popover can focus it. Keep the
-      // component mounted on subsequent closes to preserve the conversation.
-      setChatBot(() => ChatContent);
-      showChat();
-    } catch {
-      toaster.create({ title: t("an-error-occurred"), type: "error" });
-    } finally {
-      setIsOpening(false);
-    }
-  }, [ChatBot, isOpening, showChat, t]);
 
   // Disclaimer dialog state
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [hasAcceptedDisclaimer, setHasAcceptedDisclaimer] = useState(false);
 
   // Context-specific suggestions injected by external components via custom event
   const [contextSuggestions, setContextSuggestions] =
@@ -78,25 +48,35 @@ export default function ChatPopover({
   const effectiveInventoryId =
     inventoryId ?? userInfo?.defaultInventoryId ?? undefined;
 
+  // Check if user has accepted disclaimer on mount
+  useEffect(() => {
+    const disclaimerAccepted = localStorage.getItem(
+      "clima-ai-disclaimer-accepted",
+    );
+    setHasAcceptedDisclaimer(disclaimerAccepted === "true");
+  }, []);
+
   const onOpenChange = useCallback(
     (e: OpenChangeDetails) => {
       if (!e.open) {
         onClose();
-      } else if (
-        localStorage.getItem("clima-ai-disclaimer-accepted") !== "true"
-      ) {
-        setShowDisclaimer(true);
       } else {
-        void onOpen();
+        // Check if user needs to see disclaimer first
+        if (!hasAcceptedDisclaimer) {
+          setShowDisclaimer(true);
+        } else {
+          onOpen();
+        }
       }
     },
-    [onClose, onOpen],
+    [hasAcceptedDisclaimer, onClose, onOpen],
   );
 
   const handleDisclaimerAccept = () => {
     localStorage.setItem("clima-ai-disclaimer-accepted", "true");
+    setHasAcceptedDisclaimer(true);
     setShowDisclaimer(false);
-    void onOpen();
+    onOpen();
   };
 
   // Allow external components to open the popover via a custom event.
@@ -166,10 +146,6 @@ export default function ChatPopover({
             whiteSpace="nowrap"
             fontFamily="heading"
             aria-label={t("ai-expert")}
-            aria-busy={isOpening}
-            loading={isOpening}
-            onPointerEnter={preloadChat}
-            onFocus={preloadChat}
             variant="solid"
             data-ai-button
           >
@@ -211,14 +187,12 @@ export default function ChatPopover({
             display="flex"
             flexDirection="column"
           >
-            {ChatBot && (
-              <ChatBot
-                inputRef={inputRef}
-                t={t}
-                inventoryId={effectiveInventoryId}
-                contextSuggestions={contextSuggestions}
-              />
-            )}
+            <ChatBot
+              inputRef={inputRef}
+              t={t}
+              inventoryId={effectiveInventoryId}
+              contextSuggestions={contextSuggestions}
+            />
           </PopoverBody>
           <PopoverCloseTrigger color="base.light" boxSize={10} mr={4} mt={4} />
         </PopoverContent>

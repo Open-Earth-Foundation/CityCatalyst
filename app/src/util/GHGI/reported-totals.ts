@@ -56,6 +56,26 @@ export function isOmittedGPCReference(
 }
 
 /**
+ * CIRIS structural refs that are not real GPC inventory boxes (CC-1406).
+ * I.7.3 / I.8.3 are CIRIS placeholders; IV.*.3 and V.*.3 are not in the GPC
+ * taxonomy. Skip them on import instead of surfacing "doesn't exist".
+ * III.*.3 and II.5.3 stay importable (omitted from totals / sibling-mapped).
+ */
+const NON_GPC_STRUCTURAL_REFS: ReadonlySet<string> = new Set([
+  "I.7.3",
+  "I.8.3",
+]);
+
+export function isNonGpcStructuralReference(
+  gpcReferenceNumber?: string | null,
+): boolean {
+  if (gpcReferenceNumber == null || gpcReferenceNumber === "") return false;
+  const ref = gpcReferenceNumber.trim();
+  if (NON_GPC_STRUCTURAL_REFS.has(ref)) return true;
+  return /^(IV|V)\.\d+\.3$/i.test(ref);
+}
+
+/**
  * A sector I-III subsector reference (`I.3`): its value has no scope split
  * (GPC Table 2.1, CC-1311). Sectors IV-V are reported per subsector anyway.
  */

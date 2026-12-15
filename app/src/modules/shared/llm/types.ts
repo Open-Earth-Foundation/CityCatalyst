@@ -73,7 +73,6 @@ export class LLMError extends Error {
 
 /** Roles that pick a model; keys of `models` in llm_config.yaml. */
 export const LLM_USES = [
-  "pdf_extraction",
   "visual_pdf",
   "crva_extraction",
   "file_interpretation",

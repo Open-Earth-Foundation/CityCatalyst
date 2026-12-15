@@ -16,6 +16,7 @@ import type { ImportRowIssue, ParentSupersededDetail } from "@/util/types";
 import { supersedeParentRows } from "./import/parent-child-rows";
 import { resolveImportedTotalCO2e } from "./InventoryImportService";
 import {
+  isNonGpcStructuralReference,
   isOmittedGPCReference,
   isUnsplitSubsectorRef,
 } from "@/util/GHGI/reported-totals";
@@ -185,6 +186,8 @@ export interface ECRFRowData {
   emissionFactorCH4?: number;
   emissionFactorN2O?: number;
   emissionFactorTotalCO2e?: number;
+  /** CIRIS "Emission factor - Data Quality" (high/medium/low). */
+  emissionFactorQuality?: string;
   /** File explanation for a notation key (CIRIS AD / method description). */
   notationExplanation?: string;
   year?: number;
@@ -325,6 +328,7 @@ export default class ECRFImportService {
     );
 
     let rowsSkippedEmptyEmissions = 0;
+    let rowsSkippedNonGpc = 0;
 
     // Process each row
     for (let i = 0; i < sheet.rows.length; i++) {
@@ -343,6 +347,11 @@ export default class ECRFImportService {
         ? row[headers[detectedColumns.gpcRefNo!]]?.toString().trim()
         : undefined;
       if (gpcRefNo === "") gpcRefNo = undefined;
+      // CC-1406: I.7.3 / IV.x.3 / V.x.3 are not GPC boxes — skip before taxonomy lookup.
+      if (isNonGpcStructuralReference(gpcRefNo)) {
+        rowsSkippedNonGpc += 1;
+        continue;
+      }
       const statedReference = gpcRefNo;
       const statedScope = scopeHeader
         ? row[scopeHeader]?.toString()
@@ -682,10 +691,9 @@ export default class ECRFImportService {
         : undefined;
 
       const activityDataQualityHeader = this.findHeader(headers, [
+        "activity data - data quality",
         "activity data quality",
         "activity_data_quality",
-        "data quality",
-        "data_quality",
       ]);
       const activityDataQuality = activityDataQualityHeader
         ? row[activityDataQualityHeader]?.toString().trim()
@@ -814,6 +822,23 @@ export default class ECRFImportService {
         ],
       );
 
+      const emissionFactorQualityHeader =
+        detectedColumns.emissionFactorQuality !== undefined
+          ? headers[detectedColumns.emissionFactorQuality]
+          : this.findHeader(
+              headers,
+              [
+                "emission factor - data quality",
+                "emission factor data quality",
+                "ef - data quality",
+                "ef data quality",
+              ],
+              { requireEmissionFactorHeader: true },
+            );
+      const emissionFactorQuality = emissionFactorQualityHeader
+        ? row[emissionFactorQualityHeader]?.toString().trim()
+        : undefined;
+
       // Empty emissions and no notation: silent skip (CIRIS template filler rows).
       const hasEmissions =
         hasSignedNumericValue(co2) ||
@@ -900,6 +925,7 @@ export default class ECRFImportService {
         emissionFactorCH4,
         emissionFactorN2O,
         emissionFactorTotalCO2e,
+        emissionFactorQuality,
         rowIndex: i,
         sourceRowNumber,
         errors: rowErrors.length > 0 ? rowErrors : undefined,
@@ -921,6 +947,11 @@ export default class ECRFImportService {
         warnings.push(`Row ${n}: ${row.errors[0]}`);
       }
     }
+    if (rowsSkippedNonGpc > 0) {
+      warnings.push(
+        `${rowsSkippedNonGpc} non-GPC structural row${rowsSkippedNonGpc === 1 ? "" : "s"} skipped`,
+      );
+    }
 
     const inferredYearFromFile =
       rows.find((r) => r.year != null)?.year ??
@@ -931,7 +962,7 @@ export default class ECRFImportService {
       requiresReferenceReview: true,
       errors,
       warnings,
-      rowCount: rows.length + rowsSkippedEmptyEmissions,
+      rowCount: rows.length + rowsSkippedEmptyEmissions + rowsSkippedNonGpc,
       validRowCount: validRows.length,
       rowsSkippedEmptyEmissions,
       inferredYearFromFile,
@@ -1111,6 +1142,7 @@ export default class ECRFImportService {
    */
   public static async fromExtractedRows(
     extractedRows: ExtractedRow[],
+    { inferMissingReferences = true } = {},
   ): Promise<ECRFImportResult> {
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -1160,22 +1192,21 @@ export default class ECRFImportService {
         row.sector?.trim() ?? "",
         row.subsector?.trim() ?? "",
       );
-      const activityHint =
-        row.activityType?.trim() || row.category?.trim() || undefined;
-      let gpcRefNo =
-        row.gpcRefNo?.trim() ||
-        resolveGpcRefFromLabels({
+      let gpcRefNo = row.gpcRefNo?.trim() || null;
+      if (!gpcRefNo && inferMissingReferences) {
+        gpcRefNo = resolveGpcRefFromLabels({
           sector: row.sector,
           subsector: row.subsector,
-          fuelTypeOrActivity: activityHint,
+          fuelTypeOrActivity: row.activityType?.trim() || row.category,
           scopeLabel: row.scope,
-        }) ||
-        null;
+        });
+      }
 
       if (!gpcRefNo) {
-        errors.push(
-          `Row ${sourceRowNumber}: Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`,
-        );
+        const message = inferMissingReferences
+          ? `Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`
+          : "No GPC reference was extracted for this row";
+        errors.push(`Row ${sourceRowNumber}: ${message}`);
         rows.push({
           gpcRefNo: "",
           sectorId: "",
@@ -1185,12 +1216,17 @@ export default class ECRFImportService {
           rowIndex: i,
           sourceRowNumber,
           sourceLabel:
-            [sector, subsector].filter(Boolean).join(" / ") || undefined,
+            [sector, subsector].filter(Boolean).join(" / ") ||
+            row.category ||
+            undefined,
           issue: "gpc-reference-unresolved",
-          errors: [
-            `Could not resolve GPC ref from sector "${sector}" and subsector "${subsector}"`,
-          ],
+          errors: [message],
         });
+        continue;
+      }
+
+      // CC-1406: structural non-GPC refs — skip silently (no red "doesn't exist").
+      if (isNonGpcStructuralReference(gpcRefNo)) {
         continue;
       }
 
@@ -1326,6 +1362,7 @@ export default class ECRFImportService {
         emissionFactorCH4: num(row.emissionFactorCH4),
         emissionFactorN2O: num(row.emissionFactorN2O),
         emissionFactorTotalCO2e: num(row.emissionFactorTotalCO2e),
+        emissionFactorQuality: row.emissionFactorQuality?.trim() || undefined,
         ...(row.omitFromTotal === true ? { omitFromTotal: true } : {}),
       });
     }

@@ -14,6 +14,7 @@ import ECRFImportService, {
 } from "@/backend/ECRFImportService";
 import {
   importRowSkipReason,
+  shouldSkipConflictingNotationOverwrite,
   shouldSkipInferredNotationOverwrite,
 } from "@/backend/InventoryImportService";
 import InventoryProgressService from "@/backend/InventoryProgressService";
@@ -113,6 +114,20 @@ describe("shouldSkipInferredNotationOverwrite", () => {
       shouldSkipInferredNotationOverwrite("no-occurrance", "document"),
     ).toBe(false);
     expect(shouldSkipInferredNotationOverwrite(null, "inferred")).toBe(false);
+  });
+});
+
+describe("shouldSkipConflictingNotationOverwrite", () => {
+  it("keeps the first notation when a later row mixes NE and NO on one ref", () => {
+    expect(
+      shouldSkipConflictingNotationOverwrite("not-estimated", "no-occurrance"),
+    ).toBe(true);
+    expect(
+      shouldSkipConflictingNotationOverwrite("not-estimated", "not-estimated"),
+    ).toBe(false);
+    expect(
+      shouldSkipConflictingNotationOverwrite(null, "no-occurrance"),
+    ).toBe(false);
   });
 });
 

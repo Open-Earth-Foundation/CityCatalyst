@@ -8,6 +8,7 @@ import {
 } from "@jest/globals";
 import { createHash } from "node:crypto";
 import { Op } from "sequelize";
+import { readMistralPages } from "@/backend/MistralOcrService";
 
 type AsyncMock = (...args: unknown[]) => Promise<unknown>;
 type MockTransaction = { LOCK: { UPDATE: string } };
@@ -93,10 +94,11 @@ jest.unstable_mockModule("@/backend/InventoryFileStorageService", () => ({
 }));
 jest.unstable_mockModule("@/backend/MistralOcrService", () => ({
   MistralOcrError,
+  readMistralPages,
   convertPdfUrlToMarkdown,
 }));
 jest.unstable_mockModule("@/backend/InventoryExtractionService", () => ({
-  extractInventoryFromDocument: extractRows,
+  extractInventoryFromPdf: extractRows,
 }));
 jest.unstable_mockModule("@/backend/GHGINativeInputCatalogService", () => ({
   syncGHGIImportedInventorySource,
@@ -514,7 +516,8 @@ describe("PdfOcrJob queue", () => {
       typeof extractInventoryRowsFromStoredMarkdown
     >[0];
     importedFindByPk.mockResolvedValue(importedFile);
-    inventoryFindByPk.mockResolvedValue({ year: 2024 });
+    inventoryFindByPk.mockResolvedValue({ year: 2024, city: { name: "Port" } });
+    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("%PDF-source"));
     getTextFile.mockResolvedValue(
       "<!-- page: 1 -->\n| Sector | tCO2e |\n|---|---:|\n| Energy | 12 |",
     );
@@ -539,11 +542,17 @@ describe("PdfOcrJob queue", () => {
         extractionSummary: extraction.summary,
       }),
     );
+    expect(extractRows).toHaveBeenLastCalledWith(
+      Buffer.from("%PDF-source"),
+      ["| Sector | tCO2e |\n|---|---:|\n| Energy | 12 |"],
+      { city: "Port", year: 2024 },
+      expect.any(Function),
+    );
     expect(getTextFile).toHaveBeenCalledTimes(2);
     expect(convertPdfUrlToMarkdown).not.toHaveBeenCalled();
   });
 
-  const runStoredExtraction = async () => {
+  const runStoredExtraction = async (structuredS3Key?: string) => {
     const importedFile = {
       inventoryId: "inventory-id",
       importStatus: "extracting",
@@ -557,12 +566,14 @@ describe("PdfOcrJob queue", () => {
       sourceType: "inventory_import",
       sourceId: "source-id",
       status: "succeeded",
+      structuredS3Key,
       resultS3Key: "result.md",
     } as unknown as Parameters<
       typeof extractInventoryRowsFromStoredMarkdown
     >[0];
     importedFindByPk.mockResolvedValue(importedFile);
-    inventoryFindByPk.mockResolvedValue({ year: 2022 });
+    inventoryFindByPk.mockResolvedValue({ year: 2022, city: { name: "Port" } });
+    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("%PDF-source"));
     getTextFile.mockResolvedValue("OCR Markdown");
     importedUpdate.mockImplementation(async (values) => {
       Object.assign(importedFile, values);
@@ -571,6 +582,78 @@ describe("PdfOcrJob queue", () => {
     await extractInventoryRowsFromStoredMarkdown(job, "extractor-1");
     return importedFile as typeof importedFile & { errorLog?: string };
   };
+
+  it("restores physical pages from the stored Mistral payload and reports progress without OCR", async () => {
+    const header = "Index\n\n<!-- page: 5 -->\nA printed marker";
+    getTextFile.mockResolvedValueOnce(
+      JSON.stringify({
+        provider: {
+          payload: {
+            pages: [
+              {
+                index: 1,
+                markdown: "[table](tbl-1.md)",
+                tables: [{ id: "tbl-1", content: "| 42 |" }],
+              },
+              { index: 0, markdown: header },
+            ],
+          },
+        },
+      }),
+    );
+    extractRows.mockImplementationOnce(
+      async (_bytes, _pages, _target, progress) => {
+        await (progress as (current: number, total: number) => Promise<void>)(
+          1,
+          2,
+        );
+        return extraction;
+      },
+    );
+    const file = await runStoredExtraction("artifact.json");
+    expect(getTextFile).toHaveBeenCalledTimes(1);
+    expect(getTextFile).toHaveBeenCalledWith("artifact.json");
+    expect(extractRows).toHaveBeenCalledWith(
+      Buffer.from("%PDF-source"),
+      [header, "| 42 |"],
+      { city: "Port", year: 2022 },
+      expect.any(Function),
+    );
+    expect(file.update).toHaveBeenCalledWith({
+      mappingConfiguration: expect.objectContaining({
+        extractionProgress: { current: 1, total: 2 },
+      }),
+    });
+    expect(file.importStatus).toBe("waiting_for_approval");
+    expect(file.mappingConfiguration.extractionProgress).toBeUndefined();
+    expect(convertPdfUrlToMarkdown).not.toHaveBeenCalled();
+  });
+
+  it("keeps blank pages in legacy combined Markdown", async () => {
+    getTextFile.mockResolvedValueOnce(
+      "<!-- page: 1 -->\nFirst\n\n<!-- page: 2 -->\n\n\n<!-- page: 3 -->\nThird",
+    );
+    extractRows.mockResolvedValueOnce(extraction);
+    await runStoredExtraction();
+    expect(extractRows.mock.calls[0][1]).toEqual(["First", "", "Third"]);
+  });
+
+  it("does not run a model or resubmit OCR when the source PDF is missing", async () => {
+    resolveImportedFileBuffer.mockResolvedValueOnce(null);
+    const file = await runStoredExtraction();
+    expect(file.importStatus).toBe("failed");
+    expect(file.mappingConfiguration.rows).toBeUndefined();
+    expect(extractRows).not.toHaveBeenCalled();
+    expect(convertPdfUrlToMarkdown).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on a malformed cached artifact without a fresh OCR request", async () => {
+    getTextFile.mockResolvedValueOnce('{"provider":{"payload":{"pages":[]}}}');
+    const file = await runStoredExtraction("artifact.json");
+    expect(file.importStatus).toBe("failed");
+    expect(extractRows).not.toHaveBeenCalled();
+    expect(convertPdfUrlToMarkdown).not.toHaveBeenCalled();
+  });
 
   it("fails a totals-only extraction with an i18n reason and keeps the summary (CC-1202)", async () => {
     const summary = {
@@ -643,7 +726,8 @@ describe("PdfOcrJob queue", () => {
       typeof extractInventoryRowsFromStoredMarkdown
     >[0];
     importedFindByPk.mockResolvedValue(importedFile);
-    inventoryFindByPk.mockResolvedValue({ year: 2024 });
+    inventoryFindByPk.mockResolvedValue({ year: 2024, city: { name: "Port" } });
+    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("%PDF-source"));
     getTextFile.mockResolvedValue("OCR Markdown");
     extractRows.mockResolvedValue(extraction);
     pdfOcrUpdate.mockResolvedValue([0]);

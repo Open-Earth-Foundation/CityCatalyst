@@ -1027,12 +1027,12 @@ export default function GhgiImportWizard({
                       (isExtracting || isExtractInProgress) && (
                         <Box w="full" mt={2}>
                           <Text fontSize="sm" color="content.tertiary" mb={2}>
-                            {extractionProgress && extractionProgress.total > 1
-                              ? t("extracting-chunk-progress", {
+                            {extractionProgress
+                              ? t("pdf-extraction-progress", {
                                   current: extractionProgress.current,
                                   total: extractionProgress.total,
                                 })
-                              : t("breaking-into-chunks")}
+                              : t("pdf-selecting-pages")}
                           </Text>
                           {extractionProgress &&
                           extractionProgress.total > 1 ? (

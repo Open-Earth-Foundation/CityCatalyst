@@ -18,7 +18,7 @@ function buildYaml(
   const pdf = overrides.pdf ?? ROLE;
   const crva = overrides.skipCrva ? "" : `  crva_extraction:\n${ROLE}`;
   return (
-    `models:\n  pdf_extraction:\n${pdf}` +
+    `models:\n  visual_pdf:\n${pdf}` +
     crva +
     `  file_interpretation:\n    name: gpt-4o-mini\n    temperature: 0\n` +
     `api:\n  timeout_ms: 1000\n  max_retries: 2\n` +
@@ -70,7 +70,6 @@ describe("LLM file config", () => {
 
   it("loads the versioned app/llm_config.yaml", () => {
     const config = loadLLMFileConfig();
-    expect(config.models.pdf_extraction).toEqual({ name: "gpt-5.6-luna" });
     expect(config.models.visual_pdf).toEqual({ name: "gpt-6.1-terra" });
     expect(config.models.crva_extraction).toEqual({ name: "gpt-5.6-luna" });
     expect(config.models.file_interpretation).toEqual({
@@ -81,11 +80,16 @@ describe("LLM file config", () => {
     expect(config.maxRetries).toBe(3);
   });
 
+  it("honors existing PDF model settings when upgrading a config file", () => {
+    const config = load(buildYaml().replace("visual_pdf:", "pdf_extraction:"));
+    expect(config.models.visual_pdf.name).toBe("gpt-5.6-luna");
+  });
+
   it("maps reasoning_effort to reasoningEffort", () => {
     const config = load(
       buildYaml({ pdf: `${ROLE}    reasoning_effort: "low"\n` }),
     );
-    expect(config.models.pdf_extraction.reasoningEffort).toBe("low");
+    expect(config.models.visual_pdf.reasoningEffort).toBe("low");
   });
 
   it("falls back to the default path when LLM_CONFIG_PATH is blank", () => {

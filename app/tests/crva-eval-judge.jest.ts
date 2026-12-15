@@ -804,8 +804,7 @@ describe("judgeClientConfig", () => {
       provider: "openai",
       apiKey: "test",
       models: {
-        pdf_extraction: { name: "a" },
-        visual_pdf: { name: "vision" },
+        visual_pdf: { name: "a" },
         crva_extraction: { name: "b", reasoningEffort: "low" },
         file_interpretation: { name: "c", temperature: 0 },
       },
@@ -814,7 +813,7 @@ describe("judgeClientConfig", () => {
     } as LLMConfig;
     const config = judgeClientConfig(base, MODEL);
     expect(config.models.crva_extraction).toEqual({ name: MODEL });
-    expect(config.models.pdf_extraction).toEqual({ name: "a" });
+    expect(config.models.visual_pdf).toEqual({ name: "a" });
     expect(config.apiKey).toBe("test");
     expect(base.models.crva_extraction.name).toBe("b");
   });

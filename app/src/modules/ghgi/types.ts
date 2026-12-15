@@ -374,6 +374,12 @@ export interface RequiredMappingOption {
 
 /** One row from AI extraction (Path C PDF). */
 export interface ExtractedRowDisplay {
+  page?: number | null;
+  scope?: string | null;
+  printedValue?: string | null;
+  unit?: string | null;
+  notationKey?: string | null;
+  uncertainty?: string | null;
   year: number | null;
   sector: string | null;
   subsector: string | null;
@@ -500,12 +506,22 @@ export interface ImportStatusResponse {
   /** GPC references in the file the inventory type does not require (e.g. Scope 3 in GPC BASIC). */
   rowsOutsideInventoryType?: string[];
   /**
+   * City master data for CIRIS review compare (CC-1406). File values stay on
+   * mappingConfiguration.cityContext; city data wins for the live inventory.
+   */
+  cityMasterData?: {
+    areaKm2?: number | null;
+    population?: number | null;
+    populationYear?: number | null;
+  };
+  /**
    * Full mapping payload from the imported file (Path B/C).
    * Includes `extractionProgress` while AI chunk work is in flight.
    */
   mappingConfiguration?: {
     extractionProgress?: { current: number; total?: number };
-    /** Totals and dropped-row counts from PDF extraction; drives the review warning. */
+    rows?: ExtractedRowDisplay[];
+    /** Extraction evidence and, for earlier imports, reconciliation notes. */
     extractionSummary?: ExtractionSummary;
     [key: string]: unknown;
   } | null;

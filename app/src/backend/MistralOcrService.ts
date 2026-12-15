@@ -158,11 +158,8 @@ export function buildMistralOcrRequest(
 // Keep physical page boundaries even when the source text itself contains page markers.
 type PagedOcrResult = MistralOcrResult & { pageMarkdown: string[] };
 
-export function mergeMistralPages(
-  response: unknown,
-  requestedModel: string,
-  annotationMode: PdfOcrAnnotationMode = "none",
-): PagedOcrResult {
+/** Reassemble stored OCR without a provider call or splitting on text in the PDF. */
+export function readMistralPages(response: unknown) {
   const parsed = responseSchema.safeParse(response);
   if (!parsed.success || parsed.data.pages.length === 0) {
     throw new MistralOcrError(
@@ -218,6 +215,15 @@ export function mergeMistralPages(
   const pageMarkdown = pages.map((page) =>
     assemblePageMarkdown(page, tablePages),
   );
+  return { pageMarkdown, model: parsed.data.model };
+}
+
+export function mergeMistralPages(
+  response: unknown,
+  requestedModel: string,
+  annotationMode: PdfOcrAnnotationMode = "none",
+): PagedOcrResult {
+  const { pageMarkdown, model } = readMistralPages(response);
   const markdown = pageMarkdown
     .map((text, i) => `<!-- page: ${i + 1} -->\n${text}`)
     .join("\n\n");
@@ -238,8 +244,8 @@ export function mergeMistralPages(
   return {
     markdown,
     pageMarkdown,
-    pageCount: pages.length,
-    model: parsed.data.model || requestedModel,
+    pageCount: pageMarkdown.length,
+    model: model || requestedModel,
     structured,
   };
 }

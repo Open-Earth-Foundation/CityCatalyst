@@ -421,11 +421,24 @@ export type CirisCityContext = {
   population?: number;
   populationYear?: number;
   landAreaKm2?: number;
+  /** e.g. "Administrative boundary" from CIRIS eCRF_1. */
+  boundaryType?: string;
+};
+
+/** Inventory-level fields from CIRIS eCRF_1 (kept with the import, not city master). */
+export type CirisInventorySourceMetadata = {
+  gwp?: string;
+  gasesIncluded?: string;
+  inventoryTool?: string;
+  methodology?: string;
+  compiler?: string;
+  /** eCRF_1 "Webpage" under Compiler/contact. */
+  webpage?: string;
 };
 
 function rowLabelAndNumber(
   row: Record<string, string | number | null>,
-): { label: string; value?: number } {
+): { label: string; value?: number; text?: string } {
   const texts: string[] = [];
   let value: number | undefined;
   for (const cell of Object.values(row)) {
@@ -437,35 +450,135 @@ function rowLabelAndNumber(
     const text = String(cell ?? "").trim();
     if (text) texts.push(text);
   }
-  return { label: texts.join(" ").toLowerCase(), value };
+  // Label cells usually precede the value cell; last non-numeric text is the value.
+  const text =
+    texts.length > 1 ? texts[texts.length - 1] : texts.length === 1 ? texts[0] : undefined;
+  return {
+    label: texts.join(" ").toLowerCase(),
+    value,
+    text,
+  };
 }
 
-/** Population, inventory year, and land area from CIRIS eCRF_1. */
+function ecrf1Sheet(
+  sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
+) {
+  return sheets.find((item) => /^ecrf_1$/i.test(item.name));
+}
+
+/** Population, inventory year, land area, and boundary type from CIRIS eCRF_1. */
 export function extractCirisCityContext(
   sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
 ): CirisCityContext | undefined {
-  const sheet = sheets.find((item) => /^ecrf_1$/i.test(item.name));
+  const sheet = ecrf1Sheet(sheets);
   if (!sheet) return undefined;
   const context: CirisCityContext = {};
   for (const row of sheet.rows) {
-    const { label, value } = rowLabelAndNumber(row);
-    if (value == null) continue;
-    if (/resident population within city boundary/i.test(label)) {
+    const { label, value, text } = rowLabelAndNumber(row);
+    if (/resident population within city boundary/i.test(label) && value != null) {
       context.population = value;
-    } else if (/land area \(km2\) within city boundary/i.test(label)) {
+    } else if (/land area \(km2\) within city boundary/i.test(label) && value != null) {
       context.landAreaKm2 = value;
-    } else if (/^boundary inventory year$|^inventory year$/.test(label)) {
+    } else if (
+      (/^boundary inventory year$|^inventory year$/.test(label) ||
+        /boundary inventory year/i.test(label)) &&
+      value != null
+    ) {
       if (value >= 1900 && value <= 2100) context.populationYear = value;
+    } else if (
+      /geographic boundary/i.test(label) &&
+      text &&
+      // Skip label-echoes when the value cell is empty / mis-keyed.
+      !/^(geographic boundary|boundary type|type of boundary)$/i.test(text)
+    ) {
+      // Prefer the geographic-boundary cell over looser "boundary type" matches
+      // (e.g. "Type of economy" must not become boundaryType).
+      context.boundaryType = text;
+    } else if (
+      !context.boundaryType &&
+      /boundary type|type of boundary/i.test(label) &&
+      text &&
+      !/type of economy/i.test(label) &&
+      !/^(geographic boundary|boundary type|type of boundary)$/i.test(text)
+    ) {
+      context.boundaryType = text;
     }
   }
   if (
     context.population == null &&
     context.landAreaKm2 == null &&
-    context.populationYear == null
+    context.populationYear == null &&
+    context.boundaryType == null
   ) {
     return undefined;
   }
   return context;
+}
+
+/** GWP, gases, tool, methodology, and compiler from CIRIS eCRF_1. */
+export function extractCirisInventorySourceMetadata(
+  sheets: Array<{ name: string; rows: Record<string, string | number | null>[] }>,
+): CirisInventorySourceMetadata | undefined {
+  const sheet = ecrf1Sheet(sheets);
+  if (!sheet) return undefined;
+  const meta: CirisInventorySourceMetadata = {};
+  for (const row of sheet.rows) {
+    const { label, text, value } = rowLabelAndNumber(row);
+    const stringValue =
+      text ?? (value != null ? String(value) : undefined);
+    if (!stringValue) continue;
+    // Skip the free-text "please explain GWP" prompt row — it is not the GWP value.
+    if (/please explain your choice of gwp/i.test(label)) {
+      continue;
+    }
+    // When the value cell is missing, rowLabelAndNumber echoes the label as
+    // `text`. Never persist field-name echoes (breaks eCRF_1 re-export).
+    const normalizedValue = stringValue.toLowerCase().replace(/\s+/g, " ").trim();
+    if (
+      /^(inventory tool used|greenhouse gases included in inventory|global warming potential|description of overall methodology and tools used|compiler name|webpage)$/i.test(
+        normalizedValue,
+      )
+    ) {
+      continue;
+    }
+    if (
+      /global warming potential/i.test(label) ||
+      (/\bgwp\b/i.test(label) && !/explain/i.test(label))
+    ) {
+      meta.gwp = stringValue;
+    } else if (/gases included|ghgs included/i.test(label)) {
+      meta.gasesIncluded = stringValue;
+    } else if (/inventory tool|tool used|reporting tool/i.test(label)) {
+      meta.inventoryTool = stringValue;
+    } else if (
+      /description of overall methodology|methodology and tools used/i.test(
+        label,
+      ) ||
+      (/methodology|methodologies used|gpc methodology/i.test(label) &&
+        !/activity data/i.test(label))
+    ) {
+      meta.methodology = stringValue;
+    } else if (
+      /compiler name/i.test(label) ||
+      (/^compiler\b/i.test(label) &&
+        !/contact|email|department|webpage|website/i.test(label))
+    ) {
+      meta.compiler = stringValue;
+    } else if (/\bwebpage\b|web page|\bwebsite\b/i.test(label)) {
+      meta.webpage = stringValue;
+    }
+  }
+  if (
+    meta.gwp == null &&
+    meta.gasesIncluded == null &&
+    meta.inventoryTool == null &&
+    meta.methodology == null &&
+    meta.compiler == null &&
+    meta.webpage == null
+  ) {
+    return undefined;
+  }
+  return meta;
 }
 
 const CIRIS_SECTOR_REPORT_LABELS: Array<{

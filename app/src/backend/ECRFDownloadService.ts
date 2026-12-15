@@ -17,7 +17,11 @@ import CityBoundaryService, {
 import { logger } from "@/modules/shared";
 import { toShort } from "@/util/notation-keys";
 import { isUnsplitSubsectorRef } from "@/util/GHGI/reported-totals";
+import { taxonomyScope } from "@/util/GHGI/gpc-ref-resolver";
 import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
+import { db } from "@/models";
+import { ImportStatusEnum } from "@/util/enums";
+import type { CirisInventorySourceMetadata } from "@/backend/ciris-workbook";
 import fs from "fs";
 import path from "path";
 
@@ -104,6 +108,13 @@ export default class ECRFDownloadService {
       logger.warn("Failed to fetch city boundary or population");
     }
 
+    // File city context + eCRF_1 inventory metadata from the latest completed
+    // CIRIS import. Prefer file population / land area on eCRF_1 so re-exports
+    // match the source workbook; fall back to city master when absent.
+    const importExtras = await this.loadImportFileExtras(output.inventoryId);
+    const fileCityContext = importExtras?.cityContext;
+    const sourceMeta = importExtras?.inventorySourceMetadata;
+
     // prepare the data for sheet 1
     const sheetData: Record<string, unknown> = {
       inventory_type: t?.(output.inventoryType ?? ""),
@@ -111,8 +122,13 @@ export default class ECRFDownloadService {
       city_name: city.name,
       city_region: city.region,
       inventory_year: year,
-      city_population: cityPopulationData?.population,
-      city_area: cityBoundaryData?.area,
+      city_population:
+        fileCityContext?.population ?? cityPopulationData?.population,
+      city_area:
+        fileCityContext?.landAreaKm2 ??
+        cityBoundaryData?.area ??
+        city.area,
+      city_boundary: fileCityContext?.boundaryType ?? "",
     };
 
     const worksheet = workbook.getWorksheet(1); // Get the worksheet by index (1st sheet)
@@ -130,6 +146,37 @@ export default class ECRFDownloadService {
         }
       }
     });
+
+    // Inventory metadata rows have no {{placeholders}} in the stock template —
+    // fill column 3 by matching the English label in column 2.
+    if (worksheet && sourceMeta) {
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Inventory tool used",
+        sourceMeta.inventoryTool,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Greenhouse gases included in inventory",
+        sourceMeta.gasesIncluded,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Global Warming Potential",
+        sourceMeta.gwp,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Description of overall methodology and tools used",
+        sourceMeta.methodology,
+      );
+      this.writeEcrf1LabelValue(
+        worksheet,
+        "Compiler name",
+        sourceMeta.compiler,
+      );
+      this.writeEcrf1LabelValue(worksheet, "Webpage", sourceMeta.webpage);
+    }
   }
 
   private static async writeToSheet2(
@@ -252,10 +299,19 @@ export default class ECRFDownloadService {
               const refSplit = referenceNoIdentifier.split(".");
               const sectorNo = refSplit[0];
               const sectorName = sectorNameMapping[sectorNo];
-              const scopeNo = refSplit[refSplit.length - 1];
-              totals[`${sectorName}${scopeNo}`] += replacementValue
-                ? BigInt(replacementValue)
-                : 0n;
+              // Scope comes from the GPC taxonomy, never the trailing digit
+              // (III.1.2 is scope 3, not 2 — CC-1421).
+              const scopeNo =
+                taxonomyScope(referenceNoIdentifier) ??
+                Number(refSplit[refSplit.length - 1]);
+              if (
+                sectorName &&
+                (scopeNo === 1 || scopeNo === 2 || scopeNo === 3)
+              ) {
+                totals[`${sectorName}${scopeNo}`] += replacementValue
+                  ? BigInt(replacementValue)
+                  : 0n;
+              }
             }
           } else if (targetIdentifier === "notation-key") {
             // Leave blank. Filling NE here invents a claim the city did not make.
@@ -533,10 +589,11 @@ export default class ECRFDownloadService {
               ? metadata.ecrfActivityUnit
               : "";
 
+          const exactTotal = this.metaNumber(metadata.ecrfTotalCO2e);
           return {
-            ghg_co2,
-            ghg_ch4,
-            ghg_n2o,
+            ghg_co2: this.metaNumber(metadata.ecrfCo2) ?? ghg_co2,
+            ghg_ch4: this.metaNumber(metadata.ecrfCh4) ?? ghg_ch4,
+            ghg_n2o: this.metaNumber(metadata.ecrfN2o) ?? ghg_n2o,
             activity_type:
               fileActivityType || t(String(activityData[activityKey] ?? "")),
             emission_factor_unit: metadata.emissionFactorUnit ?? null,
@@ -546,6 +603,13 @@ export default class ECRFDownloadService {
               this.metaNumber(metadata.emissionFactorCH4) ?? emission_ch4,
             emission_n2o:
               this.metaNumber(metadata.emissionFactorN2O) ?? emission_n2o,
+            emission_factor_total_co2e: this.metaNumber(
+              metadata.emissionFactorTotalCO2e,
+            ),
+            emission_factor_quality:
+              typeof metadata.emissionFactorQuality === "string"
+                ? metadata.emissionFactorQuality
+                : null,
             activity_amount: activityAmount,
             emission_factor_source: activityValue.metadata?.emissionFactorName,
             emission_factor_description:
@@ -555,9 +619,11 @@ export default class ECRFDownloadService {
             methodology: fileMethodology || t(methodologyDescription ?? ""),
             activity_data_quality: dataQuality,
             activity_data_source: dataSource,
-            total_co2e: toDecimal(activityValue.co2eq as bigint)
-              ?.div(new Decimal("1e3"))
-              .toNumber(),
+            total_co2e:
+              exactTotal ??
+              toDecimal(activityValue.co2eq as bigint)
+                ?.div(new Decimal("1e3"))
+                .toNumber(),
           };
         });
 
@@ -620,6 +686,9 @@ export default class ECRFDownloadService {
     }
 
     if (dataSection.notation_key) {
+      const notationActivity = dataSection.activityValues?.[0] as
+        | Record<string, unknown>
+        | undefined;
       this.markRowAsNotEstimated(row, {
         notation: dataSection.notation_key,
         inventoryYear,
@@ -628,6 +697,23 @@ export default class ECRFDownloadService {
             ? dataSection.explanation
             : undefined,
       });
+      // CC-1406: notation rows still keep AD source/quality when present.
+      this.writeHeaderCell(
+        row,
+        worksheet,
+        "activity data - source",
+        typeof notationActivity?.activity_data_source === "string"
+          ? notationActivity.activity_data_source
+          : null,
+      );
+      this.writeHeaderCell(
+        row,
+        worksheet,
+        "activity data - data quality",
+        typeof notationActivity?.activity_data_quality === "string"
+          ? notationActivity.activity_data_quality
+          : null,
+      );
       return;
     }
 
@@ -678,6 +764,20 @@ export default class ECRFDownloadService {
         worksheet,
         this.metaNumber(dataSection.emission_factor_year),
       );
+      this.writeHeaderCell(
+        targetRow,
+        worksheet,
+        "emission factor - total co2e",
+        this.metaNumber(dataSection.emission_factor_total_co2e),
+      );
+      this.writeHeaderCell(
+        targetRow,
+        worksheet,
+        "emission factor - data quality",
+        typeof dataSection.emission_factor_quality === "string"
+          ? dataSection.emission_factor_quality
+          : null,
+      );
     });
 
     visitedScopes[referenceValue as string] = true;
@@ -695,10 +795,25 @@ export default class ECRFDownloadService {
     worksheet: Worksheet,
     emissionFactorYear: number | null,
   ) {
-    if (emissionFactorYear == null) return;
-    const col = this.findHeaderColumn(worksheet, "emission factor - year");
+    this.writeHeaderCell(
+      row,
+      worksheet,
+      "emission factor - year",
+      emissionFactorYear,
+    );
+  }
+
+  /** Write a value into the column whose header matches `needle` (no placeholder). */
+  private static writeHeaderCell(
+    row: Excel.Row,
+    worksheet: Worksheet,
+    needle: string,
+    value: string | number | null | undefined,
+  ) {
+    if (value == null || value === "") return;
+    const col = this.findHeaderColumn(worksheet, needle);
     if (col == null) return;
-    row.getCell(col).value = emissionFactorYear;
+    row.getCell(col).value = value;
   }
 
   private static findHeaderColumn(
@@ -719,6 +834,76 @@ export default class ECRFDownloadService {
       if (found != null) return found;
     }
     return undefined;
+  }
+
+  /**
+   * Write `value` into column 3 of the eCRF_1 row whose column-2 label matches
+   * `labelNeedle` (case-insensitive, trimmed). No-op when value is empty.
+   */
+  private static writeEcrf1LabelValue(
+    worksheet: Worksheet,
+    labelNeedle: string,
+    value: string | null | undefined,
+  ) {
+    if (value == null || String(value).trim() === "") return;
+    const want = labelNeedle.toLowerCase().trim();
+    const normalizedValue = String(value).toLowerCase().replace(/\s+/g, " ").trim();
+    // Refuse to write a stored label-echo (bad import metadata).
+    if (normalizedValue === want || normalizedValue.startsWith(want)) return;
+    const last = Math.min(worksheet.rowCount || 40, 40);
+    for (let r = 1; r <= last; r++) {
+      const row = worksheet.getRow(r);
+      const label = String(row.getCell(2).value ?? "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+      if (label === want || label.startsWith(want)) {
+        row.getCell(3).value = value;
+        return;
+      }
+    }
+  }
+
+  /** City context + inventory source metadata from the latest completed import. */
+  private static async loadImportFileExtras(inventoryId: string): Promise<
+    | {
+        cityContext?: {
+          boundaryType?: string;
+          population?: number;
+          landAreaKm2?: number;
+        };
+        inventorySourceMetadata?: CirisInventorySourceMetadata;
+      }
+    | undefined
+  > {
+    try {
+      // Unit tests mock a partial inventory and may not initialize Sequelize models.
+      if (!db.models?.ImportedInventoryFile) return undefined;
+      const imported = await db.models.ImportedInventoryFile.findOne({
+        where: {
+          inventoryId,
+          importStatus: ImportStatusEnum.COMPLETED,
+        },
+        order: [["completedAt", "DESC"]],
+        attributes: ["mappingConfiguration"],
+      });
+      const mapping = imported?.mappingConfiguration as {
+        cityContext?: {
+          boundaryType?: string;
+          population?: number;
+          landAreaKm2?: number;
+        };
+        inventorySourceMetadata?: CirisInventorySourceMetadata;
+      } | null;
+      if (!mapping) return undefined;
+      return {
+        cityContext: mapping.cityContext,
+        inventorySourceMetadata: mapping.inventorySourceMetadata,
+      };
+    } catch (err) {
+      logger.warn({ err, inventoryId }, "Failed to load import file extras");
+      return undefined;
+    }
   }
 
   private static markRowAsNotEstimated(

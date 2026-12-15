@@ -140,6 +140,7 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Protect and enhance water sources and watersheds",
       "Proteger e recuperar mananciais e bacias hidrográficas",
     ),
+    shortName: l("Protect water sources", "Proteger mananciais"),
     description: l(
       "Protect springs, riparian zones and recharge areas that supply the municipality, and restore degraded watershed land, so that water availability, storage and supply alternatives improve during dry periods.",
       "Proteger nascentes, matas ciliares e áreas de recarga que abastecem o município e recuperar áreas degradadas das bacias, para melhorar a disponibilidade, o armazenamento e as alternativas de abastecimento em períodos secos.",
@@ -274,6 +275,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Increase water-use efficiency and demand management",
       "Aumentar a eficiência no uso da água e gerir a demanda",
     ),
+    shortName: l(
+      "Use water more efficiently",
+      "Usar a água com mais eficiência",
+    ),
     description: l(
       "Reduce losses in the distribution network, introduce tariff and metering measures, and run demand-reduction programmes for households and large users.",
       "Reduzir perdas na rede de distribuição, adotar medidas tarifárias e de medição e executar programas de redução de demanda para domicílios e grandes consumidores.",
@@ -358,6 +363,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
     name: l(
       "Strengthen healthcare capacity, continuity and environmental health surveillance",
       "Fortalecer a capacidade, a continuidade e a vigilância em saúde ambiental",
+    ),
+    shortName: l(
+      "Strengthen health services",
+      "Fortalecer os serviços de saúde",
     ),
     description: l(
       "Expand vector surveillance, guarantee continuity of primary care during climate events and train health teams on climate-sensitive diseases.",
@@ -450,6 +459,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
     name: l(
       "Strengthen climate resilience in agriculture and livestock systems",
       "Fortalecer a resiliência climática dos sistemas agrícolas e pecuários",
+    ),
+    shortName: l(
+      "Make farming more resilient",
+      "Tornar a agropecuária mais resiliente",
     ),
     description: l(
       "Support drought-tolerant crops, agroforestry, soil-moisture management and extension services for family farmers.",
@@ -550,6 +563,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
     name: l(
       "Strengthen climate-resilient food storage and distribution infrastructure",
       "Fortalecer a infraestrutura resiliente de armazenamento e distribuição de alimentos",
+    ),
+    shortName: l(
+      "Protect food storage and supply",
+      "Proteger o abastecimento de alimentos",
     ),
     description: l(
       "Build and retrofit municipal storage, cold chain and market infrastructure so that food supply continues through droughts and floods.",
@@ -675,6 +692,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Strengthen sustainable territorial food value chains from production to consumption",
       "Fortalecer cadeias alimentares territoriais sustentáveis da produção ao consumo",
     ),
+    shortName: l(
+      "Strengthen local food chains",
+      "Fortalecer as cadeias alimentares locais",
+    ),
     description: l(
       "Connect local producers to school meals, public procurement and municipal markets, shortening supply chains that break during climate events.",
       "Conectar produtores locais à alimentação escolar, às compras públicas e aos mercados municipais, encurtando cadeias que se rompem durante eventos climáticos.",
@@ -759,6 +780,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
     name: l(
       "Develop and implement an extreme weather preparedness and emergency response plan",
       "Elaborar e implementar um plano de preparação e resposta a eventos climáticos extremos",
+    ),
+    shortName: l(
+      "Prepare an emergency response plan",
+      "Preparar um plano de resposta a emergências",
     ),
     description: l(
       "A municipal contingency plan with alert protocols, evacuation routes, shelters and trained civil-defence teams, exercised every year.",
@@ -876,6 +901,7 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Upgrade and maintain urban drainage systems",
       "Ampliar e manter os sistemas de drenagem urbana",
     ),
+    shortName: l("Upgrade urban drainage", "Melhorar a drenagem urbana"),
     description: l(
       "Upgrade, expand and maintain drainage networks and stormwater assets, including detention basins and permeable surfaces in flood-prone neighbourhoods.",
       "Ampliar e manter redes de drenagem e ativos de águas pluviais, incluindo bacias de detenção e superfícies permeáveis em bairros sujeitos a alagamentos.",
@@ -1037,6 +1063,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Implement ecosystem-based adaptation on slopes and in watersheds",
       "Implementar adaptação baseada em ecossistemas em encostas e bacias",
     ),
+    shortName: l(
+      "Restore slopes and riverbanks",
+      "Recuperar encostas e margens de rios",
+    ),
     description: l(
       "Reforest slopes, restore riparian buffers and create green infrastructure that slows runoff and stabilises soils.",
       "Reflorestar encostas, recuperar matas ciliares e criar infraestrutura verde que reduz o escoamento e estabiliza o solo.",
@@ -1167,6 +1197,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Build and maintain climate shelters and evacuation infrastructure",
       "Construir e manter abrigos climáticos e infraestrutura de evacuação",
     ),
+    shortName: l(
+      "Build shelters and evacuation routes",
+      "Construir abrigos e rotas de evacuação",
+    ),
     description: l(
       "Designated, equipped shelters and signed evacuation routes for households in mapped risk areas, with relocation support where homes cannot be made safe.",
       "Abrigos designados e equipados e rotas de evacuação sinalizadas para famílias em áreas de risco mapeadas, com apoio à realocação quando as moradias não puderem ser protegidas.",
@@ -1255,6 +1289,7 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Strengthen coastal protection against sea-level rise",
       "Reforçar a proteção costeira contra a elevação do nível do mar",
     ),
+    shortName: l("Protect the coast", "Proteger a costa"),
     description: l(
       "Coastal protection infrastructure and integrated coastal zone management for shorelines, ports and low-lying neighbourhoods.",
       "Infraestrutura de proteção costeira e gerenciamento costeiro integrado para a orla, portos e bairros de baixa altitude.",
@@ -1319,6 +1354,7 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Provide public shading in heat hotspots",
       "Oferecer sombreamento público em ilhas de calor",
     ),
+    shortName: l("Add shade in hot spots", "Criar sombra em pontos de calor"),
     description: l(
       "Shade structures, canopies and drought-tolerant trees in public spaces where heat stress is highest.",
       "Estruturas de sombreamento, coberturas e árvores tolerantes à seca em espaços públicos onde o estresse térmico é maior.",
@@ -1368,6 +1404,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
       "Develop a municipal climate adaptation plan",
       "Elaborar um plano municipal de adaptação climática",
     ),
+    shortName: l(
+      "Write a city adaptation plan",
+      "Elaborar um plano municipal de adaptação",
+    ),
     description: l(
       "A formally adopted municipal plan that sets adaptation priorities, responsibilities and budget lines — the instrument most funding channels ask for first.",
       "Um plano municipal formalmente adotado que define prioridades, responsabilidades e dotações de adaptação — o instrumento que a maioria dos canais de financiamento exige primeiro.",
@@ -1413,6 +1453,10 @@ export const ADAPTATION_ACTIONS: AdaptationAction[] = [
     name: l(
       "Establish a climate risk monitoring and early-warning data system",
       "Estabelecer um sistema de dados de monitoramento de risco climático e alerta precoce",
+    ),
+    shortName: l(
+      "Set up early-warning monitoring",
+      "Implantar monitoramento e alerta precoce",
     ),
     description: l(
       "Rain gauges, river sensors and a municipal data platform that feeds alerts to civil defence and health surveillance.",

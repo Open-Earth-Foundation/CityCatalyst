@@ -4,6 +4,7 @@
  * CC-1017: eCRF export must not 500 on eCRF-imported inventories
  * (empty activity gasValues, missing emissions factors).
  */
+import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import Excel from "exceljs";
 import ECRFDownloadService from "@/backend/ECRFDownloadService";
@@ -500,4 +501,78 @@ describe("ECRFDownloadService.downloadECRF (CC-1017)", () => {
     expect(row?.getCell(26).value).toBe(280);
     expect(row?.getCell(26).value).not.toBe(10);
   }, 75000);
+
+  describe("CC-1421 eCRF_2 placeholders and waste scope", () => {
+    it("fixes template typos and parks III.x.2 under Outside city", async () => {
+      const buffer = await ECRFDownloadService.downloadECRF(
+        baseInventory([]),
+      );
+      const workbook = new Excel.Workbook();
+      await workbook.xlsx.load(
+        buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+      );
+      const sheet2 = workbook.getWorksheet(2)!;
+
+      // Typos: Off-road Indirect uses II.5.2; waste Direct uses III.1.1;
+      // IPPU rows use IV.1 / IV.2 (placeholders replaced with blank/NE when empty).
+      // Assert via a raw template read so we do not depend on inventory data.
+      const template = new Excel.Workbook();
+      await template.xlsx.readFile(
+        path.resolve(process.cwd(), "templates", "ecrf_template.xlsx"),
+      );
+      const tmpl2 = template.getWorksheet(2)!;
+      expect(tmpl2.getRow(15).getCell(4).value).toBe("{{II.5.2_total}}");
+      expect(tmpl2.getRow(17).getCell(2).value).toBe("{{III.1.1_total}}");
+      expect(tmpl2.getRow(22).getCell(2).value).toBe("{{IV.1_total}}");
+      expect(tmpl2.getRow(23).getCell(2).value).toBe("{{IV.2_total}}");
+      // Waste Indirect cleared; .2 lives in Outside-city columns.
+      expect(tmpl2.getRow(17).getCell(4).value).toBe("");
+      expect(tmpl2.getRow(17).getCell(6).value).toBe("{{III.1.2_total}}");
+      expect(tmpl2.getRow(17).getCell(7).value).toBe(
+        "{{III.1.2_notation-key}}",
+      );
+      expect(sheet2).toBeDefined();
+    });
+
+    it("exports III.1.2 under Outside city and into Total Waste Scope 3", async () => {
+      const value = (gpcReferenceNumber: string, co2eq: bigint) => ({
+        id: `iv-${gpcReferenceNumber}`,
+        gpcReferenceNumber,
+        co2eq,
+        inputMethodology: "direct-measure",
+        dataSource: null,
+        unavailableReason: null,
+        activityValues: [],
+      });
+      const buffer = await ECRFDownloadService.downloadECRF({
+        ...baseInventory([]),
+        inventoryValues: [
+          value("III.1.1", 1_000_000n), // 1000 t scope 1
+          value("III.1.2", 3_889_321n), // Abadia-shaped scope 3
+          value("I.1.2", 500_000n), // scope 2 still buckets as Indirect
+        ],
+      } as unknown as InventoryWithInventoryValuesAndActivityValues);
+
+      const workbook = new Excel.Workbook();
+      await workbook.xlsx.load(
+        buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+      );
+      const sheet2 = workbook.getWorksheet(2)!;
+      const wasteSolid = sheet2.getRow(17);
+      // Direct / Indirect / Outside city
+      expect(wasteSolid.getCell(2).value).toBe(1000);
+      expect(wasteSolid.getCell(4).value === "" || wasteSolid.getCell(4).value == null).toBe(
+        true,
+      );
+      expect(wasteSolid.getCell(6).value).toBe(3889.321);
+
+      const wasteTotals = sheet2.getRow(21);
+      expect(wasteTotals.getCell(2).value).toBe(1000); // waste1
+      expect(wasteTotals.getCell(4).value).toBe(0); // waste2 — no Scope 2
+      expect(wasteTotals.getCell(6).value).toBe(3889.321); // waste3
+
+      // Energy scope-2 still lands in Indirect (row 4 = Residential).
+      expect(sheet2.getRow(4).getCell(4).value).toBe(500);
+    });
+  });
 });

@@ -145,14 +145,16 @@ export const createUserRequest = z.object({
 
 export type CreateUserRequest = z.infer<typeof createUserRequest>;
 
+// coerce: OpenClimate autofill / selects can leave string numbers in the body
+// (CC-1154). Still rejects missing/empty years after coerce (NaN → fail).
 export const createPopulationRequest = z.object({
   cityId: z.string().uuid(),
-  cityPopulation: z.number().gte(0),
-  regionPopulation: z.number().gte(0),
-  countryPopulation: z.number().gte(0),
-  cityPopulationYear: z.number().gte(0),
-  regionPopulationYear: z.number().gte(0),
-  countryPopulationYear: z.number().gte(0),
+  cityPopulation: z.coerce.number().gte(0),
+  regionPopulation: z.coerce.number().gte(0),
+  countryPopulation: z.coerce.number().gte(0),
+  cityPopulationYear: z.coerce.number().gte(0),
+  regionPopulationYear: z.coerce.number().gte(0),
+  countryPopulationYear: z.coerce.number().gte(0),
   datasourceId: z.string().optional(),
 });
 

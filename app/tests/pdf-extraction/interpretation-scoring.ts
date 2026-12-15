@@ -84,6 +84,10 @@ const evalAdapter = {
   ...ghgiAdapter,
   checks: ghgiAdapter.checks.filter((check) => check !== checkScopeResolved),
 };
+if (evalAdapter.checks.length !== ghgiAdapter.checks.length - 1)
+  throw new Error(
+    "The evaluation adapter must drop exactly checkScopeResolved",
+  );
 
 /** Runs the case as a saved response and reports the observation's verdict. */
 export function observationVerdict(

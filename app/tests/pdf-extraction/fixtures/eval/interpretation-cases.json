@@ -2706,5 +2706,338 @@
     },
     "expectedObservation": "not_verified",
     "regexBaseline": null
+  },
+  {
+    "id": "emissions_subject.other_year.en",
+    "rule": "EMISSIONS_SUBJECT",
+    "lang": "en",
+    "pageText": "In 2023 the council approved a plan and Scope 1 emissions were 1,234,567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1,234,567",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "emissions_subject.other_year.pt",
+    "rule": "EMISSIONS_SUBJECT",
+    "lang": "pt",
+    "pageText": "Em 2023 a câmara aprovou um plano e as emissões de Escopo 1 foram de 1.234.567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "emissions_subject.other_year.es",
+    "rule": "EMISSIONS_SUBJECT",
+    "lang": "es",
+    "pageText": "En 2023 el concejo aprobó un plan y las emisiones de Alcance 1 fueron de 1.234.567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the council approved a plan, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "scope_amount_subject.other_year.en",
+    "rule": "SCOPE_AMOUNT_SUBJECT",
+    "lang": "en",
+    "pageText": "Scope 1 totalled 1,234,567 tCO2e under the targets set in 2023.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1,234,567",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the targets were set, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "scope_amount_subject.other_year.pt",
+    "rule": "SCOPE_AMOUNT_SUBJECT",
+    "lang": "pt",
+    "pageText": "O Escopo 1 totalizou 1.234.567 tCO2e segundo as metas fixadas em 2023.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the targets were set, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "scope_amount_subject.other_year.es",
+    "rule": "SCOPE_AMOUNT_SUBJECT",
+    "lang": "es",
+    "pageText": "El Alcance 1 sumó un total de 1.234.567 tCO2e según las metas fijadas en 2023.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the targets were set, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "reporting_subject.other_year.en",
+    "rule": "REPORTING_SUBJECT",
+    "lang": "en",
+    "pageText": "The city adopted its climate plan in 2023 and recorded Scope 1 emissions of 1,234,567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1,234,567",
+        "unit": "tCO2e",
+        "scope": "Scope 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the plan was adopted, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "reporting_subject.other_year.pt",
+    "rule": "REPORTING_SUBJECT",
+    "lang": "pt",
+    "pageText": "A cidade adotou seu plano climático em 2023 e registrou emissões de Escopo 1 de 1.234.567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the plan was adopted, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
+  },
+  {
+    "id": "reporting_subject.other_year.es",
+    "rule": "REPORTING_SUBJECT",
+    "lang": "es",
+    "pageText": "La ciudad adoptó su plan climático en 2023 y registró emisiones de Alcance 1 de 1.234.567 tCO2e.",
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.234.567",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": "2023",
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": "e1",
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": "other",
+      "reason": "The year is when the plan was adopted, not the period the amount covers.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "not_verified",
+    "regexBaseline": null
   }
 ]

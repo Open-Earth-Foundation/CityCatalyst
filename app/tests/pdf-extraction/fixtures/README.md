@@ -59,7 +59,7 @@ Portuguese and Spanish, of the statements the word-based rules used to read
 families the rules never covered: Piotr's per-resident amount ("12 tCO2e for
 each resident", rule `RATE`), his negations ("were NOT 1200 tCO2e", "did not
 reach", rule `NEGATION`) and Mirco's "approximately 10-15 tCO2e per resident"
-(rule `QUANTITY_SET`: approximate, range and per_unit at once). The sentence is
+(rule `QUANTITY_SET`: approximate, range and per_unit at once). Each year-subject family (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`) also has an `other_year` negative: the year is printed once, in the amount's clause, but belongs to another subject (a plan approved, targets set, a plan adopted), so a careful reader gives `period: "other"` and the observation is `not_verified`. The sentence is
 the page and the cited quote. Each case has:
 
 - `id`, `rule`, `lang`, `pageText` and a GHGI `candidate` without its
@@ -93,20 +93,33 @@ language, `cases`, `wronglyAccepted` (verified where `expectedObservation` is
 for the `regexBaseline` on the cases that have one. A baseline row counts as
 accepted when the field its rule decided was `verified`.
 
-The evaluation runs GHGI without `checkScopeResolved`: that check only knows
-"Scope 1-3", so every Portuguese and Spanish row would be `needs_review`
-whatever the reading says (the recorded baseline observations show it).
+The evaluation runs GHGI without `checkScopeResolved` (the helper asserts it
+removes exactly that one check): the check only knows "Scope 1-3", so every
+Portuguese and Spanish row would be `needs_review` whatever the reading says.
+Product consequence: in the shipped pipeline no Portuguese or Spanish "Escopo
+1" or "Alcance 1" row can verify, so the "0 wrongly rejected" scores in pt and
+es measure the reading only. This is an open decision for Mirco. The baseline
+is field-level (the rule's field was `verified`; those pt/es rows were
+`needs_review` through `scope_unresolved` anyway) and the model score is
+observation-level, so comparing them is approximate.
 
 `interpretation-eval.jest.ts` pins, for PR 1 (no live model runs; those are
 PR 3): the careful readings give their expected observations and score 0 wrong
 in every language; the removed rules score 0/1 (en), 7/6 (pt) and 7/6 (es)
-wrongly accepted/rejected; and one recorded wrong reading per rule
-(`eval/wrong-readings.ts`: per-capita read as `["absolute"]`, "about" read as
-absolute, "published in 2023" read as `reporting`, the negation read as
-affirmed, and the year rules' subjects read as `unclear`/`other`) is counted as
-the helper's `wronglyAccepted` or `wronglyRejected` it should be, per language
-(`RATE` 3, `LIMIT_PREFIX` 5, `PUBLICATION_YEAR` 2, `NEGATION` 1 accepted; the
-three subject rules 2 rejected each). The slash rate and the dash range have a
+wrongly accepted/rejected; and the recorded wrong readings per rule
+(`eval/wrong-readings.ts`) are counted as the helper's `wronglyAccepted` or
+`wronglyRejected` they should be, per language:
+
+| Rule                                                             | Wrong reading                                | Counted as      | Cases per language |
+| ---------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------ |
+| `RATE`                                                           | per-capita read as `["absolute"]`            | wronglyAccepted | 3                  |
+| `LIMIT_PREFIX`                                                   | "about", "less than" read as `["absolute"]`  | wronglyAccepted | 5                  |
+| `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2                  |
+| `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT` | the `other_year` year read as `reporting`    | wronglyAccepted | 1 each             |
+| the same three                                                   | the reporting year read as `unclear`/`other` | wronglyRejected | 2 each             |
+| `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
+
+The slash rate, the dash range and the "did not reach" bound have another
 code check, so they are `not_verified` under any reading.
 
 How the interpretation replaces the removed rules: a careful reading includes

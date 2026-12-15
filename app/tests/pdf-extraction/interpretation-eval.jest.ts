@@ -30,13 +30,16 @@ const REMOVED_RULES = [
 // Cases per language the wrong reading turns into a wrong outcome: the slash
 // rate and the "did not reach" bound stay in review for another reason.
 const WRONG_OUTCOMES: Record<string, number> = {
-  RATE: 3,
-  LIMIT_PREFIX: 5,
-  PUBLICATION_YEAR: 2,
-  EMISSIONS_SUBJECT: 2,
-  SCOPE_AMOUNT_SUBJECT: 2,
-  REPORTING_SUBJECT: 2,
-  NEGATION: 1,
+  "RATE wronglyAccepted": 3,
+  "LIMIT_PREFIX wronglyAccepted": 5,
+  "PUBLICATION_YEAR wronglyAccepted": 2,
+  "EMISSIONS_SUBJECT wronglyAccepted": 1,
+  "EMISSIONS_SUBJECT wronglyRejected": 2,
+  "SCOPE_AMOUNT_SUBJECT wronglyAccepted": 1,
+  "SCOPE_AMOUNT_SUBJECT wronglyRejected": 2,
+  "REPORTING_SUBJECT wronglyAccepted": 1,
+  "REPORTING_SUBJECT wronglyRejected": 2,
+  "NEGATION wronglyAccepted": 1,
 };
 const ofRule = (rule: string) => cases.filter((c) => c.rule === rule);
 
@@ -84,7 +87,8 @@ describe("careful readings", () => {
 
   it("has a regex baseline for every example the removed rules could see", () => {
     // Examples added with the interpretation (Piotr's and Mirco's) have none.
-    const added = /^(negation|quantity_set|rate\.for_each)\./;
+    const added =
+      /^(negation|quantity_set|rate\.for_each|[a-z_]+\.other_year)\./;
     expect(
       cases
         .filter((c) => (c.regexBaseline === null) !== added.test(c.id))
@@ -118,9 +122,16 @@ describe("scoring helper", () => {
     });
   });
 
-  it.each(Object.entries(WRONG_READINGS))(
-    "counts the recorded wrong reading for %s as its effect, in every language",
-    (rule, { patch, effect }) => {
+  it.each(
+    Object.entries(WRONG_READINGS).flatMap(([rule, readings]) =>
+      readings.map(
+        ({ patch, effect }) =>
+          [`${rule} ${effect}`, rule, patch, effect] as const,
+      ),
+    ),
+  )(
+    "counts the recorded wrong reading %s in every language",
+    (key, rule, patch, effect) => {
       const wrong = ofRule(rule);
       const readings = {
         ...expectedReadings,
@@ -140,7 +151,7 @@ describe("scoring helper", () => {
             (observationVerdict(c, readings[c.id]) === "verified") !==
             (c.expectedObservation === "verified"),
         ).length;
-        expect(counted).toBe(WRONG_OUTCOMES[rule]);
+        expect(counted).toBe(WRONG_OUTCOMES[key]);
         expect(score[lang][effect]).toBe(counted);
         expect(score[lang][other]).toBe(0);
       }

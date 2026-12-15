@@ -12,7 +12,6 @@ import CookieConsent from "@/components/CookieConsent";
 import { use } from "react";
 import ChatWrapper from "@/components/ChatWrapper";
 import HighlightWidgets from "@/components/HighlightIo/HighlightWidgets";
-import { earlyDataScript } from "@/modules/shared";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -62,9 +61,6 @@ export default function RootLayout(props: {
         <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
         <link rel="icon" type="image/png" href="/assets/icon.png" />
         <RuntimeEnvScript />
-        {/* Starts the API requests this page is certain to make while its
-            JavaScript is still loading. See modules/shared/early-data.ts. */}
-        <script dangerouslySetInnerHTML={{ __html: earlyDataScript() }} />
       </head>
       <body className={openSans.className}>
         <Providers>

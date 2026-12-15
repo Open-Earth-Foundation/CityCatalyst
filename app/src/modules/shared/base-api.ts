@@ -1,5 +1,3 @@
-import { fetchWithEarlyData } from "./early-data";
-
 // The RTK Query base API (CC-1312): where requests go and the cache tag names.
 // Each package adds its endpoints with baseApi.injectEndpoints(); for now they
 // are all still in src/services/api.ts.
@@ -63,11 +61,6 @@ export const baseApi = createApi({
     "ConceptNoteFundingCatalogue",
     "ConceptNoteFunderImport",
   ],
-  baseQuery: fetchBaseQuery({
-    baseUrl: "/api/v1/",
-    credentials: "include",
-    // Uses the responses the inline script in <head> already asked for.
-    fetchFn: fetchWithEarlyData,
-  }),
+  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
   endpoints: () => ({}),
 });

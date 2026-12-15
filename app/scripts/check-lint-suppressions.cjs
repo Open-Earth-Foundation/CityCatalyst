@@ -51,10 +51,15 @@ function readInlineBaselines(file, text) {
   return baselines;
 }
 
-function checkInlineBaselines(file, previousSource, candidateSource) {
+function checkInlineBaselines(
+  file,
+  previousSource,
+  candidateSource,
+  initialAdoption = false,
+) {
   const candidate = readInlineBaselines(file, candidateSource);
-  if (previousSource === null) return [];
-  const previous = readInlineBaselines(file, previousSource);
+  if (previousSource === null && initialAdoption) return [];
+  const previous = readInlineBaselines(file, previousSource ?? "");
   const problems = [];
   for (const [name, entries] of candidate) {
     if (!previous.has(name)) {
@@ -83,7 +88,14 @@ function checkBaselines(baseRevision) {
   );
   const problems = [];
   // The PR that introduces the baseline has no historical file to compare.
-  if (git("ls-tree", "--name-only", base, "--", baselinePath)) {
+  const initialAdoption = !git(
+    "ls-tree",
+    "--name-only",
+    base,
+    "--",
+    baselinePath,
+  );
+  if (!initialAdoption) {
     const previous = JSON.parse(git("show", `${base}:${baselinePath}`));
     const candidatePath = path.join(root, baselinePath);
     const candidate = existsSync(candidatePath)
@@ -112,7 +124,9 @@ function checkBaselines(baseRevision) {
       ? git("show", `${base}:${file}`)
       : null;
     const candidate = readFileSync(path.join(root, file), "utf8");
-    problems.push(...checkInlineBaselines(file, previous, candidate));
+    problems.push(
+      ...checkInlineBaselines(file, previous, candidate, initialAdoption),
+    );
   }
   return problems;
 }

@@ -10,19 +10,19 @@ How `PermissionService` resolves access for the `Organization → Project → Ci
 2. Without a session user, throw 401 (`Authentication required`).
 3. A global `Roles.Admin` returns `ORG_ADMIN` without membership or active-organization checks.
 4. For an authenticated non-admin inventory request, try public access first too.
-5. Otherwise `checkUserAccess` resolves the organization (`PermissionResolver.resolveOrganizationId`, first of organization, project, city, inventory), optionally checks `requireActive`, and asks `RoleChecker.getUserRoleInOrganization` for the highest role.
+5. Otherwise `checkUserAccess` resolves the resource hierarchy, checks organization status when `requireActive` is set and asks `RoleChecker` for the highest applicable role.
 
-`RoleChecker` checks organization admin, then project admin, then collaborator. The project-admin check uses `context.projectId` when it is given and otherwise matches a project admin of any project in the organization. The collaborator check uses `context.cityId` when it is given and otherwise matches a collaborator of any city in the organization. Resolving the organization from a city or inventory does not add the project or city to that context.
+Organization admins have access within their organization. Project admins have access within their assigned projects. Collaborators can edit inventories only in their assigned cities. For an inventory, derive the city, project and organization from the stored relationships. For a city, derive its project and organization the same way. A project-level check considers only collaborators assigned to a city in that project.
 
-The context therefore decides the scope of the result; it is not only the performance shortcut that the `RoleChecker` comments describe. Handlers that must limit access to assigned projects or cities must pass the narrower IDs and validate the resource's ancestry and membership themselves; an organization-level role result is not proof of that. When a handler receives several IDs, it must also check that they belong to the same hierarchy.
+When a handler receives several IDs, verify they belong to the same hierarchy before using them together. A role on a parent resource alone cannot establish membership in a particular city.
 
 ## Public inventory reads and writes
 
 An inventory with `isPublic` grants `PUBLIC_READER` by default, to anonymous and authenticated non-admin users alike. Public access is checked before membership and before `requireActive`.
 
-- For a membership-only check, pass `{ allowPublicRead: false }` to `canAccessInventory`. This turns off the public short-circuit; the scope rules above still apply.
-- Write handlers must check resource membership and the operation's role, and pass `allowPublicRead: false`.
-- Because public access comes first, a real organization admin opening a public inventory resolves as `PUBLIC_READER`, so `canDeleteInventory`, which requires `ORG_ADMIN` and takes no options, rejects them with 403 on a public inventory.
+- Use `canEditInventory` for writes. A membership check with `allowPublicRead: false` skips the public reader shortcut.
+- Deletion requires `canDeleteInventory`, which checks for `ORG_ADMIN` even on a public inventory.
+- A public reader can preview an ingest draft. Only an editor can take or refresh its lock.
 
 ## Options and errors
 

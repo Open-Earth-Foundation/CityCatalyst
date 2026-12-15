@@ -532,6 +532,7 @@ export const getEmissionsBreakdownBatch = async (
 
         // Aggregate emissions by scope
         Object.entries(byScope).forEach(([scopeName, scopeItems]) => {
+          // Sum the co2eq from all activities for this inventory value
           const scopeEmissions = scopeItems.reduce((sum, item) => {
             if (item.activities.length > 0) {
               // Sum the co2eq from all activities for this inventory value

@@ -31,7 +31,29 @@ The job is neither globally serialized nor strictly FIFO. The completion path st
 
 ## Authentication and ingress
 
-The admin methods require a global admin session. The cron endpoint is protected in two layers: `k8s/cc-ingress.yml` denies `/api/v1/cron/` at the public ingress, so the CronJob calls it through the internal service, and the handler checks `Authorization: Bearer <CC_CRON_JOB_API_KEY>`. Every environment must configure a nonempty key and the CronJob must send it; the ingress rule does not replace the application check.
+### Network-Level Protection
+
+`k8s/cc-ingress.yml` is configured to return 403 for paths matching `^/api/v1/cron/`:
+
+```yaml
+metadata:
+  annotations:
+    nginx.ingress.kubernetes.io/server-snippet: |
+      location ~ ^/api/v1/cron/ {
+        deny all;
+        return 403;
+      }
+```
+
+This rule does not cover every path to the cron routes:
+- `app/next.config.mjs` rewrites `/api/cron/:path*` and `/api/v0/:path*` to `/api/v1/...`, so `/api/cron/check-hiap-jobs` and `/api/v0/cron/check-hiap-jobs` reach the same handler and do not match the ingress rule.
+- Callers inside the cluster reach the service directly, without the ingress.
+
+The application-level check is therefore the real control: the endpoint requires `Authorization: Bearer $CC_CRON_JOB_API_KEY`, and a missing, empty or wrong token, or an unset key, gets 401.
+
+### Authentication for Public Endpoints
+
+All four admin methods require a global admin session.
 
 ## Diagnosing stuck work
 

@@ -54,7 +54,7 @@ While an item is `awaiting_review`, the review draft lives on `IngestItem.review
 - Commit loads and hydrates the stored draft. It does not re-parse the file and does not accept a fresh in-memory bundle.
 - Confirming the same version twice is a no-op success once the item is `completed`; the SoT is not written again.
 - A confirm whose version, source hash, digest or target binding does not match, or that arrives after expiry, returns `stale_review_draft` and does not commit.
-- Any city collaborator can resume a saved review, but only one person edits at a time. The lock is `reviewLockedByUserId` / `reviewLockedAt` on `IngestItem` (exposed as `editorUserId` / `lockExpiresAt`). GET and PATCH refresh it; after five minutes idle another collaborator may take it; it is cleared on completion. Others see the draft read-only. There is no co-editing and no last-write-wins, because two people would overwrite each other's mapping without knowing it.
+- Editors can resume a saved review. Only one person edits at a time. `IngestItem` stores the editor and lock time in `reviewLockedByUserId` and `reviewLockedAt`. GET and PATCH refresh the editor's lock. A public preview is read-only and leaves the lock unchanged. The lock expires after five minutes of inactivity and clears on completion.
 
 ## Delete, replace, and versioning
 
@@ -76,8 +76,10 @@ A new ingest from a withdrawn or superseded document is refused (`document_withd
 One zip is never dispatched to several plugins. Reuse is explicit: `POST /api/v1/modules/{module}/ingest/from-document/{documentId}`.
 
 - No new multipart body and no new Path B row. The runner resolves the pool object, skips store, and runs optional matching before coarse detect. The target module needs a registered plugin; withdrawn, superseded or unavailable documents are refused.
-- The document must be a city document, or an org/project document inside that scope. A concept-note working attachment (`run`) is refused until it is promoted. Auth is access to the owning city, org or project.
-- The committing module owns the conversion: GHGI reuse needs a format its plugin supports, so a CNB PDF does not pass the GHGI gate. The second module adds its own Path A row with the same content hash beside the original Path B row.
+- The document must be a city document, or an org/project document inside that scope. A concept-note working attachment is refused until a user marks it as a city document.
+- The caller needs access to the document and permission to write to the destination. An explicit target replaces the source scope. All supplied IDs must belong to the same hierarchy. With no target, the job uses the document's scope.
+- The committing module owns the conversion. A CAP stored as a city document in CNB can later be ingested by GHGI. GHGI’s plugin writes GHGI rows and GHGI’s Path A pointer.
+- Reuse still requires a format supported by the destination plugin. A CNB PDF cannot pass the GHGI format check.
 
 ## CC and Climate Advisor
 

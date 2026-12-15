@@ -8,6 +8,7 @@ const { checkInlineBaselines } = createRequire(import.meta.url)(
     file: string,
     previousSource: string | null,
     candidateSource: string,
+    initialAdoption?: boolean,
   ) => string[];
 };
 
@@ -27,9 +28,16 @@ it("rejects baseline growth and replacement while allowing entries to be removed
   }
 });
 
+it("rejects a baseline in a new convention file after adoption", () => {
+  expect(checkInlineBaselines(FILE, null, BASE)).toEqual([
+    `${FILE}: EXAMPLE_BASELINE is a new baseline. Fix the new violations.`,
+  ]);
+  expect(checkInlineBaselines(FILE, null, "const OTHER = [];")).toEqual([]);
+});
+
 it("allows first adoption and ignores unrelated allowlists", () => {
   const expanded = `${BASE}\nconst OTHER_BASELINE = [];`;
-  expect(checkInlineBaselines(FILE, null, expanded)).toEqual([]);
+  expect(checkInlineBaselines(FILE, null, expanded, true)).toEqual([]);
   expect(checkInlineBaselines(FILE, BASE, expanded)).toEqual([
     `${FILE}: OTHER_BASELINE is a new baseline. Fix the new violations.`,
   ]);

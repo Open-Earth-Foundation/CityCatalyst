@@ -596,7 +596,7 @@ export class IngestRunner {
 
   async getReviewDraft(
     itemId: string,
-    userId: string,
+    userId: string | null,
   ): Promise<{
     item: IngestItemRecord;
     draft: IngestReviewDraftEnvelope;
@@ -611,12 +611,12 @@ export class IngestRunner {
       lockedBy !== userId &&
       isReviewLockActive(item.reviewLockedAt);
 
-    if (lockHeldByOther) {
+    if (userId === null || lockHeldByOther) {
       return {
         item,
         draft,
         readOnly: true,
-        editorUserId: lockedBy,
+        editorUserId: lockHeldByOther ? lockedBy : null,
       };
     }
 

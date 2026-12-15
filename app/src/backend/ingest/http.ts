@@ -50,8 +50,24 @@ export async function loadIngestReviewContext(
   if (!job) {
     throw new createHttpError.NotFound("Ingest job not found");
   }
-  await assertCanAccessIngestItem(session, job, item, forWrite);
-  return { store, item, job, runner: createIngestRunner() };
+  // Opening a draft normally acquires a lock. A public reader may preview
+  // it only after the ordinary read check succeeds, without taking a lock.
+  let canEdit = true;
+  try {
+    await assertCanAccessIngestItem(session, job, item, true);
+  } catch (error) {
+    if (
+      forWrite ||
+      !item.targetInventoryId ||
+      !createHttpError.isHttpError(error) ||
+      error.status !== 403
+    ) {
+      throw error;
+    }
+    await assertCanAccessIngestItem(session, job, item);
+    canEdit = false;
+  }
+  return { store, item, job, canEdit, runner: createIngestRunner() };
 }
 
 export async function loadManagedIngestDocument(

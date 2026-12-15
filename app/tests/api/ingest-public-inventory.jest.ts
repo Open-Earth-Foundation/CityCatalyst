@@ -1,5 +1,8 @@
 import { POST as enqueueIngest } from "@/app/api/v1/modules/[module]/ingest/route";
-import { PATCH as patchReviewDraft } from "@/app/api/v1/ingest/items/[itemId]/review-draft/route";
+import {
+  GET as getReviewDraft,
+  PATCH as patchReviewDraft,
+} from "@/app/api/v1/ingest/items/[itemId]/review-draft/route";
 import { POST as approveReviewDraft } from "@/app/api/v1/ingest/items/[itemId]/review-draft/approve/route";
 import { POST as confirmColumnMap } from "@/app/api/v1/ingest/items/[itemId]/column-map/confirm/route";
 import InventoryImportService from "@/backend/InventoryImportService";
@@ -116,6 +119,56 @@ describe("Ingest writes into a public inventory", () => {
 
     await expectStatusCode(res, 403);
     expect(importSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps a public preview read-only and reserves the lock for an editor", async () => {
+    const job = await db.models.IngestJob.create({
+      moduleId: "ghgi",
+      cityId: testData.cityId,
+    });
+    const item = await db.models.IngestItem.create({
+      jobId: job.id,
+      originalFileName: "review.csv",
+      status: "awaiting_review",
+      targetInventoryId: inventoryId,
+      reviewDraftVersion: 1,
+      reviewDraft: {
+        version: 1,
+        bundleDigest: "digest",
+        sourceContentHash: "hash",
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        targetBinding: { inventoryId },
+        decision: { status: "pending" },
+        payload: {},
+      },
+    });
+    async function readAs(userId: string) {
+      Auth.getServerSession = jest.fn(() =>
+        Promise.resolve(sessionFor(userId)),
+      );
+      const response = await getReviewDraft(mockRequest(), {
+        params: Promise.resolve({ itemId: item.id }),
+      });
+      await expectStatusCode(response, 200);
+      return (await response.json()).data;
+    }
+
+    expect(await readAs(outsiderId)).toMatchObject({
+      readOnly: true,
+      editorUserId: null,
+      lockExpiresAt: null,
+    });
+    expect(await item.reload()).toMatchObject({
+      reviewLockedByUserId: null,
+      reviewLockedAt: null,
+    });
+    const editor = await readAs(memberId);
+    expect(editor).toMatchObject({ readOnly: false, editorUserId: memberId });
+    expect(await readAs(outsiderId)).toMatchObject({
+      readOnly: true,
+      editorUserId: memberId,
+      lockExpiresAt: editor.lockExpiresAt,
+    });
   });
 
   it("lets a member upload into the public inventory and rejects item writes from a non-member", async () => {

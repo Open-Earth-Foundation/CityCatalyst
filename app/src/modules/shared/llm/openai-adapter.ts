@@ -3,7 +3,7 @@
  * Uses chat completions only; no assistants or tools. Add other adapters (e.g. anthropic-adapter.ts) alongside.
  */
 
-import OpenAI from "openai";
+import type OpenAI from "openai";
 import type {
   LLMCompleteOptions,
   LLMCompleteResult,
@@ -12,6 +12,11 @@ import type {
   LLMModelConfig,
 } from "./types";
 import { LLMError, LLMErrorCode } from "./types";
+import { lazyImport } from "../lazy-import";
+
+// Every route that can reach an LLM imports this adapter, but few requests
+// call one, so the SDK loads on the first completion.
+const loadOpenAI = lazyImport(() => import("openai"));
 
 function toOpenAIRole(
   role: LLMMessage["role"],
@@ -56,7 +61,8 @@ export async function openaiComplete(
   config: LLMConfig,
   model: LLMModelConfig,
 ): Promise<LLMCompleteResult> {
-  const client = new OpenAI({
+  const { default: OpenAIClient } = await loadOpenAI();
+  const client = new OpenAIClient({
     apiKey: config.apiKey,
     ...(config.baseURL && { baseURL: config.baseURL }),
     // The LLM client (client.ts) is the one retry layer; the SDK default of 2

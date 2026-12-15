@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { BodyMedium } from "@/components/package/Texts/Body";
 import { TitleLarge } from "@/components/package/Texts/Title";
-import { buildReportPdf } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf";
 import { useTrack } from "../../_lib/useTrack";
 import { useDemoState } from "../../_lib/state";
 import { useDemoT, useTrackT } from "../../_lib/useDemoT";
@@ -278,6 +277,9 @@ export function AdaptationHomeNext({
         t,
         labels.timeline,
       );
+      // jsPDF loads on the first export rather than with the page.
+      const { buildReportPdf } =
+        await import("@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf");
       const pdf = await buildReportPdf(documents, {
         title: tResults("report-title"),
         cityName: `${city.name}, ${city.state}`,

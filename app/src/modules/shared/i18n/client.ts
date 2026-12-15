@@ -9,10 +9,11 @@ import {
   useTranslation as useTranslationOrg,
 } from "react-i18next";
 import { getOptions, languages } from "./settings";
+import { namespacesForPath } from "./preload";
 
 const runsOnServerSide = typeof window === "undefined";
 
-i18next
+const initialized = i18next
   .use(initReactI18next)
   .use(LanguageDetector)
   .use(
@@ -29,6 +30,13 @@ i18next
     },
     preload: runsOnServerSide ? languages : [],
   });
+
+if (!runsOnServerSide) {
+  // Fetch the page's namespaces together while its components load.
+  void initialized
+    .then(() => i18next.loadNamespaces(namespacesForPath(location.pathname)))
+    .catch(() => {});
+}
 
 export function useTranslation(
   lng: string,

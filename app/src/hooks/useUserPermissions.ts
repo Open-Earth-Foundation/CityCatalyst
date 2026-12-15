@@ -14,6 +14,11 @@ interface UseUserPermissionsParams {
  * Returns the user's role and basic permission data
  */
 export function useUserPermissions(params: UseUserPermissionsParams) {
+  const hasResource =
+    params.organizationId ||
+    params.projectId ||
+    params.cityId ||
+    params.inventoryId;
   const { data, isLoading, error } = useGetUserPermissionsQuery(
     {
       organizationId: params.organizationId,
@@ -21,7 +26,7 @@ export function useUserPermissions(params: UseUserPermissionsParams) {
       cityId: params.cityId,
       inventoryId: params.inventoryId,
     },
-    { skip: params.skip },
+    { skip: params.skip || !hasResource },
   );
 
   const userRole = data?.userRole || UserRole.NO_ACCESS;

@@ -2,10 +2,23 @@ import { EmissionsForecastData } from "@/util/types";
 import { TFunction } from "i18next";
 import { useState } from "react";
 import { GrowthRatesExplanationModal } from "@/components/GHGI/inventory-result/EmissionsForecast/GrowthRatesExplanationModal";
-import { Card, HStack, Icon } from "@chakra-ui/react";
-import { EmissionsForecastChart } from "@/components/GHGI/inventory-result/EmissionsForecast/EmissionsForecastChart";
+import { Box, Card, HStack, Icon } from "@chakra-ui/react";
 import { MdInfoOutline } from "react-icons/md";
 import { TitleMedium } from "@/components/package/Texts/Title";
+import dynamic from "next/dynamic";
+
+export const loadEmissionsForecastChart = () =>
+  import("@/components/GHGI/inventory-result/EmissionsForecast/EmissionsForecastChart").then(
+    (mod) => mod.EmissionsForecastChart,
+  );
+
+// @nivo/line is only needed here, so it stays out of the dashboard's initial
+// JavaScript. The placeholder has the chart's own height so the card does not
+// jump when the chart arrives.
+const EmissionsForecastChart = dynamic(loadEmissionsForecastChart, {
+  ssr: false,
+  loading: () => <Box width="100%" height="500px" />,
+});
 
 export const EmissionsForecastCard = ({
   forecast,

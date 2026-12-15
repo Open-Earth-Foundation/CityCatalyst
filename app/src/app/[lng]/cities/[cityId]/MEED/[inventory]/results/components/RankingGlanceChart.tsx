@@ -1,37 +1,27 @@
 "use client";
 import React, { useMemo } from "react";
 import { TitleMedium } from "@/components/package/Texts/Title";
-import {
-  Box,
-  Card,
-  HStack,
-  useBreakpointValue,
-  useToken,
-} from "@chakra-ui/react";
-import { ResponsiveBar, type BarDatum } from "@nivo/bar";
+import { Box, HStack, useBreakpointValue, useToken } from "@chakra-ui/react";
+import dynamic from "next/dynamic";
 import type { TFunction } from "i18next";
 import type { MeedRankedActionResult } from "@/util/types/meed";
 import { SECTORS } from "@/util/constants";
 import { BodySmall } from "@/components/package/Texts/Body";
 import { actionName, sectorLabel, type MeedActionIndex } from "./actionCatalog";
+import type { GlanceDatum } from "./RankingGlanceBars";
+
+// nivo and d3 are most of this chart's weight and nothing else on the results
+// page needs them, so they load on demand instead of with the page. The sized
+// box below holds the chart's place until they arrive, so nothing moves.
+const RankingGlanceBars = dynamic(() => import("./RankingGlanceBars"), {
+  ssr: false,
+});
 
 const ROW_HEIGHT = 28;
 const MOBILE_MAX_BARS = 10;
 /** Characters of action name on the y-axis, and the margin that fits them. */
 const LABEL_CHARS = { md: 34, lg: 52 } as const;
 const LABEL_WIDTH = { md: 250, lg: 360 } as const;
-
-interface GlanceDatum extends BarDatum {
-  id: string;
-  score: number;
-  color: string;
-  name: string;
-  sector: string;
-}
-
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
-}
 
 /**
  * Hex for a catalog sector tag, matching the `sectors.*` theme tokens. Nivo
@@ -151,106 +141,18 @@ export function RankingGlanceChart({
         {t("glance-keyboard-note")}
       </BodySmall>
       <Box h={`${height}px`} minH="240px" position="relative" mt="s">
-        <ResponsiveBar<GlanceDatum>
+        <RankingGlanceBars
           data={data}
-          keys={["score"]}
-          indexBy="id"
-          layout="horizontal"
-          margin={{
-            top: 8,
-            right: 56,
-            bottom: 32,
-            left: labelWidth,
-          }}
-          padding={0.3}
-          borderRadius={4}
-          valueScale={{ type: "linear", min: 0, max: 1 }}
-          indexScale={{ type: "band", round: true }}
-          colors={(bar) => bar.data.color}
-          enableGridX
-          enableGridY={false}
-          axisTop={null}
-          axisRight={null}
-          axisBottom={{
-            tickValues: [0, 0.25, 0.5, 0.75, 1],
-            tickSize: 0,
-            tickPadding: 8,
-            format: (value) => Number(value).toFixed(2),
-          }}
-          axisLeft={
-            isMobile
-              ? null
-              : {
-                  tickSize: 0,
-                  tickPadding: 8,
-                  format: (id) =>
-                    truncate(
-                      byId.get(String(id))
-                        ? actionName(index, String(id), t)
-                        : String(id),
-                      labelChars,
-                    ),
-                }
-          }
-          // Values sit just past the end of each bar, in dark text on the
-          // card background, rather than inside bars whose sector colour may
-          // not carry 12px text.
-          enableLabel
-          label={(bar) => Number(bar.value).toFixed(2)}
-          labelPosition="end"
-          labelOffset={8}
-          labelSkipWidth={0}
-          labelTextColor={labelColor}
-          theme={{
-            text: { fill: textColor, fontSize: 12 },
-            axis: { ticks: { text: { fill: textColor, fontSize: 12 } } },
-            grid: { line: { stroke: gridColor, strokeWidth: 1 } },
-          }}
-          tooltip={({ data: datum }) => (
-            // Long action names: keep the type small and the box wide enough
-            // that a name wraps to two lines at most.
-            <Card.Root
-              py="s"
-              px="m"
-              boxShadow="2dp"
-              w="max-content"
-              minW="260px"
-              maxW="480px"
-            >
-              <HStack alignItems="flex-start" gap="s">
-                <Box
-                  boxSize="10px"
-                  mt="xs"
-                  borderRadius="full"
-                  bg={datum.color}
-                  flexShrink={0}
-                />
-                <Box minW={0}>
-                  <BodySmall color="content.primary" whiteSpace="normal">
-                    {datum.name}
-                  </BodySmall>
-                  <BodySmall color="content.tertiary" mt="xs">
-                    {t("glance-tooltip-score", {
-                      sector: datum.sector,
-                      score: datum.score.toFixed(2),
-                    })}
-                  </BodySmall>
-                </Box>
-              </HStack>
-            </Card.Root>
-          )}
-          onClick={(bar) => {
-            const action = byId.get(String(bar.data.id));
-            if (action) onSelect(action);
-          }}
-          onMouseEnter={(_datum, event) => {
-            (event.currentTarget as SVGElement).style.cursor = "pointer";
-          }}
-          role="application"
-          ariaLabel={t("glance-title")}
-          barAriaLabel={(bar) =>
-            `${bar.data.name}: ${Number(bar.value).toFixed(2)}`
-          }
+          byId={byId}
+          index={index}
+          t={t}
+          onSelect={onSelect}
+          isMobile={isMobile}
+          labelChars={labelChars}
+          labelWidth={labelWidth}
+          textColor={textColor}
+          labelColor={labelColor}
+          gridColor={gridColor}
         />
       </Box>
     </Box>

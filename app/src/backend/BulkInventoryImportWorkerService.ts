@@ -1,15 +1,9 @@
 import { Op, QueryTypes } from "sequelize";
 import { db } from "@/models";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
-import { BulkInventoryImportAutoImportError } from "@/backend/InventoryFileAutoImportService";
-import { createIngestRuntime } from "@/backend/ingest/http";
-import {
-  bulkErrorFromIngestItem,
-  ingestGhgiBuffer,
-} from "@/backend/ingest/ghgi-run";
-import InventoryReplaceService from "@/backend/InventoryReplaceService";
 import { BulkInventoryImportJobService } from "@/backend/BulkInventoryImportJobService";
 import { logger } from "@/modules/shared";
+import { lazyImport } from "@/util/lazy-import";
 import {
   BulkInventoryImportItemStatus,
   BulkInventoryImportJobStatus,
@@ -17,6 +11,29 @@ import {
 } from "@/util/enums";
 import type { BulkInventoryImportItem } from "@/models/BulkInventoryImportItem";
 import type { BulkInventoryImportJob } from "@/models/BulkInventoryImportJob";
+
+// The cron route calls this worker every minute and the queue is almost
+// always empty, so the import pipeline (spreadsheet and zip parsers, ingest
+// runner) loads only once a batch has been claimed.
+// The imports run one after another because these modules share
+// dependencies, and Jest's ESM loader fails on concurrent imports of a shared
+// module ("module not been linked"). Only the first batch pays for it.
+const loadItemImporter = lazyImport(async () => {
+  const autoImport = await import("@/backend/InventoryFileAutoImportService");
+  const ingestHttp = await import("@/backend/ingest/http");
+  const ghgiRun = await import("@/backend/ingest/ghgi-run");
+  const replace = await import("@/backend/InventoryReplaceService");
+  return {
+    BulkInventoryImportAutoImportError:
+      autoImport.BulkInventoryImportAutoImportError,
+    createIngestRuntime: ingestHttp.createIngestRuntime,
+    bulkErrorFromIngestItem: ghgiRun.bulkErrorFromIngestItem,
+    ingestGhgiBuffer: ghgiRun.ingestGhgiBuffer,
+    InventoryReplaceService: replace.default,
+  };
+});
+
+type ItemImporter = Awaited<ReturnType<typeof loadItemImporter>>;
 
 /** Small enough that one cron tick cannot stall the app on a Chile-sized zip. */
 export const BULK_INVENTORY_IMPORT_WORKER_BATCH_SIZE = 8;
@@ -76,8 +93,16 @@ async function setItemStage(
 async function processItem(
   item: BulkInventoryImportItem,
   job: BulkInventoryImportJob,
+  importer: ItemImporter,
 ): Promise<"completed" | "failed" | "skipped"> {
   // Status is already IMPORTING from claimPendingItems (atomic claim).
+  const {
+    BulkInventoryImportAutoImportError,
+    createIngestRuntime,
+    bulkErrorFromIngestItem,
+    ingestGhgiBuffer,
+    InventoryReplaceService,
+  } = importer;
 
   const userId = job.userId;
   if (!userId) {
@@ -319,6 +344,27 @@ export class BulkInventoryImportWorkerService {
     if (items.length === 0) {
       return result;
     }
+    let importer: ItemImporter;
+    try {
+      importer = await loadItemImporter();
+    } catch (error) {
+      // The claim has already committed. Put the items back so a later tick
+      // retries them; otherwise they would stay IMPORTING with nothing to
+      // reclaim them.
+      await db.models.BulkInventoryImportItem.update(
+        {
+          status: BulkInventoryImportItemStatus.PENDING,
+          lastUpdated: new Date(),
+        },
+        {
+          where: {
+            id: { [Op.in]: items.map((item) => item.id) },
+            status: BulkInventoryImportItemStatus.IMPORTING,
+          },
+        },
+      );
+      throw error;
+    }
 
     const jobIds = [...new Set(items.map((item) => item.jobId))];
     result.jobIds = jobIds;
@@ -339,7 +385,7 @@ export class BulkInventoryImportWorkerService {
         result.itemsFailed += 1;
         continue;
       }
-      const outcome = await processItem(item, job);
+      const outcome = await processItem(item, job, importer);
       result.itemsProcessed += 1;
       if (outcome === "completed") result.itemsCompleted += 1;
       if (outcome === "failed") result.itemsFailed += 1;

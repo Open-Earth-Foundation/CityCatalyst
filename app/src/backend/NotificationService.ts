@@ -1,11 +1,20 @@
-import { smtpOptions } from "@/modules/shared/server";
-import AdminNotificationTemplate from "@/lib/emails/AdminNotificationTemplate";
 import { City } from "@/models/City";
 import { LANGUAGES, UserFileResponse } from "@/util/types";
-import { render } from "react-email";
-import { createTransport, type Transporter } from "nodemailer";
+import type { Transporter } from "nodemailer";
 import { logger } from "@/modules/shared";
+import { lazyImport } from "@/util/lazy-import";
 import EmailService from "./EmailService";
+
+// The SMTP client and the email renderer load on the first email, not when a
+// route that can send one starts.
+const loadSmtp = lazyImport(async () => {
+  // Sequential: @/modules/shared/server imports nodemailer too, and Jest's ESM loader
+  // fails on concurrent imports of a shared module.
+  const { createTransport } = await import("nodemailer");
+  const { smtpOptions } = await import("@/modules/shared/server");
+  return { createTransport, smtpOptions };
+});
+const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));
 
 export interface EmailOptions {
   to: string;
@@ -57,6 +66,7 @@ class NotificationService {
 
     try {
       // TODO use cached `transporter` from class
+      const { createTransport, smtpOptions } = await loadSmtp();
       const transporter = createTransport({ ...smtpOptions });
       const info = await transporter.sendMail(mailOptions);
       return { success: true, messageId: info.messageId };
@@ -77,6 +87,7 @@ class NotificationService {
     city: City;
     inventoryId: string;
   }) {
+    const { render, AdminNotificationTemplate } = await loadEmailRuntime();
     const html = await render(
       AdminNotificationTemplate({
         adminNames: process.env.ADMIN_NAMES!,
@@ -90,9 +101,8 @@ class NotificationService {
         language: user.preferredLanguage,
       }),
     );
-    const translatedSubject = EmailService.getTranslation(
-      user,
-      "admin-notification.subject",
+    const translatedSubject = (
+      await EmailService.getTranslation(user, "admin-notification.subject")
     ).subject;
 
     await NotificationService.sendEmail({

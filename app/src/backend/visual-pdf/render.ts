@@ -4,20 +4,24 @@ import {
   type PDFDocumentProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 
 const pdfjs = dirname(
   createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
 );
 
+// PDF.js wants factory URLs that end in "/", also on Windows.
+const assetDir = (name: string) =>
+  `${join(pdfjs, name).replaceAll("\\", "/")}/`;
+
 export function openPdf(bytes: Buffer) {
   return getDocument({
     data: new Uint8Array(bytes),
     verbosity: 0, // Keep PDF.js warnings out of CLI JSON output.
-    standardFontDataUrl: join(pdfjs, "standard_fonts") + sep,
-    cMapUrl: join(pdfjs, "cmaps") + sep,
+    standardFontDataUrl: assetDir("standard_fonts"),
+    cMapUrl: assetDir("cmaps"),
     cMapPacked: true,
-    wasmUrl: join(pdfjs, "wasm") + sep,
+    wasmUrl: assetDir("wasm"),
   });
 }
 

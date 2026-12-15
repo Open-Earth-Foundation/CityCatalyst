@@ -1,22 +1,8 @@
 import { createHash } from "node:crypto";
-import { decode } from "next-auth/jwt";
+import { getToken } from "next-auth/jwt";
 
-/**
- * Memoises the session that next-auth's getServerSession builds from a session
- * cookie. In route handlers and server components getServerSession runs the
- * whole AuthHandler on every call (option setup, CSRF token, JWT decrypt, the
- * jwt and session callbacks, and a JWT encrypt whose cookie is then thrown
- * away), which costs about 2 ms of CPU per API request.
- *
- * The cached value is what getServerSession itself returned, so the shape is
- * the same. It is reused only while the inputs AuthHandler reads are the same
- * (the session cookies and the headers that pick the cookie name) and only
- * until the token's own `exp`, so an expired token still falls through to
- * next-auth. This relies on the jwt and session callbacks in lib/auth.ts
- * being pure functions of the token when no user is signing in; a callback
- * that reads the database or has side effects would need this cache removed.
- */
-
+// Cache only while NextAuth's JWT and session callbacks are pure functions
+// of the token. Remove this cache if either starts reading mutable state.
 const SESSION_COOKIE_PREFIXES = [
   "next-auth.session-token",
   "__Secure-next-auth.session-token",
@@ -36,68 +22,26 @@ type CacheEntry<T> = { session: T; validUntilMs: number };
 
 const cache = new Map<string, CacheEntry<unknown>>();
 
-function getSecret(): string | undefined {
-  // The fallback getServerSession uses when authOptions has no secret.
-  return process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
-}
+// Let NextAuth assemble chunks and verify the JWT. When both cookie names
+// are present, never reuse the session past the first token's expiry.
+async function earliestExpiryMs(cookies: SessionCookie[]): Promise<number> {
+  const secret = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
+  if (!secret) return 0;
 
-function cacheKey(request: SessionRequest, cookies: SessionCookie[]): string {
-  const hash = createHash("sha256");
-  for (const { name, value } of cookies) {
-    hash.update(`${name}=${value}\n`);
+  const req = {
+    cookies: Object.fromEntries(
+      cookies.map(({ name, value }) => [name, value]),
+    ),
+    headers: {},
+  } as Parameters<typeof getToken>[0]["req"];
+  let expiry = Infinity;
+  for (const cookieName of SESSION_COOKIE_PREFIXES) {
+    if (!cookies.some(({ name }) => name.startsWith(cookieName))) continue;
+    const token = await getToken({ req, cookieName, secret });
+    if (typeof token?.exp !== "number") return 0;
+    expiry = Math.min(expiry, token.exp * 1000);
   }
-  for (const header of ORIGIN_HEADERS) {
-    hash.update(`${header}:${request.headers.get(header) ?? ""}\n`);
-  }
-  return hash.digest("hex");
-}
-
-/** Joins chunked cookies the way next-auth's SessionStore does. */
-function assembleToken(cookies: SessionCookie[], prefix: string): string {
-  const chunks: Record<string, string> = {};
-  for (const { name, value } of cookies) {
-    if (name.startsWith(prefix)) {
-      chunks[name] = value;
-    }
-  }
-  return Object.keys(chunks)
-    .sort((a, b) => {
-      const aSuffix = parseInt(a.split(".").pop() ?? "0");
-      const bSuffix = parseInt(b.split(".").pop() ?? "0");
-      return aSuffix - bSuffix;
-    })
-    .map((key) => chunks[key])
-    .join("");
-}
-
-/**
- * The earliest `exp` of every session token in the cookies, in ms. Null when
- * any of them cannot be decoded or has no expiry, so nothing is cached.
- */
-async function earliestExpiryMs(
-  cookies: SessionCookie[],
-): Promise<number | null> {
-  const secret = getSecret();
-  if (!secret) {
-    return null;
-  }
-  let earliest = Infinity;
-  for (const prefix of SESSION_COOKIE_PREFIXES) {
-    const token = assembleToken(cookies, prefix);
-    if (!token) {
-      continue;
-    }
-    try {
-      const payload = await decode({ token, secret });
-      if (typeof payload?.exp !== "number") {
-        return null;
-      }
-      earliest = Math.min(earliest, payload.exp * 1000);
-    } catch {
-      return null;
-    }
-  }
-  return Number.isFinite(earliest) ? earliest : null;
+  return Number.isFinite(expiry) ? expiry : 0;
 }
 
 export async function getCachedSession<T extends object>(
@@ -111,7 +55,10 @@ export async function getCachedSession<T extends object>(
     return resolve();
   }
 
-  const key = cacheKey(request, sessionCookies);
+  const origin = ORIGIN_HEADERS.map((header) => request.headers.get(header));
+  const key = createHash("sha256")
+    .update(JSON.stringify([sessionCookies, origin]))
+    .digest("hex");
   const hit = cache.get(key) as CacheEntry<T> | undefined;
   if (hit) {
     cache.delete(key);
@@ -127,7 +74,7 @@ export async function getCachedSession<T extends object>(
     return session;
   }
   const validUntilMs = await earliestExpiryMs(sessionCookies);
-  if (validUntilMs !== null && Date.now() < validUntilMs) {
+  if (Date.now() < validUntilMs) {
     if (cache.size >= MAX_ENTRIES) {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) {

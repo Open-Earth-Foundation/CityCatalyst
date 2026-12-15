@@ -24,25 +24,8 @@ function poolSetting(name: string, fallback: number): number {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
-/**
- * Sequelize's default pool closes a connection after 10 s idle, so with light
- * traffic almost every page load opens new connections (TCP, a Postgres
- * backend fork, SCRAM auth and Sequelize's session SETs) for its burst of API
- * calls. The server keeps two connections open and lets idle extras live for
- * 5 minutes. The maximum stays at Sequelize's default of 5.
- *
- * A pod has two of these pools, not one: the build compiles this module once
- * for API routes and once for server-rendered pages, and each copy creates its
- * own Sequelize. So a pod holds at most 10 connections and keeps up to 4 open,
- * and two replicas plus one surge pod during a rollout stay at 30 of Postgres'
- * 100, the same ceiling as before.
- *
- * Only the running production Next server gets this. Scripts, Jest and
- * `next build` keep the defaults, because connections held open would keep a
- * process that never closes the pool alive. `next dev` keeps them too: HMR can
- * replace this module and orphan the old Sequelize, and a pool with `min > 0`
- * never drains, so each orphan would hold Postgres connections for good.
- */
+// Keep connections warm only in next start. HMR can orphan pools and idle
+// connections keep scripts alive. API routes and SSR each have their own pool.
 function serverPoolOptions(): PoolOptions | undefined {
   if (
     !process.env.NEXT_RUNTIME ||

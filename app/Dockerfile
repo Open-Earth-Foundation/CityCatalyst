@@ -16,10 +16,7 @@ CMD ["npm", "start"]
 
 # Production stage
 FROM base AS release
-# musl's allocator is slow for Node's allocation pattern. Measured on a 1-CPU container
-# (app/docs/PerformanceTuning.md): with jemalloc the server handled about 25% more
-# requests per second, started in about 6 s instead of 10 and held about 25% less
-# memory when idle.
+# See docs/PerformanceTuning.md for the allocator measurements.
 RUN apk add --no-cache jemalloc
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=full-build /app/.next ./.next

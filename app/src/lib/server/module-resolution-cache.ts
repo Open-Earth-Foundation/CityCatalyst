@@ -11,25 +11,9 @@ type ModuleInternals = { _resolveFilename?: ResolveFilename };
 
 const INSTALLED = Symbol.for("citycatalyst.moduleResolutionCache");
 
-/**
- * Remembers what absolute module paths resolve to.
- *
- * `next start` calls `require()` on its manifest files and on the compiled
- * proxy several hundred times per request. Node answers a repeated `require`
- * from a cache without resolving anything, but the Highlight SDK's
- * OpenTelemetry hook (require-in-the-middle) replaces `Module.prototype.require`
- * with a wrapper that resolves the path first on every call. Each resolution
- * walks up the directory tree with `stat` calls looking for a package.json.
- * On the 1-CPU pod that was about half of the CPU time of every request.
- *
- * Only absolute paths are remembered: what they resolve to does not depend on
- * the requiring module, and a production build's files do not change while
- * the server runs. Relative and bare requests go through untouched.
- *
- * Returns false when it did not install: already installed, or Node no longer
- * exposes `Module._resolveFilename`, the internal hook that require-in-the-middle
- * and Next's own require hook rely on as well.
- */
+// Highlight's require hook resolves even cached modules on every request.
+// Only absolute paths in immutable production builds are independent of
+// the parent module. Skip installation if Node drops this internal hook.
 export function installModuleResolutionCache(
   target: ModuleInternals = Module as unknown as ModuleInternals,
 ): boolean {

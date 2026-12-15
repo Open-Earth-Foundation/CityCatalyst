@@ -128,21 +128,32 @@ describe("getCachedSession", () => {
     expect(resolve).toHaveBeenCalledTimes(3);
   });
 
-  it("stops reusing a session once the token expires", async () => {
-    const cookies = [{ name: COOKIE, value: await sessionToken({}, 60) }];
-    const headers = headersOf();
-    const resolve = counted(() => nextAuthSession(cookies, headers));
+  it.each([false, true])(
+    "expires at the earliest token boundary (both cookie names: %s)",
+    async (both) => {
+      const now = Math.floor(Date.now() / 1000) * 1000;
+      const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+      const cookies = [
+        { name: COOKIE, value: await sessionToken({}, both ? 600 : 60) },
+      ];
+      if (both)
+        cookies.push({
+          name: `__Secure-${COOKIE}`,
+          value: await sessionToken({}, 60),
+        });
+      const headers = headersOf();
+      const resolve = counted(() => nextAuthSession(cookies, headers));
 
-    await getCachedSession({ cookies, headers }, resolve);
-    const now = Date.now();
-    jest.spyOn(Date, "now").mockReturnValue(now + 59 * 1000);
-    await getCachedSession({ cookies, headers }, resolve);
-    expect(resolve).toHaveBeenCalledTimes(1);
+      await getCachedSession({ cookies, headers }, resolve);
+      clock.mockReturnValue(now + 59_999);
+      await getCachedSession({ cookies, headers }, resolve);
+      expect(resolve).toHaveBeenCalledTimes(1);
 
-    jest.spyOn(Date, "now").mockReturnValue(now + 61 * 1000);
-    await getCachedSession({ cookies, headers }, resolve);
-    expect(resolve).toHaveBeenCalledTimes(2);
-  });
+      clock.mockReturnValue(now + 60_000);
+      await getCachedSession({ cookies, headers }, resolve);
+      expect(resolve).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("never caches when the token cannot be decoded", async () => {
     const cookies = [{ name: COOKIE, value: "not-a-jwe" }];

@@ -139,10 +139,12 @@ describe("earlyDataPaths", () => {
 
 describe("earlyDataScript", () => {
   afterEach(() => {
+    jest.useRealTimers();
     delete win[EARLY_DATA_GLOBAL];
   });
 
   it("starts one credentialed request per path and keeps the promises", () => {
+    jest.useFakeTimers();
     const fetchMock = jest.fn((path: string) =>
       Promise.resolve(response(path)),
     );
@@ -156,6 +158,8 @@ describe("earlyDataScript", () => {
       shell.map((path) => [path, { credentials: "include" }]),
     );
     expect(Object.keys(win[EARLY_DATA_GLOBAL]!.responses)).toEqual(shell);
+    jest.advanceTimersByTime(EARLY_DATA_MAX_AGE_MS);
+    expect(win[EARLY_DATA_GLOBAL]!.responses).toEqual({});
   });
 });
 
@@ -208,9 +212,10 @@ describe("takeEarlyResponse and fetchWithEarlyData", () => {
 
   it("goes to the network for other URLs and queries", async () => {
     store({ "/api/v1/user/": Promise.resolve(response("early")) });
+    await fetchWithEarlyData("https://example.org/api/v1/user/");
     await fetchWithEarlyData("http://localhost/api/v1/modules/");
     await fetchWithEarlyData("http://localhost/api/v1/user/?x=1");
-    expect(network).toHaveBeenCalledTimes(2);
+    expect(network).toHaveBeenCalledTimes(3);
     expect(win[EARLY_DATA_GLOBAL]!.responses["/api/v1/user/"]).toBeDefined();
   });
 

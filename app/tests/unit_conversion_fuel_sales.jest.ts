@@ -116,4 +116,14 @@ describe("Fuel Sales formula mass vs volume units (CC-942)", () => {
       );
     }
   });
+
+  it("does not silently return zero when activity is entered in tonnes", () => {
+    const gases = handleActivityAmountTimesEmissionsFactorFormula(
+      buildActivityValue(222_000, "units-tonnes"),
+      buildGasValues(),
+      buildInventoryValue(),
+    );
+    const total = gases.reduce((sum, g) => sum + g.amount.toNumber(), 0);
+    expect(total).toBeGreaterThan(0);
+  });
 });

@@ -89,24 +89,20 @@ it("rejects an invalid resource before loading the run", async () => {
   expect(createEventStream).not.toHaveBeenCalled();
 });
 
-for (const [label, body] of ["60", "Tue, 22 Sep 2026 12:01:00 GMT"].map(
-  (retryAfter) =>
-    [
-      `preserves pre-stream Retry-After ${retryAfter} through the real API wrapper`,
-      async () => {
-        callConceptNoteApi.mockResolvedValue(
-          Response.json(
-            { detail: "throttled" },
-            { status: 429, headers: { "Retry-After": retryAfter } },
-          ),
-        );
+it.each(["60", "Tue, 22 Sep 2026 12:01:00 GMT"])(
+  "preserves pre-stream Retry-After %s through the real API wrapper",
+  async (retryAfter) => {
+    callConceptNoteApi.mockResolvedValue(
+      Response.json(
+        { detail: "throttled" },
+        { status: 429, headers: { "Retry-After": retryAfter } },
+      ),
+    );
 
-        const response = await GET(request("draft"), params);
+    const response = await GET(request("draft"), params);
 
-        expect(response.status).toBe(429);
-        expect(response.headers.get("Retry-After")).toBe(retryAfter);
-        expect(createEventStream).not.toHaveBeenCalled();
-      },
-    ] as const,
-))
-  it(label, body);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe(retryAfter);
+    expect(createEventStream).not.toHaveBeenCalled();
+  },
+);

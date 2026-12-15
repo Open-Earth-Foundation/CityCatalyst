@@ -26,7 +26,6 @@ import {
   VERDICTS,
   type GoldRow,
 } from "../scripts/crva-eval/types";
-import { judgment } from "./helpers/crva-eval-fixtures";
 
 const MODEL = "judge-model";
 
@@ -66,6 +65,22 @@ const FIGURES: CrvaFigure[] = [
   { page: 40, imageId: "img-1", caption: "Mapa de inundaciones" },
 ];
 
+function judgment(overrides: Record<string, unknown>) {
+  return {
+    valueIndex: 0,
+    itemKey: "Balay (1961)",
+    verdict: "Correct",
+    modelStatus: "FOUND",
+    reason: "Same reference.",
+    uncertain: false,
+    goldGap: false,
+    misattributedTo: null,
+    partialReason: null,
+    cause: null,
+    ...overrides,
+  };
+}
+
 /** Stub client that records each call and answers with the given judgments. */
 function stubClient(judgments: unknown[], configuredModel = MODEL) {
   const calls: LLMCompleteOptions[] = [];
@@ -95,41 +110,18 @@ function run(client: LLMClient, values: CrvaDraftValue[]) {
   });
 }
 
-/** A successful judge log line, as the eval run writes it. */
-async function logLine(
-  client: LLMClient,
-  values: CrvaDraftValue[],
-  {
-    goldRows = GOLD_ROWS,
-    fieldId = "A1.2a",
-  }: { goldRows?: GoldRow[]; fieldId?: string } = {},
-) {
-  return {
-    ...(await judgeField({
-      client,
-      model: MODEL,
-      fieldId,
-      goldRows,
-      values,
-      figures: FIGURES,
-    })),
-    fieldId,
-    model: MODEL,
-    attempt: 1,
-    ok: true,
-  };
-}
-
-function logInput(values: CrvaDraftValue[], goldRows: GoldRow[] = GOLD_ROWS) {
-  return { goldRows, bundle: { values, figures: FIGURES } };
-}
-
 describe("judge log reuse", () => {
   it("does not reuse an older successful log when its judge skipped a value", async () => {
     const values = [value("First reference"), value("Second reference")];
     const { client } = stubClient([judgment({})]);
-    const entry = await logLine(client, values);
-    const input = logInput(values);
+    const entry = {
+      ...(await run(client, values)),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = { goldRows: GOLD_ROWS, bundle: { values, figures: FIGURES } };
     expect(judgmentsFromLog([entry], input)).toEqual({});
     expect(modelsFromLog([entry], input)).toEqual([]);
   });
@@ -137,8 +129,14 @@ describe("judge log reuse", () => {
   it("rejudges a cached Correct verdict on a NOT_FOUND row", async () => {
     const values = [value("First reference")];
     const { client } = stubClient([judgment({ itemKey: "INDEC (2010)" })]);
-    const entry = await logLine(client, values);
-    const input = logInput(values);
+    const entry = {
+      ...(await run(client, values)),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = { goldRows: GOLD_ROWS, bundle: { values, figures: FIGURES } };
     expect(judgmentsFromLog([entry], input)).toEqual({});
   });
 
@@ -154,18 +152,44 @@ describe("judge log reuse", () => {
       }),
     ];
     const { client } = stubClient([judgment({}), judgment({ valueIndex: 1 })]);
-    const entry = await logLine(client, values, { goldRows });
+    const entry = {
+      ...(await judgeField({
+        client,
+        model: MODEL,
+        fieldId: "A1.2a",
+        goldRows,
+        values,
+        figures: FIGURES,
+      })),
+      fieldId: "A1.2a",
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
     const otherValue: CrvaDraftValue = {
       ...values[0],
       fieldId: "A1.1",
       value: "Coastline",
     };
     const otherClient = stubClient([judgment({ itemKey: "Coast" })]).client;
-    const other = await logLine(otherClient, [otherValue], {
-      goldRows,
+    const other = {
+      ...(await judgeField({
+        client: otherClient,
+        model: MODEL,
+        fieldId: "A1.1",
+        goldRows,
+        values: [otherValue],
+        figures: FIGURES,
+      })),
       fieldId: "A1.1",
-    });
-    const input = logInput([...values, otherValue], goldRows);
+      model: MODEL,
+      attempt: 1,
+      ok: true,
+    };
+    const input = {
+      goldRows,
+      bundle: { values: [...values, otherValue], figures: FIGURES },
+    };
     // Real logs are read back from JSON; their structure is the same as this copy.
     const lines = JSON.parse(JSON.stringify([entry, other]));
     const digests = [entry, other].map(
@@ -185,10 +209,7 @@ describe("judge log reuse", () => {
     );
     const changedLists = [
       [
-        {
-          ...values[0],
-          value: { name: "Different reference", year: 1961 },
-        },
+        { ...values[0], value: { name: "Different reference", year: 1961 } },
         values[1],
       ],
       [values[1], values[0]],
@@ -406,21 +427,14 @@ describe("judgeField", () => {
     expect(result.reason).toContain("MAYBE");
   });
 
-  for (const [caseLabel, body] of Object.entries(
-    Object.fromEntries(
-      ["Misattribution", "Omission", "Correct (NOT_FOUND)"].map((verdict) => [
-        `a matched value with verdict ${verdict} is flagged`,
-        async () => {
-          const result = await judgeOne({ verdict });
-          expect(result.uncertain).toBe(true);
-          expect(result.reason).toContain(
-            `matched value has verdict "${verdict}"`,
-          );
-        },
-      ]),
-    ),
-  ))
-    it(caseLabel, body);
+  it.each(["Misattribution", "Omission", "Correct (NOT_FOUND)"])(
+    "a matched value with verdict %s is flagged",
+    async (verdict) => {
+      const result = await judgeOne({ verdict });
+      expect(result.uncertain).toBe(true);
+      expect(result.reason).toContain(`matched value has verdict "${verdict}"`);
+    },
+  );
 
   it("a value on a NOT_FOUND row keeps the row with Hallucination", async () => {
     const result = await judgeOne({
@@ -583,22 +597,17 @@ describe("judgeField", () => {
     );
   });
 
-  for (const [caseLabel, body] of Object.entries(
-    Object.fromEntries(
-      ["Correct", "Normalisation"].map((verdict) => [
-        `a ${verdict} with a cause is cleared and flagged`,
-        async () => {
-          const result = await judgeOne({ verdict, cause: "chunking" });
-          expect(result.cause).toBeNull();
-          expect(result.uncertain).toBe(true);
-          expect(result.reason).toContain(
-            `judge check: cause "chunking" on verdict "${verdict}"`,
-          );
-        },
-      ]),
-    ),
-  ))
-    it(caseLabel, body);
+  it.each(["Correct", "Normalisation"])(
+    "a %s with a cause is cleared and flagged",
+    async (verdict) => {
+      const result = await judgeOne({ verdict, cause: "chunking" });
+      expect(result.cause).toBeNull();
+      expect(result.uncertain).toBe(true);
+      expect(result.reason).toContain(
+        `judge check: cause "chunking" on verdict "${verdict}"`,
+      );
+    },
+  );
 
   it("an error verdict without a cause is flagged", async () => {
     const result = await judgeOne({ verdict: "Wrong content" });
@@ -667,30 +676,24 @@ describe("judgeField", () => {
     expect(calls).toHaveLength(0);
   });
 
-  // Two rows share a message, so the label also names the answer content.
-  for (const [caseLabel, body] of Object.entries(
-    Object.fromEntries(
-      [
-        ["was cut off at the token limit", '{"judgments": [', "length"],
-        ["is not valid JSON", "not json", "stop"],
-        ["has no judgments array", '{"judgments": null}', "stop"],
-        ["has no judgments array", "null", "stop"],
-      ].map(([message, content, finishReason]) => [
-        `throws a JudgeCallError when the answer ${message} (${content})`,
-        async () => {
-          const error = await run(rawClient(content, finishReason), [
-            value("El Río de la Plata"),
-          ]).catch((e: unknown) => e);
-          expect(error).toBeInstanceOf(JudgeCallError);
-          const callError = error as JudgeCallError;
-          expect(callError.message).toBe(`Judge answer for A1.2a ${message}`);
-          expect(callError.request).toMatchObject({ model: MODEL });
-          expect(callError.response).toMatchObject({ content, finishReason });
-        },
-      ]),
-    ),
-  ))
-    it(caseLabel, body);
+  it.each([
+    ["was cut off at the token limit", '{"judgments": [', "length"],
+    ["is not valid JSON", "not json", "stop"],
+    ["has no judgments array", '{"judgments": null}', "stop"],
+    ["has no judgments array", "null", "stop"],
+  ])(
+    "throws a JudgeCallError when the answer %s",
+    async (message, content, finishReason) => {
+      const error = await run(rawClient(content, finishReason), [
+        value("El Río de la Plata"),
+      ]).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(JudgeCallError);
+      const callError = error as JudgeCallError;
+      expect(callError.message).toBe(`Judge answer for A1.2a ${message}`);
+      expect(callError.request).toMatchObject({ model: MODEL });
+      expect(callError.response).toMatchObject({ content, finishReason });
+    },
+  );
 });
 
 describe("other fields' gold rows", () => {

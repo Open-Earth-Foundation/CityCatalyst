@@ -68,7 +68,6 @@ beforeAll(async () => {
 });
 
 describe("retention job", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     jest.clearAllMocks();
     delete process.env.GDPR_RETENTION_DRY_RUN;
@@ -132,10 +131,7 @@ describe("retention job", () => {
     expect(inviteDestroy).not.toHaveBeenCalled();
     expect(tokenDestroy).not.toHaveBeenCalled();
     expect(logCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dryRun: true,
-        action: "anonymize_user",
-      }),
+      expect.objectContaining({ dryRun: true, action: "anonymize_user" }),
       expect.anything(),
     );
   });

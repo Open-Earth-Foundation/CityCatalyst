@@ -1,15 +1,61 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import { coverage, precision, summarize } from "../scripts/crva-eval/report";
 import { compareRows } from "../scripts/crva-eval/compare";
+import type { RunStats } from "../scripts/crva-eval/run-adapter";
 import type { ScoredRow } from "../scripts/crva-eval/types";
-import { runStats as stats, scoredRow } from "./helpers/crva-eval-fixtures";
-import { runTsx, withTempDir } from "./helpers/crva-cli";
 
-const row = (partial: Partial<ScoredRow>) =>
-  scoredRow({ modelValue: "x", ...partial });
+function row(partial: Partial<ScoredRow>): ScoredRow {
+  return {
+    kind: "gold",
+    rowNumber: 2,
+    fieldId: "A1.2a",
+    itemKey: "k",
+    goldStatus: "FOUND",
+    goldValue: "",
+    goldEvidence: "",
+    goldPages: [],
+    isV0Field: true,
+    trap: false,
+    modelValue: "x",
+    modelEvidence: "",
+    modelStatus: "FOUND",
+    verdict: "Correct",
+    notes: "",
+    reason: "",
+    uncertain: false,
+    partialReason: null,
+    cause: null,
+    judgeVerdict: null,
+    ...partial,
+  };
+}
+
+function stats(run: number, partial: Partial<RunStats> = {}): RunStats {
+  return {
+    run,
+    status: "ok",
+    minutes: 10,
+    parts: 1,
+    retries: 0,
+    ocrPages: 0,
+    promptTokens: 1000,
+    completionTokens: 200,
+    llmCalls: 5,
+    nonStopFinishes: 0,
+    valuesKept: 9,
+    valuesDropped: 1,
+    droppedByReason: {},
+    fieldsWithValue: 5,
+    figures: 0,
+    warnings: 0,
+    ...partial,
+  };
+}
 
 // Two v0 rows: one Correct, one Wrong content -> 50% share.
 const half = [
@@ -38,7 +84,6 @@ describe("compareRows", () => {
     expect(table).toContain("| vote (2/3 jobs) | 1 | 50.0% |");
     expect(table).toContain("| vote (jobs unknown) | 1 | 100.0% |");
   });
-
   it("prints a header and one row per label", () => {
     const table = compareRows([
       { label: "v0", scored: [half], stats: [stats(1)] },
@@ -105,11 +150,7 @@ describe("compareRows", () => {
       verdict: null,
       reason: "judge check: judge returned no judgment for this value",
     });
-    const goldGap = row({
-      kind: "extra",
-      verdict: null,
-      notes: "GOLD GAP",
-    });
+    const goldGap = row({ kind: "extra", verdict: null, notes: "GOLD GAP" });
     const table = compareRows([
       {
         label: "A",
@@ -168,9 +209,9 @@ describe("compareRows", () => {
   });
 });
 
-// Two CLI spawns of up to 30 s each, as in the run-refs CLI tests.
 it("does not report the old score as a 3/3 result after recovering a third job", async () => {
-  await withTempDir("crva-compare-", async (dir) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "crva-compare-"));
+  try {
     const scoreDir = path.join(dir, "score-run-1");
     await mkdir(scoreDir);
     await writeFile(path.join(dir, "run-plan.json"), "{}");
@@ -178,7 +219,19 @@ it("does not report the old score as a 3/3 result after recovering a third job",
     const bundle = { values: ["same extraction value"] };
     const expected = 3;
     const compare = () =>
-      runTsx("scripts/crva-eval/compare.ts", ["--label", "vote", "--dir", dir]);
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "scripts/crva-eval/compare.ts",
+          "--label",
+          "vote",
+          "--dir",
+          dir,
+        ],
+        { encoding: "utf8", timeout: 10_000 },
+      );
     const writeRun = (completed: number) =>
       writeFile(
         path.join(dir, "run-1.json"),
@@ -200,5 +253,7 @@ it("does not report the old score as a 3/3 result after recovering a third job",
     expect(compare().stdout).toContain("| vote (2/3 jobs) | 1 | 100.0% |");
     await writeRun(3);
     expect(compare().stdout).toContain("| vote (3/3 jobs) | 0 (1 unscored) |");
-  });
-}, 70_000);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

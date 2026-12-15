@@ -23,14 +23,29 @@ describe("RateLimiter", () => {
   });
 
   describe("constructor", () => {
-    it("should create a rate limiter with default values", async () => {
+    it("should create a rate limiter with default values", () => {
       const defaultLimiter = new RateLimiter();
       expect(defaultLimiter).toBeDefined();
+    });
+
+    it("should create a rate limiter with custom values", () => {
+      expect(rateLimiter).toBeDefined();
     });
   });
 
   describe("checkLimit", () => {
-    it("should block requests over the limit", async () => {
+    it("should allow requests within the limit", () => {
+      const key = "test-ip";
+
+      // First request should be allowed
+      expect(rateLimiter.checkLimit(key)).toBe(true);
+      // Second request should be allowed
+      expect(rateLimiter.checkLimit(key)).toBe(true);
+      // Third request should be allowed (at the limit)
+      expect(rateLimiter.checkLimit(key)).toBe(true);
+    });
+
+    it("should block requests over the limit", () => {
       const key = "test-ip";
 
       // Use up all requests
@@ -42,7 +57,7 @@ describe("RateLimiter", () => {
       expect(rateLimiter.checkLimit(key)).toBe(false);
     });
 
-    it("should allow different keys independently", async () => {
+    it("should allow different keys independently", () => {
       const key1 = "ip-1";
       const key2 = "ip-2";
 
@@ -56,7 +71,7 @@ describe("RateLimiter", () => {
       expect(rateLimiter.checkLimit(key2)).toBe(true);
     });
 
-    it("should reset limit after window expires", async () => {
+    it("should reset limit after window expires", () => {
       const key = "test-ip";
 
       // Use up all requests
@@ -72,7 +87,7 @@ describe("RateLimiter", () => {
       expect(rateLimiter.checkLimit(key)).toBe(true);
     });
 
-    it("should handle first request correctly", async () => {
+    it("should handle first request correctly", () => {
       const key = "new-ip";
 
       // First request should initialize the record and allow

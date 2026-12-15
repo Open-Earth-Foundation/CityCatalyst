@@ -51,10 +51,9 @@ function writeFixture(
     entries?: Record<string, unknown>[];
     skipFile?: boolean;
     extra?: Record<string, unknown>;
-    raw?: string;
   } = {},
 ) {
-  const text = opts.raw ?? JSON.stringify(env);
+  const text = JSON.stringify(env);
   fs.mkdirSync(path.join(dir, "results"), { recursive: true });
   if (!opts.skipFile) fs.writeFileSync(path.join(dir, "results/a.json"), text);
   const entry = {
@@ -85,14 +84,12 @@ function codeOf(fn: () => unknown): string | undefined {
   return undefined;
 }
 
-const codeOfGet = (id = "C-015") => codeOf(() => readRowsDir(dir).get(id, 1));
-
 describe("readRowsDir", () => {
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "rows-dir-"));
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
-  // Between the cases of one test: what afterEach and beforeEach do between tests.
+
   it("reads a verified envelope", () => {
     writeFixture(envelope());
     const got = readRowsDir(dir).get("C-015", 1);
@@ -107,36 +104,42 @@ describe("readRowsDir", () => {
       mode: null,
       version: null,
     });
-  }, 30000);
+  });
 
   it("exposes study and stage even when no envelope can be read", () => {
     writeFixture(envelope(), { skipFile: true });
     const rows = readRowsDir(dir);
     expect(rows.info).toEqual({ study: "study-x", stage: "stage-y" });
     expect(codeOf(() => rows.get("C-015", 1))).toBe("missing_file");
-  }, 30000);
+  });
 
   it("rejects a tampered file", () => {
     writeFixture(envelope());
     fs.appendFileSync(path.join(dir, "results/a.json"), " ");
-    expect(codeOfGet()).toBe("hash_mismatch");
-  }, 60000);
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+      "hash_mismatch",
+    );
+  });
 
   it("rejects a missing entry", () => {
     writeFixture(envelope());
-    expect(codeOfGet("C-099")).toBe("missing_entry");
-  }, 60000);
+    expect(codeOf(() => readRowsDir(dir).get("C-099", 1))).toBe(
+      "missing_entry",
+    );
+  });
 
   it("rejects a listed file that is absent", () => {
     writeFixture(envelope(), { skipFile: true });
-    expect(codeOfGet()).toBe("missing_file");
-  }, 60000);
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe("missing_file");
+  });
 
   it("rejects duplicate entries", () => {
     const e = writeFixture(envelope());
     writeFixture(envelope(), { entries: [e, e] });
-    expect(codeOfGet()).toBe("duplicate_entry");
-  }, 60000);
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+      "duplicate_entry",
+    );
+  });
 
   it("never exposes benchmark or repair content", () => {
     writeFixture(envelope());
@@ -144,17 +147,21 @@ describe("readRowsDir", () => {
     expect(json).not.toContain("benchmark");
     expect(json).not.toContain("repair");
     expect(json).not.toContain("123456.7");
-  }, 60000);
+  });
 
   it("rejects rows with a missing row_role or an invalid scope", () => {
     const { row_role: _omit, ...noRole } = row();
     writeFixture(envelope([noRole]));
-    expect(codeOfGet()).toBe("invalid_envelope");
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+      "invalid_envelope",
+    );
     fs.rmSync(dir, { recursive: true, force: true });
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "rows-dir-"));
     writeFixture(envelope([row({ scope: 4 })]));
-    expect(codeOfGet()).toBe("invalid_envelope");
-  }, 60000);
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+      "invalid_envelope",
+    );
+  });
 
   it("rejects an unknown gpc_ref and keeps error messages free of values", () => {
     writeFixture(envelope([row({ gpc_ref: "Z.9.9", source_label: "LEAKME" })]));
@@ -166,7 +173,7 @@ describe("readRowsDir", () => {
       expect((e as Error).message).not.toContain("LEAKME");
       expect((e as Error).message).not.toContain("Z.9.9");
     }
-  }, 60000);
+  });
 
   it("takes optional pipeline metadata from the envelope", () => {
     const env = { ...envelope(), mode: "fast", version: "v2" };
@@ -175,12 +182,21 @@ describe("readRowsDir", () => {
     expect(got.info.id).toBe("precomputed");
     expect(got.info.mode).toBe("fast");
     expect(got.info.version).toBe("v2");
-  }, 60000);
+  });
 
   it("rejects an invalid-JSON envelope", () => {
-    writeFixture(envelope(), { raw: "{not json" });
-    expect(codeOfGet()).toBe("invalid_envelope");
-  }, 60000);
+    writeFixture(envelope());
+    const text = "{not json";
+    fs.writeFileSync(path.join(dir, "results/a.json"), text);
+    const m = JSON.parse(
+      fs.readFileSync(path.join(dir, "manifest.json"), "utf8"),
+    );
+    m.entries[0].sha256 = sha(text);
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(m));
+    expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+      "invalid_envelope",
+    );
+  });
 
   it("rejects missing result.data, bad execution_status, missing tolerance", () => {
     const cases: Record<string, unknown>[] = [];
@@ -194,9 +210,11 @@ describe("readRowsDir", () => {
       fs.rmSync(dir, { recursive: true, force: true });
       dir = fs.mkdtempSync(path.join(os.tmpdir(), "rows-dir-"));
       writeFixture(env);
-      expect(codeOfGet()).toBe("invalid_envelope");
+      expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+        "invalid_envelope",
+      );
     }
-  }, 60000);
+  });
 
   it("fails with a fixed message on a bad manifest", () => {
     const expected = `invalid manifest.json in ${dir}`;
@@ -212,14 +230,14 @@ describe("readRowsDir", () => {
     } catch (e) {
       expect((e as Error).message).toBe(expected);
     }
-  }, 60000);
+  });
 
   it("fails at open time when the schema is missing", () => {
     writeFixture(envelope());
     expect(() =>
       readRowsDir(dir, { schemaPath: path.join(dir, "nope.json") }),
     ).toThrow();
-  }, 60000);
+  });
 
   it("drops unknown keys from data and rows", () => {
     const env = envelope([row({ extra_row: "x" })]);
@@ -228,18 +246,14 @@ describe("readRowsDir", () => {
     const got = readRowsDir(dir).get("C-015", 1);
     expect(JSON.stringify(got)).not.toContain("extra_");
     expect(got.data.rows[0].source_label).toBe("Residential fuel");
-  }, 75000);
+  });
 
   it("flattens nested numeric usage one level deep", () => {
     const env = {
       ...envelope(),
       usage: {
         input_tokens: 10,
-        input_tokens_details: {
-          cached_tokens: 4,
-          label: "x",
-          deep: { a: 1 },
-        },
+        input_tokens_details: { cached_tokens: 4, label: "x", deep: { a: 1 } },
       },
     };
     writeFixture(env);
@@ -247,7 +261,7 @@ describe("readRowsDir", () => {
       input_tokens: 10,
       "input_tokens_details.cached_tokens": 4,
     });
-  }, 75000);
+  });
 
   it("treats an entry file outside the folder as missing_file", () => {
     const outside = path.join(os.tmpdir(), `outside-${process.pid}.json`);
@@ -264,11 +278,13 @@ describe("readRowsDir", () => {
           },
         ],
       });
-      expect(codeOfGet()).toBe("missing_file");
+      expect(codeOf(() => readRowsDir(dir).get("C-015", 1))).toBe(
+        "missing_file",
+      );
     } finally {
       fs.rmSync(outside, { force: true });
     }
-  }, 75000);
+  });
 
   it("reads the source PDF hash in lowercase, and null when the entry has none", () => {
     const pdfHash = sha("edition A");
@@ -280,7 +296,7 @@ describe("readRowsDir", () => {
     expect(readRowsDir(dir).get("C-015", 1).sourcePdfSha256).toBeNull();
     writeFixture(envelope(), { extra: { source_pdf_sha256: null } });
     expect(readRowsDir(dir).get("C-015", 1).sourcePdfSha256).toBeNull();
-  }, 75000);
+  });
 
   it("rejects a malformed source PDF hash without echoing it", () => {
     for (const bad of ["abc123", "z".repeat(64), `${sha("x")}0`, 42, ""]) {
@@ -295,7 +311,7 @@ describe("readRowsDir", () => {
           expect((e as Error).message).not.toContain(bad);
       }
     }
-  }, 75000);
+  });
 });
 
 describe("checkSourcePdf", () => {

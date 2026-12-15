@@ -132,6 +132,16 @@ describe("adaptation ranking", () => {
     }
   });
 
+  it("keeps the healthcare action out of Itaubal's ranking (zero malaria vulnerability, §4.8)", () => {
+    const itaubal = rankings.itaubal;
+    const health = itaubal.notRanked.find((n) => n.action.id === "icare_0088");
+    expect(health?.reason).toBe("no_impact_here");
+    // …but ranks it elsewhere.
+    expect(
+      rankings.sobral.ranked.some((s) => s.action.id === "icare_0088"),
+    ).toBe(true);
+  });
+
   it("lists sea-level rise and public shading outside coverage everywhere", () => {
     for (const ranking of Object.values(rankings)) {
       const reasons = Object.fromEntries(
@@ -141,16 +151,6 @@ describe("adaptation ranking", () => {
       expect(reasons.c40_0051).toBe("outside_coverage");
       expect(reasons.icare_0176).toBe("complementary");
     }
-  });
-
-  it("keeps the healthcare action out of Itaubal's ranking (zero malaria vulnerability, §4.8)", () => {
-    const itaubal = rankings.itaubal;
-    const health = itaubal.notRanked.find((n) => n.action.id === "icare_0088");
-    expect(health?.reason).toBe("no_impact_here");
-    // …but ranks it elsewhere.
-    expect(
-      rankings.sobral.ranked.some((s) => s.action.id === "icare_0088"),
-    ).toBe(true);
   });
 
   it("removes an action the city excludes", () => {
@@ -180,19 +180,6 @@ describe("adaptation ranking", () => {
     );
   });
 
-  it("only credits a cell the city has a non-zero component for", () => {
-    const itaubal = CITY_BY_SLUG.itaubal;
-    const cells = cellImpacts(ACTION_BY_ID.icare_0088, itaubal);
-    // Malaria vulnerability is 0 and the only other link is indirect, so
-    // nothing is credited — the §4.8 "zero index eliminates" dynamic.
-    expect(cells.find((c) => c.cell === "malaria")?.raw ?? 0).toBe(0);
-    expect(cells.every((c) => c.raw === 0)).toBe(true);
-    // In Sobral the same action is credited on malaria.
-    expect(
-      cellImpacts(ACTION_BY_ID.icare_0088, CITY_BY_SLUG.sobral)[0]?.raw,
-    ).toBeGreaterThan(0);
-  });
-
   it("produces rows the MEED components can read, in both languages", () => {
     const ranking = rankings.sobral;
     for (const lng of ["en", "pt"]) {
@@ -204,6 +191,19 @@ describe("adaptation ranking", () => {
         expect(row.explanations?.[lng]).toContain(ranking.city.name);
       }
     }
+  });
+
+  it("only credits a cell the city has a non-zero component for", () => {
+    const itaubal = CITY_BY_SLUG.itaubal;
+    const cells = cellImpacts(ACTION_BY_ID.icare_0088, itaubal);
+    // Malaria vulnerability is 0 and the only other link is indirect, so
+    // nothing is credited — the §4.8 "zero index eliminates" dynamic.
+    expect(cells.find((c) => c.cell === "malaria")?.raw ?? 0).toBe(0);
+    expect(cells.every((c) => c.raw === 0)).toBe(true);
+    // In Sobral the same action is credited on malaria.
+    expect(
+      cellImpacts(ACTION_BY_ID.icare_0088, CITY_BY_SLUG.sobral)[0]?.raw,
+    ).toBeGreaterThan(0);
   });
 });
 
@@ -236,7 +236,6 @@ describe("co-benefit deduplication (§6.1)", () => {
       "water_quality",
     );
   });
-
   it("leaves it alone for an action credited elsewhere", () => {
     expect(suppressedCoBenefits(ACTION_BY_ID.c40_0048)).not.toContain(
       "water_quality",

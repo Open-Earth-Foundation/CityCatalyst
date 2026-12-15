@@ -16,23 +16,45 @@ import {
   type Prices,
   type RunEntry,
 } from "@/backend/ingestion-benchmark/report";
-import { verdictOf as verdict } from "../../helpers/benchmark-results";
+
+const verdict = (partial: Partial<CaseVerdict> = {}): CaseVerdict => ({
+  id: "C-001",
+  block: "validated",
+  eligible: true,
+  attempts: 3,
+  attemptsPassed: 3,
+  casePasses: true,
+  exploratory: false,
+  recallFailedAsZero: 0.9,
+  recallScoredOnly: 0.9,
+  rowPrecision: 1,
+  valueAccuracy: 1,
+  classificationAccuracy: 1,
+  notationScored: 0,
+  notationRecovered: 0,
+  distractorsStored: 0,
+  totalWithinToleranceAll: true,
+  tenXAttempts: 0,
+  wrongTotalAttempts: 0,
+  warnedWrongTotalAttempts: 0,
+  failureModes: {
+    scored: 3,
+    ocr_error: 0,
+    extraction_error: 0,
+    truncated: 0,
+    zero_rows: 0,
+    approve_error: 0,
+    readback_error: 0,
+  },
+  costUsd: null,
+  seconds: 3,
+  ...partial,
+});
 
 const compared = (baseline: CaseVerdict): Comparison => ({
   id: "C-001",
   status: "compared",
   baseline,
-  rescored: false,
-});
-
-const comparison = (
-  status: "no baseline" | "baseline stale",
-  reason?: string,
-): Comparison => ({
-  id: "C-001",
-  status,
-  ...(reason ? { reason } : {}),
-  baseline: null,
   rescored: false,
 });
 
@@ -43,7 +65,12 @@ describe("gateAgainstBaseline", () => {
       casePasses: false,
       failureModes: { ...verdict().failureModes, scored: 2, approve_error: 1 },
     });
-    const noBaseline = comparison("no baseline");
+    const noBaseline: Comparison = {
+      id: "C-001",
+      status: "no baseline",
+      baseline: null,
+      rescored: false,
+    };
     const g = gateAgainstBaseline(failed, noBaseline, null, 3, true);
     expect(g.verdict).toBe("error");
     expect(g.reasons.join(" ")).not.toContain("in the runner");
@@ -205,64 +232,50 @@ describe("gateAgainstBaseline", () => {
     ).toBe("ok");
   });
 
-  for (const [label, body] of (
-    [
-      ["zero_rows", "approve_error"],
-      ["truncated", "readback_error"],
-    ] as const
-  ).map(
-    ([baselineMode, currentMode]) =>
-      [
-        `error: a runner failure is not hidden by a baseline ${baselineMode} failure (${currentMode})`,
-        () => {
-          const modes = verdict().failureModes;
-          const base = verdict({
-            attemptsPassed: 0,
-            casePasses: false,
-            recallFailedAsZero: 0,
-            failureModes: { ...modes, scored: 0, [baselineMode]: 3 },
-          });
-          const current = verdict({
-            attemptsPassed: 0,
-            casePasses: false,
-            recallFailedAsZero: 0,
-            failureModes: { ...modes, scored: 0, [currentMode]: 3 },
-          });
-          const g = gateAgainstBaseline(current, compared(base), null);
-          expect(g.verdict).toBe("error");
-          expect(g.reasons.join(" ")).toContain("failed in the runner");
-          expect(exitCode([g])).toBe(1);
-        },
-      ] as const,
-  ))
-    it(label, body);
+  it.each([
+    ["zero_rows", "approve_error"],
+    ["truncated", "readback_error"],
+  ] as const)(
+    "error: a runner failure is not hidden by a baseline %s failure (%s)",
+    (baselineMode, currentMode) => {
+      const modes = verdict().failureModes;
+      const base = verdict({
+        attemptsPassed: 0,
+        casePasses: false,
+        recallFailedAsZero: 0,
+        failureModes: { ...modes, scored: 0, [baselineMode]: 3 },
+      });
+      const current = verdict({
+        attemptsPassed: 0,
+        casePasses: false,
+        recallFailedAsZero: 0,
+        failureModes: { ...modes, scored: 0, [currentMode]: 3 },
+      });
+      const g = gateAgainstBaseline(current, compared(base), null);
+      expect(g.verdict).toBe("error");
+      expect(g.reasons.join(" ")).toContain("failed in the runner");
+      expect(exitCode([g])).toBe(1);
+    },
+  );
 
-  for (const [label, body] of [false, true].map(
-    (pipelineRun) =>
-      [
-        `error: needs_review fails the attempt as the rows' own failure, not the runner's (pipeline run ${pipelineRun})`,
-        () => {
-          const current = verdict({
-            failureModes: {
-              ...verdict().failureModes,
-              scored: 2,
-              needs_review: 1,
-            },
-          });
-          const g = gateAgainstBaseline(
-            current,
-            compared(verdict()),
-            null,
-            undefined,
-            pipelineRun,
-          );
-          expect(g.verdict).toBe("error");
-          expect(g.reasons.join(" ")).toContain("1 attempt(s) failed");
-          expect(g.reasons.join(" ")).not.toContain("in the runner");
-        },
-      ] as const,
-  ))
-    it(label, body);
+  it.each([false, true])(
+    "error: needs_review fails the attempt as the rows' own failure, not the runner's (pipeline run %s)",
+    (pipelineRun) => {
+      const current = verdict({
+        failureModes: { ...verdict().failureModes, scored: 2, needs_review: 1 },
+      });
+      const g = gateAgainstBaseline(
+        current,
+        compared(verdict()),
+        null,
+        undefined,
+        pipelineRun,
+      );
+      expect(g.verdict).toBe("error");
+      expect(g.reasons.join(" ")).toContain("1 attempt(s) failed");
+      expect(g.reasons.join(" ")).not.toContain("in the runner");
+    },
+  );
 
   it("ok: the same model failure as in the baseline", () => {
     const modes = verdict().failureModes;
@@ -281,7 +294,11 @@ describe("gateAgainstBaseline", () => {
     const failing = verdict({
       failureModes: { ...verdict().failureModes, scored: 2, ocr_error: 1 },
     });
-    const g = gateAgainstBaseline(failing, comparison("no baseline"), null);
+    const g = gateAgainstBaseline(
+      failing,
+      { id: "C-001", status: "no baseline", baseline: null, rescored: false },
+      null,
+    );
     expect(g.verdict).toBe("error");
   });
 
@@ -305,11 +322,7 @@ describe("gateAgainstBaseline", () => {
       verdict({
         casePasses: false,
         costUsd: 1,
-        failureModes: {
-          ...verdict().failureModes,
-          scored: 2,
-          truncated: 1,
-        },
+        failureModes: { ...verdict().failureModes, scored: 2, truncated: 1 },
       }),
       compared(verdict()),
       0.1,
@@ -321,7 +334,12 @@ describe("gateAgainstBaseline", () => {
   it("stale baseline is ok with a reason", () => {
     const g = gateAgainstBaseline(
       verdict(),
-      comparison("baseline stale"),
+      {
+        id: "C-001",
+        status: "baseline stale",
+        baseline: null,
+        rescored: false,
+      },
       null,
     );
     expect(g.verdict).toBe("ok");
@@ -331,10 +349,13 @@ describe("gateAgainstBaseline", () => {
   it("stale baseline carries its cause into the reason", () => {
     const g = gateAgainstBaseline(
       verdict(),
-      comparison(
-        "baseline stale",
-        "baseline stale: results.json is not valid JSON",
-      ),
+      {
+        id: "C-001",
+        status: "baseline stale",
+        reason: "baseline stale: results.json is not valid JSON",
+        baseline: null,
+        rescored: false,
+      },
       null,
     );
     expect(g.reasons).toEqual([
@@ -347,7 +368,16 @@ describe("gateAgainstBaseline", () => {
     const failing = verdict({
       failureModes: { ...verdict().failureModes, scored: 2, ocr_error: 1 },
     });
-    const g = gateAgainstBaseline(failing, comparison("baseline stale"), null);
+    const g = gateAgainstBaseline(
+      failing,
+      {
+        id: "C-001",
+        status: "baseline stale",
+        baseline: null,
+        rescored: false,
+      },
+      null,
+    );
     expect(g.verdict).toBe("error");
     expect(exitCode([g])).toBe(1);
   });
@@ -379,7 +409,11 @@ describe("gateAgainstBaseline", () => {
   });
 
   it("no baseline is ok with a reason", () => {
-    const g = gateAgainstBaseline(verdict(), comparison("no baseline"), null);
+    const g = gateAgainstBaseline(
+      verdict(),
+      { id: "C-001", status: "no baseline", baseline: null, rescored: false },
+      null,
+    );
     expect(g.verdict).toBe("ok");
     expect(g.reasons).toEqual(["no baseline"]);
   });

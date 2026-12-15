@@ -68,25 +68,17 @@ describe("CA token reuse", () => {
       token_type: "Bearer",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({
-      cache: "no-store",
-    });
-  }, 45000);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store" });
+  });
 
   it("keeps users isolated while inventory remains context", async () => {
     fetchMock.mockImplementation(async (_, init) =>
       tokenResponse(JSON.parse(String(init?.body)).user_id),
     );
     const [a, b, aOtherInventory] = await Promise.all([
-      issueClimateAdvisorUserToken({
-        ...user,
-        inventoryId: "inventory-a",
-      }),
+      issueClimateAdvisorUserToken({ ...user, inventoryId: "inventory-a" }),
       issueClimateAdvisorUserToken({ userId: "user-b" }),
-      issueClimateAdvisorUserToken({
-        ...user,
-        inventoryId: "inventory-b",
-      }),
+      issueClimateAdvisorUserToken({ ...user, inventoryId: "inventory-b" }),
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect([
@@ -98,19 +90,7 @@ describe("CA token reuse", () => {
       user_id: "user-a",
       inventory_id: "inventory-a",
     });
-  }, 45000);
-
-  it("evicts the least recently used token after 1,000 users", async () => {
-    fetchMock.mockImplementation(async () => tokenResponse());
-    for (let id = 0; id < 1000; id++)
-      await issueClimateAdvisorUserToken({ userId: String(id) });
-    await issueClimateAdvisorUserToken({ userId: "0" });
-    await issueClimateAdvisorUserToken({ userId: "1000" });
-    await issueClimateAdvisorUserToken({ userId: "0" });
-    expect(fetchMock).toHaveBeenCalledTimes(1001);
-    await issueClimateAdvisorUserToken({ userId: "1" });
-    expect(fetchMock).toHaveBeenCalledTimes(1002);
-  }, 45000);
+  });
 
   it("reissues inside the 10-minute turn margin and coalesces that refresh", async () => {
     fetchMock.mockImplementation(async () => tokenResponse());
@@ -153,24 +133,28 @@ describe("CA token reuse", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  for (const [label, caseBody] of [
-    "HOST",
-    "CC_SERVICE_API_KEY",
-    "VERIFICATION_TOKEN_SECRET",
-  ].map(
-    (key) =>
-      [
-        `invalidates cached tokens when ${key} changes`,
-        async () => {
-          fetchMock.mockImplementation(async () => tokenResponse());
-          await issueClimateAdvisorUserToken(user);
-          process.env[key] += "-changed";
-          await issueClimateAdvisorUserToken(user);
-          expect(fetchMock).toHaveBeenCalledTimes(2);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
+  it("evicts the least recently used token after 1,000 users", async () => {
+    fetchMock.mockImplementation(async () => tokenResponse());
+    for (let id = 0; id < 1000; id++)
+      await issueClimateAdvisorUserToken({ userId: String(id) });
+    await issueClimateAdvisorUserToken({ userId: "0" });
+    await issueClimateAdvisorUserToken({ userId: "1000" });
+    await issueClimateAdvisorUserToken({ userId: "0" });
+    expect(fetchMock).toHaveBeenCalledTimes(1001);
+    await issueClimateAdvisorUserToken({ userId: "1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1002);
+  });
+
+  it.each(["HOST", "CC_SERVICE_API_KEY", "VERIFICATION_TOKEN_SECRET"])(
+    "invalidates cached tokens when %s changes",
+    async (key) => {
+      fetchMock.mockImplementation(async () => tokenResponse());
+      await issueClimateAdvisorUserToken(user);
+      process.env[key] += "-changed";
+      await issueClimateAdvisorUserToken(user);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("does not join an old in-flight request or cache its result after rotation", async () => {
     let completeOld!: (response: Response) => void;
@@ -207,57 +191,49 @@ describe("CA token reuse", () => {
 });
 
 describe("CA issuance retries", () => {
-  for (const [label, caseBody] of [502, 503, 504].map(
-    (status) =>
-      [
-        `shares recovery from a cold-cache ${status}`,
-        async () => {
-          fetchMock.mockResolvedValueOnce(
-            new Response("private gateway body", { status }),
-          );
-          fetchMock.mockImplementation(async () => tokenResponse());
-          const requests = Promise.all([
-            issueClimateAdvisorUserToken(user),
-            issueClimateAdvisorUserToken(user),
-          ]);
-          await jest.advanceTimersByTimeAsync(249);
-          expect(fetchMock).toHaveBeenCalledTimes(1);
-          await jest.advanceTimersByTimeAsync(1);
-          await requests;
-          expect(fetchMock).toHaveBeenCalledTimes(2);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
+  it.each([502, 503, 504])(
+    "shares recovery from a cold-cache %s",
+    async (status) => {
+      fetchMock.mockResolvedValueOnce(
+        new Response("private gateway body", { status }),
+      );
+      fetchMock.mockImplementation(async () => tokenResponse());
+      const requests = Promise.all([
+        issueClimateAdvisorUserToken(user),
+        issueClimateAdvisorUserToken(user),
+      ]);
+      await jest.advanceTimersByTimeAsync(249);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      await requests;
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
-  for (const [label, caseBody] of [502, 503, 504].map(
-    (status) =>
-      [
-        `preserves exhausted ${status} and allows a later fresh attempt`,
-        async () => {
-          fetchMock.mockImplementation(
-            async () => new Response("secret-service-key", { status }),
-          );
-          const failure = expect(
-            issueClimateAdvisorUserToken(user),
-          ).rejects.toMatchObject({
-            statusCode: status,
-            expose: true,
-            message: "Unable to obtain Climate Advisor access token",
-          });
-          await jest.advanceTimersByTimeAsync(700);
-          await failure;
-          expect(fetchMock).toHaveBeenCalledTimes(3);
-          expect(
-            JSON.stringify(jest.mocked(logger.warn).mock.calls),
-          ).not.toContain("secret-service-key");
-          fetchMock.mockResolvedValueOnce(tokenResponse());
-          await issueClimateAdvisorUserToken(user);
-          expect(fetchMock).toHaveBeenCalledTimes(4);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
+  it.each([502, 503, 504])(
+    "preserves exhausted %s and allows a later fresh attempt",
+    async (status) => {
+      fetchMock.mockImplementation(
+        async () => new Response("secret-service-key", { status }),
+      );
+      const failure = expect(
+        issueClimateAdvisorUserToken(user),
+      ).rejects.toMatchObject({
+        statusCode: status,
+        expose: true,
+        message: "Unable to obtain Climate Advisor access token",
+      });
+      await jest.advanceTimersByTimeAsync(700);
+      await failure;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(JSON.stringify(jest.mocked(logger.warn).mock.calls)).not.toContain(
+        "secret-service-key",
+      );
+      fetchMock.mockResolvedValueOnce(tokenResponse());
+      await issueClimateAdvisorUserToken(user);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    },
+  );
 
   it("preserves the final status when failures differ", async () => {
     fetchMock
@@ -284,32 +260,6 @@ describe("CA issuance retries", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  for (const [label, caseBody] of ["headers", "body"].map(
-    (stage) =>
-      [
-        `bounds stalled ${stage} and exhausts as 504 within ten seconds`,
-        async () => {
-          fetchMock.mockImplementation(() =>
-            stage === "headers"
-              ? new Promise<Response>(() => {})
-              : Promise.resolve(new Response(new ReadableStream())),
-          );
-          const started = Date.now();
-          const failure = expect(
-            issueClimateAdvisorUserToken(user),
-          ).rejects.toMatchObject({ statusCode: 504 });
-          await jest.runAllTimersAsync();
-          await failure;
-          expect(fetchMock).toHaveBeenCalledTimes(3);
-          expect(Date.now() - started).toBe(9700);
-          expect(
-            fetchMock.mock.calls.every(([, init]) => init?.signal?.aborted),
-          ).toBe(true);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
-
   it("recovers from a broken response stream", async () => {
     fetchMock
       .mockResolvedValueOnce(
@@ -330,6 +280,28 @@ describe("CA issuance retries", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["headers", "body"])(
+    "bounds stalled %s and exhausts as 504 within ten seconds",
+    async (stage) => {
+      fetchMock.mockImplementation(() =>
+        stage === "headers"
+          ? new Promise<Response>(() => {})
+          : Promise.resolve(new Response(new ReadableStream())),
+      );
+      const started = Date.now();
+      const failure = expect(
+        issueClimateAdvisorUserToken(user),
+      ).rejects.toMatchObject({ statusCode: 504 });
+      await jest.runAllTimersAsync();
+      await failure;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(Date.now() - started).toBe(9700);
+      expect(
+        fetchMock.mock.calls.every(([, init]) => init?.signal?.aborted),
+      ).toBe(true);
+    },
+  );
+
   it("recovers after a timeout", async () => {
     fetchMock
       .mockImplementationOnce(() => new Promise<Response>(() => {}))
@@ -342,26 +314,20 @@ describe("CA issuance retries", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  for (const [label, caseBody] of [400, 401, 403, 404, 429, 500].map(
-    (status) =>
-      [
-        `does not retry HTTP ${status}`,
-        async () => {
-          fetchMock.mockResolvedValueOnce(
-            new Response("private error", { status }),
-          );
-          await expect(
-            issueClimateAdvisorUserToken(user),
-          ).rejects.toMatchObject({
-            statusCode: status,
-          });
-          expect(fetchMock).toHaveBeenCalledTimes(1);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
+  it.each([400, 401, 403, 404, 429, 500])(
+    "does not retry HTTP %s",
+    async (status) => {
+      fetchMock.mockResolvedValueOnce(
+        new Response("private error", { status }),
+      );
+      await expect(issueClimateAdvisorUserToken(user)).rejects.toMatchObject({
+        statusCode: status,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
-  for (const [label, caseBody] of [
+  it.each([
     "not json",
     "null",
     JSON.stringify({ access_token: "" }),
@@ -375,25 +341,16 @@ describe("CA issuance retries", () => {
       expires_in: 3600,
       token_type: "Basic",
     }),
-  ].map(
-    (body) =>
-      [
-        `does not retry or cache malformed response ${body}`,
-        async () => {
-          fetchMock.mockResolvedValueOnce(new Response(body));
-          await expect(
-            issueClimateAdvisorUserToken(user),
-          ).rejects.toMatchObject({
-            statusCode: 502,
-          });
-          expect(fetchMock).toHaveBeenCalledTimes(1);
-          fetchMock.mockResolvedValueOnce(tokenResponse());
-          await issueClimateAdvisorUserToken(user);
-          expect(fetchMock).toHaveBeenCalledTimes(2);
-        },
-      ] as const,
-  ))
-    it(label, caseBody);
+  ])("does not retry or cache malformed response %s", async (body) => {
+    fetchMock.mockResolvedValueOnce(new Response(body));
+    await expect(issueClimateAdvisorUserToken(user)).rejects.toMatchObject({
+      statusCode: 502,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(tokenResponse());
+    await issueClimateAdvisorUserToken(user);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("shared caller integration", () => {

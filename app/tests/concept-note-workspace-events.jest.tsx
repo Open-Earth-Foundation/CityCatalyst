@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -10,8 +11,8 @@ import {
   jest,
 } from "@jest/globals";
 import { TextDecoder, TextEncoder } from "node:util";
-import { act, type ReactElement } from "react";
-import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 
 jest.unstable_mockModule("next-auth/react", () => ({
   useSession: () => ({ data: { user: { id: "user-1" } } }),
@@ -45,8 +46,8 @@ jest.unstable_mockModule("@/modules/shared/logger", () => ({
 }));
 
 let useConceptNoteWorkspaceEvents: typeof import("@/components/ConceptNoteWorkspace/use-concept-note-workspace-events").useConceptNoteWorkspaceEvents;
-setupDomShims();
-const view = setupTestRoot();
+let container: HTMLDivElement;
+let root: Root;
 const originalFetch = globalThis.fetch;
 
 function Harness({
@@ -68,16 +69,26 @@ function Harness({
 }
 
 beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   Object.assign(globalThis, { TextDecoder, TextEncoder });
   ({ useConceptNoteWorkspaceEvents } =
     await import("@/components/ConceptNoteWorkspace/use-concept-note-workspace-events"));
 });
 
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
 });
 
 afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
   if (originalFetch) {
     globalThis.fetch = originalFetch;
   } else {
@@ -86,41 +97,37 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-async function streamInto(element: ReactElement, payload: string) {
-  let delivered = false;
-  const releaseLock = jest.fn();
-  const fetchMock = jest.fn(async () => ({
-    ok: true,
-    status: 200,
-    body: {
-      getReader: () => ({
-        read: async () => {
-          if (delivered) return { done: true, value: undefined };
-          delivered = true;
-          return { done: false, value: new TextEncoder().encode(payload) };
-        },
-        releaseLock,
-      }),
-    },
-  }));
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
-  await act(async () => {
-    view.root.render(element);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  return { fetchMock, releaseLock };
-}
-
 describe("useConceptNoteWorkspaceEvents", () => {
   it("hydrates terminal upload state without requiring an existing cache value", async () => {
     const snapshot = {
       sequence: 1,
       upload: { uploadId: "upload-1", runId: "run-1", status: "ready" },
     };
-    const { fetchMock } = await streamInto(
-      <Harness upload />,
-      `event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\nevent: done\ndata: {}\n\n`,
-    );
+    let delivered = false;
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (delivered) return { done: true };
+            delivered = true;
+            return {
+              done: false,
+              value: new TextEncoder().encode(
+                `event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\nevent: done\ndata: {}\n\n`,
+              ),
+            };
+          },
+          releaseLock: jest.fn(),
+        }),
+      },
+    }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await act(async () => {
+      root.render(<Harness upload />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(upsertQueryEntries).toHaveBeenCalledWith([
       {
         endpointName: "getConceptNoteUploadStatus",
@@ -151,7 +158,25 @@ describe("useConceptNoteWorkspaceEvents", () => {
               `event: snapshot\ndata: ${JSON.stringify({ sequence, run })}\n\n`,
           )
           .join("") + "event: done\ndata: {}\n\n";
-      await streamInto(<Harness run />, frames);
+      let delivered = false;
+      globalThis.fetch = jest.fn(async () => ({
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: async () => {
+              if (delivered) return { done: true };
+              delivered = true;
+              return { done: false, value: new TextEncoder().encode(frames) };
+            },
+            releaseLock: jest.fn(),
+          }),
+        },
+      })) as unknown as typeof fetch;
+      await act(async () => {
+        root.render(<Harness run />);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
       expect(invalidateTags).toHaveBeenCalledTimes(1);
       expect(invalidateTags).toHaveBeenCalledWith([
         { type: "ConceptNoteRuns", id: "city-1" },
@@ -169,7 +194,28 @@ describe("useConceptNoteWorkspaceEvents", () => {
         'data: {"ok":true}',
         "",
       ].join("\n") + "\n";
-    const { fetchMock, releaseLock } = await streamInto(<Harness />, payload);
+    let delivered = false;
+    const releaseLock = jest.fn();
+    const fetchMock = jest.fn(async () => ({
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (delivered) return { done: true, value: undefined };
+            delivered = true;
+            return { done: false, value: new TextEncoder().encode(payload) };
+          },
+          releaseLock,
+        }),
+      },
+      ok: true,
+      status: 200,
+    })) as unknown as typeof fetch;
+    globalThis.fetch = fetchMock;
+
+    await act(async () => {
+      root.render(<Harness />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(upsertQueryEntries).toHaveBeenCalledWith([

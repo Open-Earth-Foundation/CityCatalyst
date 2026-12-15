@@ -89,10 +89,7 @@ describe("report document", () => {
         {
           key: "legal",
           title: { en: "Legal", es: "Legal" },
-          markdown: {
-            en: "The city can pursue this action.",
-            es: "La ciudad puede avanzar.",
-          },
+          markdown: { en: "The city can pursue this action.", es: "La ciudad puede avanzar." },
           limitations: { en: [], es: [] },
         },
       ],

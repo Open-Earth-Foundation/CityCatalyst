@@ -1,8 +1,18 @@
 /** @jest-environment jsdom */
 
-import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
 import { act } from "react";
-import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
+import { createRoot, type Root } from "react-dom/client";
 import type { EditProposal } from "@/util/concept-note-edit-types";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
@@ -13,6 +23,8 @@ jest.unstable_mockModule("@/i18n/client", () => ({
 }));
 
 let EditProposalCard: typeof import("@/components/ConceptNoteWorkspace/edit-proposal-card").EditProposalCard;
+let container: HTMLDivElement;
+let root: Root;
 
 const proposal: EditProposal = {
   proposal_id: "proposal-1",
@@ -52,10 +64,16 @@ const proposal: EditProposal = {
   updated_at: "2026-09-24T10:00:00Z",
 };
 
-setupDomShims();
-const view = setupTestRoot();
-
 beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  // jsdom lacks ResizeObserver, which the popover positioning uses.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  globalThis.structuredClone = (value) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value));
   ({ EditProposalCard } =
     await import("@/components/ConceptNoteWorkspace/edit-proposal-card"));
 });
@@ -64,17 +82,32 @@ afterAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
 describe("EditProposalCard", () => {
   it("names CityCatalyst data as the evidence for a context-backed edit", async () => {
-    await view.render(
-      <EditProposalCard
-        proposal={proposal}
-        lng="en"
-        busy={false}
-        onApply={async () => {}}
-        onReject={async () => {}}
-        onNavigate={() => {}}
-      />,
+    await act(async () =>
+      root.render(
+        <ChakraProvider value={defaultSystem}>
+          <EditProposalCard
+            proposal={proposal}
+            lng="en"
+            busy={false}
+            onApply={async () => {}}
+            onReject={async () => {}}
+            onNavigate={() => {}}
+          />
+        </ChakraProvider>,
+      ),
     );
     // CityCatalyst data is evidence, so the unverified-user-facts notice stays hidden.
     expect(

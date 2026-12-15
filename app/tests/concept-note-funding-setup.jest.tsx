@@ -1,18 +1,36 @@
 /** @jest-environment jsdom */
 
-import { beforeAll, beforeEach, expect, it, jest } from "@jest/globals";
-import { act, type ReactNode, useState } from "react";
 import {
-  applicationContextFixture,
-  setupDomShims,
-  setupTestRoot,
-} from "./helpers/concept-note-ui";
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
+import { act, type ReactNode, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import type {
   ConceptNoteApplicationContext,
   ConceptNoteDraftRunStatus,
 } from "@/util/types";
 
-const context = applicationContextFixture({ run_id: "run", city_id: "city" });
+const context: ConceptNoteApplicationContext = {
+  run_id: "run",
+  city_id: "city",
+  funder: null,
+  opportunity: null,
+  template: null,
+  included_sources: {
+    city: true,
+    project: false,
+    ghgi: false,
+    ccra: false,
+    hiap: false,
+  },
+};
 const fundedContext: ConceptNoteApplicationContext = {
   ...context,
   funder: { id: "funder", name: "Funder" },
@@ -177,24 +195,48 @@ jest.unstable_mockModule(
 );
 
 let ConceptNoteWorkspace: typeof import("@/components/ConceptNoteWorkspace").ConceptNoteWorkspace;
+let root: Root;
 let container: HTMLDivElement;
-setupDomShims();
-const view = setupTestRoot();
+const originalResizeObserver = globalThis.ResizeObserver;
+const originalStructuredClone = globalThis.structuredClone;
 beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.structuredClone = (value) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value));
+  globalThis.ResizeObserver = class {
+    disconnect() {}
+    observe() {}
+    unobserve() {}
+  };
   ({ ConceptNoteWorkspace } =
     await import("@/components/ConceptNoteWorkspace"));
+});
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  globalThis.ResizeObserver = originalResizeObserver;
+  globalThis.structuredClone = originalStructuredClone;
 });
 beforeEach(() => {
   initialContext = undefined;
   initialWorkspaceState = { draftStatus: "not_started", contextState: "none" };
   refetchDraft.mockReset();
   refetch.mockReset();
-  container = view.container;
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
 });
 async function clickSetup() {
-  await view.render(
-    <ConceptNoteWorkspace cityId="city" runId="run" lng="en" />,
-  );
+  await act(async () => {
+    root.render(
+      <ChakraProvider value={defaultSystem}>
+        <ConceptNoteWorkspace cityId="city" runId="run" lng="en" />
+      </ChakraProvider>,
+    );
+  });
   const button = [...container.querySelectorAll("button")].find(
     (item) => item.getAttribute("aria-label") === "open-funding-setup",
   );
@@ -227,7 +269,7 @@ it("clears ready-to-draft guidance when the saved template is removed", async ()
 
   await act(async () => setApplicationContext({ ...context, template: null }));
   expect(banner()).toBeNull();
-}, 75_000);
+});
 
 it("clears completion guidance when a chapter is added and drafting resumes", async () => {
   initialContext = fundedContext;
@@ -238,10 +280,7 @@ it("clears completion guidance when a chapter is added and drafting resumes", as
   };
   await clickSetup();
   await act(async () =>
-    setWorkspaceState({
-      ...initialWorkspaceState,
-      draftStatus: "complete",
-    }),
+    setWorkspaceState({ ...initialWorkspaceState, draftStatus: "complete" }),
   );
   expect(container.textContent).toContain("next-step-draft-complete-title");
   for (const draftStatus of ["not_started", "running", "failed"] as const) {
@@ -252,7 +291,7 @@ it("clears completion guidance when a chapter is added and drafting resumes", as
       container.querySelector('[data-testid="concept-note-next-step"]'),
     ).toBeNull();
   }
-}, 75_000);
+});
 
 it("uses funding that loads after sources become ready", async () => {
   initialWorkspaceState = {
@@ -261,17 +300,14 @@ it("uses funding that loads after sources become ready", async () => {
   };
   await clickSetup();
   await act(async () =>
-    setWorkspaceState({
-      draftStatus: "not_started",
-      contextState: "ready",
-    }),
+    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
   );
   await act(async () => setApplicationContext(fundedContext));
   expect(container.textContent).toContain("next-step-funding-saved-title");
   expect(container.textContent).not.toContain(
     "next-step-sources-ready-funding",
   );
-}, 75_000);
+});
 
 it("keeps dismissed source guidance closed when funding arrives", async () => {
   initialContext = context;
@@ -281,10 +317,7 @@ it("keeps dismissed source guidance closed when funding arrives", async () => {
   };
   await clickSetup();
   await act(async () =>
-    setWorkspaceState({
-      draftStatus: "not_started",
-      contextState: "ready",
-    }),
+    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
   );
   const dismiss = container.querySelector<HTMLButtonElement>(
     '[data-testid="concept-note-next-step-dismiss"]',
@@ -295,7 +328,7 @@ it("keeps dismissed source guidance closed when funding arrives", async () => {
   expect(
     container.querySelector('[data-testid="concept-note-next-step"]'),
   ).toBeNull();
-}, 75_000);
+});
 
 it("waits for sources before showing ready-to-draft guidance after saving funding", async () => {
   initialContext = fundedContext;
@@ -312,10 +345,7 @@ it("waits for sources before showing ready-to-draft guidance after saving fundin
     container.querySelector('[data-testid="concept-note-next-step"]'),
   ).toBeNull();
   await act(async () =>
-    setWorkspaceState({
-      draftStatus: "not_started",
-      contextState: "ready",
-    }),
+    setWorkspaceState({ draftStatus: "not_started", contextState: "ready" }),
   );
   expect(container.textContent).toContain("next-step-funding-saved-title");
-}, 75_000);
+});

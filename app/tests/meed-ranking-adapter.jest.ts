@@ -176,10 +176,7 @@ describe("MEED ranking adapter — downstream consumers", () => {
             rank: 1,
             evidenceSummary: {
               feasibility: {
-                legal: {
-                  assessment_missing: true,
-                  assessment_present: false,
-                },
+                legal: { assessment_missing: true, assessment_present: false },
               },
             },
           },
@@ -239,31 +236,22 @@ describe("MEED ranking adapter — downstream consumers", () => {
 });
 
 describe("MEED ranking adapter — malformed input", () => {
-  for (const [caseLabel, body] of (
+  it.each([
+    ["null", null],
+    ["undefined", undefined],
+    ["a string", "nope"],
+    ["an empty object", {}],
+    ["an empty envelope", { data: {} }],
     [
-      ["null", null],
-      ["undefined", undefined],
-      ["a string", "nope"],
-      ["an empty object", {}],
-      ["an empty envelope", { data: {} }],
-      [
-        "wrong-typed arrays",
-        { data: { rankedActions: 3, removedActions: null } },
-      ],
-    ] as Array<[string, unknown]>
-  ).map(
-    ([label, payload]) =>
-      [
-        `survives ${label}`,
-        () => {
-          const result = toMeedPrioritizeCityResult(payload);
-          expect(result.ranked_actions).toEqual([]);
-          expect(result.removed_actions).toEqual([]);
-          expect(result.metadata?.counts?.ranked_actions).toBe(0);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+      "wrong-typed arrays",
+      { data: { rankedActions: 3, removedActions: null } },
+    ],
+  ])("survives %s", (_label, payload) => {
+    const result = toMeedPrioritizeCityResult(payload);
+    expect(result.ranked_actions).toEqual([]);
+    expect(result.removed_actions).toEqual([]);
+    expect(result.metadata?.counts?.ranked_actions).toBe(0);
+  });
 
   it("drops rows with no action ID rather than emitting undefined keys", () => {
     const payload = {

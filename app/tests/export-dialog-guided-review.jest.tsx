@@ -286,45 +286,7 @@ describe("guided review before export", () => {
       acknowledgement?.click();
     });
     expect(downloads().every((button) => !button.disabled)).toBe(true);
-  }, 120000);
-
-  it("marks steps with unchecked chapters as not checked instead of clear", async () => {
-    validateChapter.mockImplementation((request) => ({
-      unwrap: async () => {
-        if (request.chapterId === "chapter-2") {
-          throw Object.assign(new Error("Unavailable"), {
-            status: 503,
-          });
-        }
-        return result(request.chapterId);
-      },
-    }));
-
-    await renderDialog();
-    await settle();
-    await settle();
-
-    expect(document.body.textContent).toContain(
-      translations["review-step-incomplete"],
-    );
-    await click("Continue to conflicts & logic");
-    expect(document.body.textContent).toContain(
-      translations["review-results-unchecked"],
-    );
-    expect(document.body.textContent).not.toContain(
-      translations["review-no-conflicts"],
-    );
-  }, 120000);
-
-  it("shows missing information before requiring an explicit export decision", async () => {
-    await renderDialog();
-    await settle();
-
-    expect(document.body.textContent).toContain("Missing information");
-    await click("Continue to conflicts & logic");
-    await click("Continue to decision");
-    expect(document.body.textContent).toContain("Export anyway");
-  }, 120000);
+  });
 
   it("limits validation concurrency to three chapters", async () => {
     const pending: Array<() => void> = [];
@@ -357,14 +319,11 @@ describe("guided review before export", () => {
     await settle();
 
     expect(onReviewComplete).toHaveBeenCalledTimes(1);
-  }, 120000);
+  });
 
   it("reuses current saved results but refreshes a stale chapter", async () => {
     const savedDraft = draft(2, true);
-    savedDraft.chapters[1] = {
-      ...savedDraft.chapters[1],
-      revision_number: 2,
-    };
+    savedDraft.chapters[1] = { ...savedDraft.chapters[1], revision_number: 2 };
 
     await renderDialog({ draft: savedDraft });
     await settle();
@@ -372,7 +331,7 @@ describe("guided review before export", () => {
     expect(validateChapter).toHaveBeenCalledTimes(1);
     expect(validateChapter.mock.calls[0][0].chapterId).toBe("chapter-2");
     expect(document.body.textContent).toContain("Saved review results");
-  }, 120000);
+  });
 
   it("retries only the chapter that failed", async () => {
     let failed = false;
@@ -380,9 +339,7 @@ describe("guided review before export", () => {
       unwrap: async () => {
         if (request.chapterId === "chapter-2" && !failed) {
           failed = true;
-          throw Object.assign(new Error("Unavailable"), {
-            status: 503,
-          });
+          throw Object.assign(new Error("Unavailable"), { status: 503 });
         }
         return result(request.chapterId);
       },
@@ -397,14 +354,12 @@ describe("guided review before export", () => {
     expect(
       validateChapter.mock.calls.map(([request]) => request.chapterId),
     ).toEqual(["chapter-1", "chapter-2", "chapter-2"]);
-  }, 120000);
+  });
 
   it("sends an invalid application template to setup instead of retry", async () => {
     validateChapter.mockImplementation(() => ({
       unwrap: async () => {
-        throw {
-          data: { code: "chapter_validation_template_invalid" },
-        };
+        throw { data: { code: "chapter_validation_template_invalid" } };
       },
     }));
     const onReviewSetup = jest.fn();
@@ -418,7 +373,43 @@ describe("guided review before export", () => {
     expect(document.body.textContent).not.toContain(translations["try-again"]);
     await click(translations["review-application-setup"]);
     expect(onReviewSetup).toHaveBeenCalledTimes(1);
-  }, 120000);
+  });
+
+  it("marks steps with unchecked chapters as not checked instead of clear", async () => {
+    validateChapter.mockImplementation((request) => ({
+      unwrap: async () => {
+        if (request.chapterId === "chapter-2") {
+          throw Object.assign(new Error("Unavailable"), { status: 503 });
+        }
+        return result(request.chapterId);
+      },
+    }));
+
+    await renderDialog();
+    await settle();
+    await settle();
+
+    expect(document.body.textContent).toContain(
+      translations["review-step-incomplete"],
+    );
+    await click("Continue to conflicts & logic");
+    expect(document.body.textContent).toContain(
+      translations["review-results-unchecked"],
+    );
+    expect(document.body.textContent).not.toContain(
+      translations["review-no-conflicts"],
+    );
+  });
+
+  it("shows missing information before requiring an explicit export decision", async () => {
+    await renderDialog();
+    await settle();
+
+    expect(document.body.textContent).toContain("Missing information");
+    await click("Continue to conflicts & logic");
+    await click("Continue to decision");
+    expect(document.body.textContent).toContain("Export anyway");
+  });
 
   it("shows the source location and excerpt for a conflicting figure", async () => {
     const savedDraft = draft(1, true);
@@ -436,7 +427,7 @@ describe("guided review before export", () => {
     expect(document.body.textContent).toContain(
       "The approved project budget is EUR 5 million.",
     );
-  }, 60000);
+  });
 
   it("does not render an empty provenance block", async () => {
     await renderDialog({ draft: draft(1, true) });
@@ -447,5 +438,5 @@ describe("guided review before export", () => {
         "[data-testid='validation-finding-evidence']",
       ),
     ).toBeNull();
-  }, 60000);
+  });
 });

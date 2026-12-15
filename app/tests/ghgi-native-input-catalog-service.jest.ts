@@ -91,7 +91,6 @@ function makeImportedFile(overrides: Record<string, unknown> = {}) {
 }
 
 describe("GHGI NativeInputCatalog adapter", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     catalogModel.create.mockReset();
     catalogModel.findAll.mockReset();
@@ -109,6 +108,9 @@ describe("GHGI NativeInputCatalog adapter", () => {
   });
 
   it("registers the uploaded source as a separate immutable pointer", async () => {
+    catalogModel.findOne.mockResolvedValue(null);
+    catalogModel.create.mockResolvedValue({ id: "catalog-source" });
+
     await registerGHGIImportedInventorySource(
       makeImportedFile(),
       "source-sha256",
@@ -129,11 +131,43 @@ describe("GHGI NativeInputCatalog adapter", () => {
     );
   });
 
+  it("preserves the source digest when the first catalog write fails", async () => {
+    const importedFile = makeImportedFile({
+      contentDigest: null,
+      data: Buffer.from("source-file"),
+    });
+    const expectedDigest = createHash("sha256")
+      .update("source-file")
+      .digest("hex");
+    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("source-file"));
+    catalogModel.findOne.mockResolvedValue(null);
+    catalogModel.create.mockRejectedValueOnce(new Error("temporary failure"));
+
+    await expect(
+      syncGHGIImportedInventorySource(importedFile),
+    ).resolves.toBeNull();
+
+    catalogModel.create.mockResolvedValue({ id: "catalog-source" });
+    await expect(
+      syncGHGIImportedInventorySource(importedFile),
+    ).resolves.toEqual(expect.objectContaining({ created: true }));
+
+    expect(importedFile.update).toHaveBeenCalledWith({
+      contentDigest: expectedDigest,
+    });
+    expect(catalogModel.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contentDigest: expectedDigest }),
+      expect.anything(),
+    );
+  });
+
   it("only registers the structured inventory after completion", async () => {
     await expect(
       registerGHGIInventory(makeImportedFile({ importStatus: "importing" })),
     ).rejects.toThrow("Only completed GHGI imports");
 
+    catalogModel.findOne.mockResolvedValue(null);
+    catalogModel.create.mockResolvedValue({ id: "catalog-inventory" });
     await registerGHGIInventory(makeImportedFile());
 
     expect(catalogModel.create).toHaveBeenCalledWith(
@@ -149,6 +183,8 @@ describe("GHGI NativeInputCatalog adapter", () => {
 
   it("uses the PdfOcrJob id and result provenance for readable Markdown", async () => {
     importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
+    catalogModel.findOne.mockResolvedValue(null);
+    catalogModel.create.mockResolvedValue({ id: "catalog-ocr" });
 
     await registerGHGIOcrArtifact({
       id: "55555555-5555-4555-8555-555555555555",
@@ -176,34 +212,6 @@ describe("GHGI NativeInputCatalog adapter", () => {
     );
   });
 
-  it("preserves the source digest when the first catalog write fails", async () => {
-    const importedFile = makeImportedFile({
-      contentDigest: null,
-      data: Buffer.from("source-file"),
-    });
-    const expectedDigest = createHash("sha256")
-      .update("source-file")
-      .digest("hex");
-    resolveImportedFileBuffer.mockResolvedValue(Buffer.from("source-file"));
-    catalogModel.create.mockRejectedValueOnce(new Error("temporary failure"));
-
-    await expect(
-      syncGHGIImportedInventorySource(importedFile),
-    ).resolves.toBeNull();
-
-    await expect(
-      syncGHGIImportedInventorySource(importedFile),
-    ).resolves.toEqual(expect.objectContaining({ created: true }));
-
-    expect(importedFile.update).toHaveBeenCalledWith({
-      contentDigest: expectedDigest,
-    });
-    expect(catalogModel.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({ contentDigest: expectedDigest }),
-      expect.anything(),
-    );
-  });
-
   it("skips registered OCR jobs before applying the retry limit", async () => {
     const oldJob = {
       id: "ocr-old",
@@ -225,6 +233,8 @@ describe("GHGI NativeInputCatalog adapter", () => {
       .mockResolvedValueOnce([oldJob])
       .mockResolvedValueOnce([newerJob]);
     importedFileModel.findByPk.mockResolvedValue(makeImportedFile());
+    catalogModel.findOne.mockResolvedValue(null);
+    catalogModel.create.mockResolvedValue({ id: "catalog-ocr" });
 
     await expect(syncPendingGHGIOcrArtifacts(1)).resolves.toHaveLength(1);
 

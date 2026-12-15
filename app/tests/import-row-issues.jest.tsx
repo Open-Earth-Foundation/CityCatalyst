@@ -1,10 +1,19 @@
 /** @jest-environment jsdom */
 
-import { beforeAll, expect, it, jest } from "@jest/globals";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import type { TFunction } from "i18next";
 import type { ImportRowOutcome, ImportRowPreview } from "@/util/types";
-import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 let preview: ImportRowPreview | undefined;
 const previewQuery = jest.fn((_args: unknown) => ({
@@ -20,18 +29,37 @@ const t = ((key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
 
 let ImportRowIssues: typeof import("@/components/steps/GHGI/import/import-row-issues").default;
+let root: Root;
+let container: HTMLDivElement;
+const originalStructuredClone = globalThis.structuredClone;
 
-setupDomShims();
-const view = setupTestRoot();
 beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  // Chakra clones JSON-compatible recipes; jsdom does not provide structuredClone.
+  globalThis.structuredClone = (value) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value));
   ({ default: ImportRowIssues } =
     await import("@/components/steps/GHGI/import/import-row-issues"));
+});
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  globalThis.structuredClone = originalStructuredClone;
+});
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  jest.clearAllMocks();
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
 });
 
 function render(mappingOverrides: Record<string, string> = {}) {
   act(() => {
-    view.root.render(
-      view.wrap(
+    root.render(
+      <ChakraProvider value={defaultSystem}>
         <ImportRowIssues
           t={t}
           lng="en"
@@ -39,8 +67,8 @@ function render(mappingOverrides: Record<string, string> = {}) {
           inventoryId="inventory-1"
           importedFileId="file-1"
           mappingOverrides={mappingOverrides}
-        />,
-      ),
+        />
+      </ChakraProvider>,
     );
   });
 }
@@ -96,13 +124,13 @@ it("shows each rejected row with its source, status and reason", () => {
     importedFileId: "file-1",
     mappingOverrides: { "Total CO2e": "totalCO2e" },
   });
-  const text = view.container.textContent ?? "";
+  const text = container.textContent ?? "";
   expect(text).toContain('import-rows-summary:{"imported":2,"total":5}');
   expect(text).toContain('import-rows-skipped:{"count":3}');
   expect(text).toContain('import-rows-skipped-unknown-notation:{"count":1}');
   expect(text).toContain('import-rows-not-counted:{"count":1}');
 
-  const rows = [...view.container.querySelectorAll("tbody tr")].map((tr) =>
+  const rows = [...container.querySelectorAll("tbody tr")].map((tr) =>
     [...tr.querySelectorAll("td")].map((td) => td.textContent),
   );
   expect(rows).toEqual([
@@ -131,7 +159,7 @@ it("shows each rejected row with its source, status and reason", () => {
       'import-row-issue-unknown-notation-key:{"notationKey":"XX"}',
     ],
   ]);
-}, 90000);
+});
 
 it("shows the parent value, children sum and gap of a superseded subsector", () => {
   preview = {
@@ -153,13 +181,11 @@ it("shows the parent value, children sum and gap of a superseded subsector", () 
     ],
   };
   render({});
-  const reason = view.container.querySelector(
-    "tbody tr td:last-child",
-  )?.textContent;
+  const reason = container.querySelector("tbody tr td:last-child")?.textContent;
   expect(reason).toBe(
     'import-row-issue-gpc-parent-gap:{"notationKey":null,"parentValue":"500","childrenSum":"300","childrenCount":1,"gap":"200"}',
   );
-}, 90000);
+});
 
 it("collapses long lists until the user asks for all rows", () => {
   preview = {
@@ -171,13 +197,13 @@ it("collapses long lists until the user asks for all rows", () => {
   };
   render();
 
-  expect(view.container.querySelectorAll("tbody tr")).toHaveLength(10);
-  const showAll = [...view.container.querySelectorAll("button")].find(
-    (button) => button.textContent?.startsWith("import-rows-show-all"),
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(10);
+  const showAll = [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.startsWith("import-rows-show-all"),
   );
   act(() => showAll!.click());
-  expect(view.container.querySelectorAll("tbody tr")).toHaveLength(12);
-}, 90000);
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(12);
+});
 
 it("confirms when every row will be imported", () => {
   preview = {
@@ -189,11 +215,9 @@ it("confirms when every row will be imported", () => {
   };
   render();
 
-  expect(view.container.textContent).toContain(
-    'import-rows-all-ok:{"count":3}',
-  );
-  expect(view.container.querySelector("table")).toBeNull();
-}, 90000);
+  expect(container.textContent).toContain('import-rows-all-ok:{"count":3}');
+  expect(container.querySelector("table")).toBeNull();
+});
 
 function scopeRow(
   rowNumber: number,
@@ -232,14 +256,12 @@ it("shows nothing for rows whose scope was deduced", () => {
   };
   render();
 
-  expect(view.container.textContent).toContain(
-    'import-rows-all-ok:{"count":3}',
-  );
-  expect(view.container.textContent).not.toContain("III.1.2");
-  expect(view.container.textContent).not.toContain("I.4.4");
-  expect(view.container.querySelector("table")).toBeNull();
-  expect(view.container.querySelector('[role="img"]')).toBeNull();
-}, 60000);
+  expect(container.textContent).toContain('import-rows-all-ok:{"count":3}');
+  expect(container.textContent).not.toContain("III.1.2");
+  expect(container.textContent).not.toContain("I.4.4");
+  expect(container.querySelector("table")).toBeNull();
+  expect(container.querySelector('[role="img"]')).toBeNull();
+});
 
 it("lists rows whose scope needs a check as plain lines", () => {
   preview = {
@@ -257,7 +279,7 @@ it("lists rows whose scope needs a check as plain lines", () => {
   };
   render();
 
-  const warnings = view.container.querySelector(
+  const warnings = container.querySelector(
     '[data-testid="import-scope-warnings"]',
   );
   expect(warnings).not.toBeNull();
@@ -269,5 +291,5 @@ it("lists rows whose scope needs a check as plain lines", () => {
   expect(warnings!.textContent).toContain(
     'import-scope-warning-row:{"row":8,"reference":"I.1.1","scope":"Scope 9"}',
   );
-  expect(view.container.textContent).not.toContain("III.1.2");
-}, 60000);
+  expect(container.textContent).not.toContain("III.1.2");
+});

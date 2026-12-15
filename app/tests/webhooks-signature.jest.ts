@@ -40,7 +40,7 @@ describe("webhook secret crypto", () => {
     process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = TEST_KEY;
   });
 
-  it("round-trips a generated signing secret", async () => {
+  it("round-trips a generated signing secret", () => {
     const { secret, prefix } = generateWebhookSecret();
     expect(prefix).toHaveLength(6);
     expect(secret.startsWith(prefix)).toBe(true);
@@ -48,10 +48,11 @@ describe("webhook secret crypto", () => {
     expect(decryptWebhookSecret(encrypted)).toBe(secret);
   });
 
-  it("rejects a truncated encryption key", async () => {
-    process.env.WEBHOOK_SECRET_ENCRYPTION_KEY =
-      randomBytes(16).toString("base64");
-    expect(() => encryptWebhookSecret("secret")).toThrow(/must be 32 bytes/);
+  it("rejects a truncated encryption key", () => {
+    process.env.WEBHOOK_SECRET_ENCRYPTION_KEY = randomBytes(16).toString("base64");
+    expect(() => encryptWebhookSecret("secret")).toThrow(
+      /must be 32 bytes/,
+    );
   });
 });
 
@@ -65,15 +66,13 @@ describe("webhook HMAC signature", () => {
   });
   const timestampSeconds = 1754812800;
 
-  it("signs timestamp.rawBody as sha256 hex", async () => {
+  it("signs timestamp.rawBody as sha256 hex", () => {
     const expected =
       "sha256=" +
       createHmac("sha256", secret)
         .update(`${timestampSeconds}.${rawBody}`, "utf8")
         .digest("hex");
-    expect(signWebhookPayload(secret, timestampSeconds, rawBody)).toBe(
-      expected,
-    );
+    expect(signWebhookPayload(secret, timestampSeconds, rawBody)).toBe(expected);
     expect(
       verifyWebhookSignature({
         secret,
@@ -84,7 +83,7 @@ describe("webhook HMAC signature", () => {
     ).toBe(true);
   });
 
-  it("rejects a tampered body or signature", async () => {
+  it("rejects a tampered body or signature", () => {
     const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
     expect(
       verifyWebhookSignature({
@@ -104,7 +103,7 @@ describe("webhook HMAC signature", () => {
     ).toBe(false);
   });
 
-  it("builds the partner-facing CityCatalyst headers", async () => {
+  it("builds the partner-facing CityCatalyst headers", () => {
     const signature = signWebhookPayload(secret, timestampSeconds, rawBody);
     expect(
       buildWebhookHeaders({

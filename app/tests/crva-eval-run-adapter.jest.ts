@@ -12,11 +12,9 @@ import {
   runOnce,
   shouldStartRun,
   runsTableMarkdown,
-  type RunOnceInput,
   type RunStats,
 } from "../scripts/crva-eval/run-adapter";
 import { splitPdf } from "../scripts/crva-eval/split-pdf";
-import { runStats } from "./helpers/crva-eval-fixtures";
 
 async function makePdf(pages: number): Promise<Buffer> {
   const doc = await PDFDocument.create();
@@ -85,17 +83,6 @@ function fakeLlm(): () => LLMClient {
 const plugin = (ocr: ReturnType<typeof fakeOcr>) => (llm: () => LLMClient) =>
   new CcraIngestPlugin({ ocr, llm, now: () => new Date("2026-10-30") });
 
-async function runCity(over: Partial<RunOnceInput> = {}) {
-  return runOnce({
-    pdf: await makePdf(1),
-    fileName: "city.pdf",
-    run: 1,
-    llm: fakeLlm(),
-    plugin: plugin(fakeOcr()),
-    ...over,
-  });
-}
-
 describe("recordingClient", () => {
   it("records tokens and finish reasons", async () => {
     const { client, calls } = recordingClient(fakeLlm()());
@@ -117,7 +104,14 @@ describe("runOnce", () => {
     const maxPartBytes = await twoPartLimit();
     expect(await splitPdf(pdf, maxPartBytes)).toHaveLength(2);
 
-    const { bundle, stats } = await runCity({ pdf, maxPartBytes });
+    const { bundle, stats } = await runOnce({
+      pdf,
+      fileName: "city.pdf",
+      run: 1,
+      maxPartBytes,
+      llm: fakeLlm(),
+      plugin: plugin(fakeOcr()),
+    });
 
     expect(stats.parts).toBe(2);
     expect(stats.status).toBe("ok");
@@ -137,7 +131,13 @@ describe("runOnce", () => {
   });
 
   it("reads the bundle from the review draft", async () => {
-    const { bundle, warnings, stats } = await runCity();
+    const { bundle, warnings, stats } = await runOnce({
+      pdf: await makePdf(1),
+      fileName: "city.pdf",
+      run: 1,
+      llm: fakeLlm(),
+      plugin: plugin(fakeOcr()),
+    });
     // Warnings come from validating the merged bundle: 11 uncovered fields.
     expect(bundle?.values).toHaveLength(1);
     expect(warnings.filter((w) => w.startsWith("Required field"))).toHaveLength(
@@ -150,7 +150,13 @@ describe("runOnce", () => {
     const failing = async (): Promise<MistralOcrResult> => {
       throw new Error("ocr down");
     };
-    const result = await runCity({ run: 3, plugin: plugin(failing) });
+    const result = await runOnce({
+      pdf: await makePdf(1),
+      fileName: "city.pdf",
+      run: 3,
+      llm: fakeLlm(),
+      plugin: plugin(failing),
+    });
     expect(result.bundle).toBeNull();
     expect(result.stats.status).toBe("failed");
     expect(result.stats.run).toBe(3);
@@ -168,22 +174,36 @@ describe("runOnce", () => {
       }
       return good(url);
     };
-    const { stats } = await runCity({ plugin: plugin(flaky) });
+    const { stats } = await runOnce({
+      pdf: await makePdf(1),
+      fileName: "city.pdf",
+      run: 1,
+      llm: fakeLlm(),
+      plugin: plugin(flaky),
+    });
     expect(stats.status).toBe("ok");
     expect(stats.retries).toBe(1);
   });
 });
 
-const base = runStats(1, {
+const base: RunStats = {
+  run: 1,
+  status: "ok",
   minutes: 1,
+  parts: 1,
+  retries: 0,
   ocrPages: 1,
   promptTokens: 1,
   completionTokens: 1,
   llmCalls: 1,
+  nonStopFinishes: 0,
   valuesKept: 1,
   valuesDropped: 0,
+  droppedByReason: {},
   fieldsWithValue: 1,
-});
+  figures: 0,
+  warnings: 0,
+};
 
 describe("runsTableMarkdown", () => {
   it("dropped share counts all reasons", () => {

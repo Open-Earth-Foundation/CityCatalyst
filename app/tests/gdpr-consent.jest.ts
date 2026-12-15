@@ -49,7 +49,6 @@ beforeAll(async () => {
 });
 
 describe("consent ledger", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     stored.length = 0;
     create.mockClear();
@@ -58,16 +57,24 @@ describe("consent ledger", () => {
   });
 
   it("appends a grant and a later withdrawal as the current status", async () => {
-    const base = {
+    await recordConsent({
       userId: "user-1",
       subjectKey: null,
       consentType: "analytics",
+      granted: true,
       source: "cookie_banner",
       userAgent: null,
       ipAddress: null,
-    } as const;
-    await recordConsent({ ...base, granted: true });
-    await recordConsent({ ...base, granted: false });
+    });
+    await recordConsent({
+      userId: "user-1",
+      subjectKey: null,
+      consentType: "analytics",
+      granted: false,
+      source: "cookie_banner",
+      userAgent: null,
+      ipAddress: null,
+    });
 
     const history = await listConsentForUser("user-1");
     expect(history.records).toHaveLength(2);

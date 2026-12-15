@@ -23,20 +23,13 @@ function preferences(
   };
 }
 
-function request(
-  overrides: Partial<Parameters<typeof buildRunRankingRequest>[0]> = {},
-) {
-  return buildRunRankingRequest({
-    inventoryId: INVENTORY,
-    preferences: preferences(),
-    excludedActionIds: [],
-    ...overrides,
-  });
-}
-
 describe("MEED run-ranking request", () => {
   it("puts inventoryId at the top level and one entry in cityDataList", () => {
-    const body = request();
+    const body = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+    });
     expect(body.inventoryId).toBe(INVENTORY);
     expect(body.cityDataList).toHaveLength(1);
     expect(body.requestedLanguages).toEqual(["en"]);
@@ -45,17 +38,36 @@ describe("MEED run-ranking request", () => {
   });
 
   it("asks for the page language next to English, never twice", () => {
-    const es = request({ language: "es" });
+    const es = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+      language: "es",
+    });
     expect(es.requestedLanguages).toEqual(["en", "es"]);
-    const en = request({ language: "en" });
+    const en = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+      language: "en",
+    });
     expect(en.requestedLanguages).toEqual(["en"]);
     // The engine only writes en and es; other UI languages must not break the run.
-    const de = request({ language: "de" });
+    const de = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+      language: "de",
+    });
     expect(de.requestedLanguages).toEqual(["en"]);
   });
 
   it("sends the city's priority sectors, not the excluded ones", () => {
-    const city = request().cityDataList[0];
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+    }).cityDataList[0];
 
     expect(city.cityStrategicPreferenceSectors).toEqual(["stationary_energy"]);
     expect(city.cityStrategicPreferenceSectors).not.toContain("transportation");
@@ -63,14 +75,20 @@ describe("MEED run-ranking request", () => {
   });
 
   it("carries the confirmed exclusions as resolved action IDs", () => {
-    const city = request({
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
       excludedActionIds: ["c40_0029", "ipcc_0001"],
     }).cityDataList[0];
     expect(city.excludedActionIds).toEqual(["c40_0029", "ipcc_0001"]);
   });
 
   it("never sends what the route builds from the database itself", () => {
-    const city = request().cityDataList[0];
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+    }).cityDataList[0];
 
     for (const forbidden of [
       "locode",
@@ -83,17 +101,23 @@ describe("MEED run-ranking request", () => {
   });
 
   it("leaves weightsOverride empty when the sliders are untouched", () => {
-    const city = request().cityDataList[0];
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: preferences(),
+      excludedActionIds: [],
+    }).cityDataList[0];
     // `{}` means "use your defaults" — restating them would pin this client to
     // today's values if the service ever changes them.
     expect(city.weightsOverride).toEqual({});
   });
 
   it("converts customised slider percents to the fractions the service reports back", () => {
-    const city = request({
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
       preferences: preferences({
         weights: { impact: 40, alignment: 30, feasibility: 30 },
       }),
+      excludedActionIds: [],
     }).cityDataList[0];
 
     expect(city.weightsOverride).toEqual({
@@ -109,14 +133,20 @@ describe("MEED run-ranking request", () => {
   });
 
   it("falls back to no_preference when the city picked no timeframe", () => {
-    const city = request({
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
       preferences: preferences({ timeline: [] }),
+      excludedActionIds: [],
     }).cityDataList[0];
     expect(city.cityStrategicPreferenceTimeframes).toEqual(["no_preference"]);
   });
 
   it("builds a valid body when nothing has been chosen at all", () => {
-    const city = request({ preferences: null }).cityDataList[0];
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
+      preferences: null,
+      excludedActionIds: [],
+    }).cityDataList[0];
 
     expect(city).toEqual({
       excludedActionIds: [],
@@ -130,7 +160,8 @@ describe("MEED run-ranking request", () => {
   it("copies the arrays it is handed rather than aliasing stored state", () => {
     const excluded = ["c40_0029"];
     const prefs = preferences();
-    const city = request({
+    const city = buildRunRankingRequest({
+      inventoryId: INVENTORY,
       preferences: prefs,
       excludedActionIds: excluded,
     }).cityDataList[0];

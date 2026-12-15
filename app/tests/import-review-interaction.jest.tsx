@@ -1,55 +1,61 @@
 /** @jest-environment jsdom */
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import ImportReviewRows from "@/components/steps/GHGI/import/import-review-rows";
 import type { ImportRowReview } from "@/util/types";
-import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
-setupDomShims();
-const view = setupTestRoot();
+const originalStructuredClone = globalThis.structuredClone;
+beforeAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.structuredClone = (value) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value));
+});
+afterAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  globalThis.structuredClone = originalStructuredClone;
+});
 
 describe("scope review interaction", () => {
-  const baseRow: ImportRowReview = {
-    rowIndex: 0,
-    issue: "reference-conflict",
-    value: 6300,
-    notationKey: null,
-    suggestedRefNo: "III.4.3",
-    chosenRefNo: "III.4.3",
-    sector: null,
-    decisionToken: "token-a",
-    subsector: null,
-    category: null,
-    scope: "Scope 3",
-    expectedScope: 1,
-    quote: null,
-    quoteFound: null,
-    page: null,
-    source: null,
-    decision: null,
-    referenceOptions: ["III.4.1", "III.4.2", "III.4.3"],
-  };
-
-  async function mountReview(
-    row: ImportRowReview,
-    fileId: string,
-    decide: React.ComponentProps<typeof ImportReviewRows>["onDecide"],
-  ) {
-    await view.render(
-      <ImportReviewRows
-        t={((key: string) => key) as never}
-        lng="en"
-        fileId={fileId}
-        rows={[row]}
-        onDecide={decide}
-      />,
-    );
-    return view.container;
-  }
-
   it("submits the original row identity and the user's selected scope", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
     const decide = jest.fn();
-    const container = await mountReview(baseRow, "file-a", decide);
+    const row: ImportRowReview = {
+      rowIndex: 0,
+      issue: "reference-conflict",
+      value: 6300,
+      notationKey: null,
+      suggestedRefNo: "III.4.3",
+      chosenRefNo: "III.4.3",
+      sector: null,
+      decisionToken: "token-a",
+      subsector: null,
+      category: null,
+      scope: "Scope 3",
+      expectedScope: 1,
+      quote: null,
+      quoteFound: null,
+      page: null,
+      source: null,
+      decision: null,
+      referenceOptions: ["III.4.1", "III.4.2", "III.4.3"],
+    };
+    await act(async () =>
+      root.render(
+        <ChakraProvider value={defaultSystem}>
+          <ImportReviewRows
+            t={((key: string) => key) as never}
+            lng="en"
+            fileId="file-a"
+            rows={[row]}
+            onDecide={decide}
+          />
+        </ChakraProvider>,
+      ),
+    );
     const select = container.querySelector(
       '[aria-label="import-review-change-scope"]',
     ) as HTMLSelectElement;
@@ -67,14 +73,47 @@ describe("scope review interaction", () => {
       reviewDecision: "correct-scope",
       scope: "1",
     });
+    await act(async () => root.unmount());
+    container.remove();
   });
 
   it("submits the original row identity and the user's selected reference", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
     const decide = jest.fn();
-    const container = await mountReview(
-      { ...baseRow, rowIndex: 2, decisionToken: "token-b" },
-      "file-b",
-      decide,
+    const row: ImportRowReview = {
+      rowIndex: 2,
+      issue: "reference-conflict",
+      value: 6300,
+      notationKey: null,
+      suggestedRefNo: "III.4.3",
+      chosenRefNo: "III.4.3",
+      sector: null,
+      decisionToken: "token-b",
+      subsector: null,
+      category: null,
+      scope: "Scope 3",
+      expectedScope: 1,
+      quote: null,
+      quoteFound: null,
+      page: null,
+      source: null,
+      decision: null,
+      referenceOptions: ["III.4.1", "III.4.2", "III.4.3"],
+    };
+    await act(async () =>
+      root.render(
+        <ChakraProvider value={defaultSystem}>
+          <ImportReviewRows
+            t={((key: string) => key) as never}
+            lng="en"
+            fileId="file-b"
+            rows={[row]}
+            onDecide={decide}
+          />
+        </ChakraProvider>,
+      ),
     );
     const select = container.querySelector(
       '[aria-label="import-review-reclassify"]',
@@ -93,5 +132,7 @@ describe("scope review interaction", () => {
       reviewDecision: "reclassify",
       gpcRefNo: "III.4.1",
     });
+    await act(async () => root.unmount());
+    container.remove();
   });
 });

@@ -90,10 +90,7 @@ describe("GHGI inventory internal CA capability routes", () => {
       country: "United States of America",
       locode: `US AIC ${randomUUID().slice(0, 8)}`,
     });
-    await db.models.User.upsert({
-      userId: capabilityUserId,
-      name: "TEST_USER",
-    });
+    await db.models.User.upsert({ userId: capabilityUserId, name: "TEST_USER" });
     await city.addUser(capabilityUserId);
 
     thirdPartySource = await db.models.DataSource.create({
@@ -238,7 +235,12 @@ describe("GHGI inventory internal CA capability routes", () => {
   });
 
   it("lists accessible inventories with no filters", async () => {
-    const payload = await listAccessible();
+    const res = await listAccessibleRoute(listAccessibleRequest(), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
 
     expect(payload.action).toBe(INVENTORY_LIST_ACCESSIBLE_CAPABILITY);
     expect(payload.success).toBe(true);
@@ -281,10 +283,15 @@ describe("GHGI inventory internal CA capability routes", () => {
         }),
       ]),
     );
-  }, 90000);
+  });
 
   it("includes organization/project breakdown for project-admin cities", async () => {
-    const payload = await listAccessible();
+    const res = await listAccessibleRoute(listAccessibleRequest(), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
     const matchingCity = payload.data.cities.find(
       (candidate: { city_id: string }) =>
         candidate.city_id === projectAdminOnlyCity.cityId,
@@ -313,17 +320,58 @@ describe("GHGI inventory internal CA capability routes", () => {
     );
     expect(projectBreakdown.total_cities).toBeGreaterThanOrEqual(2);
     expect(projectBreakdown.total_inventories).toBeGreaterThanOrEqual(3);
-  }, 90000);
+  });
+
+  it("treats null list filters as omitted filters", async () => {
+    const res = await listAccessibleRoute(
+      listAccessibleRequest({
+        city_query: null,
+        year: null,
+        include_all_city_years: false,
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
+
+    expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
+    expect(payload.data.filters).toEqual({
+      city_id: null,
+      city_query: null,
+      year: null,
+      include_all_city_years: false,
+    });
+  });
+
+  it("filters inventories by exact city id", async () => {
+    const res = await listAccessibleRoute(
+      listAccessibleRequest({
+        city_id: city.cityId,
+        include_all_city_years: true,
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
+
+    expect(payload.data.cities).toHaveLength(1);
+    expect(payload.data.cities[0].city_id).toBe(city.cityId);
+    expect(payload.data.filters.city_id).toBe(city.cityId);
+  });
 
   it("lists project-admin inventories without direct city membership", async () => {
     const directAssignmentCount = await db.models.CityUser.count({
-      where: {
-        cityId: projectAdminOnlyCity.cityId,
-        userId: capabilityUserId,
-      },
+      where: { cityId: projectAdminOnlyCity.cityId, userId: capabilityUserId },
     });
 
-    const payload = await listAccessible();
+    const res = await listAccessibleRoute(listAccessibleRequest(), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
     const matchingCity = payload.data.cities.find(
       (candidate: { city_id: string }) =>
         candidate.city_id === projectAdminOnlyCity.cityId,
@@ -347,7 +395,7 @@ describe("GHGI inventory internal CA capability routes", () => {
       }),
     );
     expect(siblingProjectCity).toBeUndefined();
-  }, 90000);
+  });
 
   it("filters listed inventories through the permission service", async () => {
     const originalCanAccessInventory =
@@ -365,9 +413,13 @@ describe("GHGI inventory internal CA capability routes", () => {
         );
       });
 
-    const payload = await listAccessible({
-      include_all_city_years: true,
-    });
+    const res = await listAccessibleRoute(
+      listAccessibleRequest({ include_all_city_years: true }),
+      { params: Promise.resolve({}) },
+    );
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
     const matchingCity = payload.data.cities.find(
       (candidate: { city_id: string }) => candidate.city_id === city.cityId,
     );
@@ -383,9 +435,7 @@ describe("GHGI inventory internal CA capability routes", () => {
       { includeResource: false },
     );
     expect(matchingCity.inventories).toEqual([
-      expect.objectContaining({
-        inventory_id: inventory.inventoryId,
-      }),
+      expect.objectContaining({ inventory_id: inventory.inventoryId }),
     ]);
     expect(
       matchingCity.inventories.some(
@@ -414,40 +464,16 @@ describe("GHGI inventory internal CA capability routes", () => {
         ),
       }),
     );
-  }, 90000);
-
-  it("treats null list filters as omitted filters", async () => {
-    const payload = await listAccessible({
-      city_query: null,
-      year: null,
-      include_all_city_years: false,
-    });
-
-    expect(payload.data.total_cities).toBeGreaterThanOrEqual(1);
-    expect(payload.data.filters).toEqual({
-      city_id: null,
-      city_query: null,
-      year: null,
-      include_all_city_years: false,
-    });
-  }, 90000);
-
-  it("filters inventories by exact city id", async () => {
-    const payload = await listAccessible({
-      city_id: city.cityId,
-      include_all_city_years: true,
-    });
-
-    expect(payload.data.cities).toHaveLength(1);
-    expect(payload.data.cities[0].city_id).toBe(city.cityId);
-    expect(payload.data.filters.city_id).toBe(city.cityId);
-  }, 90000);
+  });
 
   it("filters accessible inventories by city and year", async () => {
-    const payload = await listAccessible({
-      city_query: "york",
-      year: 2024,
-    });
+    const res = await listAccessibleRoute(
+      listAccessibleRequest({ city_query: "york", year: 2024 }),
+      { params: Promise.resolve({}) },
+    );
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
     const matchingCity = payload.data.cities.find(
       (candidate: { city_id: string }) => candidate.city_id === city.cityId,
     );
@@ -464,14 +490,20 @@ describe("GHGI inventory internal CA capability routes", () => {
       year: 2024,
       include_all_city_years: false,
     });
-  }, 90000);
+  });
 
   it("returns all matching city years when requested", async () => {
-    const payload = await listAccessible({
-      city_query: "new york",
-      year: 2024,
-      include_all_city_years: true,
-    });
+    const res = await listAccessibleRoute(
+      listAccessibleRequest({
+        city_query: "new york",
+        year: 2024,
+        include_all_city_years: true,
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    await expectStatusCode(res, 200);
+    const payload = await res.json();
     const matchingCity = payload.data.cities.find(
       (candidate: { city_id: string }) => candidate.city_id === city.cityId,
     );
@@ -485,7 +517,7 @@ describe("GHGI inventory internal CA capability routes", () => {
       year: 2024,
       include_all_city_years: true,
     });
-  }, 90000);
+  });
 
   it("returns compact whole-inventory status counts", async () => {
     const res = await statusOverviewRoute(capabilityRequest(city.cityId), {
@@ -515,28 +547,7 @@ describe("GHGI inventory internal CA capability routes", () => {
     expect(transportation.data_state.manual_or_uploaded).toBeGreaterThan(0);
     expect(JSON.stringify(payload)).not.toContain(inventory.inventoryId);
     expect(JSON.stringify(payload)).not.toContain(city.cityId);
-  }, 60000);
-
-  it("rejects mismatched city and inventory scope", async () => {
-    const res = await statusOverviewRoute(capabilityRequest(randomUUID()), {
-      params: Promise.resolve({}),
-    });
-
-    await expectStatusCode(res, 400);
-  }, 60000);
-
-  it("uses read access permission only", async () => {
-    const accessSpy = jest.spyOn(PermissionService, "canAccessInventory");
-    const editSpy = jest.spyOn(PermissionService, "canEditInventory");
-
-    const res = await statusOverviewRoute(capabilityRequest(city.cityId), {
-      params: Promise.resolve({}),
-    });
-
-    await expectStatusCode(res, 200);
-    expect(accessSpy).toHaveBeenCalledWith(expect.anything(), inventoryId);
-    expect(editSpy).not.toHaveBeenCalled();
-  }, 60000);
+  });
 
   it("returns sector shares, top emitters, and source summary", async () => {
     const res = await emissionsContextRoute(capabilityRequest(city.cityId), {
@@ -579,6 +590,27 @@ describe("GHGI inventory internal CA capability routes", () => {
       "Stationary Energy",
     );
   });
+
+  it("rejects mismatched city and inventory scope", async () => {
+    const res = await statusOverviewRoute(capabilityRequest(randomUUID()), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 400);
+  });
+
+  it("uses read access permission only", async () => {
+    const accessSpy = jest.spyOn(PermissionService, "canAccessInventory");
+    const editSpy = jest.spyOn(PermissionService, "canEditInventory");
+
+    const res = await statusOverviewRoute(capabilityRequest(city.cityId), {
+      params: Promise.resolve({}),
+    });
+
+    await expectStatusCode(res, 200);
+    expect(accessSpy).toHaveBeenCalledWith(expect.anything(), inventoryId);
+    expect(editSpy).not.toHaveBeenCalled();
+  });
 });
 
 function capabilityRequest(cityId: string) {
@@ -602,14 +634,6 @@ function listAccessibleRequest(overrides: Record<string, unknown> = {}) {
     undefined,
     serviceHeaders,
   );
-}
-
-async function listAccessible(overrides: Record<string, unknown> = {}) {
-  const res = await listAccessibleRoute(listAccessibleRequest(overrides), {
-    params: Promise.resolve({}),
-  });
-  await expectStatusCode(res, 200);
-  return res.json();
 }
 
 async function createNotEstimatedValue(

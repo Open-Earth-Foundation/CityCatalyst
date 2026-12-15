@@ -23,13 +23,6 @@ const annotation = {
   uncertainties: [],
 };
 
-const boxOf = ([x0, y0, x1, y1]: [number, number, number, number]) => ({
-  top_left_x: x0,
-  top_left_y: y0,
-  bottom_right_x: x1,
-  bottom_right_y: y1,
-});
-
 function response(annotationMode: "none" | "visual_context" = "none") {
   return buildStructuredDocument(
     {
@@ -48,28 +41,43 @@ function response(annotationMode: "none" | "visual_context" = "none") {
               type: "title",
               level: 1,
               content: "# Title",
-              ...boxOf([10, 10, 200, 40]),
+              top_left_x: 10,
+              top_left_y: 10,
+              bottom_right_x: 200,
+              bottom_right_y: 40,
             },
             {
               type: "text",
               content: "Narrative",
-              ...boxOf([10, 50, 200, 80]),
+              top_left_x: 10,
+              top_left_y: 50,
+              bottom_right_x: 200,
+              bottom_right_y: 80,
             },
             {
               type: "image",
               content: "![img-0.jpeg](img-0.jpeg)",
-              ...boxOf([100, 100, 500, 400]),
+              top_left_x: 100,
+              top_left_y: 100,
+              bottom_right_x: 500,
+              bottom_right_y: 400,
             },
             {
               type: "caption",
               content: "Figure 1. Chart caption.",
-              ...boxOf([100, 410, 500, 440]),
+              top_left_x: 100,
+              top_left_y: 410,
+              bottom_right_x: 500,
+              bottom_right_y: 440,
             },
           ],
           images: [
             {
               id: "img-0.jpeg",
-              ...boxOf([100, 100, 500, 400]),
+              top_left_x: 100,
+              top_left_y: 100,
+              bottom_right_x: 500,
+              bottom_right_y: 400,
               image_base64: "not-a-real-image",
               image_annotation:
                 annotationMode === "visual_context" ? annotation : null,
@@ -84,7 +92,7 @@ function response(annotationMode: "none" | "visual_context" = "none") {
 }
 
 describe("structured document artifact", () => {
-  it("keeps provider facts, derived hierarchy, and strips binary payloads", async () => {
+  it("keeps provider facts, derived hierarchy, and strips binary payloads", () => {
     const document = response("none");
     expect(document.schema_version).toBe("citycatalyst.structured-document.1");
     expect(document.provider.payload).toMatchObject({
@@ -109,7 +117,7 @@ describe("structured document artifact", () => {
     expect(document.document.pages[0].blocks[0].reading_order_index).toBe(0);
   });
 
-  it("stores requested annotations as unverified image annotations", async () => {
+  it("stores requested annotations as unverified image annotations", () => {
     const document = response("visual_context");
     const stored = document.document.pages[0].images[0].annotation;
     expect(stored).toMatchObject({
@@ -124,7 +132,7 @@ describe("structured document artifact", () => {
     );
   });
 
-  it("preserves English and Portuguese values, empty strings, and null fields", async () => {
+  it("preserves English and Portuguese values, empty strings, and null fields", () => {
     const richAnnotation = {
       schema_version: VISUAL_ANNOTATION_SCHEMA_VERSION,
       kind: "chart",
@@ -144,19 +152,11 @@ describe("structured document artifact", () => {
         ],
         trends: ["Transport declines", "Queda de 12.5%"],
         targets: [
-          {
-            label: "2030",
-            value: "12.5%",
-            value_kind: "printed" as const,
-          },
+          { label: "2030", value: "12.5%", value_kind: "printed" as const },
         ],
         callouts: [],
         readable_values: [
-          {
-            label: "Fuel",
-            value: null,
-            value_kind: "unreadable" as const,
-          },
+          { label: "Fuel", value: null, value_kind: "unreadable" as const },
         ],
       },
       uncertainties: [],
@@ -202,7 +202,7 @@ describe("structured document artifact", () => {
     );
   });
 
-  it("fails the attempt when a requested image annotation is missing", async () => {
+  it("fails the attempt when a requested image annotation is missing", () => {
     expect(() => response("none")).not.toThrow();
     expect(() =>
       buildStructuredDocument(
@@ -230,7 +230,7 @@ describe("structured document artifact", () => {
     ).toThrow(/missing/i);
   });
 
-  it("accepts a requested annotation run with zero images", async () => {
+  it("accepts a requested annotation run with zero images", () => {
     const document = buildStructuredDocument(
       {
         pages: [
@@ -248,7 +248,7 @@ describe("structured document artifact", () => {
     expect(document.document.pages[0].images).toEqual([]);
   });
 
-  it("keeps OCR 4.1 table identity and average content confidence", async () => {
+  it("keeps OCR 4.1 table identity and average content confidence", () => {
     const document = buildStructuredDocument(
       {
         model: "mistral-ocr-4-1",
@@ -312,7 +312,7 @@ describe("structured document artifact", () => {
     expect(imageBlock.confidence_metric).toBeNull();
   });
 
-  it("rejects a table reference that is not on the same page", async () => {
+  it("rejects a table reference that is not on the same page", () => {
     expect(() =>
       buildStructuredDocument(
         {
@@ -374,7 +374,7 @@ describe("image placeholders without a page image (CC-1008)", () => {
       { annotationMode: "none", requestedModel: "model" },
     );
 
-  it("keeps a logo whose target is a name, not an image id, as text", async () => {
+  it("keeps a logo whose target is a name, not an image id, as text", () => {
     // Seen on the Auckland report: Mistral returned the organisation name as the target.
     const doc = build(
       "![LOGO](Auckland Council Te Kaunihera o Tāmaki Makaurau)",
@@ -384,7 +384,7 @@ describe("image placeholders without a page image (CC-1008)", () => {
     expect(header.content).toContain("LOGO");
   });
 
-  it("still rejects a reference that looks like an image id but is missing", async () => {
+  it("still rejects a reference that looks like an image id but is missing", () => {
     expect(() => build("![img-3.jpeg](img-3.jpeg)")).toThrow(/missing image/i);
   });
 });
@@ -398,6 +398,12 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     [x0, y0, x1, y1]: [number, number, number, number],
   ) => ({
     id,
+    top_left_x: x0,
+    top_left_y: y0,
+    bottom_right_x: x1,
+    bottom_right_y: y1,
+  });
+  const boxOf = ([x0, y0, x1, y1]: [number, number, number, number]) => ({
     top_left_x: x0,
     top_left_y: y0,
     bottom_right_x: x1,
@@ -440,7 +446,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
       { annotationMode: mode, requestedModel: "model" },
     );
 
-  it("uses the markdown reference when its image sits at the block position", async () => {
+  it("uses the markdown reference when its image sits at the block position", () => {
     const doc = build([
       {
         type: "image",
@@ -460,7 +466,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     expect(blocks[1].related_image_id).toBe("img-4.jpeg");
   });
 
-  it("uses the block image_id when it is the one at the block position", async () => {
+  it("uses the block image_id when it is the one at the block position", () => {
     const doc = build([
       {
         type: "image",
@@ -472,7 +478,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     expect(doc.document.pages[0].blocks[0].related_image_id).toBe("img-3.jpeg");
   });
 
-  it("keeps the document and drops the link when the position confirms neither id", async () => {
+  it("keeps the document and drops the link when the position confirms neither id", () => {
     const doc = build([
       {
         type: "image",
@@ -486,7 +492,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     expect(block.content).toContain("img-3.jpeg");
   });
 
-  it("accepts a 2 px difference but rejects a 3 px difference", async () => {
+  it("accepts a 2 px difference but rejects a 3 px difference", () => {
     for (const [offset, expected] of [
       [2, "img-3.jpeg"],
       [3, null],
@@ -503,7 +509,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     }
   });
 
-  it("prefers the markdown image when both candidates match", async () => {
+  it("prefers the markdown image when both candidates match", () => {
     const doc = build(
       [
         {
@@ -519,7 +525,7 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     expect(doc.document.pages[0].blocks[0].related_image_id).toBe("img-3.jpeg");
   });
 
-  it("rejects an unmatched figure in visual_context despite annotated images", async () => {
+  it("rejects an unmatched figure in visual_context despite annotated images", () => {
     expect(() =>
       build(
         [
@@ -533,18 +539,6 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
         "visual_context",
       ),
     ).toThrow(/Requested annotation is missing for figure p0-b0/);
-  });
-
-  it("does not change blocks whose ids agree", async () => {
-    const doc = build([
-      {
-        type: "image",
-        content: "![img-3.jpeg](img-3.jpeg)",
-        image_id: "img-3.jpeg",
-        ...boxOf([10, 10, 60, 60]),
-      },
-    ]);
-    expect(doc.document.pages[0].blocks[0].related_image_id).toBe("img-3.jpeg");
   });
 
   it("logs whether a conflicting image link was resolved or dropped", () => {
@@ -570,5 +564,17 @@ describe("block image id that differs from its markdown reference (CC-1132)", ()
     } finally {
       warning.mockRestore();
     }
+  });
+
+  it("does not change blocks whose ids agree", () => {
+    const doc = build([
+      {
+        type: "image",
+        content: "![img-3.jpeg](img-3.jpeg)",
+        image_id: "img-3.jpeg",
+        ...boxOf([10, 10, 60, 60]),
+      },
+    ]);
+    expect(doc.document.pages[0].blocks[0].related_image_id).toBe("img-3.jpeg");
   });
 });

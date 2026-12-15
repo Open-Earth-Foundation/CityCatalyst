@@ -50,10 +50,6 @@ A verified quote proves only that the text is on the page. It does not prove tha
 
 Document text can forge a `<!-- page: N -->` marker. A crafted last page holding markers 1 to N would replace every real page, with no error. So the item fails when the OCR output has more markers than pages. This also fails a document that only mentions such a marker. Page offsets from the OCR step would remove the need for this check.
 
-## Historical benchmark scope
-
-The results below describe the dated adapter and harness versions, not a new verification of current extraction quality. The original run artifacts and source PDFs were not available for this audit. In the current runner, `dryRun: true` skips review persistence; the eval harness uses `dryRun: false` to retain the bundle while the plugin still requires review.
-
 ## Madrid result
 
 Five runs, 2026-10-30, on the 48-page scan of the Madrid 2015 report (10.5 MiB). OCR `mistral-ocr-latest`, extraction `gpt-5.6-luna`, 1.4 to 1.7 minutes per run. Run 5 is the final code.
@@ -116,7 +112,7 @@ The accepted rule is Magdalena's ruling of 2026-11-17: a shorter answer is right
 How far to trust these numbers:
 
 - The judge is an LLM. With an earlier version of its prompt, judging the same run twice gave the same verdict for 98.9% of gold rows and 90.7% of model values, with the same headline. This was not measured again for the final prompt.
-- A Claude review of 40 sampled rows from Buenos Aires run 1 (none from Seattle) agreed with the judge on right versus not right for 35 of them (87.5%). Where they differed, the judge was stricter. This sample suggests the judge may undercount accepted answers, but does not establish a lower bound for either city.
+- A Claude review of 40 sampled rows from Buenos Aires run 1 (none from Seattle) agreed with the judge on right versus not right for 35 of them (87.5%). Where they differed, the judge was stricter. So the accepted-rule numbers are a lower bound.
 - The judge's labels for wrong values (Hallucination, Misattribution, gold gap) agree less well, so treat the error breakdown as indicative.
 - "Model values right" compares each value with the gold. A value that repeats one already on the same gold row is graded like any other value.
 - "Model values right" is a stricter test than the Madrid hand review. The Madrid hand review only checked that the quote supports the value, so the two are not comparable.

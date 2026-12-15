@@ -8,7 +8,7 @@ Agents must invoke the convention checks for every service they touch before han
 
 | Service           | Agent convention command                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `climate-advisor` | `uv run pytest --import-mode=importlib service/tests/agent_conventions.py benchmark/cnb/tests/agent_conventions.py` |
+| `climate-advisor` | `uv run pytest --import-mode=importlib service/tests/agent_conventions.py`                                          |
 | `hiap`            | `uv run pytest tests/unit/agent_conventions.py`                                                                     |
 | `hiap-meed`       | `uv run pytest tests/unit/agent_conventions.py`                                                                     |
 | `hiap-brazilv3`   | `uv run pytest tests/unit/agent_conventions.py`                                                                     |

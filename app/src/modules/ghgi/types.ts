@@ -500,6 +500,15 @@ export interface ImportStatusResponse {
   /** GPC references in the file the inventory type does not require (e.g. Scope 3 in GPC BASIC). */
   rowsOutsideInventoryType?: string[];
   /**
+   * City master data for CIRIS review compare (CC-1406). File values stay on
+   * mappingConfiguration.cityContext; city data wins for the live inventory.
+   */
+  cityMasterData?: {
+    areaKm2?: number | null;
+    population?: number | null;
+    populationYear?: number | null;
+  };
+  /**
    * Full mapping payload from the imported file (Path B/C).
    * Includes `extractionProgress` while AI chunk work is in flight.
    */

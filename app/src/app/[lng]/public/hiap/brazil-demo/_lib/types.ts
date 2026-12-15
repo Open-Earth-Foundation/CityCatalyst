@@ -209,7 +209,10 @@ export interface PolicyAssessment {
 export interface AdaptationAction {
   id: string;
   source: ActionSource;
+  /** The official title, as in the action bank. */
   name: Localized;
+  /** A short, friendly name for lists; the official title stays in the detail. */
+  shortName?: Localized;
   description: Localized;
   /** Primary AdaptaBrasil sector; multi-sector actions display only this one. */
   sector: AdaptaSector;

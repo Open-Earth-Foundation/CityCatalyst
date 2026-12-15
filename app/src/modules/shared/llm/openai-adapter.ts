@@ -84,7 +84,8 @@ export async function openaiComplete(
       max_completion_tokens: options.maxTokens,
     }),
     ...(model.reasoningEffort !== undefined && {
-      reasoning_effort: model.reasoningEffort,
+      // The API accepts "none"; the openai v4 SDK types predate it.
+      reasoning_effort: model.reasoningEffort as OpenAI.ReasoningEffort,
     }),
     ...(fn
       ? {

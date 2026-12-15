@@ -23,7 +23,7 @@ const modelSchema = z
   .object({
     name: z.string().trim().min(1),
     temperature: z.number().min(0).max(2).optional(),
-    reasoning_effort: z.enum(["low", "medium", "high"]).optional(),
+    reasoning_effort: z.enum(["none", "low", "medium", "high"]).optional(),
     description: z.string().optional(),
   })
   .strict();

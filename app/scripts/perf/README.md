@@ -1,8 +1,7 @@
 # Application performance benchmarks
 
-Use these scripts to compare [the dashboard and sector changes](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3505)
-and [the server and page changes](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3525).
-The benchmark branch contains only the tools. Run them against the application revision you want to measure.
+Use these scripts to compare the server, dashboard and sector changes in [#3525](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3525).
+[Historical results](./Measurements.md) cover earlier revisions. Run the scripts against the application revision you want to measure.
 
 From the repository root in a clean checkout of each revision, copy the same scripts into both builds.
 

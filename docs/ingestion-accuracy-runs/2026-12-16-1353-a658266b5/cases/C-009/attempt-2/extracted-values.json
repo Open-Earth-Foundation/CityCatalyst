@@ -1,0 +1,58 @@
+[
+  {
+    "gpc": "I.2.2",
+    "scope": "2",
+    "valueT": 500000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.3.2",
+    "scope": "2",
+    "valueT": 70000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.2",
+    "scope": "2",
+    "valueT": 140000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.4.1",
+    "scope": "1",
+    "valueT": 100000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.1.1",
+    "scope": "1",
+    "valueT": 4700000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.1",
+    "scope": "1",
+    "valueT": 4790000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.2.1",
+    "scope": "1",
+    "valueT": 2450000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.1.1 + II.2.1",
+    "scope": null,
+    "valueT": 800000,
+    "omit": false,
+    "notation": null
+  }
+]

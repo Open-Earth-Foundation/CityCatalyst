@@ -25,3 +25,4 @@ One line per benchmark run, oldest first. Open the report for per-case numbers a
 | 2026-12-15 20:00 (rescore) | `cebed682a` | 10 | n/a | n/a | $5.43 | [2026-12-15-2000-cebed682a](./2026-12-15-2000-cebed682a/report.md) |
 | 2026-12-15 20:25 | `99340f4ff` | 5 | n/a | n/a | $3.94 | [2026-12-15-2025-99340f4ff](./2026-12-15-2025-99340f4ff/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/f3607a290bd8479b89548ee435de6521) |
 | 2026-12-16 13:53 | `a658266b5` | 5 | n/a | n/a | $2.78 | [2026-12-16-1353-a658266b5](./2026-12-16-1353-a658266b5/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/2eaeeef4f1cf4700ac9841990ab6ab6a) |
+| 2026-12-16 14:18 | `061455e68` | 10 | n/a | n/a | $7.00 | [2026-12-16-1418-061455e68](./2026-12-16-1418-061455e68/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/4339a9450de44af68542f57bbcb4e460) |

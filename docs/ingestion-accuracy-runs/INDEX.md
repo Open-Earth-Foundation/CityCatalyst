@@ -20,3 +20,10 @@ One line per benchmark run, oldest first. Open the report for per-case numbers a
 | 2026-11-23 12:45 (rescore) | `9a7d361aa` | 10 | n/a | n/a | $5.43 | [2026-11-23-1245-9a7d361aa](./2026-11-23-1245-9a7d361aa/report.md) |
 | 2026-11-23 12:46 (rescore) | `9a7d361aa` | 1 | n/a | n/a | $0.127 | [2026-11-23-1246-9a7d361aa](./2026-11-23-1246-9a7d361aa/report.md) |
 | 2026-11-23 13:48 (exploratory) (rescore) pipeline=precomputed:originals-v2 | `4ce9bed03` | 4 | n/a | n/a | n/a | [2026-11-23-1348-4ce9bed03-originals-v2](./2026-11-23-1348-4ce9bed03-originals-v2/report.md) |
+| 2026-12-15 19:57 (rescore) | `cebed682a` | 27 | n/a | n/a | $12.32 | [2026-12-15-1957-cebed682a](./2026-12-15-1957-cebed682a/report.md) |
+| 2026-12-15 20:00 (exploratory) (rescore) (source unverified) pipeline=precomputed:originals-v2 | `cebed682a` | 10 | n/a | n/a | n/a | [2026-12-15-2000-cebed682a-originals-v2](./2026-12-15-2000-cebed682a-originals-v2/report.md) |
+| 2026-12-15 20:00 (rescore) | `cebed682a` | 10 | n/a | n/a | $5.43 | [2026-12-15-2000-cebed682a](./2026-12-15-2000-cebed682a/report.md) |
+| 2026-12-15 20:25 | `99340f4ff` | 5 | n/a | n/a | $3.94 | [2026-12-15-2025-99340f4ff](./2026-12-15-2025-99340f4ff/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/f3607a290bd8479b89548ee435de6521) |
+| 2026-12-16 13:53 | `a658266b5` | 5 | n/a | n/a | $2.78 | [2026-12-16-1353-a658266b5](./2026-12-16-1353-a658266b5/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/2eaeeef4f1cf4700ac9841990ab6ab6a) |
+| 2026-12-16 14:18 | `061455e68` | 10 | n/a | n/a | $7.00 | [2026-12-16-1418-061455e68](./2026-12-16-1418-061455e68/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/4339a9450de44af68542f57bbcb4e460) |
+| 2026-12-16 15:14 | `d8477b0f0` | 10 | n/a | n/a | $10.30 | [2026-12-16-1514-d8477b0f0](./2026-12-16-1514-d8477b0f0/report.md) · [MLflow](https://mlflow-dev.openearth.dev/#/experiments/12/runs/b5ab30eb71f34b09b3c99b91a5a352d5) |

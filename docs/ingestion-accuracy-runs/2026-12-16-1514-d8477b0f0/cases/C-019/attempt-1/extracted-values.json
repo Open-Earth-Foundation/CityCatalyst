@@ -1,0 +1,79 @@
+[
+  {
+    "gpc": "I.3.3",
+    "scope": "3",
+    "valueT": 4000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.3.1",
+    "scope": "1",
+    "valueT": 4000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.3.2",
+    "scope": "2",
+    "valueT": 82000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.1.2",
+    "scope": "2",
+    "valueT": 1000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.1.1",
+    "scope": "1",
+    "valueT": 780000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "II.2.2",
+    "scope": "2",
+    "valueT": 13000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "III.4.2",
+    "scope": "3",
+    "valueT": 49000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.1 + I.2.1",
+    "scope": null,
+    "valueT": 73000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.2 + I.2.2",
+    "scope": null,
+    "valueT": 80000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "I.1.3 + I.2.3",
+    "scope": null,
+    "valueT": 4000,
+    "omit": false,
+    "notation": null
+  },
+  {
+    "gpc": "III.1.2 + III.2.2 + III.3.2",
+    "scope": null,
+    "valueT": 181000,
+    "omit": false,
+    "notation": null
+  }
+]

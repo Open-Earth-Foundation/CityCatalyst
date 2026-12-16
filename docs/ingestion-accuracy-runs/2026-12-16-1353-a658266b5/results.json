@@ -1,0 +1,3729 @@
+{
+  "measuredAt": "2026-12-16T13:53:28.616Z",
+  "commit": "a658266b5",
+  "branch": "david/worst-cases-benchmark",
+  "extractionModel": "openai/gpt-6.1-terra",
+  "reasoningEffort": "none",
+  "ocrModel": "mistral-ocr-latest",
+  "prices": {
+    "llmInputPerMTok": 1,
+    "llmOutputPerMTok": 5,
+    "ocrPerPage": 0.002
+  },
+  "runsPerFile": 3,
+  "heldOut": [
+    "C-027",
+    "C-028",
+    "C-029",
+    "C-030",
+    "C-031"
+  ],
+  "results": [
+    {
+      "id": "C-004",
+      "file": "Philladelpia - 2022.pdf",
+      "kind": "pdf",
+      "targetYear": 2022,
+      "keyId": "C-004",
+      "ocr": {
+        "ok": true,
+        "code": null
+      },
+      "productFlowFailsAtOcr": false,
+      "runs": [
+        {
+          "run": 1,
+          "warnings": [],
+          "ok": true,
+          "ms": 67237,
+          "stageMs": {
+            "ocr": 6931,
+            "extraction": 56038,
+            "import": 1650,
+            "total": 67237
+          },
+          "usage": {
+            "calls": 6,
+            "promptTokens": 51714,
+            "completionTokens": 5213,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1914
+          },
+          "failedPages": [],
+          "extractedRows": 22,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 230930.07,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.3",
+              "scope": "3",
+              "valueT": 2989229,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 16560,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3341064.2,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 46301.99,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 34378.01,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 4528.14,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 398025.29,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 25081.5,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1 + I.2.1 + I.3.1",
+              "scope": null,
+              "valueT": 3195992.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2 + I.2.2 + I.3.2",
+              "scope": null,
+              "valueT": 3925628.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1 + I.2.1",
+              "scope": null,
+              "valueT": 151613.13,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1 + I.3.1",
+              "scope": null,
+              "valueT": 132.7,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -40472.15,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 862222.89,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 18,
+            "storedGroups": 15,
+            "matchedRows": 10,
+            "rowRecall": 0.5555555555555556,
+            "rowPrecision": 0.6666666666666666,
+            "subsectorRecall": 0.75,
+            "valueAccuracy": 0.9090909090909091,
+            "classificationAccuracy": 0.9090909090909091,
+            "storedTotal": 15181215.870000001,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 15181215.870000001,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 8,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 5
+          },
+          "total": 15181215.870000001
+        },
+        {
+          "run": 2,
+          "warnings": [],
+          "ok": true,
+          "ms": 63986,
+          "stageMs": {
+            "ocr": 6736,
+            "extraction": 53150,
+            "import": 1636,
+            "total": 63986
+          },
+          "usage": {
+            "calls": 7,
+            "promptTokens": 55462,
+            "completionTokens": 5955,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1902
+          },
+          "failedPages": [],
+          "extractedRows": 21,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 230930.07,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.3",
+              "scope": "3",
+              "valueT": 2989229,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 16560,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3341064.2,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 46301.99,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 34378.01,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 4528.14,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 398025.29,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 25081.5,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 7724.7,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1 / I.2.1 / I.3.1",
+              "scope": null,
+              "valueT": 3195992.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2 / I.2.2 / I.3.2",
+              "scope": null,
+              "valueT": 3925628.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1 / I.2.1",
+              "scope": null,
+              "valueT": 151613.13,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1 / I.3.1",
+              "scope": null,
+              "valueT": 132.7,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1 / II.2.2",
+              "scope": null,
+              "valueT": 185427.05,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.5.1 / II.5.2",
+              "scope": null,
+              "valueT": 0,
+              "omit": false,
+              "notation": "not-estimated"
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -40472.15,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 862222.89,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 18,
+            "storedGroups": 17,
+            "matchedRows": 11,
+            "rowRecall": 0.6111111111111112,
+            "rowPrecision": 0.6470588235294118,
+            "subsectorRecall": 0.9166666666666666,
+            "valueAccuracy": 0.8333333333333334,
+            "classificationAccuracy": 0.8333333333333334,
+            "storedTotal": 15374367.620000001,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 15374367.620000001,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 7,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 6
+          },
+          "total": 15374367.620000001
+        },
+        {
+          "run": 3,
+          "warnings": [],
+          "ok": true,
+          "ms": 63682,
+          "stageMs": {
+            "ocr": 6934,
+            "extraction": 52509,
+            "import": 1616,
+            "total": 63682
+          },
+          "usage": {
+            "calls": 7,
+            "promptTokens": 55410,
+            "completionTokens": 5868,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1861
+          },
+          "failedPages": [],
+          "extractedRows": 21,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 230930.07,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.3",
+              "scope": "3",
+              "valueT": 2989229,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 16560,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3341064.2,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 46301.99,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 34378.01,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 4528.14,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 398025.29,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 25081.5,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1, I.2.1, I.3.1",
+              "scope": null,
+              "valueT": 3195992.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2, I.2.2, I.3.2",
+              "scope": null,
+              "valueT": 3925628.55,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1, I.2.1",
+              "scope": null,
+              "valueT": 151613.13,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1, I.3.1",
+              "scope": null,
+              "valueT": 132.7,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -40472.15,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 862222.89,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 18,
+            "storedGroups": 15,
+            "matchedRows": 10,
+            "rowRecall": 0.5555555555555556,
+            "rowPrecision": 0.6666666666666666,
+            "subsectorRecall": 0.75,
+            "valueAccuracy": 0.9090909090909091,
+            "classificationAccuracy": 0.9090909090909091,
+            "storedTotal": 15181215.870000001,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 15181215.870000001,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 8,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 5
+          },
+          "total": 15181215.870000001
+        }
+      ],
+      "stableTotal": false,
+      "block": "validated",
+      "eligible": false,
+      "totalOnly": false,
+      "textTables": null,
+      "ocrUsage": {
+        "calls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "lengthStops": 0,
+        "maxCompletionTokens": 0,
+        "pages": 90
+      }
+    },
+    {
+      "id": "C-009",
+      "file": "Toronto - 2019.pdf",
+      "kind": "pdf",
+      "targetYear": 2019,
+      "keyId": "C-009",
+      "ocr": {
+        "ok": true,
+        "code": null
+      },
+      "productFlowFailsAtOcr": false,
+      "runs": [
+        {
+          "run": 1,
+          "warnings": [],
+          "ok": true,
+          "ms": 54480,
+          "stageMs": {
+            "ocr": 7776,
+            "extraction": 41716,
+            "import": 1591,
+            "total": 54480
+          },
+          "usage": {
+            "calls": 11,
+            "promptTokens": 46674,
+            "completionTokens": 5227,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 784
+          },
+          "failedPages": [],
+          "extractedRows": 8,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 500000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 960000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 70000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 140000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 4790000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 2450000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.1 + III.1.2 + III.1.3 + III.2.1 + III.2.2 + III.2.3 + III.4.1 + III.4.2 + III.4.3",
+              "scope": null,
+              "valueT": 1000000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1 + II.2.1 + II.2.2 + II.3.1 + II.4.1",
+              "scope": null,
+              "valueT": 5600000,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 8,
+            "storedGroups": 8,
+            "matchedRows": 8,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 15510000,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 15510000,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 5,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 15510000
+        },
+        {
+          "run": 2,
+          "warnings": [],
+          "ok": true,
+          "ms": 66970,
+          "stageMs": {
+            "ocr": 7107,
+            "extraction": 54677,
+            "import": 1575,
+            "total": 66970
+          },
+          "usage": {
+            "calls": 12,
+            "promptTokens": 50085,
+            "completionTokens": 5927,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1058
+          },
+          "failedPages": [],
+          "extractedRows": 11,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 500000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 70000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 140000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 100000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 4700000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 4790000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 2450000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1 + II.2.1",
+              "scope": null,
+              "valueT": 800000,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 8,
+            "storedGroups": 8,
+            "matchedRows": 6,
+            "rowRecall": 0.75,
+            "rowPrecision": 1,
+            "subsectorRecall": 0.6666666666666666,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 13550000,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 13550000,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 5,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 2,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 13550000
+        },
+        {
+          "run": 3,
+          "warnings": [],
+          "ok": true,
+          "ms": 75398,
+          "stageMs": {
+            "ocr": 7843,
+            "extraction": 55491,
+            "import": 1632,
+            "total": 75398
+          },
+          "usage": {
+            "calls": 12,
+            "promptTokens": 50124,
+            "completionTokens": 5728,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 820
+          },
+          "failedPages": [],
+          "extractedRows": 8,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 500000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 960000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 70000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 140000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 4790000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 2450000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.1, III.1.2, III.2.1, III.2.2, III.4.1, III.4.2",
+              "scope": null,
+              "valueT": 1000000,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1, II.2.1, II.2.2, II.3.1, II.4.1",
+              "scope": null,
+              "valueT": 5600000,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 8,
+            "storedGroups": 8,
+            "matchedRows": 8,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 15510000,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 15510000,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 5,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 15510000
+        }
+      ],
+      "stableTotal": false,
+      "block": "validated",
+      "eligible": false,
+      "totalOnly": false,
+      "textTables": null,
+      "ocrUsage": {
+        "calls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "lengthStops": 0,
+        "maxCompletionTokens": 0,
+        "pages": 54
+      }
+    },
+    {
+      "id": "C-013",
+      "file": "Buenos Aires - 2022.pdf",
+      "kind": "pdf",
+      "targetYear": 2022,
+      "keyId": "C-013",
+      "ocr": {
+        "ok": true,
+        "code": null
+      },
+      "productFlowFailsAtOcr": false,
+      "runs": [
+        {
+          "run": 1,
+          "warnings": [],
+          "ok": true,
+          "ms": 67902,
+          "stageMs": {
+            "ocr": 7504,
+            "extraction": 55506,
+            "import": 1741,
+            "total": 67902
+          },
+          "usage": {
+            "calls": 5,
+            "promptTokens": 70349,
+            "completionTokens": 4975,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 2950
+          },
+          "failedPages": [],
+          "extractedRows": 43,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 1488307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 161568,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 6681316,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 547795,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 221505,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 1265668,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3068293,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.2",
+              "scope": "2",
+              "valueT": 27144,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 6025,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 13732,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 8268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 1890205,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 1524867,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 304859,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 77947,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 589234,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3 / I.2.3 / I.3.3",
+              "scope": null,
+              "valueT": 610156,
+              "omit": true,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 19,
+            "storedGroups": 17,
+            "matchedRows": 18,
+            "rowRecall": 0.9473684210526315,
+            "rowPrecision": 0.9411764705882353,
+            "subsectorRecall": 0.8888888888888888,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 0.9473684210526315,
+            "storedTotal": 11189392,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 11189392,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 24,
+            "notationRecovered": 22,
+            "unscopedRows": 0,
+            "missingRowCount": 1,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 1
+          },
+          "total": 11189392
+        },
+        {
+          "run": 2,
+          "warnings": [],
+          "ok": true,
+          "ms": 85213,
+          "stageMs": {
+            "ocr": 8923,
+            "extraction": 70903,
+            "import": 1762,
+            "total": 85213
+          },
+          "usage": {
+            "calls": 8,
+            "promptTokens": 81399,
+            "completionTokens": 6865,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 3063
+          },
+          "failedPages": [],
+          "extractedRows": 43,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 1488307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 161568,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 6681316,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 547795,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 221505,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 1265668,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3068293,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.2",
+              "scope": "2",
+              "valueT": 27144,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 6025,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 13732,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 8268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 1890205,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 1524867,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 304859,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 77947,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 589234,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3, I.2.3, I.3.3",
+              "scope": null,
+              "valueT": 610156,
+              "omit": true,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 19,
+            "storedGroups": 17,
+            "matchedRows": 18,
+            "rowRecall": 0.9473684210526315,
+            "rowPrecision": 0.9411764705882353,
+            "subsectorRecall": 0.8888888888888888,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 0.9473684210526315,
+            "storedTotal": 11189392,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 11189392,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 24,
+            "notationRecovered": 22,
+            "unscopedRows": 0,
+            "missingRowCount": 1,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 1
+          },
+          "total": 11189392
+        },
+        {
+          "run": 3,
+          "warnings": [],
+          "ok": true,
+          "ms": 77809,
+          "stageMs": {
+            "ocr": 8786,
+            "extraction": 64292,
+            "import": 1731,
+            "total": 77809
+          },
+          "usage": {
+            "calls": 8,
+            "promptTokens": 81412,
+            "completionTokens": 6775,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 2960
+          },
+          "failedPages": [],
+          "extractedRows": 43,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 1488307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 161568,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 6681316,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 547795,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 221505,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 1265668,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 3068293,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.2",
+              "scope": "2",
+              "valueT": 27144,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.3",
+              "scope": "3",
+              "valueT": 6025,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 13732,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 8268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 1890205,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 1524867,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 304859,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 77947,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 589234,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3 / I.2.3 / I.3.3",
+              "scope": null,
+              "valueT": 610156,
+              "omit": true,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 19,
+            "storedGroups": 17,
+            "matchedRows": 18,
+            "rowRecall": 0.9473684210526315,
+            "rowPrecision": 0.9411764705882353,
+            "subsectorRecall": 0.8888888888888888,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 0.9473684210526315,
+            "storedTotal": 11189392,
+            "totalWithinTolerance": false,
+            "adjustedTotal": 11189392,
+            "adjustedWithinTolerance": false,
+            "toleranceSource": "legacy",
+            "notationScored": 24,
+            "notationRecovered": 22,
+            "unscopedRows": 0,
+            "missingRowCount": 1,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 1
+          },
+          "total": 11189392
+        }
+      ],
+      "stableTotal": true,
+      "block": "validated",
+      "eligible": false,
+      "totalOnly": false,
+      "textTables": null,
+      "ocrUsage": {
+        "calls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "lengthStops": 0,
+        "maxCompletionTokens": 0,
+        "pages": 138
+      }
+    },
+    {
+      "id": "C-016",
+      "file": "Mersin, Türkiye 2023.pdf",
+      "kind": "pdf",
+      "targetYear": 2023,
+      "keyId": "C-016",
+      "ocr": {
+        "ok": true,
+        "code": null
+      },
+      "productFlowFailsAtOcr": false,
+      "runs": [
+        {
+          "run": 1,
+          "warnings": [],
+          "ok": true,
+          "ms": 83847,
+          "stageMs": {
+            "ocr": 9370,
+            "extraction": 69773,
+            "import": 1722,
+            "total": 83847
+          },
+          "usage": {
+            "calls": 4,
+            "promptTokens": 83041,
+            "completionTokens": 6777,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 3583
+          },
+          "failedPages": [],
+          "extractedRows": 54,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 701480,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.3",
+              "scope": "3",
+              "valueT": 112562,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 43318,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 107384,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.3",
+              "scope": "3",
+              "valueT": 17231,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 59300,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 793449,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.3",
+              "scope": "3",
+              "valueT": 75030,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 3731656,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 823724,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 849213,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3",
+              "scope": "3",
+              "valueT": 136268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 6322,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 129,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 2966885,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 5887,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 58550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 402835,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 9,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 355600,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 187400,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 134797,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "VI.1",
+              "scope": "3",
+              "valueT": 0,
+              "omit": true,
+              "notation": "not-estimated"
+            },
+            {
+              "gpc": "V.3",
+              "scope": "1",
+              "valueT": 212488,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -1604225,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.1",
+              "scope": "1",
+              "valueT": 679307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.1",
+              "scope": "1",
+              "valueT": 3840793,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 152018,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 27,
+            "storedGroups": 27,
+            "matchedRows": 27,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 14055961,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 14055961,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 9,
+            "notationRecovered": 9,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 4,
+            "unexpectedStoredCount": 0
+          },
+          "total": 14055961
+        },
+        {
+          "run": 2,
+          "warnings": [],
+          "ok": true,
+          "ms": 84356,
+          "stageMs": {
+            "ocr": 9697,
+            "extraction": 69841,
+            "import": 1714,
+            "total": 84356
+          },
+          "usage": {
+            "calls": 4,
+            "promptTokens": 83066,
+            "completionTokens": 6935,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 3744
+          },
+          "failedPages": [],
+          "extractedRows": 54,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 701480,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.3",
+              "scope": "3",
+              "valueT": 112562,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 43318,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 107384,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.3",
+              "scope": "3",
+              "valueT": 17231,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 59300,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 793449,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.3",
+              "scope": "3",
+              "valueT": 75030,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 3731656,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 823724,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 849213,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3",
+              "scope": "3",
+              "valueT": 136268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 6322,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 129,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 2966885,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 5887,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 58550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 402835,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 9,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 355600,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 187400,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 134797,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "VI.1",
+              "scope": "3",
+              "valueT": 0,
+              "omit": true,
+              "notation": "not-estimated"
+            },
+            {
+              "gpc": "V.3",
+              "scope": "1",
+              "valueT": 212488,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -1604225,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.1",
+              "scope": "1",
+              "valueT": 679307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.1",
+              "scope": "1",
+              "valueT": 3840793,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 152018,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 27,
+            "storedGroups": 27,
+            "matchedRows": 27,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 14055961,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 14055961,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 9,
+            "notationRecovered": 9,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 4,
+            "unexpectedStoredCount": 0
+          },
+          "total": 14055961
+        },
+        {
+          "run": 3,
+          "warnings": [],
+          "ok": true,
+          "ms": 82280,
+          "stageMs": {
+            "ocr": 9772,
+            "extraction": 67804,
+            "import": 1752,
+            "total": 82280
+          },
+          "usage": {
+            "calls": 4,
+            "promptTokens": 82955,
+            "completionTokens": 6719,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 3631
+          },
+          "failedPages": [],
+          "extractedRows": 54,
+          "heldRowsIncluded": 4,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.7.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.2",
+              "scope": "2",
+              "valueT": 701480,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.3",
+              "scope": "3",
+              "valueT": 112562,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 43318,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.2",
+              "scope": "2",
+              "valueT": 107384,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.5.3",
+              "scope": "3",
+              "valueT": 17231,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.1",
+              "scope": "1",
+              "valueT": 59300,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.4.4",
+              "scope": "1",
+              "valueT": 793449,
+              "omit": true,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.3",
+              "scope": "3",
+              "valueT": 75030,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1",
+              "scope": "1",
+              "valueT": 3731656,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.2",
+              "scope": "2",
+              "valueT": 823724,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.2",
+              "scope": "2",
+              "valueT": 849213,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.3",
+              "scope": "3",
+              "valueT": 136268,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 6322,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 129,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.5.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.5.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "included-elsewhere"
+            },
+            {
+              "gpc": "II.1.1",
+              "scope": "1",
+              "valueT": 2966885,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.2.1",
+              "scope": "1",
+              "valueT": 5887,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.2",
+              "scope": "2",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "II.3.1",
+              "scope": "1",
+              "valueT": 58550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.3.3",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.1.1",
+              "scope": "1",
+              "valueT": 402835,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.2",
+              "scope": "3",
+              "valueT": 9,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1",
+              "scope": "1",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.1.1",
+              "scope": "1",
+              "valueT": 355600,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.2",
+              "scope": "3",
+              "valueT": 0,
+              "omit": false,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.1",
+              "scope": "1",
+              "valueT": 187400,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.2.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.3.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "III.4.3",
+              "scope": "1",
+              "valueT": 0,
+              "omit": true,
+              "notation": "no-occurrance"
+            },
+            {
+              "gpc": "I.2.1",
+              "scope": "1",
+              "valueT": 134797,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "VI.1",
+              "scope": "3",
+              "valueT": 0,
+              "omit": true,
+              "notation": "not-estimated"
+            },
+            {
+              "gpc": "V.3",
+              "scope": "1",
+              "valueT": 212488,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.2",
+              "scope": "1",
+              "valueT": -1604225,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "V.1",
+              "scope": "1",
+              "valueT": 679307,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.1",
+              "scope": "1",
+              "valueT": 3840793,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "IV.2",
+              "scope": "1",
+              "valueT": 152018,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 27,
+            "storedGroups": 27,
+            "matchedRows": 27,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 14055961,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 14055961,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 9,
+            "notationRecovered": 9,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 4,
+            "unexpectedStoredCount": 0
+          },
+          "total": 14055961
+        }
+      ],
+      "stableTotal": true,
+      "block": "validated",
+      "eligible": false,
+      "totalOnly": false,
+      "textTables": null,
+      "ocrUsage": {
+        "calls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "lengthStops": 0,
+        "maxCompletionTokens": 0,
+        "pages": 129
+      }
+    },
+    {
+      "id": "C-021",
+      "file": "Curitiba, Brazil 2020.pdf",
+      "kind": "pdf",
+      "targetYear": 2020,
+      "keyId": "C-021",
+      "ocr": {
+        "ok": true,
+        "code": null
+      },
+      "productFlowFailsAtOcr": false,
+      "runs": [
+        {
+          "run": 1,
+          "warnings": [],
+          "ok": true,
+          "ms": 82825,
+          "stageMs": {
+            "ocr": 9495,
+            "extraction": 63885,
+            "import": 1619,
+            "total": 82825
+          },
+          "usage": {
+            "calls": 14,
+            "promptTokens": 98567,
+            "completionTokens": 7987,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1127
+          },
+          "failedPages": [],
+          "extractedRows": 12,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 274,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 155783,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 5550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1, I.1.2",
+              "scope": null,
+              "valueT": 285188,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1, I.2.2",
+              "scope": null,
+              "valueT": 252190,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1, III.4.2",
+              "scope": null,
+              "valueT": 146583,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.1, III.1.2",
+              "scope": null,
+              "valueT": 212839,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1, III.3.2",
+              "scope": null,
+              "valueT": 529,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1, II.2.1, II.5.1",
+              "scope": null,
+              "valueT": 1899338,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1, I.3.2",
+              "scope": null,
+              "valueT": 206245,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1, I.5.2",
+              "scope": null,
+              "valueT": 72,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 11,
+            "storedGroups": 11,
+            "matchedRows": 11,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 3164591,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 3164591,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 3164591
+        },
+        {
+          "run": 2,
+          "warnings": [],
+          "ok": true,
+          "ms": 94677,
+          "stageMs": {
+            "ocr": 13507,
+            "extraction": 71864,
+            "import": 1610,
+            "total": 94677
+          },
+          "usage": {
+            "calls": 15,
+            "promptTokens": 101630,
+            "completionTokens": 8349,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1139
+          },
+          "failedPages": [],
+          "extractedRows": 12,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 274,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 155783,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 5550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1, I.1.2",
+              "scope": null,
+              "valueT": 285188,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1, I.2.2",
+              "scope": null,
+              "valueT": 252190,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1, III.4.2",
+              "scope": null,
+              "valueT": 146583,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.1, III.1.2",
+              "scope": null,
+              "valueT": 212839,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1 or III.3.2",
+              "scope": null,
+              "valueT": 529,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1, II.2.1, II.5.1",
+              "scope": null,
+              "valueT": 1899338,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1, I.3.2",
+              "scope": null,
+              "valueT": 206245,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1, I.5.2",
+              "scope": null,
+              "valueT": 72,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 11,
+            "storedGroups": 11,
+            "matchedRows": 11,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 3164591,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 3164591,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 3164591
+        },
+        {
+          "run": 3,
+          "warnings": [],
+          "ok": true,
+          "ms": 72063,
+          "stageMs": {
+            "ocr": 11058,
+            "extraction": 51235,
+            "import": 1613,
+            "total": 72063
+          },
+          "usage": {
+            "calls": 10,
+            "promptTokens": 83291,
+            "completionTokens": 5230,
+            "reasoningTokens": 0,
+            "lengthStops": 0,
+            "maxCompletionTokens": 1109
+          },
+          "failedPages": [],
+          "extractedRows": 12,
+          "heldRowsIncluded": 0,
+          "failureMode": "scored",
+          "stored": [
+            {
+              "gpc": "I.8.1",
+              "scope": "1",
+              "valueT": 274,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.6.1",
+              "scope": "1",
+              "valueT": 155783,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.4.1",
+              "scope": "1",
+              "valueT": 5550,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.1.1 + I.1.2",
+              "scope": null,
+              "valueT": 285188,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.2.1 + I.2.2",
+              "scope": null,
+              "valueT": 252190,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.4.1 + III.4.2",
+              "scope": null,
+              "valueT": 146583,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.1.1 + III.1.2",
+              "scope": null,
+              "valueT": 212839,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "III.3.1 + III.3.2",
+              "scope": null,
+              "valueT": 529,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "II.1.1 + II.2.1 + II.5.1",
+              "scope": null,
+              "valueT": 1899338,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.3.1 + I.3.2",
+              "scope": null,
+              "valueT": 206245,
+              "omit": false,
+              "notation": null
+            },
+            {
+              "gpc": "I.5.1 + I.5.2",
+              "scope": null,
+              "valueT": 72,
+              "omit": false,
+              "notation": null
+            }
+          ],
+          "score": {
+            "keyValueRows": 11,
+            "storedGroups": 11,
+            "matchedRows": 11,
+            "rowRecall": 1,
+            "rowPrecision": 1,
+            "subsectorRecall": 1,
+            "valueAccuracy": 1,
+            "classificationAccuracy": 1,
+            "storedTotal": 3164591,
+            "totalWithinTolerance": true,
+            "adjustedTotal": 3164591,
+            "adjustedWithinTolerance": true,
+            "toleranceSource": "legacy",
+            "notationScored": 0,
+            "notationRecovered": 0,
+            "unscopedRows": 0,
+            "missingRowCount": 0,
+            "distractorsStoredCount": 0,
+            "unexpectedStoredCount": 0
+          },
+          "total": 3164591
+        }
+      ],
+      "stableTotal": true,
+      "block": "validated",
+      "eligible": false,
+      "totalOnly": false,
+      "textTables": null,
+      "ocrUsage": {
+        "calls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "lengthStops": 0,
+        "maxCompletionTokens": 0,
+        "pages": 204
+      }
+    }
+  ],
+  "selection": [
+    "C-004",
+    "C-009",
+    "C-013",
+    "C-016",
+    "C-021"
+  ],
+  "exploratory": false,
+  "interrupted": false,
+  "promptHash": "0c051f6ec2a8",
+  "inputRepresentation": "ocr-markdown+selected-images",
+  "testSetVersion": "5e59fd6a6d54",
+  "scorerVersion": "3",
+  "dirty": false,
+  "mlflowRunUrl": "https://mlflow-dev.openearth.dev/#/experiments/12/runs/2eaeeef4f1cf4700ac9841990ab6ab6a",
+  "mlflowNote": null,
+  "verdicts": [
+    {
+      "id": "C-004",
+      "block": "validated",
+      "eligible": false,
+      "attempts": 3,
+      "attemptsPassed": 0,
+      "casePasses": false,
+      "exploratory": false,
+      "recallFailedAsZero": 0.5740740740740741,
+      "attemptRecalls": [
+        0.5555555555555556,
+        0.6111111111111112,
+        0.5555555555555556
+      ],
+      "attemptTotalFactors": [
+        1.0759142739204062,
+        1.062397313093519,
+        1.0759142739204062
+      ],
+      "attemptTotalsWithinTolerance": [
+        false,
+        false,
+        false
+      ],
+      "textTables": null,
+      "recallScoredOnly": 0.5740740740740741,
+      "rowPrecision": 0.6601307189542484,
+      "valueAccuracy": 0.8838383838383838,
+      "classificationAccuracy": 0.8838383838383838,
+      "notationScored": 0,
+      "notationRecovered": 0,
+      "distractorsStored": 0,
+      "unscopedRows": 0,
+      "totalWithinToleranceAll": false,
+      "tenXAttempts": 0,
+      "wrongTotalAttempts": 3,
+      "warnedWrongTotalAttempts": 0,
+      "failureModes": {
+        "scored": 3,
+        "ocr_error": 0,
+        "extraction_error": 0,
+        "truncated": 0,
+        "zero_rows": 0,
+        "needs_review": 0,
+        "approve_error": 0,
+        "readback_error": 0,
+        "setup_error": 0
+      },
+      "costUsd": 0.427766,
+      "seconds": 194.905
+    },
+    {
+      "id": "C-009",
+      "block": "validated",
+      "eligible": false,
+      "attempts": 3,
+      "attemptsPassed": 2,
+      "casePasses": false,
+      "exploratory": false,
+      "recallFailedAsZero": 0.9166666666666666,
+      "attemptRecalls": [
+        1,
+        0.75,
+        1
+      ],
+      "attemptTotalFactors": [
+        1.0058027079303675,
+        1.151291512915129,
+        1.0058027079303675
+      ],
+      "attemptTotalsWithinTolerance": [
+        true,
+        false,
+        true
+      ],
+      "textTables": null,
+      "recallScoredOnly": 0.9166666666666666,
+      "rowPrecision": 1,
+      "valueAccuracy": 1,
+      "classificationAccuracy": 1,
+      "notationScored": 5,
+      "notationRecovered": 0,
+      "distractorsStored": 0,
+      "unscopedRows": 0,
+      "totalWithinToleranceAll": false,
+      "tenXAttempts": 0,
+      "wrongTotalAttempts": 1,
+      "warnedWrongTotalAttempts": 0,
+      "failureModes": {
+        "scored": 3,
+        "ocr_error": 0,
+        "extraction_error": 0,
+        "truncated": 0,
+        "zero_rows": 0,
+        "needs_review": 0,
+        "approve_error": 0,
+        "readback_error": 0,
+        "setup_error": 0
+      },
+      "costUsd": 0.339293,
+      "seconds": 196.848
+    },
+    {
+      "id": "C-013",
+      "block": "validated",
+      "eligible": false,
+      "attempts": 3,
+      "attemptsPassed": 0,
+      "casePasses": false,
+      "exploratory": false,
+      "recallFailedAsZero": 0.9473684210526315,
+      "attemptRecalls": [
+        0.9473684210526315,
+        0.9473684210526315,
+        0.9473684210526315
+      ],
+      "attemptTotalFactors": [
+        1.0550682289082374,
+        1.0550682289082374,
+        1.0550682289082374
+      ],
+      "attemptTotalsWithinTolerance": [
+        false,
+        false,
+        false
+      ],
+      "textTables": null,
+      "recallScoredOnly": 0.9473684210526315,
+      "rowPrecision": 0.9411764705882352,
+      "valueAccuracy": 1,
+      "classificationAccuracy": 0.9473684210526315,
+      "notationScored": 24,
+      "notationRecovered": 22,
+      "distractorsStored": 0,
+      "unscopedRows": 0,
+      "totalWithinToleranceAll": false,
+      "tenXAttempts": 0,
+      "wrongTotalAttempts": 3,
+      "warnedWrongTotalAttempts": 0,
+      "failureModes": {
+        "scored": 3,
+        "ocr_error": 0,
+        "extraction_error": 0,
+        "truncated": 0,
+        "zero_rows": 0,
+        "needs_review": 0,
+        "approve_error": 0,
+        "readback_error": 0,
+        "setup_error": 0
+      },
+      "costUsd": 0.6022350000000001,
+      "seconds": 230.924
+    },
+    {
+      "id": "C-016",
+      "block": "validated",
+      "eligible": false,
+      "attempts": 3,
+      "attemptsPassed": 3,
+      "casePasses": true,
+      "exploratory": false,
+      "recallFailedAsZero": 1,
+      "attemptRecalls": [
+        1,
+        1,
+        1
+      ],
+      "attemptTotalFactors": [
+        1.000003201488678,
+        1.000003201488678,
+        1.000003201488678
+      ],
+      "attemptTotalsWithinTolerance": [
+        true,
+        true,
+        true
+      ],
+      "textTables": null,
+      "recallScoredOnly": 1,
+      "rowPrecision": 1,
+      "valueAccuracy": 1,
+      "classificationAccuracy": 1,
+      "notationScored": 9,
+      "notationRecovered": 9,
+      "distractorsStored": 4,
+      "unscopedRows": 0,
+      "totalWithinToleranceAll": true,
+      "tenXAttempts": 0,
+      "wrongTotalAttempts": 0,
+      "warnedWrongTotalAttempts": 0,
+      "failureModes": {
+        "scored": 3,
+        "ocr_error": 0,
+        "extraction_error": 0,
+        "truncated": 0,
+        "zero_rows": 0,
+        "needs_review": 0,
+        "approve_error": 0,
+        "readback_error": 0,
+        "setup_error": 0
+      },
+      "costUsd": 0.609217,
+      "seconds": 250.483
+    },
+    {
+      "id": "C-021",
+      "block": "validated",
+      "eligible": false,
+      "attempts": 3,
+      "attemptsPassed": 3,
+      "casePasses": true,
+      "exploratory": false,
+      "recallFailedAsZero": 1,
+      "attemptRecalls": [
+        1,
+        1,
+        1
+      ],
+      "attemptTotalFactors": [
+        1,
+        1,
+        1
+      ],
+      "attemptTotalsWithinTolerance": [
+        true,
+        true,
+        true
+      ],
+      "textTables": null,
+      "recallScoredOnly": 1,
+      "rowPrecision": 1,
+      "valueAccuracy": 1,
+      "classificationAccuracy": 1,
+      "notationScored": 0,
+      "notationRecovered": 0,
+      "distractorsStored": 0,
+      "unscopedRows": 0,
+      "totalWithinToleranceAll": true,
+      "tenXAttempts": 0,
+      "wrongTotalAttempts": 0,
+      "warnedWrongTotalAttempts": 0,
+      "failureModes": {
+        "scored": 3,
+        "ocr_error": 0,
+        "extraction_error": 0,
+        "truncated": 0,
+        "zero_rows": 0,
+        "needs_review": 0,
+        "approve_error": 0,
+        "readback_error": 0,
+        "setup_error": 0
+      },
+      "costUsd": 0.799318,
+      "seconds": 249.565
+    }
+  ],
+  "blocks": [
+    {
+      "block": "validated",
+      "casesInRun": 5,
+      "casesInManifest": 22,
+      "headlineRecall": null,
+      "headlineRecallCases": 0,
+      "recallScoredOnly": null,
+      "recallScoredOnlyCases": 0,
+      "provisionalRecall": 0.8876218323586744,
+      "provisionalRecallCases": 5,
+      "casesTotalWithinTolerance": 2,
+      "attemptPassShare": 0.5333333333333333,
+      "tenXAttempts": 0,
+      "warningShare": 0
+    }
+  ],
+  "gates": [
+    {
+      "id": "C-004",
+      "verdict": "ok",
+      "reasons": [
+        "no baseline"
+      ],
+      "costUsd": 0.427766,
+      "forecastUsd": null,
+      "lines": [],
+      "baseline": null
+    },
+    {
+      "id": "C-009",
+      "verdict": "ok",
+      "reasons": [
+        "no baseline"
+      ],
+      "costUsd": 0.339293,
+      "forecastUsd": null,
+      "lines": [],
+      "baseline": null
+    },
+    {
+      "id": "C-013",
+      "verdict": "ok",
+      "reasons": [
+        "no baseline"
+      ],
+      "costUsd": 0.6022350000000001,
+      "forecastUsd": null,
+      "lines": [],
+      "baseline": null
+    },
+    {
+      "id": "C-016",
+      "verdict": "ok",
+      "reasons": [
+        "no baseline"
+      ],
+      "costUsd": 0.609217,
+      "forecastUsd": null,
+      "lines": [],
+      "baseline": null
+    },
+    {
+      "id": "C-021",
+      "verdict": "ok",
+      "reasons": [
+        "no baseline"
+      ],
+      "costUsd": 0.799318,
+      "forecastUsd": null,
+      "lines": [],
+      "baseline": null
+    }
+  ]
+}

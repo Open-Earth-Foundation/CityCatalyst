@@ -11,11 +11,20 @@ export type CaseManifestEntry = {
   textTables: boolean | null;
   fileName: string;
   notes?: string;
+  /** Named sets this case belongs to (see NAMED_SETS). They cut across blocks. */
+  sets?: string[];
 };
+
+/** Named case selections for `--set`, besides the blocks. */
+export const NAMED_SETS = ["worst-cases", "worst-cases-2"] as const;
+export type NamedSet = (typeof NAMED_SETS)[number];
+
+const isNamedSet = (value: string): value is NamedSet =>
+  (NAMED_SETS as readonly string[]).includes(value);
 
 export type SelectionInput = {
   cases?: string;
-  set?: Block;
+  set?: Block | NamedSet;
   eligible?: boolean;
   /** Every case in the manifest, run in groups of MAX_FILES_PER_RUN. */
   all?: boolean;
@@ -74,7 +83,10 @@ export function selectCases(
     }
     selected = wanted.map((id) => byId.get(id)!);
   } else {
-    selected = manifest.filter((c) => c.block === input.set);
+    const set = input.set!;
+    selected = isNamedSet(set)
+      ? manifest.filter((c) => c.sets?.includes(set))
+      : manifest.filter((c) => c.block === set);
   }
 
   if (input.eligible) {

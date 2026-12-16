@@ -30,6 +30,7 @@ import {
   runFolderName,
   writeRunArtifact,
   type CaseResult,
+  type PricesFile,
   type PipelineAttempt,
   type Prices,
   type RunSummary,
@@ -1179,5 +1180,25 @@ describe("parent-reference score variant", () => {
 
   it("has no variant section for a built-in run", () => {
     expect(render(summary([result("A", 0.8)]))).not.toContain("Score variant");
+  });
+});
+
+describe("prices.json", () => {
+  it("prices both visual models with the built-in OCR rate", () => {
+    const file = JSON.parse(
+      readFileSync(join(process.cwd(), "benchmarks/pdf/prices.json"), "utf8"),
+    ) as PricesFile;
+    const price = (model: string) =>
+      pricesFor(file, { pipeline: false, model });
+    expect(price("openai/gpt-6.1-terra")).toEqual({
+      llmInputPerMTok: 1.0,
+      llmOutputPerMTok: 5.0,
+      ocrPerPage: 0.002,
+    });
+    expect(price("openai/gpt-6.1-sol")).toEqual({
+      llmInputPerMTok: 2.0,
+      llmOutputPerMTok: 10.0,
+      ocrPerPage: 0.002,
+    });
   });
 });

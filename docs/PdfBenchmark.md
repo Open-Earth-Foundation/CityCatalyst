@@ -7,7 +7,7 @@ A command that runs PDF inventories through the real GHGI import flow (upload, O
 - Command: `npx tsx scripts/pdf-benchmark.ts` from `app/`.
 - Code: `app/src/backend/ingestion-benchmark/` (scoring, metrics, baseline, report, MLflow) and `app/scripts/pdf-benchmark/` (runner).
 - Data: `app/benchmarks/pdf/` (`cases.json`, `baseline.json`, `prices.json`, `config.example.json`, `schemas/`).
-- `prices.json` holds the built-in model prices (by model name), plus `models` (USD per million tokens, with `source` and `date`) that prices the envelopes of an external pipeline.
+- `prices.json` holds the built-in model prices (by model name; they have no cached-input rate, so the cost of a model whose provider caches prompts is an upper bound), plus `models` (USD per million tokens, with `source` and `date`) that prices the envelopes of an external pipeline.
 - Output: one folder per run in `docs/ingestion-accuracy-runs/`, plus a line in `docs/ingestion-accuracy-runs/INDEX.md`. The folder is named `<date>-<HHMM>-<commit>`, with `-<study>` added for an [external pipeline](#external-pipelines) run. A run never overwrites a folder: if the name exists (two runs finishing in the same minute), it adds `-2`, `-3` and so on.
 
 ## Prerequisites
@@ -53,6 +53,9 @@ npx tsx scripts/pdf-benchmark.ts --cases C-004,C-010
 npx tsx scripts/pdf-benchmark.ts --set validated --eligible --dry-run
 npx tsx scripts/pdf-benchmark.ts --set validated --eligible
 
+# Run a named set: the cases tagged with it in the manifest, from any block.
+npx tsx scripts/pdf-benchmark.ts --set worst-cases --dry-run
+
 # Run and record the result as the new baseline for these cases.
 npx tsx scripts/pdf-benchmark.ts --cases C-004,C-010 --update-baseline
 
@@ -63,7 +66,7 @@ npx tsx scripts/pdf-benchmark.ts --rescore ../docs/ingestion-accuracy-runs/<run-
 | Flag                             | Effect                                                                                                                                                                                                          |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--cases C-004,C-010`            | Explicit case ids.                                                                                                                                                                                              |
-| `--set validated\|held-out\|dev` | All cases of one block. `--cases`, `--set` or `--all` is required, only one.                                                                                                                                    |
+| `--set validated\|held-out\|dev\|worst-cases\|worst-cases-2` | All cases of one block, or of a named set: the cases whose manifest entry lists it in `sets` (`worst-cases`: C-005, C-017, C-018, C-019, C-020, the weakest GHGI cases as of 2026-12; `worst-cases-2`: C-004, C-009, C-013, C-016, C-021, the next weakest, used to check the first results). A named set cuts across blocks; the report still groups results by block. `--cases`, `--set` or `--all` is required, only one. |
 | `--eligible`                     | Keep cases with `textTables: true` that are not total-only. Combines with `--set`.                                                                                                                              |
 | `--all`                          | Every case in the manifest, run in groups of at most 10 files with one report. Exclusive with `--cases` and `--set`. Cases whose PDF or key is missing locally are left out and the run is marked `incomplete`. |
 | `--runs N`                       | Attempts per case. Default 3. Any other value marks the run `exploratory`: it is reported but cannot update the baseline.                                                                                       |
@@ -89,7 +92,7 @@ With `--all`, a missing PDF or key does not stop the run: the case is left out a
    npx tsx scripts/pdf-benchmark/export-answer-keys.ts /path/to/GHGI_PDF_answer_keys.xlsx /path/to/answer-keys.json
    ```
 
-3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`. Held-out cases are kept out of rule writing; do not tune the import on them.
+3. Add the case to `app/benchmarks/pdf/cases.json`: `id` (same as the key id), `city`, `country`, `year`, `block` (`validated`, `held-out` or `dev`), `totalOnly`, `textTables` (`null` while unknown), `fileName`, optional `notes`, optional `sets` (named sets the case belongs to, for `--set`). Held-out cases are kept out of rule writing; do not tune the import on them.
 4. Put the PDF in a folder listed in `pdfDir`.
 5. Run `--cases <id> --dry-run`, then one real run: `--cases <id>`.
 
@@ -130,7 +133,7 @@ Open `report.md` in the run folder. It has:
 
 An attempt passes when it is `scored`, its total is within tolerance and it is not 10x off. The total is the application's own: every stored value it does not omit from the total. The benchmark does not remove anything more. GPC keeps more references out of BASIC and BASIC+ than the app flags today (CC-1201); the adjusted total that removes them is a diagnostic in `results.json` and the Notes, never a pass. A case passes when all 3 attempts pass.
 
-`results.json` is the result of every attempt and the source for comparison and rescore. `cases/<id>/attempt-<n>/extracted-values.json` holds the values the import stored. OCR text is written to `cases/<id>/attempt-<n>/ocr.md` for local reading only; it is git-ignored.
+`results.json` is the result of every attempt and the source for comparison and rescore. `cases/<id>/attempt-<n>/extracted-values.json` holds the values the import stored. OCR text is written to `cases/<id>/attempt-<n>/ocr.md` for local reading only; it is git-ignored. With the visual extractor, `cases/<id>/attempt-<n>/visual-rows.json` holds what it proposed before the import rules (rows with page, printed label, value and unit, plus its uncertainty notes); it is document text, also git-ignored, and missing for attempts that stopped before extraction.
 
 `results.json` holds no answer-key content. In each score the key rows that were not found become `missingRowCount`, the stored distractors `distractorsStoredCount` and the stored groups that match no key row `unexpectedStoredCount`; the expected total and the difference to it (`expectedTotal`, `totalDiffPct`) are not written. Recall, precision, accuracies, counts, the stored total and `totalWithinTolerance` stay. Comparison and rescore recompute every score from the stored values and the local keys, so they never need those fields. To clean a run folder written before this rule: `npx tsx scripts/pdf-benchmark/redact-results.ts <run>/results.json <run>/report.md` (rewrites in place; no DB, LLM or OCR call).
 

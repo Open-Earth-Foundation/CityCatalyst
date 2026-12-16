@@ -92,6 +92,13 @@ describe("LLM file config", () => {
     expect(config.models.visual_pdf.reasoningEffort).toBe("low");
   });
 
+  it("accepts reasoning_effort none, which turns reasoning off", () => {
+    const config = load(
+      buildYaml({ pdf: `${ROLE}    reasoning_effort: "none"\n` }),
+    );
+    expect(config.models.visual_pdf.reasoningEffort).toBe("none");
+  });
+
   it("falls back to the default path when LLM_CONFIG_PATH is blank", () => {
     process.env.LLM_CONFIG_PATH = "  ";
     expect(resolveLLMConfigPath()).toBe(

@@ -78,7 +78,7 @@ export const LLM_USES = [
   "file_interpretation",
 ] as const;
 export type LLMUse = (typeof LLM_USES)[number];
-export type LLMReasoningEffort = "low" | "medium" | "high";
+export type LLMReasoningEffort = "none" | "low" | "medium" | "high";
 
 /** Model settings for one role, from llm_config.yaml. */
 export interface LLMModelConfig {

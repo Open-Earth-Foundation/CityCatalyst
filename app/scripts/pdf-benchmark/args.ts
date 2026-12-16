@@ -1,8 +1,12 @@
 import type { Block } from "@/backend/ingestion-benchmark/report";
+import {
+  NAMED_SETS,
+  type NamedSet,
+} from "@/backend/ingestion-benchmark/selection";
 
 export type CliOptions = {
   cases?: string;
-  set?: Block;
+  set?: Block | NamedSet;
   eligible: boolean;
   /** Every case in the manifest, in groups of at most 10, with one report. */
   all: boolean;
@@ -51,10 +55,11 @@ export function parseArgs(argv: string[]): CliOptions {
         break;
       case "--set": {
         const value = valueOf(flag, i++);
-        if (!BLOCKS.includes(value as Block)) {
-          throw new Error(`--set must be one of ${BLOCKS.join(", ")}`);
+        const sets: readonly string[] = [...BLOCKS, ...NAMED_SETS];
+        if (!sets.includes(value)) {
+          throw new Error(`--set must be one of ${sets.join(", ")}`);
         }
-        options.set = value as Block;
+        options.set = value as Block | NamedSet;
         break;
       }
       case "--runs": {

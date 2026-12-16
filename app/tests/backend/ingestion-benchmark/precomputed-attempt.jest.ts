@@ -1,11 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -195,6 +188,7 @@ function fakeContext(
     config: { pdfDir, answerKeys: "", outRoot: "" },
     ocrRuns: new Map(),
     ocrTexts: new Map(),
+    visualRows: new Map(),
     uploadedKeys: [] as string[],
     cityIds: [] as string[],
     importedFileIds: [] as string[],
@@ -395,7 +389,11 @@ describe("runPrecomputedAttempt", () => {
     // Mirco's review example: I.3.1 = 100 t counted and 20 t explicitly left out.
     const mixed = [
       row({ gpc_ref: "I.3.1", emissions_tco2e: 100 }),
-      row({ gpc_ref: "I.3.1", emissions_tco2e: 20, total_inclusion: "excluded" }),
+      row({
+        gpc_ref: "I.3.1",
+        emissions_tco2e: 20,
+        total_inclusion: "excluded",
+      }),
     ];
 
     it("end as needs_review before approve, with the reason and no score", async () => {

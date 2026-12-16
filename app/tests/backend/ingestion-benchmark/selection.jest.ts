@@ -190,4 +190,11 @@ describe("named sets", () => {
       m.filter((c) => c.sets?.includes("worst-cases")).map((c) => c.id),
     ).toEqual(["C-005", "C-017", "C-018", "C-019", "C-020"]);
   });
+
+  it("selects the second batch of weak cases", () => {
+    const m = loadManifest(join(process.cwd(), "benchmarks/pdf/cases.json"));
+    expect(
+      selectCases(m, { set: "worst-cases-2" }).map((c) => c.id),
+    ).toEqual(["C-004", "C-009", "C-013", "C-016", "C-021"]);
+  });
 });

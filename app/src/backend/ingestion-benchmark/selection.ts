@@ -16,7 +16,7 @@ export type CaseManifestEntry = {
 };
 
 /** Named case selections for `--set`, besides the blocks. */
-export const NAMED_SETS = ["worst-cases"] as const;
+export const NAMED_SETS = ["worst-cases", "worst-cases-2"] as const;
 export type NamedSet = (typeof NAMED_SETS)[number];
 
 const isNamedSet = (value: string): value is NamedSet =>

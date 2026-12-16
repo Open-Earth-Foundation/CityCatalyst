@@ -7,7 +7,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Philladelpia - 2022.pdf"
+    "fileName": "Philladelpia - 2022.pdf",
+    "sets": [
+      "worst-cases-2"
+    ]
   },
   {
     "id": "C-005",
@@ -80,7 +83,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Toronto - 2019.pdf"
+    "fileName": "Toronto - 2019.pdf",
+    "sets": [
+      "worst-cases-2"
+    ]
   },
   {
     "id": "C-010",
@@ -100,7 +106,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Buenos Aires - 2022.pdf"
+    "fileName": "Buenos Aires - 2022.pdf",
+    "sets": [
+      "worst-cases-2"
+    ]
   },
   {
     "id": "C-014",
@@ -130,7 +139,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Mersin, Türkiye 2023.pdf"
+    "fileName": "Mersin, Türkiye 2023.pdf",
+    "sets": [
+      "worst-cases-2"
+    ]
   },
   {
     "id": "C-017",
@@ -192,7 +204,10 @@
     "block": "validated",
     "totalOnly": false,
     "textTables": null,
-    "fileName": "Curitiba, Brazil 2020.pdf"
+    "fileName": "Curitiba, Brazil 2020.pdf",
+    "sets": [
+      "worst-cases-2"
+    ]
   },
   {
     "id": "C-022",

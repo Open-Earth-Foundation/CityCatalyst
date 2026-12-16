@@ -64,28 +64,23 @@ describe("waste reference resolution from labels", () => {
     );
   });
 
-  for (const [caseLabel, body] of [...OUTSIDE_IN, ...NOT_OUTSIDE_IN].map(
-    (label) =>
-      [
-        `never resolves a label to III.x.3: ${label}`,
-        () => {
-          for (const [scopeLabel, ref] of [
-            ["1", "III.1.1"],
-            ["3", "III.1.2"],
-            [undefined, "III.1.1"],
-          ]) {
-            expect(
-              resolveGpcRefFromLabels({
-                ...solidWaste,
-                scopeLabel,
-                fuelTypeOrActivity: label,
-              }),
-            ).toBe(ref);
-          }
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const label of [...OUTSIDE_IN, ...NOT_OUTSIDE_IN]) {
+    it(`never resolves a label to III.x.3: ${label}`, () => {
+      for (const [scopeLabel, ref] of [
+        ["1", "III.1.1"],
+        ["3", "III.1.2"],
+        [undefined, "III.1.1"],
+      ]) {
+        expect(
+          resolveGpcRefFromLabels({
+            ...solidWaste,
+            scopeLabel,
+            fuelTypeOrActivity: label,
+          }),
+        ).toBe(ref);
+      }
+    });
+  }
 
   it("resolves Other Scope 3 labels", () => {
     expect(
@@ -96,43 +91,34 @@ describe("waste reference resolution from labels", () => {
     ).toBe("VI.1");
   });
 
-  for (const [caseLabel, body] of (
-    [
-      ["III.1.3", INSIDE_OUT[0], undefined],
-      ["III.1.3", NOT_OUTSIDE_IN[0], "3"],
-      ["III.1.2", OUTSIDE_IN[0], "1"],
-      ["III.1.1", OUTSIDE_IN[2], "3"],
-    ] as const
-  ).map(
-    ([ref, category, scope]) =>
-      [
-        `keeps ${ref} whatever the label and scope say (label "${category}", scope ${scope})`,
-        async () => {
-          jest
-            .spyOn(ECRFImportService, "lookupGPCReference")
-            .mockResolvedValue({
-              sectorId: "sector",
-              subsectorId: "subsector",
-              subcategoryId: "subcategory",
-              scopeId: "scope",
-            });
-          const result = await ECRFImportService.fromExtractedRows([
-            {
-              year: 2022,
-              sector: "Waste",
-              subsector: "Solid Waste Disposal",
-              gpcRefNo: ref,
-              category,
-              scope,
-              totalCO2e: 5,
-            },
-          ]);
-          expect(result.rows[0].gpcRefNo).toBe(ref);
-          jest.restoreAllMocks();
+  for (const [ref, category, scope] of [
+    ["III.1.3", INSIDE_OUT[0], undefined],
+    ["III.1.3", NOT_OUTSIDE_IN[0], "3"],
+    ["III.1.2", OUTSIDE_IN[0], "1"],
+    ["III.1.1", OUTSIDE_IN[2], "3"],
+  ] as const) {
+    it(`keeps ${ref} whatever the label and scope say (label "${category}", scope ${scope})`, async () => {
+      jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
+        sectorId: "sector",
+        subsectorId: "subsector",
+        subcategoryId: "subcategory",
+        scopeId: "scope",
+      });
+      const result = await ECRFImportService.fromExtractedRows([
+        {
+          year: 2022,
+          sector: "Waste",
+          subsector: "Solid Waste Disposal",
+          gpcRefNo: ref,
+          category,
+          scope,
+          totalCO2e: 5,
         },
-      ] as const,
-  ))
-    it(caseLabel, body);
+      ]);
+      expect(result.rows[0].gpcRefNo).toBe(ref);
+      jest.restoreAllMocks();
+    });
+  }
 });
 
 describe("import reconciliation sum", () => {
@@ -200,29 +186,19 @@ describe("empty results state", () => {
 });
 
 describe("waste manual forms", () => {
-  for (const [caseLabel, body] of [1, 2, 3, 4].map(
-    (n) =>
-      [
-        `III.${n}.3 reuses the III.x.1 form`,
-        () => {
-          const form = MANUAL_INPUT_HIERARCHY[`III.${n}.3`];
-          expect(form).toEqual(MANUAL_INPUT_HIERARCHY[`III.${n}.1`]);
-          expect(form.scope).toBe(1);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const n of [1, 2, 3, 4]) {
+    it(`III.${n}.3 reuses the III.x.1 form`, () => {
+      const form = MANUAL_INPUT_HIERARCHY[`III.${n}.3`];
+      expect(form).toEqual(MANUAL_INPUT_HIERARCHY[`III.${n}.1`]);
+      expect(form.scope).toBe(1);
+    });
+  }
 
-  for (const [caseLabel, body] of [1, 2, 3, 4].map(
-    (n) =>
-      [
-        `III.${n}.2 stays the scope 3 form`,
-        () => {
-          expect(MANUAL_INPUT_HIERARCHY[`III.${n}.2`].scope).toBe(3);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const n of [1, 2, 3, 4]) {
+    it(`III.${n}.2 stays the scope 3 form`, () => {
+      expect(MANUAL_INPUT_HIERARCHY[`III.${n}.2`].scope).toBe(3);
+    });
+  }
 
   it("has a reference table row for all five references", () => {
     const scopes = Object.fromEntries(

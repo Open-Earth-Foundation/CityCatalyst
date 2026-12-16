@@ -70,6 +70,21 @@ function importResult(rows: ECRFRowData[]): ECRFImportResult {
   };
 }
 
+const mockStructure = () => {
+  jest
+    .spyOn(InventoryProgressService, "getSortedInventoryStructure")
+    .mockResolvedValue(STRUCTURE);
+};
+
+function mockFirstReference() {
+  jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
+    sectorId: "sector-I",
+    subsectorId: "subsector-I.1",
+    subcategoryId: "subcategory-I.1.1",
+    scopeId: "scope-1",
+  } as Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>);
+}
+
 const restoreMocks = () => {
   jest.restoreAllMocks();
 };
@@ -158,18 +173,16 @@ describe("shouldSkipConflictingNotationOverwrite", () => {
     expect(
       shouldSkipConflictingNotationOverwrite("not-estimated", "not-estimated"),
     ).toBe(false);
-    expect(
-      shouldSkipConflictingNotationOverwrite(null, "no-occurrance"),
-    ).toBe(false);
+    expect(shouldSkipConflictingNotationOverwrite(null, "no-occurrance")).toBe(
+      false,
+    );
   });
 });
 
 describe("previewImportRows", () => {
-  it("explains every skipped and not-counted row in file order", async () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
+  beforeEach(mockStructure);
 
+  it("explains every skipped and not-counted row in file order", async () => {
     const preview = await previewImportRows(
       importResult([
         row(0, { totalCO2e: 10 }),
@@ -231,10 +244,6 @@ describe("previewImportRows", () => {
   }, 60000);
 
   it("counts every imported row for GPC BASIC+", async () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
-
     const preview = await previewImportRows(
       importResult([row(0, { gpcRefNo: "I.1.3", totalCO2e: 2 })]),
       InventoryTypeEnum.GPC_BASIC_PLUS,
@@ -245,10 +254,6 @@ describe("previewImportRows", () => {
 
   // CC-1311: GPC Table 2.1, BASIC needs the scope split, so the user sees it.
   it("flags an imported subsector row not split by scope", async () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
-
     const preview = await previewImportRows(
       importResult([
         row(0, {
@@ -279,10 +284,6 @@ describe("previewImportRows", () => {
   }, 60000);
 
   it("falls back to Excel row index+2 when there is no file row number", async () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
-
     const preview = await previewImportRows(
       importResult([row(4, { sourceRowNumber: undefined })]),
       InventoryTypeEnum.GPC_BASIC,
@@ -297,12 +298,7 @@ describe("ECRFImportService.fromExtractedRows empty rows", () => {
     jest
       .spyOn(db.models.Scope, "findAll")
       .mockResolvedValue([{ scopeId: "scope-1", scopeName: "1" }] as never);
-    jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
-      sectorId: "sector-I",
-      subsectorId: "subsector-I.1",
-      subcategoryId: "subcategory-I.1.1",
-      scopeId: "scope-1",
-    } as Awaited<ReturnType<typeof ECRFImportService.lookupGPCReference>>);
+    mockFirstReference();
 
     const result = await ECRFImportService.fromExtractedRows([
       {
@@ -351,16 +347,7 @@ describe("ECRFImportService.processECRFFile", () => {
         {
           "reads activity_name as fuel and ignores gas columns as emission factors":
             async () => {
-              jest
-                .spyOn(ECRFImportService, "lookupGPCReference")
-                .mockResolvedValue({
-                  sectorId: "sector-I",
-                  subsectorId: "subsector-I.1",
-                  subcategoryId: "subcategory-I.1.1",
-                  scopeId: "scope-1",
-                } as Awaited<
-                  ReturnType<typeof ECRFImportService.lookupGPCReference>
-                >);
+              mockFirstReference();
 
               const headers = [
                 "gpc_ref_no",
@@ -452,16 +439,7 @@ describe("ECRFImportService.processECRFFile", () => {
 
           "keeps rows without a GPC reference as rejected rows with their file row number":
             async () => {
-              jest
-                .spyOn(ECRFImportService, "lookupGPCReference")
-                .mockResolvedValue({
-                  sectorId: "sector-I",
-                  subsectorId: "subsector-I.1",
-                  subcategoryId: "subcategory-I.1.1",
-                  scopeId: "scope-1",
-                } as Awaited<
-                  ReturnType<typeof ECRFImportService.lookupGPCReference>
-                >);
+              mockFirstReference();
 
               const result = await ECRFImportService.processECRFFile(
                 {
@@ -496,16 +474,7 @@ describe("ECRFImportService.processECRFFile", () => {
 
           "counts fully blank sheet rows as skipped empty rows, not missing GPC":
             async () => {
-              jest
-                .spyOn(ECRFImportService, "lookupGPCReference")
-                .mockResolvedValue({
-                  sectorId: "sector-I",
-                  subsectorId: "subsector-I.1",
-                  subcategoryId: "subcategory-I.1.1",
-                  scopeId: "scope-1",
-                } as Awaited<
-                  ReturnType<typeof ECRFImportService.lookupGPCReference>
-                >);
+              mockFirstReference();
 
               const result = await ECRFImportService.processECRFFile(
                 {
@@ -543,16 +512,7 @@ describe("ECRFImportService.processECRFFile", () => {
 
           "skips CIRIS template rows with sector labels but no GPC, emissions, or notation":
             async () => {
-              jest
-                .spyOn(ECRFImportService, "lookupGPCReference")
-                .mockResolvedValue({
-                  sectorId: "sector-I",
-                  subsectorId: "subsector-I.1",
-                  subcategoryId: "subcategory-I.1.1",
-                  scopeId: "scope-1",
-                } as Awaited<
-                  ReturnType<typeof ECRFImportService.lookupGPCReference>
-                >);
+              mockFirstReference();
 
               const headers = [
                 "GPC ref. no.",
@@ -870,11 +830,6 @@ describe("ECRFImportService.processECRFFile", () => {
 });
 
 describe("excluded reference needs a decision (Net 1)", () => {
-  const mockStructure = () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
-  };
   const resetMocks = () => {
     restoreMocks();
     mockStructure();
@@ -1141,9 +1096,7 @@ describe("scope notes", () => {
   }
 
   async function notes(rows: ECRFRowData[]) {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
+    mockStructure();
     return previewImportRows(
       { ...importResult(rows), requiresReferenceReview: true },
       InventoryTypeEnum.GPC_BASIC_PLUS,
@@ -1351,58 +1304,42 @@ describe("decisions on held rows (applyReviewedRows)", () => {
         async (id: unknown) =>
           ({ scopeId: id, scopeName: SCOPE_IDS[String(id)] }) as never,
       );
-    jest
-      .spyOn(db.models.Scope, "findOne")
-      .mockImplementation(async (opts: never) => {
-        const name = (opts as { where: { scopeName: string } }).where.scopeName;
-        const id = Object.keys(SCOPE_IDS).find((k) => SCOPE_IDS[k] === name);
-        return { scopeId: id, scopeName: name } as never;
-      });
+    jest.spyOn(db.models.Scope, "findOne").mockImplementation(async (opts) => {
+      const name = (opts as { where: { scopeName: string } }).where.scopeName;
+      const id = Object.keys(SCOPE_IDS).find((k) => SCOPE_IDS[k] === name);
+      return { scopeId: id, scopeName: name } as never;
+    });
   });
 
   it("is pending until decided", () => {
     expect(findPendingRows(held("I.4.4", {}))).toHaveLength(1);
   }, 90000);
 
-  for (const [caseLabel, body] of ["keep", "skip"].map(
-    (kind) =>
-      [
-        `clears a held row on ${kind}`,
-        async () => {
-          const result = held("I.4.4", {});
-          await applyReviewedRows(
-            result,
-            decide({ reviewDecision: kind }),
-            "file",
-          );
-          expect(findPendingRows(result)).toHaveLength(0);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body, 90000);
+  for (const kind of ["keep", "skip"]) {
+    it(`clears a held row on ${kind}`, async () => {
+      const result = held("I.4.4", {});
+      await applyReviewedRows(result, decide({ reviewDecision: kind }), "file");
+      expect(findPendingRows(result)).toHaveLength(0);
+    }, 90000);
+  }
 
-  for (const [caseLabel, body] of [
+  for (const [ref, scope] of [
     ["I.6.3", "3"],
     ["I.6.2", "2"],
-  ].map(
-    ([ref, scope]) =>
-      [
-        `reclassifies to ${ref} with the target scope`,
-        async () => {
-          const result = held("I.4.4", {});
-          await applyReviewedRows(
-            result,
-            decide({ reviewDecision: "reclassify", gpcRefNo: ref }),
-            "file",
-          );
-          expect(findPendingRows(result)).toHaveLength(0);
-          expect(result.rows[0].gpcRefNo).toBe(ref);
-          expect(result.rows[0].review?.finalScope).toBe(scope);
-          expect(result.rows[0].scopeId).toBe(`scope-${scope}`);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body, 90000);
+  ]) {
+    it(`reclassifies to ${ref} with the target scope`, async () => {
+      const result = held("I.4.4", {});
+      await applyReviewedRows(
+        result,
+        decide({ reviewDecision: "reclassify", gpcRefNo: ref }),
+        "file",
+      );
+      expect(findPendingRows(result)).toHaveLength(0);
+      expect(result.rows[0].gpcRefNo).toBe(ref);
+      expect(result.rows[0].review?.finalScope).toBe(scope);
+      expect(result.rows[0].scopeId).toBe(`scope-${scope}`);
+    }, 90000);
+  }
 
   it("still rejects a reclassify on a reference-conflict row whose scope mismatches", async () => {
     // I.1.1 is scope 1; the document states scope 2, so this is a conflict.
@@ -1454,9 +1391,7 @@ describe("unsplit subsector total at risk", () => {
     );
 
   const mockServices = () => {
-    jest
-      .spyOn(InventoryProgressService, "getSortedInventoryStructure")
-      .mockResolvedValue(STRUCTURE);
+    mockStructure();
     jest
       .spyOn(InventoryProgressService, "findReferencesOutsideInventoryType")
       .mockResolvedValue([]);

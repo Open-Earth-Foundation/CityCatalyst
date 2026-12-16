@@ -513,16 +513,11 @@ describe("tonnesMultiplier", () => {
     ["tCO2e per capita", null],
   ];
 
-  for (const [caseLabel, body] of units.map(
-    ([unit, expected]) =>
-      [
-        String(unit),
-        () => {
-          expect(tonnesMultiplier(unit as string | undefined)).toBe(expected);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const [unit, expected] of units) {
+    it(String(unit), () => {
+      expect(tonnesMultiplier(unit as string | undefined)).toBe(expected);
+    });
+  }
 });
 
 describe("references copied from the real model output (CC-1008 live run)", () => {

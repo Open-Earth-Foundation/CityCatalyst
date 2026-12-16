@@ -142,11 +142,6 @@ export class ActivityValue
           type: DataTypes.JSONB,
           allowNull: true,
         },
-        // activityDataJsonb: {
-        //   type: DataTypes.JSONB,
-        //   allowNull: true,
-        //   field: "activity_data_jsonb",
-        // },
       },
       {
         sequelize,

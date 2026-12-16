@@ -26,7 +26,6 @@ export default function GHGIPage() {
 
   useEffect(() => {
     if (userInfoLoading || cityYearsLoading) return;
-    // no inventory in URL
     if (!inventoryIdValue) {
       // get the most recent inventory for the city
       if (cityYears?.years && cityYears.years.length > 0) {

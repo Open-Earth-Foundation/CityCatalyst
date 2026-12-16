@@ -18,11 +18,9 @@ import type { Inventory } from "@/models/Inventory";
  * Should be called every minute by Kubernetes CronJob
  * 
 
- * 1. Check all PENDING jobs - if completed, save results (mark SUCCESS/FAILURE)
- * 2. If NO PENDING jobs exist anywhere in the system:
- *    - Find ONE project with TO_DO rankings (oldest first, FIFO)
- *    - Start ONE batch for that project
- * 3. If ANY PENDING jobs exist, skip batch starting (wait for completion)
+ * Check pending jobs and save completed results. After a job completes, try
+ * to start the next batch for its project. If the initial pending-job query
+ * is empty, try the oldest queued project.
  * 
  * SECURITY: This endpoint is protected at the network level via Ingress.
  * The ingress explicitly blocks both /api/cron/* and /api/v1/cron/* paths from external access (see k8s/cc-ingress.yml).

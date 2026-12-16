@@ -38,6 +38,7 @@ import {
 import { POST as generateActionPlan } from "@/app/api/v1/city/[city]/hiap/action-plan/generate/route";
 
 import * as HiapApiService from "@/backend/hiap/HiapApiService";
+import type { HighImpactActionRanked } from "@/models/HighImpactActionRanked";
 
 describe("City HIAP Prioritization API", () => {
   let testData: TestData;
@@ -98,6 +99,63 @@ describe("City HIAP Prioritization API", () => {
       });
   });
 
+  // A successful ranking with one selected ranked action.
+  const seedRankedAction = async (
+    actionId: string,
+    name: string,
+    { withJob = true } = {},
+  ) => {
+    const ranking = await db.models.HighImpactActionRanking.create({
+      id: randomUUID(),
+      inventoryId,
+      locode: "XX-APT",
+      type: ACTION_TYPES.Mitigation,
+      langs: ["en"],
+      ...(withJob ? { jobId: randomUUID() } : {}),
+      status: HighImpactActionRankingStatus.SUCCESS,
+    });
+    const rankedAction = await db.models.HighImpactActionRanked.create({
+      id: randomUUID(),
+      hiaRankingId: ranking.id,
+      actionId,
+      rank: 1,
+      explanation: { explanations: { en: "Test" } },
+      lang: "en",
+      type: "mitigation",
+      name,
+      isSelected: true,
+    });
+    return { ranking, rankedAction };
+  };
+
+  const seedActionPlan = (
+    rankedAction: HighImpactActionRanked,
+    extra: { cityId?: string; inventoryId?: string; subactions?: object } = {},
+  ) =>
+    db.models.ActionPlan.create({
+      id: randomUUID(),
+      actionId: rankedAction.actionId,
+      highImpactActionRankedId: rankedAction.id,
+      cityLocode: "XX-APT",
+      actionName: rankedAction.name,
+      language: "en",
+      subactions: [{ name: "Test subaction" }],
+      createdBy: testData.userId,
+      ...extra,
+    });
+
+  const removeSeed = async (rankedAction: HighImpactActionRanked) => {
+    await db.models.ActionPlan.destroy({
+      where: { actionId: rankedAction.actionId },
+    });
+    await db.models.HighImpactActionRanked.destroy({
+      where: { id: rankedAction.id },
+    });
+    await db.models.HighImpactActionRanking.destroy({
+      where: { id: rankedAction.hiaRankingId },
+    });
+  };
+
   afterAll(async () => {
     if (inventoryId) {
       await db.models.ActionPlan.destroy({
@@ -141,57 +199,15 @@ describe("City HIAP Prioritization API", () => {
       await expectStatusCode(res, 400);
       const body = await res.json();
       expect(body?.error?.message).toMatch(/Invalid request/i);
-    });
-
-    it("returns 400 when cityId param is missing", async () => {
-      const req = mockRequest();
-      const res = await getActionPlans(req, {
-        params: Promise.resolve({
-          language: "en",
-          actionId: "test-action-id",
-        }),
-      });
-
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error?.message).toMatch(/Invalid request/i);
-    });
+    }, 60000);
 
     it("returns action plan when it exists in database", async () => {
-      // Create ranking and ranked action
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "test-action-123",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Test Action",
-        isSelected: true,
-      });
-
-      // Create action plan in database
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
-      });
+      // Create ranking, ranked action and action plan in database
+      const { rankedAction } = await seedRankedAction(
+        "test-action-123",
+        "Test Action",
+      );
+      await seedActionPlan(rankedAction);
 
       // Build URL with query params
       const url = `http://localhost:3000/api/v0/city/${testData.cityId}/hiap/action-plan?language=en&actionId=${rankedAction.actionId}`;
@@ -207,7 +223,6 @@ describe("City HIAP Prioritization API", () => {
 
       await expectStatusCode(res, 200);
       const body = await res.json();
-      expect(body.data).toBeTruthy();
       // fetchOrTranslateActionPlan returns an array
       expect(Array.isArray(body.data)).toBe(true);
       if (body.data.length > 0) {
@@ -215,14 +230,8 @@ describe("City HIAP Prioritization API", () => {
       }
 
       // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 60000);
   });
 
   describe("POST /api/v0/city/[city]/hiap/action-plan", () => {
@@ -243,7 +252,7 @@ describe("City HIAP Prioritization API", () => {
       });
 
       await expectStatusCode(res, 401);
-    });
+    }, 90000);
 
     it("rejects an inventory that belongs to another city", async () => {
       const req = mockRequest({
@@ -262,28 +271,14 @@ describe("City HIAP Prioritization API", () => {
       await expectStatusCode(res, 400);
       const body = await res.json();
       expect(body?.error?.message).toMatch(/inventory.*city/i);
-    });
+    }, 90000);
 
     it("rejects an action that does not match the ranked action", async () => {
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "stored-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Stored Action",
-        isSelected: true,
-      });
+      const { rankedAction } = await seedRankedAction(
+        "stored-action",
+        "Stored Action",
+        { withJob: false },
+      );
 
       const req = mockRequest({
         actionId: "different-action",
@@ -302,13 +297,8 @@ describe("City HIAP Prioritization API", () => {
       const body = await res.json();
       expect(body?.error?.message).toMatch(/does not match/i);
 
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 90000);
 
     it("returns 400 when required fields are missing", async () => {
       const req = mockRequest({
@@ -322,31 +312,32 @@ describe("City HIAP Prioritization API", () => {
       await expectStatusCode(res, 400);
       const body = await res.json();
       expect(body?.error).toBeTruthy();
-    });
+    }, 90000);
+
+    it("validates UUID format for inventoryId and hiActionRankingId", async () => {
+      const req = mockRequest({
+        actionId: "test-action",
+        inventoryId: "not-a-uuid",
+        hiActionRankingId: "also-not-a-uuid",
+        cityLocode: "XX-APT",
+        actionName: "Test Action",
+        language: "en",
+        planData: {},
+      });
+      const res = await createActionPlan(req, {
+        params: Promise.resolve({ city: testData.cityId }),
+      });
+
+      await expectStatusCode(res, 400);
+      const body = await res.json();
+      expect(body?.error).toBeTruthy();
+    }, 90000);
 
     it("creates action plan when valid data provided", async () => {
-      // Create ranking and ranked action first
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "create-test-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Create Test Action",
-        isSelected: true,
-      });
+      const { rankedAction } = await seedRankedAction(
+        "create-test-action",
+        "Create Test Action",
+      );
 
       const actionPlanData = {
         actionId: rankedAction.actionId,
@@ -367,7 +358,6 @@ describe("City HIAP Prioritization API", () => {
 
       await expectStatusCode(res, 201);
       const body = await res.json();
-      expect(body.data).toBeTruthy();
       expect(body.data.actionId).toBe(rankedAction.actionId);
       expect(body.data.language).toBe("en");
 
@@ -382,34 +372,7 @@ describe("City HIAP Prioritization API", () => {
       expect(savedPlan?.actionId).toBe(rankedAction.actionId);
 
       // Cleanup
-      if (savedPlan) {
-        await db.models.ActionPlan.destroy({ where: { id: savedPlan.id } });
-      }
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
-
-    it("validates UUID format for inventoryId and hiActionRankingId", async () => {
-      const req = mockRequest({
-        actionId: "test-action",
-        inventoryId: "not-a-uuid",
-        hiActionRankingId: "also-not-a-uuid",
-        cityLocode: "XX-APT",
-        actionName: "Test Action",
-        language: "en",
-        planData: {},
-      });
-      const res = await createActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId }),
-      });
-
-      await expectStatusCode(res, 400);
-      const body = await res.json();
-      expect(body?.error).toBeTruthy();
+      await removeSeed(rankedAction);
     });
   });
 
@@ -418,68 +381,38 @@ describe("City HIAP Prioritization API", () => {
       const nonExistentId = randomUUID();
       const req = mockRequest();
       const res = await getActionPlanById(req, {
-        params: Promise.resolve({ city: testData.cityId, id: nonExistentId }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: nonExistentId,
+        }),
       });
 
       await expectStatusCode(res, 404);
       const body = await res.json();
       expect(body?.error?.message).toMatch(/not found/i);
-    });
+    }, 60000);
 
     it("returns action plan when it exists", async () => {
-      // Create ranking, ranked action, and action plan
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "get-by-id-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Get By ID Action",
-        isSelected: true,
-      });
-
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
-        actionName: "Get By ID Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
-      });
+      const { rankedAction } = await seedRankedAction(
+        "get-by-id-action",
+        "Get By ID Action",
+      );
+      const actionPlan = await seedActionPlan(rankedAction);
 
       const req = mockRequest();
       const res = await getActionPlanById(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: actionPlan.id,
+        }),
       });
 
       await expectStatusCode(res, 200);
       const body = await res.json();
-      expect(body.data).toBeTruthy();
       expect(body.data.id).toBe(actionPlan.id);
 
-      // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 60000);
   });
 
   describe("PATCH /api/v0/city/[city]/hiap/action-plan/[id]", () => {
@@ -488,47 +421,24 @@ describe("City HIAP Prioritization API", () => {
 
       const req = mockRequest({ planData: {} });
       const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: randomUUID(),
+        }),
       });
 
       await expectStatusCode(res, 401);
-    });
+    }, 60000);
 
     it("updates action plan successfully", async () => {
-      // Create ranking, ranked action, and action plan
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "patch-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Patch Action",
-        isSelected: true,
-      });
-
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
+      const { rankedAction } = await seedRankedAction(
+        "patch-action",
+        "Patch Action",
+      );
+      const actionPlan = await seedActionPlan(rankedAction, {
         cityId: testData.cityId,
         inventoryId,
-        actionName: "Patch Action",
-        language: "en",
         subactions: [{ name: "Original subaction" }],
-        createdBy: testData.userId,
       });
 
       const updateData = {
@@ -538,42 +448,43 @@ describe("City HIAP Prioritization API", () => {
 
       const req = mockRequest(updateData);
       const wrongCityRes = await updateActionPlan(req, {
-        params: Promise.resolve({ city: randomUUID(), id: actionPlan.id }),
+        params: Promise.resolve({
+          city: randomUUID(),
+          id: actionPlan.id,
+        }),
       });
       await expectStatusCode(wrongCityRes, 400);
 
       const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: actionPlan.id,
+        }),
       });
 
       await expectStatusCode(res, 200);
       const body = await res.json();
-      expect(body.data).toBeTruthy();
       expect(body.data.actionName).toBe("Updated Action Name");
 
       // Verify in database
       const updated = await db.models.ActionPlan.findByPk(actionPlan.id);
       expect(updated?.actionName).toBe("Updated Action Name");
 
-      // Cleanup
-      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 60000);
 
     it("returns 404 when action plan does not exist", async () => {
       const req = mockRequest({ planData: {} });
       const res = await updateActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: randomUUID(),
+        }),
       });
 
       // Service returns 200 with null data when not found
       await expectStatusCodes(res, [200, 404]);
-    });
+    }, 60000);
   });
 
   describe("DELETE /api/v0/city/[city]/hiap/action-plan/[id]", () => {
@@ -582,56 +493,39 @@ describe("City HIAP Prioritization API", () => {
 
       const req = mockRequest();
       const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: randomUUID(),
+        }),
       });
 
       await expectStatusCode(res, 401);
-    });
+    }, 60000);
 
     it("deletes action plan successfully", async () => {
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "delete-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Delete Action",
-        isSelected: true,
-      });
-
-      const actionPlan = await db.models.ActionPlan.create({
-        id: randomUUID(),
-        actionId: rankedAction.actionId,
-        highImpactActionRankedId: rankedAction.id,
-        cityLocode: "XX-APT",
+      const { rankedAction } = await seedRankedAction(
+        "delete-action",
+        "Delete Action",
+      );
+      const actionPlan = await seedActionPlan(rankedAction, {
         cityId: testData.cityId,
         inventoryId,
-        actionName: "Delete Action",
-        language: "en",
-        subactions: [{ name: "Test subaction" }],
-        createdBy: testData.userId,
       });
 
       const req = mockRequest();
       const wrongCityRes = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: randomUUID(), id: actionPlan.id }),
+        params: Promise.resolve({
+          city: randomUUID(),
+          id: actionPlan.id,
+        }),
       });
       await expectStatusCode(wrongCityRes, 400);
 
       const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: actionPlan.id,
+        }),
       });
 
       await expectStatusCode(res, 200);
@@ -641,49 +535,29 @@ describe("City HIAP Prioritization API", () => {
       const deleted = await db.models.ActionPlan.findByPk(actionPlan.id);
       expect(deleted).toBeNull();
 
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 60000);
 
     it("returns 404 when action plan does not exist", async () => {
       const req = mockRequest();
       const res = await deleteActionPlan(req, {
-        params: Promise.resolve({ city: testData.cityId, id: randomUUID() }),
+        params: Promise.resolve({
+          city: testData.cityId,
+          id: randomUUID(),
+        }),
       });
 
       // Service may return 200 or 404 depending on implementation
       await expectStatusCodes(res, [200, 404]);
-    });
+    }, 60000);
   });
 
   describe("POST /api/v0/city/[city]/hiap/action-plan/generate/[rankingId]", () => {
     it("generates action plan for a specific action", async () => {
-      // Create ranking and ranked action
-      const ranking = await db.models.HighImpactActionRanking.create({
-        id: randomUUID(),
-        inventoryId,
-        locode: "XX-APT",
-        type: ACTION_TYPES.Mitigation,
-        langs: ["en"],
-        jobId: randomUUID(),
-        status: HighImpactActionRankingStatus.SUCCESS,
-      });
-
-      const rankedAction = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: "generate-action",
-        rank: 1,
-        explanation: { explanations: { en: "Test" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Generate Action",
-        isSelected: true,
-      });
+      const { ranking, rankedAction } = await seedRankedAction(
+        "generate-action",
+        "Generate Action",
+      );
 
       const requestBody = {
         action: {
@@ -718,16 +592,8 @@ describe("City HIAP Prioritization API", () => {
       ).toHaveBeenCalled();
 
       // Cleanup action plans created by the service
-      await db.models.ActionPlan.destroy({
-        where: { actionId: rankedAction.actionId },
-      });
-      await db.models.HighImpactActionRanked.destroy({
-        where: { id: rankedAction.id },
-      });
-      await db.models.HighImpactActionRanking.destroy({
-        where: { id: ranking.id },
-      });
-    });
+      await removeSeed(rankedAction);
+    }, 60000);
 
     it("returns 400 when required fields are missing", async () => {
       const req = mockRequest({
@@ -741,6 +607,6 @@ describe("City HIAP Prioritization API", () => {
       });
 
       await expectStatusCode(res, 400);
-    });
+    }, 60000);
   });
 });

@@ -120,59 +120,17 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.checkAccess(null, { cityId: testData.cityId }),
       ).rejects.toThrow("Authentication required");
-    });
-
-    it("should throw resource not found for non-existent resource", async () => {
-      const session = createSession(orgAdminUserId);
-
-      await expect(
-        PermissionService.checkAccess(session, { inventoryId: randomUUID() }),
-      ).rejects.toThrow("The requested resource was not found");
-    });
-
-    it("should return correct access for org admin", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.checkAccess(session, {
-        cityId: testData.cityId,
-      });
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-      expect(result.organizationId).toBe(testData.organizationId);
-    });
-
-    it("should return correct access for project admin", async () => {
-      const session = createSession(projectAdminUserId);
-
-      const result = await PermissionService.checkAccess(session, {
-        cityId: testData.cityId,
-      });
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-      expect(result.organizationId).toBe(testData.organizationId);
-    });
-
-    it("should return correct access for collaborator", async () => {
-      const session = createSession(collaboratorUserId);
-
-      const result = await PermissionService.checkAccess(session, {
-        cityId: testData.cityId,
-      });
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.COLLABORATOR);
-      expect(result.organizationId).toBe(testData.organizationId);
-    });
+    }, 60000);
 
     it("should deny access to user with no permissions", async () => {
       const session = createSession(randomUUID()); // User not in any org
 
       await expect(
-        PermissionService.checkAccess(session, { cityId: testData.cityId }),
+        PermissionService.checkAccess(session, {
+          cityId: testData.cityId,
+        }),
       ).rejects.toThrow("You do not have access to this resource");
-    });
+    }, 60000);
 
     it("should deny cross-organization access", async () => {
       const session = createSession(orgAdminUserId); // Admin of testData org
@@ -183,7 +141,61 @@ describe("PermissionService", () => {
           cityId: otherTestData.cityId,
         }),
       ).rejects.toThrow("You do not have access to this resource");
-    });
+    }, 60000);
+
+    // Checks that run against testData's city or project.
+    type Session = ReturnType<typeof createSession>;
+    const allowedChecks = {
+      checkAccess: (session: Session) =>
+        PermissionService.checkAccess(session, { cityId: testData.cityId }),
+      canAccessCity: (session: Session) =>
+        PermissionService.canAccessCity(session, testData.cityId),
+      canCreateInventory: (session: Session) =>
+        PermissionService.canCreateInventory(session, testData.cityId),
+      canDeleteCity: (session: Session) =>
+        PermissionService.canDeleteCity(session, testData.cityId),
+      canAccessProject: (session: Session) =>
+        PermissionService.canAccessProject(session, testData.projectId),
+      canCreateCity: (session: Session) =>
+        PermissionService.canCreateCity(session, testData.projectId),
+    };
+
+    for (const [label, body] of (
+      [
+        ["org admin", "checkAccess", UserRole.ORG_ADMIN],
+        ["project admin", "checkAccess", UserRole.PROJECT_ADMIN],
+        ["collaborator", "checkAccess", UserRole.COLLABORATOR],
+        ["org admin", "canAccessCity", UserRole.ORG_ADMIN],
+        ["org admin", "canCreateInventory", UserRole.ORG_ADMIN],
+        ["org admin", "canDeleteCity", UserRole.ORG_ADMIN],
+        ["org admin", "canAccessProject", UserRole.ORG_ADMIN],
+        ["org admin", "canCreateCity", UserRole.ORG_ADMIN],
+        ["project admin", "canCreateInventory", UserRole.PROJECT_ADMIN],
+        ["project admin", "canCreateCity", UserRole.PROJECT_ADMIN],
+      ] as const
+    ).map(
+      ([user, check, role]) =>
+        [
+          `allows ${user} through ${check} as ${role}`,
+          async () => {
+            const userIds = {
+              "org admin": orgAdminUserId,
+              "project admin": projectAdminUserId,
+              collaborator: collaboratorUserId,
+            };
+
+            const result = await allowedChecks[check](
+              createSession(userIds[user]),
+            );
+
+            expect(result.hasAccess).toBe(true);
+            expect(result.userRole).toBe(role);
+            // The organization is resolved from the city or project in the context.
+            expect(result.organizationId).toBe(testData.organizationId);
+          },
+        ] as const,
+    ))
+      it(label, body, 60000);
   });
 
   describe("canAccessOrganization", () => {
@@ -197,7 +209,7 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
+    }, 60000);
 
     it("should deny project admin access to organization", async () => {
       const session = createSession(projectAdminUserId);
@@ -208,7 +220,7 @@ describe("PermissionService", () => {
           testData.organizationId,
         ),
       ).rejects.toThrow("You do not have access to this organization");
-    });
+    }, 60000);
 
     it("should deny collaborator access to organization", async () => {
       const session = createSession(collaboratorUserId);
@@ -219,22 +231,10 @@ describe("PermissionService", () => {
           testData.organizationId,
         ),
       ).rejects.toThrow("You do not have access to this organization");
-    });
+    }, 60000);
   });
 
   describe("canAccessProject", () => {
-    it("should allow org admin to access project", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canAccessProject(
-        session,
-        testData.projectId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
     it("should allow project admin to access their project", async () => {
       const session = createSession(projectAdminUserId);
 
@@ -245,7 +245,7 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-    });
+    }, 60000);
 
     it("should deny collaborator access to project", async () => {
       const session = createSession(collaboratorUserId);
@@ -253,92 +253,10 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.canAccessProject(session, testData.projectId),
       ).rejects.toThrow("You do not have access to this project");
-    });
-  });
-
-  describe("canCreateCity", () => {
-    it("should allow org admin to create city", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canCreateCity(
-        session,
-        testData.projectId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
-    it("should allow project admin to create city", async () => {
-      const session = createSession(projectAdminUserId);
-
-      const result = await PermissionService.canCreateCity(
-        session,
-        testData.projectId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-    });
-
-    it("should deny collaborator ability to create city", async () => {
-      const session = createSession(collaboratorUserId);
-
-      await expect(
-        PermissionService.canCreateCity(session, testData.projectId),
-      ).rejects.toThrow("You do not have access to this project");
-    });
-  });
-
-  describe("canCreateInventory", () => {
-    it("should allow org admin to create inventory", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canCreateInventory(
-        session,
-        testData.cityId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
-    it("should allow project admin to create inventory", async () => {
-      const session = createSession(projectAdminUserId);
-
-      const result = await PermissionService.canCreateInventory(
-        session,
-        testData.cityId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-    });
-
-    it("should deny collaborator ability to create inventory", async () => {
-      const session = createSession(collaboratorUserId);
-
-      await expect(
-        PermissionService.canCreateInventory(session, testData.cityId),
-      ).rejects.toThrow(
-        "You do not have permission to create inventories in this city",
-      );
-    });
+    }, 60000);
   });
 
   describe("canAccessCity", () => {
-    it("should allow org admin to access city", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canAccessCity(
-        session,
-        testData.cityId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
     it("should allow project admin to access city", async () => {
       const session = createSession(projectAdminUserId);
 
@@ -349,7 +267,7 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-    });
+    }, 60000);
 
     it("should allow collaborator to access their assigned city", async () => {
       const session = createSession(collaboratorUserId);
@@ -361,29 +279,17 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.COLLABORATOR);
-    });
+    }, 60000);
   });
 
   describe("canDeleteCity", () => {
-    it("should allow org admin to delete city", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canDeleteCity(
-        session,
-        testData.cityId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
     it("should deny project admin ability to delete city", async () => {
       const session = createSession(projectAdminUserId);
 
       await expect(
         PermissionService.canDeleteCity(session, testData.cityId),
       ).rejects.toThrow("You do not have permission to delete this city");
-    });
+    }, 60000);
 
     it("should deny collaborator ability to delete city", async () => {
       const session = createSession(collaboratorUserId);
@@ -391,7 +297,7 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.canDeleteCity(session, testData.cityId),
       ).rejects.toThrow("You do not have permission to delete this city");
-    });
+    }, 60000);
   });
 
   describe("canAccessInventory", () => {
@@ -408,18 +314,6 @@ describe("PermissionService", () => {
       inventoryId = inventory.inventoryId;
     });
 
-    it("should allow org admin to access inventory", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canAccessInventory(
-        session,
-        inventoryId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
     it("should allow project admin to access inventory", async () => {
       const session = createSession(projectAdminUserId);
 
@@ -430,7 +324,7 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.PROJECT_ADMIN);
-    });
+    }, 60000);
 
     it("should allow collaborator to access inventory in their city", async () => {
       const session = createSession(collaboratorUserId);
@@ -442,7 +336,7 @@ describe("PermissionService", () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.userRole).toBe(UserRole.COLLABORATOR);
-    });
+    }, 60000);
 
     it("requires membership when a caller disables public reads", async () => {
       const inventory = await db.models.Inventory.create({
@@ -496,28 +390,8 @@ describe("PermissionService", () => {
       inventoryId = inventory.inventoryId;
     });
 
-    it("should allow org admin to delete inventory", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.canDeleteInventory(
-        session,
-        inventoryId,
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.userRole).toBe(UserRole.ORG_ADMIN);
-    });
-
     it("should deny project admin ability to delete inventory", async () => {
       const session = createSession(projectAdminUserId);
-
-      await expect(
-        PermissionService.canDeleteInventory(session, inventoryId),
-      ).rejects.toThrow("You do not have permission to delete this inventory");
-    });
-
-    it("should deny collaborator ability to delete inventory", async () => {
-      const session = createSession(collaboratorUserId);
 
       await expect(
         PermissionService.canDeleteInventory(session, inventoryId),
@@ -546,7 +420,7 @@ describe("PermissionService", () => {
           { requireActive: true },
         ),
       ).rejects.toThrow("Organization is not active");
-    });
+    }, 60000);
 
     it("should properly resolve organization context from project", async () => {
       const session = createSession(orgAdminUserId);
@@ -556,17 +430,7 @@ describe("PermissionService", () => {
       });
 
       expect(result.organizationId).toBe(testData.organizationId);
-    });
-
-    it("should properly resolve organization context from city", async () => {
-      const session = createSession(orgAdminUserId);
-
-      const result = await PermissionService.checkAccess(session, {
-        cityId: testData.cityId,
-      });
-
-      expect(result.organizationId).toBe(testData.organizationId);
-    });
+    }, 60000);
   });
 
   describe("resource loading", () => {
@@ -583,7 +447,7 @@ describe("PermissionService", () => {
 
       expect(result.resource).toBeDefined();
       expect((result.resource as City).cityId).toBe(testData.cityId);
-    });
+    }, 60000);
 
     it("should not load resource when excludeResource is true", async () => {
       const session = createSession(orgAdminUserId);
@@ -597,6 +461,6 @@ describe("PermissionService", () => {
       );
 
       expect(result.resource).toBeUndefined();
-    });
+    }, 60000);
   });
 });

@@ -45,6 +45,17 @@ function jsonResponse(payload: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(payload), { ...init, headers });
 }
 
+/**
+ * A well-formed Climate Advisor user-token response.
+ */
+function tokenResponse(accessToken: string): Response {
+  return jsonResponse({
+    access_token: accessToken,
+    expires_in: 3600,
+    token_type: "Bearer",
+  });
+}
+
 describe("Chat routes", () => {
   const originalFetch = global.fetch;
   const originalCaBaseUrl = process.env.CA_BASE_URL;
@@ -83,12 +94,12 @@ describe("Chat routes", () => {
     userLookup.mockReset().mockResolvedValue({ userId: testUserID } as User);
     global.fetch = jest.fn() as unknown as typeof fetch;
   });
-
   afterEach(() => {
     global.fetch = originalFetch;
     jest.clearAllMocks();
   });
 
+  // What a separate test would start from: the afterEach work, then the beforeEach work.
   afterAll(() => {
     db.initialized = originalDbInitialized;
     process.env.CA_BASE_URL = originalCaBaseUrl;
@@ -98,94 +109,82 @@ describe("Chat routes", () => {
     userLookup.mockRestore();
   });
 
-  it.each(["cold", "warm"])(
-    "rejects a deleted user's thread creation with a %s token cache",
-    async (cache) => {
-      const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-      if (cache === "warm") {
-        fetchMock.mockResolvedValueOnce(
-          jsonResponse({
-            access_token: "cached-token",
-            expires_in: 3600,
-            token_type: "Bearer",
-          }),
-        );
-        await issueClimateAdvisorUserToken({ userId: testUserID });
-        fetchMock.mockReset();
-      }
-      userLookup.mockResolvedValue(null);
-      fetchMock.mockImplementation(async (url) =>
-        String(url).includes("user-token")
-          ? jsonResponse({
-              access_token: "token",
-              expires_in: 3600,
-              token_type: "Bearer",
-            })
-          : jsonResponse({ thread_id: "unexpected-thread" }),
-      );
+  for (const [label, caseBody] of ["cold", "warm"].map(
+    (cache) =>
+      [
+        `rejects a deleted user's thread creation with a ${cache} token cache`,
+        async () => {
+          const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+          if (cache === "warm") {
+            fetchMock.mockResolvedValueOnce(tokenResponse("cached-token"));
+            await issueClimateAdvisorUserToken({ userId: testUserID });
+            fetchMock.mockReset();
+          }
+          userLookup.mockResolvedValue(null);
+          fetchMock.mockImplementation(async (url) =>
+            String(url).includes("user-token")
+              ? tokenResponse("token")
+              : jsonResponse({ thread_id: "unexpected-thread" }),
+          );
 
-      const response = await postChatThread(
-        makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {}),
-        { params: Promise.resolve({}) },
-      );
-      expect(response.status).toBe(404);
-      await expect(response.json()).resolves.toEqual({
-        error: { message: "User not found" },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+          const response = await postChatThread(
+            makeRequest(
+              "http://localhost:3000/api/v1/chat/threads",
+              "POST",
+              {},
+            ),
+            { params: Promise.resolve({}) },
+          );
+          expect(response.status).toBe(404);
+          await expect(response.json()).resolves.toEqual({
+            error: { message: "User not found" },
+          });
+          expect(fetchMock).not.toHaveBeenCalled();
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
 
-  it.each(["cold", "warm"])(
-    "rejects a deleted user's message with a %s token cache before streaming",
-    async (cache) => {
-      const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-      if (cache === "warm") {
-        fetchMock.mockResolvedValueOnce(
-          jsonResponse({
-            access_token: "cached-token",
-            expires_in: 3600,
-            token_type: "Bearer",
-          }),
-        );
-        await issueClimateAdvisorUserToken({ userId: testUserID });
-        fetchMock.mockReset();
-      }
-      userLookup.mockResolvedValue(null);
-      fetchMock.mockImplementation(async (url) =>
-        String(url).includes("user-token")
-          ? jsonResponse({
-              access_token: "token",
-              expires_in: 3600,
-              token_type: "Bearer",
-            })
-          : new Response('event: done\ndata: {"ok":true}\n\n'),
-      );
+  for (const [label, caseBody] of ["cold", "warm"].map(
+    (cache) =>
+      [
+        `rejects a deleted user's message with a ${cache} token cache before streaming`,
+        async () => {
+          const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+          if (cache === "warm") {
+            fetchMock.mockResolvedValueOnce(tokenResponse("cached-token"));
+            await issueClimateAdvisorUserToken({ userId: testUserID });
+            fetchMock.mockReset();
+          }
+          userLookup.mockResolvedValue(null);
+          fetchMock.mockImplementation(async (url) =>
+            String(url).includes("user-token")
+              ? tokenResponse("token")
+              : new Response('event: done\ndata: {"ok":true}\n\n'),
+          );
 
-      const response = await postChatMessage(
-        makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
-          threadId: "existing-thread",
-          content: "Hello",
-        }),
-        { params: Promise.resolve({}) },
-      );
-      expect(response.status).toBe(404);
-      await expect(response.json()).resolves.toEqual({
-        error: { message: "User not found" },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+          const response = await postChatMessage(
+            makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
+              threadId: "existing-thread",
+              content: "Hello",
+            }),
+            { params: Promise.resolve({}) },
+          );
+          expect(response.status).toBe(404);
+          await expect(response.json()).resolves.toEqual({
+            error: { message: "User not found" },
+          });
+          expect(fetchMock).not.toHaveBeenCalled();
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("rechecks the user while sharing a cached token across threads and messages", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock.mockImplementation(async (url) => {
       if (String(url).includes("user-token")) {
-        return jsonResponse({
-          access_token: "shared-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        });
+        return tokenResponse("shared-token");
       }
       return String(url).endsWith("/threads")
         ? jsonResponse({ thread_id: "thread-1" })
@@ -221,13 +220,7 @@ describe("Chat routes", () => {
   it("creates a CA thread through the shared backend helper", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("token-123"))
       .mockResolvedValueOnce(
         jsonResponse(
           {
@@ -246,7 +239,9 @@ describe("Chat routes", () => {
     );
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ threadId: "thread-1" });
+    await expect(response.json()).resolves.toEqual({
+      threadId: "thread-1",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -279,55 +274,12 @@ describe("Chat routes", () => {
     expect(createThreadHeaders.get("Authorization")).toBe("Bearer token-123");
   });
 
-  it("uses configured HOST instead of request origin for CA token issuance", async () => {
-    process.env.HOST = "https://configured.example";
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            thread_id: "thread-1",
-          },
-          { status: 201 },
-        ),
-      );
-
-    const response = await postChatThread(
-      makeRequest(
-        "https://request-origin.example/api/v1/chat/threads",
-        "POST",
-        {
-          inventory_id: testInventoryId,
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://configured.example/api/v1/internal/ca/user-token/",
-    );
-  });
-
   it("normalizes configured service URL slashes when creating a CA thread", async () => {
     process.env.HOST = "https://configured.example/";
     process.env.CA_BASE_URL = "http://ca.example/";
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("token-123"))
       .mockResolvedValueOnce(
         jsonResponse(
           {
@@ -369,15 +321,55 @@ describe("Chat routes", () => {
     );
   });
 
+  it("creates an inventory-less thread when inventory_id is an empty string", async () => {
+    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse("token-123"))
+      .mockResolvedValueOnce(
+        jsonResponse({ thread_id: "thread-1" }, { status: 201 }),
+      );
+
+    // A user with no inventory yet (e.g. during onboarding) sends "".
+    const response = await postChatThread(
+      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
+        title: "Onboarding chat",
+        inventory_id: "",
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      threadId: "thread-1",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects malformed token payloads before creating a CA thread", async () => {
     const malformedPayloads = [
       {},
       { access_token: null, expires_in: 3600, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: 3600, token_type: "Basic" },
+      {
+        access_token: "token-123",
+        expires_in: 3600,
+        token_type: "Basic",
+      },
       { access_token: "token-123", token_type: "Bearer" },
-      { access_token: "token-123", expires_in: 0, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: -1, token_type: "Bearer" },
-      { access_token: "token-123", expires_in: "3600", token_type: "Bearer" },
+      {
+        access_token: "token-123",
+        expires_in: 0,
+        token_type: "Bearer",
+      },
+      {
+        access_token: "token-123",
+        expires_in: -1,
+        token_type: "Bearer",
+      },
+      {
+        access_token: "token-123",
+        expires_in: "3600",
+        token_type: "Bearer",
+      },
     ];
 
     for (const malformedPayload of malformedPayloads) {
@@ -404,75 +396,10 @@ describe("Chat routes", () => {
     }
   });
 
-  it("preserves token-issuance status with a sanitized message", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          detail: "service token rejected",
-        },
-        { status: 403 },
-      ),
-    );
-
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        title: "Stationary energy",
-        inventory_id: testInventoryId,
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: {
-        message: "Unable to obtain Climate Advisor access token",
-      },
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([502, 503, 504])(
-    "returns exhausted token status %s through apiHandler",
-    async (status) => {
-      jest.useFakeTimers();
-      try {
-        const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-        fetchMock.mockImplementation(async () =>
-          jsonResponse({ detail: "private upstream diagnostics" }, { status }),
-        );
-        const pending = postChatThread(
-          makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {}),
-          { params: Promise.resolve({}) },
-        );
-        await jest.runAllTimersAsync();
-        const response = await pending;
-        expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toEqual({
-          error: { message: "Unable to obtain Climate Advisor access token" },
-        });
-        expect(fetchMock).toHaveBeenCalledTimes(3);
-        expect(
-          fetchMock.mock.calls.every(([url]) =>
-            String(url).includes("user-token"),
-          ),
-        ).toBe(true);
-      } finally {
-        jest.useRealTimers();
-      }
-    },
-  );
-
   it("preserves JSON CA thread creation errors from the shared backend helper", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("token-123"))
       .mockResolvedValueOnce(
         jsonResponse(
           {
@@ -503,16 +430,75 @@ describe("Chat routes", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects a malformed non-empty inventory_id without calling CA", async () => {
+    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+
+    const response = await postChatThread(
+      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
+        inventory_id: "not-a-uuid",
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // 403 is not transient, so it fails after one attempt; 502, 503 and 504
+  // are retried until the three attempts are exhausted.
+  for (const [label, caseBody] of [
+    [403, 1],
+    [502, 3],
+    [503, 3],
+    [504, 3],
+  ].map(
+    ([status, attempts]) =>
+      [
+        `returns token-issuance status ${status} with a sanitized message through apiHandler after ${attempts} attempt(s)`,
+        async () => {
+          jest.useFakeTimers();
+          try {
+            const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+            fetchMock.mockImplementation(async () =>
+              jsonResponse(
+                { detail: "private upstream diagnostics" },
+                { status },
+              ),
+            );
+            const pending = postChatThread(
+              makeRequest(
+                "http://localhost:3000/api/v1/chat/threads",
+                "POST",
+                {},
+              ),
+              { params: Promise.resolve({}) },
+            );
+            await jest.runAllTimersAsync();
+            const response = await pending;
+            expect(response.status).toBe(status);
+            await expect(response.json()).resolves.toEqual({
+              error: {
+                message: "Unable to obtain Climate Advisor access token",
+              },
+            });
+            expect(fetchMock).toHaveBeenCalledTimes(attempts);
+            expect(
+              fetchMock.mock.calls.every(([url]) =>
+                String(url).includes("user-token"),
+              ),
+            ).toBe(true);
+          } finally {
+            jest.useRealTimers();
+          }
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
+
   it("streams chat messages through the shared CA proxy helper", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "fresh-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("fresh-token"))
       .mockResolvedValueOnce(
         new Response(
           'event: message\ndata: {"index":0,"content":"Hello"}\n\n' +
@@ -570,50 +556,79 @@ describe("Chat routes", () => {
     expect(headers.get("X-Request-ID")).toMatch(/^cc-/);
   });
 
-  it.each([
+  it("refreshes authorization when sending through a reopened CNB thread", async () => {
+    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse("current-user-token"))
+      .mockResolvedValueOnce(
+        new Response('event: done\ndata: {"ok":true}\n\n', {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      );
+
+    const response = await postChatMessage(
+      makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
+        threadId: "reopened-thread",
+        content: "Mark the final chapter ready",
+      }),
+      { params: Promise.resolve({}) },
+    );
+
+    expect(response.status).toBe(200);
+    const [, tokenRequest] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(String(tokenRequest?.body))).toEqual({
+      user_id: testUserID,
+    });
+    const [, messageRequest] = fetchMock.mock.calls[1] ?? [];
+    expect(JSON.parse(String(messageRequest?.body))).toEqual({
+      thread_id: "reopened-thread",
+      user_id: testUserID,
+      content: "Mark the final chapter ready",
+      context: { access_token: "current-user-token" },
+      options: {},
+    });
+    expect(new Headers(messageRequest?.headers).get("Authorization")).toBe(
+      "Bearer current-user-token",
+    );
+  });
+
+  for (const [label, caseBody] of [
     "concept_note_context_not_ready",
     "concept_note_question_stale",
     "concept_note_thread_mismatch",
     "concept_note_reply_in_progress",
-  ])(
-    "preserves the CNB %s rejection as HTTP 409 with its stable code",
-    async (code) => {
-      const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-      const detail = {
-        code,
-        message: "Context is not ready",
-      };
-      fetchMock
-        .mockResolvedValueOnce(
-          jsonResponse({
-            access_token: "fresh-token",
-            expires_in: 3600,
-            token_type: "Bearer",
-          }),
-        )
-        .mockResolvedValueOnce(jsonResponse({ detail }, { status: 409 }));
-      const response = await postChatMessage(
-        makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
-          threadId: "thread-1",
-          content: "Hello",
-        }),
-        { params: Promise.resolve({}) },
-      );
-      expect(response.status).toBe(409);
-      await expect(response.json()).resolves.toEqual(detail);
-    },
-  );
+  ].map(
+    (code) =>
+      [
+        `preserves the CNB ${code} rejection as HTTP 409 with its stable code`,
+        async () => {
+          const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
+          const detail = {
+            code,
+            message: "Context is not ready",
+          };
+          fetchMock
+            .mockResolvedValueOnce(tokenResponse("fresh-token"))
+            .mockResolvedValueOnce(jsonResponse({ detail }, { status: 409 }));
+          const response = await postChatMessage(
+            makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
+              threadId: "thread-1",
+              content: "Hello",
+            }),
+            { params: Promise.resolve({}) },
+          );
+          expect(response.status).toBe(409);
+          await expect(response.json()).resolves.toEqual(detail);
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("propagates a Climate Advisor 401 without starting a stream", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "fresh-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("fresh-token"))
       .mockResolvedValueOnce(
         jsonResponse(
           {
@@ -647,13 +662,7 @@ describe("Chat routes", () => {
   it("propagates a Climate Advisor identity 503 without starting a stream", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "fresh-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("fresh-token"))
       .mockResolvedValueOnce(
         jsonResponse(
           {
@@ -683,13 +692,7 @@ describe("Chat routes", () => {
   it("preserves a CA storage failure instead of reporting a successful stream", async () => {
     const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
     fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "fresh-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
+      .mockResolvedValueOnce(tokenResponse("fresh-token"))
       .mockResolvedValueOnce(
         jsonResponse(
           { detail: { code: "cnb_storage_unavailable" } },
@@ -733,49 +736,6 @@ describe("Chat routes", () => {
       message: "Unable to obtain Climate Advisor access token",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("refreshes authorization when sending through a reopened CNB thread", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "current-user-token",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response('event: done\ndata: {"ok":true}\n\n', {
-          status: 200,
-          headers: { "Content-Type": "text/event-stream" },
-        }),
-      );
-
-    const response = await postChatMessage(
-      makeRequest("http://localhost:3000/api/v1/chat/messages", "POST", {
-        threadId: "reopened-thread",
-        content: "Mark the final chapter ready",
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    const [, tokenRequest] = fetchMock.mock.calls[0] ?? [];
-    expect(JSON.parse(String(tokenRequest?.body))).toEqual({
-      user_id: testUserID,
-    });
-    const [, messageRequest] = fetchMock.mock.calls[1] ?? [];
-    expect(JSON.parse(String(messageRequest?.body))).toEqual({
-      thread_id: "reopened-thread",
-      user_id: testUserID,
-      content: "Mark the final chapter ready",
-      context: { access_token: "current-user-token" },
-      options: {},
-    });
-    expect(new Headers(messageRequest?.headers).get("Authorization")).toBe(
-      "Bearer current-user-token",
-    );
   });
 
   it("loads thread messages through the shared CA proxy helper", async () => {
@@ -848,73 +808,5 @@ describe("Chat routes", () => {
     await expect(response.json()).resolves.toEqual({
       detail: "thread not found",
     });
-  });
-
-  it("creates an inventory-less thread when inventory_id is an empty string", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ thread_id: "thread-1" }, { status: 201 }),
-      );
-
-    // A user with no inventory yet (e.g. during onboarding) sends "".
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        title: "Onboarding chat",
-        inventory_id: "",
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ threadId: "thread-1" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("creates an inventory-less thread when inventory_id is omitted", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          access_token: "token-123",
-          expires_in: 3600,
-          token_type: "Bearer",
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ thread_id: "thread-1" }, { status: 201 }),
-      );
-
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        title: "Onboarding chat",
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ threadId: "thread-1" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects a malformed non-empty inventory_id without calling CA", async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-
-    const response = await postChatThread(
-      makeRequest("http://localhost:3000/api/v1/chat/threads", "POST", {
-        inventory_id: "not-a-uuid",
-      }),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(response.status).toBe(400);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

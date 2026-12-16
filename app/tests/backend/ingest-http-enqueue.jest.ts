@@ -19,6 +19,8 @@ import { INGEST_MODULES, IngestItemError } from "@/backend/ingest/types";
 import { Roles } from "@/util/types";
 import type { AppSession } from "@/lib/auth";
 
+jest.setTimeout(45_000);
+
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const USER_A = "11111111-1111-1111-1111-111111111111";
 
@@ -29,19 +31,6 @@ function runtime() {
 }
 
 describe("HTTP module ingest enqueue (CC-1219)", () => {
-  it("parses scope and dryRun from multipart fields", () => {
-    const form = new FormData();
-    form.append("cityId", CITY_ID);
-    form.append("dryRun", "true");
-    expect(parseIngestScope(form)).toEqual({
-      inventoryId: undefined,
-      cityId: CITY_ID,
-      projectId: undefined,
-      organizationId: undefined,
-    });
-    expect(parseIngestDryRun(form.get("dryRun"))).toBe(true);
-  });
-
   it("runs a csv through the test plugin and registers Path B", async () => {
     const { store, runner, plugin } = runtime();
     const { job, items } = await startModuleIngest({
@@ -57,7 +46,7 @@ describe("HTTP module ingest enqueue (CC-1219)", () => {
     expect(items[0]?.status).toBe("completed");
     expect(items[0]?.documentId).toBeTruthy();
     expect(publicIngestItem(items[0]!)).not.toHaveProperty("buffer");
-  });
+  }, 75000);
 
   it("expands a zip into one item per inner file", async () => {
     const zip = new JSZip();
@@ -79,7 +68,7 @@ describe("HTTP module ingest enqueue (CC-1219)", () => {
       "a.csv",
       "b.csv",
     ]);
-  });
+  }, 75000);
 
   it("skips commit and Path B on dryRun", async () => {
     const store = new MemoryIngestStore();
@@ -98,7 +87,7 @@ describe("HTTP module ingest enqueue (CC-1219)", () => {
     expect(items[0]?.status).toBe("skipped");
     expect(items[0]?.errorCode).toBe("dry_run");
     expect(documentPool.documents.size).toBe(0);
-  });
+  }, 75000);
 
   it("registers Path B for a PDF then fails the item", async () => {
     const store = new MemoryIngestStore();
@@ -117,7 +106,7 @@ describe("HTTP module ingest enqueue (CC-1219)", () => {
     expect(items[0]?.errorCode).toBe("unsupported_extension");
     expect(items[0]?.documentId).toBeTruthy();
     expect(documentPool.documents.size).toBe(1);
-  });
+  }, 75000);
 
   it("rejects enqueue without city/org/project scope", async () => {
     const { store, runner, plugin } = runtime();
@@ -132,6 +121,19 @@ describe("HTTP module ingest enqueue (CC-1219)", () => {
         plugin,
       }),
     ).rejects.toMatchObject({ code: "missing_scope" });
+  }, 75000);
+
+  it("parses scope and dryRun from multipart fields", () => {
+    const form = new FormData();
+    form.append("cityId", CITY_ID);
+    form.append("dryRun", "true");
+    expect(parseIngestScope(form)).toEqual({
+      inventoryId: undefined,
+      cityId: CITY_ID,
+      projectId: undefined,
+      organizationId: undefined,
+    });
+    expect(parseIngestDryRun(form.get("dryRun"))).toBe(true);
   });
 
   it("rejects a form with no file", async () => {

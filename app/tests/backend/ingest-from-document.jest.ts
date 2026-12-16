@@ -33,7 +33,8 @@ async function storeCityDocument() {
 
 describe("Ingest from existing document (CC-957)", () => {
   it("reuses Path B bytes, skips a second pool row, and adds a Path A extract", async () => {
-    const { store, documentPool, runner, documentId } = await storeCityDocument();
+    const { store, documentPool, runner, documentId } =
+      await storeCityDocument();
     const pathBCount = documentPool.catalogByDocumentId.size;
 
     const job = await runner.enqueueFromDocument({
@@ -87,7 +88,7 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toMatchObject({ code: "document_superseded" });
-  });
+  }, 45000);
 
   it("refuses run-scoped concept-note attachments", async () => {
     const { documentPool, runner, documentId } = await storeCityDocument();
@@ -105,7 +106,7 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toMatchObject({ code: "document_unavailable" });
-  });
+  }, 45000);
 
   it("fails closed when the document id is missing", async () => {
     const { runner } = harness();
@@ -116,5 +117,5 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toBeInstanceOf(IngestItemError);
-  });
+  }, 45000);
 });

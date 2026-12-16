@@ -153,6 +153,17 @@ describe("near-eCRF missing GPC ref", () => {
     expect(warnings[0]).toContain("Energy generation");
   });
 
+  it("warns when the sector cannot be resolved", () => {
+    const { rows, warnings } = FormatAdapterService.extractNearEcrfRows(
+      sheet({
+        "CRF - Sector": "Not a sector",
+        "CRF - Sub-sector": "Nope",
+      }),
+    );
+    expect(rows[0].gpcRefNo).toBeNull();
+    expect(warnings[0]).toContain("Could not resolve a GPC reference");
+  });
+
   it("maps Activity data - Description and shows that example on review", () => {
     const headers = sheet({}).primarySheet?.headers ?? [];
     const detected = FileValidatorService.detectRequiredColumns(headers);
@@ -172,16 +183,5 @@ describe("near-eCRF missing GPC ref", () => {
         sampleValue: "4961667",
       }),
     ).toBeNull();
-  });
-
-  it("warns when the sector cannot be resolved", () => {
-    const { rows, warnings } = FormatAdapterService.extractNearEcrfRows(
-      sheet({
-        "CRF - Sector": "Not a sector",
-        "CRF - Sub-sector": "Nope",
-      }),
-    );
-    expect(rows[0].gpcRefNo).toBeNull();
-    expect(warnings[0]).toContain("Could not resolve a GPC reference");
   });
 });

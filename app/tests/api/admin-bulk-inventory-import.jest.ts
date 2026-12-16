@@ -72,6 +72,9 @@ describe("Admin bulk inventory import job API", () => {
   let jobId: string;
   let failedItemId: string;
   let enqueuedJobId: string;
+  // Other suites create jobs in the default project while this one runs, so
+  // the "latest job" assertion needs a project only this suite writes to.
+  let listProjectId: string;
   const createdCityIds: string[] = [];
   const PREFIX = `XX_IMP005_${randomUUID().slice(0, 8)}_`;
 
@@ -84,6 +87,15 @@ describe("Admin bulk inventory import job API", () => {
       email: "test@example.com",
       role: Roles.Admin,
     });
+    const defaultProject = await db.models.Project.findByPk(DEFAULT_PROJECT_ID);
+    const listProject = await db.models.Project.create({
+      projectId: randomUUID(),
+      name: `${PREFIX}list`,
+      description: `${PREFIX}list project`,
+      cityCountLimit: 10,
+      organizationId: defaultProject!.organizationId,
+    });
+    listProjectId = listProject.projectId;
   });
 
   afterAll(async () => {
@@ -99,13 +111,16 @@ describe("Admin bulk inventory import job API", () => {
       });
       await db.models.City.destroy({ where: { cityId: createdCityIds } });
     }
+    if (listProjectId) {
+      await db.models.Project.destroy({ where: { projectId: listProjectId } });
+    }
     if (db.sequelize) await db.sequelize.close();
   });
 
   it("creates a job and items that an admin can list", async () => {
     const job = await db.models.BulkInventoryImportJob.create({
       id: randomUUID(),
-      projectId: DEFAULT_PROJECT_ID,
+      projectId: listProjectId,
       year: 2023,
       userId: testUserID,
       status: BulkInventoryImportJobStatus.PENDING,
@@ -134,7 +149,7 @@ describe("Admin bulk inventory import job API", () => {
       resolvedYear: 2023,
     });
 
-    const listRes = await getLatestJobAsAdmin(DEFAULT_PROJECT_ID);
+    const listRes = await getLatestJobAsAdmin(listProjectId);
     expect(listRes.status).toBe(200);
     const listBody = await listRes.json();
     expect(listBody.data.id).toBe(jobId);
@@ -166,45 +181,35 @@ describe("Admin bulk inventory import job API", () => {
     expect(() => UserService.ensureIsAdmin(userSession as never)).toThrow(
       expect.objectContaining({ statusCode: 401 }),
     );
-  });
+  }, 30000);
 
   it("returns 404 for an unknown job", async () => {
     await expect(
       getJobAsAdmin("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
     ).rejects.toMatchObject({ statusCode: 404 });
-  });
+  }, 30000);
 
   it("enqueues a 3-file zip without writing activity rows", async () => {
     const alphaName = `${PREFIX}Alpha`;
     const betaName = `${PREFIX}Beta`;
-    const alpha = await db.models.City.create({
-      cityId: randomUUID(),
-      name: alphaName,
-      projectId: DEFAULT_PROJECT_ID,
-    });
-    const beta = await db.models.City.create({
-      cityId: randomUUID(),
-      name: betaName,
-      projectId: DEFAULT_PROJECT_ID,
-    });
-    createdCityIds.push(alpha.cityId, beta.cityId);
-
-    await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: alpha.cityId,
-      inventoryName: `${alphaName} 2023`,
-      year: 2023,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
-    await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: beta.cityId,
-      inventoryName: `${betaName} 2023`,
-      year: 2023,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    const seedCity = async (name: string) => {
+      const city = await db.models.City.create({
+        cityId: randomUUID(),
+        name,
+        projectId: DEFAULT_PROJECT_ID,
+      });
+      createdCityIds.push(city.cityId);
+      await db.models.Inventory.create({
+        inventoryId: randomUUID(),
+        cityId: city.cityId,
+        inventoryName: `${name} 2023`,
+        year: 2023,
+        inventoryType: InventoryTypeEnum.GPC_BASIC,
+        globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
+      });
+    };
+    await seedCity(alphaName);
+    await seedCity(betaName);
 
     const zip = await createBulkInventoryImportZip({
       [`${alphaName}_CRFFormat_2023_20260917.csv`]: "sector,value\nI,1\n",

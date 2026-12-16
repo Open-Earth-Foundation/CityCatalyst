@@ -33,6 +33,14 @@ describe("unpackBulkInventoryImportZip", () => {
     expect(unpacked.manifestCsv).toContain("CL IQQ");
   });
 
+  it("keeps nested folder paths", async () => {
+    const zip = await createBulkInventoryImportZip({
+      "cities/CL-IQQ-2023.xlsx": "ok",
+    });
+    const unpacked = await unpackBulkInventoryImportZip(zip, "nested.zip");
+    expect(unpacked.entries[0].path).toBe("cities/CL-IQQ-2023.xlsx");
+  });
+
   it("rejects a non-zip filename", async () => {
     await expect(
       unpackBulkInventoryImportZip(Buffer.from("not-a-zip"), "notes.xlsx"),
@@ -49,18 +57,6 @@ describe("unpackBulkInventoryImportZip", () => {
     await expect(
       unpackBulkInventoryImportZip(zip, "empty.zip"),
     ).rejects.toMatchObject({ code: "empty_zip" });
-  });
-
-  it("keeps nested folder paths", async () => {
-    const zip = await createBulkInventoryImportZip({
-      "cities/CL-IQQ-2023.xlsx": "ok",
-    });
-    const unpacked = await unpackBulkInventoryImportZip(zip, "nested.zip");
-    expect(unpacked.entries[0].path).toBe("cities/CL-IQQ-2023.xlsx");
-  });
-
-  it("still flags raw traversal strings before they reach S3 keys", () => {
-    expect(isUnsafeZipPath("foo/../../secret.xlsx")).toBe(true);
   });
 
   it("rejects inner files over the size cap", async () => {
@@ -83,5 +79,9 @@ describe("unpackBulkInventoryImportZip", () => {
     await expect(
       unpackBulkInventoryImportZip(zip, "many.zip", { maxFiles: 2 }),
     ).rejects.toMatchObject({ code: "too_many_files" });
+  });
+
+  it("still flags raw traversal strings before they reach S3 keys", () => {
+    expect(isUnsafeZipPath("foo/../../secret.xlsx")).toBe(true);
   });
 });

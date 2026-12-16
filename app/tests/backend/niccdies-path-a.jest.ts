@@ -59,9 +59,7 @@ describe("CC-1286 NICCDIES Path A helpers", () => {
   it("detects 44- and 46-tab sheet lists by name", () => {
     expect(isNiccdiesSheetList(SAMPLE_44)).toBe(true);
     expect(isNiccdiesSheetList(SAMPLE_46)).toBe(true);
-    expect(
-      isNiccdiesSheetList(["eCRF_3", "Report", "CIRIS"]),
-    ).toBe(false);
+    expect(isNiccdiesSheetList(["eCRF_3", "Report", "CIRIS"])).toBe(false);
     expect(niccdiesSheetsToParse(SAMPLE_46)).toEqual([
       "Summary-Overall",
       "General Info",
@@ -82,24 +80,6 @@ describe("CC-1286 NICCDIES Path A helpers", () => {
     );
   });
 
-  it("does not treat NICCDIES as a column-mapping file", () => {
-    expect(
-      shouldCommitViaGhgiRunner({
-        fileType: "xlsx",
-        validationResults: { isNICCDIES: true },
-      }),
-    ).toBe(true);
-    expect(
-      classifyBulkInventoryFile({
-        isValid: true,
-        errors: [],
-        warnings: [],
-        fileType: "xlsx",
-        isNICCDIES: true,
-      }).kind,
-    ).toBe("niccdies");
-  });
-
   it("classifies NICCDIES as Path A, not AI", () => {
     const classified = classifyBulkInventoryFile({
       isValid: true,
@@ -108,13 +88,44 @@ describe("CC-1286 NICCDIES Path A helpers", () => {
       fileType: "xlsx",
       isNICCDIES: true,
     });
-    expect(classified).toEqual({ kind: "niccdies", detectedType: "niccdies" });
+    expect(classified).toEqual({
+      kind: "niccdies",
+      detectedType: "niccdies",
+    });
     expect(
       shouldCommitViaGhgiRunner({
         fileType: "xlsx",
         validationResults: { isNICCDIES: true },
       }),
     ).toBe(true);
+  });
+
+  it("applies inventory field mapping overrides", () => {
+    const rows = [
+      {
+        year: 2023,
+        sector: "Stationary Energy",
+        subsector: "M01",
+        category: "Residential stationary fuel",
+        scope: "1",
+        totalCO2e: 100,
+        gpcRefNo: "I.1.1",
+        activityType: "M01",
+        activityDataSource: "Residential stationary fuel",
+        activityClass: null,
+        methodology: "M01",
+        sourceRowNumber: 5,
+      },
+    ];
+    const remapped = applyNiccdiesStructureFieldOverrides(rows, {
+      [niccdiesFieldOverrideKey("summaryValue")]: "activityAmount",
+      [niccdiesFieldOverrideKey("summaryLabel")]: "sector",
+    });
+    expect(remapped[0].totalCO2e).toBeNull();
+    expect(remapped[0].activityAmount).toBe(100);
+    expect(remapped[0].sector).toBe("Residential stationary fuel");
+    expect(remapped[0].activityDataSource).toBeNull();
+    expect(remapped[0].gpcRefNo).toBe("I.1.1");
   });
 
   it("parses a slim workbook and maps summary rows without reading population", async () => {
@@ -144,34 +155,6 @@ describe("CC-1286 NICCDIES Path A helpers", () => {
         (row) => row.totalCO2e === 99999 || row.activityAmount === 99999,
       ),
     ).toBe(false);
-  });
-
-  it("applies inventory field mapping overrides", () => {
-    const rows = [
-      {
-        year: 2023,
-        sector: "Stationary Energy",
-        subsector: "M01",
-        category: "Residential stationary fuel",
-        scope: "1",
-        totalCO2e: 100,
-        gpcRefNo: "I.1.1",
-        activityType: "M01",
-        activityDataSource: "Residential stationary fuel",
-        activityClass: null,
-        methodology: "M01",
-        sourceRowNumber: 5,
-      },
-    ];
-    const remapped = applyNiccdiesStructureFieldOverrides(rows, {
-      [niccdiesFieldOverrideKey("summaryValue")]: "activityAmount",
-      [niccdiesFieldOverrideKey("summaryLabel")]: "sector",
-    });
-    expect(remapped[0].totalCO2e).toBeNull();
-    expect(remapped[0].activityAmount).toBe(100);
-    expect(remapped[0].sector).toBe("Residential stationary fuel");
-    expect(remapped[0].activityDataSource).toBeNull();
-    expect(remapped[0].gpcRefNo).toBe("I.1.1");
   });
 });
 

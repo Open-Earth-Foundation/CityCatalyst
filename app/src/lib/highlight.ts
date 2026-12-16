@@ -22,7 +22,6 @@ if (
     // Always initialize Highlight - feature flag control happens at usage sites
     H.init({
       projectID: env("NEXT_PUBLIC_HIGHLIGHT_PROJECT_ID") || "4d7yymxd",
-      // backendUrl: process.env.NEXT_PUBLIC_HIGHLIGHT_BACKEND_URL!,
       serviceName: `CityCatalystAPI-${process.env.NODE_ENV || "development"}`,
       tracingOrigins: true,
       networkRecording: {
@@ -32,7 +31,6 @@ if (
       },
     });
   } catch (error) {
-    // Silently fail if Highlight can't be loaded (e.g., in test environment)
     console.warn("Failed to initialize Highlight:", error);
     H = null;
   }

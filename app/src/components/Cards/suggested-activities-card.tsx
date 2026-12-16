@@ -17,7 +17,6 @@ const SuggestedActivityCard: FC<SuggestedActivityCardProps> = ({
   prefillValue,
   prefillKey,
 }) => {
-  // const themeColors = useTheme().colors;
   return (
     <Card.Root
       display="flex"

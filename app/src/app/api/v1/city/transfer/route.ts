@@ -113,8 +113,6 @@ export const PATCH = apiHandler(async (req, { session }) => {
       Number(project.cities.length + newCityCount) <=
       Number(project.cityCountLimit);
 
-    // check if project city count limit is reached or will be with the new ci
-
     if (!isValidTransfer) {
       throw new createHttpError.BadRequest(`project-city-count-limit-exceeded`);
     }

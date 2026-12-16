@@ -92,7 +92,7 @@ const hiapJobsQuerySchema = z.object({
  *                         enum: [mitigation, adaptation]
  *                       status:
  *                         type: string
- *                         enum: [pending, running, completed, failed]
+ *                         enum: [TO_DO, PENDING, SUCCESS, FAILURE, EXCLUDED]
  *                       createdAt:
  *                         type: string
  *                         format: date-time

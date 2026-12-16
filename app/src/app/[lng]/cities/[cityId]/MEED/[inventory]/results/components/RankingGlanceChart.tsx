@@ -53,7 +53,7 @@ function sectorHex(sectorTag: string | null | undefined, fallback: string) {
  * are these actions really?" faster than a column of numbers can, and clicking
  * a bar opens the same drawer the table does.
  *
- * Nivo bars are not focusable, so the table beneath remains the keyboard path;
+ * Nivo bars are not focusable, so the table remains the keyboard path;
  * the caption says so rather than pretending otherwise.
  */
 export function RankingGlanceChart({

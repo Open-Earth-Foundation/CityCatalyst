@@ -94,74 +94,47 @@ describe("Admin project HIAP API", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  describe("GET /api/v1/admin/project/{projectId}/hiap-jobs", () => {
-    it("returns 401 when user is not authenticated", async () => {
+  const listJobs = () =>
+    getHiapJobs(hiapJobsRequest(testData.projectId), {
+      params: Promise.resolve({ projectId: testData.projectId }),
+    });
+  const migrate = (projectId = testData.projectId) =>
+    migrateHiapSelections(mockRequest({ year: 2024 }), {
+      params: Promise.resolve({ projectId }),
+    });
+
+  describe.each([
+    ["GET hiap-jobs", listJobs],
+    ["POST migrate-hiap-selections", migrate],
+  ] as const)("%s", (_, request) => {
+    it("requires authentication", async () => {
       jest.spyOn(Auth, "getServerSession").mockResolvedValue(null);
-
-      const res = await getHiapJobs(hiapJobsRequest(testData.projectId), {
-        params: Promise.resolve({ projectId: testData.projectId }),
-      });
-
-      await expectStatusCode(res, 401);
+      await expectStatusCode(await request(), 401);
     });
 
-    it("returns 403 when user is not an admin", async () => {
+    it("requires a system admin", async () => {
       jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockUserSession);
-
-      const res = await getHiapJobs(hiapJobsRequest(testData.projectId), {
-        params: Promise.resolve({ projectId: testData.projectId }),
-      });
-
-      await expectStatusCode(res, 403);
-    });
-
-    it("returns the project's HIAP jobs for an admin", async () => {
-      const res = await getHiapJobs(hiapJobsRequest(testData.projectId), {
-        params: Promise.resolve({ projectId: testData.projectId }),
-      });
-
-      await expectStatusCode(res, 200);
-      const body = await res.json();
-      expect(body.data).toHaveLength(1);
-      expect(body.data[0]).toMatchObject({
-        cityId: testData.cityId,
-        cityName: "Admin HIAP Jobs Test City",
-        inventoryId,
-        year: 2024,
-        taskId: "admin-hiap-jobs-test-task",
-        actionType: ACTION_TYPES.Mitigation,
-        status: HighImpactActionRankingStatus.PENDING,
-      });
+      await expectStatusCode(await request(), 403);
     });
   });
 
-  describe("POST /api/v1/admin/project/{projectId}/migrate-hiap-selections", () => {
-    it("returns 401 when user is not authenticated", async () => {
-      jest.spyOn(Auth, "getServerSession").mockResolvedValue(null);
-
-      const res = await migrateHiapSelections(mockRequest({ year: 2024 }), {
-        params: Promise.resolve({ projectId: testData.projectId }),
-      });
-
-      await expectStatusCode(res, 401);
+  it("returns the project's HIAP jobs for an admin", async () => {
+    const res = await listJobs();
+    await expectStatusCode(res, 200);
+    const body = await res.json();
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({
+      cityId: testData.cityId,
+      cityName: "Admin HIAP Jobs Test City",
+      inventoryId,
+      year: 2024,
+      taskId: "admin-hiap-jobs-test-task",
+      actionType: ACTION_TYPES.Mitigation,
+      status: HighImpactActionRankingStatus.PENDING,
     });
+  });
 
-    it("returns 403 when user is not an admin", async () => {
-      jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockUserSession);
-
-      const res = await migrateHiapSelections(mockRequest({ year: 2024 }), {
-        params: Promise.resolve({ projectId: testData.projectId }),
-      });
-
-      await expectStatusCode(res, 403);
-    });
-
-    it("lets an admin past the auth check", async () => {
-      const res = await migrateHiapSelections(mockRequest({ year: 2024 }), {
-        params: Promise.resolve({ projectId: randomUUID() }),
-      });
-
-      await expectStatusCode(res, 404);
-    });
+  it("lets an admin reach the migration's project lookup", async () => {
+    await expectStatusCode(await migrate(randomUUID()), 404);
   });
 });

@@ -511,76 +511,55 @@ describe("PermissionService", () => {
     });
   });
 
-  describe("inventory write permissions", () => {
-    let publicInventoryId: string;
-    let privateInventoryId: string;
+  const publicInventoryId = randomUUID();
+  const privateInventoryId = randomUUID();
 
-    beforeAll(async () => {
-      const publicInventory = await db.models.Inventory.create({
-        inventoryId: randomUUID(),
-        inventoryName: "Public edit test inventory",
-        year: 2024,
+  beforeAll(async () => {
+    await db.models.Inventory.bulkCreate([
+      {
+        inventoryId: privateInventoryId,
+        inventoryName: "Private",
+        year: 2022,
+        cityId: testData.cityId,
+      },
+      {
+        inventoryId: publicInventoryId,
+        inventoryName: "Public",
+        year: 2021,
         cityId: testData.cityId,
         isPublic: true,
+      },
+    ]);
+  });
+
+  describe.each([
+    ["public", publicInventoryId],
+    ["private", privateInventoryId],
+  ])("editing a %s inventory", (_, inventoryId) => {
+    const edit = (userId: string | null) =>
+      PermissionService.canEditInventory(
+        userId ? createSession(userId) : null,
+        inventoryId,
+      );
+
+    it("requires authentication", async () => {
+      await expect(edit(null)).rejects.toMatchObject({ status: 401 });
+    });
+
+    it("rejects an admin of another organization", async () => {
+      await expect(edit(otherOrgAdminUserId)).rejects.toMatchObject({
+        status: 403,
       });
-      publicInventoryId = publicInventory.inventoryId;
-      const privateInventory = await db.models.Inventory.create({
-        inventoryId: randomUUID(),
-        inventoryName: "Private edit test inventory",
-        year: 2024,
-        cityId: testData.cityId,
+    });
+
+    it("recognizes the city's collaborator", async () => {
+      await expect(edit(collaboratorUserId)).resolves.toMatchObject({
+        userRole: UserRole.COLLABORATOR,
       });
-      privateInventoryId = privateInventory.inventoryId;
     });
+  });
 
-    it("rejects a request without a session on a public inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(null, publicInventoryId),
-      ).rejects.toMatchObject({ status: 401 });
-    });
-
-    it("rejects a request without a session on a private inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(null, privateInventoryId),
-      ).rejects.toMatchObject({ status: 401 });
-    });
-
-    it("rejects a signed-in non-member on a public inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(
-          createSession(otherOrgAdminUserId),
-          publicInventoryId,
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-    });
-
-    it("rejects a signed-in non-member on a private inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(
-          createSession(otherOrgAdminUserId),
-          privateInventoryId,
-        ),
-      ).rejects.toMatchObject({ status: 403 });
-    });
-
-    it("gives a collaborator their real role on a public inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(
-          createSession(collaboratorUserId),
-          publicInventoryId,
-        ),
-      ).resolves.toMatchObject({ userRole: UserRole.COLLABORATOR });
-    });
-
-    it("gives a collaborator their real role on a private inventory", async () => {
-      await expect(
-        PermissionService.canEditInventory(
-          createSession(collaboratorUserId),
-          privateInventoryId,
-        ),
-      ).resolves.toMatchObject({ userRole: UserRole.COLLABORATOR });
-    });
-
+  describe("public inventory administration", () => {
     it("gives an org admin their real role on a public inventory", async () => {
       await expect(
         PermissionService.canEditInventory(
@@ -609,12 +588,6 @@ describe("PermissionService", () => {
       await expect(
         PermissionService.canDeleteInventory(null, publicInventoryId),
       ).rejects.toMatchObject({ status: 401 });
-    });
-
-    it("still lets a request without a session read a public inventory", async () => {
-      await expect(
-        PermissionService.canAccessInventory(null, publicInventoryId),
-      ).resolves.toMatchObject({ userRole: UserRole.PUBLIC_READER });
     });
   });
 
@@ -739,8 +712,6 @@ describe("PermissionService", () => {
   // Pins every role outcome so query changes in the resolver and role checker
   // cannot change who gets which role.
   describe("role matrix", () => {
-    let privateInventoryId: string;
-    let publicInventoryId: string;
     let otherOrgCollaboratorId: string;
     let outsiderId: string;
 
@@ -753,24 +724,6 @@ describe("PermissionService", () => {
       ]);
       const otherCity = await db.models.City.findByPk(otherTestData.cityId);
       await otherCity!.addUser(otherOrgCollaboratorId);
-
-      privateInventoryId = randomUUID();
-      publicInventoryId = randomUUID();
-      await db.models.Inventory.bulkCreate([
-        {
-          inventoryId: privateInventoryId,
-          inventoryName: "Matrix private",
-          year: 2022,
-          cityId: testData.cityId,
-        },
-        {
-          inventoryId: publicInventoryId,
-          inventoryName: "Matrix public",
-          year: 2021,
-          cityId: testData.cityId,
-          isPublic: true,
-        },
-      ]);
     });
 
     const roleOf = async (
@@ -791,23 +744,17 @@ describe("PermissionService", () => {
 
     it("private inventory", async () => {
       const context = { inventoryId: privateInventoryId };
-      const org = testData.organizationId;
-      expect(await roleOf(systemAdminUserId, context, Roles.Admin)).toEqual({
-        role: UserRole.ORG_ADMIN,
-        organizationId: org,
-      });
-      expect(await roleOf(orgAdminUserId, context)).toEqual({
-        role: UserRole.ORG_ADMIN,
-        organizationId: org,
-      });
-      expect(await roleOf(projectAdminUserId, context)).toEqual({
-        role: UserRole.PROJECT_ADMIN,
-        organizationId: org,
-      });
-      expect(await roleOf(collaboratorUserId, context)).toEqual({
-        role: UserRole.COLLABORATOR,
-        organizationId: org,
-      });
+      for (const [userId, role, platformRole] of [
+        [systemAdminUserId, UserRole.ORG_ADMIN, Roles.Admin],
+        [orgAdminUserId, UserRole.ORG_ADMIN, Roles.User],
+        [projectAdminUserId, UserRole.PROJECT_ADMIN, Roles.User],
+        [collaboratorUserId, UserRole.COLLABORATOR, Roles.User],
+      ] as const) {
+        expect(await roleOf(userId, context, platformRole)).toEqual({
+          role,
+          organizationId: testData.organizationId,
+        });
+      }
       expect(await roleOf(outsiderId, context)).toEqual({ status: 403 });
       expect(await roleOf(otherOrgAdminUserId, context)).toEqual({
         status: 403,

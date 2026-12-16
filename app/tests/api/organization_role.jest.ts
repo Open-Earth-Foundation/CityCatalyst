@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { db } from "@/models";
-import { Auth, AppSession } from "@/lib/auth";
+import { Auth } from "@/lib/auth";
 import { InviteStatus, OrganizationRole, Roles } from "@/util/types";
+import { expectStatusCode, mockRequest, setupTests } from "../helpers";
 import {
-  expectStatusCode,
-  mockRequest,
-  setupTests,
-  testUserID,
-} from "../helpers";
+  createTestData,
+  cleanupTestData,
+  type TestData,
+} from "../helpers/testDataCreationHelper";
 import { randomUUID } from "node:crypto";
 
 jest.unstable_mockModule("@/modules/shared/mail", () => ({
@@ -16,81 +16,46 @@ jest.unstable_mockModule("@/modules/shared/mail", () => ({
 const { PATCH: promoteToOrgAdmin } =
   await import("@/app/api/v1/organizations/[organization]/role/route");
 
-const orgBAdminSession: AppSession = {
-  user: { id: testUserID, role: Roles.User },
-  expires: "1h",
-};
-
 describe("Organization role API", () => {
-  const orgAId = randomUUID();
-  const orgBId = randomUUID();
-  const projectAId = randomUUID();
-  const projectBId = randomUUID();
-  const cityAId = randomUUID();
-  const cityBId = randomUUID();
-  const promotedUserId = randomUUID();
+  let orgA: TestData;
+  let orgB: TestData;
   const promotedEmail = "org-role-promoted@example.com";
   const invitedEmail = "org-role-invited@example.com";
   const resendEmail = "org-role-resend@example.com";
   const bystanderEmail = "org-role-bystander@example.com";
 
-  const params = (organization: string) => ({
-    params: Promise.resolve({ organization }),
-  });
+  const promote = (contactEmail: string) =>
+    promoteToOrgAdmin(mockRequest({ contactEmail }), {
+      params: Promise.resolve({ organization: orgB.organizationId }),
+    });
+
+  const invitedCities = async (email: string) =>
+    (await db.models.CityInvite.findAll({ where: { email } })).map(
+      (invite) => invite.cityId,
+    );
 
   const createCityInvite = (cityId: string, email: string) =>
     db.models.CityInvite.create({
       id: randomUUID(),
       cityId,
       email,
-      invitingUserId: testUserID,
+      invitingUserId: orgB.userId,
       status: InviteStatus.PENDING,
     });
 
   beforeAll(async () => {
     setupTests();
     await db.initialize();
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(orgBAdminSession);
-    await db.models.User.upsert({ userId: testUserID, name: "TEST_USER" });
-    await db.models.User.create({
-      userId: promotedUserId,
-      name: "org-role-promoted",
-      email: promotedEmail,
+    orgA = await createTestData({ userEmail: promotedEmail });
+    orgB = await createTestData({ userEmail: "org-role-admin@example.com" });
+    jest.spyOn(Auth, "getServerSession").mockResolvedValue({
+      user: { id: orgB.userId, role: Roles.User },
+      expires: "1h",
     });
-
-    for (const [organizationId, name] of [
-      [orgAId, "org-role-org-a"],
-      [orgBId, "org-role-org-b"],
-    ]) {
-      await db.models.Organization.create({
-        organizationId,
-        name,
-        contactEmail: `${name}@example.com`,
-        active: true,
-      });
-    }
-    for (const [projectId, organizationId, name] of [
-      [projectAId, orgAId, "org-role-project-a"],
-      [projectBId, orgBId, "org-role-project-b"],
-    ]) {
-      await db.models.Project.create({
-        description: "org-role",
-        projectId,
-        organizationId,
-        name,
-        cityCountLimit: 5,
-      });
-    }
-    for (const [cityId, projectId, name] of [
-      [cityAId, projectAId, "org-role-city-a"],
-      [cityBId, projectBId, "org-role-city-b"],
-    ]) {
-      await db.models.City.create({ cityId, name, projectId });
-    }
     await db.models.OrganizationAdmin.create({
       organizationAdminId: randomUUID(),
-      organizationId: orgBId,
-      userId: testUserID,
+      organizationId: orgB.organizationId,
+      userId: orgB.userId,
     });
   });
 
@@ -101,53 +66,37 @@ describe("Organization role API", () => {
         email: [promotedEmail, invitedEmail, resendEmail, bystanderEmail],
       },
     });
-    await db.models.CityUser.destroy({ where: { userId: promotedUserId } });
+    await db.models.CityUser.destroy({ where: { userId: orgA.userId } });
     await db.models.OrganizationInvite.destroy({
-      where: { organizationId: [orgAId, orgBId] },
+      where: { organizationId: [orgA.organizationId, orgB.organizationId] },
     });
     await db.models.OrganizationAdmin.destroy({
-      where: { organizationId: [orgAId, orgBId] },
+      where: { organizationId: [orgA.organizationId, orgB.organizationId] },
     });
-    await db.models.User.destroy({ where: { userId: promotedUserId } });
-    await db.models.City.destroy({ where: { cityId: [cityAId, cityBId] } });
-    await db.models.Project.destroy({
-      where: { projectId: [projectAId, projectBId] },
-    });
-    await db.models.Organization.destroy({
-      where: { organizationId: [orgAId, orgBId] },
-    });
+    await cleanupTestData(orgA);
+    await cleanupTestData(orgB);
     if (db.sequelize) await db.sequelize.close();
   });
 
   it("only removes city access inside the organization when promoting a user", async () => {
-    for (const cityId of [cityAId, cityBId]) {
+    for (const cityId of [orgA.cityId, orgB.cityId]) {
       await db.models.CityUser.create({
         cityUserId: randomUUID(),
-        userId: promotedUserId,
+        userId: orgA.userId,
         cityId,
       });
       await createCityInvite(cityId, promotedEmail);
     }
-    await createCityInvite(cityBId, bystanderEmail);
+    await createCityInvite(orgB.cityId, bystanderEmail);
 
-    const res = await promoteToOrgAdmin(
-      mockRequest({ contactEmail: promotedEmail }),
-      params(orgBId),
-    );
-    await expectStatusCode(res, 200);
+    await expectStatusCode(await promote(promotedEmail), 200);
 
     const cityUsers = await db.models.CityUser.findAll({
-      where: { userId: promotedUserId },
+      where: { userId: orgA.userId },
     });
-    expect(cityUsers.map((cityUser) => cityUser.cityId)).toEqual([cityAId]);
-    const cityInvites = await db.models.CityInvite.findAll({
-      where: { email: promotedEmail },
-    });
-    expect(cityInvites.map((invite) => invite.cityId)).toEqual([cityAId]);
-    const bystanderInvites = await db.models.CityInvite.findAll({
-      where: { email: bystanderEmail },
-    });
-    expect(bystanderInvites.map((invite) => invite.cityId)).toEqual([cityBId]);
+    expect(cityUsers.map((cityUser) => cityUser.cityId)).toEqual([orgA.cityId]);
+    expect(await invitedCities(promotedEmail)).toEqual([orgA.cityId]);
+    expect(await invitedCities(bystanderEmail)).toEqual([orgB.cityId]);
   });
 
   it.each([
@@ -160,25 +109,17 @@ describe("Organization role API", () => {
         await db.models.OrganizationInvite.create({
           id: randomUUID(),
           email,
-          organizationId: orgBId,
+          organizationId: orgB.organizationId,
           role: OrganizationRole.ORG_ADMIN,
           status: InviteStatus.PENDING,
         });
       }
-      for (const cityId of [cityAId, cityBId]) {
+      for (const cityId of [orgA.cityId, orgB.cityId]) {
         await createCityInvite(cityId, email);
       }
 
-      const res = await promoteToOrgAdmin(
-        mockRequest({ contactEmail: email }),
-        params(orgBId),
-      );
-      await expectStatusCode(res, 200);
-
-      const cityInvites = await db.models.CityInvite.findAll({
-        where: { email },
-      });
-      expect(cityInvites.map((invite) => invite.cityId)).toEqual([cityAId]);
+      await expectStatusCode(await promote(email), 200);
+      expect(await invitedCities(email)).toEqual([orgA.cityId]);
     },
   );
 });

@@ -33,7 +33,8 @@ async function storeCityDocument() {
 
 describe("Ingest from existing document (CC-957)", () => {
   it("reuses Path B bytes, skips a second pool row, and adds a Path A extract", async () => {
-    const { store, documentPool, runner, documentId } = await storeCityDocument();
+    const { store, documentPool, runner, documentId } =
+      await storeCityDocument();
     const pathBCount = documentPool.catalogByDocumentId.size;
 
     const job = await runner.enqueueFromDocument({
@@ -57,6 +58,24 @@ describe("Ingest from existing document (CC-957)", () => {
       true,
     );
     expect(extracts.every((row) => row.kind === "ingest_extract")).toBe(true);
+  });
+
+  it("inherits the document scope only when no destination is given", async () => {
+    const { runner, documentId } = await storeCityDocument();
+    const source = await runner.enqueueFromDocument({
+      moduleId: "test",
+      documentId,
+      scope: {},
+    });
+    expect(source.cityId).toBe(CITY_ID);
+
+    const projectId = "e269219d-9f2f-4418-8422-35d445889943";
+    const target = await runner.enqueueFromDocument({
+      moduleId: "test",
+      documentId,
+      scope: { projectId },
+    });
+    expect(target).toMatchObject({ cityId: null, projectId });
   });
 
   it("refuses withdrawn and superseded documents", async () => {

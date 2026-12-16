@@ -54,7 +54,7 @@ const generatePlanRequest = z.object({
 
 export const POST = apiHandler(async (req, { session }) => {
   const body = generatePlanRequest.parse(await req.json());
-  await PermissionService.canAccessInventory(session, body.inventoryId);
+  await PermissionService.canEditInventory(session, body.inventoryId);
 
   const result = await MeedApiService.generatePlan(
     body.inventoryId,

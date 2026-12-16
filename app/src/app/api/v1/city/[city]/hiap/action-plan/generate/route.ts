@@ -78,7 +78,7 @@ export const maxDuration = 30;
 export const POST = apiHandler(
   async (req: NextRequest, { params, session }) => {
     const body = generateRankingRequest.parse(await req.json());
-    await PermissionService.canAccessInventory(session, body.inventoryId);
+    await PermissionService.canEditInventory(session, body.inventoryId);
 
     const lng = body.lng || languages[0];
     const cityId = params.city;

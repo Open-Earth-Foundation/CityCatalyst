@@ -10,6 +10,42 @@ The `worst-cases` set (`--set worst-cases`) holds the five GHGI cases where our 
   - C-017 to C-020: agentic pipeline (originals-v2), run of 2026-11-19 (`c5dec265a`), rescore [2026-12-15-2000-cebed682a-originals-v2](./2026-12-15-2000-cebed682a-originals-v2/report.md). This was the better baseline for all four. The built-in run of the same day is in [2026-12-15-2000-cebed682a](./2026-12-15-2000-cebed682a/report.md).
 - All numbers are scored after import, by the same rules.
 
+## How to read the results
+
+The results give one pass result and four row metrics. Read them in this order.
+
+1. **Passed (x/3)** decides whether a case passed. Each attempt compares only the stored total with the expected total, within the total tolerance. Row metrics do not change it.
+2. **Recall and precision** tell whether rows are missing or extra.
+3. **Classification and value accuracy** tell what kind of error a wrong row has.
+
+The example below uses made-up numbers. The answer key has 5 rows. The extractor stored 5 groups (one group is one GPC reference and scope, with its values summed).
+
+```text
+ANSWER KEY (5 rows)              STORED BY THE EXTRACTOR
+┌──────────────────────────┐     ┌───────────────────────────┐
+│ A  I.1.1   sc.1  100 000 │ ──▶ │ I.1.1   sc.1  100 000  ✓  │
+│ B  I.1.2   sc.1   60 000 │ ──▶ │ I.1.2   sc.2   60 000  ✗  │ ◀── wrong scope
+│ C  I.2.1   sc.1   50 000 │ ──▶ │ I.2.1   sc.1    5 000  ✗  │ ◀── wrong value
+│ D  II.1.1  sc.1   30 000 │ ──▶ │ II.1.1  sc.1   30 000  ✓  │
+│ E  III.1.1 sc.1   20 000 │ ──▶ │ (nothing)              ✗  │ ◀── missing
+└──────────────────────────┘     │ IV.1    sc.1   40 000  ✗  │ ◀── extra
+  expected total 260 000         └───────────────────────────┘
+                                   stored total 235 000
+```
+
+| Metric | Question | Formula | Example |
+| --- | --- | --- | --- |
+| Passed | Is the total right? | attempts whose stored total is within tolerance | 235 000 vs 260 000 is −9.6%; with ±2% the attempt fails |
+| Recall | Did what the key asks for reach the database? | key rows matched (same GPC, scope and value) ÷ key rows | A, D: 2 / 5 = 40% |
+| Precision | Does what was stored make sense? | stored groups the key explains ÷ stored groups | I.1.1, II.1.1: 2 / 5 = 40% |
+| Classification | Was a correct number filed in the wrong place? | for each key row, look for its **value** in any stored group, then check the GPC and scope | A, B, D are found; B is in sc.2: 2 / 3 = 67% |
+| Value accuracy | Was the number in the right place read wrong? | for each key row, look for its **GPC and scope** among stored groups, then check the value | A, C, D have their group; C holds 5 000: 2 / 3 = 67% |
+
+- Recall never sees extra rows, and precision never sees missing rows. Read them together.
+- An extra row lowers precision only, but it adds to the stored total. This is how a case can have high recall and still 0/3 passed, as Phoenix does (97% recall, 0/3).
+- Classification and value accuracy search in opposite directions. Classification leaves out values found nowhere (C and E above); value accuracy leaves out rows whose group does not exist (B and E above). A low classification points to GPC or scope mapping; a low value accuracy points to reading errors, such as a lost zero, a unit or a digit.
+- Key rows that the source does not split are compared as one sum. Key rows with no known GPC reference are matched by value only and are not part of classification.
+
 ## Results
 
 Recall is the mean over 3 attempts, with each attempt in brackets. Classification is classification accuracy; 10x counts attempts whose total is 10 times or more off. An attempt passes when it is scored, its total is within tolerance, and it is not 10x off.

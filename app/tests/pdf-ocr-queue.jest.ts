@@ -143,25 +143,18 @@ describe("PdfOcrJob queue", () => {
     structuredSchemaVersion: null,
   };
 
-  for (const [caseLabel, body] of (
-    ["pending", "delivering", "failed"] as const
-  ).map(
-    (deliveryStatus) =>
-      [
-        `recognizes a valid pre-feature PDF during ${deliveryStatus} delivery recovery`,
-        () => {
-          expect(
-            isLegacyMarkdownOnlyPdfJob({
-              ...legacyPdfJob,
-              deliveryStatus,
-            } as never),
-          ).toBe(true);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const deliveryStatus of ["pending", "delivering", "failed"] as const) {
+    it(`recognizes a valid pre-feature PDF during ${deliveryStatus} delivery recovery`, () => {
+      expect(
+        isLegacyMarkdownOnlyPdfJob({
+          ...legacyPdfJob,
+          deliveryStatus,
+        } as never),
+      ).toBe(true);
+    });
+  }
 
-  for (const [caseLabel, body] of [
+  for (const patch of [
     { status: "failed" },
     { sourceType: "inventory_import" },
     { model: "direct_markdown" },
@@ -169,21 +162,16 @@ describe("PdfOcrJob queue", () => {
     { structuredSha256: "partial" },
     { resultSha256: "invalid" },
     { pageCount: 0 },
-  ].map(
-    (patch) =>
-      [
-        `does not classify ineligible PDF state as legacy: ${JSON.stringify(patch)}`,
-        () => {
-          expect(
-            isLegacyMarkdownOnlyPdfJob({
-              ...legacyPdfJob,
-              ...patch,
-            } as never),
-          ).toBe(false);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  ]) {
+    it(`does not classify ineligible PDF state as legacy: ${JSON.stringify(patch)}`, () => {
+      expect(
+        isLegacyMarkdownOnlyPdfJob({
+          ...legacyPdfJob,
+          ...patch,
+        } as never),
+      ).toBe(false);
+    });
+  }
 
   it("uses the composite source identity and idempotent find-or-create", async () => {
     const job = { status: "queued" };

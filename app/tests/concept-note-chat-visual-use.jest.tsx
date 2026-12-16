@@ -24,26 +24,21 @@ const NESTED = icons(
 );
 
 describe("SVG <use> references", () => {
-  for (const [caseLabel, body] of [
+  for (const [index, html] of [
     icons(['<use href="#leaf" x="0"/>', '<use href="#leaf" x="20"/>']),
     icons(['<use xlink:href="#leaf"/>']),
     icons(['<use href="#dot"/>'], '<circle id="dot" r="4"/>'),
     icons(Array(300).fill('<use href="#leaf"/>')),
-  ].map(
-    (html, index) =>
-      [
-        `keeps simple icons: ${index}`,
-        () => {
-          const visual = prepareVisualDocument(html);
+  ].entries()) {
+    it(`keeps simple icons: ${index}`, () => {
+      const visual = prepareVisualDocument(html);
 
-          expect(visual.rejected).toBeUndefined();
-          expect(visual.srcDoc).toMatch(/<use (xlink:)?href="#(leaf|dot)"/);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+      expect(visual.rejected).toBeUndefined();
+      expect(visual.srcDoc).toMatch(/<use (xlink:)?href="#(leaf|dot)"/);
+    });
+  }
 
-  for (const [caseLabel, body] of [
+  for (const [label, html] of [
     ["301 uses", icons(Array(301).fill('<use href="#leaf"/>'))],
     ["a group holding a use", NESTED],
     ["a use", icons(['<use id="a" href="#leaf"/>', '<use xlink:href="#a"/>'])],
@@ -54,20 +49,15 @@ describe("SVG <use> references", () => {
       `${icons(['<use href="#box"/>'], "")}<p id="box">x</p>`,
     ],
     ["an external file", icons(['<use href="https://e.test/i.svg#leaf"/>'])],
-  ].map(
-    ([label, html]) =>
-      [
-        `refuses the whole visual for ${label}`,
-        () => {
-          expect(prepareVisualDocument(html)).toEqual({
-            srcDoc: "",
-            hasContent: false,
-            rejected: true,
-          });
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  ]) {
+    it(`refuses the whole visual for ${label}`, () => {
+      expect(prepareVisualDocument(html)).toEqual({
+        srcDoc: "",
+        hasContent: false,
+        rejected: true,
+      });
+    });
+  }
 });
 
 describe("reopening a note with a saved unsafe visual", () => {

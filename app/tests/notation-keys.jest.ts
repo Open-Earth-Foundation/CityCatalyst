@@ -35,16 +35,11 @@ describe("notation-keys", () => {
       ["Confidential Information", "confidential-information"],
     ] as const;
 
-    for (const [caseLabel, body] of canonicalCases.map(
-      ([input, expected]) =>
-        [
-          `maps ${input} → ${expected}`,
-          () => {
-            expect(toCanonical(input)).toBe(expected);
-          },
-        ] as const,
-    ))
-      it(caseLabel, body);
+    for (const [input, expected] of canonicalCases) {
+      it(`maps ${input} → ${expected}`, () => {
+        expect(toCanonical(input)).toBe(expected);
+      });
+    }
 
     it("returns null for unknown or empty input", () => {
       expect(toCanonical(null)).toBeNull();

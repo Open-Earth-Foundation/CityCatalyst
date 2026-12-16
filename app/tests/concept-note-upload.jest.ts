@@ -22,8 +22,9 @@ const loadRunCity = jest.fn<
     }>;
   }>
 >();
-const updateUpload = jest.fn<() => Promise<void>>();
-const putFile = jest.fn<() => Promise<void>>();
+const updateUpload = jest.fn<(update: object) => Promise<void>>();
+const putFile =
+  jest.fn<(key: string, file: Buffer, type: string) => Promise<void>>();
 const enqueue =
   jest.fn<(uploadId: string) => Promise<Record<string, unknown>>>();
 const registerMarkdown =
@@ -47,7 +48,7 @@ const normalizeStatus = jest.fn<
 const callConceptNoteApi =
   jest.fn<(request: { body?: { upload_id?: string } }) => Promise<Response>>();
 const canAccessCity = jest.fn<() => Promise<void>>();
-const registerOnPool = jest.fn<() => Promise<void>>();
+const registerOnPool = jest.fn<(upload: object) => Promise<void>>();
 
 jest.unstable_mockModule("@/backend/ConceptNoteUploadService", () => ({
   loadConceptNoteUploadRun: loadRunCity,
@@ -497,56 +498,32 @@ describe("Concept Note source upload route", () => {
     expect(formData).not.toHaveBeenCalled();
   });
 
-  it("rejects wrong PDF MIME type before CA registration", async () => {
-    const request = requestWithFile("%PDF-1.7", { type: "text/plain" });
-    const statusCode = 415;
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode,
-    });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-
-  it("rejects empty PDF before CA registration", async () => {
-    const request = requestWithFile("");
-    const statusCode = 422;
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode,
-    });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-
-  it("rejects invalid PDF signature before CA registration", async () => {
-    const request = requestWithFile("not a pdf");
-    const statusCode = 422;
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode,
-    });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-
-  it("rejects unsupported Markdown MIME type before CA registration", async () => {
-    const request = requestWithFile("# Draft", {
-      name: "plan.md",
-      type: "application/json",
-    });
-    const statusCode = 415;
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode,
-    });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-
-  it("rejects non-UTF-8 Markdown before CA registration", async () => {
-    const request = requestWithFile(new Uint8Array([0xff, 0xfe, 0x61]), {
-      name: "plan.md",
-      type: "text/markdown",
-    });
-    const statusCode = 422;
-    await expect(uploadHandler(request, context)).rejects.toMatchObject({
-      statusCode,
-    });
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["wrong PDF MIME type", "%PDF-1.7", { type: "text/plain" }, 415],
+    ["empty PDF", "", {}, 422],
+    ["invalid PDF signature", "not a pdf", {}, 422],
+    [
+      "unsupported Markdown MIME type",
+      "# Draft",
+      { name: "plan.md", type: "application/json" },
+      415,
+    ],
+    [
+      "non-UTF-8 Markdown",
+      new Uint8Array([0xff, 0xfe, 0x61]),
+      { name: "plan.md", type: "text/markdown" },
+      422,
+    ],
+  ] as const)(
+    "rejects %s before CA registration",
+    async (_, bytes, options, statusCode) => {
+      const request = requestWithFile(bytes, options);
+      await expect(uploadHandler(request, context)).rejects.toMatchObject({
+        statusCode,
+      });
+      expect(callConceptNoteApi).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects invalid Markdown content before CA registration", async () => {
     normalizeMarkdown.mockImplementationOnce(() => {

@@ -125,34 +125,21 @@ describe("CC-1161 removals missing from the import", () => {
     });
   });
 
-  for (const [caseLabel, body] of (
-    ["Net forestry", "Forestry (net)"] as const
-  ).map(
-    (label) =>
-      [
-        `8. "${label}" as a total row is an orphan removal, not the net total`,
-        () => {
-          const result = selectReconciledPages(
-            [
-              netSummary(),
-              ...sectorPages(),
-              pageOf(16, [total(REMOVALS, label)]),
-            ],
-            2021,
-          );
-          expect(result.summary.importedSum).toBe(GROSS);
-          expect(result.summary.orphanRemovals).toEqual([REMOVALS]);
-          expect(extractionReviewNotes(result.summary).removalsWarning).toEqual(
-            {
-              kind: "orphan",
-              removals: REMOVALS,
-              net: NET,
-            },
-          );
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const label of ["Net forestry", "Forestry (net)"] as const) {
+    it(`8. "${label}" as a total row is an orphan removal, not the net total`, () => {
+      const result = selectReconciledPages(
+        [netSummary(), ...sectorPages(), pageOf(16, [total(REMOVALS, label)])],
+        2021,
+      );
+      expect(result.summary.importedSum).toBe(GROSS);
+      expect(result.summary.orphanRemovals).toEqual([REMOVALS]);
+      expect(extractionReviewNotes(result.summary).removalsWarning).toEqual({
+        kind: "orphan",
+        removals: REMOVALS,
+        net: NET,
+      });
+    });
+  }
 
   it("3. imports the net total, without a warning, when forestry has line items", () => {
     const result = selectReconciledPages(
@@ -551,28 +538,23 @@ describe("CC-1161 PR review 2026-11-07 (Piotr)", () => {
     ...(orphanRemovals ? { orphanRemovals } : {}),
   });
 
-  for (const [caseLabel, body] of ([800, 500, 499] as const).map(
-    (net) =>
-      [
-        `keeps a labelled net total of ${net} out of the grand totals and warns gross-only`,
-        () => {
-          const totals = [
-            reported(1000, "Total gross emissions"),
-            reported(net, "Total net emissions"),
-          ];
-          const targets = reconciliationTargets(totals, 2021);
-          expect(targets.grand).toEqual([1000]);
-          expect(targets.net).toEqual([net]);
-          const notes = extractionReviewNotes(summaryOf(totals, 1000));
-          expect(notes.removalsWarning).toEqual({
-            kind: "gross-only",
-            net,
-          });
-          expect(notes.reconciledPages).toEqual([]);
-        },
-      ] as const,
-  ))
-    it(caseLabel, body);
+  for (const net of [800, 500, 499] as const) {
+    it(`keeps a labelled net total of ${net} out of the grand totals and warns gross-only`, () => {
+      const totals = [
+        reported(1000, "Total gross emissions"),
+        reported(net, "Total net emissions"),
+      ];
+      const targets = reconciliationTargets(totals, 2021);
+      expect(targets.grand).toEqual([1000]);
+      expect(targets.net).toEqual([net]);
+      const notes = extractionReviewNotes(summaryOf(totals, 1000));
+      expect(notes.removalsWarning).toEqual({
+        kind: "gross-only",
+        net,
+      });
+      expect(notes.reconciledPages).toEqual([]);
+    });
+  }
 
   it("keeps a labelled net total of zero and compares against it", () => {
     const totals = [

@@ -20,8 +20,8 @@ Produce an actionable report (and optionally fixes) across:
 - `README.md` accuracy (setup/run/config/troubleshooting)
 - `architecture.md` accuracy (diagrams and component naming)
 - Script docstrings and runnable-script conventions
-- Consistency between dependency docs (`pyproject.toml`, `requirements.txt`, and lockfiles such as `uv.lock` / `poetry.lock`)
-- Presence of `.env.example` entries for documented env vars
+- Consistency between dependency docs and each service’s actual manifests and lockfiles (e.g., `package.json` / `package-lock.json`, `pyproject.toml` / `uv.lock`, or `requirements.txt`)
+- Presence of documented env vars in the applicable service’s example file (e.g., `app/env.example` or `hiap-meed/.env.example`); never copy secret values
 
 ## Audit method (recommended)
 
@@ -52,13 +52,15 @@ For any file that looks runnable (heuristics):
 - Contains `if __name__ == "__main__":`, OR
 - Imports `argparse` and defines `main()`
 
-Check:
+Apply the following Python conventions to runnable Python files. For JavaScript/TypeScript and other entrypoints, verify documentation against the actual runner and flags (for example, npm scripts in `app/package.json`); do not require Python APIs or guards.
+
+For runnable Python files, check:
 
 - Top-level module docstring exists and covers:
   - Brief
   - Inputs (each CLI flag should have a short purpose + expected format; env vars should explain what they control)
   - Outputs
-  - Usage from project root (`python -m ...`)
+  - Usage with the working directory explicitly stated (`python -m ...` or the established runner); a service root such as `hiap-meed/` may be required instead of the repository root
 - Uses `argparse` for CLI (when runnable).
 - Has `__main__` guard.
 - Avoids side effects at import time.
@@ -66,7 +68,9 @@ Check:
 - Imports: prefer **absolute imports**.
 - Paths: prefer `pathlib.Path`.
 
-Additionally (repo-wide): check that **every function and method** has a docstring.
+These are audit standards to check, not a claim that existing scripts already comply. Do not execute scripts, import application modules, or call external services merely to inspect their documentation; report any verification limits.
+
+Additionally (repo-wide): check that **every Python function and method** has a docstring.
 
 - Trivial functions/methods: one-liner docstring is acceptable.
 - Non-trivial or side-effecting functions/methods: docstring should explain inputs/outputs, side effects, and raised exceptions when non-obvious.
@@ -80,6 +84,8 @@ Deliver a report with:
 - **Fix suggestions**: concrete edits (small, scoped)
 - **Optional automated fixes**:
   - Only apply if user asked you to fix; otherwise just report.
+- Preserve dated reports and plans as historical evidence; distinguish their recorded results from current implementation.
+- For repeated claims across documents, verify each against implementation and report any remaining inconsistencies.
 
 ## Non-goals
 

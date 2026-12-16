@@ -36,7 +36,7 @@ AskQuestion:
   options:
     - Core Product (app/ — frontend + API + DB)
     - Data (global-api/)
-    - AI/ML (hiap/, hiap-meed/, climate-advisor/)
+    - AI/ML (hiap/, hiap-brazilv3/, hiap-meed/, climate-advisor/)
     - Infrastructure (k8s/, CI/CD, DevOps)
     - Multiple (cross-cutting)
   allow_multiple: true
@@ -98,7 +98,7 @@ Then ask: "What decision or work does this spike unblock?"
 
 After gathering context, perform codebase analysis:
 
-1. **Find relevant code** — Use `Grep` and `Glob` to locate:
+1. **Find relevant code** — Use file and content search (for example, `rg --files` and `rg`) to locate:
    - Files in the affected service(s) related to the described functionality
    - Similar patterns or existing implementations that serve as reference
    - Related models, API routes, components, or services
@@ -144,7 +144,7 @@ As a [persona], I want [capability] so that [benefit].
 - [ ] API contract defined (if backend)
 - [ ] Dependencies identified
 - [ ] AC reviewed by engineer
-- [ ] Estimate assigned
+- [ ] Estimate assigned (Story / Task / Bug only)
 
 ### Technical Notes
 - **Suggested approach:** brief description based on codebase patterns
@@ -160,9 +160,9 @@ As a [persona], I want [capability] so that [benefit].
 ### Metadata
 | Field | Value |
 |-------|-------|
-| Type | Story / Task / Bug / Spike |
+| Type | Story / Task / Bug / Spike / Incident |
 | Priority | <!-- to fill --> |
-| Estimate | <!-- Fibonacci: 1,2,3,5,8,13 --> |
+| Estimate | <!-- Story / Task / Bug only; Fibonacci: 1,2,3,5,8,13 --> |
 | Impact | <!-- High / Medium / Low --> |
 | Team | <!-- Core Product / Data / AI / Infra --> |
 | Labels | <!-- suggested labels from reference.md --> |
@@ -173,7 +173,7 @@ As a [persona], I want [capability] so that [benefit].
 
 After presenting the output:
 
-1. Highlight which fields still need human input (Priority, Estimate, Sprint, Figma link).
+1. Highlight which fields still need human input (Priority, Estimate for pointed types, Sprint, Figma link).
 2. Ask if the PM wants to adjust anything before copying to Linear.
 3. If the PM provides additional context, regenerate the affected sections.
 
@@ -182,8 +182,9 @@ After presenting the output:
 - Always search the codebase before generating technical notes — never guess file paths.
 - Keep code references to 3-8 files maximum; prefer the most relevant ones.
 - Acceptance criteria must be testable (avoid vague "should work well" language).
-- For Spikes, replace "Acceptance Criteria" with "Questions to Answer" (a list of what the spike must clarify).
-- For Incidents, add a "Timeline" section and skip estimation.
+- For Spikes, replace "Acceptance Criteria" with "Questions to Answer" (a list of what the spike must clarify), record the agreed timebox, and omit estimation fields/checks.
+- Treat the taxonomy and labels in the reference as team guidance; confirm the target Linear team's available labels and estimation settings before applying them.
+- For Incidents, gather impact, onset, current status, mitigation, and any alert link; add a "Timeline" section and omit estimation fields/checks.
 - Use the team's Linear label conventions from [reference.md](reference.md).
 
 ## Quick Examples
@@ -194,8 +195,8 @@ After presenting the output:
 
 **Key sections generated:**
 - User story: "As a city official, I want to export my inventory as PDF so that I can share it with stakeholders offline."
-- Code refs: `app/src/services/pdf.ts`, `app/src/app/api/v1/inventory/[inventory]/route.ts`, existing PDF generation patterns
-- Technical notes: No migration, new API endpoint (GET /api/v1/inventory/:id/export/pdf), i18n keys for export UI, feature flag recommended
+- Code refs: `app/src/app/api/v1/inventory/[inventory]/route.ts` for inventory access and `app/src/services/PDFExportService.ts` for an existing browser-side action-plan PDF pattern (not an inventory exporter).
+- Technical notes: Investigate inventory data needs and client-side versus server-side generation before deciding on migrations or a new endpoint. Any inventory PDF export endpoint is a proposed contract to define, not an existing route. Identify export UI i18n keys and consider a feature flag.
 
 ---
 

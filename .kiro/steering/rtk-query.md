@@ -6,7 +6,7 @@ fileMatchPattern: '{app/src/services/api.ts,app/src/features/**/*.ts,app/src/lib
 <!-- Mirrors .cursor/rules/rtk-query.mdc — keep both in sync. Description: Redux Toolkit Query patterns for API data fetching and state management -->
 # RTK Query & Redux Patterns
 
-## API Definition (src/services/api.ts)
+## API Definition (app/src/services/api.ts)
 
 The base API (`fetchBaseQuery` to `/api/v1/` and the `tagTypes` list) is in
 `src/modules/shared/base-api.ts`. `src/services/api.ts` adds the endpoints to it:
@@ -15,7 +15,7 @@ The base API (`fetchBaseQuery` to `/api/v1/` and the `tagTypes` list) is in
 // src/modules/shared/base-api.ts
 export const baseApi = createApi({
   reducerPath: "api",
-  tagTypes: ["UserInfo", "InventoryProgress", "CityData", /* ... */],
+  tagTypes: ["Inventory", "Inventories", "InventoryProgress", /* ... */],
   baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
   endpoints: () => ({}),
 });
@@ -28,23 +28,31 @@ export const api = baseApi.injectEndpoints({
     // Query example
     getInventory: builder.query<InventoryResponse, string>({
       query: (inventoryId) => `inventory/${inventoryId}`,
-      providesTags: (_result, _err, id) => [{ type: "InventoryValue", id }],
+      transformResponse: (response: { data: InventoryResponse }) => response.data,
+      providesTags: ["Inventory"],
     }),
     // Mutation example
-    updateInventory: builder.mutation<InventoryResponse, { id: string; body: UpdateBody }>({
-      query: ({ id, body }) => ({ url: `inventory/${id}`, method: "PATCH", body }),
-      invalidatesTags: (_result, _err, { id }) => [{ type: "InventoryValue", id }],
+    updateInventory: builder.mutation<InventoryAttributes, InventoryUpdateQuery>({
+      query: ({ inventoryId, data }) => ({
+        url: `/inventory/${inventoryId}`, method: "PATCH", body: data,
+      }),
+      transformResponse: (response: { data: InventoryAttributes }) => response.data,
+      invalidatesTags: ["Inventory", "Inventories", "InventoryProgress"],
     }),
   }),
 });
 ```
 
+Import the example types from `@/util/types` (`InventoryResponse`,
+`InventoryUpdateQuery`) and `@/models/init-models` (`InventoryAttributes`).
+
 ## Adding a New Endpoint
 
-1. Add the endpoint inside `endpoints: (builder) => ({...})` in `src/services/api.ts`
-2. Add appropriate `tagTypes` in `src/modules/shared/base-api.ts` if introducing a new cache domain
+1. Add the endpoint inside `endpoints: (builder) => ({...})` in `app/src/services/api.ts`
+2. Add appropriate `tagTypes` in `app/src/modules/shared/base-api.ts` if introducing a new cache domain
 3. Use `providesTags` on queries and `invalidatesTags` on mutations for cache sync
-4. Export the auto-generated hook: `export const { useGetInventoryQuery } = api;`
+4. Match the route response shape; unwrap `{ data: ... }` with `transformResponse` where applicable (not all endpoints use this envelope).
+5. Export the auto-generated hook: `export const { useGetInventoryQuery } = api;`
 
 ## Using in Components
 
@@ -61,9 +69,9 @@ function MyComponent({ inventoryId }: { inventoryId: string }) {
 }
 ```
 
-## Redux Slices (src/features/)
+## Redux Slices (app/src/features/)
 
-Small RTK slices for local UI state:
+Slices hold selected city, inventory, and organization state. This is an illustrative new slice; the existing `citySlice` stores `CityAttributes` and exposes `set` and `clear` reducers:
 
 ```typescript
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
@@ -79,10 +87,15 @@ const citySlice = createSlice({
 });
 ```
 
-## Store (src/lib/store.ts)
+## Store (app/src/lib/store.ts)
 
-The store combines RTK Query reducers + slices. When adding new API definitions, register their `reducerPath` and `middleware`.
+The store combines `api` and `openclimateAPI` reducers and middleware with application slices. It calls `setupListeners(store.dispatch)` to support focus/reconnect refetch options. When adding new API definitions, register their `reducerPath` and `middleware`.
 
-## Tag Types (existing)
+## Tag Types
 
-`UserInfo`, `UserPermissions`, `InventoryProgress`, `UserInventories`, `SubSectorValue`, `InventoryValue`, `ActivityValue`, `UserData`, `FileData`, `CityData`, `ReportResults`, `EmissionsFactor`, `Organization`, `Project`, `Theme`, `DataSource`, `VersionHistory`, `HIAP`, `Module`, `PersonalAccessToken`, `OAuthClient`
+Use the `tagTypes` array in `app/src/services/api.ts` as the source of truth.
+Names are case-sensitive. Current examples include `Inventory`, `Inventories`,
+`InventoryValue`, `Hiap`, `Themes`, `Modules`, `Client`, `Webhook`, `MeedRanking`,
+and `ConceptNoteRuns`. Names such as `HIAP`, `Theme`, `Module`, and `OAuthClient`
+are not registered. Match query and mutation tags; use `{ type, id }` when
+adding granular invalidation.

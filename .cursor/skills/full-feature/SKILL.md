@@ -7,7 +7,7 @@ description: End-to-end feature development workflow for CityCatalyst covering d
 
 ## Overview
 
-A complete feature in CityCatalyst touches up to 7 layers. Follow this order to avoid dependency issues.
+This workflow covers the Next.js app in `app/`. Apply only the layers the feature needs, in the order below. Features that also change Python services need the relevant service guidance and checks in addition to this workflow.
 
 ## Workflow
 
@@ -16,14 +16,14 @@ A complete feature in CityCatalyst touches up to 7 layers. Follow this order to 
 1. **Migration**: Create migration file in `app/migrations/` (see [create-migration skill](../create-migration/SKILL.md))
 2. **Model**: Create Sequelize model in `app/src/models/`
 3. **Register**: Add to `app/src/models/init-models.ts`
-4. **Run**: `cd app && npm run db:migrate`
+4. **Run**: `cd app && npm run db:migrate` against the intended local/test database configured by `app/config/config.cjs`.
 
 ### Phase 2: Backend API
 
 5. **Validation**: Add Zod schemas to `app/src/util/validation.ts`
 6. **Service** (optional): Create `app/src/backend/<Feature>Service.ts` for complex logic
-7. **Route handler**: Create `app/src/app/api/v1/<feature>/route.ts` with `apiHandler`
-8. **Swagger**: Add `@swagger` JSDoc above imports
+7. **Route handler**: Create `app/src/app/api/v1/<feature>/route.ts` with `apiHandler` from `@/util/api`; enforce authentication and resource/action authorization using the existing permission or service helpers
+8. **Swagger**: Add `@swagger` JSDoc describing the actual request, response, and errors; validate changes with `npm run openapi:build` and `npm run openapi:lint` from `app/`
 9. **Test**: Create `app/tests/api/<feature>.jest.ts`
 
 ### Phase 3: Frontend Data Layer
@@ -45,13 +45,13 @@ A complete feature in CityCatalyst touches up to 7 layers. Follow this order to 
 
 16. **Types**: Ensure all types are in `app/src/util/types.ts` or co-located
 17. **Lint**: `cd app && npm run lint`
-18. **Format**: `cd app && npm run prettier`
+18. **Format**: From `app/`, run `npx prettier <changed-files> --write`. `npm run prettier` formats the entire app; use it only when that scope is intended.
 19. **Test**: `cd app && npm run jest`
 
 ## File Mapping
 
 ```
-Feature: "Widget Management"
+Illustrative new feature: "Widget Management" (these Widget files are not existing implementation)
 
 app/
 ├── migrations/20260410-add-widget.cjs          # DB migration
@@ -74,10 +74,10 @@ app/
 
 | Need | Location | Pattern |
 |------|----------|---------|
-| Auth check | `if (!session) throw createHttpError.Unauthorized()` | All protected routes |
+| Auth check | `if (!session) throw createHttpError.Unauthorized()` | Protected routes also need resource/action authorization; a session check alone is insufficient |
 | DB query | `db.models.Widget.findAll(...)` | Sequelize |
 | Validate | `schema.parse(body)` | Zod (auto-caught as 400) |
 | API error | `throw createHttpError.NotFound(...)` | http-errors |
 | Data fetch | `api.useGetWidgetQuery(id)` | RTK Query hook |
-| Translation | `t("widget.title")` | i18next |
+| Translation | `const { t } = useTranslation(lng, "widget"); t("title")` | Client hook from `@/i18n/client`; keys in `widget.json` |
 | Styling | `bg="background.overlay"` | Chakra semantic tokens |

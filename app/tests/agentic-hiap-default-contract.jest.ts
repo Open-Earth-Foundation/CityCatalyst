@@ -11,13 +11,16 @@ import path from "node:path";
 
 import GlobalAPIService from "@/backend/GlobalAPIService";
 import { buildHiapInventoryContext } from "@/backend/agentic/hiap/context";
-import { db } from "@/models";
 import {
   ACTION_TYPES,
   HighImpactActionRankingStatus,
   LANGUAGES,
 } from "@/util/types";
 import { setupTests } from "./helpers";
+import {
+  hiapRankingIds as rankingIds,
+  mockHiapReads,
+} from "./helpers/hiap-ranking";
 
 /**
  * Producer side of the contract between Core's default (unscoped)
@@ -31,10 +34,6 @@ const FIXTURE_PATH = path.resolve(
   "../climate-advisor/service/tests/fixtures/hiap_default_context.json",
 );
 const inventoryId = "20000000-0000-4000-8000-000000000001";
-const rankingIds = {
-  [ACTION_TYPES.Mitigation]: "30000000-0000-4000-8000-000000000001",
-  [ACTION_TYPES.Adaptation]: "30000000-0000-4000-8000-000000000002",
-};
 
 type CategoryConfig = {
   ranking: boolean;
@@ -136,28 +135,16 @@ function rankedRow(
 }
 
 function mockReads(config: Record<ACTION_TYPES, CategoryConfig>) {
-  jest
-    .spyOn(db.models.HighImpactActionRanking, "findOne")
-    .mockImplementation(async (options: never) => {
-      const type = (options as { where: { type: ACTION_TYPES } }).where.type;
-      return (
-        config[type].ranking
-          ? {
-              id: rankingIds[type],
-              status: HighImpactActionRankingStatus.SUCCESS,
-              lastUpdated: new Date("2026-07-29T10:00:00Z"),
-            }
-          : null
-      ) as never;
-    });
-  jest
-    .spyOn(db.models.HighImpactActionRanked, "findAll")
-    .mockImplementation(async (options: never) => {
-      const id = (options as { where: { hiaRankingId: string } }).where
-        .hiaRankingId;
-      const type = (Object.keys(rankingIds) as ACTION_TYPES[]).find(
-        (key) => rankingIds[key] === id,
-      )!;
+  mockHiapReads({
+    ranking: (type) =>
+      config[type].ranking
+        ? {
+            id: rankingIds[type],
+            status: HighImpactActionRankingStatus.SUCCESS,
+            lastUpdated: new Date("2026-07-29T10:00:00Z"),
+          }
+        : null,
+    ranked: (type) => {
       const { count, selectedRanks, explanationBytes } = config[type];
       return Array.from({ length: count }, (_, index) =>
         rankedRow(
@@ -166,19 +153,15 @@ function mockReads(config: Record<ACTION_TYPES, CategoryConfig>) {
           selectedRanks.includes(index + 1),
           explanationBytes,
         ),
-      ) as never;
-    });
-  jest
-    .spyOn(db.models.UnrankedActionSelection, "findAll")
-    .mockImplementation(async (options: never) => {
-      const type = (options as { where: { actionType: ACTION_TYPES } }).where
-        .actionType;
-      return config[type].unranked.map((actionId) => ({
+      );
+    },
+    unranked: (type) =>
+      config[type].unranked.map((actionId) => ({
         actionId,
         lang: "en",
         isSelected: true,
-      })) as never;
-    });
+      })),
+  });
   jest.spyOn(GlobalAPIService, "fetchAllClimateActions").mockResolvedValue(
     ["city-added", "city-added-a", "city-added-b"].map((ActionID) => ({
       ActionID,

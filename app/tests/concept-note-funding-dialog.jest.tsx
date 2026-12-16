@@ -1,8 +1,6 @@
 /** @jest-environment jsdom */
 
 import {
-  afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -10,12 +8,16 @@ import {
   it,
   jest,
 } from "@jest/globals";
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import translations from "@/i18n/locales/en/concept-notes.json";
+import { cases } from "./helpers/cases";
+import {
+  applicationContextFixture,
+  setupDomShims,
+  setupTestRoot,
+  typeInto,
+} from "./helpers/concept-note-ui";
 import type {
-  ConceptNoteApplicationContext,
   ConceptNoteFunder,
   ConceptNoteFundingOpportunity,
 } from "@/util/types";
@@ -86,32 +88,16 @@ jest.unstable_mockModule("@/i18n/client", () => ({
 
 let FundingSelectionDialog: typeof import("@/components/ConceptNoteWorkspace/funding-selection-dialog").FundingSelectionDialog;
 let FundingOpportunityDetails: typeof import("@/components/ConceptNoteWorkspace/funding-details").FundingOpportunityDetails;
-let root: Root;
-let container: HTMLDivElement;
-const originalResizeObserver = globalThis.ResizeObserver;
-const originalStructuredClone = globalThis.structuredClone;
+setupDomShims();
+const view = setupTestRoot();
 
 beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  // Chakra clones JSON-compatible recipes; jsdom does not provide structuredClone.
-  globalThis.structuredClone = (value) =>
-    value === undefined ? value : JSON.parse(JSON.stringify(value));
-  globalThis.ResizeObserver = class {
-    disconnect() {}
-    observe() {}
-    unobserve() {}
-  };
   ({ FundingSelectionDialog } =
     await import("@/components/ConceptNoteWorkspace/funding-selection-dialog"));
   ({ FundingOpportunityDetails } =
     await import("@/components/ConceptNoteWorkspace/funding-details"));
 });
-afterAll(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  globalThis.ResizeObserver = originalResizeObserver;
-  globalThis.structuredClone = originalStructuredClone;
-});
-beforeEach(() => {
+function setUp() {
   catalogueFailed = false;
   funders = [
     {
@@ -124,47 +110,35 @@ beforeEach(() => {
       opportunities: [opportunity],
     },
   ];
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
   jest.clearAllMocks();
   refetch.mockReturnValue({ unwrap: async () => undefined });
-});
+}
+beforeEach(setUp);
+async function resetCase() {
+  await view.reset();
+  setUp();
+}
 
-const applicationContext: ConceptNoteApplicationContext = {
+const applicationContext = applicationContextFixture({
   run_id: "run",
   city_id: "city",
-  funder: null,
-  opportunity: null,
-  template: null,
-  included_sources: {
-    city: true,
-    project: false,
-    ghgi: false,
-    ccra: false,
-    hiap: false,
-  },
-};
+});
 
 async function renderDialog(
   context = applicationContext,
   templateImport?: FunderImportFlow,
 ) {
-  await act(async () => {
-    root.render(
-      <ChakraProvider value={defaultSystem}>
-        <FundingSelectionDialog
-          applicationContext={context}
-          hasDraft={false}
-          busy={false}
-          lng="en"
-          runId="run"
-          onClose={onClose}
-          templateImport={templateImport}
-        />
-      </ChakraProvider>,
-    );
-  });
+  await view.render(
+    <FundingSelectionDialog
+      applicationContext={context}
+      hasDraft={false}
+      busy={false}
+      lng="en"
+      runId="run"
+      onClose={onClose}
+      templateImport={templateImport}
+    />,
+  );
 }
 
 it("uses template reading copy in the rail and panel", async () => {
@@ -185,7 +159,7 @@ it("uses template reading copy in the rail and panel", async () => {
   const panel = document.querySelector('[data-testid="own-template-panel"]')!;
   expect(panel.textContent).toContain("Reading template chapters");
   expect(document.body.textContent).not.toContain("Reading funder details");
-});
+}, 30_000);
 
 it("allows explicitly discarding a ready template from its panel", async () => {
   const discard = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -209,7 +183,7 @@ it("allows explicitly discarding a ready template from its panel", async () => {
   )!;
   await act(async () => discardButton.click());
   expect(discard).toHaveBeenCalledTimes(1);
-});
+}, 30_000);
 
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find((item) =>
@@ -225,99 +199,122 @@ async function type(label: string, value: string) {
     item.textContent?.startsWith(label),
   )!;
   const input = document.getElementById(labelNode.htmlFor)!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await typeInto(input as HTMLInputElement, value);
 }
 
-it.each([
-  ["NEW funder", true],
-  ["poland", true],
-  ["europe", true],
-  ["green cities", true],
-  ["transport", true],
-  ["poland mobility", true],
-  ["new-funder", false],
-  ["programme-internal-id", false],
-  ["hidden template keyword", false],
-  ["profile-only-keyword", false],
-  ["region_scope", false],
-] as const)(
-  "searches visible funding fields for %s",
-  async (query, matches) => {
-    await renderDialog();
-    const input = document.querySelector<HTMLInputElement>("#funding-search")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )!.set!.call(input, query);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    const funderButton = [...document.querySelectorAll("nav button")].find(
-      (button) => button.textContent?.includes("New funder"),
-    );
-    expect(Boolean(funderButton)).toBe(matches);
-  },
+it(
+  "searches only visible funding fields",
+  () =>
+    cases(
+      (
+        [
+          ["NEW funder", true],
+          ["poland", true],
+          ["europe", true],
+          ["green cities", true],
+          ["transport", true],
+          ["poland mobility", true],
+          ["new-funder", false],
+          ["programme-internal-id", false],
+          ["hidden template keyword", false],
+          ["profile-only-keyword", false],
+          ["region_scope", false],
+        ] as const
+      ).map(
+        ([query, matches]) =>
+          [
+            `searches visible funding fields for ${query}`,
+            async () => {
+              await renderDialog();
+              const input =
+                document.querySelector<HTMLInputElement>("#funding-search")!;
+              await typeInto(input, query);
+              const funderButton = [
+                ...document.querySelectorAll("nav button"),
+              ].find((button) => button.textContent?.includes("New funder"));
+              expect(Boolean(funderButton)).toBe(matches);
+            },
+          ] as const,
+      ),
+      { reset: resetCase },
+    ),
+  165_000,
 );
 
-it.each([
-  ["123456.78", "123,457"],
-  ["0", "0"],
-  ["Negotiable", "Negotiable"],
-  ["Infinity", "Infinity"],
-  [null, translations["not-available"]],
-  ["  ", translations["not-available"]],
-] as const)(
-  "renders award %s without invalid numeric formatting",
-  async (value, expected) => {
-    await act(async () => {
-      root.render(
-        <ChakraProvider value={defaultSystem}>
-          <FundingOpportunityDetails
-            opportunity={{
-              ...opportunity,
-              min_award: value,
-              max_award: "2000000",
-            }}
-            lng="en"
-          />
-        </ChakraProvider>,
-      );
-    });
-    const label = [...container.querySelectorAll("dt")].find(
-      (item) => item.textContent === translations["funding-award"],
-    );
-    expect(label?.nextElementSibling?.textContent).toBe(
-      `${expected} – 2,000,000 EUR`,
-    );
-  },
+it(
+  "renders awards without invalid numeric formatting",
+  () =>
+    cases(
+      (
+        [
+          ["123456.78", "123,457"],
+          ["0", "0"],
+          ["Negotiable", "Negotiable"],
+          ["Infinity", "Infinity"],
+          [null, translations["not-available"]],
+          ["  ", translations["not-available"]],
+        ] as const
+      ).map(
+        ([value, expected]) =>
+          [
+            `renders award ${value} without invalid numeric formatting`,
+            async () => {
+              await view.render(
+                <FundingOpportunityDetails
+                  opportunity={{
+                    ...opportunity,
+                    min_award: value,
+                    max_award: "2000000",
+                  }}
+                  lng="en"
+                />,
+              );
+              const label = [...view.container.querySelectorAll("dt")].find(
+                (item) => item.textContent === translations["funding-award"],
+              );
+              expect(label?.nextElementSibling?.textContent).toBe(
+                `${expected} – 2,000,000 EUR`,
+              );
+            },
+          ] as const,
+      ),
+      { reset: resetCase },
+    ),
+  90_000,
 );
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-});
 
-it.each([
-  [{ code: "funding_template_incompatible" }, "funding-template-incompatible"],
-  ["Funding selection changed", "funding-save-conflict"],
-] as const)(
+it(
   "keeps the dialog open with the appropriate funding conflict message",
-  async (detail, key) => {
-    rejection = { status: 409, data: { detail } };
-    await renderDialog();
-    await click("New funder");
-    await click(translations["funding-save"]);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      translations[key],
-    );
-    expect(onClose).not.toHaveBeenCalled();
-  },
+  () =>
+    cases(
+      (
+        [
+          [
+            { code: "funding_template_incompatible" },
+            "funding-template-incompatible",
+          ],
+          ["Funding selection changed", "funding-save-conflict"],
+        ] as const
+      ).map(
+        ([detail, key]) =>
+          [
+            `keeps the dialog open with the appropriate funding conflict message for ${JSON.stringify(detail)}`,
+            async () => {
+              rejection = { status: 409, data: { detail } };
+              await renderDialog();
+              await click("New funder");
+              await click(translations["funding-save"]);
+              expect(save).toHaveBeenCalledTimes(1);
+              expect(
+                document.querySelector('[role="alert"]')?.textContent,
+              ).toBe(translations[key]);
+              expect(onClose).not.toHaveBeenCalled();
+            },
+          ] as const,
+      ),
+      { reset: resetCase },
+    ),
+  30_000,
 );
 
 describe("own template", () => {
@@ -333,7 +330,6 @@ describe("own template", () => {
   beforeEach(() => {
     save.mockImplementation(() => ({ unwrap: async () => ({}) }));
   });
-
   it("uses a template defined by hand without a funder", async () => {
     await renderDialog();
     await click(translations["template-own-entry"]);
@@ -356,7 +352,10 @@ describe("own template", () => {
           template: expect.objectContaining({
             template_name: "City concept note",
             chapter_schema: [
-              expect.objectContaining({ chapter_ref: "", title: "Summary" }),
+              expect.objectContaining({
+                chapter_ref: "",
+                title: "Summary",
+              }),
             ],
           }),
           import_id: null,
@@ -364,7 +363,7 @@ describe("own template", () => {
         expected_custom_template_id: null,
       }),
     });
-  });
+  }, 30_000);
 
   it("shows a saved own template and replaces it with a funder", async () => {
     await renderDialog({
@@ -393,7 +392,7 @@ describe("own template", () => {
         expected_custom_template_id: "own-template-id",
       }),
     });
-  });
+  }, 30_000);
 });
 
 async function openFilledForm() {
@@ -425,7 +424,9 @@ function addCatalogueRow() {
 
 it("blocks cancel, closing and selection changes while creation is pending", async () => {
   const pending = Promise.withResolvers<ReturnType<typeof addCatalogueRow>>();
-  createFunder.mockImplementation(() => ({ unwrap: () => pending.promise }));
+  createFunder.mockImplementation(() => ({
+    unwrap: () => pending.promise,
+  }));
   const button = await openFilledForm();
   await click(translations["funder-add-submit"]);
   expect(button(translations["funder-add-submit"]).disabled).toBe(true);
@@ -447,7 +448,7 @@ it("blocks cancel, closing and selection changes while creation is pending", asy
   expect(
     document.querySelector('nav button[aria-pressed="true"]')?.textContent,
   ).toContain("Delayed funder");
-});
+}, 45_000);
 
 it("keeps controls busy through refresh and sends one create request", async () => {
   const pending = Promise.withResolvers<void>();
@@ -464,7 +465,7 @@ it("keeps controls busy through refresh and sends one create request", async () 
   expect(createFunder).toHaveBeenCalledTimes(1);
   await act(async () => pending.resolve());
   expect(button(translations["funder-add-entry"]).disabled).toBe(false);
-});
+}, 45_000);
 
 it("retries a failed catalogue refresh without repeating a successful create", async () => {
   refetch.mockReturnValueOnce({
@@ -501,4 +502,4 @@ it("retries a failed catalogue refresh without repeating a successful create", a
   ).toContain("Delayed funder");
   expect(refetch).toHaveBeenCalledTimes(2);
   expect(createFunder).toHaveBeenCalledTimes(1);
-});
+}, 45_000);

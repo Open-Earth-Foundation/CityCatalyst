@@ -61,69 +61,48 @@ const index = buildActionIndex(CATALOG);
 
 const ids = (matches: { actionId: string }[]) => matches.map((m) => m.actionId);
 
+const match = (excludedSectors: string[], excludedCoBenefits: string[] = []) =>
+  computeExclusionMatches(index, { excludedSectors, excludedCoBenefits });
+
 describe("MEED exclusion matching", () => {
   it("proposes nothing when no structural criteria are set", () => {
-    expect(
-      computeExclusionMatches(index, {
-        excludedSectors: [],
-        excludedCoBenefits: [],
-      }),
-    ).toEqual([]);
+    expect(match([])).toEqual([]);
   });
 
   it("matches actions in an excluded sector", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: ["transportation"],
-      excludedCoBenefits: [],
-    });
+    const matches = match(["transportation"]);
     expect(ids(matches)).toEqual(["t1", "t2"]);
     expect(matches[0].matchedSectorTag).toBe("transportation");
   });
 
   it("derives the sector from the GPC reference when sector_number is absent", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: ["afolu"],
-      excludedCoBenefits: [],
-    });
+    const matches = match(["afolu"]);
     expect(ids(matches)).toEqual(["a1"]);
   });
 
   it("leaves actions with no sector alone", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: [
-        "stationary_energy",
-        "transportation",
-        "waste",
-        "ippu",
-        "afolu",
-      ],
-      excludedCoBenefits: [],
-    });
+    const matches = match([
+      "stationary_energy",
+      "transportation",
+      "waste",
+      "ippu",
+      "afolu",
+    ]);
     expect(ids(matches)).not.toContain("x1");
   });
 
   it("matches a negative co-benefit by relationship or by sign", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: [],
-      excludedCoBenefits: ["air_quality"],
-    });
+    const matches = match([], ["air_quality"]);
     // t1 is positive on air quality and must not be caught.
     expect(ids(matches)).toEqual(["e1", "t2", "w1"]);
   });
 
   it("does not treat a non-negative relationship as harm", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: [],
-      excludedCoBenefits: ["housing"],
-    });
-    expect(matches).toEqual([]);
+    expect(match([], ["housing"])).toEqual([]);
   });
 
   it("reports an action caught on both axes once, with both reasons", () => {
-    const matches = computeExclusionMatches(index, {
-      excludedSectors: ["transportation"],
-      excludedCoBenefits: ["air_quality"],
-    });
+    const matches = match(["transportation"], ["air_quality"]);
     const both = matches.filter((m) => m.actionId === "t2");
     expect(both).toHaveLength(1);
     expect(both[0].matchedSectorTag).toBe("transportation");
@@ -142,10 +121,7 @@ describe("MEED exclusion proposals", () => {
 
   it("carries the catalog name and the server's matchedBy tags", () => {
     const proposals = toProposedExclusions(
-      computeExclusionMatches(index, {
-        excludedSectors: ["transportation"],
-        excludedCoBenefits: ["air_quality"],
-      }),
+      match(["transportation"], ["air_quality"]),
       index,
       t,
     );
@@ -160,14 +136,7 @@ describe("MEED exclusion proposals", () => {
   });
 
   it("orders proposals by name so re-renders cannot reshuffle the checkboxes", () => {
-    const proposals = toProposedExclusions(
-      computeExclusionMatches(index, {
-        excludedSectors: ["transportation"],
-        excludedCoBenefits: [],
-      }),
-      index,
-      t,
-    );
+    const proposals = toProposedExclusions(match(["transportation"]), index, t);
     expect(proposals.map((p) => p.actionName)).toEqual([
       "Airport expansion offsets",
       "Bus rapid transit",

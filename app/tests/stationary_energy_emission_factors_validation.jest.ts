@@ -1,18 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
+import { describe, it, expect, beforeAll } from "@jest/globals";
 import { parse } from "csv-parse";
 import fs from "fs";
 import path from "path";
 import { db } from "@/models";
 import CalculationService from "@/backend/CalculationService";
-import {
-  InventoryTypeEnum,
-  GlobalWarmingPotentialTypeEnum,
-} from "@/util/enums";
 import { randomUUID } from "crypto";
-import * as dotenv from "dotenv";
-import { City } from "@/models/City";
 import { Inventory } from "@/models/Inventory";
 import { EmissionsFactorAttributes } from "@/models/EmissionsFactor";
+import { useValidationInventory } from "./helpers/validationInventory";
 
 // Test configuration constants
 const TOLERANCE = 0.01; // ±0.01 tonnes CO2e tolerance
@@ -21,15 +16,11 @@ interface ManualTestData {
   subsector: string;
   methodology_id: string;
   methodology_name: string;
-  methodology_status: string;
   fuel_type: string;
   co2_global_api: number;
   ch4_global_api: number;
   n2o_global_api: number;
   units_in_global_api: string;
-  co2_gwp: number;
-  ch4_gwp: number;
-  n2o_gwp: number;
   total_fuel_value: number;
   total_fuel_units: string;
   expected_co2e_tonnes: number;
@@ -55,52 +46,11 @@ interface TestResult {
 
 describe("Emission Factor Validation Tests", () => {
   let testData: ManualTestData[] = [];
-  let testInventory: Inventory;
-  let testCity: City;
+  const ctx = useValidationInventory("Test Inventory for EF Validation");
 
   beforeAll(async () => {
-    // Load environment configuration
-    dotenv.config();
-
-    await db.initialize();
-
-    // Create test city and inventory
-    testCity = await db.models.City.create({
-      cityId: randomUUID(),
-      locode: "TEST",
-    });
-
-    testInventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      inventoryName: "Test Inventory for EF Validation",
-      cityId: testCity.cityId,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      // CSV expected CO2e totals were computed with AR5 GWPs (CH4=28, N2O=265).
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar5,
-      year: 2023,
-    });
-
     // Load CSV test data
     testData = await loadManualTestData();
-  });
-
-  afterAll(async () => {
-    try {
-      // Cleanup test data
-      if (testInventory) {
-        await db.models.Inventory.destroy({
-          where: { inventoryId: testInventory.inventoryId },
-        });
-      }
-      if (testCity) {
-        await db.models.City.destroy({ where: { cityId: testCity.cityId } });
-      }
-      if (db.sequelize) {
-        await db.sequelize.close();
-      }
-    } catch (error) {
-      console.error("Cleanup error:", error);
-    }
   });
 
   it("should validate emission factor calculations against manual test data", async () => {
@@ -108,7 +58,7 @@ describe("Emission Factor Validation Tests", () => {
 
     // Run the tests and collect results
     for (let i = 0; i < testData.length; i++) {
-      const result = await performCalculationTest(testData[i], testInventory);
+      const result = await performCalculationTest(testData[i], ctx.inventory);
       results.push(result);
     }
 
@@ -218,15 +168,11 @@ async function loadManualTestData(): Promise<ManualTestData[]> {
             row.methodology_name === "fuel-consumption"
               ? "fuel-combustion-consumption"
               : row.methodology_name,
-          methodology_status: row.methodology_status || "",
           fuel_type: row.fuel_type || "",
           co2_global_api: parseFloat(row["co2_global_api"]) || 0,
           ch4_global_api: parseFloat(row["ch4_global_api"]) || 0,
           n2o_global_api: parseFloat(row["n2o_global_api"]) || 0,
           units_in_global_api: row["units_in_GlobalAPI"] || "",
-          co2_gwp: parseInt(row["co2_gwp"]) || 1,
-          ch4_gwp: parseInt(row["ch4_gwp"]) || 28,
-          n2o_gwp: parseInt(row["n2o_gwp"]) || 265,
           total_fuel_value: parseFloat(row["total_fuel_value"]),
           total_fuel_units: row["total_fuel_units"],
           expected_co2e_tonnes: parseFloat(
@@ -245,19 +191,14 @@ async function performCalculationTest(
 ): Promise<TestResult> {
   try {
     // Query emission factors
-    const { emissionFactors, queryErrors } =
+    const { emissionFactors } =
       await createEmissionFactorsFromGlobalAPI(testData);
     const availableFactors = Object.keys(emissionFactors);
 
     if (availableFactors.length === 0) {
-      const errorMsg =
-        queryErrors.length > 0
-          ? `No emission factors found. Errors: ${queryErrors.join("; ")}`
-          : "No emission factors found";
-
       return {
         success: false,
-        error: errorMsg,
+        error: "No emission factors found",
         testData: formatTestData(testData),
         expected: testData.expected_co2e_tonnes,
         tolerance: TOLERANCE,
@@ -301,8 +242,6 @@ async function performCalculationTest(
       inventoryValueId: inventoryValue.id,
     });
 
-    // Use the system's calculation method
-
     let calculationResult;
     try {
       calculationResult = await CalculationService.calculateGasAmount(
@@ -332,16 +271,11 @@ async function performCalculationTest(
       throw error;
     }
 
-    // Debug: Log the actual calculation result structure
-    // CalculationService result
-
     let totalCO2eKg = 0;
     if (calculationResult.totalCO2e) {
       // Handle Decimal objects
       totalCO2eKg = parseFloat(calculationResult.totalCO2e.toString());
     }
-
-    // CalculationService totalCO2e
 
     // Convert to tonnes for comparison
     const calculatedCO2eTonnes = totalCO2eKg / 1000;
@@ -377,37 +311,23 @@ async function createEmissionFactorsFromGlobalAPI(testData: ManualTestData) {
   const emissionFactors: Record<string, EmissionsFactorAttributes> = {};
 
   // Create emission factor objects using Global API values from CSV
-  if (testData.co2_global_api > 0) {
-    emissionFactors["CO2"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.co2_global_api,
-      gas: "CO2",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
+  for (const [gas, value] of [
+    ["CO2", testData.co2_global_api],
+    ["CH4", testData.ch4_global_api],
+    ["N2O", testData.n2o_global_api],
+  ] as const) {
+    if (value > 0) {
+      emissionFactors[gas] = {
+        id: randomUUID(),
+        emissionsPerActivity: value,
+        gas,
+        units: testData.units_in_global_api,
+        region: "world",
+      };
+    }
   }
 
-  if (testData.ch4_global_api > 0) {
-    emissionFactors["CH4"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.ch4_global_api,
-      gas: "CH4",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
-  }
-
-  if (testData.n2o_global_api > 0) {
-    emissionFactors["N2O"] = {
-      id: randomUUID(),
-      emissionsPerActivity: testData.n2o_global_api,
-      gas: "N2O",
-      units: testData.units_in_global_api,
-      region: "world",
-    };
-  }
-
-  return { emissionFactors, queryErrors: [] };
+  return { emissionFactors };
 }
 
 function formatTestData(testData: ManualTestData) {

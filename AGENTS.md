@@ -1,5 +1,13 @@
 # CityCatalyst
 
+## Shared skills
+
+Edit `.agents/skills/<name>/`, including its `SKILL.md`, scripts and references. Cursor, Codex and [Kiro CLI 3.7.1+](https://kiro.dev/docs/cli/skills/#skill-scope) read this directory directly. Claude Code uses the committed copies in `.claude/skills/`. A normal clone needs no setup.
+
+After adding, changing, renaming or deleting a skill, run `python tools/sync_skills.py` from the repository root and commit both directories together. Reserve tracked files in `.claude/skills/` for generated copies. Run `python tools/sync_skills.py --check` to check for drift without writing files, as CI does.
+
+## Service checks
+
 Agents must invoke the convention checks for every service they touch before handing back work. These are local agent rules; do not add GitHub Actions jobs or deployment gates for them. Fix reported violations and include the commands and results in the handoff. If a check cannot run, state the blocker rather than claiming it passed.
 
 - Use the merge base with the branch's target as `<base>` (for a PR targeting develop: `git merge-base HEAD origin/develop`).

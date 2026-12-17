@@ -4,9 +4,9 @@ import { logger } from "@/modules/shared";
 /**
  * Server-side reader for the Global API endpoints the MEED+ module consumes.
  *
- * This supports the remaining Global API proxies and population lookup.
- * Canonical MEED reference routes use MeedApiService instead; their payloads
- * differ from these legacy responses. See docs/MeedEndpoints.md.
+ * The legacy MEED proxies and population lookup use this client. The
+ * canonical reference routes use MeedApiService and return different
+ * payloads. See docs/MeedEndpoints.md for the field mappings.
  *
  * All methods return `null` on upstream errors or missing data — screens
  * render precondition/empty states rather than failing.

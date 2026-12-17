@@ -136,6 +136,24 @@ describe("verifyObservations, value", () => {
     expect(v.issues).toEqual([]);
   });
 
+  it("sends conflicting compact scopes in one sentence to review", () => {
+    const quote = "Scope1 excludes the 1,200 tCO2e reported for Scope2.";
+    const [v] = verify(
+      obs({ quote, scope: "Scope1" }),
+      pageMap({ page: 1, text: quote, tables: [] }),
+    );
+    expect(v.fields.scope?.status).toBe("needs_review");
+  });
+
+  it("does not attach a scope from a separate sentence to the amount", () => {
+    const quote = "Scope 1 was excluded. Other emissions were 1,200 tCO2e.";
+    const [v] = verify(
+      obs({ quote }),
+      pageMap({ page: 1, text: quote, tables: [] }),
+    );
+    expect(v.fields.scope?.status).toBe("needs_review");
+  });
+
   it("records number_not_in_quote for a claimed 1,800", () => {
     const [v] = verify(obs({ value: "1,800" }), prose);
     expect(v.fields.value).toEqual({
@@ -803,6 +821,39 @@ describe("table context", () => {
       kind: "table",
       ...input,
     });
+
+  it("sends conflicting compact scopes in a single header to review", () => {
+    const header = "Scope1 excluding Scope2";
+    const rowLabel = table.rows[0][0];
+    const [v] = verify(
+      tableObs({
+        scope: "Scope1",
+        locator: { rowLabel, columnHeader: header },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [{ ...table, headers: ["Sector", header, "Other"] }],
+      }),
+    );
+    expect(v.fields.scope?.status).toBe("needs_review");
+  });
+
+  it("does not verify a parent GPC reference from a more specific row", () => {
+    const rowLabel = "I.1.1 Residential buildings";
+    const [v] = verify(
+      tableObs({
+        reference: "I.1",
+        locator: { rowLabel, columnHeader: "Scope 1" },
+      }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [{ ...table, rows: [[rowLabel, "196,407", "0"]] }],
+      }),
+    );
+    expect(v.fields.reference?.status).toBe("needs_review");
+  });
 
   it("verifies Scope 1 from the column header", () => {
     const [v] = verify(

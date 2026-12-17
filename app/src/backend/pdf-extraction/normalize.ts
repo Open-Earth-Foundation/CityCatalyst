@@ -89,7 +89,13 @@ export function parsePrintedNumber(
   }
   // Space grouping (regular, no-break, narrow no-break, thin space) between
   // digit groups of three. Parentheses and anything else fail the checks below.
-  body = body.replace(/(\d)[ \u00a0\u202f\u2009](?=\d{3}(?!\d))/g, "$1");
+  if (/[ \u00a0\u202f\u2009]/u.test(body)) {
+    if (
+      !/^[1-9]\d{0,2}(?:[ \u00a0\u202f\u2009]\d{3})+(?:[.,]\d+)?$/u.test(body)
+    )
+      return AMBIGUOUS;
+    body = body.replace(/[ \u00a0\u202f\u2009]/gu, "");
+  }
 
   if (/^\d+$/.test(body)) {
     const value = new Decimal(body);

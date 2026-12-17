@@ -606,13 +606,21 @@ function verifyTableContext(
 
   if (field === "rowLabel" || field === "reference") {
     const label = table.rows[row][0];
-    return cites(label, 0) && occurs(label, claim, tm)
+    const text = tm.normalize(label);
+    const target = tm.normalize(claim);
+    const matches = occurrences(text, target).some(
+      (start) =>
+        field !== "reference" ||
+        (!/[\p{L}\p{N}]\.$/u.test(text.slice(0, start)) &&
+          !/^\.[\p{L}\p{N}]/u.test(text.slice(start + target.length))),
+    );
+    return cites(label, 0) && matches
       ? { status: "verified", method: "row_label" }
       : review("visual_review_required");
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
-  if (field === "scope" && tm.normalize(own).search(COMBINED_SCOPE) >= 0)
+  if (field === "scope" && hasMultipleScopes(tm.normalize(own)))
     return review("visual_review_required");
   if (field === "unit") {
     const claimed = units(claim);
@@ -815,11 +823,16 @@ function yearOccurrences(
     : [];
 }
 
-function sameProseClause(text: string, start: number, date: Run, amount: Run) {
+function sameProseClause(
+  text: string,
+  start: number,
+  claim: Pick<Run, "start" | "end">,
+  amount: Run,
+) {
   return !CLAUSE_BREAK.test(
-    date.end <= amount.start
-      ? text.slice(start + date.end, start + amount.start)
-      : text.slice(start + amount.end, start + date.start),
+    claim.end <= amount.start
+      ? text.slice(start + claim.end, start + amount.start)
+      : text.slice(start + amount.end, start + claim.start),
   );
 }
 
@@ -871,7 +884,7 @@ function verifyContext(
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return review("visual_review_required");
   const quote = tm.normalize(ev.quote);
-  if (c.field === "scope" && quote.search(COMBINED_SCOPE) >= 0)
+  if (c.field === "scope" && hasMultipleScopes(quote))
     return review("visual_review_required");
   const text = tm.normalize(prose ?? page.text);
   const starts = quoteStarts(text, quote);
@@ -929,6 +942,14 @@ function verifyContext(
                 const to = from + claim.length;
                 return (
                   standalone(text, from, to) &&
+                  amounts.every((amount) =>
+                    sameProseClause(
+                      text,
+                      q,
+                      { start, end: start + claim.length },
+                      amount,
+                    ),
+                  ) &&
                   !compoundScopes.some(
                     (scope) =>
                       from < scope.index + scope[0].length && to > scope.index,
@@ -959,6 +980,14 @@ function verifyContext(
 
 const COMBINED_SCOPE =
   /(?<![\p{L}\p{N}])scope\s*[123](?:\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}]))+/giu;
+
+function hasMultipleScopes(text: string): boolean {
+  if (text.search(COMBINED_SCOPE) >= 0) return true;
+  const scopes = text.matchAll(
+    /(?<![\p{L}\p{N}])scope\s*([123])(?![\p{L}\p{N}])/giu,
+  );
+  return new Set(Array.from(scopes, (scope) => scope[1])).size > 1;
+}
 
 function maskCompoundScopes(text: string): string {
   return text.replace(COMBINED_SCOPE, (scope) => " ".repeat(scope.length));

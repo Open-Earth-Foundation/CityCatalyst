@@ -50,6 +50,11 @@ describe("parseMarkdownTables", () => {
     expect(t.id).toBe("p46_t1");
   });
 
+  it("keeps the last row before a Markdown horizontal rule", () => {
+    const [table] = parseMarkdownTables(TABLE_MD + "\n---", 46);
+    expect(table.rows).toHaveLength(2);
+  });
+
   it("returns no tables for prose", () => {
     expect(parseMarkdownTables("Residential: 1,200 tCO2e", 1)).toEqual([]);
   });

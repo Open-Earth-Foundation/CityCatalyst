@@ -29,6 +29,7 @@ import {
   plainUnit,
 } from "./normalize";
 import { INTERPRETATION_ISSUE_CODES } from "./interpretation";
+import { normalizeForQuoteMatch } from "./text-match";
 import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
@@ -205,6 +206,7 @@ export function convertObservations(
  */
 function checkGroups(
   candidates: CandidateOutput["observations"],
+  evidence: CandidateOutput["evidence"],
   fields: readonly AdapterField[],
   observationIds: string[],
 ): Issue[] {
@@ -223,6 +225,23 @@ function checkGroups(
   // group and the evidence item their value cites.
   const parts = new Map<string, number[]>();
   const items = new Map<string, number[]>();
+  // Model-assigned IDs can alias the same passage or table cell.
+  const locationById = new Map(
+    evidence.map((e) => [
+      e.id,
+      [
+        e.page,
+        e.kind,
+        normalizeForQuoteMatch(e.quote),
+        ...(e.kind === "table"
+          ? [
+              normalizeForQuoteMatch(e.locator?.rowLabel ?? ""),
+              normalizeForQuoteMatch(e.locator?.columnHeader ?? ""),
+            ]
+          : []),
+      ],
+    ]),
+  );
   const citing = new Map<string, number[]>();
   const add = (map: Map<string, number[]>, key: unknown[], index: number) => {
     const k = JSON.stringify(key);
@@ -248,7 +267,12 @@ function checkGroups(
     add(parts, [c.fieldId, c.group], index);
     add(items, [fieldGroup, c.group], index);
     const evidenceId = c.claimEvidence.value ?? null;
-    if (evidenceId !== null) add(citing, [fieldGroup, evidenceId], index);
+    if (evidenceId !== null)
+      add(
+        citing,
+        [fieldGroup, locationById.get(evidenceId) ?? evidenceId],
+        index,
+      );
   });
 
   const duplicateIssues = [...parts.values()]
@@ -281,9 +305,13 @@ function checkGroups(
         new Set(indexes.map((i) => candidates[i].group)).size > 1,
     )
     .flatMap(([key, indexes]) => {
-      const [fieldGroup, evidenceId] = JSON.parse(key) as [string, string];
+      const [fieldGroup] = JSON.parse(key) as [string, unknown];
       return indexes.map((index) =>
-        review(index, { check: "shared_evidence", fieldGroup, evidenceId }),
+        review(index, {
+          check: "shared_evidence",
+          fieldGroup,
+          evidenceId: candidates[index].claimEvidence.value!,
+        }),
       );
     });
   return [
@@ -309,6 +337,7 @@ export function buildCheckedResult(input: {
 
   const groupIssues = checkGroups(
     candidates,
+    evidence,
     input.adapter.fields,
     parsed.observationIds,
   );

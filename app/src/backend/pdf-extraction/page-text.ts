@@ -70,7 +70,11 @@ function findTableBlocks(lines: string[]): TableBlock[] {
     while (
       i < lines.length &&
       CELL_PIPE.test(lines[i]) &&
-      !(i + 1 < lines.length && isSeparator(splitRow(lines[i + 1])))
+      !(
+        i + 1 < lines.length &&
+        CELL_PIPE.test(lines[i + 1]) &&
+        isSeparator(splitRow(lines[i + 1]))
+      )
     ) {
       rows.push(splitRow(lines[i]));
       i += 1;

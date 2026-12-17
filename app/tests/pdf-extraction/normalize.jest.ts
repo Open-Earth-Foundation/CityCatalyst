@@ -63,6 +63,13 @@ describe("parsePrintedNumber", () => {
       issue: "ambiguous_number_format",
     });
   });
+  it.each(["2022 125", "0 500", "01 250"])(
+    "refuses a malformed grouping in %s",
+    (token) => {
+      expect(parsePrintedNumber(token, null).ok).toBe(false);
+    },
+  );
+
   it("accepts space-grouped digits", () => {
     const r = parsePrintedNumber("1 200,5", "de-DE");
     expect(r.ok && r.value.toString()).toBe("1200.5");

@@ -350,6 +350,27 @@ describe("the CRVA-like test adapter", () => {
     expect(result.qualityStatus).toBe("needs_review");
   });
 
+  it("detects two group indexes backed by aliases for the same passage", () => {
+    const result = run(
+      candidates(
+        [
+          meriName(0),
+          meriDescription(0),
+          meriName(1, "copy"),
+          meriDescription(1, "copy"),
+        ],
+        [evidence("copy", 14, MERI)],
+      ),
+    );
+    expect(result.issues).toEqual([
+      sharedEvidence("obs_1", "ev_meri"),
+      sharedEvidence("obs_2", "ev_meri"),
+      sharedEvidence("obs_3", "copy"),
+      sharedEvidence("obs_4", "copy"),
+    ]);
+    expect(result.qualityStatus).toBe("needs_review");
+  });
+
   it("sends one item's name and description to review when they sit under two indexes citing one sentence", () => {
     const result = run(
       candidates([

@@ -14,7 +14,7 @@ import { ButtonMedium } from "@/components/package/Texts/Button";
 import { HeadlineSmall } from "@/components/package/Texts/Headline";
 import { BodyLarge } from "@/components/package/Texts/Body";
 import { TitleSmall } from "@/components/package/Texts/Title";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { toaster } from "../ui/toaster";
 import { trackEvent } from "@/lib/analytics";
 

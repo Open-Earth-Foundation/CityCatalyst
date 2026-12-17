@@ -17,7 +17,7 @@ import { Box, Heading, HStack, Icon, Text } from "@chakra-ui/react";
 import FormattedThousandsNumber from "@/components/FormattedThousandsNumberInput";
 import { MdErrorOutline, MdInfoOutline } from "react-icons/md";
 import { Field } from "@/components/ui/field";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   NativeSelectField,
   NativeSelectRoot,
@@ -84,8 +84,9 @@ export default function SetPopulationDataStep({
         logger.error("Failed to find population data for city");
         return;
       }
-      setValue("cityPopulation", population.population);
-      setValue("cityPopulationYear", population.year);
+      // Coerce: OpenClimate sometimes returns population as a string (CC-1154).
+      setValue("cityPopulation", Number(population.population));
+      setValue("cityPopulationYear", Number(population.year));
     }
   }, [cityData, year, numberOfYearsDisplayed, setValue]);
 
@@ -100,8 +101,8 @@ export default function SetPopulationDataStep({
         logger.error("Failed to find population data for region");
         return;
       }
-      setValue("regionPopulation", population.population);
-      setValue("regionPopulationYear", population.year);
+      setValue("regionPopulation", Number(population.population));
+      setValue("regionPopulationYear", Number(population.year));
     }
   }, [regionData, year, numberOfYearsDisplayed, setValue]);
 
@@ -119,8 +120,8 @@ export default function SetPopulationDataStep({
       }
       const [{ datasource }] = countryData.population;
       setCountryPopulationSourceName(datasource.name);
-      setValue("countryPopulation", population.population);
-      setValue("countryPopulationYear", population.year);
+      setValue("countryPopulation", Number(population.population));
+      setValue("countryPopulationYear", Number(population.year));
       const keys = Object.keys(countryData.emissions);
       const sourceId = keys.find((id) => id.startsWith("UNFCCC"));
 

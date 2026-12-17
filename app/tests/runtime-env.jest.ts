@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
 
-import { getPublicRuntimeEnv } from "@/lib/runtime-env/keys";
+import { getPublicRuntimeEnv } from "@/modules/shared/runtime-env/keys";
 
 describe("getPublicRuntimeEnv", () => {
   const originalFlags = process.env.NEXT_PUBLIC_FEATURE_FLAGS;

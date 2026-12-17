@@ -45,7 +45,8 @@
  *                 description: |
  *                   Required when the inventory already has data. All existing values (manual data, connected
  *                   third-party data and notation keys) are replaced by the file. The replaced data is kept in
- *                   the inventory's version history and can be restored from there.
+ *                   the inventory's version history and can be restored from there. Since the stored values are
+ *                   deleted, the file is checked only against itself.
  *     responses:
  *       202:
  *         description: Import started; poll GET import status until completion.
@@ -59,6 +60,7 @@
  *         description: Unauthorized.
  */
 
+import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import FileParserService from "@/backend/FileParserService";
@@ -86,7 +88,7 @@ import { ImportStatusEnum } from "@/util/enums";
 import createHttpError from "http-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { createIngestRuntime } from "@/backend/ingest/http";
 import {
   ingestGhgiBuffer,
@@ -268,7 +270,7 @@ async function runApproveImportInBackground(args: {
       id: importedFileId,
       inventoryId,
       cityId,
-      userId,
+      userId: uploadedByOrOrphaned(userId),
     },
   });
 
@@ -404,6 +406,7 @@ async function runApproveImportInBackground(args: {
             transaction,
           },
         );
+        // CC-1406: file cityContext stays on import metadata; city master data wins.
         if (importSummary.errors.length > 0) {
           throw new Error(
             `Could not import all rows: ${importSummary.errors.join("; ")}`,
@@ -521,7 +524,7 @@ export const POST = apiHandler(
         id: importedFileId,
         inventoryId,
         cityId,
-        userId: session.user.id,
+        userId: uploadedByOrOrphaned(session.user.id),
       },
     });
 
@@ -623,7 +626,7 @@ export const POST = apiHandler(
             id: importedFileId,
             inventoryId,
             cityId,
-            userId: session.user.id,
+            userId: uploadedByOrOrphaned(session.user.id),
             importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
             lastUpdated: importedFile.lastUpdated,
           },

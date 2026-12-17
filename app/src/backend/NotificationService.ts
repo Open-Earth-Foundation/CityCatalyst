@@ -1,10 +1,10 @@
-import { smtpOptions } from "@/lib/email";
+import { smtpOptions } from "@/modules/shared/server";
 import AdminNotificationTemplate from "@/lib/emails/AdminNotificationTemplate";
 import { City } from "@/models/City";
 import { LANGUAGES, UserFileResponse } from "@/util/types";
 import { render } from "react-email";
 import { createTransport, type Transporter } from "nodemailer";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import EmailService from "./EmailService";
 
 export interface EmailOptions {

@@ -1,5 +1,5 @@
 import createHttpError from 'http-errors';
-import { logger } from '@/services/logger';
+import { logger } from '@/modules/shared';
 
 /**
  * Standardized permission error codes for resource-based permissions

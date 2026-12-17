@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared/logger";
 import { buildStructuredDocument } from "@/backend/StructuredDocumentArtifact";
 import { VISUAL_ANNOTATION_SCHEMA_VERSION } from "@/backend/MistralVisualAnnotation";
 

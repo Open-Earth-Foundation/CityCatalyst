@@ -215,8 +215,25 @@ extracted here, while the judge may still accept it.
   clean reference draft as a control (`clean_false_alarm_rate`). The judge sees
   the template the validator checks against. A detected defect must cite a
   finding.
-- **Editing**: resizing requests have a deterministic `length_ratio` band on every
-  edited chapter.
+- **Editing** checks the requested `length_ratio` on each resized chapter. The
+  judge sees earlier chat messages so it can verify values the user supplied.
+  Harbor Point also tests four suggested-answer cards about street trees,
+  project summary openings, monitoring indicators and timeline format. The
+  timeline selection adds a follow-up, for up to five chat turns. A separate
+  click on option B exercises the edit planner. Python checks the exact
+  replacement, its user quote and the target paragraph. The same editing judge
+  scores all cases. Card requirements count toward `case_pass_rate`. Only edits
+  contribute to `expected_change_rate`.
+
+Run the editing and viewer tests offline from `climate-advisor/`.
+
+```bash
+uv run pytest service/tests/test_cnb_benchmark_*.py -q
+node --test benchmark/cnb/tests/viewer.test.cjs
+```
+
+For a live editing run after approval for provider usage, use
+`uv run python -m benchmark.cnb.scripts.evaluate --fixture harbor-point-heat-resilience --stage editing --label harbor-editing`.
 
 ## Store runs in MLflow (draft)
 
@@ -362,7 +379,8 @@ calibration yet.
 | `core.py` | Loads and checks fixtures; stage 1 (extraction) judge input and scoring. |
 | `chapters.py` | Stage 2: production drafter and support check per chapter, then scoring. |
 | `verification.py` | Stage 3: seeds defects in the reference draft, runs the production validator, then scores. |
-| `editing.py` | Stage 4: production edit planner on each editing case, then scoring. |
+| `editing.py` | Stage 4 runs and scores edit requests, clarifications and suggested answers. |
+| `chat_options.py` | Runs the CNB chat prompt, question tool and reply handling against frozen evidence. |
 | `workspace.py` | The in-memory workspace the pipeline normally reads from the database. |
 | `judge.py` | Calls the judge model with a stage's judge prompt. |
 | `baseline.py` | Baseline validation, run compatibility and comparison summaries. |

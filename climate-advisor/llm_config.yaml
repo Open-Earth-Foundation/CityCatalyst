@@ -84,10 +84,13 @@ generation:
       max_gap_queries: 40
     cnb_edits:
       max_prompt_tokens: 50000
-      max_concurrency: 5
+      # One review wave for proposals touching up to 12 chapters.
+      max_concurrency: 12
       max_agent_turns: 12
       max_review_repairs: 2
       max_searches: 100
+      max_source_queries: 4
+      max_source_answer_chars: 12000
       timeout_seconds: 300
     cnb_validation:
       max_prompt_tokens: 50000
@@ -98,6 +101,7 @@ generation:
 # System Prompts
 prompts:
   cnb_chat_suggestions: "prompts/cnb/chat_suggestions.md"
+  cnb_gap_question: "prompts/cnb/gap_question.md"
   # Shared core prompt composed into every workflow
   core: "prompts/core.md"
 

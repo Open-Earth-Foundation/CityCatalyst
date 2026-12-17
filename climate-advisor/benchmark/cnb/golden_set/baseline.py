@@ -77,7 +77,7 @@ def evaluation_fingerprints(
                     ).hexdigest()
                     for name in (
                         "core.py", "chapters.py", "verification.py", "editing.py",
-                        "judge.py", "workspace.py",
+                        "chat_options.py", "judge.py", "workspace.py",
                     )
                 },
                 "judge_schemas": {
@@ -273,6 +273,11 @@ def rate_denominator(key: str, stage: dict[str, Any]) -> float | None:
     metrics = stage.get("metrics") or {}
     judgment = stage.get("judgment") or {}
     cases = judgment.get("cases") or []
+    outcomes = {
+        check["case_id"]: check["expected_outcome"]
+        for check in (stage.get("details") or {}).get("cases", [])
+        if "expected_outcome" in check
+    }
     counts = {
         "false_alarm_rate": lambda: metrics["model_findings"] - metrics["duplicate_findings"],
         "clean_false_alarm_rate": lambda: metrics["clean_model_findings"],
@@ -290,7 +295,11 @@ def rate_denominator(key: str, stage: dict[str, Any]) -> float | None:
         "defect_recall": lambda: len(judgment["defects"]),
         "strict_defect_recall": lambda: len(judgment["defects"]),
         "case_pass_rate": lambda: len((stage.get("details") or {})["cases"]),
-        "expected_change_rate": lambda: sum(len(c.get("expected_changes") or []) for c in cases),
+        # Card requirements count toward case success, but only edits change the draft.
+        "expected_change_rate": lambda: sum(
+            len(c.get("expected_changes") or []) for c in cases
+            if outcomes.get(c["case_id"], "edit") == "edit"
+        ),
         "preservation_rate": lambda: sum(len(c.get("preserved") or []) for c in cases),
         "pair_evidence_in_chapter": lambda: len((stage.get("details") or {})["evidence_retention"]),
     }

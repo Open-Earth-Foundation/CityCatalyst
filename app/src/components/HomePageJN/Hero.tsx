@@ -10,7 +10,7 @@ import { MdOutlineAspectRatio } from "react-icons/md";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { formatEmissions, formatNumber } from "@/util/helpers";
 import Link from "next/link";
-import { hasFeatureFlag, FeatureFlags } from "@/util/feature-flags";
+import { hasFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { CityWithProjectDataResponse, InventoryResponse } from "@/util/types";
 import { TitleMedium } from "@/components/package/Texts/Title";
 import { DisplayMedium } from "@/components/package/Texts/Display";

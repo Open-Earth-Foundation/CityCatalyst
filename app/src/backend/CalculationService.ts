@@ -1,4 +1,4 @@
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import type { ActivityValue } from "@/models/ActivityValue";
 import type { GasToCO2Eq } from "@/models/GasToCO2Eq";

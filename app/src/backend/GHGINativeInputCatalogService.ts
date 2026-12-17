@@ -6,7 +6,7 @@ import type { ImportedInventoryFile } from "@/models/ImportedInventoryFile";
 import type { PdfOcrJob } from "@/models/PdfOcrJob";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import { registerNativeInput } from "@/backend/NativeInputCatalogService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
 const GHGI_MODULE = "ghgi" as const;
 

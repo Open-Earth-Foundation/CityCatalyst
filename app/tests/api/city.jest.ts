@@ -3,6 +3,7 @@ import {
   beforeAll,
   beforeEach,
   describe,
+  expect,
   it,
   jest,
 } from "@jest/globals";
@@ -56,6 +57,7 @@ const invalidCity = {
 // Test users with different permission levels
 const collaboratorUserId = randomUUID();
 const orgAdminUserId = randomUUID();
+const projectAdminUserId = randomUUID();
 
 const collaboratorSession: AppSession = {
   user: { id: collaboratorUserId, role: Roles.User },
@@ -64,6 +66,11 @@ const collaboratorSession: AppSession = {
 
 const orgAdminSession: AppSession = {
   user: { id: orgAdminUserId, role: Roles.User },
+  expires: "1h",
+};
+
+const projectAdminSession: AppSession = {
+  user: { id: projectAdminUserId, role: Roles.User },
   expires: "1h",
 };
 
@@ -94,6 +101,10 @@ describe("City API", () => {
     await db.models.User.upsert({
       userId: orgAdminUserId,
       name: "ORG_ADMIN_USER",
+    });
+    await db.models.User.upsert({
+      userId: projectAdminUserId,
+      name: "PROJECT_ADMIN_USER",
     });
 
     project = (await Project.findOne({
@@ -126,6 +137,13 @@ describe("City API", () => {
       userId: orgAdminUserId,
       organizationId: organizationId,
     });
+
+    // Make projectAdminUser an admin of the city's project
+    await db.models.ProjectAdmin.create({
+      projectAdminId: randomUUID(),
+      userId: projectAdminUserId,
+      projectId: project.projectId,
+    });
   });
 
   beforeEach(async () => {
@@ -153,6 +171,9 @@ describe("City API", () => {
 
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
+    await db.models.ProjectAdmin.destroy({
+      where: { userId: projectAdminUserId },
+    });
     if (db.sequelize) await db.sequelize.close();
   });
 
@@ -286,7 +307,47 @@ describe("City API", () => {
     assert.equal(issues.length, 5);
   });
 
-  it("should delete a city", async () => {
+  it("should reject city deletion as collaborator", async () => {
+    // The collaborator really is a member of this city, so the denial comes
+    // from the role check and not from missing membership.
+    const membership = await db.models.CityUser.findOne({
+      where: { cityId: city.cityId, userId: collaboratorUserId },
+    });
+    expect(membership).not.toBeNull();
+
+    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+    const req = mockRequest();
+    const res = await deleteCity(req, {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(res, 403);
+    const { error } = await res.json();
+    assert.equal(
+      error.message,
+      "You do not have permission to delete this city",
+    );
+
+    expect(await City.findByPk(city.cityId)).not.toBeNull();
+  });
+
+  it("should reject city deletion as project admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(projectAdminSession));
+    const req = mockRequest();
+    const res = await deleteCity(req, {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(res, 403);
+    const { error } = await res.json();
+    assert.equal(
+      error.message,
+      "You do not have permission to delete this city",
+    );
+
+    expect(await City.findByPk(city.cityId)).not.toBeNull();
+  });
+
+  it("should delete a city as org admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: city.cityId }),
@@ -299,9 +360,34 @@ describe("City API", () => {
     assert.equal(data.country, cityData.country);
     assert.equal(data.region, cityData.region);
     assert.equal(data.area, cityData.area);
+
+    expect(await City.findByPk(city.cityId)).toBeNull();
   });
 
-  it("should not delete a non-existing city", async () => {
+  it("should delete a city as system admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(systemAdminSession));
+    const req = mockRequest();
+    const res = await deleteCity(req, {
+      params: Promise.resolve({ city: city.cityId }),
+    });
+    await expectStatusCode(res, 200);
+    const { deleted } = await res.json();
+    assert.equal(deleted, true);
+
+    expect(await City.findByPk(city.cityId)).toBeNull();
+  });
+
+  it("should not delete a non-existing city as org admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
+    const req = mockRequest();
+    const res = await deleteCity(req, {
+      params: Promise.resolve({ city: randomUUID() }),
+    });
+    await expectStatusCode(res, 404);
+  });
+
+  it("should not delete a non-existing city as system admin", async () => {
+    Auth.getServerSession = jest.fn(() => Promise.resolve(systemAdminSession));
     const req = mockRequest();
     const res = await deleteCity(req, {
       params: Promise.resolve({ city: randomUUID() }),

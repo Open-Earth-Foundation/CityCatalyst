@@ -19,7 +19,7 @@ import React from "react";
 import { useParams } from "next/navigation";
 import { useTranslation } from "@/i18n/client";
 import { TbInfoTriangle } from "react-icons/tb";
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 
 interface AccountFrozenWarningModalProps {
   isOpen: boolean;

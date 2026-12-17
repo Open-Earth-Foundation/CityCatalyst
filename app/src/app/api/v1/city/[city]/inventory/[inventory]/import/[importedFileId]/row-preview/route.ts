@@ -60,6 +60,83 @@
  *                       type: integer
  *                     skippedRows:
  *                       type: integer
+ *                     scopeWarnings:
+ *                       type: array
+ *                       description: |
+ *                         Imported rows whose scope is unknown or invalid and could not
+ *                         be set from the document, the reference or the activity type.
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           rowNumber:
+ *                             type: integer
+ *                           page:
+ *                             type: integer
+ *                             nullable: true
+ *                           text:
+ *                             type: string
+ *                             nullable: true
+ *                           sector:
+ *                             type: string
+ *                             nullable: true
+ *                           subsector:
+ *                             type: string
+ *                             nullable: true
+ *                           value:
+ *                             type: number
+ *                             nullable: true
+ *                             description: Total tCO2e; null when the row has no numeric total.
+ *                           gpcRefNo:
+ *                             type: string
+ *                           scope:
+ *                             type: string
+ *                             nullable: true
+ *                           scopeOrigin:
+ *                             type: string
+ *                             enum: [document, reference, activity-type, not-applicable, none]
+ *                           originalScope:
+ *                             type: string
+ *                             nullable: true
+ *                             description: The extraction's own scope, only when it differs from scope.
+ *                     inferredScopeRows:
+ *                       type: array
+ *                       description: |
+ *                         Imported rows whose scope was not read from the document:
+ *                         set from the GPC reference or the activity type, or not
+ *                         applicable. Rows held for a decision are not listed.
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           rowNumber:
+ *                             type: integer
+ *                           page:
+ *                             type: integer
+ *                             nullable: true
+ *                           text:
+ *                             type: string
+ *                             nullable: true
+ *                           sector:
+ *                             type: string
+ *                             nullable: true
+ *                           subsector:
+ *                             type: string
+ *                             nullable: true
+ *                           value:
+ *                             type: number
+ *                             nullable: true
+ *                             description: Total tCO2e; null when the row has no numeric total.
+ *                           gpcRefNo:
+ *                             type: string
+ *                           scope:
+ *                             type: string
+ *                             nullable: true
+ *                           scopeOrigin:
+ *                             type: string
+ *                             enum: [document, reference, activity-type, not-applicable, none]
+ *                           originalScope:
+ *                             type: string
+ *                             nullable: true
+ *                             description: The extraction's own scope, only when it differs from scope.
  *                     rows:
  *                       type: array
  *                       items:
@@ -78,7 +155,7 @@
  *                             nullable: true
  *                           status:
  *                             type: string
- *                             enum: [skipped, not-counted]
+ *                             enum: [skipped, not-counted, pending, imported]
  *                           issue:
  *                             type: string
  *                             enum:
@@ -92,8 +169,27 @@
  *                               - omitted-from-total
  *                               - reported-apart-from-total
  *                               - direction-unconfirmed
+ *                               - excluded-reference-unconfirmed
  *                               - reference-conflict
  *                               - skipped-in-review
+ *                               - gpc-parent-superseded
+ *                               - gpc-parent-gap
+ *                               - subsector-not-split-by-scope
+ *                               - gpc-subsector-total-at-risk
+ *                               - gpc-subsector-scope-combined
+ *                               - gpc-subsector-pending-review
+ *                               - merge-total-inclusion-mixed
+ *                           tonnes:
+ *                             type: number
+ *                             nullable: true
+ *                           parentSuperseded:
+ *                             type: object
+ *                             description: Subsector total replaced by its child rows; set for gpc-parent-superseded and gpc-parent-gap.
+ *                             properties:
+ *                               parentValue: { type: number, nullable: true }
+ *                               childrenSum: { type: number, nullable: true }
+ *                               childrenCount: { type: integer }
+ *                               gap: { type: number, nullable: true }
  *       400:
  *         description: File is not waiting for approval.
  *       401:
@@ -102,6 +198,7 @@
  *         description: Import file not found or access denied.
  */
 
+import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
 import { buildImportResult } from "@/backend/ImportResultBuilder";
 import { previewImportRows } from "@/backend/ImportRowPreviewService";
@@ -129,7 +226,7 @@ export const POST = apiHandler(async (req, { session, params }) => {
       id: importedFileId,
       inventoryId,
       cityId,
-      userId: session.user.id,
+      userId: uploadedByOrOrphaned(session.user.id),
     },
   });
   if (!importedFile) {

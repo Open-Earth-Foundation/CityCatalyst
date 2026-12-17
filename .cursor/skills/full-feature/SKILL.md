@@ -31,7 +31,7 @@ A complete feature in CityCatalyst touches up to 7 layers. Follow this order to 
 10. **RTK Query**: Add endpoints to `app/src/services/api.ts`
     - Query with `providesTags`
     - Mutation with `invalidatesTags`
-    - Add new tag type to `tagTypes` if needed
+    - Add new tag type to `tagTypes` in `src/modules/shared/base-api.ts` if needed
 
 ### Phase 4: Frontend UI
 

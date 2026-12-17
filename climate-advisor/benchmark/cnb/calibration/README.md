@@ -9,6 +9,10 @@ Piotr Nowakowski reviewed the labels on 2026-11-19 against the revised fixtures.
 The 20 Kraków and Richfield cases were approved again on 2026-12-09, when new
 facts changed those fixtures' requirements fingerprint. Their candidates and
 labels did not change.
+The eight Harbor Point labels await renewed approval because the new editing
+cases changed the fixture's requirements fingerprint. The calibration command
+skips these labels until a reviewer checks them against the updated fixture.
+
 A development family can be added separately, but all variants of a source fact
 must remain in one split.
 

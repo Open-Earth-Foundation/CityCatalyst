@@ -1,11 +1,15 @@
 import { db } from "@/models";
-import { type ECRFImportResult, type ECRFRowData } from "./ECRFImportService";
+import {
+  isRowOmittedFromTotal,
+  type ECRFImportResult,
+  type ECRFRowData,
+} from "./ECRFImportService";
 import VersionHistoryService from "./VersionHistoryService";
 import { randomUUID } from "node:crypto";
 import Decimal from "decimal.js";
 import type { Transaction } from "sequelize";
 import { decimalToBigInt } from "@/util/big_int";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import {
   MANUAL_INPUT_HIERARCHY,
   type Methodology,
@@ -60,6 +64,29 @@ export function importRowSkipReason(
     return toCanonical(row.notationKey) ? null : "unknown-notation-key";
   }
   return "no-value-or-notation-key";
+}
+
+/** Inferred GPC rows must not replace a notation already stored for that ref. */
+export function shouldSkipInferredNotationOverwrite(
+  existingUnavailableReason?: string | null,
+  refSource?: "document" | "inferred" | null,
+): boolean {
+  return Boolean(existingUnavailableReason) && refSource === "inferred";
+}
+
+/**
+ * Mixed notation keys on one GPC ref (e.g. Nairobi IV.2: NE then NO).
+ * First applied notation wins; later conflicting keys warn and do not overwrite.
+ */
+export function shouldSkipConflictingNotationOverwrite(
+  existingUnavailableReason?: string | null,
+  incomingUnavailableReason?: string | null,
+): boolean {
+  return (
+    Boolean(existingUnavailableReason) &&
+    Boolean(incomingUnavailableReason) &&
+    existingUnavailableReason !== incomingUnavailableReason
+  );
 }
 
 /** Options for import (e.g. PDF): default data source from file name. */
@@ -445,7 +472,9 @@ export default class InventoryImportService {
       if (!row.errors?.length) continue;
       skippedRows++;
       for (const message of row.errors) {
-        warnings.push(`Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: ${message}`);
+        warnings.push(
+          `Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: ${message}`,
+        );
       }
     }
 
@@ -550,6 +579,22 @@ export default class InventoryImportService {
                 ? "direct-measure"
                 : resolvedMethodology;
 
+              // One value has one omitFromTotal: rows that disagree are held
+              // in the review (merge-total-inclusion-mixed), never merged.
+              // The reference rule applies to both sides, so a value stored
+              // unflagged before that rule still merges with its new rows.
+              const rowOmittedFromTotal = isRowOmittedFromTotal(row);
+              if (
+                existingValue?.co2eq != null &&
+                isRowOmittedFromTotal({
+                  gpcRefNo: row.gpcRefNo,
+                  omitFromTotal: existingValue.omitFromTotal,
+                }) !== rowOmittedFromTotal
+              ) {
+                throw new Error(
+                  `${row.gpcRefNo} has rows counted in the total and rows left out of it; they cannot be merged into one value`,
+                );
+              }
               let inventoryValue;
               if (existingValue) {
                 // Accumulate co2eq when multiple rows share the same GPC reference
@@ -562,6 +607,10 @@ export default class InventoryImportService {
                 inventoryValue = await existingValue.update(
                   {
                     co2eq: accumulatedCo2eq,
+                    // Merged rows agree on the flag (checked above); this
+                    // also corrects a stale stored flag, and a notation key
+                    // stored first takes the row's flag.
+                    omitFromTotal: rowOmittedFromTotal,
                     co2eqYears: 100, // Default value
                     unavailableReason: null,
                     unavailableExplanation: null,
@@ -592,13 +641,11 @@ export default class InventoryImportService {
                     subCategoryId: row.subcategoryId ?? undefined,
                     co2eq: co2eqBigInt,
                     co2eqYears: 100, // Default value
+                    omitFromTotal: rowOmittedFromTotal,
                     inputMethodology: finalMethodology,
                     lastUpdated: new Date(),
                     ...(options?.sourceDocumentId
-                      ? withIncomingSourceDocument(
-                          {},
-                          options.sourceDocumentId,
-                        )
+                      ? withIncomingSourceDocument({}, options.sourceDocumentId)
                       : {}),
                   },
                   { transaction: rowTransaction },
@@ -651,13 +698,24 @@ export default class InventoryImportService {
                 }
               }
 
-              // Create ActivityValue if activity data or metadata is present, or when default data source from file is provided
+              // Create ActivityValue when activity/EF metadata or gases need exact tonnes kept (CC-1406).
               if (
                 row.activityAmount != null ||
                 row.activityType ||
                 row.activityUnit ||
                 row.activityDataSource ||
                 row.activityDataQuality ||
+                row.emissionFactorSource ||
+                row.emissionFactorDescription ||
+                row.emissionFactorUnit ||
+                row.emissionFactorYear != null ||
+                row.emissionFactorCO2 != null ||
+                row.emissionFactorCH4 != null ||
+                row.emissionFactorN2O != null ||
+                row.emissionFactorTotalCO2e != null ||
+                row.emissionFactorQuality ||
+                hasAnyGas ||
+                hasSignedNumericValue(totalCO2e) ||
                 options?.defaultActivityDataSource
               ) {
                 try {
@@ -834,6 +892,17 @@ export default class InventoryImportService {
                   // Set activity title for metadata (used for display) - MUST match the key used in activityData
                   metadata.activityTitle = activityTitle;
 
+                  // File labels for eCRF export (do not replace with schema defaults).
+                  if (row.activityType?.trim()) {
+                    metadata.ecrfActivityType = row.activityType.trim();
+                  }
+                  if (row.methodology?.trim()) {
+                    metadata.ecrfMethodology = row.methodology.trim();
+                  }
+                  if (row.activityUnit?.trim()) {
+                    metadata.ecrfActivityUnit = row.activityUnit.trim();
+                  }
+
                   // Store data source in metadata as sourceExplanation (for export/other purposes)
                   if (dataSource) {
                     metadata.sourceExplanation = dataSource;
@@ -856,6 +925,10 @@ export default class InventoryImportService {
                     metadata.emissionFactorUnit = row.emissionFactorUnit;
                   }
 
+                  if (row.emissionFactorYear != null) {
+                    metadata.emissionFactorYear = row.emissionFactorYear;
+                  }
+
                   if (row.emissionFactorCO2 != null) {
                     metadata.emissionFactorCO2 = row.emissionFactorCO2;
                   }
@@ -868,6 +941,23 @@ export default class InventoryImportService {
                   if (row.emissionFactorTotalCO2e != null) {
                     metadata.emissionFactorTotalCO2e =
                       row.emissionFactorTotalCO2e;
+                  }
+                  if (row.emissionFactorQuality?.trim()) {
+                    metadata.emissionFactorQuality =
+                      row.emissionFactorQuality.trim();
+                  }
+                  // Exact tonnes for export (bigint kg alone truncates sub-kg fractions).
+                  if (hasSignedNumericValue(totalCO2e)) {
+                    metadata.ecrfTotalCO2e = totalCO2e;
+                  }
+                  if (typeof co2Val === "number" && !isNaN(co2Val)) {
+                    metadata.ecrfCo2 = co2Val;
+                  }
+                  if (typeof ch4Val === "number" && !isNaN(ch4Val)) {
+                    metadata.ecrfCh4 = ch4Val;
+                  }
+                  if (typeof n2oVal === "number" && !isNaN(n2oVal)) {
+                    metadata.ecrfN2o = n2oVal;
                   }
 
                   // emissionFactorType is a UUID field that we don't have in eCRF files
@@ -950,9 +1040,37 @@ export default class InventoryImportService {
                 return "skipped";
               }
 
-              // Create or update inventory value with notation key
-              // Note: eCRF files don't typically include explanation, so we use a default
-              const unavailableExplanation = `Imported from eCRF file with notation key: ${row.notationKey}`;
+              // CIRIS energy-generation lines with no GPC were inferred onto I.4.1
+              // and overwrote a stated NO/IE. Only a row that named the GPC may
+              // replace an existing notation.
+              if (
+                shouldSkipInferredNotationOverwrite(
+                  existingValue?.unavailableReason,
+                  row.review?.refSource,
+                )
+              ) {
+                rowWarnings.push(
+                  `Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: Notation key "${row.notationKey}" was not applied because ${row.gpcRefNo} already has a notation from a stated GPC row`,
+                );
+                return "skipped";
+              }
+
+              // CC-1406: first notation on a ref wins when later rows mix NE/NO/IE.
+              if (
+                shouldSkipConflictingNotationOverwrite(
+                  existingValue?.unavailableReason,
+                  unavailableReason,
+                )
+              ) {
+                rowWarnings.push(
+                  `Row ${excelRowNumber(row.rowIndex, row.sourceRowNumber)}: Notation key "${row.notationKey}" was not applied because ${row.gpcRefNo} already has notation "${existingValue?.unavailableReason}" (first notation wins)`,
+                );
+                return "skipped";
+              }
+
+              const unavailableExplanation =
+                row.notationExplanation?.trim() ||
+                `Imported from eCRF file with notation key: ${row.notationKey}`;
 
               const notationValue = existingValue
                 ? await existingValue.update(
@@ -998,6 +1116,33 @@ export default class InventoryImportService {
                 notationValue,
                 rowTransaction,
               );
+
+              // CC-1406: keep AD source/quality on notation-only CIRIS rows.
+              if (row.activityDataSource || row.activityDataQuality) {
+                const notationMeta: Record<string, string> = {
+                  activityTitle: "notation-key",
+                };
+                if (row.activityDataSource?.trim()) {
+                  notationMeta.sourceExplanation = row.activityDataSource.trim();
+                }
+                if (row.activityDataQuality?.trim()) {
+                  notationMeta.dataQuality = row.activityDataQuality.trim();
+                }
+                const notationActivity = await db.models.ActivityValue.create(
+                  {
+                    id: randomUUID(),
+                    inventoryValueId: notationValue.id,
+                    metadata: notationMeta,
+                    lastUpdated: new Date(),
+                  },
+                  { transaction: rowTransaction },
+                );
+                await recordVersion(
+                  "ActivityValue",
+                  notationActivity,
+                  rowTransaction,
+                );
+              }
             } else {
               // Skip rows with no emission values and no notation key
               rowWarnings.push(

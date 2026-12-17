@@ -62,6 +62,7 @@ function render(mappingOverrides: Record<string, string> = {}) {
       <ChakraProvider value={defaultSystem}>
         <ImportRowIssues
           t={t}
+          lng="en"
           cityId="city-1"
           inventoryId="inventory-1"
           importedFileId="file-1"
@@ -160,6 +161,32 @@ it("shows each rejected row with its source, status and reason", () => {
   ]);
 });
 
+it("shows the parent value, children sum and gap of a superseded subsector", () => {
+  preview = {
+    totalRows: 2,
+    importedRows: 1,
+    skippedRows: 1,
+    skippedByIssue: { "gpc-parent-gap": 1 },
+    rows: [
+      outcome(2, {
+        gpcRefNo: "I.3",
+        issue: "gpc-parent-gap",
+        parentSuperseded: {
+          parentValue: 500,
+          childrenSum: 300,
+          childrenCount: 1,
+          gap: 200,
+        },
+      }),
+    ],
+  };
+  render({});
+  const reason = container.querySelector("tbody tr td:last-child")?.textContent;
+  expect(reason).toBe(
+    'import-row-issue-gpc-parent-gap:{"notationKey":null,"parentValue":"500","childrenSum":"300","childrenCount":1,"gap":"200"}',
+  );
+});
+
 it("collapses long lists until the user asks for all rows", () => {
   preview = {
     totalRows: 12,
@@ -190,4 +217,79 @@ it("confirms when every row will be imported", () => {
 
   expect(container.textContent).toContain('import-rows-all-ok:{"count":3}');
   expect(container.querySelector("table")).toBeNull();
+});
+
+function scopeRow(
+  rowNumber: number,
+  scopeOrigin: "reference" | "activity-type" | "not-applicable" | "none",
+  gpcRefNo: string,
+  scope: string | null,
+) {
+  return {
+    rowNumber,
+    page: 4,
+    text: "Wastewater",
+    sector: "Waste",
+    subsector: "Wastewater",
+    value: 10,
+    gpcRefNo,
+    scope,
+    scopeOrigin,
+    originalScope: null,
+  };
+}
+
+it("shows nothing for rows whose scope was deduced", () => {
+  preview = {
+    totalRows: 3,
+    importedRows: 3,
+    skippedRows: 0,
+    skippedByIssue: {},
+    rows: [],
+    reviewRows: [],
+    scopeWarnings: [],
+    inferredScopeRows: [
+      scopeRow(2, "reference", "III.1.2", "1"),
+      scopeRow(3, "activity-type", "I.6.2", "2"),
+      scopeRow(4, "not-applicable", "I.4.4", null),
+    ],
+  };
+  render();
+
+  expect(container.textContent).toContain('import-rows-all-ok:{"count":3}');
+  expect(container.textContent).not.toContain("III.1.2");
+  expect(container.textContent).not.toContain("I.4.4");
+  expect(container.querySelector("table")).toBeNull();
+  expect(container.querySelector('[role="img"]')).toBeNull();
+});
+
+it("lists rows whose scope needs a check as plain lines", () => {
+  preview = {
+    totalRows: 2,
+    importedRows: 2,
+    skippedRows: 0,
+    skippedByIssue: {},
+    rows: [],
+    reviewRows: [],
+    scopeWarnings: [
+      scopeRow(7, "none", "X.9.9", null),
+      scopeRow(8, "none", "I.1.1", "Scope 9"),
+    ],
+    inferredScopeRows: [scopeRow(2, "reference", "III.1.2", "1")],
+  };
+  render();
+
+  const warnings = container.querySelector(
+    '[data-testid="import-scope-warnings"]',
+  );
+  expect(warnings).not.toBeNull();
+  expect(warnings!.querySelector("table")).toBeNull();
+  expect(warnings!.textContent).toContain("import-scope-warning");
+  expect(warnings!.textContent).toContain(
+    'import-scope-warning-row:{"row":7,"reference":"X.9.9","scope":"import-scope-missing"}',
+  );
+  expect(warnings!.textContent).toContain(
+    'import-scope-warning-row:{"row":8,"reference":"I.1.1","scope":"Scope 9"}',
+  );
+  expect(container.textContent).not.toContain("III.1.2");
 });

@@ -7,7 +7,7 @@ import {
   MdOutlineFactory,
 } from "react-icons/md";
 import { SectorColors, SubSectorColors } from "@/lib/theme/custom-colors";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 
  
 export const SUPPORT_EMAIL = "info@openearth.org";

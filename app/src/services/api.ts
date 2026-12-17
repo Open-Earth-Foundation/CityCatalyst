@@ -1,4 +1,4 @@
-import { env } from "@/lib/runtime-env";
+import { env } from "@/modules/shared";
 import {
   type CityAttributes,
   type InventoryAttributes,
@@ -74,6 +74,7 @@ import {
   ConfirmConceptNoteChapterRequest,
   ConceptNoteChapterValidationResponse,
   ConceptNoteDraftState,
+  ConceptNotePreview,
   ConceptNoteChatThreadListResponse,
   ConceptNoteRun,
   ConceptNoteRunListResponse,
@@ -122,6 +123,7 @@ import type {
 } from "@/util/types/meed";
 import type { GeoJSON } from "geojson";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { baseApi } from "@/modules/shared";
 
 export interface BulkInventoryImportItemCountsDto {
   total: number;
@@ -167,65 +169,7 @@ export interface BulkInventoryImportJobDetailDto extends BulkInventoryImportJobD
   items: BulkInventoryImportItemDto[];
 }
 
-export const api = createApi({
-  reducerPath: "api",
-  tagTypes: [
-    "UserInfo",
-    "UserPermissions",
-    "InventoryProgress",
-    "UserInventories",
-    "SubSectorValue",
-    "InventoryValue",
-    "ActivityValue",
-    "UserData",
-    "FileData",
-    "CityData",
-    "ReportResults",
-    "YearlyReportResults",
-    "SectorBreakdown",
-    "Inventory",
-    "CitiesAndInventories",
-    "Inventories",
-    "Invites",
-    "Organizations",
-    "OrganizationInvite",
-    "Projects",
-    "Organization",
-    "Project",
-    "ProjectUsers",
-    "UserAccessStatus",
-    "Cities",
-    "Hiap",
-    "HiapJobs",
-    "Themes",
-    "Client",
-    "CityDashboard",
-    "Modules",
-    "GHGIDashboard",
-    "HiapDashboard",
-    "Authz",
-    "CCRADashboard",
-    "ProjectModules",
-    "Modules",
-    "ActionPlan",
-    "VersionHistory",
-    "PersonalAccessToken",
-    "Webhook",
-    "AdminModules",
-    "Meed",
-    "MeedRanking",
-    "MeedPlan",
-    "ConceptNoteRuns",
-    "ConceptNoteChatThreads",
-    "ConceptNoteUpload",
-    "ConceptNoteDraft",
-    "ConceptNoteEdits",
-    "BulkInventoryImport",
-    "ConceptNoteApplicationContext",
-    "ConceptNoteFundingCatalogue",
-    "ConceptNoteFunderImport",
-  ],
-  baseQuery: fetchBaseQuery({ baseUrl: "/api/v1/", credentials: "include" }),
+export const api = baseApi.injectEndpoints({
   endpoints: (builder) => {
     return {
       getCitiesAndYears: builder.query<CityAndYearsResponse[], void>({
@@ -2112,12 +2056,15 @@ export const api = createApi({
           redirectUri,
           codeChallenge,
           scope,
+          nonce,
           csrfToken,
         }: {
           clientId: string;
           redirectUri: string;
           codeChallenge: string;
           scope: string;
+          /** OpenID Connect nonce from the authorization request, if any. */
+          nonce?: string;
           csrfToken: string;
         }) => ({
           method: "POST",
@@ -2127,6 +2074,7 @@ export const api = createApi({
             redirectUri,
             codeChallenge,
             scope,
+            nonce,
             csrfToken,
           },
         }),
@@ -2153,51 +2101,6 @@ export const api = createApi({
         },
         transformResponse: (response: { data: CityLocationResponse[] }) =>
           response.data,
-      }),
-      getClients: builder.query<Client[], void>({
-        query: () => `client/`,
-        transformResponse: (response: { data: Client[] }) => response.data,
-        providesTags: ["Client"],
-      }),
-      addClient: builder.mutation({
-        query: ({
-          redirectUri,
-          name,
-          description,
-        }: {
-          redirectUri: string;
-          name: Record<string, string>;
-          description: Record<string, string>;
-        }) => ({
-          method: "POST",
-          url: `/client/`,
-          body: {
-            redirectUri,
-            name,
-            description,
-          },
-        }),
-        transformResponse: (response: { data: Client }) => response.data,
-        invalidatesTags: ["Client"],
-      }),
-      deleteClient: builder.mutation<void, string>({
-        query: (clientId: string) => ({
-          method: "DELETE",
-          url: `/client/${clientId}`,
-        }),
-        invalidatesTags: ["Client"],
-      }),
-      getAuthzs: builder.query<Authz[], void>({
-        query: () => `/user/clients/`,
-        transformResponse: (response: { data: Authz[] }) => response.data,
-        providesTags: ["Authz"],
-      }),
-      revokeAuthz: builder.mutation<void, string>({
-        query: (clientId: string) => ({
-          method: "DELETE",
-          url: `/user/clients/${clientId}/`,
-        }),
-        invalidatesTags: ["Authz"],
       }),
       enableProjectModuleAccess: builder.mutation({
         query: (data: { projectId: string; moduleId: string }) => ({
@@ -2706,6 +2609,19 @@ export const api = createApi({
           { type: "ConceptNoteFunderImport", id: runId },
         ],
       }),
+      getConceptNotePreview: builder.query<
+        ConceptNotePreview,
+        { cityId: string; runId: string }
+      >({
+        query: ({ cityId, runId }) => ({
+          url: `concept-notes/${runId}/preview/`,
+          params: { city_id: cityId },
+        }),
+        providesTags: (_result, _error, { runId }) => [
+          { type: "ConceptNoteDraft", id: runId },
+          { type: "ConceptNoteEdits", id: runId },
+        ],
+      }),
       getConceptNoteDraft: builder.query<ConceptNoteDraftState, string>({
         query: (runId) => `concept-notes/${runId}/draft/`,
         providesTags: (_result, _error, runId) => [
@@ -3134,12 +3050,7 @@ export const {
   useGetCityHIAPDashboardQuery,
   useGetCityCCRADashboardQuery,
   useGetCityDashboardQuery,
-  useGetClientQuery,
-  useGenerateCodeMutation,
   useGetUserPermissionsQuery,
-  useGetClientsQuery,
-  useAddClientMutation,
-  useDeleteClientMutation,
   useEnableProjectModuleAccessMutation,
   useDisableProjectModuleAccessMutation,
   useGetHiapJobsQuery,

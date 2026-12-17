@@ -64,8 +64,9 @@ The fixture preserves the printed amount and attributes the percentage to the ta
 
 - `approval`: review status, reviewer/date, and source/template/requirements
   fingerprints. Approved
-  records require an actual human review date. Harbor Point is approved
-  (2026-11-19). Kraków and Richfield were approved again on 2026-12-09, after
+  records require an actual human review date. Harbor Point awaits review
+  after adding four suggested-answer cases and a clicked edit option.
+  Kraków and Richfield were approved again on 2026-12-09, after
   facts were added on their previously unscored pages, two evidence locators
   were widened to every page where their passage occurs, and one table-row
   passage was trimmed of its pipes. Those edits changed their requirements
@@ -101,8 +102,11 @@ The fixture preserves the printed amount and attributes the percentage to the ta
   the chapters a correct finding should involve, and the validator categories
   that would count as a strict match.
 - `editing`: cases with the instruction, optional focused chapter and recent
-  messages, the expected outcome (`edit` or `clarification`), the chapters the
-  edit may change, statements that must change, and statements that must survive.
+  messages, the expected outcome (`edit`, `clarification` or `question_card`),
+  allowed chapters, expected changes and statements to preserve. Card cases
+  use `expected_changes` for answer requirements and leave the draft intact.
+  `pick_first_option` exercises a follow-up reply. An `option_selection` edit
+  must apply the chosen wording verbatim to its target paragraph.
 
 ## Human approval and requirement consistency
 
@@ -240,8 +244,9 @@ time to keep provider load bounded. `--run-id` names the run folder (default: UT
 existing run is never overwritten. There is no `--repeats` flag; run again and
 compare the runs with `benchmark.cnb.scripts.compare`. A full run makes one
 extraction, one draft per chapter, validator passes per chapter on the seeded
-and the clean reference draft, up to six edit plans with review per fixture, and
-five judge calls per fixture. Nothing runs it automatically. See [benchmark.md](../benchmark.md) for
+and the clean reference draft, up to seven edit plans per fixture, and five
+judge calls per fixture. Harbor Point adds up to five chat turns. Nothing
+runs it automatically. See [benchmark.md](../benchmark.md) for
 comparing runs and baseline approval.
 
 Live execution requires `OPENROUTER_API_KEY` and the usual Climate Advisor

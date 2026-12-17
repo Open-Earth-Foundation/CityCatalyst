@@ -1,5 +1,10 @@
 import createHttpError from "http-errors";
 
+import {
+  cirisMissingEcrf3,
+  isCirisSheetList,
+} from "@/backend/ciris-workbook";
+import { isNiccdiesSheetList } from "@/backend/ingest/niccdies-workbook";
 import FileParserService, {
   type ParsedFileData,
 } from "@/backend/FileParserService";
@@ -14,8 +19,15 @@ import {
 export const MAX_FILE_SIZE_MB = INVENTORY_IMPORT_MAX_FILE_SIZE_MB;
 export const MAX_FILE_SIZE = INVENTORY_IMPORT_MAX_FILE_SIZE_BYTES;
 
-// Accepted file formats for inventory import (xlsx/csv = eCRF; pdf = Path C AI extraction)
+// Stored/parsed kinds (xlsm uploads normalize to xlsx).
 export const ACCEPTED_FILE_FORMATS = ["xlsx", "csv", "pdf"] as const;
+/** Extensions accepted on upload; .xlsm is treated as xlsx for parse/storage. */
+export const ACCEPTED_UPLOAD_EXTENSIONS = [
+  "xlsx",
+  "xlsm",
+  "csv",
+  "pdf",
+] as const;
 
 export type AcceptedFileFormat = (typeof ACCEPTED_FILE_FORMATS)[number];
 
@@ -26,10 +38,17 @@ export interface ValidationResult {
   fileType?: AcceptedFileFormat;
   fileSize?: number;
   detectedColumns?: Record<string, number>; // Column name -> index mapping
-  /** True when file is CIRIS (CDP) format: has eCRF_3 sheet but should use AI extraction (Path B). */
+  /**
+   * True when file is CIRIS (CDP) format with eCRF_3. Import uses deterministic
+   * Path A; the flag still drives selective parse, Report reconcile, and column ignore.
+   */
   isCIRIS?: boolean;
+  /** CIRIS-like workbook with no eCRF_3 tab (e.g. older packs) — reject clearly. */
+  cirisWithoutEcrf?: boolean;
   /** True when file is BIOMATEC format (Spanish multi-sector Excel). */
   isBIOMATEC?: boolean;
+  /** True when file is a NICCDIES GHG Local workbook. Path A, not AI. */
+  isNICCDIES?: boolean;
   /** Which format adapter family was detected for this file, if any. */
   adapterType?: AdapterType;
   /** True when the file contains data for multiple cities/organizations. */
@@ -56,23 +75,27 @@ export default class FileValidatorService {
    * @returns true if file type is accepted, throws error otherwise
    */
   public static validateFileType(file: File): AcceptedFileFormat {
-    // GHGI wizard still allowlists xlsx/csv/pdf. Core ingest uses
+    // GHGI wizard allowlists xlsx/xlsm/csv/pdf. Core ingest uses
     // detectCoarseFileKind (CC-959) for pdf|xlsx|csv|md|zip|unknown.
     const fileExtension = file.name.split(".").pop()?.toLowerCase();
 
     if (!fileExtension) {
       throw new createHttpError.BadRequest(
         "File must have an extension. Accepted formats are: " +
-          ACCEPTED_FILE_FORMATS.join(", "),
+          ACCEPTED_UPLOAD_EXTENSIONS.join(", "),
       );
     }
 
-    if (!ACCEPTED_FILE_FORMATS.includes(fileExtension as AcceptedFileFormat)) {
+    if (
+      !(ACCEPTED_UPLOAD_EXTENSIONS as readonly string[]).includes(fileExtension)
+    ) {
       throw new createHttpError.BadRequest(
-        `Invalid file type. Accepted formats are: ${ACCEPTED_FILE_FORMATS.join(", ")}`,
+        `Invalid file type. Accepted formats are: ${ACCEPTED_UPLOAD_EXTENSIONS.join(", ")}`,
       );
     }
 
+    // CIRIS templates ship as .xlsm; macros are ignored, cell data is xlsx.
+    if (fileExtension === "xlsm") return "xlsx";
     return fileExtension as AcceptedFileFormat;
   }
 
@@ -167,7 +190,9 @@ export default class FileValidatorService {
     const warnings: string[] = [...basicValidation.warnings];
     const detectedColumns: Record<string, number> = {};
     let isCIRIS = false;
+    let cirisWithoutEcrf = false;
     let isBIOMATEC = false;
+    let isNICCDIES = false;
     let adapterType: AdapterType | undefined;
     let isMultiCity: boolean | undefined;
     let headerKey: string | undefined;
@@ -177,22 +202,37 @@ export default class FileValidatorService {
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
 
-      // Parse the file
+      // Parse the file (CIRIS selectively loads eCRF_3 + Report)
       const parsedData = await FileParserService.parseFile(
         buffer,
         basicValidation.fileType,
       );
 
-      // CIRIS (CDP) format: has eCRF_3 sheet but is a multi-sheet workbook for CDP; route to Path B (AI extraction)
       if (parsedData.fileType === "xlsx") {
-        isCIRIS = this.isCIRISFormat(parsedData);
-        if (!isCIRIS) {
+        const sourceNames =
+          parsedData.sourceSheetNames ?? parsedData.sheets.map((s) => s.name);
+        isNICCDIES =
+          parsedData.isNICCDIES === true ||
+          this.isNICCDIESFormat(parsedData) ||
+          isNiccdiesSheetList(sourceNames);
+        cirisWithoutEcrf = !isNICCDIES && cirisMissingEcrf3(sourceNames);
+        isCIRIS =
+          !isNICCDIES &&
+          (parsedData.isCIRIS === true ||
+            this.isCIRISFormat(parsedData) ||
+            isCirisSheetList(sourceNames));
+        if (cirisWithoutEcrf) {
+          isCIRIS = false;
+          errors.push(
+            "This CIRIS workbook does not contain an eCRF_3 sheet. Only CIRIS files with eCRF_3 are supported for deterministic import.",
+          );
+        } else if (!isCIRIS && !isNICCDIES) {
           isBIOMATEC = this.isBIOMATECFormat(parsedData);
         }
       }
 
       // Format adapter detection (runs for non-CIRIS, non-BIOMATEC files only)
-      if (!isCIRIS && !isBIOMATEC) {
+      if (!isCIRIS && !cirisWithoutEcrf && !isBIOMATEC && !isNICCDIES) {
         const adapterDetection = FormatAdapterService.detect(parsedData);
         if (adapterDetection.adapterType) {
           adapterType = adapterDetection.adapterType;
@@ -203,14 +243,12 @@ export default class FileValidatorService {
         }
       }
 
-      // Validate structure based on file type
-      if (parsedData.fileType === "xlsx") {
-        // For eCRF XLSX files, validate sheet structure
+      // Validate structure based on file type (skip eCRF checks when CIRIS has no eCRF_3)
+      if (parsedData.fileType === "xlsx" && !cirisWithoutEcrf && !isNICCDIES) {
         const structureValidation = this.validateECRFStructure(parsedData);
         errors.push(...structureValidation.errors);
         warnings.push(...structureValidation.warnings);
-      } else {
-        // For CSV files, validate single sheet structure
+      } else if (parsedData.fileType === "csv") {
         const structureValidation = this.validateCSVStructure(parsedData);
         errors.push(...structureValidation.errors);
         warnings.push(...structureValidation.warnings);
@@ -224,7 +262,7 @@ export default class FileValidatorService {
       }
 
       // Detect and map required columns
-      if (parsedData.primarySheet) {
+      if (parsedData.primarySheet && !cirisWithoutEcrf && !isNICCDIES) {
         const columnMapping = this.detectRequiredColumns(
           parsedData.primarySheet.headers,
         );
@@ -245,7 +283,9 @@ export default class FileValidatorService {
       detectedColumns:
         Object.keys(detectedColumns).length > 0 ? detectedColumns : undefined,
       isCIRIS: isCIRIS || undefined,
+      cirisWithoutEcrf: cirisWithoutEcrf || undefined,
       isBIOMATEC: isBIOMATEC || undefined,
+      isNICCDIES: isNICCDIES || undefined,
       adapterType,
       isMultiCity: isMultiCity || undefined,
       headerKey,
@@ -272,24 +312,29 @@ export default class FileValidatorService {
   }
 
   /**
-   * Detect CIRIS (CDP) format: XLSX with eCRF_3 sheet and many other sheets or CDP/CIRIS-specific sheet names.
-   * CIRIS files should use Path B (AI extraction from eCRF_3) instead of standard eCRF processing.
+   * Detect CIRIS (CDP) format: XLSX/XLSM with eCRF_3 plus CIRIS helper sheets.
+   * After selective parse only eCRF_3 + Report may remain — still treat as CIRIS.
    */
+  public static isNICCDIESFormat(parsedData: ParsedFileData): boolean {
+    if (parsedData.isNICCDIES) return true;
+    if (parsedData.fileType !== "xlsx") return false;
+    const names =
+      parsedData.sourceSheetNames ??
+      parsedData.sheets?.map((s) => s.name) ??
+      [];
+    if (names.length === 0) return false;
+    return isNiccdiesSheetList(names);
+  }
+
   public static isCIRISFormat(parsedData: ParsedFileData): boolean {
-    if (!parsedData.sheets?.length || parsedData.fileType !== "xlsx") {
-      return false;
-    }
-    const hasECRF3 = parsedData.sheets.some((s) =>
-      s.name.toLowerCase().includes("ecrf_3"),
-    );
-    if (!hasECRF3) return false;
-    const sheetCount = parsedData.sheets.length;
-    const cirisIndicators =
-      /ciris|cdp|overview|summary|boundary|governance|city information|disclosure|questionnaire/i;
-    const hasCIRISSheets = parsedData.sheets.some((s) =>
-      cirisIndicators.test(s.name),
-    );
-    return sheetCount > 5 || hasCIRISSheets;
+    if (parsedData.isCIRIS) return true;
+    if (parsedData.fileType !== "xlsx") return false;
+    const names =
+      parsedData.sourceSheetNames ??
+      parsedData.sheets?.map((s) => s.name) ??
+      [];
+    if (names.length === 0) return false;
+    return isCirisSheetList(names);
   }
 
   /**
@@ -664,8 +709,9 @@ export default class FileValidatorService {
       {
         key: "emissionFactorSource",
         terms: [
+          "emission factor - source",
           "emission factor source",
-          "emission_factor_source",
+          "ef - source",
           "ef source",
           "ef_source",
         ],
@@ -673,10 +719,20 @@ export default class FileValidatorService {
       {
         key: "emissionFactorDescription",
         terms: [
+          "emission factor - description",
           "emission factor description",
-          "emission_factor_description",
+          "ef - description",
           "ef description",
           "ef_description",
+        ],
+      },
+      {
+        key: "emissionFactorYear",
+        terms: [
+          "emission factor - year",
+          "emission factor year",
+          "ef - year",
+          "ef year",
         ],
       },
       // Emission factor value columns (CO2, CH4, N2O, Unit, Total CO2e)
@@ -685,6 +741,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - unit",
           "emission factor unit",
+          "ef - unit",
           "ef unit",
           "ef_unit",
         ],
@@ -694,6 +751,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - co2",
           "emission factor co2",
+          "ef - co2",
           "ef co2",
           "ef_co2",
         ],
@@ -703,6 +761,8 @@ export default class FileValidatorService {
         terms: [
           "emission factor - ch4",
           "emission factor ch4",
+          "ef - ch4",
+          "ef- ch4",
           "ef ch4",
           "ef_ch4",
         ],
@@ -712,6 +772,7 @@ export default class FileValidatorService {
         terms: [
           "emission factor - n2o",
           "emission factor n2o",
+          "ef - n2o",
           "ef n2o",
           "ef_n2o",
         ],
@@ -721,8 +782,18 @@ export default class FileValidatorService {
         terms: [
           "emission factor - total co2e",
           "emission factor total co2e",
+          "ef - total co2e",
           "ef total co2e",
           "ef_total co2e",
+        ],
+      },
+      {
+        key: "emissionFactorQuality",
+        terms: [
+          "emission factor - data quality",
+          "emission factor data quality",
+          "ef - data quality",
+          "ef data quality",
         ],
       },
     ];

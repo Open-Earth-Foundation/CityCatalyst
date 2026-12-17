@@ -41,6 +41,7 @@
  *         description: Unauthorized.
  */
 
+import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
 import FileParserService, {
   type ParsedFileData,
@@ -64,8 +65,8 @@ import { ImportStatusEnum } from "@/util/enums";
 import createHttpError from "http-errors";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { LLMError, LLMErrorCode } from "@/backend/llm";
-import { logger } from "@/services/logger";
+import { LLMError, LLMErrorCode } from "@/modules/shared/server";
+import { logger } from "@/modules/shared";
 import { planTableShapeChunks } from "@/backend/tableShapeChunking";
 import {
   getLlmChunkConcurrency,
@@ -554,7 +555,7 @@ export const POST = apiHandler(async (_req, { session, params }) => {
       id: importedFileId,
       inventoryId,
       cityId,
-      userId: session.user.id,
+      userId: uploadedByOrOrphaned(session.user.id),
     },
   });
 

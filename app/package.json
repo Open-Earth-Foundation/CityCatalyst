@@ -1,6 +1,6 @@
 {
   "name": "city-catalyst",
-  "version": "1.28.0-dev.0",
+  "version": "1.31.0-dev.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,6 +27,7 @@
     "reconciliation:apply-rollback": "tsx validation/native-input-catalog-reconciliation/run-apply-and-rollback.ts",
     "db:gen-migration": "sequelize-cli migration:generate --name",
     "db:gen-seed": "sequelize-cli seed:generate --name",
+    "benchmark:pdf": "tsx scripts/pdf-benchmark.ts",
     "sync-catalogue": "tsx scripts/catalogue-sync.ts",
     "hiap-catalog-backfill": "tsx scripts/hiap-catalog-backfill.ts",
     "native-input-catalog-scope-backfill": "tsx scripts/native-input-catalog-scope-backfill.ts",
@@ -90,6 +91,7 @@
     "i18next": "^26.4.2",
     "i18next-browser-languagedetector": "^8.2.1",
     "i18next-resources-to-backend": "^1.2.1",
+    "jose": "^4.15.9",
     "js-cookie": "^3.0.5",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.0.0",
@@ -125,6 +127,7 @@
     "swagger-ui-react": "^5.32.8",
     "uuid": "^14.0.2",
     "wellknown": "^0.5.0",
+    "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -152,8 +155,12 @@
     "eslint-plugin-i18next": "^6.1.5",
     "eslint-plugin-react-compiler": "^19.1.0-rc.2",
     "fetch-mock": "^12.6.0",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-report": "^3.0.1",
+    "istanbul-reports": "^3.2.0",
     "jest": "^30.2.0",
     "jest-environment-jsdom": "^30.2.0",
+    "pdf-lib": "^1.17.1",
     "prettier": "^3.9.6",
     "semver": "^7.7.3",
     "sequelize-cli": "^6.6.5",

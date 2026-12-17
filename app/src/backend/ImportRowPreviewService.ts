@@ -1,8 +1,13 @@
 import {
+  GRID_GENERATION_GPC_REF,
   isImportedWasteRef,
   isOmittedGPCReference,
 } from "@/util/GHGI/reported-totals";
-import type { ECRFImportResult } from "@/backend/ECRFImportService";
+import { hasLossOrConsumptionLabel } from "@/util/GHGI/activity-class-rules";
+import {
+  mixedTotalInclusionRows,
+  type ECRFImportResult,
+} from "@/backend/ECRFImportService";
 import {
   importRowSkipReason,
   resolveImportedTotalCO2e,
@@ -10,6 +15,7 @@ import {
 import InventoryProgressService from "@/backend/InventoryProgressService";
 import type { InventoryTypeEnum } from "@/util/enums";
 import {
+  isGpcReference,
   scopeFromLabel,
   siblingReferences,
   taxonomyScope,
@@ -19,7 +25,10 @@ import type {
   ImportRowOutcome,
   ImportRowPreview,
   ImportRowReview,
+  ImportScopeNoteRow,
+  ScopeOrigin,
 } from "@/util/types";
+import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
 import { excelRowNumber } from "@/util/excel-row-number";
 
 type ImportRow = ECRFImportResult["rows"][number];
@@ -59,13 +68,136 @@ function finalPairConflict(row: ImportRow): boolean {
   );
 }
 
-function reviewIssue(row: ImportRow): ImportRowIssue | null {
+/**
+ * A valued row the model placed on I.4.4 (left out of the total), without the
+ * document naming that reference. Genuine grid supply may stay there; anything
+ * else, or a label about losses or consumption, needs a decision. Other
+ * omitted references (III.x.3, VI.1) keep their own handling. Rows without an
+ * activity class are legacy and are not held.
+ */
+function isExcludedReferenceUnconfirmed(row: ImportRow): boolean {
+  const review = row.review;
+  const ref = review?.suggestedRefNo ?? row.gpcRefNo;
+  if (!review || ref !== GRID_GENERATION_GPC_REF) return false;
+  // A gas-only row (no totalCO2e) still carries a value.
+  if (resolveImportedTotalCO2e(row) == null || review.refSource === "document")
+    return false;
+  if (!("activityClass" in review)) return false;
+  return (
+    review.activityClass !== "grid_supply" ||
+    hasLossOrConsumptionLabel(review.category, review.subsector)
+  );
+}
+
+/** A sector I-III subsector value (`I.3`) with no scope split, GPC Table 2.1. */
+function isUnsplitSubsectorRow(row: ImportRow): boolean {
+  return row.subcategoryId == null && /^(I|II|III)\.\d+$/.test(row.gpcRefNo);
+}
+
+/** Several scopes in one label: "Scope 1, 2 & 3", "Scopes 1-3", "Scope 1 + 2". */
+const COMBINED_SCOPE_TEXT = /\bscopes?\s*\d\s*(?:,|&|\+|-|–|and|to)\s*\d/i;
+
+/**
+ * An unsplit subsector value that may include parts the totals treat
+ * differently (scope 3 T&D losses, I.4.4, III.x.3; GPC Box 4.1). The user
+ * decides before it counts.
+ */
+function isSubsectorScopeCombined(row: ImportRow): boolean {
+  const review = row.review;
+  if (!review || !isUnsplitSubsectorRow(row)) return false;
+  return (
+    review.scopeBasis === "combined" ||
+    review.totalInclusion === "unclear" ||
+    combinedScopeText(row) != null
+  );
+}
+
+/** The row text that names several scopes, or null. */
+function combinedScopeText(row: ImportRow): string | null {
+  const review = row.review;
+  return (
+    [review?.scope, review?.category, review?.subsector, review?.activityType]
+      .map((text) => text?.trim())
+      .find((text) => text && COMBINED_SCOPE_TEXT.test(text)) ?? null
+  );
+}
+
+/** The issue listed for an imported unsplit subsector row, or null. */
+function unsplitIssue(row: ImportRow): ImportRowIssue | null {
+  if (!isUnsplitSubsectorRow(row)) return null;
+  const decision = row.review?.decision;
+  // Box 4.1 items live in sectors I and III; sector II warns only via the ask.
+  if (decision !== "keep" && /^(I|III)\./.test(row.gpcRefNo))
+    return "gpc-subsector-total-at-risk";
+  return "subsector-not-split-by-scope";
+}
+
+export function reviewIssue(row: ImportRow): ImportRowIssue | null {
   const ref = row.review?.suggestedRefNo ?? row.gpcRefNo;
   if (conflictingScope({ ...row, gpcRefNo: ref }) != null)
     return "reference-conflict";
   if (finalPairConflict(row)) return "reference-conflict";
+  if (isSubsectorScopeCombined(row)) return "gpc-subsector-scope-combined";
+  if (row.review?.mixedTotalInclusion) return "merge-total-inclusion-mixed";
   if (row.review?.refSource === "document") return null;
+  if (isExcludedReferenceUnconfirmed(row))
+    return "excluded-reference-unconfirmed";
   return isImportedWasteRef(ref) ? "direction-unconfirmed" : null;
+}
+
+/**
+ * Where the row's scope comes from. The final scope counts as taken from the
+ * reference only when the reference's taxonomy scope is defined and equal to
+ * it. The scope is never derived from the reference's last digit.
+ */
+function classifyScopeOrigin(row: ImportRow): ScopeOrigin {
+  const review = row.review;
+  if (review?.scopeSource === "inferred") return "activity-type";
+  if (scopeFromLabel(review?.scope) != null) return "document";
+  const expected = taxonomyScope(row.gpcRefNo);
+  if (expected == null)
+    return isGpcReference(row.gpcRefNo) ? "not-applicable" : "none";
+  return scopeFromLabel(review?.finalScope) === expected ? "reference" : "none";
+}
+
+/** A preview note for a row whose scope the document did not give, or null. */
+function scopeNote(row: ImportRow): ImportScopeNoteRow | null {
+  const review = row.review;
+  if (!review) return null;
+  const scopeOrigin = classifyScopeOrigin(row);
+  if (scopeOrigin === "document") return null;
+  const stated = review.scope?.trim() || null;
+  let scope: string | null;
+  let original: string | null;
+  if (scopeOrigin === "activity-type") {
+    scope = review.scope ?? null;
+    original = review.originalScope?.trim() || null;
+  } else if (scopeOrigin === "reference") {
+    scope = review.finalScope ?? null;
+    original = stated;
+  } else if (scopeOrigin === "not-applicable") {
+    scope = null;
+    original = stated;
+  } else {
+    scope = stated;
+    original = null;
+  }
+  // "Scope 2" and "2" are the same scope, so compare normalized values.
+  const differs =
+    original != null && scopeFromLabel(original) !== scopeFromLabel(scope);
+  const total = resolveImportedTotalCO2e(row);
+  return {
+    rowNumber: excelRowNumber(row.rowIndex, row.sourceRowNumber),
+    page: review.page,
+    text: review.category || review.activityType || null,
+    sector: review.sector,
+    subsector: review.subsector,
+    value: hasSignedNumericValue(total) ? total : null,
+    gpcRefNo: row.gpcRefNo,
+    scope,
+    scopeOrigin,
+    originalScope: differs ? original : null,
+  };
 }
 
 function toReview(row: ImportRow, issue: ImportRowIssue): ImportRowReview {
@@ -84,6 +216,8 @@ function toReview(row: ImportRow, issue: ImportRowIssue): ImportRowReview {
     sector: review.sector,
     subsector: review.subsector,
     category: review.category,
+    activityType: review.activityType ?? null,
+    scopeOrigin: classifyScopeOrigin(row),
     scope: review.scope,
     finalScope: review.finalScope ?? review.scope,
     decisionToken: review.decisionToken,
@@ -94,7 +228,18 @@ function toReview(row: ImportRow, issue: ImportRowIssue): ImportRowReview {
     page: review.page,
     source: review.source,
     decision: review.decision,
-    referenceOptions: siblingReferences(suggestedRefNo),
+    ...(issue === "gpc-subsector-scope-combined" && {
+      scopeText: combinedScopeText(row),
+      totalInclusion: review.totalInclusion ?? null,
+    }),
+    referenceOptions: Array.from(
+      new Set([
+        ...siblingReferences(suggestedRefNo),
+        ...(issue === "excluded-reference-unconfirmed"
+          ? ["I.6.2", "I.6.3"]
+          : []),
+      ]),
+    ),
   };
 }
 
@@ -118,7 +263,12 @@ export function findReviewRows(
 export function findPendingRows(
   importResult: ECRFImportResult,
 ): ImportRowReview[] {
+  // Rows that would merge with a different omitFromTotal wait, whatever was decided.
+  const mixed = new Set(
+    mixedTotalInclusionRows(importResult.rows).map((row) => row.rowIndex),
+  );
   return findReviewRows(importResult).filter((row) => {
+    if (mixed.has(row.rowIndex)) return true;
     if (!row.decision) return true;
     if (row.decision === "skip") return false;
     const finalScope = scopeFromLabel(row.finalScope);
@@ -160,6 +310,9 @@ export async function previewImportRows(
         ...outcome,
         status: "skipped",
         issue: row.issue ?? "invalid-row",
+        ...(row.parentSuperseded
+          ? { parentSuperseded: row.parentSuperseded }
+          : {}),
       });
       continue;
     }
@@ -195,14 +348,18 @@ export async function previewImportRows(
     // A wrong III.x.3 drops an amount from the total, so reviewers must see it.
     const issue = isImportedWasteRef(row.gpcRefNo)
       ? "omitted-from-total"
-      : isOmittedGPCReference(row.gpcRefNo)
+      : isUnsplitSubsectorRow(row) && row.review?.decision === "unsure"
+        ? "gpc-subsector-pending-review"
+        : isOmittedGPCReference(row.gpcRefNo) || row.omitFromTotal
         ? "reported-apart-from-total"
         : outsideReferences.has(row.gpcRefNo)
           ? "outside-inventory-type"
-          : null;
+          : unsplitIssue(row);
     if (issue) {
       const leftOutOfTotal =
-        issue === "omitted-from-total" || issue === "reported-apart-from-total";
+        issue === "omitted-from-total" ||
+        issue === "reported-apart-from-total" ||
+        issue === "gpc-subsector-pending-review";
       const tonnes = leftOutOfTotal
         ? (resolveImportedTotalCO2e(row) ?? null)
         : null;
@@ -212,7 +369,12 @@ export async function previewImportRows(
         gpcRefNo: row.gpcRefNo,
         sourceLabel: null,
         notationKey: row.notationKey ?? null,
-        status: "not-counted",
+        // An unsplit subsector row counts in the total; it is listed so the user sees it.
+        status:
+          issue === "subsector-not-split-by-scope" ||
+          issue === "gpc-subsector-total-at-risk"
+            ? "imported"
+            : "not-counted",
         issue,
         tonnes,
       });
@@ -227,6 +389,11 @@ export async function previewImportRows(
     skippedByIssue[outcome.issue] = (skippedByIssue[outcome.issue] ?? 0) + 1;
   }
 
+  // Rows held for a decision are listed in reviewRows, not here.
+  const scopeNotes = importedRows.flatMap((row) =>
+    pending.has(row.rowIndex) ? [] : [scopeNote(row)].filter((n) => n != null),
+  );
+
   return {
     totalRows: importResult.rows.length,
     importedRows: importedRows.length,
@@ -234,13 +401,8 @@ export async function previewImportRows(
     skippedByIssue,
     pendingRows: pending.size,
     reviewRows,
-    scopeWarnings: importedRows
-      .filter((row) => row.review && scopeFromLabel(row.review.scope) == null)
-      .map((row) => ({
-        rowNumber: excelRowNumber(row.rowIndex, row.sourceRowNumber),
-        gpcRefNo: row.gpcRefNo,
-        scope: row.review?.scope ?? null,
-      })),
+    scopeWarnings: scopeNotes.filter((n) => n.scopeOrigin === "none"),
+    inferredScopeRows: scopeNotes.filter((n) => n.scopeOrigin !== "none"),
     omittedFromTotalTonnes,
     rows: outcomes,
   };

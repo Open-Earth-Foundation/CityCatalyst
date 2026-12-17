@@ -188,12 +188,21 @@
  *         description: Unauthorized.
  */
 
+import { uploadedByOrOrphaned } from "@/models/ImportedInventoryFile";
 import UserService from "@/backend/UserService";
+import PopulationService from "@/backend/PopulationService";
 import ImportMappingService from "@/backend/ImportMappingService";
 import { buildImportResult } from "@/backend/ImportResultBuilder";
 import { previewImportRows } from "@/backend/ImportRowPreviewService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import FileParserService from "@/backend/FileParserService";
+import { isCirisIgnorableHeader } from "@/backend/ciris-workbook";
+import { niccdiesGpcChoices } from "@/backend/ingest/niccdies-mapping";
+import {
+  extractNiccdiesInventory,
+  niccdiesMappingPreview,
+  type NiccdiesMappingPreviewRow,
+} from "@/backend/ingest/NiccdiesImportService";
 import { countRowsWithEmptyEmissionCells } from "@/util/empty-emission-rows";
 import {
   exampleValuesFromRecord,
@@ -206,7 +215,7 @@ import {
   syncGHGIInventory,
 } from "@/backend/GHGINativeInputCatalogService";
 import { getInventoryPdfOcrStatus } from "@/backend/PdfOcrService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { db } from "@/models";
 import { apiHandler } from "@/util/api";
 import { ImportStatusEnum } from "@/util/enums";
@@ -243,6 +252,7 @@ const EXCLUDED_COLUMN_NAMES = [
   "Activity data conversion - override used?",
   "Emission factor - Biogenic CO2",
   "Oxidation factor",
+  "Emission factor - Oxidation factor",
   "Emission factor - Year",
   "Emission factor - Data Quality",
   "Emission factor - Scale",
@@ -288,7 +298,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
       id: importedFileId,
       inventoryId,
       cityId,
-      userId: session.user.id,
+      userId: uploadedByOrOrphaned(session.user.id),
     },
   });
 
@@ -311,6 +321,10 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
   if (!inventory) {
     throw new createHttpError.NotFound("Inventory not found");
   }
+
+  const isNICCDIES =
+    (importedFile.validationResults as { isNICCDIES?: boolean } | null)
+      ?.isNICCDIES === true;
 
   // Determine current step based on import status
   let currentStep: 1 | 2 | 3 | 4 = 1;
@@ -382,7 +396,10 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
 
   const isExcludedColumn = (header: string) => {
     const n = header.toLowerCase().trim();
-    return EXCLUDED_COLUMN_NAMES.some((e) => n === e);
+    return (
+      EXCLUDED_COLUMN_NAMES.some((e) => n === e) ||
+      isCirisIgnorableHeader(header)
+    );
   };
 
   // Step 2: Validation Results - Get detected columns (xlsx/csv) or extracted rows (PDF)
@@ -461,9 +478,12 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
             const liveDetectedColumns =
               FileValidatorService.detectRequiredColumns(headers);
 
-            // Build detected columns list (exclude non-required columns)
+            // Build detected columns list (exclude non-required / duplicate headers)
+            const seenColumnNames = new Set<string>();
             for (const header of headers) {
               if (!header || isExcludedColumn(header)) continue;
+              if (seenColumnNames.has(header)) continue;
+              seenColumnNames.add(header);
 
               // Find which GPC field this column maps to (live detection)
               let interpretedAs: string | null = null;
@@ -526,12 +546,40 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
     }
   }
 
+  let niccdiesMappings: NiccdiesMappingPreviewRow[] = [];
+  if (isNICCDIES) {
+    niccdiesMappings =
+      (
+        importedFile.mappingConfiguration as {
+          niccdiesMappings?: NiccdiesMappingPreviewRow[];
+        } | null
+      )?.niccdiesMappings ?? [];
+    if (
+      niccdiesMappings.length === 0 &&
+      (importedFile.fileType === "xlsx" || importedFile.fileType === "csv")
+    ) {
+      const niccdiesBuffer =
+        await InventoryFileStorageService.resolveImportedFileBuffer(
+          importedFile,
+        );
+      if (niccdiesBuffer) {
+        const parsed = await FileParserService.parseFile(
+          niccdiesBuffer,
+          importedFile.fileType,
+        );
+        niccdiesMappings = niccdiesMappingPreview(
+          extractNiccdiesInventory(parsed).rows,
+        );
+      }
+    }
+  }
+
   // Step 4: Review and Confirm - Generate mapping preview and summary
   let reviewStepData = null;
 
   if (
-    currentStep === 4 &&
-    importedFile.importStatus === "waiting_for_approval"
+    importedFile.importStatus === "waiting_for_approval" &&
+    (currentStep === 4 || isNICCDIES)
   ) {
     try {
       const keyValueShapedReview =
@@ -621,6 +669,36 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
           fieldMappings,
           mappingPreview,
         };
+      } else if (isNICCDIES) {
+        const niccdiesExtraction = (
+          importedFile.mappingConfiguration as {
+            extractionSummary?: {
+              reportedTotals?: Array<{ value?: number; level?: string }>;
+              importedSum?: number;
+            };
+          } | null
+        )?.extractionSummary;
+        const niccdiesFileTotal =
+          niccdiesExtraction?.reportedTotals?.find(
+            (total) => total.level === "total" && typeof total.value === "number",
+          )?.value ??
+          niccdiesExtraction?.importedSum ??
+          niccdiesMappings.reduce((sum, row) => sum + row.value, 0);
+        reviewStepData = {
+          importSummary: {
+            sourceFile: importedFile.originalFileName,
+            formatDetected: "NICCDIES",
+            rowsFound: niccdiesMappings.length,
+            fieldsMapped: niccdiesMappings.filter((row) => row.gpcRef).length,
+            totalCO2e: niccdiesFileTotal,
+          },
+          fieldMappings: niccdiesMappings.map((row) => ({
+            sourceColumn: row.sourceLabel,
+            mappedField: row.gpcRef ?? "",
+            sampleValue: String(row.value),
+          })),
+          mappingPreview: null,
+        };
       }
     } catch (error) {
       console.error("Failed to generate review step data:", error);
@@ -661,9 +739,28 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
   const legacyValidation = importedFile.validationResults as {
     inferredYearFromFile?: number;
   } | null;
-  const inferredYearFromFile =
+  const storedNiccdiesYear = (
+    importedFile.mappingConfiguration as {
+      niccdiesInventoryYear?: number | null;
+    } | null
+  )?.niccdiesInventoryYear;
+  let inferredYearFromFile =
     legacyValidation?.inferredYearFromFile ??
+    (typeof storedNiccdiesYear === "number" ? storedNiccdiesYear : undefined) ??
     inferInventoryYearFromSheets(parsedSheets);
+  if (isNICCDIES) {
+    const niccdiesYear =
+      inferredYearFromFile ??
+      niccdiesMappings.find((row) => row.year != null)?.year ??
+      undefined;
+    if (niccdiesYear != null) {
+      inferredYearFromFile = niccdiesYear;
+      niccdiesMappings = niccdiesMappings.map((row) => ({
+        ...row,
+        year: row.year ?? niccdiesYear,
+      }));
+    }
+  }
   const pdfOcr =
     importedFile.fileType === "pdf"
       ? await getInventoryPdfOcrStatus(
@@ -672,11 +769,44 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
         )
       : null;
 
+  // City master data for CIRIS review compare (file values stay on cityContext).
+  let cityMasterData: {
+    areaKm2: number | null;
+    population: number | null;
+    populationYear: number | null;
+  } = { areaKm2: null, population: null, populationYear: null };
+  try {
+    if (db.models.City?.findByPk) {
+      const city = await db.models.City.findByPk(cityId, {
+        attributes: ["cityId", "area"],
+      });
+      const cityPopulation = inventory.year
+        ? await PopulationService.getPopulationDataForCityYear(
+            cityId,
+            inventory.year,
+          )
+        : await PopulationService.getMostRecentPopulationDataForCity(cityId);
+      cityMasterData = {
+        areaKm2: city?.area ?? null,
+        population: cityPopulation.population ?? null,
+        populationYear: cityPopulation.year ?? null,
+      };
+    }
+  } catch (err) {
+    logger.warn(
+      { err, cityId, inventoryId },
+      "Failed to load city master data for import review",
+    );
+  }
+
   // Return response structured by step
   return NextResponse.json({
     data: {
       id: importedFile.id,
       importStatus: importedFile.importStatus,
+      isNICCDIES: isNICCDIES || undefined,
+      niccdiesMappings: isNICCDIES ? niccdiesMappings : undefined,
+      niccdiesGpcChoices: isNICCDIES ? niccdiesGpcChoices() : undefined,
       ...(pdfOcr ? { pdfOcr } : {}),
       currentStep,
       // Step 1: Upload (basic file info)
@@ -695,6 +825,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
       // Year inferred from file data (eCRF); used for target-year mismatch check
       inferredYearFromFile,
       rowsOutsideInventoryType,
+      cityMasterData,
       // Legacy fields (for backwards compatibility)
       rowCount: importedFile.rowCount,
       processedRowCount: importedFile.processedRowCount,

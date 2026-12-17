@@ -21,6 +21,8 @@ jest.unstable_mockModule("@/models", () => ({
 
 const { default: ECRFImportService } =
   await import("@/backend/ECRFImportService");
+const { applyRowOverrides } = await import("@/backend/ImportResultBuilder");
+const { previewImportRows } = await import("@/backend/ImportRowPreviewService");
 
 describe("ECRFImportService.fromExtractedRows", () => {
   afterEach(() => {
@@ -99,5 +101,236 @@ describe("ECRFImportService.fromExtractedRows", () => {
     expect(result.rows[0].gpcRefNo).toBe("II.4.2");
     expect(result.rows[0].notationKey).toBe("IE");
     expect(result.rows[0].totalCO2e).toBeUndefined();
+  });
+});
+
+describe("fromExtractedRows review data", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function mockLookup() {
+    jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
+      sectorId: "sector",
+      subsectorId: "subsector",
+      subcategoryId: "sub",
+      scopeId: "scope-3-id",
+    });
+  }
+
+  it("carries activity class and the inferred scope onto review", async () => {
+    mockLookup();
+    const result = await ECRFImportService.fromExtractedRows([
+      {
+        year: 2021,
+        sector: "Stationary Energy",
+        subsector: "Energy generation",
+        scope: "3",
+        category: "Electricity T&D Losses",
+        gpcRefNo: "I.6.3",
+        totalCO2e: 100,
+        activityClass: "td_losses",
+        scopeSource: "inferred",
+        originalScope: "1",
+      },
+    ]);
+    expect(result.rows[0].review).toMatchObject({
+      activityClass: "td_losses",
+      scopeSource: "inferred",
+      originalScope: "1",
+      scope: "3",
+    });
+  });
+
+  it("leaves activityClass off review for a row that has none", async () => {
+    mockLookup();
+    const result = await ECRFImportService.fromExtractedRows([
+      {
+        year: 2021,
+        sector: "Stationary Energy",
+        subsector: "Residential Buildings",
+        scope: "1",
+        category: "Residential Buildings",
+        totalCO2e: 10,
+      },
+    ]);
+    expect("activityClass" in result.rows[0].review!).toBe(false);
+  });
+});
+
+describe("manual override of a row with an inferred scope", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const inferred = {
+    year: 2021,
+    sector: "Stationary Energy",
+    subsector: "Non-Specified Sources",
+    scope: "2",
+    originalScope: "1",
+    category: "Electricity",
+    gpcRefNo: "I.6.2",
+    refSource: "inferred" as const,
+    totalCO2e: 100,
+    activityClass: "grid_energy" as const,
+    scopeSource: "inferred" as const,
+  };
+
+  async function previewOf(row: typeof inferred) {
+    jest
+      .spyOn(ECRFImportService, "lookupGPCReference")
+      .mockImplementation(async (gpcRefNo: string) => ({
+        sectorId: "sector",
+        subsectorId: "subsector",
+        subcategoryId: `sub-${gpcRefNo}`,
+        scopeId: gpcRefNo.endsWith(".2") ? "scope-2-id" : "scope-3-id",
+      }));
+    const result = await ECRFImportService.fromExtractedRows([row]);
+    result.requiresReferenceReview = true;
+    return { result, preview: await previewImportRows(result, undefined) };
+  }
+
+  it.each([
+    ["scope", { scope: "3", gpcRefNo: "I.6.3" }],
+    ["reference", { gpcRefNo: "I.1.2", subsector: "Residential Buildings" }],
+  ])(
+    "drops the inferred flag when the user changes the %s",
+    async (_k, edit) => {
+      const out = applyRowOverrides(inferred, edit, "file", "tok");
+      expect(out.scopeSource).toBeNull();
+
+      const { result, preview } = await previewOf(out as typeof inferred);
+      expect(preview.inferredScopeRows).toEqual([]);
+      // The stated scope is the row's current one, not the model's original "1".
+      expect(result.rows[0].review?.scope).toBe(out.scope);
+      expect(preview.reviewRows).toEqual([]);
+    },
+  );
+
+  it("keeps the inferred flag when the user edits another field", async () => {
+    const out = applyRowOverrides(
+      inferred,
+      { category: "Grid electricity" },
+      "file",
+      "tok",
+    );
+    expect(out.scopeSource).toBe("inferred");
+
+    const { preview } = await previewOf(out as typeof inferred);
+    expect(preview.inferredScopeRows).toHaveLength(1);
+  });
+  describe("CC-1311 subsector-level rows", () => {
+    const mockSubsectorCatalogue = () =>
+      jest
+        .spyOn(ECRFImportService, "lookupGPCReference")
+        .mockImplementation(async (gpcRefNo: string) => ({
+          sectorId: "sector-i",
+          subsectorId: gpcRefNo.split(".").slice(0, 2).join("."),
+          subcategoryId:
+            gpcRefNo.split(".").length > 2 ? `sub-${gpcRefNo}` : null,
+          scopeId: gpcRefNo.split(".").length > 2 ? "scope-1-id" : null,
+        }));
+    const row = (gpcRefNo: string, totalCO2e: number) => ({
+      year: 2021,
+      sector: "Stationary Energy",
+      subsector: "Manufacturing industries and construction",
+      gpcRefNo,
+      totalCO2e,
+    });
+
+    it("imports an unsplit subsector row", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        row("I.3", 500),
+      ]);
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0]).toMatchObject({
+        gpcRefNo: "I.3",
+        subsectorId: "I.3",
+        subcategoryId: null,
+        scopeId: "",
+        totalCO2e: 500,
+      });
+      expect(result.rows[0].errors).toBeUndefined();
+    });
+
+    it("drops the parent when children are present", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        row("I.3", 500),
+        row("I.3.1", 300),
+        row("I.3.2", 200),
+      ]);
+      const parent = result.rows.find((r) => r.gpcRefNo === "I.3")!;
+      expect(parent.issue).toBe("gpc-parent-superseded");
+      expect(parent.errors?.length).toBe(1);
+      expect(parent.parentSuperseded).toEqual({
+        parentValue: 500,
+        childrenSum: 500,
+        childrenCount: 2,
+        gap: 0,
+      });
+      expect(
+        result.rows.filter((r) => !r.errors).map((r) => r.gpcRefNo),
+      ).toEqual(["I.3.1", "I.3.2"]);
+    });
+
+    it("flags a gap above tolerance with its own issue", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        row("I.3", 500),
+        row("I.3.1", 300),
+      ]);
+      const parent = result.rows.find((r) => r.gpcRefNo === "I.3")!;
+      expect(parent.issue).toBe("gpc-parent-gap");
+      expect(parent.parentSuperseded?.gap).toBe(200);
+    });
+
+    it("an excluded child does not replace an included parent", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        row("I.3", 500),
+        { ...row("I.3.1", 300), omitFromTotal: true },
+      ]);
+      const parent = result.rows.find((r) => r.gpcRefNo === "I.3")!;
+      expect(parent.issue).toBeUndefined();
+      expect(parent.errors).toBeUndefined();
+    });
+
+    it("carries omitFromTotal", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        { ...row("I.3.1", 300), omitFromTotal: true },
+        row("I.3.2", 200),
+      ]);
+      expect(result.rows.map((r) => r.omitFromTotal)).toEqual([
+        true,
+        undefined,
+      ]);
+    });
+
+    it("shows superseded parents and excluded rows in the preview", async () => {
+      mockSubsectorCatalogue();
+      const result = await ECRFImportService.fromExtractedRows([
+        row("I.3", 500),
+        row("I.3.1", 300),
+        { ...row("I.4.1", 50), omitFromTotal: true },
+      ]);
+      const preview = await previewImportRows(result, undefined);
+      const byRef = Object.fromEntries(
+        preview.rows.map((r) => [r.gpcRefNo, r]),
+      );
+      expect(byRef["I.3"]).toMatchObject({
+        status: "skipped",
+        issue: "gpc-parent-gap",
+        parentSuperseded: { parentValue: 500, childrenSum: 300, gap: 200 },
+      });
+      expect(byRef["I.4.1"]).toMatchObject({
+        status: "not-counted",
+        issue: "reported-apart-from-total",
+        tonnes: 50,
+      });
+    });
   });
 });

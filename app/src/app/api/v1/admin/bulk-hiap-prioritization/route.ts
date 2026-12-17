@@ -15,7 +15,7 @@ import { z } from "zod";
 import createHttpError from "http-errors";
 import { db } from "@/models";
 import { BulkHiapPrioritizationService } from "@/backend/hiap/BulkHiapPrioritizationService";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { ACTION_TYPES, LANGUAGES } from "@/util/types";
 import UserService from "@/backend/UserService";
 

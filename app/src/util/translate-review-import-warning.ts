@@ -9,6 +9,8 @@ export function translateReviewImportWarning(
   warning: string,
   t: TFunction,
 ): string {
+  const niccdies = translateNiccdiesImportWarning(warning, t);
+  if (niccdies) return niccdies;
   const match = warning.match(/^Row\s+(\d+):\s*(.*)$/i);
   if (!match) return warning;
   const rowNumber = match[1];
@@ -43,10 +45,31 @@ export function translateReviewImportWarning(
   return prefix + rest;
 }
 
+function translateNiccdiesImportWarning(
+  warning: string,
+  t: TFunction,
+): string | null {
+  const unmapped = warning.match(/^niccdies-warning-unmapped-row:(.*)$/);
+  if (unmapped) {
+    return t("niccdies-warning-unmapped-row", { label: unmapped[1] });
+  }
+  if (
+    warning === "niccdies-warning-missing-summary" ||
+    warning === "niccdies-warning-fod-iclei-keep-fod" ||
+    warning === "niccdies-warning-fod-zero-use-iclei" ||
+    warning === "niccdies-warning-needs-review"
+  ) {
+    return t(warning);
+  }
+  return null;
+}
+
 export function rowImportWarnings(warnings: unknown): string[] {
   if (!Array.isArray(warnings)) return [];
   return warnings.filter(
     (warning): warning is string =>
-      typeof warning === "string" && /^Row\s+\d+:/i.test(warning),
+      typeof warning === "string" &&
+      (/^Row\s+\d+:/i.test(warning) ||
+        warning.startsWith("niccdies-warning-")),
   );
 }

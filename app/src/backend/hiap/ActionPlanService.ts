@@ -2,7 +2,7 @@ import createHttpError from "http-errors";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/models";
 import { ActionPlan } from "@/models/ActionPlan";
-import { logger } from "@/services/logger";
+import { logger } from "@/modules/shared";
 import { HighImpactActionRankingStatus } from "@/util/types";
 import { hiapApiWrapper } from "./HiapApiService";
 import { LegacyActionPlanData } from "./types";

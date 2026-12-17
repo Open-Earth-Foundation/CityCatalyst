@@ -14,6 +14,7 @@ const COLLAPSED_ROW_LIMIT = 10;
 
 interface ImportRowIssuesProps {
   t: TFunction;
+  lng: string;
   cityId: string;
   inventoryId: string;
   importedFileId: string;
@@ -32,6 +33,7 @@ function rowSource(row: ImportRowOutcome, t: TFunction): string {
  */
 export default function ImportRowIssues({
   t,
+  lng,
   cityId,
   inventoryId,
   importedFileId,
@@ -66,11 +68,13 @@ export default function ImportRowIssues({
   const reviewRows = (
     <ImportReviewRows
       t={t}
+      lng={lng}
       fileId={importedFileId}
       rows={data.reviewRows ?? []}
       onDecide={onRowDecision}
     />
   );
+  // Only rows whose scope needs a check; deduced scopes are not shown.
   const scopeWarnings = (data.scopeWarnings ?? []).length > 0 && (
     <Box mb={6} data-testid="import-scope-warnings">
       <Text color="sentiment.warningDefault" fontWeight="medium">
@@ -168,7 +172,7 @@ export default function ImportRowIssues({
               {data.omittedFromTotalTonnes ? (
                 <span data-testid="import-omitted-tonnes">
                   {t("import-rows-omitted-tonnes", {
-                    tonnes: data.omittedFromTotalTonnes.toLocaleString(),
+                    tonnes: data.omittedFromTotalTonnes.toLocaleString(lng),
                   })}
                 </span>
               ) : null}
@@ -207,6 +211,15 @@ export default function ImportRowIssues({
                   <Text color="content.secondary">
                     {t(`import-row-issue-${row.issue}`, {
                       notationKey: row.notationKey,
+                      ...(row.parentSuperseded && {
+                        parentValue:
+                          row.parentSuperseded.parentValue?.toLocaleString(),
+                        childrenSum: (
+                          row.parentSuperseded.childrenSum ?? 0
+                        ).toLocaleString(),
+                        childrenCount: row.parentSuperseded.childrenCount,
+                        gap: row.parentSuperseded.gap?.toLocaleString(),
+                      }),
                     })}
                   </Text>
                 </Table.Cell>

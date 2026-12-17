@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: '{app/src/services/api.ts,app/src/features/**/*.ts,app/src/lib/store.ts}'
+fileMatchPattern: '{app/src/services/api.ts,app/src/modules/shared/base-api.ts,app/src/features/**/*.ts,app/src/lib/store.ts}'
 ---
 
 <!-- Mirrors .cursor/rules/rtk-query.mdc — keep both in sync. Description: Redux Toolkit Query patterns for API data fetching and state management -->
@@ -93,7 +93,7 @@ The store combines `api` and `openclimateAPI` reducers and middleware with appli
 
 ## Tag Types
 
-Use the `tagTypes` array in `app/src/services/api.ts` as the source of truth.
+Use the `tagTypes` array in `app/src/modules/shared/base-api.ts` as the source of truth.
 Names are case-sensitive. Current examples include `Inventory`, `Inventories`,
 `InventoryValue`, `Hiap`, `Themes`, `Modules`, `Client`, `Webhook`, `MeedRanking`,
 and `ConceptNoteRuns`. Names such as `HIAP`, `Theme`, `Module`, and `OAuthClient`

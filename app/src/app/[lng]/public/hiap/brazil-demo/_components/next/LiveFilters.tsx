@@ -4,7 +4,6 @@ import {
   Box,
   chakra,
   Collapsible,
-  Drawer,
   HStack,
   Icon,
   Portal,
@@ -17,6 +16,16 @@ import {
   LuSlidersHorizontal,
 } from "react-icons/lu";
 import type { TFunction } from "i18next";
+import {
+  DrawerBackdrop,
+  DrawerBody,
+  DrawerCloseTrigger,
+  DrawerContent,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { CloseButton } from "@/components/ui/close-button";
 import { TitleLarge, TitleMedium } from "@/components/package/Texts/Title";
 import { MeedButton } from "@/app/[lng]/cities/[cityId]/MEED/components/MeedButton";
@@ -310,7 +319,7 @@ export function LiveFilterPanel({
     );
 
   return (
-    <Drawer.Root
+    <DrawerRoot
       open
       onOpenChange={(e) => {
         if (!e.open) onClose();
@@ -319,78 +328,76 @@ export function LiveFilterPanel({
       size={{ base: "full", md: "md" }}
     >
       <Portal>
-        <Drawer.Backdrop />
-        <Drawer.Positioner>
-          <Drawer.Content bg="base.light" data-testid="filter-panel">
-            <Drawer.Header
-              display="flex"
-              justifyContent="space-between"
-              alignItems="center"
-              px="xl"
-              pt="xl"
-              pb="l"
-              borderBottomWidth="1px"
-              borderColor="border.overlay"
-            >
-              <Drawer.Title asChild>
-                <TitleLarge color="content.primary">
-                  {t("next-filters-button")}
-                </TitleLarge>
-              </Drawer.Title>
-              <Drawer.CloseTrigger asChild>
-                <CloseButton
-                  size="md"
-                  variant="outline"
-                  borderRadius="full"
-                  color="content.primary"
-                  flexShrink={0}
-                  aria-label={t("next-filters-close-aria")}
-                  _focusVisible={FOCUS_RING}
-                />
-              </Drawer.CloseTrigger>
-            </Drawer.Header>
-            <Drawer.Body px="xl" py="0">
-              {quick && quick.length > 0 && (
-                <SheetGroup title={quickTitle ?? ""}>
-                  <QuickPicks quick={quick} />
-                </SheetGroup>
-              )}
-              {groups.map((g) => (
-                <SheetGroup key={g.key} title={g.title}>
-                  <MeedChipGroup
-                    options={g.options}
-                    selected={g.selected}
-                    onChange={g.onChange}
-                    ariaLabel={g.title}
-                  />
-                </SheetGroup>
-              ))}
-            </Drawer.Body>
-            <Drawer.Footer
-              px="xl"
-              py="l"
-              borderTopWidth="1px"
-              borderColor="border.overlay"
-              display="flex"
-              alignItems="center"
-              justifyContent="space-between"
-              gap="m"
-            >
-              {clear ?? <Box />}
-              <MeedButton
-                minW="auto"
-                px="l"
-                onClick={onClose}
+        <DrawerBackdrop />
+        <DrawerContent portalled={false} bg="base.light" data-testid="filter-panel">
+          <DrawerHeader
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            px="xl"
+            pt="xl"
+            pb="l"
+            borderBottomWidth="1px"
+            borderColor="border.overlay"
+          >
+            <DrawerTitle asChild>
+              <TitleLarge color="content.primary">
+                {t("next-filters-button")}
+              </TitleLarge>
+            </DrawerTitle>
+            <DrawerCloseTrigger asChild>
+              <CloseButton
+                size="md"
+                variant="outline"
+                borderRadius="full"
+                color="content.primary"
+                flexShrink={0}
+                aria-label={t("next-filters-close-aria")}
                 _focusVisible={FOCUS_RING}
-                data-testid="apply-filters"
-              >
-                {doneLabel}
-              </MeedButton>
-            </Drawer.Footer>
-          </Drawer.Content>
-        </Drawer.Positioner>
+              />
+            </DrawerCloseTrigger>
+          </DrawerHeader>
+          <DrawerBody px="xl" py="0">
+            {quick && quick.length > 0 && (
+              <SheetGroup title={quickTitle ?? ""}>
+                <QuickPicks quick={quick} />
+              </SheetGroup>
+            )}
+            {groups.map((g) => (
+              <SheetGroup key={g.key} title={g.title}>
+                <MeedChipGroup
+                  options={g.options}
+                  selected={g.selected}
+                  onChange={g.onChange}
+                  ariaLabel={g.title}
+                />
+              </SheetGroup>
+            ))}
+          </DrawerBody>
+          <DrawerFooter
+            px="xl"
+            py="l"
+            borderTopWidth="1px"
+            borderColor="border.overlay"
+            display="flex"
+            alignItems="center"
+            justifyContent="space-between"
+            gap="m"
+          >
+            {clear ?? <Box />}
+            <MeedButton
+              minW="auto"
+              px="l"
+              onClick={onClose}
+              _focusVisible={FOCUS_RING}
+              data-testid="apply-filters"
+            >
+              {doneLabel}
+            </MeedButton>
+          </DrawerFooter>
+        </DrawerContent>
       </Portal>
-    </Drawer.Root>
+    </DrawerRoot>
   );
 }
 

@@ -164,7 +164,7 @@ describe("Emission Factor Validation Tests", () => {
       });
     }
 
-    expect(successRate).toBeGreaterThanOrEqual(100); // 50% minimum success rate
+    expect(successRate).toBeGreaterThanOrEqual(100);
     expect(results.length).toBeGreaterThan(0); // Ensure we actually ran tests
   });
 });
@@ -332,16 +332,11 @@ async function performCalculationTest(
       throw error;
     }
 
-    // Debug: Log the actual calculation result structure
-    // CalculationService result
-
     let totalCO2eKg = 0;
     if (calculationResult.totalCO2e) {
       // Handle Decimal objects
       totalCO2eKg = parseFloat(calculationResult.totalCO2e.toString());
     }
-
-    // CalculationService totalCO2e
 
     // Convert to tonnes for comparison
     const calculatedCO2eTonnes = totalCO2eKg / 1000;
@@ -359,7 +354,7 @@ async function performCalculationTest(
       difference,
       tolerance: TOLERANCE,
       availableFactors,
-      calculations: {}, // Removed detailed breakdown
+      calculations: {},
     };
   } catch (error) {
     return {

@@ -34,7 +34,6 @@ export default function ChatPopover({
 
   // Disclaimer dialog state
   const [showDisclaimer, setShowDisclaimer] = useState(false);
-  const [hasAcceptedDisclaimer, setHasAcceptedDisclaimer] = useState(false);
 
   // Context-specific suggestions injected by external components via custom event
   const [contextSuggestions, setContextSuggestions] =
@@ -48,35 +47,25 @@ export default function ChatPopover({
   const effectiveInventoryId =
     inventoryId ?? userInfo?.defaultInventoryId ?? undefined;
 
-  // Check if user has accepted disclaimer on mount
-  useEffect(() => {
-    const disclaimerAccepted = localStorage.getItem(
-      "clima-ai-disclaimer-accepted",
-    );
-    setHasAcceptedDisclaimer(disclaimerAccepted === "true");
-  }, []);
-
   const onOpenChange = useCallback(
     (e: OpenChangeDetails) => {
       if (!e.open) {
         onClose();
+      } else if (
+        localStorage.getItem("clima-ai-disclaimer-accepted") !== "true"
+      ) {
+        setShowDisclaimer(true);
       } else {
-        // Check if user needs to see disclaimer first
-        if (!hasAcceptedDisclaimer) {
-          setShowDisclaimer(true);
-        } else {
-          onOpen();
-        }
+        void onOpen();
       }
     },
-    [hasAcceptedDisclaimer, onClose, onOpen],
+    [onClose, onOpen],
   );
 
   const handleDisclaimerAccept = () => {
     localStorage.setItem("clima-ai-disclaimer-accepted", "true");
-    setHasAcceptedDisclaimer(true);
     setShowDisclaimer(false);
-    onOpen();
+    void onOpen();
   };
 
   // Allow external components to open the popover via a custom event.

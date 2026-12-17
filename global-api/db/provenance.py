@@ -5,7 +5,6 @@ Every record served from a ``modelled.*`` fact table carries a ``release_id``
 the one canonical provenance block that goes in ``meta.datasources`` -- sourced
 entirely from ``modelled.publisher_datasource`` + ``modelled.dataset_release``.
 
-See engineering-standards/api-design.md ("Response Structure and Provenance").
 The contract (apply to every route):
 
 * Default response = the *latest* release of each datasource (``is_latest = true``).

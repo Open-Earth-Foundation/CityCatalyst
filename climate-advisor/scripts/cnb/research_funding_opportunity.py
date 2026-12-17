@@ -24,7 +24,7 @@ Outputs:
   snapshots through the shared best-effort MLflow integration.
 - Performs no database reads or writes.
 
-Usage (from project root):
+Usage (from climate-advisor/):
 - uv run python -m scripts.cnb.research_funding_opportunity \
     --input path/to/research-request.json \
     --output output/cnb_research

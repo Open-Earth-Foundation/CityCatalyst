@@ -20,7 +20,7 @@ Outputs:
   existing project IDs when the same run and stable record refs are retried.
 - Writes no local artifact and never creates or migrates database tables.
 
-Usage (from project root):
+Usage (from climate-advisor/):
 - uv run python -m scripts.cnb.import_reviewed_reference_data \
     --research output/cnb_research/<run_id>/<run_id>.research.json \
     --review output/cnb_research/<run_id>/<run_id>.review.json --dry-run

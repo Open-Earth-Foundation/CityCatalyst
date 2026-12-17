@@ -185,7 +185,7 @@ export default class CSVDownloadService {
 
           const activity_type = t(
             (activityValue?.activityData?.[activityTypeKey] ?? "").toString(),
-          ); // activityValue.metadata?.activityId;
+          );
           console.log(
             { activityTypeKey, activity_type },
             activityValue?.activityData?.[activityTypeKey],

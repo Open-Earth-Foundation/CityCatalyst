@@ -35,7 +35,6 @@ export const appTheme = createSystem(defaultConfig, {
           focusRing: { value: "{colors.brand.500}" },
         },
         content: {
-          // only render map on the client
           alternative: {
             value: {
               base: "{colors.blue_theme.contentAlternative}",
@@ -289,7 +288,7 @@ export const appTheme = createSystem(defaultConfig, {
           background: {
             default: { value: "#FFFFFF" },
             neutral: { value: "#E8EAFB" },
-            alternative: { value: "#EFFDE5" }, // #C5CBF5
+            alternative: { value: "#EFFDE5" },
             alternativeLight: { value: "#F9FAFE" },
             overlay: { value: "#C5CBF5" },
             graySubtle: { value: "#F4F4F5" },
@@ -736,15 +735,6 @@ export const appTheme = createSystem(defaultConfig, {
       borders: {
         inputBox: { value: "1px solid #D7D8FB" },
       },
-      /*
-        breakpoints: {
-          xs: "360px",
-          sm: "600px",
-          md: "905px",
-          lg: "1240px",
-          xl: "1440px",
-        },
-        */
     },
     recipes,
   },

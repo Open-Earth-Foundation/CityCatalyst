@@ -1,4 +1,15 @@
-"""Best-effort MLflow run, artifact, and OpenAI trace logging helpers."""
+"""Best-effort MLflow run, artifact, and OpenAI trace logging helpers.
+
+Several services write to the same MLflow backend, so runs follow one naming
+convention and tag set to stay filterable:
+
+- Request run: `<request_kind>_request`, for example `prioritization_request`.
+- Nested child run: `<request_kind>_<scope>_<identifier>`, for example
+  `prioritization_city_<locode>`.
+- Tags: `service`, `environment` (from `MLFLOW_ENVIRONMENT`), `request_kind`,
+  `endpoint`, plus `frontend_request_id` and `internal_request_id` when
+  available.
+"""
 
 from __future__ import annotations
 

@@ -377,7 +377,7 @@ export function findClosestYearToInventory(
     return closestEntry;
   }
 
-  return null; // In case all entries are outside the maxYearDifference and no closest entry was found
+  return null;
 }
 
 export const getInputMethodology = (methodologyId: string) => {

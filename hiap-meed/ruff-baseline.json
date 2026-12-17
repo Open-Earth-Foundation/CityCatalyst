@@ -1,0 +1,14 @@
+{
+  "app/config/llm_settings.py::D101": 6,
+  "app/config/llm_settings.py::D103": 1,
+  "app/modules/prioritizer/internal_models.py::ANN401": 2,
+  "app/modules/prioritizer/report_context.py::ANN202": 1,
+  "app/modules/prioritizer/report_context.py::ANN401": 15,
+  "app/scripts/generate_authority_scope_sidecar.py::ANN401": 2,
+  "app/services/action_legal_assessments_s3.py::ANN401": 1,
+  "app/services/authority_scope_sidecar.py::ANN401": 2,
+  "app/services/openrouter_jev_client.py::D107": 1,
+  "app/utils/artifacts.py::ANN401": 1,
+  "app/utils/artifacts.py::D107": 1,
+  "app/utils/mlflow_logging.py::ANN401": 1
+}

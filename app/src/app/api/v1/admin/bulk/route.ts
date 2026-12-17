@@ -106,7 +106,7 @@ import { z } from "zod";
 
 const createBulkInventoriesRequest = z.object({
   cityLocodes: z.array(z.string()), // List of city locodes
-  emails: z.array(z.string().email()), // Comma separated list of emails to invite to the all of the created inventories
+  emails: z.array(z.string().email()),
   years: z.array(z.number().int().positive()), // List of years to create inventories for
   scope: z.enum(["gpc_basic", "gpc_basic_plus"]), // Scope selection (gpc_basic or gpc_basic_plus)
   gwp: z.enum(["AR5", "AR6"]), // GWP selection (AR5 or AR6)

@@ -1,0 +1,19 @@
+{
+  "migrations/env.py::ERA001": 3,
+  "migrations/versions/7c8e7d3a4b21_create_city_adapta_risk_fact_table.py::ERA001": 1,
+  "migrations/versions/9f3c1a7b2e10_create_finance_opportunity_table.py::ERA001": 1,
+  "migrations/versions/b8e2f5a1c9d4_create_city_finance_profile_table.py::ERA001": 1,
+  "routes/legacy/catalogue_endpoint.py::F401": 2,
+  "routes/legacy/catalogue_last_update_endpoint.py::F401": 1,
+  "routes/legacy/city_action_finance_detail.py::F401": 4,
+  "routes/legacy/city_action_mitigation_feasibility_scores.py::ERA001": 1,
+  "routes/legacy/health.py::F841": 1,
+  "tests/legacy/test_ccra_assessment.py::F401": 3,
+  "tests/legacy/test_city_context.py::F401": 1,
+  "tests/legacy/test_emissionfactor_endpoints.py::F401": 1,
+  "tests/legacy/test_finance_projects.py::F401": 1,
+  "tests/legacy/test_ghgi_emission_forecast.py::F401": 1,
+  "tests/legacy/test_main.py::F401": 1,
+  "tests/legacy/test_main.py::F811": 1,
+  "utils/helpers.py::F841": 1
+}

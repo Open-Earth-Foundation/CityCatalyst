@@ -386,12 +386,7 @@ def _deterministic_multi_source_proposal(
 
 
 def _candidate_notation_key(candidate: dict[str, Any]) -> str | None:
-    """Return a candidate's notation key (e.g. "NO" = not occurring), if any.
-
-    Notation keys come from the global API (source_data.notation_key) and mean
-    the activity is confirmed absent/not occurring -- a complete inventory
-    answer, distinct from a data gap.
-    """
+    """Return the source-reported notation key, if any, without interpreting it."""
     source_data = candidate.get("source_data")
     if isinstance(source_data, dict):
         key = source_data.get("notation_key")
@@ -405,7 +400,7 @@ def _deterministic_notation_proposal(
     candidate: dict[str, Any],
     current_value: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Build a "not occurring" proposal from a source that reports a notation key."""
+    """Build a source-backed notation proposal without a numeric emissions value."""
     source_data = candidate.get("source_data") or {}
     notation_key = _candidate_notation_key(candidate)
     explanation = source_data.get("unavailable_explanation")
@@ -434,9 +429,8 @@ def _deterministic_notation_proposal(
             f"({_notation_key_label(notation_key, source_data.get('notation_key_name'))})"
             f": {explanation_text or 'see source notation.'}"
         ),
-        # No emissions value to draft, but this is a confirmed "not occurring"
-        # answer rather than a blind gap; the UI distinguishes it via the
-        # proposed_value notation key.
+        # No numeric emissions value: keep gap status. The UI distinguishes a
+        # source-reported notation from missing data using proposed_value.notation_key.
         "status": "gap",
         "confidence_score": None,
     }

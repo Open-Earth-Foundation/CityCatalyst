@@ -4,8 +4,7 @@ Lists funding opportunities from modelled.finance_opportunity for a country, wit
 filters (sector, eligible actor, status). Returns the latest release of each finance
 datasource by default; pin an exact version with ?version_label= or ?release_id=.
 
-Reference implementation of the response/provenance standard
-(see engineering-standards/api-design.md): provenance comes entirely from
+Reference implementation of the response/provenance standard: provenance comes entirely from
 db.provenance, every record carries release_id, and meta.datasources lists only
 the sources actually represented in the response.
 """

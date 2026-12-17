@@ -6,7 +6,7 @@ funded/awarded. Reads modelled.finance_project, with each project's action match
 release of each datasource by default; pin with ?version_label= or ?release_id=.
 
 Country-level companion to /climate-finance/opportunities; uses the shared provenance
-helper (see engineering-standards/api-design.md).
+helper (db.provenance).
 """
 
 from __future__ import annotations

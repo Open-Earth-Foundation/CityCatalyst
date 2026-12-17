@@ -1,8 +1,6 @@
-# agents.md (hiap-brazilv3)
+# HIAP Brazil v3
 
-Base rules: follow [`../hiap-meed/AGENTS.md`](../hiap-meed/AGENTS.md) (absolute imports, docstrings, logging, type hints, block comments, no dead code, `pytest`, `uv`).
-
-Differences in this service:
+Follow the [repository checks](../AGENTS.md) for Python services.
 
 - `app/api/` dispatches through `app/registry.py`. Only the registry connects a region to a methodology version. Neither side imports the other.
 - `app/regions/<REGION>/` supplies data and configuration. To reuse a methodology in a new region, add the region and register it.

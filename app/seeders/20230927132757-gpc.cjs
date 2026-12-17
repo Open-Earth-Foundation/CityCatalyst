@@ -32,6 +32,8 @@ module.exports = {
     const subSectors = await parseFile("SubSector");
     const subCategories = await parseFile("SubCategory");
 
+    // Per-row upserts retain the workaround for the historical Sequelize
+    // bulkInsert/updateOnDuplicate issue; verify updates before replacing it.
     await queryInterface.sequelize.transaction(async (transaction) => {
       await bulkUpsert(
         queryInterface,
@@ -68,29 +70,6 @@ module.exports = {
         "subcategory_id",
         transaction,
       );
-
-      /* re-enable when updateOnDuplicate is fixed in sequelize
-      await queryInterface.bulkInsert("Scope", scopes, {
-        transaction,
-        updateOnDuplicate: ["scope_id"],
-      });
-      await queryInterface.bulkInsert("ReportingLevel", reportingLevels, {
-        transaction,
-        updateOnDuplicate: ["reportinglevel_id"],
-      });
-      await queryInterface.bulkInsert("Sector", sectors, {
-        transaction,
-        updateOnDuplicate: ["sector_id"],
-      });
-      await queryInterface.bulkInsert("SubSector", subSectors, {
-        transaction,
-        updateOnDuplicate: ["subsector_id"],
-      });
-      await queryInterface.bulkInsert("SubCategory", subCategories, {
-        transaction,
-        updateOnDuplicate: ["subcategory_id"],
-      });
-      */
     });
   },
 

@@ -19,7 +19,7 @@ import {
 } from "@/models/init-models";
 
 // Test configuration constants
-const SAMPLE_SIZE = 29; // Test 20 random samples (adjust based on available data)
+const SAMPLE_SIZE = 29;
 const TOLERANCE = 0.01; // ±0.01 tonnes CO2e tolerance
 
 describe("Transport Emission Factor Validation Tests", () => {
@@ -222,7 +222,6 @@ async function loadTransportTestData(): Promise<TransportTestData[]> {
       "transport_validation_full_data.csv",
     );
 
-    // Check if file exists, if not create a sample structure
     if (!fs.existsSync(csvPath)) {
       console.log(`⚠️  CSV file not found at ${csvPath}`);
       console.log(`📝 Creating sample transport test data structure...`);

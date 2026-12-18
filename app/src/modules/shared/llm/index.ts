@@ -11,7 +11,7 @@
  * Example:
  *   const client = createLLMClient();
  *   const { content } = await client.complete({
- *     use: "pdf_extraction",
+ *     use: "visual_pdf",
  *     messages: [{ role: "system", content: "..." }, { role: "user", content: "..." }],
  *     jsonMode: true,
  *   });
@@ -22,7 +22,7 @@
 
 export { createLLMClient } from "./client";
 export type { LLMClient } from "./client";
-export { loadLLMConfig } from "./config";
+export { loadLLMConfig, loadLLMFileConfig } from "./config";
 export { LLMError, LLMErrorCode } from "./types";
 export type {
   LLMConfig,

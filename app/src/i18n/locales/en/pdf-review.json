@@ -1,0 +1,10 @@
+{
+  "printed-value": "Source value {{value}}",
+  "unknown": "unknown",
+  "uncertainty": "Check this reading — {{reason}}",
+  "unknown-page": "Page unknown",
+  "open-page": "Open page {{page}}",
+  "page": "Page {{page}}",
+  "confirm": "Confirm value",
+  "undo-confirmation": "Undo confirmation"
+}

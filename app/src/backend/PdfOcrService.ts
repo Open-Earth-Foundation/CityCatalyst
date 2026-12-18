@@ -13,6 +13,7 @@ import type {
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import {
   convertPdfUrlToMarkdown,
+  readMistralPages,
   MistralOcrError,
 } from "@/backend/MistralOcrService";
 import {
@@ -23,7 +24,6 @@ import {
   getPdfOcrConfig,
   getPdfOcrRetryDelayMs,
 } from "@/backend/pdf-ocr-config";
-import { extractInventoryFromDocument } from "@/backend/InventoryExtractionService";
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
 import { logger } from "@/modules/shared";
@@ -659,6 +659,25 @@ async function finalizeInventoryExtraction(
   });
 }
 
+async function storedInventoryPages(
+  markdownKey: string,
+  structuredKey?: string | null,
+): Promise<string[]> {
+  if (structuredKey) {
+    const json = await InventoryFileStorageService.getTextFile(structuredKey);
+    return readMistralPages(JSON.parse(json).provider.payload).pageMarkdown;
+  }
+  // Older jobs stored only combined Markdown. Never guess a page from its text.
+  const text = await InventoryFileStorageService.getTextFile(markdownKey);
+  if (!text.startsWith("<!-- page: 1 -->\n")) return [text];
+  return text.split(/\n\n(?=<!-- page: \d+ -->\n)/).map((page, index) => {
+    const marker = `<!-- page: ${index + 1} -->\n`;
+    if (!page.startsWith(marker))
+      throw new Error("Invalid stored PDF page order");
+    return page.slice(marker.length);
+  });
+}
+
 export async function extractInventoryRowsFromStoredMarkdown(
   job: PdfOcrJob,
   owner: string,
@@ -680,17 +699,28 @@ export async function extractInventoryRowsFromStoredMarkdown(
   try {
     const inventory = await db.models.Inventory.findByPk(
       importedFile.inventoryId,
+      {
+        attributes: ["year"],
+        include: [{ model: db.models.City, as: "city", attributes: ["name"] }],
+      },
     );
-    const markdown = await InventoryFileStorageService.getTextFile(
-      job.resultS3Key,
-    );
-    const targetYear =
-      inventory?.year != null && Number.isInteger(Number(inventory.year))
-        ? Number(inventory.year)
-        : undefined;
-    const { rows, summary } = await extractInventoryFromDocument(markdown, {
-      targetYear,
-      onChunkProgress: async (current, total) => {
+    const city = inventory?.city?.name?.trim();
+    const year = inventory?.year;
+    if (!city || year == null || !Number.isInteger(year))
+      throw new Error("Inventory not found for the target year");
+
+    const [bytes, pageMarkdown] = await Promise.all([
+      InventoryFileStorageService.resolveImportedFileBuffer(importedFile),
+      storedInventoryPages(job.resultS3Key, job.structuredS3Key),
+    ]);
+    if (!bytes) throw new Error("Source PDF unavailable for visual extraction");
+    const { extractInventoryFromPdf } =
+      await import("@/backend/InventoryExtractionService");
+    const { rows, summary } = await extractInventoryFromPdf(
+      bytes,
+      pageMarkdown,
+      { city, year },
+      async (current, total) => {
         const renewed = await heartbeat(job, owner, "succeeded");
         if (!renewed) throw new Error("PDF extraction lease was lost");
         await importedFile.update({
@@ -700,7 +730,7 @@ export async function extractInventoryRowsFromStoredMarkdown(
           },
         });
       },
-    });
+    );
     if (!rows.length) {
       // Keep the summary so the reason (e.g. totals only) can be checked later.
       const failed = await finalizeInventoryExtraction(job, owner, {
@@ -742,15 +772,24 @@ export async function extractInventoryRowsFromStoredMarkdown(
     }
   } catch (error) {
     logger.warn(
-      { error, sourceId: job.sourceId },
-      "Inventory extraction from OCR Markdown failed",
+      {
+        sourceId: job.sourceId,
+        errorType: error instanceof Error ? error.name : "unknown",
+      },
+      "Visual inventory extraction failed",
     );
     const message = sanitizedMessage(error);
     const finalized = await finalizeInventoryExtraction(job, owner, {
       importStatus: ImportStatusEnum.FAILED,
+      mappingConfiguration: {
+        ...importedFile.mappingConfiguration,
+        rows: undefined,
+        extractionProgress: undefined,
+        extractionSummary: undefined,
+      },
       errorLog: Object.hasOwn(EXTRACTION_ERROR_KEYS, message)
         ? EXTRACTION_ERROR_KEYS[message]
-        : message,
+        : "i18n:ai-extraction-failed-default",
       lastUpdated: new Date(),
     });
     if (!finalized) {

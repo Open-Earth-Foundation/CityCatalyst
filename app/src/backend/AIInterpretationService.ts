@@ -170,7 +170,7 @@ const LOG_LIMIT = 2000;
 /** GPC sectors we consider; only map columns relevant to these. */
 const INVENTORY_SECTORS = "Energy, Transport, Waste, IPPU, AFOLU";
 
-// Same prompt structure as InventoryExtractionService: <role>, <task>, <input>, <output>, <taxonomy>, <example_output>
+// Prompt sections: <role>, <task>, <input>, <output>, <taxonomy>, <example_output>
 function buildSystemPrompt(options?: {
   targetYear?: number;
   targetCity?: string;

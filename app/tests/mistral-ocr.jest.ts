@@ -40,6 +40,11 @@ describe("Mistral OCR Markdown conversion", () => {
       "mistral-ocr-latest",
     );
     expect(result.pageCount).toBe(3);
+    expect(result.pageMarkdown).toEqual([
+      "# Inventory\nNarrative",
+      "",
+      "| Value | tCO2e |\n|---|---:|\n| Fuel | 12.50 |",
+    ]);
     expect(result.model).toBe("mistral-ocr-2505");
     expect(result.markdown).toBe(
       "<!-- page: 1 -->\n# Inventory\nNarrative\n\n" +

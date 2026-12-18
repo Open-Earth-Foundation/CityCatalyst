@@ -83,8 +83,14 @@ afterEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-async function renderWith(extractionSummary: ExtractionSummary) {
-  importStatus = { mappingConfiguration: { extractionSummary }, rowCount: 34 };
+async function renderWith(
+  extractionSummary: ExtractionSummary,
+  rows?: unknown[],
+) {
+  importStatus = {
+    mappingConfiguration: { extractionSummary, rows },
+    rowCount: 34,
+  };
   await act(async () =>
     root.render(
       <ChakraProvider value={appTheme}>
@@ -148,4 +154,51 @@ it("names the removals figure in the English orphan copy", async () => {
   expect(copy).toBe(
     "The document reports forestry removals of 811,512 tCO2e and totals with and without them. This import has no line items for the removals, so it matches the total without them. Confirm this is intended.",
   );
+});
+
+it("shows visual source evidence on demand without reconciling readings or requiring confirmation", async () => {
+  const text = await renderWith(
+    summary({
+      visual: {
+        reportedTotal: {
+          page: 5,
+          label: "City total",
+          printedValue: "30",
+          unit: "kt",
+          valueT: 30000,
+          uncertainty: "Gross or net?",
+        },
+        uncertainties: ["Appendix missing"],
+        pageUncertainties: [{ page: 3, reason: "Blurred column" }],
+      },
+    }),
+    [
+      {
+        category: "Metered heat",
+        page: 3,
+        printedValue: "0.00",
+        unit: "kt",
+        totalCO2e: 0,
+        gpcRefNo: "I.1.2",
+        scope: "2",
+        uncertainty: "Faint digit",
+      },
+    ],
+  );
+  const details = container.querySelector("details");
+  expect(details?.open).toBe(false);
+  expect(details?.querySelector("button")).toBeNull();
+  for (const note of [
+    "City total",
+    "Gross or net?",
+    "Appendix missing",
+    "Blurred column",
+    "Metered heat",
+    "0.00 kt",
+    "Faint digit",
+    "I.1.2",
+  ]) {
+    expect(details?.textContent).toContain(note);
+  }
+  expect(text).not.toContain("import-pages-reconciled");
 });

@@ -37,7 +37,7 @@ const call = async (model: LLMModelConfig) => {
     model: model.name,
   });
   await openaiComplete(
-    { use: "pdf_extraction", messages: [{ role: "user", content: "x" }] },
+    { use: "visual_pdf", messages: [{ role: "user", content: "x" }] },
     config,
     model,
   );
@@ -97,7 +97,7 @@ describe("result", () => {
       model: "gpt-6.1-terra-2026-09-01",
     });
     const result = await openaiComplete(
-      { use: "pdf_extraction", messages: [{ role: "user", content: "x" }] },
+      { use: "visual_pdf", messages: [{ role: "user", content: "x" }] },
       config,
       { name: "gpt-6.1-terra" },
     );

@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
-import { SYSTEM_PROMPT } from "@/backend/extraction-system-prompt";
+import { correctPrompt } from "@/backend/visual-pdf/extract";
+import { ghgiTask } from "@/backend/visual-pdf/ghgi";
 
-/** First 12 hex characters of the SHA-256 of the static extraction prompt. */
+/** Fingerprint the three static prompts, independently of the benchmark case. */
 export function promptHash(): string {
-  return createHash("sha256").update(SYSTEM_PROMPT).digest("hex").slice(0, 12);
+  const { selectionPrompt, prompt } = ghgiTask({ city: "", year: 0 });
+  return createHash("sha256")
+    .update(JSON.stringify([selectionPrompt, correctPrompt, prompt]))
+    .digest("hex")
+    .slice(0, 12);
 }

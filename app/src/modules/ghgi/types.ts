@@ -374,6 +374,12 @@ export interface RequiredMappingOption {
 
 /** One row from AI extraction (Path C PDF). */
 export interface ExtractedRowDisplay {
+  page?: number | null;
+  scope?: string | null;
+  printedValue?: string | null;
+  unit?: string | null;
+  notationKey?: string | null;
+  uncertainty?: string | null;
   year: number | null;
   sector: string | null;
   subsector: string | null;
@@ -514,7 +520,8 @@ export interface ImportStatusResponse {
    */
   mappingConfiguration?: {
     extractionProgress?: { current: number; total?: number };
-    /** Totals and dropped-row counts from PDF extraction; drives the review warning. */
+    rows?: ExtractedRowDisplay[];
+    /** Extraction evidence and, for earlier imports, reconciliation notes. */
     extractionSummary?: ExtractionSummary;
     [key: string]: unknown;
   } | null;

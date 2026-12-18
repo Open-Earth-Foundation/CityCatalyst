@@ -1,0 +1,20 @@
+Every claim you return must be backed by evidence from the page text.
+
+- `claimEvidence` maps each claim to the id of the evidence item that supports it, or to `null` when the claim is `null` or no evidence item supports it.
+- Return one evidence item per claim. Several claims may cite the same evidence item.
+- `page` is the physical PDF page, first page is 1, not the printed page label. `printedPageLabel` is the label printed on the page, or `null` when you do not know it.
+- For prose, `kind` is `text` and `locator` is `null`. Quote enough of the sentence to show what the value measures.
+- For a table, `kind` is `table`. Quote the cell exactly and set `locator.rowLabel` and `locator.columnHeader`.
+- Quotes must be copied verbatim from the page text.
+- Return `pagesReviewed`: one entry per field you searched for, with the physical pages you searched for it. Leave out a field you did not search for.
+
+Every observation returns `group`: `null` unless the adapter's prompt says the field is part of a group.
+
+Every observation also returns `interpretation`, your reading of what the document says about the value:
+
+- `statement`: `affirmed` when the document states the value as fact; `negated` when it denies it ("were not 1,200 t"); `conditional` when it depends on something else, such as a scenario, a target or an "if"; `unclear` when you cannot tell.
+- `quantity`: for a number value, every kind of amount it is, each once: `absolute` an amount in its own right: not per unit, a share, a span, approximate or a limit; `per_unit` an amount per person, area, unit of activity or similar ("12 t for each resident"); `share` a percentage or fraction; `range` a span between two amounts; `approximate` an amount given as approximate ("about 1,200 t"); `bound` an upper or lower limit ("up to 50 t"). Use `[]` when you cannot tell, and `null` for a text value and for a notation.
+- `period`: what the printed `year` is to the value: `reporting` when it is the period the value covers; `other` when it is another date, such as a publication, baseline or target year; `unclear` when you cannot tell. Use `null` when `printed.year` is null or the field has no year claim.
+- `reason`: one short sentence that explains your reading.
+- `reasonQuote`: the words that show your reading, copied verbatim from the quote of the evidence item that `claimEvidence.value` cites, or `null` when no particular words do.
+- For a table cell, `reasonQuote` is usually `null`: the cell is the quote, and words from the row or column header belong in `locator`, not in `reasonQuote`.

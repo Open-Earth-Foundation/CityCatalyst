@@ -1,0 +1,1271 @@
+/**
+ * Decides whether each printed value is on the cited page and whether its
+ * context (unit, scope, year, row label, reference) is tied to it. A wrong
+ * "verified" sends a false number to users as checked, so every unclear case
+ * resolves to inconclusive or failed, never to verified. Code does mechanical
+ * checks plus the number, unit and scope vocabulary listed in
+ * tests/pdf-extraction/fixtures/README.md; what the other words around a value
+ * mean (a bound, a rate, which date a year is) is the model's interpretation,
+ * checked in interpretation.ts.
+ */
+import type {
+  AdapterField,
+  CandidateOutput,
+  ClaimField,
+  FieldOutcome,
+  FieldStatus,
+  IssueDraft,
+} from "./contracts";
+import { CLAIM_FIELDS, fieldById } from "./contracts";
+import { checkInterpretation } from "./interpretation";
+import { plainUnit } from "./normalize";
+import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
+import type { TextMatch } from "./text-match";
+
+export const VERIFY_RULE_VERSION = "2";
+
+export interface ObservationVerification {
+  observationId: string;
+  status: FieldStatus;
+  fields: Partial<Record<ClaimField, FieldOutcome>>;
+  issues: IssueDraft[];
+}
+
+/**
+ * The units of one field: printed unit text to its canonical unit, or null when
+ * the field does not know it. Two printed units agree when they map to the
+ * same canonical unit. Unit claims are checked only against a conversion's
+ * vocabulary. Fields without one read unit text through `plainUnit`, but
+ * their range, scale and percent guards do not depend on it.
+ */
+type UnitVocabulary = (printed: string | null) => string | null;
+
+type Evidence = CandidateOutput["evidence"][number];
+type ContextField = Exclude<ClaimField, "value">;
+interface Claim {
+  field: ContextField;
+  claim: string;
+  evidence: Evidence | undefined;
+  /** Every non-null printed context text of the observation. */
+  contextTexts: string[];
+  value: string;
+  year: string | null;
+}
+interface Run {
+  text: string;
+  start: number;
+  end: number;
+}
+interface Cell {
+  table: ParsedTable;
+  row: number;
+  col: number;
+}
+
+const SEVERITY: Record<FieldStatus, number> = {
+  verified: 0,
+  inconclusive: 1,
+  failed: 2,
+};
+
+// A sign, digits, groups joined by a space before exactly three digits (so
+// "Scope1 1200" stays two numbers) when the digits before the first space are
+// one to three ("2022 850" is two numbers), then groups joined by `.` or `,`.
+// A space after a `.` or `,` ends the run, so "196,407 196,407" is two
+// numbers. Line breaks never join groups. Keep a scientific exponent attached
+// even though normalization does not support scientific notation. A
+// typographic dash (U+2010 to U+2015) glued to the digits is a sign like the
+// hyphen-minus, unless a digit or letter comes before it: "850–900" and
+// "0.75 tCO2e–1.25 tCO2e" are ranges (see `qualifiedNumber`).
+const NUMBER_RUN =
+  /(?:[-\u2212]|(?<![\p{L}\p{N}])[\u2010-\u2015])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
+const EXPONENT = /[eE][-+\u2212]?\d+$/;
+
+/**
+ * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
+ * "CH4", "I.1", "Total1 200"), is part of a name, not a number, and is dropped
+ * whole. A following letter is allowed: OCR prints "1,200tCO2e".
+ *
+ * Exception: when the glued token is a known label digit (see
+ * `isLabelToken`), only that token is skipped and matching resumes after it,
+ * so "Scope1 850.2" yields "850.2". Any other glued label could hide a
+ * space-grouped number ("Total1 200" is 1 200), so its run is not restarted.
+ *
+ * The scope digit is a label also when a space separates it from the word
+ * ("Scope 1 850.2" yields "850.2", never "1 850.2" or "1"). A run right after
+ * `.` or `,` is the tail of something else (".5"), not a number.
+ */
+const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
+const GAS_FORMULA_PREFIX: Record<string, string> = {
+  CO: "2",
+  CH: "4",
+  N: "2",
+  SF: "6",
+  NF: "3",
+};
+
+// The sector numerals of a GPC reference such as "I.1" or "III.4.2".
+const SECTION = "(?:VII|VI|V|IV|III|II|I)";
+const SECTION_PREFIX = new RegExp(`(?<![\\p{L}\\p{N}])${SECTION}\\.$`, "u");
+// A reference wherever it is printed: a sector numeral and its digit groups.
+const REFERENCE_SHAPED = new RegExp(
+  `(?<![\\p{L}\\p{N}])${SECTION}(?:\\.\\d+)+`,
+  "u",
+);
+
+function isLabelToken(before: string, token: string, after: string): boolean {
+  if (/(?<!\p{L})scope$/iu.test(before)) return /^[123]$/.test(token);
+  if (SECTION_PREFIX.test(before)) return /^\d+(?:\.\d+)*$/.test(token);
+  const gas = /(?<!\p{L})(CO|CH|N|SF|NF)$/u.exec(before)?.[1];
+  if (gas === undefined || GAS_FORMULA_PREFIX[gas] !== token) return false;
+  return gas !== "N" || after.startsWith("O");
+}
+
+const SPACED_SCOPE_LABEL = /(?<!\p{L})scope\s+$/iu;
+
+function rawRuns(text: string): Run[] {
+  const runs: Run[] = [];
+  const re = new RegExp(NUMBER_RUN.source, NUMBER_RUN.flags);
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    const before = text.slice(0, m.index);
+    if (SPACED_SCOPE_LABEL.test(before) && /^[123](?!\d)/.test(m[0])) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
+    if (/[.,]$/.test(before) && !/\p{L}[.,]$/u.test(before.slice(-2))) {
+      continue;
+    }
+    if (!/\p{L}[.,]?$/u.test(before.slice(-2))) {
+      runs.push({ text: m[0], start: m.index, end: m.index + m[0].length });
+      continue;
+    }
+    const token = LEADING_TOKEN.exec(m[0])?.[0] ?? m[0];
+    const after = text.slice(m.index + token.length);
+    if (isLabelToken(before, token, after)) {
+      re.lastIndex = m.index + token.length;
+    }
+  }
+  return runs;
+}
+
+/**
+ * Whole-number runs of a text. OCR `*` markers and soft hyphens split a number
+ * in the raw text ("-**1,200**", "1\u00ad200") but vanish when the text is
+ * normalized, so a run counts only if it is also a whole run, at the same
+ * place, once they are removed. Whitespace is kept: a line break still splits.
+ */
+function numberRuns(text: string): Run[] {
+  let stripped = "";
+  const rawIndex: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "*" || text[i] === "\u00ad") continue;
+    stripped += text[i];
+    rawIndex.push(i);
+  }
+  const whole = new Set(
+    rawRuns(maskCompoundScopes(stripped)).map(
+      (r) => `${rawIndex[r.start]}:${r.text}`,
+    ),
+  );
+  return rawRuns(maskCompoundScopes(text)).filter((r) =>
+    whole.has(`${r.start}:${r.text}`),
+  );
+}
+
+/** Whether the printed value, sign included, is one whole number in the quote. */
+export function containsWholeNumber(
+  quote: string,
+  printedValue: string,
+): boolean {
+  const value = foldSign(printedValue.trim());
+  return (
+    value !== "" && numberRuns(quote).some((r) => foldSign(r.text) === value)
+  );
+}
+
+// The document and the model may write the minus sign of the same negative
+// with different characters ("–1,313" and "-1,313").
+const foldSign = (number: string) =>
+  number.replace(/^[\u2010-\u2015\u2212]/u, "-");
+
+/** Runs equal to the value, space kinds and the sign character aside. */
+function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
+  const target = foldSign(tm.normalize(value));
+  return numberRuns(text).filter(
+    (r) => foldSign(tm.normalize(r.text)) === target,
+  );
+}
+
+// Symbols that bound or approximate the number after them. Bounds, ranges
+// and approximations written in words ("less than", "between ... and", "to",
+// "about") are the model's reading (`interpretation.quantity`), not code's.
+const LIMIT_PREFIX = /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);)\s*$/iu;
+// A typographic dash between a word and the digits may be a minus sign or a
+// joiner ("land–1,313", "tCO2e–1.25"): code cannot tell.
+const WORD_DASH = /\p{L}[\u2010-\u2015]$/u;
+const RANGE_JOIN = /^[\p{Zs}\t]*[-\u2010-\u2015−±][\p{Zs}\t]*$/u;
+const REPEATED_UNIT_JOIN =
+  /^([\p{L}\p{Zs}₂2-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
+const DIRECT_EMISSIONS_UNIT =
+  /^\s*([\p{L}]+(?:\s+[\p{L}]+){0,2}\s*CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?)(?![\p{L}\p{N}])/iu;
+// Without a conversion no unit is known, so a dash joins a range whatever
+// unit text sits before it: "100 MWh – 200 MWh".
+const UNKNOWN_UNIT_RANGE_JOIN = /[-\u2010-\u2015−][\p{Zs}\t]*$/u;
+
+function qualifiedNumber(
+  text: string,
+  neighbors: Run[],
+  run: Run,
+  units: UnitVocabulary,
+  unconverted: boolean,
+): boolean {
+  const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
+  if (LIMIT_PREFIX.test(before) || WORD_DASH.test(before)) return true;
+  const range = (left: Run, right: Run) => {
+    const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
+    const unit = REPEATED_UNIT_JOIN.exec(gap)?.[1];
+    return (
+      RANGE_JOIN.test(gap) ||
+      (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
+      (unit !== undefined &&
+        units(unit) !== null &&
+        units(
+          DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
+        ) !== null) ||
+      (gap === "" && /^[-\u2212]/u.test(right.text))
+    );
+  };
+  const i = neighbors.findIndex((candidate) => candidate.start === run.start);
+  if (i < 0) return false;
+  return (
+    (i > 0 && range(neighbors[i - 1], run)) ||
+    (i + 1 < neighbors.length && range(run, neighbors[i + 1]))
+  );
+}
+
+/**
+ * Verified only by a bare run: "(196,407)" may be a negative in accounting
+ * notation. An unconverted amount is kept as printed, with no unit to carry a
+ * scale, so a multiplier or percent sign after it ("1.2 million", "12.5%") or
+ * a scale in its own label ("Population (thousands): 125") leaves it inconclusive.
+ * The text after the run is read past the end of the quote.
+ */
+function numberOutcome(
+  runs: Run[],
+  text: string,
+  method: FieldOutcome["method"],
+  units: UnitVocabulary,
+  unconverted: boolean,
+): FieldOutcome {
+  if (runs.some((r) => EXPONENT.test(r.text)))
+    return inconclusive("ambiguous_number_format");
+  if (runs.length > 0) {
+    const neighbors = numberRuns(text);
+    if (
+      runs.some((r) => qualifiedNumber(text, neighbors, r, units, unconverted))
+    )
+      return inconclusive("visual_review_required");
+  }
+  if (
+    unconverted &&
+    runs.some((r) => {
+      const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
+      return (
+        SCALED.test(after) ||
+        PERCENT_AFTER.test(after) ||
+        scaleSignal(ownLabel(text.slice(0, r.start)))
+      );
+    })
+  )
+    return inconclusive("visual_review_required");
+  // OCR emphasis and soft hyphens may sit between the number and a bracket.
+  const enclosed = (r: Run) => {
+    const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
+    const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
+    return before.endsWith("(") && after.startsWith(")");
+  };
+  if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
+  return runs.length > 0
+    ? inconclusive("visual_review_required")
+    : fail("number_not_in_quote");
+}
+
+const standalone = (text: string, start: number, end: number) =>
+  !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
+  !/[\p{L}\p{N}]/u.test(text.charAt(end));
+
+function quoteStarts(text: string, target: string): number[] {
+  const found: number[] = [];
+  if (target === "") return found;
+  for (
+    let i = text.indexOf(target);
+    i !== -1;
+    i = text.indexOf(target, i + 1)
+  ) {
+    found.push(i);
+  }
+  return found;
+}
+
+/** Start of each occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
+function occurrences(text: string, target: string): number[] {
+  return quoteStarts(text, target).filter((i) =>
+    standalone(text, i, i + target.length),
+  );
+}
+
+function contextStarts(text: string, target: string): number[] {
+  if (!/^\d+$/.test(target)) return occurrences(text, target);
+  // A year such as 2022 does not occur in the measured amount "2022.5".
+  return numberRuns(text)
+    .filter((r) => r.text === target && standalone(text, r.start, r.end))
+    .map((r) => r.start);
+}
+
+const occurs = (haystack: string, needle: string, tm: TextMatch) =>
+  occurrences(tm.normalize(haystack), tm.normalize(needle)).length > 0;
+
+/**
+ * Whether a number other than `allowedValue` is left once the observation's
+ * printed context texts are blanked out. Such a number may be the one the
+ * context belongs to, as in "Scope 1: 1,200; Scope 2: 800" or a "Scope 1 + 2"
+ * header. Only a letter or digit before the digits makes them part of a name
+ * ("CO2", "CH4"): OCR glues an amount to the unit after it ("900tCO2e").
+ */
+function hasOtherNumber(
+  haystack: string,
+  contextTexts: string[],
+  allowedValue: string | null,
+  tm: TextMatch,
+): boolean {
+  let text = maskCompoundScopes(tm.normalize(haystack));
+  const targets = contextTexts.map((t) => tm.normalize(t));
+  for (const target of targets.sort((a, b) => b.length - a.length)) {
+    let kept = "";
+    let end = 0;
+    for (const i of contextStarts(text, target)) {
+      if (i < end) continue; // overlaps the previous occurrence
+      kept += `${text.slice(end, i)} `;
+      end = i + target.length;
+    }
+    text = kept + text.slice(end);
+  }
+  const allowed =
+    allowedValue === null ? null : foldSign(tm.normalize(allowedValue));
+  return [...text.matchAll(NUMBER_RUN)].some(
+    (m) =>
+      foldSign(m[0]) !== allowed &&
+      !/[\p{L}\p{N}]/u.test(text.charAt(m.index - 1)),
+  );
+}
+
+const fail = (issue: FieldOutcome["issue"]): FieldOutcome => ({
+  status: "failed",
+  issue,
+});
+const inconclusive = (issue: FieldOutcome["issue"]): FieldOutcome => ({
+  status: "inconclusive",
+  issue,
+});
+
+function tableCells(page: PageText, quote: string, tm: TextMatch): Cell[] {
+  const target = tm.normalize(quote);
+  if (target === "") return [];
+  const cells: Cell[] = [];
+  for (const table of page.tables) {
+    table.rows.forEach((rowCells, row) =>
+      rowCells.forEach((cell, col) => {
+        if (tm.normalize(cell) === target) cells.push({ table, row, col });
+      }),
+    );
+  }
+  return cells;
+}
+
+function matchesLocator(
+  ev: Evidence,
+  { table, row, col }: Cell,
+  tm: TextMatch,
+) {
+  // A locator part that is null or absent does not constrain the cell.
+  const matches = (expected: string | null | undefined, actual: string) =>
+    expected == null || tm.normalize(expected) === tm.normalize(actual);
+  return (
+    matches(ev.locator?.rowLabel, table.rows[row][0]) &&
+    matches(ev.locator?.columnHeader, table.headers[col])
+  );
+}
+
+/** Cells at the cited row label and column header, whatever they contain. */
+function cellsAtLocator(
+  page: PageText,
+  rowLabel: string,
+  columnHeader: string,
+  tm: TextMatch,
+): Cell[] {
+  const cells: Cell[] = [];
+  for (const table of page.tables) {
+    table.headers.forEach((header, col) => {
+      // Column 0 holds the row labels, not values.
+      if (col === 0 || tm.normalize(header) !== tm.normalize(columnHeader))
+        return;
+      table.rows.forEach((rowCells, row) => {
+        if (tm.normalize(rowCells[0]) === tm.normalize(rowLabel))
+          cells.push({ table, row, col });
+      });
+    });
+  }
+  return cells;
+}
+
+function locatedCells(page: PageText, ev: Evidence, tm: TextMatch): Cell[] {
+  return tableCells(page, ev.quote, tm).filter((cell) =>
+    matchesLocator(ev, cell, tm),
+  );
+}
+
+function verifyValue(
+  ev: Evidence | undefined,
+  page: PageText | undefined,
+  prose: string | undefined,
+  value: string,
+  tm: TextMatch,
+  units: UnitVocabulary,
+  unconverted: boolean,
+): FieldOutcome {
+  if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
+  if (ev.kind === "table") {
+    // The number is on the page but in no parsed cell (the table may have
+    // been dropped): code cannot tell which cell it belongs to.
+    if (tableCells(page, ev.quote, tm).length === 0)
+      return valueRuns(page.text, value, tm).length > 0
+        ? inconclusive("visual_review_required")
+        : fail("quote_not_on_page");
+    // The value is read from the cell the cited row and column locate, not
+    // from any cell equal to the quote: a quote taken from another row would
+    // otherwise verify the amount for the wrong row. Without a full locator,
+    // the quote has to equal exactly one cell.
+    const { rowLabel, columnHeader } = ev.locator ?? {};
+    const cells =
+      rowLabel != null && columnHeader != null
+        ? cellsAtLocator(page, rowLabel, columnHeader, tm)
+        : locatedCells(page, ev, tm).filter((cell) => cell.col !== 0);
+    if (cells.length !== 1) return inconclusive("visual_review_required");
+    const { table, row, col } = cells[0];
+    const cell = tm.normalize(table.rows[row][col]);
+    const outcome = numberOutcome(
+      valueRuns(cell, value, tm),
+      cell,
+      "exact_cell",
+      units,
+      unconverted,
+    );
+    // An unconverted amount verifies only as a bare cell whose own headers
+    // and row label carry no scale: "125" under "Population ('000)" is not 125.
+    const scaledCell =
+      unconverted &&
+      (!BARE_NUMBER.test(cell) ||
+        [table.headers[col], table.rows[row][0], table.headers[0]].some((h) =>
+          scaleSignal(tm.normalize(h)),
+        ));
+    return outcome.status === "verified" &&
+      (cell !== tm.normalize(ev.quote) || scaledCell)
+      ? inconclusive("visual_review_required")
+      : outcome;
+  }
+  const source = prose ?? page.text;
+  const raw = source.includes(ev.quote);
+  const text = raw ? source : tm.normalize(source);
+  const quote = raw ? ev.quote : tm.normalize(ev.quote);
+  if (!text.includes(quote))
+    return source !== page.text && tm.normalize(page.text).includes(quote)
+      ? inconclusive("visual_review_required")
+      : fail("quote_not_on_page");
+  const starts = quoteStarts(text, quote);
+  // Runs are read from the raw page, where line breaks and soft hyphens still
+  // split numbers, and must lie inside a quote occurrence, so a quote that cuts
+  // into a number ("1,200" out of "-1,200" or "1,200.75") does not count. On
+  // the normalized path each run is mapped to its normalized offset; the "x"
+  // keeps normalize from trimming at the cut.
+  const at = (i: number) =>
+    raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
+  const runs = valueRuns(source, value, tm)
+    .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
+    .filter(
+      (r) =>
+        text.slice(r.start, r.end) === (raw ? r.text : tm.normalize(r.text)) &&
+        starts.some((i) => r.start >= i && r.end <= i + quote.length),
+    );
+  return numberOutcome(
+    runs,
+    text,
+    raw ? "exact_text" : "normalized_text",
+    units,
+    unconverted,
+  );
+}
+
+const LINE_BREAK_HYPHEN_AFTER = /^[-‐‑]\s/u;
+const LINE_BREAK_HYPHEN_BEFORE = /[-‐‑]\s$/u;
+
+/**
+ * A text value is a name, not an amount: number parsing and the number guards
+ * do not apply. In prose it has to occur exactly once in the quote as whole
+ * words ("Flood" is not in "Flooding"); in a table it has to be the whole cell
+ * that a full locator points to. A notation printed instead of a number ("NE",
+ * "not estimated") follows the same rule. `absent` is the outcome when the
+ * quote is on the page but the value is nowhere in it as whole words.
+ */
+function verifyTextValue(
+  ev: Evidence | undefined,
+  page: PageText | undefined,
+  prose: string | undefined,
+  value: string,
+  tm: TextMatch,
+  absent: FieldOutcome,
+): FieldOutcome {
+  if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
+  const claim = tm.normalize(value);
+  const quote = tm.normalize(ev.quote);
+  if (ev.kind === "table") {
+    if (tableCells(page, ev.quote, tm).length === 0)
+      return occurrences(tm.normalize(page.text), claim).length > 0
+        ? inconclusive("visual_review_required")
+        : fail("quote_not_on_page");
+    const { rowLabel, columnHeader } = ev.locator ?? {};
+    if (rowLabel == null || columnHeader == null)
+      return inconclusive("visual_review_required");
+    const cells = cellsAtLocator(page, rowLabel, columnHeader, tm);
+    if (cells.length !== 1) return inconclusive("visual_review_required");
+    const { table, row, col } = cells[0];
+    const cell = tm.normalize(table.rows[row][col]);
+    // The quote must be that cell too: a quote from another row is no proof.
+    return claim !== "" && cell === claim && cell === quote
+      ? { status: "verified", method: "exact_cell" }
+      : inconclusive("visual_review_required");
+  }
+  const source = prose ?? page.text;
+  const text = tm.normalize(source);
+  const starts = quoteStarts(text, quote);
+  if (starts.length === 0)
+    return source !== page.text && tm.normalize(page.text).includes(quote)
+      ? inconclusive("visual_review_required")
+      : fail("quote_not_on_page");
+  // Whole words also on the page, at every place the quote is printed, so a
+  // quote cut inside a word ("Flood" out of "Flooding") does not count. A
+  // hyphen with whitespace on its far side may break a word over two lines
+  // ("Flood-\ning"), so it is no word boundary here; "Flood-prone" still is.
+  const inQuote = occurrences(quote, claim);
+  if (inQuote.length === 0) return absent;
+  const wholeWord = (from: number, to: number) =>
+    standalone(text, from, to) &&
+    !LINE_BREAK_HYPHEN_AFTER.test(text.slice(to)) &&
+    !LINE_BREAK_HYPHEN_BEFORE.test(text.slice(0, from));
+  return inQuote.length === 1 &&
+    starts.every((q) =>
+      wholeWord(q + inQuote[0], q + inQuote[0] + claim.length),
+    )
+    ? { status: "verified", method: "in_quote" }
+    : inconclusive("visual_review_required");
+}
+
+/**
+ * A notation replaces an amount, so it never prints one and is never printed
+ * next to one: an empty notation, a notation with a digit ("850.2" sent as a
+ * notation) or a prose quote that holds a number beyond the observation's own
+ * context ("25 °C", "Sector C-1: 850.2 tCO2e") is inconclusive. Otherwise it
+ * follows the text rule, and fails like a number when its quote lacks it.
+ */
+function verifyNotation(
+  ev: Evidence | undefined,
+  page: PageText | undefined,
+  prose: string | undefined,
+  value: string,
+  contextTexts: string[],
+  tm: TextMatch,
+): FieldOutcome {
+  if (tm.normalize(value) === "" || /\p{N}/u.test(value))
+    return inconclusive("visual_review_required");
+  const outcome = verifyTextValue(
+    ev,
+    page,
+    prose,
+    value,
+    tm,
+    fail("number_not_in_quote"),
+  );
+  return outcome.status === "verified" &&
+    ev?.kind === "text" &&
+    hasOtherNumber(ev.quote, contextTexts, null, tm)
+    ? inconclusive("visual_review_required")
+    : outcome;
+}
+
+function verifyTableContext(
+  { field, claim, contextTexts, evidence, value }: Claim,
+  ev: Evidence,
+  page: PageText,
+  tm: TextMatch,
+  units: UnitVocabulary,
+): FieldOutcome {
+  if (evidence?.kind !== "table" || evidence.page !== ev.page)
+    return inconclusive("visual_review_required");
+  const cells = locatedCells(page, ev, tm);
+  if (cells.length !== 1) return inconclusive("visual_review_required");
+  const { table, row, col } = cells[0];
+
+  const quote = tm.normalize(evidence.quote);
+  const citedCells =
+    evidence === ev
+      ? cells
+      : quote === tm.normalize(ev.quote)
+        ? locatedCells(page, evidence, tm)
+        : [];
+  const sharesValueCell =
+    citedCells.length === 1 &&
+    citedCells[0].table === table &&
+    citedCells[0].row === row &&
+    citedCells[0].col === col;
+  const cites = (fragment: string, column: number) =>
+    sharesValueCell ||
+    (quote !== "" &&
+      quote === tm.normalize(fragment) &&
+      matchesLocator(evidence, { table, row, col: column }, tm));
+
+  if (field === "rowLabel" || field === "reference") {
+    const label = table.rows[row][0];
+    const text = tm.normalize(label);
+    const target = tm.normalize(claim);
+    // A row label is the whole label of its row: "Transportation" is another
+    // row than "On-Road Transportation". Only the number printed before it
+    // may be left out. A reference is the row's own only when it is the whole
+    // label, or opens it before a space or a colon and no other reference or
+    // number follows: "Excluding I.1.1 Residential" names another row's
+    // reference, and "I.4.1/2/3", "I.4.1 / 2 / 3" or "I.1.1 and I.1.2
+    // buildings" cover more than "I.4.1" or "I.1.1".
+    const rest = text.slice(target.length);
+    const matches =
+      target !== "" &&
+      (field === "rowLabel"
+        ? text === target || text.replace(LABEL_NUMBER, "") === target
+        : text.startsWith(target) &&
+          (rest === "" ||
+            (/^[:\s]/u.test(rest) &&
+              !REFERENCE_SHAPED.test(rest) &&
+              numberRuns(rest).length === 0)));
+    return cites(label, 0) && matches
+      ? { status: "verified", method: "row_label" }
+      : inconclusive("visual_review_required");
+  }
+  const inHeader = (h: string) => occurs(h, claim, tm);
+  const own = table.headers[col];
+  if (field === "scope" && hasMultipleScopes(tm.normalize(own)))
+    return inconclusive("visual_review_required");
+  if (field === "unit") {
+    const claimed = units(claim);
+    const cellText = tm.normalize(table.rows[row][col]);
+    const bare = BARE_NUMBER.test(cellText);
+    const inlineUnit = bare ? null : printedCellUnit(cellText, value, tm);
+    if (!bare && (!claimed || units(inlineUnit) !== claimed))
+      return inconclusive("visual_review_required");
+
+    const ownHeader = inspectUnitHeader(tm.normalize(own), units);
+    const labelHeader = inspectUnitHeader(
+      tm.normalize(table.headers[0]),
+      units,
+    );
+    const compatible = (found: string[]) =>
+      claimed !== null && found.length > 0 && found.every((u) => u === claimed);
+    if (ownHeader.qualified || labelHeader.scaled)
+      return inconclusive("visual_review_required");
+    if (CO2E.test(own) && !compatible(ownHeader.units))
+      return ownHeader.units.length > 0
+        ? fail("context_mismatch")
+        : inconclusive("visual_review_required");
+
+    // A row-label unit applies only to an otherwise unqualified data column.
+    const plain = BORROWING_HEADER.test(
+      tm
+        .normalize(own)
+        .replace(/[_[\]]/g, "")
+        .trim(),
+    );
+    const compatibleLabel =
+      !CO2E.test(table.headers[0]) ||
+      (!labelHeader.qualified && compatible(labelHeader.units));
+    const ownCitesUnit = cites(own, col) && inHeader(own);
+    const labelCitesUnit =
+      plain &&
+      bare &&
+      compatibleLabel &&
+      cites(table.headers[0], 0) &&
+      inHeader(table.headers[0]);
+    if (
+      (ownCitesUnit && !hasOtherNumber(own, contextTexts, null, tm)) ||
+      (labelCitesUnit &&
+        !hasOtherNumber(table.headers[0], contextTexts, null, tm))
+    )
+      return { status: "verified", method: "column_header" };
+
+    const compatibleOwn =
+      compatible(ownHeader.units) &&
+      !hasOtherNumber(own, contextTexts, null, tm);
+    if (
+      inlineUnit === tm.normalize(claim) &&
+      sharesValueCell &&
+      (compatibleOwn || (plain && compatibleLabel))
+    )
+      return { status: "verified", method: "exact_cell" };
+    return inconclusive("visual_review_required");
+  }
+  if (cites(own, col) && inHeader(own)) {
+    return !hasOtherNumber(own, contextTexts, null, tm)
+      ? { status: "verified", method: "column_header" }
+      : inconclusive("visual_review_required");
+  }
+  // The claim names another column of this table: the value belongs to it.
+  if (table.headers.some((h, i) => i !== col && inHeader(h)))
+    return fail("context_mismatch");
+  return inconclusive("visual_review_required");
+}
+
+// The reference or list number printed before a row label: "I.1", "II.",
+// "3.", "2)", "1.1.1". A plain or decimal number is not one: "2022" may be a
+// year and "1.5" an amount.
+const LABEL_NUMBER = new RegExp(
+  `^(?:${SECTION}(?:\\.\\d+)*[.)]?|\\d+(?:\\.\\d+)*[.)]|\\d+(?:\\.\\d+){2,})\\s+`,
+  "u",
+);
+const CO2E = /CO[2\u2082][\s-]?e/i;
+const BORROWING_HEADER = /^(?:scope ?[1-3]|total|(?:19|20)\d{2}|)$/i;
+// Digits with an optional sign, grouping and decimal mark: "-1,200.5", "1 200".
+const BARE_NUMBER =
+  /^[-+\u2010-\u2015\u2212]?\d(?:[\d.,\s\u00a0\u2009\u202f]*\d)?$/u;
+
+function printedCellUnit(
+  cell: string,
+  value: string,
+  tm: TextMatch,
+): string | null {
+  const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
+  if (!amount) return null;
+  const suffix = cell.slice(amount.end).trim();
+  const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
+  return (wrapped?.[1] ?? wrapped?.[2] ?? suffix).trim();
+}
+
+// "thousand(s)", "in thousands", "'000(s)" with either apostrophe, "000s",
+// "1000s", "x1000", "x 10^3", "× 10³", and standalone k, Gg or Mg.
+const MULTIPLIER =
+  /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|k|Gg|Mg|['\u2019]0{3}s?|\d*000s|(?:[x×]\s*)?10\s*(?:\^\s*[-+\u2212]?\s*\d+|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[x×]\s*\d+(?:[ ,]\d{3})*)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Recognize units before looking for a multiplier outside them. The word
+ * "million" belongs to the supported unit "million tonnes CO2e".
+ */
+function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
+  const units: string[] = [];
+  let scaleText = header;
+  let qualifiedUnit = false;
+  for (const m of header.matchAll(
+    /CO[2\u2082][\s-]?e(?:q(?:uivalents?)?)?/gi,
+  )) {
+    const prefix = /[\p{L}]+(?:\s+[\p{L}]+)?\s*$/u.exec(
+      header.slice(0, m.index),
+    );
+    if (!prefix) continue;
+    const end = m.index + m[0].length;
+    if (/^[\p{L}\p{N}]/u.test(header.slice(end))) continue;
+    const full = vocabulary(prefix[0] + m[0]);
+    const last = prefix[0].trim().split(/\s+/).at(-1)!;
+    const unit = full ?? vocabulary(last + " " + m[0]);
+    if (!unit) continue;
+    units.push(unit);
+    const start = prefix.index + (full ? 0 : prefix[0].lastIndexOf(last));
+    scaleText =
+      scaleText.slice(0, start) +
+      " ".repeat(end - start) +
+      scaleText.slice(end);
+    qualifiedUnit ||= !absoluteUnitTail(header.slice(end));
+  }
+  const scaled = MULTIPLIER.test(scaleText);
+  return { units, scaled, qualified: scaled || qualifiedUnit };
+}
+
+// A denominator written with a slash or a negative exponent. A rate written in
+// words ("per capita") is the model's reading (`interpretation.quantity`).
+const RATE =
+  /^(?:[/⁄∕]|(?:[·⋅∙×*]\s*)?[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
+const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
+// A multiplier printed right after the unit, bare or in brackets:
+// "tCO2e (thousands)", "tCO2e ('000)", "tCO2e [in thousands]".
+const SCALED = new RegExp(`^(?:in\\s+)?${MULTIPLIER.source}`, MULTIPLIER.flags);
+const PERCENT = /%|(?<!\p{L})per\s?cent(?:age)?(?!\p{L})/iu;
+const PERCENT_AFTER = new RegExp(`^(?:${PERCENT.source})`, PERCENT.flags);
+
+/** Whether a label or header scales or qualifies the amounts it names. */
+function scaleSignal(label: string): boolean {
+  return (
+    MULTIPLIER.test(label) ||
+    PERCENT.test(label) ||
+    inspectUnitHeader(label, plainUnit).qualified
+  );
+}
+
+/** The text of the clause before an amount, which labels it in prose. */
+function ownLabel(before: string): string {
+  let start = 0;
+  for (const m of before.matchAll(/[.!?;]\s+|\n\s*\n/gu))
+    start = m.index + m[0].length;
+  return before.slice(start);
+}
+
+function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
+  const tail = quote.slice(amountEnd).trimStart();
+  return tail.startsWith(unit)
+    ? quote.length - tail.length + unit.length
+    : undefined;
+}
+
+function absoluteUnitTail(after: string): boolean {
+  const suffix = after.replace(UNIT_PUNCTUATION, "");
+  return (
+    !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(suffix) && !SCALED.test(suffix)
+  );
+}
+
+// A line break also ends a clause: a list or a flattened table prints each
+// label and amount on its own line.
+const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+|\n/u;
+// An emissions unit right after the digits makes them an amount ("2022
+// tCO2e"), not a year.
+const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
+
+/**
+ * Where the claimed year (four digits) is printed in the quote: exactly once
+ * as a whole number run, at the same place on the page wherever the quote is
+ * printed, and not an amount. Digits printed twice may be a
+ * second quantity ("in 2022 ... 2022 t"), so neither occurrence counts and
+ * neither is masked from the other-number guard. Whether the year is the
+ * period the value covers is the model's reading (`interpretation.period`),
+ * checked by `checkInterpretation`; code only checks that it is printed.
+ */
+function yearOccurrences(
+  quote: string,
+  pageText: string,
+  year: string | null,
+  tm: TextMatch,
+): Run[] {
+  const target = year === null ? "" : tm.normalize(year);
+  if (target === "") return [];
+  const pageStarts = new Set(contextStarts(pageText, target));
+  const quotes = quoteStarts(pageText, quote);
+  const inQuote = contextStarts(quote, target);
+  if (quotes.length === 0 || inQuote.length !== 1) return [];
+  const start = inQuote[0];
+  const end = start + target.length;
+  return quotes.every(
+    (q) =>
+      pageStarts.has(q + start) && !AMOUNT_UNIT.test(pageText.slice(q + end)),
+  )
+    ? [{ text: target, start, end }]
+    : [];
+}
+
+/**
+ * The normalized text with every line break of the raw text kept as "\n" at
+ * the same offset: normalizing folds the break into one space. Null when the
+ * two do not line up, so the lines cannot be told apart.
+ */
+function withLineBreaks(
+  source: string,
+  text: string,
+  tm: TextMatch,
+): string | null {
+  const lined = source
+    .split("\n")
+    .map((line) => tm.normalize(line))
+    .filter((line) => line !== "")
+    .join("\n");
+  return lined.replace(/\n/g, " ") === text ? lined : null;
+}
+
+/**
+ * Whether no clause boundary lies between the claim and the amount. `text`
+ * keeps the page's line breaks (see `withLineBreaks`). A comma between the
+ * amount and a claim printed after it is a boundary too: in a list
+ * ("Scope 1: 1,200 tCO2e, Scope 2: 800 tCO2e") the label after the comma
+ * names the next amount. A claim before the comma stays tied ("In 2022,
+ * emissions were 900 tCO2e").
+ */
+function sameProseClause(
+  text: string,
+  start: number,
+  claim: Pick<Run, "start" | "end">,
+  amount: Run,
+) {
+  if (claim.end <= amount.start)
+    return !CLAUSE_BREAK.test(
+      text.slice(start + claim.end, start + amount.start),
+    );
+  const between = text.slice(start + amount.end, start + claim.start);
+  return !CLAUSE_BREAK.test(between) && !between.includes(",");
+}
+
+/**
+ * The page clause that holds the stretch `from`..`to` of `text`, which keeps
+ * the page's line breaks (see `withLineBreaks`). Null when a clause break
+ * falls inside the stretch, so it lies in no single clause.
+ */
+function pageClause(
+  text: string,
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  let start = 0;
+  for (const m of text.matchAll(new RegExp(CLAUSE_BREAK.source, "gu"))) {
+    const breakEnd = m.index + m[0].length;
+    if (breakEnd <= from) start = breakEnd;
+    else if (breakEnd <= to) return null;
+    else return { start, end: Math.max(to, m.index) };
+  }
+  return { start, end: text.length };
+}
+
+/**
+ * Whether the unit is printed in the quote right after the value, with only
+ * whitespace between, and not as a rate. Anything between them may scale the
+ * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e, and neither is
+ * "1.2 tonnes CO2e (millions)". What follows the unit is read from the page,
+ * past the end of the quote, at every place the quote is printed: a quote that
+ * stops at "1.2 tCO2e" may hide "/person" or "(thousands)".
+ */
+function unitFollowsValue(
+  page: string,
+  valueQuoteStarts: number[],
+  amounts: Run[],
+  unit: string,
+  cites: (start: number, end: number) => boolean,
+): boolean {
+  return (
+    unit !== "" &&
+    valueQuoteStarts.every((start) =>
+      amounts.every((run) => {
+        const end = inlineUnitEnd(page, start + run.end, unit);
+        return (
+          end !== undefined &&
+          cites(end - start - unit.length, end - start) &&
+          absoluteUnitTail(page.slice(end))
+        );
+      }),
+    )
+  );
+}
+
+function verifyContext(
+  c: Claim,
+  ev: Evidence,
+  page: PageText,
+  prose: string | undefined,
+  tm: TextMatch,
+  units: UnitVocabulary,
+): FieldOutcome {
+  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm, units);
+  // In running text, code cannot tell which amount a row label or reference
+  // belongs to ("Bus and Train: 17 t", a quote that starts at the label, a
+  // label on the next line). Tables tie them by row and column instead.
+  if (c.field === "rowLabel" || c.field === "reference")
+    return inconclusive("visual_review_required");
+  const cited = c.evidence;
+  if (cited?.kind !== "text" || cited.page !== ev.page)
+    return inconclusive("visual_review_required");
+  const quote = tm.normalize(ev.quote);
+  if (c.field === "scope" && hasMultipleScopes(quote))
+    return inconclusive("visual_review_required");
+  const source = prose ?? page.text;
+  const text = tm.normalize(source);
+  const starts = quoteStarts(text, quote);
+  if (starts.length === 0) return inconclusive("visual_review_required");
+  const lined = withLineBreaks(source, text, tm);
+  if (lined === null) return inconclusive("visual_review_required");
+  const fragment = tm.normalize(cited.quote);
+  let offset = 0;
+  if (cited !== ev) {
+    // Independent citations must identify one overlapping occurrence on the page.
+    const citedStarts = quoteStarts(text, fragment);
+    if (starts.length !== 1 || citedStarts.length !== 1)
+      return inconclusive("visual_review_required");
+    offset = citedStarts[0] - starts[0];
+    if (offset >= quote.length || offset + fragment.length <= 0)
+      return inconclusive("visual_review_required");
+  }
+  const cites = (start: number, end: number) =>
+    offset <= start && end <= offset + fragment.length;
+  const dateOffset = Math.min(0, offset);
+  const dateQuote =
+    cited === ev
+      ? quote
+      : text.slice(
+          starts[0] + dateOffset,
+          starts[0] + Math.max(quote.length, offset + fragment.length),
+        );
+  const dates = yearOccurrences(dateQuote, text, c.year, tm).map((date) => ({
+    ...date,
+    start: date.start + dateOffset,
+    end: date.end + dateOffset,
+  }));
+  const amounts = valueRuns(quote, c.value, tm).filter((run) =>
+    dates.every((date) => run.end <= date.start || run.start >= date.end),
+  );
+  // The year is printed in the amount's own clause.
+  const yearInClause = dates.some(
+    (date) =>
+      cites(date.start, date.end) &&
+      amounts.some((amount) =>
+        starts.every((start) => sameProseClause(lined, start, date, amount)),
+      ),
+  );
+  const claim = tm.normalize(c.claim);
+  const compoundScopes =
+    c.field === "scope" ? [...text.matchAll(COMBINED_SCOPE)] : [];
+  const inQuote =
+    c.field === "unit"
+      ? unitFollowsValue(text, starts, amounts, claim, cites)
+      : c.field === "year"
+        ? yearInClause && amounts.length === 1
+        : occurrences(quote, claim).some(
+            (start) =>
+              cites(start, start + claim.length) &&
+              starts.every((q) => {
+                const from = q + start;
+                const to = from + claim.length;
+                return (
+                  standalone(text, from, to) &&
+                  amounts.every((amount) =>
+                    sameProseClause(
+                      lined,
+                      q,
+                      { start, end: start + claim.length },
+                      amount,
+                    ),
+                  ) &&
+                  !compoundScopes.some(
+                    (scope) =>
+                      from < scope.index + scope[0].length && to > scope.index,
+                  )
+                );
+              }),
+          );
+  // Mask only the printed year, not every run with its digits: another
+  // measurement can match them ("2022 kg CO2e").
+  let guardText = c.field === "unit" ? fragment : quote;
+  const guardOffset = c.field === "unit" ? offset : 0;
+  for (const date of dates) {
+    const start = date.start - guardOffset;
+    const end = date.end - guardOffset;
+    if (0 <= start && end <= guardText.length)
+      guardText =
+        guardText.slice(0, start) +
+        " ".repeat(end - start) +
+        guardText.slice(end);
+  }
+  const contextTexts = c.contextTexts.filter((t) => t !== c.year);
+  // A quote can be cut so that the amount a scope or year belongs to falls
+  // outside it ("1,200 tCO2e Scope 2" out of "Scope 1: 1,200 tCO2e Scope 2:
+  // 800 tCO2e"). So the page clause around the quote, wherever the quote is
+  // printed, has to hold no other amount and no other scope either. The
+  // claimed year is the observation's own when the clause prints it once.
+  const aloneInClause =
+    c.field === "unit" ||
+    starts.every((q) => {
+      const clause = pageClause(
+        lined,
+        q + dateOffset,
+        q + Math.max(quote.length, offset + fragment.length),
+      );
+      if (clause === null) return false;
+      let clauseText = text.slice(clause.start, clause.end);
+      if (c.field === "scope" && hasMultipleScopes(clauseText)) return false;
+      for (const date of yearOccurrences(clauseText, text, c.year, tm))
+        clauseText =
+          clauseText.slice(0, date.start) +
+          " ".repeat(date.end - date.start) +
+          clauseText.slice(date.end);
+      return !hasOtherNumber(clauseText, contextTexts, c.value, tm);
+    });
+  return inQuote &&
+    amounts.length > 0 &&
+    aloneInClause &&
+    !hasOtherNumber(guardText, contextTexts, c.value, tm)
+    ? { status: "verified", method: "in_quote" }
+    : inconclusive("visual_review_required");
+}
+
+// A digit that starts an amount is not a second scope: "Scope 1 - 1,200 tCO2e"
+// and "Scope 1 — 1 200 tCO2e" print one scope and one amount. A space-grouped
+// amount needs whitespace next to the separator: "Scope 1-2 900 tCO2e" is
+// scopes 1 to 2 and the amount 900.
+const COMBINED_SCOPE =
+  /(?<![\p{L}\p{N}])scope\s*[123](?:[+&,/–—-](?:scope\s*)?[123](?![\p{L}\p{N}]|[.,]\d)|\s*(?:[+&,/–—-]|(?:and|to)\b)\s*(?:scope\s*)?[123](?![\p{L}\p{N}]|[.,]\d|[ \u00a0\u2009\u202f]\d{3}(?!\d)))+/giu;
+
+function hasMultipleScopes(text: string): boolean {
+  if (text.search(COMBINED_SCOPE) >= 0) return true;
+  const scopes = text.matchAll(
+    /(?<![\p{L}\p{N}])scope\s*([123])(?![\p{L}\p{N}])/giu,
+  );
+  return new Set(Array.from(scopes, (scope) => scope[1])).size > 1;
+}
+
+function maskCompoundScopes(text: string): string {
+  return text.replace(COMBINED_SCOPE, (scope) => " ".repeat(scope.length));
+}
+
+export function verifyObservations(
+  output: CandidateOutput,
+  pages: Map<number, PageText>,
+  textMatch: TextMatch,
+  fields: readonly AdapterField[],
+): ObservationVerification[] {
+  const evidence = new Map<string, Evidence | undefined>();
+  const prosePages = new Map<number, string>();
+  for (const ev of output.evidence) {
+    // A duplicated ID does not identify a single record in the checked result.
+    evidence.set(ev.id, evidence.has(ev.id) ? undefined : ev);
+  }
+  let issueCount = 0;
+
+  return output.observations.map((obs, index) => {
+    const observationId = `obs_${index + 1}`;
+    const adapterField = fieldById(fields, obs.fieldId);
+    const { valueKind, conversion } = adapterField;
+    const notation = obs.valueKind === "notation";
+    // Each field reads units in its own vocabulary, never in another field's.
+    // A number field without a conversion knows no unit, so its range, scale
+    // and percent guards do not depend on one.
+    const units: UnitVocabulary = conversion
+      ? (printed) => conversion.canonicalUnit(printed)
+      : plainUnit;
+    const unconverted = valueKind === "number" && !conversion;
+    // A null evidence id cites nothing, like an absent one.
+    const ev = evidence.get(obs.claimEvidence.value ?? "");
+    const page = ev ? pages.get(ev.page) : undefined;
+    if (ev?.kind === "text" && page && !prosePages.has(ev.page))
+      prosePages.set(ev.page, proseFromPage(page));
+    const prose = ev ? prosePages.get(ev.page) : undefined;
+    const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
+      .map((f) => obs.printed[f] ?? null)
+      .filter((t): t is string => t !== null);
+    const value = obs.printed.value;
+    const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
+      value: notation
+        ? verifyNotation(ev, page, prose, value, contextTexts, textMatch)
+        : valueKind === "text"
+          ? verifyTextValue(
+              ev,
+              page,
+              prose,
+              value,
+              textMatch,
+              inconclusive("visual_review_required"),
+            )
+          : verifyValue(ev, page, prose, value, textMatch, units, unconverted),
+    };
+    const valueVerified = outcomes.value?.status === "verified";
+
+    for (const field of CLAIM_FIELDS) {
+      if (field === "value") continue;
+      const claim = obs.printed[field] ?? null;
+      if (claim === null) continue;
+      // Without a conversion the core cannot tell where a unit ends ("t" of
+      // "t CO2e") or whether it is a rate ("MWh/yr"): the unit stays
+      // inconclusive. A notation has no unit at all.
+      if (field === "unit" && (!conversion || notation)) {
+        outcomes.unit = inconclusive("visual_review_required");
+        continue;
+      }
+      // A year claim is four digits. Anything else ("FY2022", "12", a word)
+      // may not be a year at all: it stays inconclusive.
+      if (field === "year" && !/^\d{4}$/.test(textMatch.normalize(claim))) {
+        outcomes.year = inconclusive("visual_review_required");
+        continue;
+      }
+      // Context is only tied to a value that is on the page; without one,
+      // nothing on the page can confirm it.
+      outcomes[field] =
+        valueVerified && ev && page
+          ? verifyContext(
+              {
+                field,
+                claim,
+                evidence: evidence.get(obs.claimEvidence[field] ?? ""),
+                contextTexts,
+                value: obs.printed.value,
+                year: obs.printed.year ?? null,
+              },
+              ev,
+              page,
+              prose,
+              textMatch,
+              units,
+            )
+          : inconclusive("visual_review_required");
+    }
+
+    const issues: IssueDraft[] = [];
+    let status: FieldStatus = "verified";
+    for (const field of CLAIM_FIELDS) {
+      const outcome = outcomes[field];
+      if (!outcome) continue;
+      if (SEVERITY[outcome.status] > SEVERITY[status]) status = outcome.status;
+      if (outcome.issue) {
+        issueCount += 1;
+        issues.push({
+          id: `i${issueCount}`,
+          code: outcome.issue,
+          observationId,
+          field,
+        });
+      }
+    }
+
+    // The model's interpretation can only leave the value or the year
+    // inconclusive: a failed claim stays failed, and every flag is reported
+    // as an issue.
+    const flags = checkInterpretation({
+      interpretation: obs.interpretation,
+      field: adapterField,
+      valueKind: obs.valueKind,
+      valueQuote: ev?.quote,
+      printedYear: obs.printed.year ?? null,
+      textMatch,
+    });
+    if (flags.length > 0) {
+      for (const field of ["value", "year"] as const) {
+        const first = flags.find((flag) => flag.field === field);
+        if (first && outcomes[field]?.status === "verified")
+          outcomes[field] = inconclusive(first.code);
+      }
+      if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
+      const { statement, quantity, period, reason, reasonQuote } =
+        obs.interpretation;
+      for (const { code, field, check } of flags) {
+        issueCount += 1;
+        issues.push({
+          id: `i${issueCount}`,
+          code,
+          observationId,
+          field,
+          detail: {
+            ...(check ? { check } : {}),
+            statement,
+            quantity,
+            period,
+            reason,
+            reasonQuote,
+          },
+        });
+      }
+    }
+    return { observationId, status, fields: outcomes, issues };
+  });
+}

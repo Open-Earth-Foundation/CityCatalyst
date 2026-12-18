@@ -139,6 +139,43 @@ These are proposals, because the output format is still being defined. The Madri
 
 The quote check removes every unverified value, so a "verified share" measure would always read 100%. Every value in a draft has a quote on its page by construction.
 
+## Agentic prompt v1 (CC-1290)
+
+CC-1290 adds general do's, don'ts and worked examples to the prompt of the agentic extraction pipeline (`app/scripts/crva-agentic-extraction/inputs.ts`). It does not change the adapter v0 prompt above. The agentic pipeline is a benchmark path: it runs from scripts, and no service or route uses it yet. The shared extraction service proposed in CC-1364 (pull request 3504, still open) is designed to hold adapter prompts of its own. The rules below are the starting content for the CRVA adapter prompt (CC-1342), not a finished prompt.
+
+What v1 adds to the baseline prompt (`--no-v1-rules` gives the baseline back, byte for byte):
+
+- A `<dos_and_donts version="v1">` block: 8 rules (`CRVA_V1_RULES`), numbered R1 to R8 after the error patterns P1 to P8 of the CC-1290 error list, with 13 worked examples. P9 (errors in our own code) has no rule. No rule names a city, place or source.
+- Each example lists the gold rows it covers. `exampleGoldRows(city)` returns them (8 per city). `scripts/crva-eval/exclude-rows.ts` leaves them out of a scored run, on the baseline and on v1, so the examples are never graded.
+- Answer style: a value reads without the PDF open, with no table, figure or page numbers. The page and the quote stay as evidence.
+- Capacity (R2): D1.1a and D1.2a take statements that help or reduce the city's ability to cope, whether or not the report calls them capacity.
+- Sources (R3): one item per source, with author, name and year. The A1.2a guide also takes sources named in appendix tables, source lines and the methods.
+- The prompt grows from about 6,000 to about 20,000 characters.
+
+### Results
+
+One vote run per city (3 jobs, 2 of 3), 2026-12-04. Baseline: PR #3443 head `6b050b9`, run 2026-11-30 and 2026-12-01. v1: commit `dbbee04df`. Both scored on the answer keys of 2026-12-04 with judge `gpt-5.6-sol`. The 12 v0 fields, with the example rows left out on both sides:
+
+| Measure                           | BA baseline | BA v1 | Seattle baseline | Seattle v1 |
+| --------------------------------- | ----------- | ----- | ---------------- | ---------- |
+| Share correct, accepted rule      | 69.3%       | 63.1% | 57.4%            | 63.3%      |
+| Share correct, full detail        | 67.1%       | 61.7% | 55.9%            | 54.0%      |
+| Coverage, accepted rule           | 75.8%       | 73.4% | 59.8%            | 67.7%      |
+| Precision, accepted rule          | 71.8%       | 62.2% | 74.7%            | 65.1%      |
+| Values dropped by the quote check | 31          | 125   | 216              | 177        |
+
+The test: share correct must not fall below the baseline by more than the noise band, 5.7 points in Buenos Aires and 2.1 in Seattle. Buenos Aires fails (-6.2). Seattle passes only under the accepted rule: its gain comes from rows with shorter wording (5 to 33), and with full detail it is 1.9 points lower.
+
+- A1.2a (sources) improves in both cities: right rows go from 43 to 46 of 50 in Buenos Aires and from 177 to 198 of 214 in Seattle.
+- Precision falls in both. The extra values are photo credits taken as sources in Seattle, parts of a climate model ensemble in Buenos Aires, and D1.1a and D1.2a values the gold does not hold (11 in Buenos Aires).
+- In Buenos Aires the model quoted single table cells ("4", "14190") for the risk tables (E1.1a), which the quote check rejects as too short. The baseline quoted the table caption. 20 of the 24 omitted rows have a dropped value of the same field on the same page. The CC-1364 design quotes the exact cell, so this loss should not repeat there. It is not measured.
+
+Limits: one run per city, and run-to-run variation is large (see above). The answer keys changed on 2026-12-04, so these numbers do not compare with the CC-1285 section. The example rows are left out, but their rules still shape the other rows.
+
+Decision: v1 is not adopted as a benchmark prompt, and there is no second revision round. The rules and examples stay in the repository as the record of what was tried and as content for CC-1342. Errors the prompt cannot fix: our reference step code (P9), content that is only in a figure or map, risk levels drawn as icons, and the 34 fields outside v0.
+
+For CC-1289: the baseline is `--no-v1-rules` at head `6b050b9`. For v1, use the merge commit of the CC-1290 pull request.
+
 ## Running locally
 
 The eval harness in `app/scripts/crva-eval/` runs the adapter on a PDF and scores the result against a gold `.xlsx`. From `app/`:

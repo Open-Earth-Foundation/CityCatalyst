@@ -1,16 +1,16 @@
 # PDF extraction result contract
 
-**Status:** Proposed, for discussion. Decide before PR 2 persists results.
+**Status:** Proposed, for discussion. Decide before PR 2 persists results. The status name `inconclusive`, issue `kind` and the two derived flags are already in PR 1 (see [Rollout](#rollout)).
 **Ticket:** CC-1413 (Build the CC PDF Extractor Service with the first GHGI adapter)
 **Applies to:** `app/src/backend/pdf-extraction/` (`contracts.ts`, `pipeline.ts`) as introduced in [PR #3527](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/3527)
 
 ## Why
 
-The result contract in PR 1 folds several questions into a few statuses. Review on PR #3527 and the `#team-ai` discussion of 2026-12-14 found cases it describes badly:
+The first result contract of PR 1 folded several questions into a few statuses. Review on PR #3527 and the `#team-ai` discussion of 2026-12-14 found cases it described badly:
 
 - An empty result was reported as `verified`.
 - 20 of 100 pages searched, ten values extracted, all verified: the result says `verified`, but coverage is incomplete.
-- A per-capita value read correctly and verified on the page, but unsuitable for an absolute emissions field, goes to human review although nothing is left to judge.
+- A per-capita value read correctly and verified on the page, but unsuitable for an absolute emissions field, went to human review although nothing was left to judge. PR 1 now gives its issue the kind `excluded`.
 - An optional field searched across the whole document and not found is a valid outcome, but there is nothing to verify.
 
 A consumer of the extraction service should be able to tell, without guessing:
@@ -20,7 +20,7 @@ A consumer of the extraction service should be able to tell, without guessing:
 ## Principles
 
 1. **Each dimension answers one question.** Its values are mutually exclusive and collectively exhaustive (MECE).
-2. **Facts and actions are separate.** A verification outcome says what was established (`inconclusive`), never what to do next (`needs_review`).
+2. **Facts and actions are separate.** A verification outcome says what was established (`inconclusive`), never what to do next. Who resolves an inconclusive claim is said by the `kind` of its issue.
 3. **One source of truth.** Store only what cannot be derived. Anything derived is computed on read, so two fields can never contradict each other.
 4. **Ownership.** The model interprets what the source means. Code checks the cited passage or cell, the printed number, the schema, and does conversions; regex is used only for mechanical checks. The adapter decides what each field accepts.
 5. **No artificial outcomes.** An empty result has no verification outcome; coverage and issues explain it.
@@ -108,11 +108,11 @@ A rejected observation is excluded from the field's values. It does not need a p
 
 Every issue has a `kind`:
 
-- `human_judgment`: a person must decide (for example a table cell that needs visual review, or two models disagreeing on an important value).
-- `processing`: more processing can resolve it (for example a field not searched).
-- `excluded`: the observation is simply left out (for example a rejected observation, or a failed claim).
+- `human_judgment`: a person must decide, because no further reading can settle it (for example two independent models that still disagree on an important value, or a printed unit the field cannot convert).
+- `processing`: a second reading should look (for example a field not searched, a table cell that needs a visual check, a name and description whose pairing the evidence does not prove, a missing unit, or any issue of an observation that failed: the first reading may have been wrong about a value the document holds). Most issues should be of this kind: the system resolves them before anyone is asked.
+- `excluded`: the result is settled without anyone looking again. The model read the value clearly, the field does not accept that reading, and code has no reason to doubt the reading, so the observation is left out (for example "12 tCO₂e for each resident" in an absolute emissions field). Every issue of such an observation is `excluded`.
 
-`reviewRequired` is true when, and only when, an unresolved issue has kind `human_judgment`. A `processingRequired` flag is derived in the same way from `processing` issues.
+`reviewRequired` is true when, and only when, an unresolved issue has kind `human_judgment`. A `processingRequired` flag is derived in the same way from `processing` issues. In PR 1 it is also true for a result with no observation and for a field that was never searched, because PR 1 raises no issue for them.
 
 ### Summary (derived)
 
@@ -138,26 +138,29 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 | Optional field, whole document searched, nothing found      | `complete`     | `not_found_in_scope` | none                      | none                        | none           | false                             |
 | No observations, field never searched                       | `not_searched` | `undetermined`       | none                      | none                        | none           | false (`processingRequired` true) |
 | Two models disagree on whether a value is per capita        | `complete`     | `found`              | `verified`                | `independent`, disagreement | `undetermined` | true                              |
-| Value in a table cell that needs visual review              | `complete`     | `found`              | rowLabel `inconclusive`   | affirmed, absolute          | `accepted`     | true                              |
+| Value in a table cell that needs visual review              | `complete`     | `found`              | rowLabel `inconclusive`   | affirmed, absolute          | `accepted`     | false (`processingRequired` true) |
 
 ## Mapping from the PR 1 contract
 
-| PR 1 (contract version "1")                                              | Proposed                                                                                            |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `FieldStatus` per claim: `verified`, `needs_review`, `failed`            | `verified`, `inconclusive`, `failed`, `not_checked`, `not_applicable`                               |
-| `verification.status` per observation                                    | derived from its claims                                                                             |
-| `qualityStatus`                                                          | removed; `summary` counts instead                                                                   |
-| `RunStatus.counts` `{candidates, verified, needsReview, failed}`         | `summary`                                                                                           |
-| `RunStatus.reviewRequired`                                               | derived from `human_judgment` issues                                                                |
-| `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`      | split into coverage (stored) and extraction (derived)                                               |
-| `interpretation.statement` (3 values), `quantity` (single value or null) | PR 1 shape in code: `unclear` added, `quantity` a set or null, `period` added; PR 2/3: `assessment` |
-| `interpretation_flagged` issue, `acceptedQuantities`                     | PR 2/3: adapter acceptance rule replaces them; `rejected` without an issue for a person             |
-| `Issue`                                                                  | adds `kind`                                                                                         |
-| `JobStatus`                                                              | unchanged                                                                                           |
+| PR 1 (contract version "1")                                              | Proposed                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FieldStatus` per claim: `verified`, `inconclusive`, `failed`            | the same three (the name `inconclusive` landed in PR 1), plus `not_checked` and `not_applicable`, still proposed                                                                                                                 |
+| `verification.status` per observation                                    | derived from its claims                                                                                                                                                                                                          |
+| `qualityStatus`                                                          | removed; `summary` counts instead                                                                                                                                                                                                |
+| `RunStatus.counts` `{candidates, verified, inconclusive, failed}`        | `summary`                                                                                                                                                                                                                        |
+| `RunStatus.reviewRequired`                                               | in PR 1: true only when an issue has kind `human_judgment`                                                                                                                                                                       |
+| `RunStatus.processingRequired`                                           | in PR 1: true for a `processing` issue, a result with no observation or a `not_searched` field                                                                                                                                   |
+| `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`      | split into coverage (stored) and extraction (derived)                                                                                                                                                                            |
+| `interpretation.statement` (3 values), `quantity` (single value or null) | PR 1 shape in code: `unclear` added, `quantity` a set or null, `period` added; PR 2/3: `assessment`                                                                                                                              |
+| `interpretation_flagged` issue, `acceptedQuantities`                     | PR 1: a definite reading the field does not accept makes every issue of the observation `excluded`, unless code found the reading unsupported; an uncertain one is `processing`; PR 2/3: the adapter acceptance rule replaces it |
+| `Issue`                                                                  | `kind` is in PR 1, decided by `issueKind` in `pipeline.ts` (the rule is under Rollout)                                                                                                                                           |
+| `JobStatus`                                                              | unchanged                                                                                                                                                                                                                        |
 
 ## Rollout
 
-- PR 1 keeps the agreed changes in contract version "1". Its empty-result rule (`qualityStatus` is `needs_review` with no observations) is a stopgap until this lands.
-- The interpretation changes (`unclear`, the `quantity` set and `period`) land in PR 1; `assessment` lands in PR 3.
-- The first step of PR 2, before anything is persisted, implements this contract.
+- PR 1 keeps contract version "1" and already has three pieces of this contract: the status name `inconclusive`, the `kind` of every issue, and the derived `reviewRequired` and `processingRequired`. Its empty-result rule (`qualityStatus` is `inconclusive` with no observations) is a stopgap until the rest lands.
+- In PR 1 code decides the kind by three rules. (1) A reading that is definite and that the field does not accept (negated, conditional, or a kind of amount the field does not report) leaves the observation out: all its issues are `excluded`, except one that needs a person under rule 2. This does not apply when code found the reading unsupported (`interpretation_unsupported`: the words the model cites are not in the quote). (2) `unsupported_unit` for a printed unit outside the field's vocabulary is `human_judgment`. (3) Everything else is `processing`, including a missing unit, an uncertain reading and every issue of an observation that ended `failed` (`number_not_in_quote`, `context_mismatch`, `quote_not_on_page`): the first reading may have been wrong about a value the document holds.
+- The second, independent reading that resolves `processing` issues lands in PR 3, with `assessment`. Until then a `processing` issue stays open and nobody is asked to review it.
+- The interpretation changes (`unclear`, the `quantity` set and `period`) land in PR 1.
+- The first step of PR 2, before anything is persisted, implements the rest of this contract: the coverage and extraction split, `not_checked` and `not_applicable`, acceptance and `summary`.
 - Nothing is stored yet, so no data migration is needed.

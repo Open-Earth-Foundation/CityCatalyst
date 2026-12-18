@@ -195,7 +195,7 @@ describe("the two-field test adapter", () => {
     expect(result.qualityStatus).toBe("verified");
   });
 
-  it("sends the unit claim residents of the unconverted population to review (R50)", () => {
+  it("leaves the unit claim residents of the unconverted population inconclusive (R50)", () => {
     const result = run({
       ...candidates(observation("hazard", "Flooding", "ev_2")),
       observations: [
@@ -206,10 +206,10 @@ describe("the two-field test adapter", () => {
     const pop = result.observations[0];
     expect(pop.verification.fields.value?.status).toBe("verified");
     expect(pop.verification.fields.unit).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
-    expect(pop.verification.status).toBe("needs_review");
+    expect(pop.verification.status).toBe("inconclusive");
   });
 
   it("does not let a text value decide the number format of population", () => {
@@ -336,22 +336,22 @@ describe("text values in prose", () => {
 
   it("does not verify Flood inside Flooding", () => {
     expect(hazardIn("Flood", HAZARD_QUOTE).verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
   });
 
   it("does not verify a word the quote cuts out of a longer word", () => {
     expect(hazardIn("Flood", "Flood").verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
   });
 
-  it("sends a value the quote names twice to review", () => {
+  it("leaves a value the quote names twice inconclusive", () => {
     const page = "Flooding in the east, Flooding in the west.";
     expect(hazardIn("Flooding", page, page).verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
   });
@@ -379,7 +379,7 @@ describe("text values in prose", () => {
       ["ing", "Flood-\ning affects"],
     ]) {
       expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "visual_review_required",
       });
     }
@@ -393,7 +393,7 @@ describe("text values in prose", () => {
     });
   });
 
-  it("sends a prose quote found only inside a table cell to review", () => {
+  it("leaves a prose quote found only inside a table cell inconclusive", () => {
     const page =
       "Hazards by district.\n\n| District | Main hazard |\n| --- | --- |\n| East | Flooding |";
     const o = run(
@@ -411,7 +411,7 @@ describe("text values in prose", () => {
       ]),
     ).observations[0];
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
   });
@@ -470,14 +470,14 @@ describe("text values in a table", () => {
     ).toEqual({ status: "verified", method: "exact_cell" });
   });
 
-  it("sends a quote without a full locator to review", () => {
+  it("leaves a quote without a full locator inconclusive", () => {
     expect(
       hazardCell("Flooding", "Flooding", {
         rowLabel: "East",
         columnHeader: null,
       }),
     ).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
   });
@@ -488,7 +488,7 @@ describe("text values in a table", () => {
         rowLabel: "West",
         columnHeader: "Main hazard",
       }),
-    ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+    ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
   });
 
   it("does not verify a quote taken from another row than the locator", () => {
@@ -497,7 +497,7 @@ describe("text values in a table", () => {
         rowLabel: "West",
         columnHeader: "Main hazard",
       }),
-    ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+    ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
   });
 
   it.each([
@@ -523,7 +523,7 @@ describe("text values in a table", () => {
       })),
     ],
   ])(
-    "sends a full locator that matches more than one cell (%s) to review",
+    "leaves a full locator that matches more than one cell (%s) inconclusive",
     (_, tables) => {
       expect(
         hazardCell(
@@ -532,7 +532,7 @@ describe("text values in a table", () => {
           { rowLabel: "East", columnHeader: "Main hazard" },
           onPage("| District | Main hazard |", tables),
         ),
-      ).toEqual({ status: "needs_review", issue: "visual_review_required" });
+      ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
     },
   );
 });
@@ -556,7 +556,10 @@ describe("an unconverted population amount", () => {
       onPage(page, tables),
       "en-US",
     ).observations[0];
-  const REVIEW = { status: "needs_review", issue: "visual_review_required" };
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
 
   it.each([
     [
@@ -573,7 +576,7 @@ describe("an unconverted population amount", () => {
     ["100", "Use was 100 MWh – 200 MWh.", "Use was 100 MWh – 200 MWh."],
   ])("never verifies %s in %j", (value, quote, page) => {
     const o = populationIn(value, textEvidence("ev_1", quote), page);
-    expect(o.verification.fields.value).toEqual(REVIEW);
+    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
     expect(o.verification.status).not.toBe("verified");
     expect(o.parsed).toBeNull();
   });
@@ -601,10 +604,10 @@ describe("an unconverted population amount", () => {
   it.each([
     "Use was 100 MWh to 200 MWh per year.",
     "From 100 residents to 200 residents.",
-  ])("sends the range the model reads in %j to review", (quote) => {
+  ])("leaves the range the model reads in %j inconclusive", (quote) => {
     const o = populationRead(quote, ["range"]);
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_flagged",
     });
     expect(o.verification.status).not.toBe("verified");
@@ -635,7 +638,7 @@ describe("an unconverted population amount", () => {
       `| City | ${header} |\n| --- | --- |\n| Springfield | 125 |`,
       [{ id: "t1", headers: ["City", header], rows: [["Springfield", "125"]] }],
     );
-    expect(o.verification.fields.value).toEqual(REVIEW);
+    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
     expect(o.verification.status).not.toBe("verified");
     expect(o.parsed).toBeNull();
   });

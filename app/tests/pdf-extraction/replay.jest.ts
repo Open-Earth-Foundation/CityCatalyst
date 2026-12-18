@@ -236,12 +236,12 @@ describe("saved fixtures", () => {
         ]);
       }
       if (name === "base") {
-        // Prose row labels always go to review; the other claims verify.
+        // Prose row labels are always inconclusive; the other claims verify.
         for (const r of results) {
           expect(r.fields.unit?.status).toBe("verified");
           expect(r.fields.scope?.status).toBe("verified");
           expect(r.fields.rowLabel).toEqual({
-            status: "needs_review",
+            status: "inconclusive",
             issue: "visual_review_required",
           });
         }

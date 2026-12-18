@@ -12,7 +12,12 @@ export const CLAIM_FIELDS = [
   "reference",
 ] as const;
 export type ClaimField = (typeof CLAIM_FIELDS)[number];
-export type FieldStatus = "verified" | "needs_review" | "failed";
+/**
+ * What code established about a claim or an observation. `inconclusive`: code
+ * could not establish whether the page supports it; the `kind` of its issue
+ * says who resolves it.
+ */
+export type FieldStatus = "verified" | "inconclusive" | "failed";
 export type IssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
@@ -107,7 +112,7 @@ export const INTERPRETATION_PERIODS = [
  * document states it, denies it or makes it depend on something, what kinds
  * of amount a number is, and what its printed year is to it. Code cannot read
  * natural language reliably, so it only checks the words the model cites and
- * sends anything unusual to review.
+ * leaves anything unusual inconclusive.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -237,8 +242,8 @@ export interface AdapterField {
    * rebuilds the items from the observations' group index. The pairing of the
    * parts of one item is proven only when they all cite the same evidence
    * item for their value; otherwise, or when an item has a part twice, every
-   * part of it goes to review. An evidence item cited by parts of several
-   * items proves no pairing: every part citing it goes to review.
+   * part of it is inconclusive. An evidence item cited by parts of several
+   * items proves no pairing: every part citing it is inconclusive.
    */
   group?: string;
 }
@@ -282,18 +287,36 @@ export interface FieldOutcome {
   issue?: IssueCode;
 }
 
+/**
+ * Who resolves an issue. `human_judgment`: a person has to decide, because no
+ * further reading can settle it. `processing`: more processing can resolve it
+ * (a second independent reading, a visual check of a table, another search).
+ * `excluded`: nobody looks again; the model read the value clearly, the field
+ * does not accept that reading and code has no reason to doubt it, so the
+ * observation is left out. `issueKind` in pipeline.ts decides it.
+ */
+export type IssueKind = "human_judgment" | "processing" | "excluded";
+
 export interface Issue {
   id: string;
   code: IssueCode;
+  kind: IssueKind;
   observationId?: string;
   field?: ClaimField;
   /**
-   * Context for the reviewer. Interpretation issues carry the model's
+   * Context for whoever resolves the issue: the second reading or, for
+   * `human_judgment`, a person. Interpretation issues carry the model's
    * reading; group issues carry `check` and the field or group they concern
    * (see `checkGroups` in pipeline.ts).
    */
   detail?: Record<string, string | number | readonly string[] | null>;
 }
+
+/**
+ * An issue as a check raises it. `buildCheckedResult` gives it its final `id`
+ * and its `kind`, once the observation's final status is known.
+ */
+export type IssueDraft = Omit<Issue, "kind">;
 
 export interface CheckedObservation {
   /** "obs_<n>", n from 1, by position in candidates. */
@@ -316,8 +339,8 @@ export interface CheckedObservation {
   normalized: { value: string; unit: string; rule: string } | null;
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
-   * code checks only that `reasonQuote` comes from the cited quote and sends
-   * anything other than an affirmed amount of accepted kinds to review. The
+   * code checks only that `reasonQuote` comes from the cited quote and leaves
+   * anything other than an affirmed amount of accepted kinds inconclusive. The
    * number itself is code-verified on the page.
    */
   interpretation: Interpretation;
@@ -366,7 +389,7 @@ export interface CheckedResult {
     fields: FieldCoverage[];
   };
   issues: Issue[];
-  /** The worst observation status; `needs_review` when there is no observation, never `verified`. */
+  /** The worst observation status; `inconclusive` when there is no observation, never `verified`. */
   qualityStatus: FieldStatus;
   lineage: {
     rawOutputRef: string;
@@ -399,11 +422,17 @@ export interface RunStatus {
   adapter: { id: string; version: string };
   status: JobStatus;
   resultRef: string | null;
+  /** Whether an issue needs a person's judgment (`human_judgment`). */
   reviewRequired: boolean | null;
+  /**
+   * Whether more processing is due: a `processing` issue, a result with no
+   * observation, or a field that was never searched.
+   */
+  processingRequired: boolean | null;
   counts: {
     candidates: number;
     verified: number;
-    needsReview: number;
+    inconclusive: number;
     failed: number;
   } | null;
   coverage: CheckedResult["coverage"] | null;
@@ -433,7 +462,7 @@ export interface ExtractionAdapter<Ctx = unknown> {
   fields: readonly AdapterField[];
   /** The claims each observation prints; always includes "value". */
   claims: readonly ClaimField[];
-  checks: Array<(observations: CheckedObservation[]) => Issue[]>;
+  checks: Array<(observations: CheckedObservation[]) => IssueDraft[]>;
 }
 
 /** "<stage>:<jobId>:<attempt>" */

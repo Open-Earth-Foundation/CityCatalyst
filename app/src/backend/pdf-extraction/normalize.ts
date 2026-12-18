@@ -83,7 +83,8 @@ export function parsePrintedNumber(
   | { ok: false; issue: "ambiguous_number_format" } {
   let body = printed.trim();
   let negative = false;
-  if (body.startsWith("-") || body.startsWith("\u2212")) {
+  // A typographic dash (U+2010 to U+2015) copied as the sign is a minus too.
+  if (/^[-\u2010-\u2015\u2212]/u.test(body)) {
     negative = true;
     body = body.slice(1);
   }

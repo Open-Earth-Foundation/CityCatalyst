@@ -5,6 +5,7 @@ import {
   observationVerdict,
   scoreInterpretations,
   type EvalCase,
+  type Lang,
 } from "./interpretation-scoring";
 import { WRONG_READINGS } from "./fixtures/eval/wrong-readings";
 
@@ -29,11 +30,14 @@ const REMOVED_RULES = [
 ];
 // Cases per language the wrong reading turns into a wrong outcome: the slash
 // rate and the dash range have another code check; the "did not reach" bound
-// stays in review only because the NEGATION patch keeps its quantity ["bound"].
-const WRONG_OUTCOMES: Record<string, number> = {
+// stays inconclusive only because the NEGATION patch keeps its quantity ["bound"].
+// The Portuguese and Spanish "published after" sentences print a comma between
+// the amount and the year ("1.234.567 tCO2e, segundo ... 2023"), which the
+// same-clause check leaves inconclusive under any reading; the English one has none.
+const WRONG_OUTCOMES: Record<string, number | Record<Lang, number>> = {
   "RATE wronglyAccepted": 3,
   "LIMIT_PREFIX wronglyAccepted": 5,
-  "PUBLICATION_YEAR wronglyAccepted": 2,
+  "PUBLICATION_YEAR wronglyAccepted": { en: 2, pt: 1, es: 1 },
   "EMISSIONS_SUBJECT wronglyAccepted": 1,
   "EMISSIONS_SUBJECT wronglyRejected": 2,
   "SCOPE_AMOUNT_SUBJECT wronglyAccepted": 1,
@@ -112,8 +116,8 @@ describe("scoring helper", () => {
   it("counts the removed rules' mistakes next to it", () => {
     const score = scoreInterpretations(expectedReadings);
     // The English-only rules: in Portuguese and Spanish they let "por
-    // habitante" and the limit words through (7) and sent six correct years
-    // to review; in English they missed only "came to" (1).
+    // habitante" and the limit words through (7) and left six correct years
+    // inconclusive; in English they missed only "came to" (1).
     expect(
       Object.fromEntries(LANGS.map((l) => [l, score[l].regexBaseline])),
     ).toEqual({
@@ -152,7 +156,10 @@ describe("scoring helper", () => {
             (observationVerdict(c, readings[c.id]) === "verified") !==
             (c.expectedObservation === "verified"),
         ).length;
-        expect(counted).toBe(WRONG_OUTCOMES[key]);
+        const expected = WRONG_OUTCOMES[key];
+        expect(counted).toBe(
+          typeof expected === "number" ? expected : expected[lang],
+        );
         expect(score[lang][effect]).toBe(counted);
         expect(score[lang][other]).toBe(0);
       }

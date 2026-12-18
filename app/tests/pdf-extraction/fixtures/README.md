@@ -25,7 +25,9 @@ Notes:
 - `printed.year` is `null` on every row: the year is only in the "Inventory
   Year 2022" heading, not in any row's quote, and the verifier ties year to the
   value's quote. This keeps the unresolved-scope variant at exactly one
-  needs-review observation (Commercial).
+  `scope_unresolved` issue (Commercial). All four observations are
+  `inconclusive` with either response: a row label in running text is never
+  proven by code (`visual_review_required` on `rowLabel`, kind `processing`).
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
   period `null` (no row prints a year), with a short reason and
   `reasonQuote: null`, so the interpretation check flags no row.
@@ -95,12 +97,12 @@ accepted when the field its rule decided was `verified`.
 
 The evaluation runs GHGI without `checkScopeResolved` (the helper asserts it
 removes exactly that one check): the check only knows "Scope 1-3", so every
-Portuguese and Spanish row would be `needs_review` whatever the reading says.
+Portuguese and Spanish row would be `inconclusive` whatever the reading says.
 Product consequence: in the shipped pipeline no Portuguese or Spanish "Escopo
 1" or "Alcance 1" row can verify, so the "0 wrongly rejected" scores in pt and
 es measure the reading only. This is an open decision for Mirco. The baseline
 is field-level (the rule's field was `verified`; those pt/es rows were
-`needs_review` through `scope_unresolved` anyway) and the model score is
+`inconclusive` through `scope_unresolved` anyway) and the model score is
 observation-level, so comparing them is approximate.
 
 `interpretation-eval.jest.ts` pins, for PR 1 (no live model runs; those are
@@ -114,7 +116,7 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 | ---------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------ |
 | `RATE`                                                           | per-capita read as `["absolute"]`            | wronglyAccepted | 3                  |
 | `LIMIT_PREFIX`                                                   | "about", "less than" read as `["absolute"]`  | wronglyAccepted | 5                  |
-| `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2                  |
+| `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2 en; 1 pt, 1 es   |
 | `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT` | the `other_year` year read as `reporting`    | wronglyAccepted | 1 each             |
 | the same three                                                   | the reporting year read as `unclear`/`other` | wronglyRejected | 2 each             |
 | `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
@@ -124,12 +126,17 @@ The slash rate and the dash range have another code check, so they are
 `not_verified` under the `NEGATION` wrong reading only because that patch keeps
 the careful reading's quantity `["bound"]`; read as `affirmed` with
 `["absolute"]`, "Scope 1 emissions did not reach 1200 tCO2e." verifies.
+The Portuguese and Spanish "published after" sentences print a comma between
+the amount and the year ("1.234.567 tCO2e, segundo o relatório publicado em
+2023"); the same-clause check leaves a year after such a comma inconclusive under
+any reading, so only "published before" counts there. The English sentence has
+no comma.
 
 How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
 limit word, `negated` for a denial, and `period` `other` or `unclear` for a
-year that is not the reporting period; each sends the value or the year to
-review. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`), the
+year that is not the reporting period; each leaves the value or the year
+inconclusive. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`), the
 `RATE` slash, exponent and multiplication-dot forms and the dash range joins
 remain code checks with their own tests.
 
@@ -138,7 +145,9 @@ remain code checks with their own tests.
 The code still reads these words or symbols:
 
 - `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `isLabelToken`
-  (scope label `scope`, roman section numerals); `SPACED_SCOPE_LABEL`;
+  (scope label `scope`); `SECTION` (roman section numerals I to VII, used by
+  `SECTION_PREFIX`, `REFERENCE_SHAPED` and `LABEL_NUMBER`);
+  `SPACED_SCOPE_LABEL`;
   `DIRECT_EMISSIONS_UNIT` (CO2e/CO2eq/equivalents); `CO2E`; `BORROWING_HEADER`,
   which includes the word "total"; `MULTIPLIER` (thousand(s), million(s),
   billion(s), k, Gg, Mg); `SCALED` ("in" before a multiplier); `PERCENT` and

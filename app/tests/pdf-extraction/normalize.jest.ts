@@ -57,6 +57,17 @@ describe("parsePrintedNumber", () => {
       expect(r.ok && r.value.toString()).toBe("-1200");
     }
   });
+  it.each(["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015"])(
+    "reads a leading typographic dash %j as the hyphen-minus",
+    (dash) => {
+      expect(parsePrintedNumber(`${dash}1,313,386`, "en-US")).toEqual(
+        parsePrintedNumber("-1,313,386", "en-US"),
+      );
+      expect(parsePrintedNumber(`${dash}1 200`, null)).toEqual(
+        parsePrintedNumber("-1 200", null),
+      );
+    },
+  );
   it("does not guess that parentheses mean negative", () => {
     expect(parsePrintedNumber("(1,200)", "en-US")).toEqual({
       ok: false,

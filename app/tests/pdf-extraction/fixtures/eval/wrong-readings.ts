@@ -11,8 +11,9 @@ type WrongReading = {
  * `patch` is applied over the careful reading of every case of the rule.
  * `effect` is how the scoring helper must count it where no code check also
  * catches the sentence: a wrong reading that verifies is "wronglyAccepted",
- * one that sends a verifiable row to review is "wronglyRejected". QUANTITY_SET
- * (a dash range) has none: the range check in code reviews it under any reading.
+ * one that leaves a verifiable row inconclusive is "wronglyRejected". QUANTITY_SET
+ * (a dash range) has none: the range check in code leaves it inconclusive
+ * under any reading.
  * The same holds for the slash rate; the "did not reach" bound has no code check.
  */
 export const WRONG_READINGS: Record<string, WrongReading[]> = {

@@ -149,15 +149,20 @@ function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
   });
 }
 
-const REVIEW = { status: "needs_review", issue: "visual_review_required" };
+const INCONCLUSIVE = {
+  status: "inconclusive",
+  issue: "visual_review_required",
+};
 const statuses = (result: ReturnType<typeof run>) =>
   result.observations.map((o) => [
     displayKey(o.fieldId, o.group),
     o.verification.status,
   ]);
+// A pairing the evidence does not prove is for a second reading to settle.
 const unprovenPairing = (observationId: string, group: number) => ({
   id: expect.any(String),
   code: "visual_review_required",
+  kind: "processing",
   observationId,
   field: "value",
   detail: { check: "unproven_pairing", fieldGroup: "A2.1b", group },
@@ -165,6 +170,7 @@ const unprovenPairing = (observationId: string, group: number) => ({
 const sharedEvidence = (observationId: string, evidenceId: string) => ({
   id: expect.any(String),
   code: "visual_review_required",
+  kind: "processing",
   observationId,
   field: "value",
   detail: { check: "shared_evidence", fieldGroup: "A2.1b", evidenceId },
@@ -241,9 +247,12 @@ describe("the CRVA-like test adapter", () => {
       {
         id: "i1",
         code: "quote_not_on_page",
+        // The citation was not found: another reading looks for it.
+        kind: "processing",
         observationId: "obs_1",
         field: "value",
       },
+      // Every issue of the failed description is for a second reading too.
       { ...unprovenPairing("obs_1", 1), id: "i2" },
       { ...unprovenPairing("obs_4", 1), id: "i3" },
     ]);
@@ -254,13 +263,13 @@ describe("the CRVA-like test adapter", () => {
       }),
       expect.objectContaining({
         index: 1,
-        statuses: { name: "needs_review", description: "failed" },
+        statuses: { name: "inconclusive", description: "failed" },
       }),
     ]);
     expect(result.qualityStatus).toBe("failed");
   });
 
-  it("sends a description that cites the other body's sentence to review, with both items", () => {
+  it("leaves a description that cites the other body's sentence inconclusive, with both items", () => {
     // The River Meri sentence is printed on page 14 but does not hold the
     // Lowmoor description. Both items now cite it, so it no longer shows
     // which name goes with which description.
@@ -273,15 +282,17 @@ describe("the CRVA-like test adapter", () => {
         meriDescription(),
       ]),
     );
-    expect(result.observations[0].verification.fields.value).toEqual(REVIEW);
+    expect(result.observations[0].verification.fields.value).toEqual(
+      INCONCLUSIVE,
+    );
     expect(assembleGroups(result).map((item) => item.statuses)).toEqual([
-      { name: "needs_review", description: "needs_review" },
-      { name: "needs_review", description: "needs_review" },
+      { name: "inconclusive", description: "inconclusive" },
+      { name: "inconclusive", description: "inconclusive" },
     ]);
     expect(result.observations[2].verification.status).toBe("verified");
   });
 
-  it("sends all four parts to review when the group indexes pair a name with the other body's description", () => {
+  it("leaves all four parts inconclusive when the group indexes pair a name with the other body's description", () => {
     const result = run(
       candidates([
         meriName(0),
@@ -292,14 +303,16 @@ describe("the CRVA-like test adapter", () => {
       ]),
     );
     expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "needs_review"],
-      ["A2.1b[0].description", "needs_review"],
+      ["A2.1b[0].name", "inconclusive"],
+      ["A2.1b[0].description", "inconclusive"],
       ["A1.1", "verified"],
-      ["A2.1b[1].name", "needs_review"],
-      ["A2.1b[1].description", "needs_review"],
+      ["A2.1b[1].name", "inconclusive"],
+      ["A2.1b[1].description", "inconclusive"],
     ]);
     for (const i of [0, 1, 3, 4])
-      expect(result.observations[i].verification.fields.value).toEqual(REVIEW);
+      expect(result.observations[i].verification.fields.value).toEqual(
+        INCONCLUSIVE,
+      );
     expect(result.issues).toEqual([
       unprovenPairing("obs_1", 0),
       unprovenPairing("obs_2", 0),
@@ -310,10 +323,10 @@ describe("the CRVA-like test adapter", () => {
       sharedEvidence("obs_2", "ev_lowmoor"),
       sharedEvidence("obs_4", "ev_lowmoor"),
     ]);
-    expect(result.qualityStatus).toBe("needs_review");
+    expect(result.qualityStatus).toBe("inconclusive");
   });
 
-  it("sends all four parts to review when one broad sentence holds both items and their indexes swap the descriptions", () => {
+  it("leaves all four parts inconclusive when one broad sentence holds both items and their indexes swap the descriptions", () => {
     // Each item's parts cite the same evidence item, as the pairing rule
     // asks, but that sentence holds both bodies: it cannot show which name
     // goes with which description.
@@ -341,13 +354,13 @@ describe("the CRVA-like test adapter", () => {
       },
     );
     for (const o of result.observations)
-      expect(o.verification.fields.value).toEqual(REVIEW);
+      expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
     expect(result.issues).toEqual(
       ["obs_1", "obs_2", "obs_3", "obs_4"].map((id) =>
         sharedEvidence(id, "ev_broad"),
       ),
     );
-    expect(result.qualityStatus).toBe("needs_review");
+    expect(result.qualityStatus).toBe("inconclusive");
   });
 
   it("detects two group indexes backed by aliases for the same passage", () => {
@@ -368,10 +381,10 @@ describe("the CRVA-like test adapter", () => {
       sharedEvidence("obs_3", "copy"),
       sharedEvidence("obs_4", "copy"),
     ]);
-    expect(result.qualityStatus).toBe("needs_review");
+    expect(result.qualityStatus).toBe("inconclusive");
   });
 
-  it("sends one item's name and description to review when they sit under two indexes citing one sentence", () => {
+  it("leaves one item's name and description inconclusive when they sit under two indexes citing one sentence", () => {
     const result = run(
       candidates([
         meriName(0),
@@ -384,8 +397,8 @@ describe("the CRVA-like test adapter", () => {
       ]),
     );
     expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "needs_review"],
-      ["A2.1b[1].description", "needs_review"],
+      ["A2.1b[0].name", "inconclusive"],
+      ["A2.1b[1].description", "inconclusive"],
     ]);
     expect(result.issues).toEqual([
       sharedEvidence("obs_1", "ev_meri"),
@@ -406,14 +419,14 @@ describe("the CRVA-like test adapter", () => {
       ),
     );
     expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "needs_review"],
-      ["A2.1b[0].description", "needs_review"],
+      ["A2.1b[0].name", "inconclusive"],
+      ["A2.1b[0].description", "inconclusive"],
       ["A2.1b[1].name", "verified"],
       ["A2.1b[1].description", "verified"],
     ]);
   });
 
-  it("sends a part given twice for one item to review", () => {
+  it("leaves a part given twice for one item inconclusive", () => {
     // Both names come from the River Meri sentence, so only the duplicate
     // is wrong, not the pairing.
     const result = run(
@@ -424,13 +437,14 @@ describe("the CRVA-like test adapter", () => {
       ]),
     );
     expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "needs_review"],
-      ["A2.1b[0].name", "needs_review"],
+      ["A2.1b[0].name", "inconclusive"],
+      ["A2.1b[0].name", "inconclusive"],
       ["A2.1b[0].description", "verified"],
     ]);
     const duplicate = (observationId: string) => ({
       id: expect.any(String),
       code: "visual_review_required",
+      kind: "processing",
       observationId,
       field: "value",
       detail: { check: "duplicate_part", fieldId: "A2.1b.name", group: 0 },
@@ -441,7 +455,7 @@ describe("the CRVA-like test adapter", () => {
         index: 0,
         name: "River Meri",
         description: MERI_DESCRIPTION,
-        statuses: { name: "needs_review", description: "verified" },
+        statuses: { name: "inconclusive", description: "verified" },
       },
     ]);
   });
@@ -451,13 +465,13 @@ describe("the CRVA-like test adapter", () => {
       candidates([meriName(0), lowmoorName(0), meriDescription(0)]),
     );
     expect(result.observations.map((o) => o.verification.status)).toEqual([
-      "needs_review",
-      "needs_review",
-      "needs_review",
+      "inconclusive",
+      "inconclusive",
+      "inconclusive",
     ]);
     const [item] = assembleGroups(result);
     expect(item.name).toBe("River Meri");
-    expect(item.statuses.name).toBe("needs_review");
+    expect(item.statuses.name).toBe("inconclusive");
   });
 
   it("keeps the first of two parts and does not leave it verified, whatever the statuses say", () => {
@@ -470,12 +484,12 @@ describe("the CRVA-like test adapter", () => {
         index: 0,
         name: "River Meri",
         description: MERI_DESCRIPTION,
-        statuses: { name: "needs_review", description: "verified" },
+        statuses: { name: "inconclusive", description: "verified" },
       },
     ]);
   });
 
-  it("sends a grouped part without a group index to review and leaves it out of the rebuilt items", () => {
+  it("leaves a grouped part without a group index inconclusive and leaves it out of the rebuilt items", () => {
     const result = run(
       candidates([
         lowmoorDescription(),
@@ -487,12 +501,13 @@ describe("the CRVA-like test adapter", () => {
     );
     const lowmoorNameResult = result.observations[3];
     expect(lowmoorNameResult.group).toBeNull();
-    expect(lowmoorNameResult.verification.fields.value).toEqual(REVIEW);
-    expect(lowmoorNameResult.verification.status).toBe("needs_review");
+    expect(lowmoorNameResult.verification.fields.value).toEqual(INCONCLUSIVE);
+    expect(lowmoorNameResult.verification.status).toBe("inconclusive");
     expect(result.issues).toEqual([
       {
         id: "i1",
         code: "visual_review_required",
+        kind: "processing",
         observationId: "obs_4",
         field: "value",
         detail: { check: "group_index", fieldGroup: "A2.1b", group: null },
@@ -509,13 +524,13 @@ describe("the CRVA-like test adapter", () => {
   it.each([
     ["an ungrouped field with a group index", 2, 0],
     ["a grouped part with a negative group index", 1, -1],
-  ])("sends %s to review", (_, index, group) => {
+  ])("leaves %s inconclusive", (_, index, group) => {
     const input = twoRivers();
     input.observations[index] = { ...input.observations[index], group };
     const result = run(input);
     const o = result.observations[index];
-    expect(o.verification.fields.value).toEqual(REVIEW);
-    expect(o.verification.status).toBe("needs_review");
+    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
+    expect(o.verification.status).toBe("inconclusive");
     expect(result.issues.map((i) => [i.code, i.observationId])).toEqual([
       ["visual_review_required", `obs_${index + 1}`],
     ]);

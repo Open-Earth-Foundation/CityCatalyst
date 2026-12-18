@@ -3,8 +3,8 @@
  * amount ("were NOT 1200 t"), gives it per resident or prints a publication
  * year is natural language, which the model reads; code only checks that the
  * words it cites come from the value's quote, that the reading is consistent
- * with what was printed, and sends anything other than an affirmed amount of
- * accepted kinds for its reporting period to review. It never verifies
+ * with what was printed, and leaves anything other than an affirmed amount of
+ * accepted kinds for its reporting period inconclusive. It never verifies
  * anything.
  */
 import type {
@@ -23,8 +23,9 @@ export type InterpretationIssueCode =
   (typeof INTERPRETATION_ISSUE_CODES)[number];
 
 /**
- * One interpretation issue and the claim it sends to review. `check` names a
- * consistency check for the reviewer; statement and quantity flags carry none.
+ * One interpretation issue and the claim it leaves inconclusive. `check` names a
+ * consistency check for whoever resolves the issue; statement and quantity
+ * flags carry none.
  */
 export interface InterpretationFlag {
   code: InterpretationIssueCode;
@@ -37,6 +38,27 @@ export interface InterpretationFlag {
 }
 
 const DEFAULT_QUANTITIES: readonly InterpretationQuantity[] = ["absolute"];
+
+/**
+ * Whether the reading is definite and the field does not accept it: the
+ * document denies the value or makes it depend on something, or the amount is
+ * of a kind the field does not report. Such a value is left out. An uncertain
+ * reading ("unclear", no kind of amount) is not a rejection.
+ */
+export function rejectsReading(
+  interpretation: Interpretation,
+  field: AdapterField,
+  valueKind: ObservationValueKind,
+): boolean {
+  const amount = field.valueKind === "number" && valueKind === "value";
+  const accepted = field.acceptedQuantities ?? DEFAULT_QUANTITIES;
+  return (
+    interpretation.statement === "negated" ||
+    interpretation.statement === "conditional" ||
+    (amount &&
+      (interpretation.quantity ?? []).some((kind) => !accepted.includes(kind)))
+  );
+}
 
 /** The issues the interpretation raises, the unsupported citation first. */
 export function checkInterpretation(input: {
@@ -89,7 +111,7 @@ export function checkInterpretation(input: {
     });
   // The period is what the printed year is to the value, so it exists exactly
   // when a year is printed. Without a year, a period has nothing to describe
-  // and the value goes to review.
+  // and the value is inconclusive.
   const { period } = interpretation;
   if (input.printedYear === null) {
     if (period !== null)

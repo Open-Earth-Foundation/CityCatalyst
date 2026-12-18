@@ -77,7 +77,7 @@ export function loadCases(): EvalCase[] {
 
 /**
  * GHGI's scope check only knows "Scope 1-3", so every Portuguese or Spanish
- * row would stay in review for that reason alone and hide what the reading
+ * row would stay inconclusive for that reason alone and hide what the reading
  * decides. The evaluation runs without it.
  */
 const evalAdapter = {

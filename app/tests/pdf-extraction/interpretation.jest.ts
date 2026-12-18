@@ -138,7 +138,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     expect(result.observations[0].interpretation).toEqual(AFFIRMED_AMOUNT);
   });
 
-  it("sends an amount per resident to review", () => {
+  it("leaves an amount per resident inconclusive", () => {
     const interpretation: Interpretation = {
       statement: "affirmed",
       quantity: ["per_unit"],
@@ -153,10 +153,10 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_flagged",
     });
-    expect(o.verification.status).toBe("needs_review");
+    expect(o.verification.status).toBe("inconclusive");
     expect(o.normalized).toBeNull();
     expect(result.issues).toContainEqual(
       expect.objectContaining({
@@ -182,7 +182,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     ],
     ["As emissões residenciais não foram 1200 tCO2e.", "não foram", null],
   ])(
-    "sends the negated amount in %j to review",
+    "leaves the negated amount in %j inconclusive",
     (sentence, reasonQuote, scope) => {
       const result = ghgiProse(
         "1200",
@@ -198,10 +198,10 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       );
       const [o] = result.observations;
       expect(o.verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
-      expect(o.verification.status).toBe("needs_review");
+      expect(o.verification.status).toBe("inconclusive");
       expect(interpretationIssues(result)).toEqual([
         ["interpretation_flagged", "value"],
       ]);
@@ -209,14 +209,14 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   );
 
   it.each(["conditional", "unclear"] as const)(
-    "sends a %s amount to review",
+    "leaves a %s amount inconclusive",
     (statement) => {
       const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
         ...AFFIRMED_AMOUNT,
         statement,
       });
       expect(result.observations[0].verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
     },
@@ -232,30 +232,30 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     [[]],
     [null],
   ])(
-    "sends the quantity %j to review on a field that accepts only absolute amounts",
+    "leaves the quantity %j inconclusive on a field that accepts only absolute amounts",
     (quantity) => {
       const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
         ...AFFIRMED_AMOUNT,
         quantity,
       });
       expect(result.observations[0].verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
     },
   );
 
-  it("sends a reasonQuote the cited quote does not hold to review", () => {
+  it("leaves a reasonQuote the cited quote does not hold inconclusive", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
       ...AFFIRMED_AMOUNT,
       reasonQuote: "per capita",
     });
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_unsupported",
     });
-    expect(o.verification.status).toBe("needs_review");
+    expect(o.verification.status).toBe("inconclusive");
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_unsupported", "value"],
     ]);
@@ -345,7 +345,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     ]);
   });
 
-  it("keeps the issue of a value already sent to review", () => {
+  it("keeps the issue of a value already left inconclusive", () => {
     const result = ghgiProse(
       "1.25E-03",
       "Residential Scope 1 emissions were 1.25E-03 tCO2e.",
@@ -353,10 +353,10 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "ambiguous_number_format",
     });
-    expect(o.verification.status).toBe("needs_review");
+    expect(o.verification.status).toBe("inconclusive");
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_flagged", "value"],
     ]);
@@ -385,10 +385,10 @@ describe("a repeated quantity kind", () => {
     });
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_flagged",
     });
-    expect(o.verification.status).toBe("needs_review");
+    expect(o.verification.status).toBe("inconclusive");
     expect(result.issues).toEqual([
       expect.objectContaining({
         code: "interpretation_flagged",
@@ -462,16 +462,16 @@ describe("the model's reading of a GHGI amount's printed year", () => {
   });
 
   it.each(["other", "unclear"] as const)(
-    "sends a printed year whose period is %s to review and keeps the amount",
+    "leaves a printed year whose period is %s inconclusive and keeps the amount",
     (period) => {
       const result = withYear({ ...AFFIRMED_AMOUNT, period });
       const [o] = result.observations;
       expect(o.verification.fields.year).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
       expect(o.verification.fields.value?.status).toBe("verified");
-      expect(o.verification.status).toBe("needs_review");
+      expect(o.verification.status).toBe("inconclusive");
       expect(o.normalized?.value).toBe("1200");
       expect(result.issues).toEqual([
         expect.objectContaining({
@@ -491,7 +491,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     );
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "visual_review_required",
     });
     expect(result.issues.map((i) => [i.code, i.field])).toEqual([
@@ -500,11 +500,11 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     ]);
   });
 
-  it("sends a printed year without a period to review", () => {
+  it("leaves a printed year without a period inconclusive", () => {
     const result = withYear(AFFIRMED_AMOUNT);
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_flagged",
     });
     expect(o.verification.fields.value?.status).toBe("verified");
@@ -519,7 +519,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     ]);
   });
 
-  it("sends the amount to review when the model gives a period but no year", () => {
+  it("leaves the amount inconclusive when the model gives a period but no year", () => {
     const result = withYear(
       { ...AFFIRMED_AMOUNT, period: "reporting" },
       ABSOLUTE_SENTENCE,
@@ -528,7 +528,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     const [o] = result.observations;
     expect(o.verification.fields.year).toBeUndefined();
     expect(o.verification.fields.value).toEqual({
-      status: "needs_review",
+      status: "inconclusive",
       issue: "interpretation_flagged",
     });
     expect(result.issues).toEqual([
@@ -598,17 +598,17 @@ describe("the model's interpretation of a GHGI notation", () => {
   });
 
   it.each(["negated", "unclear"] as const)(
-    "sends a %s notation to review",
+    "leaves a %s notation inconclusive",
     (statement) => {
       const result = notation({ ...AFFIRMED_TEXT, statement });
       expect(result.observations[0].verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
     },
   );
 
-  it("sends a notation whose reasonQuote is not in the cell to review", () => {
+  it("leaves a notation whose reasonQuote is not in the cell inconclusive", () => {
     const result = notation({ ...AFFIRMED_TEXT, reasonQuote: "not estimated" });
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_unsupported", "value"],
@@ -670,14 +670,14 @@ describe("the model's interpretation of the two-field adapter's values", () => {
   });
 
   it.each(["negated", "unclear"] as const)(
-    "sends a %s text value to review",
+    "leaves a %s text value inconclusive",
     (statement) => {
       const result = hazard({ ...AFFIRMED_TEXT, statement });
       expect(result.observations[0].verification.fields.value).toEqual({
-        status: "needs_review",
+        status: "inconclusive",
         issue: "interpretation_flagged",
       });
-      expect(result.observations[0].verification.status).toBe("needs_review");
+      expect(result.observations[0].verification.status).toBe("inconclusive");
     },
   );
 
@@ -687,11 +687,11 @@ describe("the model's interpretation of the two-field adapter's values", () => {
     ).toBe("verified");
   });
 
-  it("sends a population without a quantity to review", () => {
+  it("leaves a population without a quantity inconclusive", () => {
     expect(
       population({ ...POPULATION, quantity: null }).observations[0].verification
         .fields.value,
-    ).toEqual({ status: "needs_review", issue: "interpretation_flagged" });
+    ).toEqual({ status: "inconclusive", issue: "interpretation_flagged" });
   });
 
   describe("on a field that accepts absolute and approximate amounts", () => {
@@ -715,11 +715,11 @@ describe("the model's interpretation of the two-field adapter's values", () => {
     });
 
     it.each<[Interpretation["quantity"]]>([[["approximate", "range"]], [[]]])(
-      "sends the quantity %j to review",
+      "leaves the quantity %j inconclusive",
       (quantity) => {
         const result = population({ ...POPULATION, quantity }, adapter);
         expect(result.observations[0].verification.fields.value).toEqual({
-          status: "needs_review",
+          status: "inconclusive",
           issue: "interpretation_flagged",
         });
       },

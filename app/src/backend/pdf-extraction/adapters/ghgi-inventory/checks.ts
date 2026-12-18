@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { CheckedObservation, Issue } from "../../contracts";
+import type { CheckedObservation, IssueDraft } from "../../contracts";
 
 /**
  * Compares each reported total with the sum of its components. A total is
@@ -13,7 +13,7 @@ import type { CheckedObservation, Issue } from "../../contracts";
  */
 export function checkComparableTotals(
   observations: CheckedObservation[],
-): Issue[] {
+): IssueDraft[] {
   const componentsByTotal = new Map<
     number,
     Array<{ index: number; observation: CheckedObservation }>
@@ -25,7 +25,7 @@ export function checkComparableTotals(
     componentsByTotal.set(observation.componentOf, list);
   });
 
-  const issues: Issue[] = [];
+  const issues: IssueDraft[] = [];
   for (const [totalIndex, components] of componentsByTotal) {
     const total = observations[totalIndex];
     if (!total?.normalized) continue;
@@ -63,9 +63,9 @@ export function checkComparableTotals(
 
 export function createGpcReferenceCheck(
   isKnownReference: (reference: string) => boolean,
-): (observations: CheckedObservation[]) => Issue[] {
+): (observations: CheckedObservation[]) => IssueDraft[] {
   return (observations) => {
-    const issues: Issue[] = [];
+    const issues: IssueDraft[] = [];
     for (const o of observations) {
       const reference = o.printed.reference ?? null;
       if (reference === null || isKnownReference(reference)) continue;
@@ -85,12 +85,12 @@ const SCOPE = /^scope\s?[1-3]$/i;
 
 /**
  * Only Scope 1, 2 or 3 is an emissions scope; a missing scope, "Scope 1+2" or
- * "Other" cannot be placed in an inventory, so a person resolves it.
+ * "Other" cannot be placed in an inventory, so the scope is not verified.
  */
 export function checkScopeResolved(
   observations: CheckedObservation[],
-): Issue[] {
-  const issues: Issue[] = [];
+): IssueDraft[] {
+  const issues: IssueDraft[] = [];
   for (const o of observations) {
     const scope = o.printed.scope ?? null;
     if (scope !== null && SCOPE.test(scope.trim())) continue;

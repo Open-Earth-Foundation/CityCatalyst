@@ -36,10 +36,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "unit": "needs_review"
+        "unit": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required"]
       }
     }
@@ -84,7 +84,7 @@
         "unit": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -129,7 +129,7 @@
         "unit": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -171,10 +171,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "unit": "needs_review"
+        "unit": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required"]
       }
     }
@@ -219,7 +219,7 @@
         "unit": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -264,7 +264,7 @@
         "unit": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -306,10 +306,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "unit": "needs_review"
+        "unit": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required"]
       }
     }
@@ -351,10 +351,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "unit": "needs_review"
+        "unit": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required", "scope_unresolved"]
       }
     }
@@ -396,10 +396,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "unit": "needs_review"
+        "unit": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required", "scope_unresolved"]
       }
     }
@@ -441,10 +441,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "value": "needs_review"
+        "value": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -493,7 +493,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -538,7 +538,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -580,10 +580,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "value": "needs_review"
+        "value": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -632,7 +632,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -677,7 +677,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -719,10 +719,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "value": "needs_review"
+        "value": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -771,7 +771,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -816,7 +816,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -858,10 +858,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "value": "needs_review"
+        "value": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -910,7 +910,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -955,7 +955,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -997,10 +997,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "value": "needs_review"
+        "value": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1049,7 +1049,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -1094,7 +1094,7 @@
         "value": "verified"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["scope_unresolved"]
       }
     }
@@ -1181,10 +1181,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1231,10 +1231,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1326,10 +1326,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1376,10 +1376,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1471,10 +1471,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1521,10 +1521,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1571,10 +1571,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1620,10 +1620,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1670,10 +1670,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1765,10 +1765,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1815,10 +1815,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1910,10 +1910,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -1960,10 +1960,10 @@
     "expectedObservation": "verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -2010,10 +2010,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required"]
       }
     }
@@ -2055,10 +2055,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -2105,10 +2105,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -2155,10 +2155,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": ["visual_review_required"]
       }
     }
@@ -2200,10 +2200,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",
@@ -2250,10 +2250,10 @@
     "expectedObservation": "not_verified",
     "regexBaseline": {
       "current": {
-        "year": "needs_review"
+        "year": "inconclusive"
       },
       "observation": {
-        "status": "needs_review",
+        "status": "inconclusive",
         "issues": [
           "visual_review_required",
           "visual_review_required",

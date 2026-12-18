@@ -14,8 +14,9 @@ import {
   type FieldCoverageState,
   type FieldOutcome,
   type FieldStatus,
-  type Issue,
   type IssueCode,
+  type IssueDraft,
+  type IssueKind,
   type NumberFormat,
   type RunStatus,
   type SourceRef,
@@ -28,7 +29,7 @@ import {
   parsePrintedNumber,
   plainUnit,
 } from "./normalize";
-import { INTERPRETATION_ISSUE_CODES } from "./interpretation";
+import { INTERPRETATION_ISSUE_CODES, rejectsReading } from "./interpretation";
 import { normalizeForQuoteMatch } from "./text-match";
 import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
@@ -44,12 +45,12 @@ export interface ConversionRecord {
   observationId: string;
   parsed: CheckedObservation["parsed"];
   normalized: CheckedObservation["normalized"];
-  issues: Issue[];
+  issues: IssueDraft[];
 }
 
 const SEVERITY: Record<FieldStatus, number> = {
   verified: 0,
-  needs_review: 1,
+  inconclusive: 1,
   failed: 2,
 };
 
@@ -105,7 +106,7 @@ export function convertObservations(
   // Only printed amounts that were found on the page say which number format
   // the document uses. Section numbers and versions ("2.1", "v7.0") in the page
   // text are not quantities and must not decide it, nor are text and
-  // notations. An amount the model's interpretation sent to review still shows
+  // notations. An amount the model's interpretation left inconclusive still shows
   // the format: the verifier gives a value an interpretation issue only in
   // place of a verified outcome.
   const foundValues = parsed.output.observations
@@ -149,7 +150,7 @@ export function convertObservations(
       if (!valueVerified || outcomes.unit?.status !== "verified") return record;
     } else if (!valueVerified) {
       // Without a conversion the unit is kept as printed; verification
-      // already sends a printed unit to review.
+      // already leaves a printed unit inconclusive.
       return record;
     }
 
@@ -192,7 +193,7 @@ export function convertObservations(
 /**
  * Checks that the adapter can rebuild each structured value from its parts
  * (see `AdapterField.group`). Each issue names one observation whose value
- * goes to review; `detail.check` says why:
+ * is inconclusive; `detail.check` says why:
  * - "group_index": a grouped field without a usable index, or a field outside
  *   a group with one (`fieldGroup`, `group`).
  * - "duplicate_part": several values of one field for the same item
@@ -202,25 +203,25 @@ export function convertObservations(
  *   thing (`fieldGroup`, `group`).
  * - "shared_evidence": parts of two or more items cite the same evidence item
  *   for their value, so it cannot show which part belongs to which item; every
- *   part citing it goes to review (`fieldGroup`, `evidenceId`).
+ *   part citing it is inconclusive (`fieldGroup`, `evidenceId`).
  */
 function checkGroups(
   candidates: CandidateOutput["observations"],
   evidence: CandidateOutput["evidence"],
   fields: readonly AdapterField[],
   observationIds: string[],
-): Issue[] {
-  const review = (
+): IssueDraft[] {
+  const inconclusive = (
     index: number,
-    detail: NonNullable<Issue["detail"]>,
-  ): Issue => ({
+    detail: NonNullable<IssueDraft["detail"]>,
+  ): IssueDraft => ({
     id: "",
     code: "visual_review_required",
     observationId: observationIds[index],
     field: "value",
     detail,
   });
-  const indexIssues: Issue[] = [];
+  const indexIssues: IssueDraft[] = [];
   // Observation positions by field and index, by group and index, and by
   // group and the evidence item their value cites.
   const parts = new Map<string, number[]>();
@@ -255,7 +256,7 @@ function checkGroups(
         : c.group !== null && c.group >= 0;
     if (!usable) {
       indexIssues.push(
-        review(index, {
+        inconclusive(index, {
           check: "group_index",
           fieldGroup: fieldGroup ?? null,
           group: c.group,
@@ -279,7 +280,7 @@ function checkGroups(
     .filter((indexes) => indexes.length > 1)
     .flatMap((indexes) =>
       indexes.map((index) =>
-        review(index, {
+        inconclusive(index, {
           check: "duplicate_part",
           fieldId: candidates[index].fieldId,
           group: candidates[index].group,
@@ -296,7 +297,7 @@ function checkGroups(
     .flatMap(([key, indexes]) => {
       const [fieldGroup, group] = JSON.parse(key) as [string, number];
       return indexes.map((index) =>
-        review(index, { check: "unproven_pairing", fieldGroup, group }),
+        inconclusive(index, { check: "unproven_pairing", fieldGroup, group }),
       );
     });
   const sharedIssues = [...citing]
@@ -307,7 +308,7 @@ function checkGroups(
     .flatMap(([key, indexes]) => {
       const [fieldGroup] = JSON.parse(key) as [string, unknown];
       return indexes.map((index) =>
-        review(index, {
+        inconclusive(index, {
           check: "shared_evidence",
           fieldGroup,
           evidenceId: candidates[index].claimEvidence.value!,
@@ -320,6 +321,43 @@ function checkGroups(
     ...pairingIssues,
     ...sharedIssues,
   ];
+}
+
+/**
+ * Who resolves an issue. `issues` are all the issues of the result.
+ * 1. `excluded` for every issue of an observation whose reading the field
+ *    does not accept (see `rejectsReading`), unless code found that reading
+ *    unsupported (`interpretation_unsupported`): the model read the value
+ *    clearly, the field has no use for it, and code has no reason to doubt
+ *    the reading. Nobody looks again, except at an issue under point 2.
+ * 2. `human_judgment` for a printed unit outside the field's vocabulary
+ *    (`unsupported_unit`): no reading can tell what the amount is worth.
+ * 3. `processing` for everything else, including a missing unit and every
+ *    issue of an observation that ended `failed`: the first reading may have
+ *    been wrong about a value the document holds, so a second reading looks.
+ */
+export function issueKind(
+  issue: IssueDraft,
+  observation: CheckedObservation | undefined,
+  field: AdapterField | undefined,
+  issues: readonly IssueDraft[],
+): IssueKind {
+  if (issue.code === "unsupported_unit" && observation?.printed.unit != null)
+    return "human_judgment";
+  const rejected =
+    observation !== undefined &&
+    field !== undefined &&
+    rejectsReading(
+      observation.interpretation,
+      field,
+      observation.notation === null ? "value" : "notation",
+    ) &&
+    !issues.some(
+      (other) =>
+        other.observationId === observation.observationId &&
+        other.code === "interpretation_unsupported",
+    );
+  return rejected ? "excluded" : "processing";
 }
 
 export function buildCheckedResult(input: {
@@ -347,24 +385,24 @@ export function buildCheckedResult(input: {
     const observationId = parsed.observationIds[index];
     const fields: Partial<Record<ClaimField, FieldOutcome>> = { ...v.fields };
     let status = v.status;
-    // A value the adapter cannot place or pair goes to review, like a claim
+    // A value the adapter cannot place or pair is inconclusive, like a claim
     // the page cannot prove; a value that already failed stays failed.
     if (groupIssues.some((issue) => issue.observationId === observationId)) {
       if (fields.value?.status === "verified")
         fields.value = {
-          status: "needs_review",
+          status: "inconclusive",
           issue: "visual_review_required",
         };
-      if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
+      if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
     }
     // A conversion issue never leaves the observation verified. A unit problem
     // also downgrades the unit field; an unreadable number format does not
     // touch the value field, which is still verified on the page.
     for (const issue of conv.issues) {
       if (issue.field === "unit") {
-        fields.unit = { status: "needs_review", issue: issue.code };
+        fields.unit = { status: "inconclusive", issue: issue.code };
       }
-      if (SEVERITY[status] < SEVERITY.needs_review) status = "needs_review";
+      if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
     }
     return {
       observationId,
@@ -389,7 +427,7 @@ export function buildCheckedResult(input: {
     check(observations),
   );
   // A check issue never leaves its observation verified. When it names a field,
-  // that field goes to review unless the verifier already failed it: a check
+  // that field is inconclusive unless the verifier already failed it: a check
   // never improves a status. A check issue without a field (a total mismatch)
   // leaves the fields, which are still on the page.
   for (const issue of checkIssues) {
@@ -398,22 +436,38 @@ export function buildCheckedResult(input: {
     const { verification } = o;
     if (issue.field) {
       const current = verification.fields[issue.field];
-      if (!current || SEVERITY[current.status] <= SEVERITY.needs_review) {
+      if (!current || SEVERITY[current.status] <= SEVERITY.inconclusive) {
         verification.fields[issue.field] = {
-          status: "needs_review",
+          status: "inconclusive",
           issue: issue.code,
         };
       }
     }
-    if (SEVERITY[verification.status] < SEVERITY.needs_review)
-      verification.status = "needs_review";
+    if (SEVERITY[verification.status] < SEVERITY.inconclusive)
+      verification.status = "inconclusive";
   }
-  const issues = [
+  // The kind depends on all the issues of an observation, so it is decided
+  // last.
+  const byId = new Map(observations.map((o) => [o.observationId, o]));
+  const drafts = [
     ...verification.flatMap((v) => v.issues),
     ...conversion.flatMap((c) => c.issues),
     ...groupIssues,
     ...checkIssues,
-  ].map((issue, i) => ({ ...issue, id: `i${i + 1}` }));
+  ];
+  const issues = drafts.map((issue, i) => {
+    const observation = byId.get(issue.observationId ?? "");
+    return {
+      ...issue,
+      id: `i${i + 1}`,
+      kind: issueKind(
+        issue,
+        observation,
+        observation && fieldById(input.adapter.fields, observation.fieldId),
+        drafts,
+      ),
+    };
+  });
 
   const verifiedPages = new Set<number>();
   const evidenceById = new Map(evidence.map((e) => [e.id, e]));
@@ -448,14 +502,15 @@ export function buildCheckedResult(input: {
     return { fieldId, state, pagesSearched };
   };
 
-  // An empty result checked nothing, so it is never "verified"; a person
-  // confirms that the document really holds nothing for the adapter.
+  // An empty result checked nothing, so it is never "verified"; whether the
+  // document really holds nothing for the adapter is for more processing to
+  // settle (`processingRequired` in `summarize`).
   const qualityStatus = observations.reduce<FieldStatus>(
     (worst, o) =>
       SEVERITY[o.verification.status] > SEVERITY[worst]
         ? o.verification.status
         : worst,
-    observations.length === 0 ? "needs_review" : "verified",
+    observations.length === 0 ? "inconclusive" : "verified",
   );
 
   return {
@@ -485,26 +540,29 @@ export function buildCheckedResult(input: {
 export function summarize(result: CheckedResult): {
   counts: NonNullable<RunStatus["counts"]>;
   reviewRequired: boolean;
+  processingRequired: boolean;
 } {
   const counts = {
     candidates: result.observations.length,
     verified: 0,
-    needsReview: 0,
+    inconclusive: 0,
     failed: 0,
   };
   for (const o of result.observations) {
     const s = o.verification.status;
     if (s === "verified") counts.verified += 1;
-    else if (s === "needs_review") counts.needsReview += 1;
+    else if (s === "inconclusive") counts.inconclusive += 1;
     else counts.failed += 1;
   }
   return {
     counts,
-    // An empty result and a never-searched field need a person even with no
-    // observation to review.
-    reviewRequired:
+    // A person is asked only for what a person has to judge.
+    reviewRequired: result.issues.some((i) => i.kind === "human_judgment"),
+    // An empty result and a never-searched field raise no issue, but more
+    // processing (another search, a second reading) is due for them too.
+    processingRequired:
+      result.issues.some((i) => i.kind === "processing") ||
       counts.candidates === 0 ||
-      counts.needsReview + counts.failed > 0 ||
       result.coverage.fields.some((f) => f.state === "not_searched"),
   };
 }

@@ -94,7 +94,7 @@ Do not emit workflow status, labels, timestamps, or model reasoning.
 </example_output>
 
 <example_output>
-{"findings":[{"category":"cross_chapter_conflict","severity":"warning","message":"The output names Riverside Climate Trust as the accredited entity, while the project summary still asks which accredited entity will submit the proposal.","suggested_action":"Confirm the accredited entity, then replace the project summary's question with it or remove the name from the output.","involved_chapter_ids":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"excerpts":["Riverside Climate Trust is the accredited entity for the proposal.","[Information needed: Confirm the accredited entity that will submit the Riverside proposal.]"],"evidence_positions":[]}]}
+{"findings":[{"category":"cross_chapter_conflict","severity":"warning","message":"The output states a 1.75 MW installed capacity for the Ostervik landfill-gas plant, while the technical design chapter still asks for that capacity.","suggested_action":"Confirm the installed capacity, then replace the technical design chapter's question with it or remove the figure from the output.","involved_chapter_ids":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"excerpts":["The Ostervik landfill-gas plant will have an installed capacity of 1.75 MW.","[Information needed: Confirm the installed electrical capacity of the Ostervik landfill-gas plant.]"],"evidence_positions":[]}]}
 </example_output>
 
 <example_output>

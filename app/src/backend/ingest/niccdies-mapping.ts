@@ -1,7 +1,8 @@
 /**
  * CC-1287 mapping encoded as constants (M01–M32, keyword rules, NE defaults).
- * Values are found by Summary-Overall label (column D) or tab name, never cell
- * addresses (R01).
+ * A Summary-Overall label maps a row only when it matches exactly (R01).
+ * Labels shared by several mapping ids (mobile, Elec-Other, wastewater) are
+ * split from the calc tab, not by substring.
  */
 
 export type NiccdiesFlow = "emission" | "removal";
@@ -27,18 +28,17 @@ export interface NiccdiesKeywordRule {
 }
 
 function n(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/\*/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return value.toLowerCase().replace(/\*/g, "").replace(/\s+/g, " ").trim();
 }
 
 export function niccdiesNormalizeLabel(value: string): string {
   return n(value);
 }
 
-/** Whole-tab / summary mappings. Shared labels pick the sample default. */
+/**
+ * Summary rows whose label belongs to one GPC ref, plus the split ids that
+ * share a label and are applied from a calc tab (summaryLabel null).
+ */
 export const NICCDIES_MAPPINGS: NiccdiesMappingRow[] = [
   {
     id: "M01",
@@ -120,8 +120,7 @@ export const NICCDIES_MAPPINGS: NiccdiesMappingRow[] = [
   {
     id: "M18",
     category: "Solid waste disposal, IPCC FOD",
-    summaryLabel:
-      "GHG Emissions from Solid Waste Disposal - IPCC FOD Method",
+    summaryLabel: "GHG Emissions from Solid Waste Disposal - IPCC FOD Method",
     gpcRef: "III.1.1",
     gpcScope: 1,
     flow: "emission",
@@ -150,8 +149,7 @@ export const NICCDIES_MAPPINGS: NiccdiesMappingRow[] = [
   {
     id: "M21",
     category: "Biological treatment",
-    summaryLabel:
-      "GHG Emissions from Other Solid Waste Treatment (ICLEI)",
+    summaryLabel: "GHG Emissions from Other Solid Waste Treatment (ICLEI)",
     gpcRef: "III.2.1",
     gpcScope: 1,
     flow: "emission",
@@ -178,8 +176,7 @@ export const NICCDIES_MAPPINGS: NiccdiesMappingRow[] = [
   {
     id: "M27",
     category: "Industrial processes",
-    summaryLabel:
-      "GHG Emissions from Industrial Processes and Product Use",
+    summaryLabel: "GHG Emissions from Industrial Processes and Product Use",
     gpcRef: "IV.1",
     gpcScope: 1,
     flow: "emission",
@@ -201,6 +198,87 @@ export const NICCDIES_MAPPINGS: NiccdiesMappingRow[] = [
     gpcRef: "V.2",
     gpcScope: 1,
     flow: "removal",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M05",
+    category: "Mobile combustion, aviation fuel",
+    summaryLabel: null,
+    gpcRef: "II.4.1",
+    gpcScope: 1,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M06",
+    category: "Mobile combustion, marine fuel",
+    summaryLabel: null,
+    gpcRef: "II.3.1",
+    gpcScope: 1,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M07",
+    category: "Agricultural machinery",
+    summaryLabel: null,
+    gpcRef: "I.5.1",
+    gpcScope: 1,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M10",
+    category: "Purchased electricity, industrial",
+    summaryLabel: null,
+    gpcRef: "I.3.2",
+    gpcScope: 2,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M11",
+    category: "Purchased electricity, street lights and public buildings",
+    summaryLabel: null,
+    gpcRef: "I.2.2",
+    gpcScope: 2,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M13",
+    category: "Purchased electricity, rail",
+    summaryLabel: null,
+    gpcRef: "II.2.2",
+    gpcScope: 2,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M14",
+    category: "Purchased electricity, system losses",
+    summaryLabel: null,
+    gpcRef: "I.6.3",
+    gpcScope: 3,
+    flow: "emission",
+    excludedFromTotals: false,
+  },
+  {
+    id: "M25",
+    category: "Wastewater, received from other LGUs",
+    summaryLabel: null,
+    gpcRef: "III.4.3",
+    gpcScope: 1,
+    flow: "emission",
+    excludedFromTotals: true,
+  },
+  {
+    id: "M26",
+    category: "Wastewater, treated outside the LGU",
+    summaryLabel: null,
+    gpcRef: "III.4.2",
+    gpcScope: 3,
+    flow: "emission",
     excludedFromTotals: false,
   },
 ];
@@ -311,11 +389,42 @@ export function matchNiccdiesSummaryMapping(
 ): NiccdiesMappingRow | undefined {
   const needle = n(label);
   if (!needle || isNiccdiesTemplateTotalLabel(needle)) return undefined;
-  return NICCDIES_MAPPINGS.find((row) => {
-    if (!row.summaryLabel) return false;
-    const hay = n(row.summaryLabel);
-    return needle === hay || needle.includes(hay) || hay.includes(needle);
-  });
+  return NICCDIES_MAPPINGS.find(
+    (row) => row.summaryLabel != null && n(row.summaryLabel) === needle,
+  );
+}
+
+/** Summary echo of Scope 3 wastewater. It is not an M24 label (R02). */
+export function isNiccdiesWastewaterOtherSourcesLabel(label: string): boolean {
+  const text = n(label);
+  return (
+    text.includes("wastewater treatment and discharge") &&
+    text.includes("other source")
+  );
+}
+
+export function niccdiesMappingById(
+  id: string,
+): NiccdiesMappingRow | undefined {
+  return NICCDIES_MAPPINGS.find((row) => row.id === id);
+}
+
+/**
+ * Mobile data row. Agricultural machinery (priority 1) beats fuel type,
+ * and aviation / marine fuels (priority 2) beat the road-fuel default.
+ */
+export function classifyNiccdiesMobile(text: string): NiccdiesMappingRow {
+  const hay = text.toLowerCase();
+  if (/agricultural machinery|land preparation|post-?harvest/.test(hay)) {
+    return niccdiesMappingById("M07")!;
+  }
+  if (/aviation gasoline|jet fuel/.test(hay)) {
+    return niccdiesMappingById("M05")!;
+  }
+  if (/residual fuel oil/.test(hay)) {
+    return niccdiesMappingById("M06")!;
+  }
+  return niccdiesMappingById("M04")!;
 }
 
 export function matchElecOtherKeyword(text: string): NiccdiesKeywordRule {
@@ -327,7 +436,10 @@ export function matchElecOtherKeyword(text: string): NiccdiesKeywordRule {
 }
 
 /** Distinct GPC refs the mapping table can assign (dropdown on the mapping step). */
-export function niccdiesGpcChoices(): Array<{ gpcRef: string; gpcScope: number }> {
+export function niccdiesGpcChoices(): Array<{
+  gpcRef: string;
+  gpcScope: number;
+}> {
   const seen = new Set<string>();
   const out: Array<{ gpcRef: string; gpcScope: number }> = [];
   for (const row of NICCDIES_MAPPINGS) {

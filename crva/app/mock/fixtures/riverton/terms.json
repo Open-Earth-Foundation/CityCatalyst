@@ -1,0 +1,83 @@
+[
+  {
+    "term": "Threat level",
+    "where": {
+      "source": "Climate Action Plan 2020",
+      "file": "climate_action_plan_2020.pdf",
+      "page": 12
+    },
+    "ipccTerm": "hazard",
+    "kind": "riskConcept",
+    "status": "ok"
+  },
+  {
+    "term": "Amenaza",
+    "where": {
+      "source": "National adaptation plan",
+      "file": null,
+      "page": 18
+    },
+    "ipccTerm": "hazard",
+    "kind": "riskConcept",
+    "status": "ok"
+  },
+  {
+    "term": "Susceptibilidad",
+    "where": {
+      "source": "Social vulnerability index",
+      "file": "social_vulnerability_index.pdf",
+      "page": 6
+    },
+    "ipccTerm": "sensitivity",
+    "kind": "riskConcept",
+    "status": "ok"
+  },
+  {
+    "term": "Capacidad de respuesta",
+    "where": {
+      "source": "Climate Action Plan 2020",
+      "file": "climate_action_plan_2020.pdf",
+      "page": 52
+    },
+    "ipccTerm": "adaptive_capacity",
+    "kind": "riskConcept",
+    "status": "ok"
+  },
+  {
+    "term": "Ola de calor",
+    "where": {
+      "source": "Heat and health in Riverton",
+      "file": "heat_health_report.pdf",
+      "page": 4
+    },
+    "ipccTerm": "extreme_heat",
+    "kind": "hazardType",
+    "status": "ok"
+  },
+  {
+    "term": "Riesgo hídrico",
+    "where": {
+      "source": "Emergency event records",
+      "file": null,
+      "page": 3
+    },
+    "ipccTerm": null,
+    "kind": "hazardType",
+    "status": "choose",
+    "choices": [
+      "river_flood",
+      "risk"
+    ]
+  },
+  {
+    "term": "Anegamientos por lluvias intensas",
+    "where": {
+      "source": "Climate Action Plan 2020",
+      "file": "climate_action_plan_2020.pdf",
+      "page": 33
+    },
+    "ipccTerm": "pluvial_flood",
+    "kind": "hazardType",
+    "status": "ok"
+  }
+]

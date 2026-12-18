@@ -1,0 +1,4010 @@
+{
+  "a1": [
+    {
+      "key": "a1.riverton_city.boundary",
+      "kind": "field",
+      "value": "Official administrative boundary of the City of Riverton",
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "City boundary · National mapping agency 2024"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a1.riverton_city.description",
+      "kind": "field",
+      "value": "The assessment covers the City of Riverton, using the official administrative boundary.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 8,
+        "pageEnd": null,
+        "quote": "This plan covers the City of Riverton within its official administrative boundary.",
+        "label": "CAP 2020 · p. 8"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a1.riverton_city.ipcc_terms",
+      "kind": "listItem",
+      "value": {
+        "term": "Threat level",
+        "ipccTerm": "hazard"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 12,
+        "pageEnd": null,
+        "quote": "The threat level of each hazard is ranked from low to very high.",
+        "label": "CAP 2020 · p. 12"
+      },
+      "noEvidence": false
+    }
+  ],
+  "a21": [
+    {
+      "key": "a21.riverton_city.location",
+      "kind": "field",
+      "value": "Riverton sits in the River Meri delta, in the east of Meridia, with 12 km of river frontage. It is a flat, low-lying city.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 6,
+        "pageEnd": null,
+        "quote": "Riverton lies in the River Meri delta, in the east of Meridia, with 12 km of river frontage.",
+        "label": "CAP 2020 · p. 6"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a21.riverton_city.natural_features",
+      "kind": "listItem",
+      "value": {
+        "type": "river",
+        "name": "River Meri",
+        "effect": "both",
+        "description": "Moderates heat, but autumn storms push water into low-lying districts."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 14,
+        "pageEnd": null,
+        "quote": "The River Meri moderates summer heat, but autumn storms push water into low-lying districts.",
+        "label": "CAP 2020 · p. 14"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a21.riverton_city.natural_features",
+      "kind": "listItem",
+      "value": {
+        "type": "river",
+        "name": "Lowmoor channel",
+        "effect": "makes_worse",
+        "description": "Floods often; many informal settlements are on its banks."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Many informal settlements sit on the banks of the Lowmoor channel, which floods often.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a21.riverton_city.natural_features",
+      "kind": "listItem",
+      "value": {
+        "type": "stream",
+        "name": "Buried streams (Elm Brook, Ash Brook)",
+        "effect": "makes_worse",
+        "description": "Overflow under the city during heavy rain."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 16,
+        "pageEnd": null,
+        "quote": "The buried Elm Brook and Ash Brook overflow beneath the city during heavy rain.",
+        "label": "CAP 2020 · p. 16"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a21.riverton_city.natural_features",
+      "kind": "listItem",
+      "value": {
+        "type": "park",
+        "name": "Parks and green corridors",
+        "effect": "reduces",
+        "description": "Cool the air and soak up rainwater."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 50,
+        "pageEnd": null,
+        "quote": "Parks and green corridors cool the air and soak up rainwater.",
+        "label": "CAP 2020 · p. 50"
+      },
+      "noEvidence": false
+    }
+  ],
+  "a22": [
+    {
+      "key": "a22.riverton_city.gender",
+      "kind": "field",
+      "value": {
+        "women": 53,
+        "men": 47,
+        "otherOrNotReported": "<1",
+        "unit": "%",
+        "year": 2022
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a22.riverton_city.age_profile",
+      "kind": "field",
+      "value": {
+        "bands": [
+          {
+            "band": "0–14",
+            "percent": 15
+          },
+          {
+            "band": "15–29",
+            "percent": 22
+          },
+          {
+            "band": "30–44",
+            "percent": 23
+          },
+          {
+            "band": "45–64",
+            "percent": 22
+          },
+          {
+            "band": "65+",
+            "percent": 18
+          }
+        ],
+        "year": 2022
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a22.riverton_city.life_expectancy",
+      "kind": "field",
+      "value": {
+        "women": 80,
+        "men": 75,
+        "average": 77.6,
+        "unit": "years",
+        "year": 2022
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Life expectancy at birth: women 80 years, men 75 years.",
+        "label": "Vital statistics 2022 · Ministry of Health"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a22.riverton_city.population_2050",
+      "kind": "field",
+      "value": {
+        "value": 360000,
+        "unit": "people"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Population projections 2022–2040 · National Statistics Office"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a22.riverton_city.over_65_share_2050",
+      "kind": "field",
+      "value": {
+        "value": 23,
+        "unit": "%"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Population projections 2022–2040 · National Statistics Office"
+      },
+      "noEvidence": false
+    }
+  ],
+  "a23": [
+    {
+      "key": "a23.riverton_city.poverty",
+      "kind": "field",
+      "value": {
+        "value": 22,
+        "unit": "% residents",
+        "year": 2019
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "About 22% of residents live below the poverty line.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.unemployment",
+      "kind": "field",
+      "value": {
+        "value": 7.5,
+        "unit": "%",
+        "year": 2019
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 23,
+        "pageEnd": null,
+        "quote": "Unemployment has been stable at 7.5%.",
+        "label": "CAP 2020 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.informal_work",
+      "kind": "field",
+      "value": {
+        "value": 34,
+        "unit": "% workers",
+        "year": 2019
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "A third of workers are in informal jobs.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.higher_education",
+      "kind": "field",
+      "value": {
+        "value": 38,
+        "unit": "% adults",
+        "year": 2022
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.informal_settlements",
+      "kind": "field",
+      "value": {
+        "value": 7,
+        "unit": "% residents",
+        "year": 2022
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "About 7% of residents live in informal settlements.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.food_insecurity",
+      "kind": "field",
+      "value": {
+        "value": 9,
+        "unit": "% households",
+        "year": 2023
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 9,
+        "pageEnd": null,
+        "quote": "9% of households report food insecurity.",
+        "label": "Social vulnerability index 2023 · p. 9"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.median_household_income",
+      "kind": "field",
+      "value": {
+        "value": 1250000,
+        "unit": "MRD",
+        "year": 2023,
+        "period": "month"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 10,
+        "pageEnd": null,
+        "quote": "Median household income is 1,250,000 MRD a month.",
+        "label": "Social vulnerability index 2023 · p. 10"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.livelihoods",
+      "kind": "field",
+      "value": "Most residents work in services, commerce and public administration. Many low-income residents work informally in construction, domestic work, delivery and street vending.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Many low-income residents work informally in construction, domestic work, delivery and street vending.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.profile",
+      "kind": "field",
+      "value": "About 22% of residents live below the poverty line, and the share is rising. Unemployment is stable at 7.5%, but a third of workers are informal. 7% live in informal settlements, and 9% of households are food insecure.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": 24,
+        "quote": "The share of residents below the poverty line has risen since 2015.",
+        "label": "CAP 2020 · p. 22–24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a23.riverton_city.future",
+      "kind": "field",
+      "value": "By 2050, slow population growth and an older population. Service jobs keep growing, and informal work is expected to stay high without new policies.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": null,
+        "quote": "Without new policies, informal work is expected to remain high.",
+        "label": "CAP 2020 · p. 26"
+      },
+      "noEvidence": false
+    }
+  ],
+  "a24": [
+    {
+      "key": "a24.riverton_city.key_sectors",
+      "kind": "listItem",
+      "value": {
+        "keySector": "critical_infrastructure",
+        "subSectors": [
+          "energy",
+          "transport",
+          "water_sanitation",
+          "solid_waste",
+          "communications"
+        ]
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 20,
+        "pageEnd": 28,
+        "quote": "The city’s essential systems are energy, transport, water and sanitation, waste, communications, health care and housing.",
+        "label": "CAP 2020 · p. 20–28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.riverton_city.key_sectors",
+      "kind": "listItem",
+      "value": {
+        "keySector": "public_social_services",
+        "subSectors": [
+          "healthcare"
+        ]
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 20,
+        "pageEnd": 28,
+        "quote": "The city’s essential systems are energy, transport, water and sanitation, waste, communications, health care and housing.",
+        "label": "CAP 2020 · p. 20–28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.riverton_city.key_sectors",
+      "kind": "listItem",
+      "value": {
+        "keySector": "built_environment",
+        "subSectors": [
+          "residential"
+        ]
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 20,
+        "pageEnd": 28,
+        "quote": "The city’s essential systems are energy, transport, water and sanitation, waste, communications, health care and housing.",
+        "label": "CAP 2020 · p. 20–28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.energy.description",
+      "kind": "field",
+      "value": "The city relies on the national grid. Demand peaks in summer heatwaves because of air conditioning, which has led to power cuts.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": 22,
+        "quote": "Air-conditioning demand during heatwaves has caused power cuts across the city.",
+        "label": "CAP 2020 · p. 21–22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.energy.key_assets",
+      "kind": "field",
+      "value": [
+        "Power substations and distribution network",
+        "Thermal power plants on the river",
+        "Street lighting network"
+      ],
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": 22,
+        "quote": "Air-conditioning demand during heatwaves has caused power cuts across the city.",
+        "label": "CAP 2020 · p. 21–22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.healthcare.description",
+      "kind": "field",
+      "value": "Two public hospitals and 14 health centres serve the city. Emergency visits rise during heatwaves, and the eastern districts have fewer clinics.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": 27,
+        "quote": "Two public hospitals and 14 health centres serve the city.",
+        "label": "CAP 2020 · p. 26–27"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.healthcare.key_assets",
+      "kind": "field",
+      "value": [
+        "Riverton General and Eastside hospitals",
+        "14 primary health centres",
+        "Ambulance base and emergency coordination centre"
+      ],
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": 27,
+        "quote": "Two public hospitals and 14 health centres serve the city.",
+        "label": "CAP 2020 · p. 26–27"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.residential.description",
+      "kind": "field",
+      "value": "Most homes are low-rise. About 7% of residents live in informal settlements, many of them in low-lying areas along the Lowmoor channel that flood often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "About 7% of residents live in informal settlements, many in low-lying areas.",
+        "label": "CAP 2020 · p. 15, 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.residential.key_assets",
+      "kind": "field",
+      "value": [
+        "Informal settlements in Lowmoor and Dockside",
+        "Social housing estates in Northgate",
+        "Older multi-storey blocks in the centre"
+      ],
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "About 7% of residents live in informal settlements, many in low-lying areas.",
+        "label": "CAP 2020 · p. 15, 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a24.riverton_city.sector_growth",
+      "kind": "field",
+      "value": "Services and logistics keep growing. Energy demand rises about 30% by 2050, mostly from cooling. Water demand stays stable.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 31,
+        "pageEnd": null,
+        "quote": "Energy demand is expected to rise by about 30% by 2050, mostly for cooling.",
+        "label": "CAP 2020 · p. 31"
+      },
+      "noEvidence": false
+    }
+  ],
+  "a25": [
+    {
+      "key": "a25.riverton_city.vulnerable_groups",
+      "kind": "listItem",
+      "value": "older_people",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 38,
+        "pageEnd": 42,
+        "quote": "Older residents, people in poverty, informal workers and homeless people are the most exposed to heat and flooding.",
+        "label": "CAP 2020 · p. 38–42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.riverton_city.vulnerable_groups",
+      "kind": "listItem",
+      "value": "people_in_poverty",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 38,
+        "pageEnd": 42,
+        "quote": "Older residents, people in poverty, informal workers and homeless people are the most exposed to heat and flooding.",
+        "label": "CAP 2020 · p. 38–42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.riverton_city.vulnerable_groups",
+      "kind": "listItem",
+      "value": "informal_workers",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 38,
+        "pageEnd": 42,
+        "quote": "Older residents, people in poverty, informal workers and homeless people are the most exposed to heat and flooding.",
+        "label": "CAP 2020 · p. 38–42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.riverton_city.vulnerable_groups",
+      "kind": "listItem",
+      "value": "homeless_people",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 38,
+        "pageEnd": 42,
+        "quote": "Older residents, people in poverty, informal workers and homeless people are the most exposed to heat and flooding.",
+        "label": "CAP 2020 · p. 38–42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.older_people.description",
+      "kind": "field",
+      "value": "More at risk in heatwaves, especially if living alone or with health problems.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 40,
+        "pageEnd": null,
+        "quote": "Older residents living alone are most at risk during heatwaves.",
+        "label": "CAP 2020 · p. 40"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.older_people.size",
+      "kind": "field",
+      "value": {
+        "value": 0.18,
+        "unit": "share of residents"
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.older_people.location",
+      "kind": "field",
+      "value": "Spread across the city; more in the centre",
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.people_in_poverty.description",
+      "kind": "field",
+      "value": "Less able to prepare for or recover from floods and heat; often in poorer housing.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 38,
+        "pageEnd": null,
+        "quote": "Poorer households are less able to prepare for or recover from floods and heat.",
+        "label": "CAP 2020 · p. 38"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.people_in_poverty.size",
+      "kind": "field",
+      "value": {
+        "value": 0.22,
+        "unit": "share of residents"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "About 22% of residents live below the poverty line.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.people_in_poverty.location",
+      "kind": "field",
+      "value": "Eastern districts",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 5,
+        "pageEnd": null,
+        "quote": "Poverty is highest in the eastern districts.",
+        "label": "Social vulnerability index 2023 · p. 5"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.informal_workers.description",
+      "kind": "field",
+      "value": "Lose income when hazards stop work; many jobs are outdoors with no protection.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Informal workers lose income when hazards stop work.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.informal_workers.size",
+      "kind": "field",
+      "value": {
+        "value": 0.34,
+        "unit": "share of workers"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "A third of workers are in informal jobs.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.informal_workers.location",
+      "kind": "field",
+      "value": "Across the city",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Informal work is found in every district.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.homeless_people.description",
+      "kind": "field",
+      "value": "Directly exposed to heat, cold and storms with little shelter.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 42,
+        "pageEnd": null,
+        "quote": "Homeless people are directly exposed to heat, cold and storms.",
+        "label": "CAP 2020 · p. 42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.homeless_people.size",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "a25.homeless_people.location",
+      "kind": "field",
+      "value": "Centre and transport hubs",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 42,
+        "pageEnd": null,
+        "quote": "Most homeless people sleep in the centre and near transport hubs.",
+        "label": "CAP 2020 · p. 42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "a25.riverton_city.groups_vs_risk_areas",
+      "kind": "field",
+      "value": "Most people in poverty and informal work live in the eastern districts. These areas also have the most flooding and heat: Lowmoor, Dockside, Northgate and Southfields.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 8,
+        "pageEnd": null,
+        "quote": "Lowmoor, Dockside, Northgate and Southfields score highest on the index.",
+        "label": "Social vulnerability index 2023 · p. 8"
+      },
+      "noEvidence": false
+    }
+  ],
+  "b11": [
+    {
+      "key": "b11.riverton_city.temperature_average",
+      "kind": "field",
+      "value": {
+        "value": 18.4,
+        "unit": "°C"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 3,
+        "pageEnd": null,
+        "quote": "Station records for Riverton, 2015–2024: daily temperature and rainfall.",
+        "label": "Weather station records 2015–2024 · p. 3"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.temperature_hottest_month",
+      "kind": "field",
+      "value": {
+        "value": 25,
+        "unit": "°C",
+        "month": "Jan"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 3,
+        "pageEnd": null,
+        "quote": "Station records for Riverton, 2015–2024: daily temperature and rainfall.",
+        "label": "Weather station records 2015–2024 · p. 3"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.temperature_highest",
+      "kind": "field",
+      "value": {
+        "value": 43,
+        "unit": "°C",
+        "year": 2023
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": null,
+        "quote": "The highest temperature on record, 43 °C, was reached in January 2023.",
+        "label": "Weather station records 2015–2024 · p. 21"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.rainfall_year",
+      "kind": "field",
+      "value": {
+        "value": 1240,
+        "unit": "mm"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 3,
+        "pageEnd": null,
+        "quote": "Station records for Riverton, 2015–2024: daily temperature and rainfall.",
+        "label": "Weather station records 2015–2024 · p. 3"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.wettest_months",
+      "kind": "field",
+      "value": "Mar & Oct",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 3,
+        "pageEnd": null,
+        "quote": "Station records for Riverton, 2015–2024: daily temperature and rainfall.",
+        "label": "Weather station records 2015–2024 · p. 3"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.wettest_day",
+      "kind": "field",
+      "value": {
+        "value": 142,
+        "unit": "mm",
+        "year": 2023
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 34,
+        "pageEnd": null,
+        "quote": "The wettest day on record brought 142 mm of rain, in March 2023.",
+        "label": "Weather station records 2015–2024 · p. 34"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.trend_baseline",
+      "kind": "field",
+      "value": {
+        "from": 1961,
+        "to": 1990
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Weather observations 1961–2024 · National Weather Service"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.historic_trends",
+      "kind": "field",
+      "value": "About 0.9 °C warmer than the 1961–1990 average. Days with very heavy rain are more frequent.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Weather observations 1961–2024 · National Weather Service"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.seasons",
+      "kind": "field",
+      "value": "Summers (Dec–Feb) are hot and humid; most rain falls in autumn and spring. The centre is warmer than the edges of the city (urban heat island).",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": null,
+        "quote": "The centre is warmer than the edges of the city, an urban heat island.",
+        "label": "CAP 2020 · p. 30"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b11.riverton_city.data_period",
+      "kind": "field",
+      "value": {
+        "from": 1961,
+        "to": 2024
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Weather observations 1961–2024 · National Weather Service"
+      },
+      "noEvidence": false
+    }
+  ],
+  "b12": [
+    {
+      "key": "b12.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "extreme_heat",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": 35,
+        "quote": "Heatwaves, river floods and surface flooding after heavy rain are the main hazards facing the city.",
+        "label": "CAP 2020 · p. 30–35"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "river_flood",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": 35,
+        "quote": "Heatwaves, river floods and surface flooding after heavy rain are the main hazards facing the city.",
+        "label": "CAP 2020 · p. 30–35"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "pluvial_flood",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": 35,
+        "quote": "Heatwaves, river floods and surface flooding after heavy rain are the main hazards facing the city.",
+        "label": "CAP 2020 · p. 30–35"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.description",
+      "kind": "field",
+      "value": "Periods of very high temperatures, mostly between December and February. Heat builds up more in dense central neighbourhoods with little green space.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 31,
+        "pageEnd": null,
+        "quote": "Heatwaves have occurred every summer since 2013, mostly between December and February.",
+        "label": "CAP 2020 · p. 31"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.description",
+      "kind": "field",
+      "value": "The River Meri and the Lowmoor channel overflow after autumn storms, flooding low-lying eastern districts for days.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 32,
+        "pageEnd": null,
+        "quote": "The River Meri and the Lowmoor channel overflow after autumn storms.",
+        "label": "CAP 2020 · p. 32"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.description",
+      "kind": "field",
+      "value": "Heavy rain overwhelms the old drainage network, flooding streets, underpasses and the buried Elm Brook several times a year.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.likelihood",
+      "kind": "evidence",
+      "value": "heatwaves every summer since 2013",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 31,
+        "pageEnd": null,
+        "quote": "Heatwaves have occurred every summer since 2013.",
+        "label": "CAP 2020 · p. 31"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.likelihood_reason",
+      "kind": "field",
+      "value": "Heatwaves every summer since 2013 (CAP 2020 · p. 31)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 31,
+        "pageEnd": null,
+        "quote": "Heatwaves have occurred every summer since 2013.",
+        "label": "CAP 2020 · p. 31"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.frequency",
+      "kind": "evidence",
+      "value": "8 heatwaves in 2022",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 18,
+        "pageEnd": null,
+        "quote": "Eight heatwaves were recorded in 2022.",
+        "label": "Weather station records 2015–2024 · p. 18"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.frequency_reason",
+      "kind": "field",
+      "value": "8 heatwaves in 2022 (Weather station records 2015–2024)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 18,
+        "pageEnd": null,
+        "quote": "Eight heatwaves were recorded in 2022.",
+        "label": "Weather station records 2015–2024 · p. 18"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.intensity",
+      "kind": "evidence",
+      "value": "peaks above 40 °C in 2022 and 2023",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": null,
+        "quote": "Maximum temperatures passed 40 °C in 2022 and 2023.",
+        "label": "Weather station records 2015–2024 · p. 21"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.extreme_heat.intensity_reason",
+      "kind": "field",
+      "value": "Peaks above 40 °C in 2022 and 2023 (Weather station records 2015–2024)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": null,
+        "quote": "Maximum temperatures passed 40 °C in 2022 and 2023.",
+        "label": "Weather station records 2015–2024 · p. 21"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.likelihood",
+      "kind": "evidence",
+      "value": "the Lowmoor channel floods every year",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The Lowmoor channel flooded in every year of the record.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.likelihood_reason",
+      "kind": "field",
+      "value": "The Lowmoor channel floods every year (Emergency event records 2016–2025)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The Lowmoor channel flooded in every year of the record.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.frequency",
+      "kind": "evidence",
+      "value": "1–2 river floods a year since 2016",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "One or two river floods a year since 2016.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.frequency_reason",
+      "kind": "field",
+      "value": "1–2 river floods a year since 2016 (Emergency event records 2016–2025)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "One or two river floods a year since 2016.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.intensity",
+      "kind": "evidence",
+      "value": "riverbank families displaced for days at a time",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Riverbank families were displaced for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.river_flood.intensity_reason",
+      "kind": "field",
+      "value": "Riverbank families displaced for days at a time (Emergency event records 2016–2025)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Riverbank families were displaced for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.likelihood",
+      "kind": "evidence",
+      "value": "surface flooding after heavy rain in low-lying districts",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain floods streets in low-lying districts.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.likelihood_reason",
+      "kind": "field",
+      "value": "Surface flooding after heavy rain in low-lying districts (CAP 2020 · p. 33)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain floods streets in low-lying districts.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.frequency",
+      "kind": "evidence",
+      "value": "several surface floods every rainy season",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Several surface floods were recorded every rainy season.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.frequency_reason",
+      "kind": "field",
+      "value": "Several surface floods every rainy season (Emergency event records 2016–2025)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Several surface floods were recorded every rainy season.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.intensity",
+      "kind": "evidence",
+      "value": "streets flooded for hours and drains overflowing",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Streets stay flooded for hours while drains overflow.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.pluvial_flood.intensity_reason",
+      "kind": "field",
+      "value": "Streets flooded for hours and drains overflowing (CAP 2020 · p. 33)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Streets stay flooded for hours while drains overflow.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.hazard_change",
+      "kind": "field",
+      "value": "Hot days above 32 °C have doubled since the 1960s. Heavy rain events over 60 mm are more frequent.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Weather observations 1961–2024 · National Weather Service"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.hazard_season",
+      "kind": "field",
+      "value": "Extreme Heat: city-wide, December–February. River Flood: eastern riverbank, autumn storms. Pluvial / Surface Flood: low-lying areas, spring and summer.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 18,
+        "pageEnd": null,
+        "quote": "Heat affects the whole city in summer; floods hit the eastern riverbank in autumn.",
+        "label": "CAP 2020 · p. 18"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.hazard_maps",
+      "kind": "field",
+      "value": "Hazard screening layers for Extreme Heat, River Flood and Pluvial / Surface Flood",
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Hazard screening · OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b12.riverton_city.local_stories",
+      "kind": "field",
+      "value": "April 2019 flood: thousands of residents of Lowmoor and Dockside left their homes for several days. Photos and news reports from the emergency service.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "April 2019: thousands of Lowmoor and Dockside residents evacuated for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    }
+  ],
+  "b21": [
+    {
+      "key": "b21.riverton_city.scenarios",
+      "kind": "listItem",
+      "value": "low",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Projections cover a low (SSP1-2.6), medium (SSP2-4.5) and high (SSP5-8.5) scenario.",
+        "label": "Climate projections to 2050 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.riverton_city.scenarios",
+      "kind": "listItem",
+      "value": "medium",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Projections cover a low (SSP1-2.6), medium (SSP2-4.5) and high (SSP5-8.5) scenario.",
+        "label": "Climate projections to 2050 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.riverton_city.scenarios",
+      "kind": "listItem",
+      "value": "high",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Projections cover a low (SSP1-2.6), medium (SSP2-4.5) and high (SSP5-8.5) scenario.",
+        "label": "Climate projections to 2050 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.riverton_city.very_hot_days_today",
+      "kind": "field",
+      "value": {
+        "value": 18,
+        "unit": "days/yr"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 23,
+        "pageEnd": null,
+        "quote": "Riverton has about 18 very hot days a year today.",
+        "label": "Climate projections to 2050 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.temperature_change",
+      "kind": "field",
+      "value": {
+        "value": 0.8,
+        "unit": "°C"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the low scenario, average temperature rises by 0.8 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.very_hot_days",
+      "kind": "field",
+      "value": {
+        "value": 24,
+        "unit": "days/yr"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the low scenario, average temperature rises by 0.8 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.temperature_biggest_change",
+      "kind": "field",
+      "value": "Summer nights",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the low scenario, average temperature rises by 0.8 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.rainfall_change",
+      "kind": "field",
+      "value": {
+        "value": 2,
+        "unit": "%"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the low scenario, yearly rainfall changes by +2% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.heavy_rain_days",
+      "kind": "field",
+      "value": "About the same",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the low scenario, yearly rainfall changes by +2% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.low.rainfall_biggest_change",
+      "kind": "field",
+      "value": "Autumn",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the low scenario, yearly rainfall changes by +2% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.temperature_change",
+      "kind": "field",
+      "value": {
+        "value": 1.2,
+        "unit": "°C"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, average temperature rises by 1.2 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.very_hot_days",
+      "kind": "field",
+      "value": {
+        "value": 31,
+        "unit": "days/yr"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, average temperature rises by 1.2 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.temperature_biggest_change",
+      "kind": "field",
+      "value": "Summer",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, average temperature rises by 1.2 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.rainfall_change",
+      "kind": "field",
+      "value": {
+        "value": 4,
+        "unit": "%"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, yearly rainfall changes by +4% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.heavy_rain_days",
+      "kind": "field",
+      "value": "+10%",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, yearly rainfall changes by +4% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.medium.rainfall_biggest_change",
+      "kind": "field",
+      "value": "Autumn and spring",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the medium scenario, yearly rainfall changes by +4% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.temperature_change",
+      "kind": "field",
+      "value": {
+        "value": 1.6,
+        "unit": "°C"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the high scenario, average temperature rises by 1.6 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.very_hot_days",
+      "kind": "field",
+      "value": {
+        "value": 38,
+        "unit": "days/yr"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the high scenario, average temperature rises by 1.6 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.temperature_biggest_change",
+      "kind": "field",
+      "value": "Summer",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Under the high scenario, average temperature rises by 1.6 °C by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.rainfall_change",
+      "kind": "field",
+      "value": {
+        "value": 6,
+        "unit": "%"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the high scenario, yearly rainfall changes by +6% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.heavy_rain_days",
+      "kind": "field",
+      "value": "+18%",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the high scenario, yearly rainfall changes by +6% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.high.rainfall_biggest_change",
+      "kind": "field",
+      "value": "Autumn and spring",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Under the high scenario, yearly rainfall changes by +6% by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b21.riverton_city.models_and_method",
+      "kind": "field",
+      "value": "Global climate models (CMIP6), downscaled to Riverton, baseline 1995–2014. National method: scenarios from the National Adaptation Plan.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 34,
+        "pageEnd": null,
+        "quote": "Projections use CMIP6 models downscaled to the delta region, baseline 1995–2014.",
+        "label": "National Adaptation Plan 2022 · p. 34"
+      },
+      "noEvidence": false
+    }
+  ],
+  "b22": [
+    {
+      "key": "b22.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "extreme_heat",
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · B1.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "river_flood",
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · B1.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.hazards",
+      "kind": "listItem",
+      "value": "pluvial_flood",
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · B1.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.likelihood",
+      "kind": "evidence",
+      "value": "heatwaves stay near-certain every summer",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwaves remain near-certain every summer under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.likelihood_reason",
+      "kind": "field",
+      "value": "Heatwaves stay near-certain every summer under the medium scenario (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwaves remain near-certain every summer under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.frequency",
+      "kind": "evidence",
+      "value": "about 2× more heatwave days by 2050",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.frequency_reason",
+      "kind": "field",
+      "value": "Heatwave days roughly double by 2050 (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.intensity",
+      "kind": "evidence",
+      "value": "peaks 2–3 °C above today’s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": null,
+        "quote": "Peak temperatures 2–3 °C above today’s are expected.",
+        "label": "Climate projections to 2050 · p. 26"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.intensity_reason",
+      "kind": "field",
+      "value": "Peaks 2–3 °C above today’s are expected (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": null,
+        "quote": "Peak temperatures 2–3 °C above today’s are expected.",
+        "label": "Climate projections to 2050 · p. 26"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.likelihood",
+      "kind": "evidence",
+      "value": "river floods more often from the 2040s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "River floods become more frequent from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.likelihood_reason",
+      "kind": "field",
+      "value": "River floods are expected more often from the 2040s (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "River floods become more frequent from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.frequency",
+      "kind": "evidence",
+      "value": "high river flows more frequent from the 2040s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "High river flows become more frequent from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.frequency_reason",
+      "kind": "field",
+      "value": "High river flows become more frequent from the 2040s (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "High river flows become more frequent from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.intensity",
+      "kind": "evidence",
+      "value": "peak flows similar to today’s worst floods",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": null,
+        "quote": "Peak flows stay similar to today’s worst floods.",
+        "label": "Climate projections to 2050 · p. 30"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.intensity_reason",
+      "kind": "field",
+      "value": "Peak flows similar to today’s worst floods (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": null,
+        "quote": "Peak flows stay similar to today’s worst floods.",
+        "label": "Climate projections to 2050 · p. 30"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.pluvial_flood.likelihood",
+      "kind": "evidence",
+      "value": "heavier rain on the wettest days by 2050",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days gets heavier by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.pluvial_flood.likelihood_reason",
+      "kind": "field",
+      "value": "Heavier rain on the wettest days by 2050 (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days gets heavier by 2050.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.pluvial_flood.frequency",
+      "kind": "evidence",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "b22.medium.pluvial_flood.frequency_reason",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "b22.medium.pluvial_flood.intensity",
+      "kind": "evidence",
+      "value": "rain on the wettest days up 10–15%",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days increases by 10–15%.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.pluvial_flood.intensity_reason",
+      "kind": "field",
+      "value": "Rain on the wettest days up 10–15% (Climate projections to 2050)",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days increases by 10–15%.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.extreme_heat.timescale",
+      "kind": "evidence",
+      "value": "change clear by the 2030s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "The change in heatwaves is clear by the 2030s.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.river_flood.timescale",
+      "kind": "evidence",
+      "value": "change shows from the 2040s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "Changes in river flows show from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.medium.pluvial_flood.timescale",
+      "kind": "evidence",
+      "value": "change shows from the 2030s",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Heavier rain shows from the 2030s.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.risk_zones",
+      "kind": "field",
+      "value": "Future hazard zones for Extreme Heat, River Flood and Pluvial / Surface Flood",
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Future hazard maps · OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.cascading_hazards",
+      "kind": "field",
+      "value": "Heatwaves cause power cuts, which stop water pumps and cooling in hospitals.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Power cuts during heatwaves stop water pumps and cooling in hospitals.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.hazard_season",
+      "kind": "field",
+      "value": "Hot days roughly triple by 2050. Heavy rain events increase by about 20%. The hot season starts earlier (November) and ends later (March).",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 27,
+        "pageEnd": null,
+        "quote": "The hot season starts in November and ends in March by 2050.",
+        "label": "Climate projections to 2050 · p. 27"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "b22.riverton_city.high_scenario",
+      "kind": "field",
+      "value": "Under the high scenario (SSP5-8.5), there are about a third more heatwave days than under the medium scenario, and river floods reach the eastern districts more often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 30,
+        "pageEnd": null,
+        "quote": "Under SSP5-8.5, heatwave days are about a third higher than under SSP2-4.5.",
+        "label": "Climate projections to 2050 · p. 30"
+      },
+      "noEvidence": false
+    }
+  ],
+  "c11": [
+    {
+      "key": "c11.extreme_heat.older_people.impact",
+      "kind": "evidence",
+      "value": "more hospital visits by people over 65 in heatwaves",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 12,
+        "pageEnd": null,
+        "quote": "Hospital visits by people over 65 rose during the 2022 and 2023 heatwaves.",
+        "label": "Heat and health report 2023 · p. 12"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.older_people.description",
+      "kind": "field",
+      "value": "During heatwaves, hospital visits among people over 65 go up, especially for those who live alone or in top-floor flats without air conditioning.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 12,
+        "pageEnd": null,
+        "quote": "Hospital visits by people over 65 rose during the 2022 and 2023 heatwaves.",
+        "label": "Heat and health report 2023 · p. 12"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.people_in_poverty.impact",
+      "kind": "evidence",
+      "value": "dense housing with little shade traps heat",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 41,
+        "pageEnd": null,
+        "quote": "Dense housing with little shade traps heat.",
+        "label": "CAP 2020 · p. 41"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.people_in_poverty.description",
+      "kind": "field",
+      "value": "Dense housing with little shade traps heat in the eastern districts, and many households cannot afford cooling.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 41,
+        "pageEnd": null,
+        "quote": "Dense housing with little shade traps heat.",
+        "label": "CAP 2020 · p. 41"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.informal_workers.impact",
+      "kind": "evidence",
+      "value": "outdoor informal workers lose working days with no sick pay",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Outdoor informal workers lose working days in heatwaves, with no sick pay.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.informal_workers.description",
+      "kind": "field",
+      "value": "Outdoor informal workers lose working days during heatwaves, with no sick pay.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Outdoor informal workers lose working days in heatwaves, with no sick pay.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.extreme_heat.homeless_people.description",
+      "kind": "field",
+      "value": "Homeless people have little shelter from the heat; heat shelters open only during declared heatwaves.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 42,
+        "pageEnd": null,
+        "quote": "Homeless people are directly exposed to heat, cold and storms.",
+        "label": "CAP 2020 · p. 42"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.river_flood.older_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c11.river_flood.people_in_poverty.impact",
+      "kind": "evidence",
+      "value": "riverbank families displaced for days at a time",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Riverbank families were displaced for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.river_flood.people_in_poverty.description",
+      "kind": "field",
+      "value": "Riverbank settlements along the Lowmoor channel flood 1–2 times a year, displacing families for days.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Riverbank families were displaced for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.river_flood.informal_workers.description",
+      "kind": "field",
+      "value": "Floods close riverside markets and the port, so informal workers lose income for days.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Informal workers lose income when floods stop work.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.river_flood.homeless_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c11.pluvial_flood.older_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c11.pluvial_flood.people_in_poverty.impact",
+      "kind": "evidence",
+      "value": "surface flooding in low-lying districts",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain floods streets in low-lying districts.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.pluvial_flood.people_in_poverty.description",
+      "kind": "field",
+      "value": "Heavy rain floods low-lying streets in Lowmoor and Dockside, where drainage is weakest.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain floods streets in low-lying districts.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c11.pluvial_flood.informal_workers.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c11.pluvial_flood.homeless_people.description",
+      "kind": "field",
+      "value": "People sleeping in underpasses are exposed when heavy rain floods them.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    }
+  ],
+  "c12": [
+    {
+      "key": "c12.extreme_heat.energy.impact",
+      "kind": "evidence",
+      "value": "grid failures in the 2022 and 2023 heatwaves",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The grid failed during the 2022 and 2023 heatwaves.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.extreme_heat.energy.description",
+      "kind": "field",
+      "value": "Air conditioning pushes electricity demand to record peaks. The grid has failed during recent heatwaves, leaving neighbourhoods without power for days.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The grid failed during the 2022 and 2023 heatwaves.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.extreme_heat.transport.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c12.extreme_heat.water_sanitation.description",
+      "kind": "field",
+      "value": "Power cuts during heatwaves stop water pumping, so some districts lose water pressure.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Power cuts stop water pumping in several districts.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.extreme_heat.healthcare.impact",
+      "kind": "evidence",
+      "value": "emergency visits rise during heatwaves",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": 27,
+        "quote": "Emergency visits rise during heatwaves.",
+        "label": "CAP 2020 · p. 26–27"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.extreme_heat.healthcare.description",
+      "kind": "field",
+      "value": "Emergency visits rise during heatwaves, and the few clinics in the eastern districts are stretched.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 26,
+        "pageEnd": 27,
+        "quote": "Emergency visits rise during heatwaves.",
+        "label": "CAP 2020 · p. 26–27"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.river_flood.energy.description",
+      "kind": "field",
+      "value": "Thermal power plants and substations near the river are at risk when the River Meri overflows.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": null,
+        "quote": "Thermal power plants on the river are exposed to flooding.",
+        "label": "CAP 2020 · p. 21"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.river_flood.transport.description",
+      "kind": "field",
+      "value": "River floods close roads and bus routes in the eastern districts for days.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "Roads in the eastern districts were closed for several days.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.river_flood.water_sanitation.description",
+      "kind": "field",
+      "value": "Floods can reach the river water intake and treatment plant, putting drinking water at risk.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 50,
+        "pageEnd": null,
+        "quote": "Drinking water comes from the river intake and treatment plant.",
+        "label": "CAP 2020 · p. 50"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.river_flood.healthcare.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c12.pluvial_flood.energy.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c12.pluvial_flood.transport.impact",
+      "kind": "evidence",
+      "value": "flooded streets and underpasses",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.pluvial_flood.transport.description",
+      "kind": "field",
+      "value": "Heavy rain floods underpasses and streets, stopping buses and slowing traffic for hours.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 33,
+        "pageEnd": null,
+        "quote": "Heavy rain overwhelms the old drainage network, flooding streets and underpasses.",
+        "label": "CAP 2020 · p. 33"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.pluvial_flood.water_sanitation.impact",
+      "kind": "evidence",
+      "value": "storm drains overflow during heavy rain",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 54,
+        "pageEnd": null,
+        "quote": "Storm drains overflow during heavy rain.",
+        "label": "CAP 2020 · p. 54"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.pluvial_flood.water_sanitation.description",
+      "kind": "field",
+      "value": "The old drainage network overflows during heavy rain, mixing storm water with sewage.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 54,
+        "pageEnd": null,
+        "quote": "Storm drains overflow during heavy rain.",
+        "label": "CAP 2020 · p. 54"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.pluvial_flood.healthcare.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c12.energy.sector_links",
+      "kind": "field",
+      "value": "Power cuts also stop water pumping and affect hospitals.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Power cuts stop water pumping and strain hospitals.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.energy.economy_share",
+      "kind": "field",
+      "value": {
+        "value": 8,
+        "unit": "%"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Economic statistics 2023 · City statistics office"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.energy.jobs",
+      "kind": "field",
+      "value": {
+        "value": 6000,
+        "unit": "jobs"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Economic statistics 2023 · City statistics office"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.energy.people_affected",
+      "kind": "field",
+      "value": {
+        "value": 52000,
+        "unit": "people"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "About 52,000 people lost power in the worst recent heatwave.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.energy.days_lost",
+      "kind": "field",
+      "value": {
+        "value": 7,
+        "unit": "days"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c12.energy.cost",
+      "kind": "field",
+      "value": {
+        "value": 210,
+        "unit": "M MRD"
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    }
+  ],
+  "c13": [
+    {
+      "key": "c13.riverton_city.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Lowmoor and Dockside",
+        "hazards": [
+          "river_flood",
+          "extreme_heat"
+        ],
+        "reason": "Low-lying land on the Lowmoor channel with many informal settlements."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Lowmoor and Dockside lie low along the Lowmoor channel.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c13.riverton_city.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Northgate",
+        "hazards": [
+          "extreme_heat",
+          "pluvial_flood"
+        ],
+        "reason": "Dense housing with little shade and weak drainage."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 41,
+        "pageEnd": null,
+        "quote": "Northgate has dense housing, little shade and weak drainage.",
+        "label": "CAP 2020 · p. 41"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c13.riverton_city.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Elm Brook",
+        "hazards": [
+          "pluvial_flood"
+        ],
+        "reason": "The buried stream overflows during very heavy rain."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 16,
+        "pageEnd": null,
+        "quote": "The buried Elm Brook overflows during very heavy rain.",
+        "label": "CAP 2020 · p. 16"
+      },
+      "noEvidence": false
+    }
+  ],
+  "c21": [
+    {
+      "key": "c21.medium.extreme_heat.older_people.impact",
+      "kind": "evidence",
+      "value": "about 2× more heatwave days by 2050",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.extreme_heat.older_people.description",
+      "kind": "field",
+      "value": "With about twice as many heatwave days and an older population, heat-related illness among people over 65 is likely to grow.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.extreme_heat.people_in_poverty.description",
+      "kind": "field",
+      "value": "More very hot days keep crowded, poorly shaded homes in the eastern districts hotter for longer.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Very hot days rise from about 18 to 31 a year by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.extreme_heat.informal_workers.description",
+      "kind": "field",
+      "value": "Outdoor workers are likely to lose more working days as very hot days increase.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Very hot days rise from about 18 to 31 a year by 2050.",
+        "label": "Climate projections to 2050 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.extreme_heat.homeless_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.river_flood.older_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.river_flood.people_in_poverty.impact",
+      "kind": "evidence",
+      "value": "your 2050 River Flood likelihood is higher than today",
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · B2.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.river_flood.people_in_poverty.description",
+      "kind": "field",
+      "value": "River floods are expected more often from the 2040s, so riverbank settlements may flood more often than today.",
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · B2.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.river_flood.informal_workers.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.river_flood.homeless_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.pluvial_flood.older_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.pluvial_flood.people_in_poverty.description",
+      "kind": "field",
+      "value": "Heavier rain on the wettest days is likely to flood low-lying streets in Lowmoor and Dockside more often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days increases by 10–15%.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c21.medium.pluvial_flood.informal_workers.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c21.medium.pluvial_flood.homeless_people.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    }
+  ],
+  "c22": [
+    {
+      "key": "c22.medium.extreme_heat.energy.impact",
+      "kind": "evidence",
+      "value": "about 2× more heatwave days by 2050",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 23,
+        "pageEnd": null,
+        "quote": "Peak electricity demand keeps rising as summers get hotter.",
+        "label": "CAP 2020 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.extreme_heat.energy.description",
+      "kind": "field",
+      "value": "With more very hot days, peak electricity demand is expected to keep rising, and grid failures could last longer.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 23,
+        "pageEnd": null,
+        "quote": "Peak electricity demand keeps rising as summers get hotter.",
+        "label": "CAP 2020 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.extreme_heat.transport.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.extreme_heat.water_sanitation.description",
+      "kind": "field",
+      "value": "Longer heatwaves raise water demand while power cuts still threaten pumping.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 22,
+        "pageEnd": null,
+        "quote": "Power cuts stop water pumping in several districts.",
+        "label": "CAP 2020 · p. 22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.extreme_heat.healthcare.description",
+      "kind": "field",
+      "value": "Health services can expect more heat-related emergency visits as heatwave days double.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.river_flood.energy.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.river_flood.transport.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.river_flood.water_sanitation.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.river_flood.healthcare.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.pluvial_flood.energy.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    },
+    {
+      "key": "c22.medium.pluvial_flood.transport.description",
+      "kind": "field",
+      "value": "Heavier rain on the wettest days may flood underpasses and streets more often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 28,
+        "pageEnd": null,
+        "quote": "Rain on the wettest days increases by 10–15%.",
+        "label": "Climate projections to 2050 · p. 28"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.pluvial_flood.water_sanitation.description",
+      "kind": "field",
+      "value": "Storm drains built for today’s rain will overflow more often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 54,
+        "pageEnd": null,
+        "quote": "Storm drains were built for less rain than falls today.",
+        "label": "CAP 2020 · p. 54"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c22.medium.pluvial_flood.healthcare.description",
+      "kind": "field",
+      "value": null,
+      "citation": null,
+      "noEvidence": true
+    }
+  ],
+  "c23": [
+    {
+      "key": "c23.medium.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Lowmoor and Dockside",
+        "hazards": [
+          "river_flood",
+          "extreme_heat"
+        ],
+        "reason": "Already affected today; more frequent flooding expected."
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Future hazard maps · OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c23.medium.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Northgate",
+        "hazards": [
+          "extreme_heat",
+          "pluvial_flood"
+        ],
+        "reason": "Already affected today; heat gets worse."
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Future hazard maps · OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c23.medium.affected_areas",
+      "kind": "listItem",
+      "value": {
+        "name": "Southfields",
+        "hazards": [
+          "extreme_heat"
+        ],
+        "reason": "Shows more heat in the 2050 map. New in 2050."
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Future hazard maps · OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "c23.high.affected_areas_note",
+      "kind": "field",
+      "value": "Same areas as the medium scenario. Extreme Heat also affects Millbank and the Old Town.",
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Future hazard maps · OEF"
+      },
+      "noEvidence": false
+    }
+  ],
+  "d1": [
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "parks_and_green_corridors",
+        "name": "Parks and green corridors",
+        "effect": "helps",
+        "categoryId": "physical_environmental",
+        "description": "Green areas lower temperatures and absorb heavy rain in some neighbourhoods."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 50,
+        "pageEnd": null,
+        "quote": "Green areas lower temperatures and absorb heavy rain.",
+        "label": "CAP 2020 · p. 50"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "a_dedicated_climate_team",
+        "name": "A dedicated climate team",
+        "effect": "helps",
+        "categoryId": "governmental",
+        "description": "The Climate Change Directorate leads climate work across departments."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 8,
+        "pageEnd": null,
+        "quote": "The Climate Change Directorate leads climate work across departments.",
+        "label": "CAP 2020 · p. 8"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "heat_shelters",
+        "name": "Heat shelters",
+        "effect": "helps",
+        "categoryId": "service",
+        "description": "Air-conditioned public buildings open as shelters during heatwaves."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 53,
+        "pageEnd": null,
+        "quote": "Air-conditioned public buildings open as heat shelters.",
+        "label": "CAP 2020 · p. 53"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "informal_settlements_in_flood_prone_areas",
+        "name": "Informal settlements in flood-prone areas",
+        "effect": "holds",
+        "categoryId": "physical_environmental",
+        "description": "About 7% of residents live in informal settlements, many in low-lying areas."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "About 7% of residents live in informal settlements, many in low-lying areas.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "many_informal_jobs",
+        "name": "Many informal jobs",
+        "effect": "holds",
+        "categoryId": "socio_economic",
+        "description": "A third of workers are informal, with no sick pay or protection when hazards hit."
+      },
+      "citation": {
+        "kind": "provided",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Census 2022 · via OEF"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "no_dedicated_adaptation_budget",
+        "name": "No dedicated adaptation budget",
+        "effect": "holds",
+        "categoryId": "governmental",
+        "description": "There is no budget line for adaptation, so projects compete with other spending."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The budget has no line for climate adaptation.",
+        "label": "Municipal budget 2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "d1.riverton_city.factors",
+      "kind": "listItem",
+      "value": {
+        "id": "old_drainage_network",
+        "name": "Old drainage network",
+        "effect": "holds",
+        "categoryId": "physical_environmental",
+        "description": "Storm drains were built for less rain than falls today and overflow during heavy rain."
+      },
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 54,
+        "pageEnd": null,
+        "quote": "Storm drains were built for less rain than falls today.",
+        "label": "CAP 2020 · p. 54"
+      },
+      "noEvidence": false
+    }
+  ],
+  "e1": [
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "heat_illness_older_people",
+        "name": "Heat illness among older people",
+        "hazardId": "extreme_heat",
+        "sectorIds": [],
+        "groupIds": [
+          "older_people"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.older_people.impact",
+          "c21.medium.extreme_heat.older_people.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1, C2.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "flooding_informal_settlements",
+        "name": "River flooding of homes in informal settlements",
+        "hazardId": "river_flood",
+        "sectorIds": [],
+        "groupIds": [
+          "people_in_poverty"
+        ],
+        "basisCells": [
+          "c11.river_flood.people_in_poverty.impact",
+          "c21.medium.river_flood.people_in_poverty.impact"
+        ],
+        "cascading": true,
+        "linkedRiskIds": []
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "power_cuts_heatwaves",
+        "name": "Power cuts during heatwaves",
+        "hazardId": "extreme_heat",
+        "sectorIds": [
+          "energy"
+        ],
+        "groupIds": [],
+        "basisCells": [
+          "c12.extreme_heat.energy.impact",
+          "c22.medium.extreme_heat.energy.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.2, C2.2"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "lost_income_informal_workers",
+        "name": "Lost income for informal workers in heatwaves",
+        "hazardId": "extreme_heat",
+        "sectorIds": [],
+        "groupIds": [
+          "informal_workers"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.informal_workers.impact",
+          "c21.medium.extreme_heat.informal_workers.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1, C2.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.riverton_city.key_risks",
+      "kind": "listItem",
+      "value": {
+        "id": "heat_informal_settlements",
+        "name": "Heat in informal settlements",
+        "hazardId": "extreme_heat",
+        "sectorIds": [],
+        "groupIds": [
+          "people_in_poverty"
+        ],
+        "basisCells": [
+          "c11.extreme_heat.people_in_poverty.impact",
+          "c21.medium.extreme_heat.people_in_poverty.impact"
+        ],
+        "cascading": false,
+        "linkedRiskIds": []
+      },
+      "citation": {
+        "kind": "answer",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": null,
+        "label": "Your answers · C1.1, C2.1"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.heat_illness_older_people.description",
+      "kind": "field",
+      "value": "Hospital visits among people over 65 rise during heatwaves, and heatwaves are expected to double by 2050.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 40,
+        "pageEnd": null,
+        "quote": "Hospital visits among people over 65 rise during heatwaves.",
+        "label": "CAP 2020 · p. 40"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.heat_illness_older_people.why_today",
+      "kind": "field",
+      "value": "High: heatwaves already send many older people to hospital each summer, and isolated heat-related deaths were recorded in 2022 and 2023 (Heat and health report 2023, p. 12). Any death puts it at High or above; the heat early warning system keeps it from Very high.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 12,
+        "pageEnd": null,
+        "quote": "Isolated heat-related deaths were recorded in 2022 and 2023.",
+        "label": "Heat and health report 2023 · p. 12"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.heat_illness_older_people.why_2050",
+      "kind": "field",
+      "value": "Stays High: heatwave days are expected to roughly double by 2050 (climate projections) and the population is ageing, but heat shelters and the early warning system are expanding. Revisit if heatwaves start causing multiple deaths.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 25,
+        "pageEnd": null,
+        "quote": "Heatwave days roughly double by 2050 under the medium scenario.",
+        "label": "Climate projections to 2050 · p. 25"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.flooding_informal_settlements.description",
+      "kind": "field",
+      "value": "Many settlements sit in low-lying areas along the Lowmoor channel that flood often, and flooding is expected to increase.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Many informal settlements sit in low-lying areas that flood often.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.flooding_informal_settlements.why_today",
+      "kind": "field",
+      "value": "High: riverbank settlements along the Lowmoor channel flood 1–2 times a year and families are displaced for days (Emergency event records 2016–2025). Households lose belongings and income, and recovery takes weeks.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "One or two river floods a year since 2016.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.flooding_informal_settlements.why_2050",
+      "kind": "field",
+      "value": "Stays High: river floods are expected more often from the 2040s and heavy rain gets stronger, but each flood still matches the High description. It could reach Very high if more homes are built in flood-prone areas without better drainage.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 29,
+        "pageEnd": null,
+        "quote": "River floods become more frequent from the 2040s.",
+        "label": "Climate projections to 2050 · p. 29"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.power_cuts_heatwaves.description",
+      "kind": "field",
+      "value": "Peak demand during heatwaves causes grid failures, which also stop water pumping and strain hospitals.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": 22,
+        "quote": "Air-conditioning demand during heatwaves has caused power cuts across the city.",
+        "label": "CAP 2020 · p. 21–22"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.power_cuts_heatwaves.why_today",
+      "kind": "field",
+      "value": "Medium: heatwave demand peaks have cut power in parts of the city for hours, up to a day (Emergency event records 2016–2025). A key service is disrupted locally; hospitals’ backup power limits the knock-on effects.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": null,
+        "pageEnd": null,
+        "quote": "The grid failed during the 2022 and 2023 heatwaves.",
+        "label": "Emergency event records 2016–2025"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.power_cuts_heatwaves.why_2050",
+      "kind": "field",
+      "value": "High: peak demand keeps rising in hotter summers (climate projections; CAP 2020, p. 23). Without grid upgrades, cuts could last days or reach citywide, and they also stop water pumping (CAP 2020, p. 22).",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 23,
+        "pageEnd": null,
+        "quote": "Peak electricity demand keeps rising as summers get hotter.",
+        "label": "CAP 2020 · p. 23"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e1.flooding_informal_settlements.cascading_description",
+      "kind": "field",
+      "value": "Repeated flooding damages homes and health, and families lose income while they recover.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Many informal settlements sit in low-lying areas that flood often.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    }
+  ],
+  "e2": [
+    {
+      "key": "e2.heat_illness_older_people.why_it_matters",
+      "kind": "field",
+      "value": "Older people already show more hospital visits during heatwaves, and heatwaves are increasing.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 40,
+        "pageEnd": null,
+        "quote": "Hospital visits among people over 65 rise during heatwaves.",
+        "label": "CAP 2020 · p. 40"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e2.flooding_informal_settlements.why_it_matters",
+      "kind": "field",
+      "value": "Many settlements sit in low-lying areas that flood often.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 15,
+        "pageEnd": null,
+        "quote": "Many informal settlements sit in low-lying areas that flood often.",
+        "label": "CAP 2020 · p. 15"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e2.lost_income_informal_workers.why_it_matters",
+      "kind": "field",
+      "value": "Outdoor informal workers lose working days with no sick pay.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 24,
+        "pageEnd": null,
+        "quote": "Outdoor informal workers lose working days in heatwaves, with no sick pay.",
+        "label": "CAP 2020 · p. 24"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e2.heat_informal_settlements.why_it_matters",
+      "kind": "field",
+      "value": "Dense housing with little shade traps heat.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 41,
+        "pageEnd": null,
+        "quote": "Dense housing with little shade traps heat.",
+        "label": "CAP 2020 · p. 41"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e2.power_cuts_heatwaves.why_it_matters",
+      "kind": "field",
+      "value": "Grid failures in heatwaves also stop water pumping and strain hospitals.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 21,
+        "pageEnd": null,
+        "quote": "Grid failures in heatwaves also stop water pumping.",
+        "label": "CAP 2020 · p. 21"
+      },
+      "noEvidence": false
+    },
+    {
+      "key": "e2.riverton_city.progress_tracking",
+      "kind": "field",
+      "value": "The Climate Change Directorate reviews the priority risks every year and after major events, and reports progress in the Climate Action Plan update.",
+      "citation": {
+        "kind": "document",
+        "documentId": null,
+        "documentVersion": null,
+        "evidenceId": null,
+        "page": 88,
+        "pageEnd": null,
+        "quote": "The Directorate reviews priority risks every year and after major events.",
+        "label": "CAP 2020 · p. 88"
+      },
+      "noEvidence": false
+    }
+  ]
+}

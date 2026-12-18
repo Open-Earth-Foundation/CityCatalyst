@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crva-mock-dev
+  namespace: default
+  labels:
+    app: crva-mock-dev
+spec:
+  # One replica: the mock keeps its state in process memory.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crva-mock-dev
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: crva-mock-dev
+    spec:
+      containers:
+        - name: crva-mock-dev
+          image: ghcr.io/open-earth-foundation/citycatalyst-crva-mock:dev
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: CRVA_MOCK_SCENARIO
+              value: "happy"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          livenessProbe:
+            timeoutSeconds: 3
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            timeoutSeconds: 3
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5

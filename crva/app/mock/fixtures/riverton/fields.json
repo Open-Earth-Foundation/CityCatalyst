@@ -1,0 +1,572 @@
+[
+  {
+    "step": "a1",
+    "key": "a1.{area}.ipcc_terms",
+    "kind": "list",
+    "label": "IPCC terms"
+  },
+  {
+    "step": "a1",
+    "key": "a1.{area}.boundary",
+    "kind": "field",
+    "label": "Boundary"
+  },
+  {
+    "step": "a1",
+    "key": "a1.{area}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "a21",
+    "key": "a21.{area}.natural_features",
+    "kind": "list",
+    "label": "Natural features"
+  },
+  {
+    "step": "a21",
+    "key": "a21.{area}.location",
+    "kind": "field",
+    "label": "Location"
+  },
+  {
+    "step": "a22",
+    "key": "a22.{area}.age_profile",
+    "kind": "field",
+    "label": "Age profile"
+  },
+  {
+    "step": "a22",
+    "key": "a22.{area}.gender",
+    "kind": "field",
+    "label": "Gender"
+  },
+  {
+    "step": "a22",
+    "key": "a22.{area}.life_expectancy",
+    "kind": "field",
+    "label": "Life expectancy"
+  },
+  {
+    "step": "a22",
+    "key": "a22.{area}.over_65_share_2050",
+    "kind": "field",
+    "label": "Over 65 share 2050"
+  },
+  {
+    "step": "a22",
+    "key": "a22.{area}.population_2050",
+    "kind": "field",
+    "label": "Population 2050"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.food_insecurity",
+    "kind": "field",
+    "label": "Food insecurity"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.future",
+    "kind": "field",
+    "label": "Future"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.higher_education",
+    "kind": "field",
+    "label": "Higher education"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.informal_settlements",
+    "kind": "field",
+    "label": "Informal settlements"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.informal_work",
+    "kind": "field",
+    "label": "Informal work"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.livelihoods",
+    "kind": "field",
+    "label": "Livelihoods"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.median_household_income",
+    "kind": "field",
+    "label": "Median household income"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.poverty",
+    "kind": "field",
+    "label": "Poverty"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.profile",
+    "kind": "field",
+    "label": "Profile"
+  },
+  {
+    "step": "a23",
+    "key": "a23.{area}.unemployment",
+    "kind": "field",
+    "label": "Unemployment"
+  },
+  {
+    "step": "a24",
+    "key": "a24.{area}.key_sectors",
+    "kind": "list",
+    "label": "Key sectors"
+  },
+  {
+    "step": "a24",
+    "key": "a24.{area}.sector_growth",
+    "kind": "field",
+    "label": "Sector growth"
+  },
+  {
+    "step": "a24",
+    "key": "a24.{subSector}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "a24",
+    "key": "a24.{subSector}.key_assets",
+    "kind": "field",
+    "label": "Key assets"
+  },
+  {
+    "step": "a25",
+    "key": "a25.{area}.vulnerable_groups",
+    "kind": "list",
+    "label": "Vulnerable groups"
+  },
+  {
+    "step": "a25",
+    "key": "a25.{area}.groups_vs_risk_areas",
+    "kind": "field",
+    "label": "Groups vs risk areas"
+  },
+  {
+    "step": "a25",
+    "key": "a25.{group}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "a25",
+    "key": "a25.{group}.location",
+    "kind": "field",
+    "label": "Location"
+  },
+  {
+    "step": "a25",
+    "key": "a25.{group}.size",
+    "kind": "field",
+    "label": "Size"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.data_period",
+    "kind": "field",
+    "label": "Data period"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.historic_trends",
+    "kind": "field",
+    "label": "Historic trends"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.rainfall_year",
+    "kind": "field",
+    "label": "Rainfall year"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.seasons",
+    "kind": "field",
+    "label": "Seasons"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.temperature_average",
+    "kind": "field",
+    "label": "Temperature average"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.temperature_highest",
+    "kind": "field",
+    "label": "Temperature highest"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.temperature_hottest_month",
+    "kind": "field",
+    "label": "Temperature hottest month"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.trend_baseline",
+    "kind": "field",
+    "label": "Trend baseline"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.wettest_day",
+    "kind": "field",
+    "label": "Wettest day"
+  },
+  {
+    "step": "b11",
+    "key": "b11.{area}.wettest_months",
+    "kind": "field",
+    "label": "Wettest months"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{area}.hazards",
+    "kind": "list",
+    "label": "Hazards"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{area}.hazard_change",
+    "kind": "field",
+    "label": "Hazard change"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{area}.hazard_maps",
+    "kind": "field",
+    "label": "Hazard maps"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{area}.hazard_season",
+    "kind": "field",
+    "label": "Hazard season"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{area}.local_stories",
+    "kind": "field",
+    "label": "Local stories"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{hazard}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{hazard}.frequency",
+    "kind": "level",
+    "label": "Frequency"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{hazard}.intensity",
+    "kind": "level",
+    "label": "Intensity"
+  },
+  {
+    "step": "b12",
+    "key": "b12.{hazard}.likelihood",
+    "kind": "level",
+    "label": "Likelihood"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{area}.scenarios",
+    "kind": "list",
+    "label": "Scenarios"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{area}.models_and_method",
+    "kind": "field",
+    "label": "Models and method"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{area}.very_hot_days_today",
+    "kind": "field",
+    "label": "Very hot days today"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.heavy_rain_days",
+    "kind": "field",
+    "label": "Heavy rain days"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.rainfall_biggest_change",
+    "kind": "field",
+    "label": "Rainfall biggest change"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.rainfall_change",
+    "kind": "field",
+    "label": "Rainfall change"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.temperature_biggest_change",
+    "kind": "field",
+    "label": "Temperature biggest change"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.temperature_change",
+    "kind": "field",
+    "label": "Temperature change"
+  },
+  {
+    "step": "b21",
+    "key": "b21.{scenario}.very_hot_days",
+    "kind": "field",
+    "label": "Very hot days"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{area}.hazards",
+    "kind": "list",
+    "label": "Hazards"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{area}.cascading_hazards",
+    "kind": "field",
+    "label": "Cascading hazards"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{area}.hazard_season",
+    "kind": "field",
+    "label": "Hazard season"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{area}.high_scenario",
+    "kind": "field",
+    "label": "High scenario"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{area}.risk_zones",
+    "kind": "field",
+    "label": "Risk zones"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{scenario}.{hazard}.frequency",
+    "kind": "level",
+    "label": "Frequency"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{scenario}.{hazard}.intensity",
+    "kind": "level",
+    "label": "Intensity"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{scenario}.{hazard}.likelihood",
+    "kind": "level",
+    "label": "Likelihood"
+  },
+  {
+    "step": "b22",
+    "key": "b22.{scenario}.{hazard}.timescale",
+    "kind": "field",
+    "label": "Timescale"
+  },
+  {
+    "step": "c11",
+    "key": "c11.{hazard}.{group}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "c11",
+    "key": "c11.{hazard}.{group}.impact",
+    "kind": "level",
+    "label": "Impact"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{hazard}.{subSector}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{hazard}.{subSector}.impact",
+    "kind": "level",
+    "label": "Impact"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.cost",
+    "kind": "field",
+    "label": "Cost"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.days_lost",
+    "kind": "field",
+    "label": "Days lost"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.economy_share",
+    "kind": "field",
+    "label": "Economy share"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.jobs",
+    "kind": "field",
+    "label": "Jobs"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.people_affected",
+    "kind": "field",
+    "label": "People affected"
+  },
+  {
+    "step": "c12",
+    "key": "c12.{subSector}.sector_links",
+    "kind": "field",
+    "label": "Sector links"
+  },
+  {
+    "step": "c13",
+    "key": "c13.{area}.affected_areas",
+    "kind": "list",
+    "label": "Affected areas"
+  },
+  {
+    "step": "c21",
+    "key": "c21.{scenario}.{hazard}.{group}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "c21",
+    "key": "c21.{scenario}.{hazard}.{group}.impact",
+    "kind": "level",
+    "label": "Impact"
+  },
+  {
+    "step": "c22",
+    "key": "c22.{scenario}.{hazard}.{subSector}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "c22",
+    "key": "c22.{scenario}.{hazard}.{subSector}.impact",
+    "kind": "level",
+    "label": "Impact"
+  },
+  {
+    "step": "c23",
+    "key": "c23.{scenario}.affected_areas",
+    "kind": "list",
+    "label": "Affected areas"
+  },
+  {
+    "step": "c23",
+    "key": "c23.{scenario}.affected_areas_note",
+    "kind": "field",
+    "label": "Affected areas note"
+  },
+  {
+    "step": "d1",
+    "key": "d1.{area}.factors",
+    "kind": "list",
+    "label": "What helps and what holds the city back"
+  },
+  {
+    "step": "d1",
+    "key": "d1.{factor}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "d1",
+    "key": "d1.{factor}.strength",
+    "kind": "level",
+    "label": "Strength"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{area}.key_risks",
+    "kind": "list",
+    "label": "Key risks"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.cascading_description",
+    "kind": "field",
+    "label": "Cascading description"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.description",
+    "kind": "field",
+    "label": "Description"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.in_2050",
+    "kind": "level",
+    "label": "Level in 2050"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.today",
+    "kind": "level",
+    "label": "Level today"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.why_2050",
+    "kind": "field",
+    "label": "Why this level in 2050"
+  },
+  {
+    "step": "e1",
+    "key": "e1.{keyRisk}.why_today",
+    "kind": "field",
+    "label": "Why this level today"
+  },
+  {
+    "step": "e2",
+    "key": "e2.{area}.progress_tracking",
+    "kind": "field",
+    "label": "Progress tracking"
+  },
+  {
+    "step": "e2",
+    "key": "e2.{keyRisk}.why_it_matters",
+    "kind": "field",
+    "label": "Why it matters"
+  }
+]

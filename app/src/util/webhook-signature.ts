@@ -9,7 +9,7 @@ export type WebhookSignatureHeaders = {
   "X-CityCatalyst-Signature": string;
 };
 
-/** HMAC-SHA256 over `${timestamp}.${rawBody}` as specified in WebhooksArchitecture.md. */
+/** HMAC-SHA256 over `${timestamp}.${rawBody}` (timestamp in Unix seconds), sent as `sha256=<hex>`. */
 export function signWebhookPayload(
   secret: string,
   timestampSeconds: number,

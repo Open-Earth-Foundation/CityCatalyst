@@ -1,5 +1,7 @@
 # Changelog for CityCatalyst
 
+> Historical release record: the entries below describe the listed May–July 2025 releases, not the current implementation or deployment configuration. For current setup and dependency versions, see [app/README.md](app/README.md), [app/package.json](app/package.json), and [global-api/README.md](global-api/README.md).
+
 ## [v0.51.0-rc.0] - 2025-07-01
 
 ### Added

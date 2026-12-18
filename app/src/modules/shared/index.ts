@@ -1,6 +1,6 @@
 // Public interface of the `shared` package: code that is safe in the browser,
 // and types. Server-only code is in "@/modules/shared/server".
-// Ownership and rules: app/docs/ModularMonolith.md.
+// Allowed dependencies between packages: MODULE_DEPS in app/eslint.config.mjs.
 
 export { logger } from "./logger";
 export { baseApi } from "./base-api";

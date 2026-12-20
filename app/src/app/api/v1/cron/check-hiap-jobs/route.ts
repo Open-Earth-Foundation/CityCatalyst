@@ -9,14 +9,12 @@ import {
 import { QueryTypes } from "sequelize";
 import type { HighImpactActionRanking } from "@/models/HighImpactActionRanking";
 import type { Inventory } from "@/models/Inventory";
-import { lazyImport } from "@/util/lazy-import";
 
 // Most ticks find no PENDING or TO_DO rankings, so the HIAP services (S3,
 // results, email and the Global API client) load only when there is work.
-const loadHiapService = lazyImport(() => import("@/backend/hiap/HiapService"));
-const loadBulkHiapPrioritizationService = lazyImport(
-  () => import("@/backend/hiap/BulkHiapPrioritizationService"),
-);
+const loadHiapService = () => import("@/backend/hiap/HiapService");
+const loadBulkHiapPrioritizationService = () =>
+  import("@/backend/hiap/BulkHiapPrioritizationService");
 
 /**
  * Cron job endpoint to check HIAP job statuses and start next batches

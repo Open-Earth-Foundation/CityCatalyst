@@ -26,7 +26,6 @@ import {
 import { ImportStatusEnum } from "@/util/enums";
 import { zeroRowReason } from "@/util/GHGI/extraction-summary";
 import { logger } from "@/modules/shared";
-import { lazyImport } from "@/util/lazy-import";
 import {
   syncGHGIImportedInventorySource,
   syncGHGIOcrArtifact,
@@ -36,9 +35,8 @@ import {
 
 // The OCR cron runs every minute and rarely has rows to extract, so the LLM
 // client stack loads only when an extraction job has been claimed.
-const loadInventoryExtraction = lazyImport(
-  () => import("@/backend/InventoryExtractionService"),
-);
+const loadInventoryExtraction = () =>
+  import("@/backend/InventoryExtractionService");
 
 const INVENTORY_SOURCE_TYPE = "inventory_import" as const;
 const CONCEPT_NOTE_SOURCE_TYPE = "concept_note_upload" as const;

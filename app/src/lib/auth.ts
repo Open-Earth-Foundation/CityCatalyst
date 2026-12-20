@@ -1,11 +1,9 @@
 import { DefaultSession, getServerSession, NextAuthOptions } from "next-auth";
-import { cookies, headers } from "next/headers";
 import type { OAuthConfig } from "next-auth/providers/oauth";
 import { Roles } from "@/util/types";
 import { logger } from "@/modules/shared/logger";
 import crypto from "node:crypto";
 import { getIdentityServerConfig } from "./identity/config";
-import { getCachedSession } from "./auth/session-cache";
 import { ensureLocalUserFromOidc } from "./identity/user";
 
 export type AppSession = DefaultSession & {
@@ -18,14 +16,7 @@ export type AppSession = DefaultSession & {
 
 export class Auth {
   static async getServerSession(): Promise<AppSession | null> {
-    const [cookieStore, headerStore] = await Promise.all([
-      cookies(),
-      headers(),
-    ]);
-    return await getCachedSession<AppSession>(
-      { cookies: cookieStore.getAll(), headers: headerStore },
-      () => getServerSession(authOptions),
-    );
+    return await getServerSession(authOptions);
   }
 }
 

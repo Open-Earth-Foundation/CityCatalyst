@@ -12,11 +12,10 @@ import type {
   LLMModelConfig,
 } from "./types";
 import { LLMError, LLMErrorCode } from "./types";
-import { lazyImport } from "../lazy-import";
 
 // Every route that can reach an LLM imports this adapter, but few requests
 // call one, so the SDK loads on the first completion.
-const loadOpenAI = lazyImport(() => import("openai"));
+const loadOpenAI = () => import("openai");
 
 function toOpenAIRole(
   role: LLMMessage["role"],

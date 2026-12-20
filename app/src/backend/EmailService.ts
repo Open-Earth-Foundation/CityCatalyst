@@ -8,12 +8,11 @@ import { City, CityAttributes } from "@/models/City";
 import { ACTION_TYPES, LANGUAGES, OrganizationRole } from "@/util/types";
 import { UserFileResponse } from "@/util/types";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";
-import { lazyImport } from "@/util/lazy-import";
 
 // UserService, HiapService and many routes import this service, but few
 // requests send an email, so the renderer, templates, SMTP client and email
 // locale bundles load on the first email.
-const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));
+const loadEmailRuntime = () => import("@/backend/email-runtime");
 
 interface EmailTranslation {
   subject: string;

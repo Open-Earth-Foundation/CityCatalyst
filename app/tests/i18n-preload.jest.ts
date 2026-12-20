@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import fs from "node:fs";
 import path from "node:path";
-import { namespacesForPath } from "@/i18n/preload";
+import { namespacesForPath } from "@/modules/shared";
 
 const city = "5eed0000-0000-4000-8000-000000000004";
 const inventory = "5eed0000-0000-4000-8000-000000202400";

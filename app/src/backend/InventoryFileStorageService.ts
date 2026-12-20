@@ -1,7 +1,6 @@
 import type { S3Client } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
 import { logger } from "@/modules/shared";
-import { lazyImport } from "@/util/lazy-import";
 
 // Reuses the shared file-upload bucket already provisioned across envs
 // (citycatalyst-files / citycatalyst-files-prod) instead of a dedicated
@@ -11,10 +10,8 @@ const REGION = process.env.AWS_FILE_UPLOAD_REGION ?? "us-east-1";
 
 // Many routes and the every-minute cron jobs import this service but never
 // reach S3 on a given request, so the AWS SDK loads on the first S3 call.
-const loadS3Sdk = lazyImport(() => import("@aws-sdk/client-s3"));
-const loadS3Presigner = lazyImport(
-  () => import("@aws-sdk/s3-request-presigner"),
-);
+const loadS3Sdk = () => import("@aws-sdk/client-s3");
+const loadS3Presigner = () => import("@aws-sdk/s3-request-presigner");
 
 type S3Sdk = Awaited<ReturnType<typeof loadS3Sdk>>;
 

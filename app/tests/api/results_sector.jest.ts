@@ -480,45 +480,6 @@ describe("Results API", () => {
     }
   });
 
-  it("preserves legacy Decimal rounding when activity sums exceed its precision", async () => {
-    const valueId = randomUUID();
-    try {
-      await db.models.InventoryValue.create({
-        ...inventoryValuesData[2],
-        id: valueId,
-        gpcReferenceNumber: "I.1.5",
-        co2eq: 1n,
-        omitFromTotal: true,
-      });
-      await db.models.ActivityValue.bulkCreate(
-        Array.from({ length: 12 }, () => ({
-          id: randomUUID(),
-          inventoryValueId: valueId,
-          co2eq: 9223372036854775807n,
-        })),
-      );
-      const params = Promise.resolve({
-        inventory: inventory.inventoryId,
-        sectorName: "stationary-energy",
-      });
-      const full = await getBreakdown(mockRequest(), { params });
-      const summary = await getBreakdown(summaryRequest(), { params });
-
-      await expectStatusCode(full, 200);
-      await expectStatusCode(summary, 200);
-      const [fullRow] = (await full.json()).data.omittedFromTotal;
-      const [summaryRow] = (await summary.json()).data.omittedFromTotal;
-      expect(fullRow.activities).toHaveLength(12);
-      expect(summaryRow).toEqual({ ...fullRow, activities: [] });
-      expect(summaryRow.totalEmissions).toBe("110680464442257309690");
-    } finally {
-      await db.models.ActivityValue.destroy({
-        where: { inventoryValueId: valueId },
-      });
-      await db.models.InventoryValue.destroy({ where: { id: valueId } });
-    }
-  });
-
   it.each([false, true])(
     "counts an unsplit subsector without a scope column with activities = %s",
     async (withActivities) => {

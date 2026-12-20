@@ -3,7 +3,6 @@ import { db } from "@/models";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import { BulkInventoryImportJobService } from "@/backend/BulkInventoryImportJobService";
 import { logger } from "@/modules/shared";
-import { lazyImport } from "@/util/lazy-import";
 import {
   BulkInventoryImportItemStatus,
   BulkInventoryImportJobStatus,
@@ -18,7 +17,7 @@ import type { BulkInventoryImportJob } from "@/models/BulkInventoryImportJob";
 // The imports run one after another because these modules share
 // dependencies, and Jest's ESM loader fails on concurrent imports of a shared
 // module ("module not been linked"). Only the first batch pays for it.
-const loadItemImporter = lazyImport(async () => {
+const loadItemImporter = async () => {
   const autoImport = await import("@/backend/InventoryFileAutoImportService");
   const ingestHttp = await import("@/backend/ingest/http");
   const ghgiRun = await import("@/backend/ingest/ghgi-run");
@@ -31,7 +30,7 @@ const loadItemImporter = lazyImport(async () => {
     ingestGhgiBuffer: ghgiRun.ingestGhgiBuffer,
     InventoryReplaceService: replace.default,
   };
-});
+};
 
 type ItemImporter = Awaited<ReturnType<typeof loadItemImporter>>;
 

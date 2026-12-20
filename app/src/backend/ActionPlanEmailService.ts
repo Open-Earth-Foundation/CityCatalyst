@@ -3,11 +3,10 @@ import { User } from "@/models/User";
 import { logger } from "@/modules/shared";
 import { LANGUAGES } from "@/util/types";
 import { buildHiapInventoryUrl } from "@/util/hiap-routes";
-import { lazyImport } from "@/util/lazy-import";
 
 // HiapApiService imports this for every HIAP route and the HIAP cron, but an
 // email goes out only when an action plan finishes.
-const loadEmailRuntime = lazyImport(() => import("@/backend/email-runtime"));
+const loadEmailRuntime = () => import("@/backend/email-runtime");
 
 export interface SendActionPlanEmailInput {
   user: User;

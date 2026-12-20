@@ -2,7 +2,6 @@ import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
 import { NextRequest, NextResponse } from "next/server";
 import type { APIError as OpenAIAPIError } from "openai";
-import { createHash } from "node:crypto";
 import { ForeignKeyConstraintError, ValidationError } from "sequelize";
 import { ZodError } from "zod";
 
@@ -543,8 +542,6 @@ export function apiHandler(
         session,
       };
 
-      // Next owns transport compression. Next 16.5 strips route-provided
-      // Content-Encoding, so returning gzip bytes here would double-encode them.
       result = await handler(req, context);
     } catch (err) {
       error = err as Error;
@@ -571,42 +568,6 @@ export function apiHandler(
     span?.end();
     return result;
   };
-}
-
-function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
-  if (!ifNoneMatch) {
-    return false;
-  }
-  const opaque = etag.replace(/^W\//, "");
-  return ifNoneMatch
-    .split(",")
-    .map((candidate) => candidate.trim())
-    .some(
-      (candidate) =>
-        candidate === "*" || candidate.replace(/^W\//, "") === opaque,
-    );
-}
-
-/**
- * A JSON response with a weak ETag, answered with 304 when the browser
- * already has the same body. `no-cache` keeps the browser asking every time,
- * so the data is never older than with no caching headers. Only the body
- * transfer is saved.
- */
-export function jsonWithEtag(req: Request, data: unknown): NextResponse {
-  const body = JSON.stringify(data);
-  const etag = `W/"${createHash("sha1").update(body).digest("base64url")}"`;
-  const headers = {
-    ETag: etag,
-    "Cache-Control": "private, no-cache",
-    Vary: "Accept-Encoding",
-  };
-  if (etagMatches(req.headers.get("If-None-Match"), etag)) {
-    return new NextResponse(null, { status: 304, headers });
-  }
-  return new NextResponse(body, {
-    headers: { ...headers, "Content-Type": "application/json" },
-  });
 }
 
 // openai is loaded only to recognise its errors. Such an error can only exist

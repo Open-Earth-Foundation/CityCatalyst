@@ -364,7 +364,6 @@ interface InventoryValueQueryResult {
   omit_from_total: boolean;
   subcategory_name: string | null;
   activity_co2eq?: string | null;
-  activity_absolute_co2eq?: string | null;
 }
 
 interface InventoryValuesBySector extends InventoryValueQueryResult {
@@ -389,7 +388,6 @@ const fetchInventoryValuesBySector = async (
     : `LEFT JOIN (
          SELECT av.inventory_value_id,
                 COALESCE(SUM(av.co2eq), 0)::text AS activity_co2eq,
-                SUM(ABS(av.co2eq::numeric))::text AS activity_absolute_co2eq,
                 (ARRAY_AGG(av.datasource_id ORDER BY av.created, av.id) FILTER (
                   WHERE iv_activity.datasource_id IS NULL AND av.datasource_id IS NOT NULL
                 ))[1] AS datasource_id
@@ -416,7 +414,7 @@ const fetchInventoryValuesBySector = async (
       iv.gpc_reference_number,
       iv.omit_from_total,
       sc.subcategory_name
-      ${includeActivities ? "" : ", av_source.activity_co2eq, av_source.activity_absolute_co2eq"}
+      ${includeActivities ? "" : ", av_source.activity_co2eq"}
     FROM "InventoryValue" iv
            JOIN "Sector" s ON iv.sector_id = s.sector_id
            JOIN "SubSector" ss ON iv.sub_sector_id = ss.subsector_id
@@ -448,26 +446,6 @@ const fetchInventoryValuesBySector = async (
       type: QueryTypes.SELECT,
     },
   );
-
-  if (!includeActivities) {
-    // When every partial sum fits Decimal's precision, exact SQL sums are
-    // equivalent to the legacy Decimal additions, regardless of row order.
-    const absoluteEmissions = inventoryValues.reduce((sum, row) => {
-      if (row.activity_co2eq != null) {
-        return sum + BigInt(row.activity_absolute_co2eq ?? "0");
-      }
-      const amount = BigInt(row.co2eq);
-      return sum + (amount < 0n ? -amount : amount);
-    }, 0n);
-    if (absoluteEmissions >= 10n ** BigInt(Decimal.precision)) {
-      const fullRows = await fetchInventoryValuesBySector(
-        inventoryId,
-        sectorName,
-        true,
-      );
-      return fullRows.map((row) => ({ ...row, activities: [] }));
-    }
-  }
 
   const inventoryValueIds = inventoryValues.map(
     (row) => row.inventory_value_id,

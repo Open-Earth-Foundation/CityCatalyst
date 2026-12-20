@@ -30,14 +30,13 @@ import {
   syncHIAPRanking,
   syncHIAPSelections,
 } from "./HiapNativeInputCatalogService";
-import { lazyImport } from "@/util/lazy-import";
 
 const HIAP_API_URL = process.env.HIAP_API_URL || "http://hiap-service";
 logger.info(`Using HIAP API at ${HIAP_API_URL}`);
 
 // Only the selected-actions migration reads from S3, so the AWS SDK stays
 // out of memory for the HIAP routes and cron ticks that never reach it.
-const loadS3Sdk = lazyImport(() => import("@aws-sdk/client-s3"));
+const loadS3Sdk = () => import("@aws-sdk/client-s3");
 
 const getClient = (() => {
   let client: S3Client | null = null;

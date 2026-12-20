@@ -70,23 +70,8 @@ const JNDrawer = dynamic(loadJNDrawer, { ssr: false });
 const darkerNavbarBg =
   "color-mix(in srgb, {colors.content.alternative}, black 20%)";
 
-// Same-origin copies of the package's default CDN flags (circle-flags, MIT,
-// see public/assets/flags/LICENSE.md), one per language plus the unknown-code
-// fallback. The navbar is on every page, so this saves a third-party
-// connection on each first load.
-const LANGUAGE_FLAGS_URL = "/assets/flags/";
-const LANGUAGE_FLAG_CODES: Record<string, string> = {
-  en: "us",
-  de: "de",
-  es: "es",
-  fr: "fr",
-  pt: "br",
-};
-
-// Only codes with a self-hosted file; anything else (e.g. an unsupported
-// `[lng]` segment such as "es-ar") gets the "xx" fallback flag.
-function flagFromLanguage(language: string) {
-  return LANGUAGE_FLAG_CODES[language] ?? "xx";
+function countryFromLanguage(language: string) {
+  return language == "en" ? "us" : language;
 }
 
 export function NavigationBar({
@@ -400,8 +385,11 @@ export function NavigationBar({
                 >
                   <Box display="flex" alignItems="center" gap="3">
                     <CircleFlag
-                      countryCode={flagFromLanguage(activeLng)}
-                      cdnUrl={LANGUAGE_FLAGS_URL}
+                      countryCode={
+                        countryFromLanguage(activeLng) === "pt"
+                          ? "br"
+                          : countryFromLanguage(activeLng)
+                      }
                       width="24"
                     />
 
@@ -431,8 +419,11 @@ export function NavigationBar({
                   >
                     <Box display="flex" alignItems="center" w="full">
                       <CircleFlag
-                        countryCode={flagFromLanguage(language)}
-                        cdnUrl={LANGUAGE_FLAGS_URL}
+                        countryCode={
+                          countryFromLanguage(language) === "pt"
+                            ? "br"
+                            : countryFromLanguage(language)
+                        }
                         width="24"
                         style={{ marginRight: "16px" }}
                       />

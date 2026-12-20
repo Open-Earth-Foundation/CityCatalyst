@@ -1,12 +1,10 @@
 "use strict";
 
-// The activity tables only had primary keys, so every lookup of activities or
-// gas values by their parent (sector results, the activity-value listing, the
-// ON DELETE CASCADE from InventoryValue and ActivityValue) scanned the whole table.
-// The INCLUDE columns let the results summary (SUM(co2eq) and the earliest
-// cited datasource_id per inventory value) read the index alone.
+// These lookups scanned whole tables because only the primary keys were indexed.
 const INDEXES = [
   {
+    // The INCLUDE columns let the results summary (SUM(co2eq) and the earliest
+    // cited datasource_id per inventory value) read the index alone.
     name: "idx_activity_value_inventory_value_id_created",
     definition: `"ActivityValue" (inventory_value_id, created) INCLUDE (datasource_id, co2eq)`,
   },
@@ -23,6 +21,22 @@ const INDEXES = [
     // from an emissions factor to its data sources.
     name: "idx_data_source_emissions_factor_emissions_factor_id",
     definition: `"DataSourceEmissionsFactor" (emissions_factor_id)`,
+  },
+  {
+    // createVersion looks up the entry's previous version on every change.
+    name: "idx_version_inventory_id_entry_id_created",
+    definition: `"Version" (inventory_id, entry_id, created)`,
+  },
+  {
+    // Deleting a version checks this self-reference once per deleted row.
+    name: "idx_version_previous_version_id",
+    definition: `"Version" (previous_version_id)`,
+  },
+  {
+    // Partial, to leave out the per-inventory copies saved with each activity.
+    // methodology_name comes first because the reference number is optional.
+    name: "idx_emissions_factor_catalogue_lookup",
+    definition: `"EmissionsFactor" (methodology_name, gpc_reference_number) WHERE inventory_id IS NULL`,
   },
 ];
 

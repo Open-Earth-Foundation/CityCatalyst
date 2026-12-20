@@ -16,7 +16,6 @@ CMD ["npm", "start"]
 
 # Production stage
 FROM base AS release
-# See docs/PerformanceTuning.md for the allocator measurements.
 RUN apk add --no-cache jemalloc
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=full-build /app/.next ./.next

@@ -82,7 +82,7 @@ describe("locateQuote", () => {
     expect(locateQuote("a warning- ", "warning\u2010")).toBe("warning-");
   });
 
-  it("keeps the space after a bullet that opens the text", () => {
+  it("matches a bullet that opens the text", () => {
     expect(locateQuote("\u2022 floods and heat", "- floods")).toBe(
       "\u2022 floods",
     );
@@ -113,12 +113,64 @@ describe("locateQuote", () => {
     ).toBe("Plata\u2013 Riachuelo");
   });
 
+  // Quotes from CRVA eval runs where the model dropped or added a space.
   it.each([
-    ["a digit after the hyphen", "Scope- 1 emissions", "Scope-1 emissions"],
-    ["a digit before the hyphen", "2013- 2019 period", "2013-2019 period"],
-    ["no hyphen", "warning system", "warningsystem"],
-    ["a space before the hyphen", "warning -system", "warning-system"],
-  ])("keeps the space with %s", (_case, page, quote) => {
+    ["between words", "el clima de CABA es", "deCABA", "de CABA"],
+    [
+      "after a closing parenthesis",
+      "(fluviales/costeras) ocasionan",
+      "costeras)ocasionan",
+      "costeras) ocasionan",
+    ],
+    [
+      "after an initial",
+      "Almeira, G. y Rusticucci",
+      "G.y Rusticucci",
+      "G. y Rusticucci",
+    ],
+    [
+      "between a year and a parenthesis",
+      "periodo 1970-2015 (Gobierno",
+      "1970-2015(Gobierno",
+      "1970-2015 (Gobierno",
+    ],
+    ["before a hyphen", "warning -system", "warning-system", "warning -system"],
+    [
+      "inside the quote",
+      "warningsystem design",
+      "warning system",
+      "warningsystem",
+    ],
+  ])(
+    "matches a quote with a space dropped or added %s",
+    (_case, page, quote, span) => {
+      expect(locateQuote(page, quote)).toBe(span);
+    },
+  );
+
+  it.each([
+    ["between two digits", "period 2015 2016", "period 20152016"],
+    [
+      "inside a number with a space for thousands",
+      "total 1 200 t",
+      "total 12 00 t",
+    ],
+    [
+      "between a dash and a digit",
+      "Net change \u2013 1,200 t",
+      "Net change -1,200 t",
+    ],
+    [
+      "after a hyphen before a digit",
+      "Scope- 1 emissions",
+      "Scope-1 emissions",
+    ],
+    [
+      "after a hyphen between two years",
+      "2013- 2019 period",
+      "2013-2019 period",
+    ],
+  ])("keeps the space %s", (_case, page, quote) => {
     expect(locateQuote(page, quote)).toBeNull();
   });
 

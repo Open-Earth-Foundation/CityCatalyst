@@ -995,7 +995,8 @@ function verifyContext(
   if (starts.length === 0) return inconclusive("visual_review_required");
   const lined = withLineBreaks(source, text, tm);
   if (lined === null) return inconclusive("visual_review_required");
-  const fragment = tm.normalize(cited.quote);
+  // The claim's own quote, as the page prints it when it is the value's quote.
+  const fragment = cited === ev ? quote : tm.normalize(cited.quote);
   let offset = 0;
   if (cited !== ev) {
     // Independent citations must identify one overlapping occurrence on the page.

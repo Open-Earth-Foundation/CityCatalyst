@@ -3068,6 +3068,29 @@ describe("a quote copied with other typography", () => {
     });
   });
 
+  it("verifies a quote that dropped the page's spaces between words", () => {
+    const [v] = verify(
+      obs({ quote: "Seattle buildings:1,200 tCO2e inScope 1" }),
+      onPage("Seattle buildings: 1,200 tCO2e in Scope 1"),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "normalized_text",
+    });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("keeps a page's space between a dash and a number", () => {
+    const [v] = verify(
+      obs({ value: "-1,200", quote: "Net change -1,200 tCO2e in Scope 1" }),
+      onPage("Net change \u2013 1,200 tCO2e in Scope 1"),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
+  });
+
   it("reads the sign from the page, not from the quote", () => {
     // The page prints a minus sign; the model copied a plain hyphen and
     // claimed a positive amount. The located span keeps the minus sign.

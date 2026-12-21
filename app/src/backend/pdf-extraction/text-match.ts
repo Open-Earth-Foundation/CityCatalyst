@@ -48,22 +48,20 @@ const LOOSE: Record<string, string> = {
 };
 
 /**
- * The text with that typography folded, and for each folded character its
- * index in the text. Whitespace between a letter and a dash on one side and a
- * letter on the other is dropped: OCR leaves it where a hyphen breaks a word
- * over two lines ("warning-\nsystem"). Never next to a digit, so number groups
- * stay apart.
+ * The text with that typography folded and whitespace dropped, and for each
+ * folded character its index in the text. A model drops or adds spaces when
+ * it copies a quote ("deCABA", "2015(Gobierno"), and OCR leaves one where a
+ * hyphen breaks a word over two lines ("warning- system"). Whitespace before a
+ * digit stays when a digit or a dash comes before it: "1 200" and "2015 2016"
+ * keep their numbers apart, and "– 1,200" is not the negative "-1,200".
  */
 function looseText(text: string): { folded: string; at: number[] } {
   let folded = "";
   const at: number[] = [];
   for (let i = 0; i < text.length; i++) {
-    const brokenWord =
-      /\s/.test(text[i]) &&
-      folded.endsWith("-") &&
-      /\p{L}/u.test(folded.at(-2) ?? "") &&
-      /\p{L}/u.test(text[i + 1] ?? "");
-    if (brokenWord) continue;
+    const keepsNumbersApart =
+      /[\d-]/.test(folded.slice(-1)) && /\d/.test(text.slice(i + 1, i + 2));
+    if (/\s/.test(text[i]) && !keepsNumbersApart) continue;
     folded += LOOSE[text[i]] ?? text[i];
     at.push(i);
   }
@@ -73,7 +71,7 @@ function looseText(text: string): { folded: string; at: number[] } {
 /**
  * Where a quote is printed in normalized page text, as the page's own text:
  * the quote itself when printed as is, else the first span that differs from
- * it only in the typography above, or null. Checks then read that span, so a
+ * it only in the typography and whitespace above, or null. Checks then read that span, so a
  * page's minus sign or dash keeps its meaning for the number next to it.
  */
 export function locateQuote(text: string, quote: string): string | null {

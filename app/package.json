@@ -59,7 +59,6 @@
     "@aws-sdk/s3-request-presigner": "^3.1092.0",
     "@chakra-ui/react": "^3.36.0",
     "@emotion/react": "^11.14.0",
-    "@highlight-run/next": "^7.9.38",
     "@hookform/resolvers": "^5.1.1",
     "@isaacs/ttlcache": "^2.1.5",
     "@modelcontextprotocol/sdk": "^1.30.0",

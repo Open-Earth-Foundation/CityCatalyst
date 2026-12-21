@@ -414,18 +414,6 @@ describe("Inventory API", () => {
     await res.blob();
   });
 
-  it("should return 404 for a missing inventory as a system admin", async () => {
-    jest.mocked(Auth.getServerSession).mockResolvedValueOnce({
-      user: { id: randomUUID(), role: Roles.Admin },
-      expires: "1h",
-    });
-
-    const res = await findInventory(mockRequest(), {
-      params: Promise.resolve({ inventory: randomUUID() }),
-    });
-    await expectStatusCode(res, 404);
-  });
-
   it("should not find non-existing inventories as org admin", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
 

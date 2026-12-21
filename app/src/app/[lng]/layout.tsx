@@ -4,14 +4,12 @@ import { Providers } from "../providers";
 import { openSans, poppins } from "../fonts";
 import { dir } from "i18next";
 import { languages } from "@/i18n/settings";
-import { env, hasServerFeatureFlag, FeatureFlags } from "@/modules/shared";
 import { RuntimeEnvScript } from "@/modules/shared/server";
 import { Toaster } from "@/components/ui/toaster";
 import SessionAwareClientRootLayout from "@/components/ClientRootLayout/SessionAwareClientRootLayout";
 import CookieConsent from "@/components/CookieConsent";
 import { use } from "react";
 import ChatWrapper from "@/components/ChatWrapper";
-import HighlightWidgets from "@/components/HighlightIo/HighlightWidgets";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
 // Remove this opt-out after verifying the segment passes validation without it.
@@ -30,25 +28,11 @@ export async function generateStaticParams() {
   return languages.map((lng: string) => ({ lng }));
 }
 
-const HIGHLIGHT_PROJECT_ID =
-  env("NEXT_PUBLIC_HIGHLIGHT_PROJECT_ID") || "4d7yymxd";
-const ENVIRONMENT = process.env.NODE_ENV || "development";
-
 export default function RootLayout(props: {
   children: React.ReactNode;
   params: Promise<{ lng: string }>;
 }) {
   const { lng } = use(props.params);
-
-  // Check for Highlight feature flag (inside component to avoid static generation issues)
-  let isHighlightEnabled = false;
-  try {
-    isHighlightEnabled = hasServerFeatureFlag(FeatureFlags.HIGHLIGHT_ENABLED);
-  } catch (error) {
-    // Fallback to false if feature flag check fails
-    console.warn("Failed to check Highlight feature flag:", error);
-    isHighlightEnabled = false;
-  }
 
   return (
     <html
@@ -65,11 +49,6 @@ export default function RootLayout(props: {
       <body className={openSans.className}>
         <Providers>
           <Toaster />
-          <HighlightWidgets
-            enabled={isHighlightEnabled}
-            projectId={HIGHLIGHT_PROJECT_ID}
-            serviceName={`CityCatalyst-${ENVIRONMENT}`}
-          />
           <SessionAwareClientRootLayout lng={lng}>
             {props.children}
           </SessionAwareClientRootLayout>

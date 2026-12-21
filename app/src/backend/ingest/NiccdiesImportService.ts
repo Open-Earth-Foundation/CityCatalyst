@@ -4,7 +4,16 @@ import ECRFImportService, {
 import type { ParsedFileData, ParsedSheet } from "@/backend/FileParserService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import {
+  builtRowToExtracted,
+  niccdiesActivityWithoutResult,
+  niccdiesFuelwoodOverlap,
+  readNiccdiesWastewater,
+  splitNiccdiesElecOther,
+  splitNiccdiesMobile,
+} from "@/backend/ingest/niccdies-calc";
+import {
   isNiccdiesTemplateTotalLabel,
+  isNiccdiesWastewaterOtherSourcesLabel,
   matchNiccdiesSummaryMapping,
   niccdiesScopeForRef,
   NICCDIES_NE_REFS,
@@ -46,8 +55,11 @@ export type NiccdiesMappingPreviewRow = {
   flow: "emission" | "removal";
 };
 
-export function niccdiesRowKey(sourceRowNumber: number | null | undefined): string {
-  return `summary:${sourceRowNumber ?? "unknown"}`;
+export function niccdiesRowKey(
+  sourceRowNumber: number | null | undefined,
+  source = "summary",
+): string {
+  return `${source}:${sourceRowNumber ?? "unknown"}`;
 }
 
 export function niccdiesMappingPreview(
@@ -56,7 +68,7 @@ export function niccdiesMappingPreview(
   return rows
     .filter((row) => !row.notationKey && row.totalCO2e != null)
     .map((row) => ({
-      rowKey: niccdiesRowKey(row.sourceRowNumber),
+      rowKey: niccdiesRowKey(row.sourceRowNumber, row.source ?? "summary"),
       mappingId:
         typeof row.subsector === "string" && /^M\d+$/i.test(row.subsector)
           ? row.subsector
@@ -66,7 +78,10 @@ export function niccdiesMappingPreview(
       gpcRef: row.gpcRefNo?.trim() || null,
       gpcScope: row.scope ? Number(row.scope) || null : null,
       year: row.year,
-      flow: (row.totalCO2e ?? 0) < 0 ? "removal" : "emission",
+      flow:
+        row.subsector === "M31" || row.subsector === "M32"
+          ? "removal"
+          : "emission",
     }));
 }
 
@@ -77,7 +92,10 @@ function applyNiccdiesRefOverrides(
   if (!refOverrides || Object.keys(refOverrides).length === 0) return rows;
   return rows.map((row) => {
     if (row.notationKey) return row;
-    const next = refOverrides[niccdiesRowKey(row.sourceRowNumber)]?.trim();
+    const next =
+      refOverrides[
+        niccdiesRowKey(row.sourceRowNumber, row.source ?? "summary")
+      ]?.trim();
     if (!next) return row;
     const scope = niccdiesScopeForRef(next);
     return {
@@ -236,7 +254,9 @@ export function applyNiccdiesStructureFieldOverrides(
   });
 }
 
-function numericCell(value: string | number | null | undefined): number | undefined {
+function numericCell(
+  value: string | number | null | undefined,
+): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
     const parsed = Number(value.replace(/,/g, "").trim());
@@ -253,7 +273,10 @@ function sheetByName(
   return sheets.find((sheet) => sheet.name.trim().toLowerCase() === needle);
 }
 
-function columnKey(row: Record<string, string | number | null>, col: number): string {
+function columnKey(
+  row: Record<string, string | number | null>,
+  col: number,
+): string {
   const exact = `Column ${col}`;
   if (Object.prototype.hasOwnProperty.call(row, exact)) return exact;
   return Object.keys(row)[col - 1] ?? exact;
@@ -300,7 +323,9 @@ function inventoryYearFromCell(
   return year >= 1900 && year <= 2100 ? year : undefined;
 }
 
-function extractCityContext(sheet: ParsedSheet | undefined): NiccdiesCityContext {
+function extractCityContext(
+  sheet: ParsedSheet | undefined,
+): NiccdiesCityContext {
   const context: NiccdiesCityContext = {};
   if (!sheet) return context;
   for (const row of sheet.rows) {
@@ -358,20 +383,23 @@ function toExtracted(
   year: number | null,
   extra?: { reviewFlag?: string; basis?: string },
 ): ExtractedRow {
-  const signed = mapping.flow === "removal" ? -Math.abs(value) : value;
+  // R11: removals stay a positive magnitude and are not netted into emissions.
+  const removal = mapping.flow === "removal";
   return {
     year,
     sector: mapping.category,
     subsector: mapping.id,
     category: label,
     scope: String(mapping.gpcScope),
-    totalCO2e: signed,
+    totalCO2e: removal ? Math.abs(value) : value,
+    omitFromTotal: removal || mapping.excludedFromTotals || undefined,
     gpcRefNo: mapping.gpcRef,
     refSource: "inferred",
     activityType: extra?.basis ?? mapping.id,
     activityDataSource: label,
     activityClass: null,
     sourceRowNumber,
+    source: "summary",
     methodology: extra?.reviewFlag
       ? `${mapping.id};${extra.reviewFlag}`
       : mapping.id,
@@ -379,8 +407,10 @@ function toExtracted(
 }
 
 /**
- * Map Summary-Overall source rows to GPC (CC-1286 first slice).
+ * Map a NICCDIES workbook to GPC.
  * Population is not read from General Info (inventory population step only).
+ * Mobile, Elec-Other and wastewater rows that share a summary label are
+ * split from their calc tabs (R02, R06, value_map priority).
  */
 export function extractNiccdiesInventory(
   parsed: ParsedFileData,
@@ -401,6 +431,13 @@ export function extractNiccdiesInventory(
   const fod: ExtractedRow[] = [];
   const icleiInside: ExtractedRow[] = [];
   let wastewaterOwn: ExtractedRow | undefined;
+  let mobileSummary: ExtractedRow | undefined;
+  let elecOtherSummary: ExtractedRow | undefined;
+  let mobileSummaryTonnes: number | undefined;
+  let elecOtherSummaryTonnes: number | undefined;
+  let wastewaterEcho: number | undefined;
+  let forestryTonnes: number | undefined;
+  let industrialTonnes: number | undefined;
   let summaryTotal: number | undefined;
 
   for (const pair of summaryPairs(summary)) {
@@ -408,6 +445,11 @@ export function extractNiccdiesInventory(
       if (/^total emissions$/i.test(pair.label.replace(/\s+/g, " ").trim())) {
         summaryTotal = pair.value;
       }
+      continue;
+    }
+    // Scope 3 wastewater is applied from its calc tab (R02), not this echo.
+    if (isNiccdiesWastewaterOtherSourcesLabel(pair.label)) {
+      wastewaterEcho = pair.value;
       continue;
     }
     const mapping = matchNiccdiesSummaryMapping(pair.label);
@@ -423,18 +465,19 @@ export function extractNiccdiesInventory(
         refSource: null,
         activityClass: null,
         sourceRowNumber: pair.sourceRowNumber,
+        source: "summary",
         methodology: "review_flag=unmapped",
       });
-      warnings.push(
-        `niccdies-warning-unmapped-row:${pair.label}`,
-      );
+      warnings.push(`niccdies-warning-unmapped-row:${pair.label}`);
       continue;
     }
+    if (mapping.id === "M28") forestryTonnes = pair.value;
+    if (mapping.id === "M27") industrialTonnes = pair.value;
     const extra =
-      mapping.id === "M12"
-        ? { reviewFlag: "unclassified_electricity" }
-        : mapping.id === "M04"
-          ? { basis: "fuel_sales" }
+      mapping.id === "M04"
+        ? { basis: "fuel_sales" }
+        : mapping.id === "M12"
+          ? { reviewFlag: "unclassified_electricity" }
           : mapping.id === "M23"
             ? { reviewFlag: "CO2_only" }
             : undefined;
@@ -450,7 +493,13 @@ export function extractNiccdiesInventory(
     if (mapping.id === "M18") fod.push(row);
     else if (mapping.id === "M19") icleiInside.push(row);
     else if (mapping.id === "M24") wastewaterOwn = row;
-    else rows.push(row);
+    else if (mapping.id === "M04") {
+      mobileSummary = row;
+      mobileSummaryTonnes = pair.value;
+    } else if (mapping.id === "M12") {
+      elecOtherSummary = row;
+      elecOtherSummaryTonnes = pair.value;
+    } else rows.push(row);
   }
 
   // R03/R04: FOD vs ICLEI landfill — one disposal method per record.
@@ -474,6 +523,47 @@ export function extractNiccdiesInventory(
 
   if (wastewaterOwn) rows.push(wastewaterOwn);
 
+  const mobileParts = splitNiccdiesMobile(parsed.sheets, mobileSummaryTonnes);
+  if (mobileParts.length > 0) {
+    for (const part of mobileParts) {
+      rows.push(builtRowToExtracted(part, year));
+      produced.add(part.mapping.gpcRef);
+    }
+  } else if (mobileSummary) {
+    rows.push(mobileSummary);
+  }
+
+  const elecParts = splitNiccdiesElecOther(
+    parsed.sheets,
+    elecOtherSummaryTonnes,
+  );
+  if (elecParts.length > 0) {
+    for (const part of elecParts) {
+      rows.push(builtRowToExtracted(part, year));
+      produced.add(part.mapping.gpcRef);
+    }
+  } else if (elecOtherSummary) {
+    rows.push(elecOtherSummary);
+  }
+
+  const wastewater = readNiccdiesWastewater(parsed.sheets, wastewaterEcho);
+  warnings.push(...wastewater.warnings);
+  for (const part of wastewater.rows) {
+    rows.push(builtRowToExtracted(part, year));
+    produced.add(part.mapping.gpcRef);
+  }
+
+  if (niccdiesFuelwoodOverlap(parsed.sheets, forestryTonnes)) {
+    warnings.push("niccdies-warning-fuelwood-overlap");
+  }
+  warnings.push(
+    ...niccdiesActivityWithoutResult(
+      parsed.sheets,
+      forestryTonnes,
+      industrialTonnes,
+    ),
+  );
+
   for (const ref of NICCDIES_NE_REFS) {
     if (produced.has(ref)) continue;
     rows.push({
@@ -494,7 +584,7 @@ export function extractNiccdiesInventory(
     (row) =>
       !row.gpcRefNo ||
       (typeof row.methodology === "string" &&
-        /unmapped|unclassified/.test(row.methodology)),
+        /unmapped|unclassified|possible_double_count/.test(row.methodology)),
   );
   if (hasReview) {
     warnings.push("niccdies-warning-needs-review");
@@ -526,7 +616,7 @@ export default class NiccdiesImportService {
       (row) =>
         !row.gpcRefNo ||
         (typeof row.methodology === "string" &&
-          /unmapped|unclassified/.test(row.methodology)),
+          /unmapped|unclassified|possible_double_count/.test(row.methodology)),
     );
     return result;
   }

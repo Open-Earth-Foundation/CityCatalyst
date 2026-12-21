@@ -22,9 +22,7 @@ import {
   logger,
   FeatureFlags,
   hasFeatureFlag,
-  hasServerFeatureFlag,
 } from "@/modules/shared";
-import { H } from "@/lib/highlight";
 import { db } from "@/models";
 import { Organization } from "@/models/Organization";
 import { RateLimiter } from "@/util/rate-limiter";
@@ -366,14 +364,6 @@ export function apiHandler(
     let session: AppSession | null = null;
     let error: Error | null = null;
 
-    const span =
-      hasServerFeatureFlag(FeatureFlags.HIGHLIGHT_ENABLED) && H
-        ? H.startWithHeaders(
-            `${req.method} ${new URL(req.url).pathname}`,
-            req.headers,
-          ).span
-        : null;
-
     // Apply rate limiting (disabled during tests)
     if (apiLimiter) {
       const clientIp =
@@ -565,7 +555,6 @@ export function apiHandler(
       logger.info(record);
     }
 
-    span?.end();
     return result;
   };
 }

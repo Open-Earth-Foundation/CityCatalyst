@@ -1415,6 +1415,42 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
   });
 });
 
+describe("verifyObservations, scope notation of the field", () => {
+  // The GHGI field supplies which scope readings verify and that "Scope 1" is
+  // a numbered label; the core knows neither.
+  const [ghgiField] = ghgiAdapter.fields;
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+
+  it("verifies the scope only under a reading the field accepts", () => {
+    const { acceptedScopes: _accepted, ...noScopes } = ghgiField;
+    expect(verify(obs({}), prose)[0].fields.scope?.status).toBe("verified");
+    expect(verify(obs({}), prose, [noScopes])[0].fields.scope).toEqual(
+      INCONCLUSIVE,
+    );
+    expect(
+      verify(obs({}), prose, [{ ...ghgiField, acceptedScopes: ["2"] }])[0]
+        .fields.scope,
+    ).toEqual(INCONCLUSIVE);
+  });
+
+  it("reads the digit of the printed scope as a number without the field's label notation", () => {
+    const text = "Commercial Scope 1 850.2 tCO2e";
+    const { labelNotation: _notation, ...plain } = ghgiField;
+    const value = (fields: readonly AdapterField[], claim: string) =>
+      verify(
+        obs({ value: claim, scope: "Scope 1", unit: null, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+        fields,
+      )[0].fields.value?.status;
+    expect(value(ghgiAdapter.fields, "850.2")).toBe("verified");
+    expect(value([plain], "850.2")).not.toBe("verified");
+    expect(value([plain], "1 850.2")).toBe("verified");
+  });
+});
+
 describe("verifyObservations, unit tied to the value (R22)", () => {
   const prosePage = (
     text: string,
@@ -2100,11 +2136,10 @@ describe("columns that may borrow the row-label unit (R35)", () => {
 });
 
 describe("verifyObservations, unit of a field without conversion (R50)", () => {
-  // Same field ID as the GHGI field, without its CO2e conversion. The core has
-  // no vocabulary to tell where an unknown unit ends or whether it is a rate.
-  const plainFields: AdapterField[] = [
-    { id: "ghgi.emissions_cell", valueKind: "number" },
-  ];
+  // The GHGI field without its CO2e conversion. The core has no vocabulary to
+  // tell where an unknown unit ends or whether it is a rate.
+  const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
+  const plainFields: AdapterField[] = [ghgiField];
   const UNIT_INCONCLUSIVE = {
     status: "inconclusive",
     issue: "visual_review_required",

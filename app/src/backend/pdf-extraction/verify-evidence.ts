@@ -3,12 +3,12 @@
  * context (unit, scope, year, row label, reference) is tied to it. A wrong
  * "verified" sends a false number to users as checked, so every unclear case
  * resolves to inconclusive or failed, never to verified. Code does mechanical
- * checks on digits, symbols, punctuation and whitespace, plus the chemical,
- * unit-symbol and section-numeral notation listed in
- * tests/pdf-extraction/fixtures/README.md. It reads no word of any language:
- * what the words around a value mean (a bound, a rate, a scale, which date a
- * year is, which scope a printed scope names) is the model's interpretation,
- * checked in interpretation.ts.
+ * checks on digits, symbols, punctuation and whitespace, the scale symbols and
+ * the notation the field's adapter supplies (`labelNotation`, a conversion's
+ * `unitMark`), as listed in tests/pdf-extraction/fixtures/README.md. It knows
+ * no domain and reads no word of any language: what the words around a value
+ * mean (a bound, a rate, a scale, which date a year is, which scope a printed
+ * scope names) is the model's interpretation, checked in interpretation.ts.
  */
 import type {
   AdapterField,
@@ -17,6 +17,7 @@ import type {
   FieldOutcome,
   FieldStatus,
   IssueDraft,
+  LabelNotation,
 } from "./contracts";
 import { CLAIM_FIELDS, fieldById } from "./contracts";
 import { checkInterpretation } from "./interpretation";
@@ -42,6 +43,18 @@ export interface ObservationVerification {
  */
 type UnitVocabulary = (printed: string | null) => string | null;
 
+/**
+ * How numbers are read for one observation: its field's label notation, the
+ * unit mark of its conversion (null without one) and the printed texts of its
+ * numbered claims ("Scope 1"), blanked out before numbers are read.
+ */
+interface FieldReading {
+  label: LabelNotation;
+  unitMark: RegExp | null;
+  masked: readonly string[];
+}
+const PLAIN_READING: FieldReading = { label: {}, unitMark: null, masked: [] };
+
 type Evidence = CandidateOutput["evidence"][number];
 type ContextField = Exclude<ClaimField, "value">;
 interface Claim {
@@ -50,8 +63,9 @@ interface Claim {
   evidence: Evidence | undefined;
   /** Every non-null printed context text of the observation. */
   contextTexts: string[];
-  /** The printed scope texts to blank out before numbers are read. */
-  labels: readonly string[];
+  /** Whether the claim is a numbered label (`LabelNotation.numberedClaims`). */
+  numbered: boolean;
+  reading: FieldReading;
   value: string;
   year: string | null;
 }
@@ -86,44 +100,21 @@ const NUMBER_RUN =
 const EXPONENT = /[eE][-+\u2212]?\d+$/;
 
 /**
- * A run glued to a preceding letter, directly or through `.`/`,` ("CO2",
- * "CH4", "I.1", "Total1 200"), is part of a name, not a number, and is dropped
- * whole. A following letter is allowed: OCR prints "1,200tCO2e".
+ * A run glued to a preceding letter, directly or through `.`/`,` ("Total1
+ * 200", "A1"), is part of a name, not a number, and is dropped whole. A
+ * following letter is allowed: OCR prints "1,200tCO2e".
  *
- * Exception: when the glued token is a gas formula digit or a section
- * numeral's digits (see `isLabelToken`), only that token is skipped and
- * matching resumes after it, so "CO2 850.2" yields "850.2". Any other glued
- * label could hide a space-grouped number ("Total1 200" is 1 200), so its run
- * is not restarted. A printed scope is not read here: the observation's own
- * scope text is blanked out before (see `maskLabels`). A run right after `.`
- * or `,` is the tail of something else (".5"), not a number.
+ * Exception: when the field's label notation says the glued token closes a
+ * name (`LabelNotation.nameDigits`), only that token is skipped and matching
+ * resumes after it. Any other glued label could hide a space-grouped number
+ * ("Total1 200" is 1 200), so its run is not restarted. A numbered claim is
+ * not read here: the observation's own printed text of it is blanked out
+ * before (see `maskLabels`). A run right after `.` or `,` is the tail of
+ * something else (".5"), not a number.
  */
 const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
-const GAS_FORMULA_PREFIX: Record<string, string> = {
-  CO: "2",
-  CH: "4",
-  N: "2",
-  SF: "6",
-  NF: "3",
-};
 
-// The sector numerals of a GPC reference such as "I.1" or "III.4.2".
-const SECTION = "(?:VII|VI|V|IV|III|II|I)";
-const SECTION_PREFIX = new RegExp(`(?<![\\p{L}\\p{N}])${SECTION}\\.$`, "u");
-// A reference wherever it is printed: a sector numeral and its digit groups.
-const REFERENCE_SHAPED = new RegExp(
-  `(?<![\\p{L}\\p{N}])${SECTION}(?:\\.\\d+)+`,
-  "u",
-);
-
-function isLabelToken(before: string, token: string, after: string): boolean {
-  if (SECTION_PREFIX.test(before)) return /^\d+(?:\.\d+)*$/.test(token);
-  const gas = /(?<!\p{L})(CO|CH|N|SF|NF)$/u.exec(before)?.[1];
-  if (gas === undefined || GAS_FORMULA_PREFIX[gas] !== token) return false;
-  return gas !== "N" || after.startsWith("O");
-}
-
-function rawRuns(text: string): Run[] {
+function rawRuns(text: string, label: LabelNotation): Run[] {
   const runs: Run[] = [];
   const re = new RegExp(NUMBER_RUN.source, NUMBER_RUN.flags);
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
@@ -137,7 +128,7 @@ function rawRuns(text: string): Run[] {
     }
     const token = LEADING_TOKEN.exec(m[0])?.[0] ?? m[0];
     const after = text.slice(m.index + token.length);
-    if (isLabelToken(before, token, after)) {
+    if (label.nameDigits?.(before, token, after)) {
       re.lastIndex = m.index + token.length;
     }
   }
@@ -146,9 +137,9 @@ function rawRuns(text: string): Run[] {
 
 /**
  * Blanks out each whole occurrence of the labels, keeping every offset, so the
- * digit of a printed scope ("Scope 1 850.2", "Escopo 1 850,2") is not read as
- * part of the amount. Only a label with a letter is masked: one of digits
- * alone cannot be told apart from a number.
+ * digit of a printed numbered claim ("Scope 1 850.2", "Escopo 1 850,2") is not
+ * read as part of the amount. Only a label with a letter is masked: one of
+ * digits alone cannot be told apart from a number.
  */
 function maskLabels(text: string, labels: readonly string[]): string {
   let masked = text;
@@ -164,14 +155,18 @@ function maskLabels(text: string, labels: readonly string[]): string {
 }
 
 /**
- * Whole-number runs of a text once `labels` are blanked out (see
- * `maskLabels`). OCR `*` markers and soft hyphens split a number in the raw
- * text ("-**1,200**", "1\u00ad200") but vanish when the text is normalized,
- * so a run counts only if it is also a whole run, at the same place, once they
- * are removed. Whitespace is kept: a line break still splits.
+ * Whole-number runs of a text, read with the field's label notation, once its
+ * numbered claims are blanked out (see `maskLabels`). OCR `*` markers and
+ * soft hyphens split a number in the raw text ("-**1,200**", "1\u00ad200")
+ * but vanish when the text is normalized, so a run counts only if it is also a
+ * whole run, at the same place, once they are removed. Whitespace is kept: a
+ * line break still splits.
  */
-function numberRuns(text: string, labels: readonly string[] = []): Run[] {
-  const masked = maskLabels(text, labels);
+function numberRuns(
+  text: string,
+  reading: FieldReading = PLAIN_READING,
+): Run[] {
+  const masked = maskLabels(text, reading.masked);
   let stripped = "";
   const rawIndex: number[] = [];
   for (let i = 0; i < masked.length; i++) {
@@ -180,24 +175,31 @@ function numberRuns(text: string, labels: readonly string[] = []): Run[] {
     rawIndex.push(i);
   }
   const whole = new Set(
-    rawRuns(stripped).map((r) => `${rawIndex[r.start]}:${r.text}`),
+    rawRuns(stripped, reading.label).map(
+      (r) => `${rawIndex[r.start]}:${r.text}`,
+    ),
   );
-  return rawRuns(masked).filter((r) => whole.has(`${r.start}:${r.text}`));
+  return rawRuns(masked, reading.label).filter((r) =>
+    whole.has(`${r.start}:${r.text}`),
+  );
 }
 
 /**
- * Whether the printed value, sign included, is one whole number in the quote
- * once the printed scope `labels` are blanked out.
+ * Whether the printed value, sign included, is one whole number in the quote,
+ * read with `label`, once the `masked` texts are blanked out.
  */
 export function containsWholeNumber(
   quote: string,
   printedValue: string,
-  labels: readonly string[] = [],
+  masked: readonly string[] = [],
+  label: LabelNotation = {},
 ): boolean {
   const value = foldSign(printedValue.trim());
   return (
     value !== "" &&
-    numberRuns(quote, labels).some((r) => foldSign(r.text) === value)
+    numberRuns(quote, { label, unitMark: null, masked }).some(
+      (r) => foldSign(r.text) === value,
+    )
   );
 }
 
@@ -207,17 +209,17 @@ const foldSign = (number: string) =>
   number.replace(/^[\u2010-\u2015\u2212]/u, "-");
 
 /**
- * Runs equal to the value, space kinds and the sign character aside, once the
- * printed scope `labels` are blanked out.
+ * Runs equal to the value, space kinds and the sign character aside, read as
+ * `numberRuns` reads them.
  */
 function valueRuns(
   text: string,
   value: string,
   tm: TextMatch,
-  labels: readonly string[],
+  reading: FieldReading,
 ): Run[] {
   const target = foldSign(tm.normalize(value));
-  return numberRuns(text, labels).filter(
+  return numberRuns(text, reading).filter(
     (r) => foldSign(tm.normalize(r.text)) === target,
   );
 }
@@ -231,9 +233,14 @@ const LIMIT_PREFIX = /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);)\s*$/iu;
 const WORD_DASH = /\p{L}[\u2010-\u2015]$/u;
 const RANGE_JOIN = /^[\p{Zs}\t]*[-\u2010-\u2015−±][\p{Zs}\t]*$/u;
 const REPEATED_UNIT_JOIN =
-  /^([\p{L}\p{Zs}₂2-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
-const DIRECT_EMISSIONS_UNIT =
-  /^\s*([\p{L}]+(?:\s+[\p{L}]+){0,2}\s*CO[2\u2082][\s-]?e(?:q)?)(?![\p{L}\p{N}])/iu;
+  /^([\p{L}\p{N}\p{Zs}-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
+// The unit printed right after an amount: up to three words ending in the
+// conversion's unit mark ("tCO2e", "metric tonnes CO2e").
+const unitAfterAmount = (mark: RegExp) =>
+  new RegExp(
+    `^\\s*([\\p{L}]+(?:\\s+[\\p{L}]+){0,2}\\s*(?:${mark.source}))(?![\\p{L}\\p{N}])`,
+    "iu",
+  );
 // Without a conversion no unit is known, so a dash joins a range whatever
 // unit text sits before it: "100 MWh – 200 MWh".
 const UNKNOWN_UNIT_RANGE_JOIN = /[-\u2010-\u2015−][\p{Zs}\t]*$/u;
@@ -244,6 +251,7 @@ function qualifiedNumber(
   run: Run,
   units: UnitVocabulary,
   unconverted: boolean,
+  unitMark: RegExp | null,
 ): boolean {
   const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
   if (LIMIT_PREFIX.test(before) || WORD_DASH.test(before)) return true;
@@ -254,9 +262,10 @@ function qualifiedNumber(
       RANGE_JOIN.test(gap) ||
       (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
       (unit !== undefined &&
+        unitMark !== null &&
         units(unit) !== null &&
         units(
-          DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
+          unitAfterAmount(unitMark).exec(text.slice(right.end))?.[1] ?? null,
         ) !== null) ||
       (gap === "" && /^[-\u2212]/u.test(right.text))
     );
@@ -283,14 +292,23 @@ function numberOutcome(
   method: FieldOutcome["method"],
   units: UnitVocabulary,
   unconverted: boolean,
-  labels: readonly string[],
+  reading: FieldReading,
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return inconclusive("ambiguous_number_format");
   if (runs.length > 0) {
-    const neighbors = numberRuns(text, labels);
+    const neighbors = numberRuns(text, reading);
     if (
-      runs.some((r) => qualifiedNumber(text, neighbors, r, units, unconverted))
+      runs.some((r) =>
+        qualifiedNumber(
+          text,
+          neighbors,
+          r,
+          units,
+          unconverted,
+          reading.unitMark,
+        ),
+      )
     )
       return inconclusive("visual_review_required");
   }
@@ -335,17 +353,21 @@ function quoteStarts(text: string, target: string): number[] {
   return found;
 }
 
-/** Start of each occurrence not flanked by a letter or digit, so "Scope 1" is not in "Scope 12". */
+/** Start of each occurrence not flanked by a letter or digit, so "Zone 1" is not in "Zone 12". */
 function occurrences(text: string, target: string): number[] {
   return quoteStarts(text, target).filter((i) =>
     standalone(text, i, i + target.length),
   );
 }
 
-function contextStarts(text: string, target: string): number[] {
+function contextStarts(
+  text: string,
+  target: string,
+  label: LabelNotation,
+): number[] {
   if (!/^\d+$/.test(target)) return occurrences(text, target);
   // A year such as 2022 does not occur in the measured amount "2022.5".
-  return numberRuns(text)
+  return numberRuns(text, { ...PLAIN_READING, label })
     .filter((r) => r.text === target && standalone(text, r.start, r.end))
     .map((r) => r.start);
 }
@@ -356,23 +378,24 @@ const occurs = (haystack: string, needle: string, tm: TextMatch) =>
 /**
  * Whether a number other than `allowedValue` is left once the observation's
  * printed context texts are blanked out. Such a number may be the one the
- * context belongs to, as in "Scope 1: 1,200; Scope 2: 800", or the digit of
- * another scope in a "Scope 1 + 2" header. Only a letter or digit before the
- * digits makes them part of a name ("CO2", "CH4"): OCR glues an amount to the
- * unit after it ("900tCO2e").
+ * context belongs to, as in "Zone 1: 1,200; Zone 2: 800", or the digit of
+ * another category in a "Zone 1 + 2" header. Only a letter or digit before
+ * the digits makes them part of a name ("A1", "H2"): OCR glues an amount to
+ * the unit after it ("900tCO2e").
  */
 function hasOtherNumber(
   haystack: string,
   contextTexts: string[],
   allowedValue: string | null,
   tm: TextMatch,
+  label: LabelNotation,
 ): boolean {
   let text = tm.normalize(haystack);
   const targets = contextTexts.map((t) => tm.normalize(t));
   for (const target of targets.sort((a, b) => b.length - a.length)) {
     let kept = "";
     let end = 0;
-    for (const i of contextStarts(text, target)) {
+    for (const i of contextStarts(text, target, label)) {
       if (i < end) continue; // overlaps the previous occurrence
       kept += `${text.slice(end, i)} `;
       end = i + target.length;
@@ -461,14 +484,14 @@ function verifyValue(
   tm: TextMatch,
   units: UnitVocabulary,
   unconverted: boolean,
-  labels: readonly string[],
+  reading: FieldReading,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   if (ev.kind === "table") {
     // The number is on the page but in no parsed cell (the table may have
     // been dropped): code cannot tell which cell it belongs to.
     if (tableCells(page, ev.quote, tm).length === 0)
-      return valueRuns(page.text, value, tm, labels).length > 0
+      return valueRuns(page.text, value, tm, reading).length > 0
         ? inconclusive("visual_review_required")
         : fail("quote_not_on_page");
     // The value is read from the cell the cited row and column locate, not
@@ -484,12 +507,12 @@ function verifyValue(
     const { table, row, col } = cells[0];
     const cell = tm.normalize(table.rows[row][col]);
     const outcome = numberOutcome(
-      valueRuns(cell, value, tm, labels),
+      valueRuns(cell, value, tm, reading),
       cell,
       "exact_cell",
       units,
       unconverted,
-      labels,
+      reading,
     );
     // An unconverted amount verifies only as a bare cell whose own headers
     // and row label carry no scale: "125" under "Population ('000)" is not 125.
@@ -521,7 +544,7 @@ function verifyValue(
   // keeps normalize from trimming at the cut.
   const at = (i: number) =>
     raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
-  const runs = valueRuns(source, value, tm, labels)
+  const runs = valueRuns(source, value, tm, reading)
     .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
     .filter(
       (r) =>
@@ -534,7 +557,7 @@ function verifyValue(
     raw ? "exact_text" : "normalized_text",
     units,
     unconverted,
-    labels,
+    reading,
   );
 }
 
@@ -620,6 +643,7 @@ function verifyNotation(
   value: string,
   contextTexts: string[],
   tm: TextMatch,
+  label: LabelNotation,
 ): FieldOutcome {
   if (tm.normalize(value) === "" || /\p{N}/u.test(value))
     return inconclusive("visual_review_required");
@@ -633,13 +657,13 @@ function verifyNotation(
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
-    hasOtherNumber(ev.quote, contextTexts, null, tm)
+    hasOtherNumber(ev.quote, contextTexts, null, tm, label)
     ? inconclusive("visual_review_required")
     : outcome;
 }
 
 function verifyTableContext(
-  { field, claim, contextTexts, evidence, value, labels }: Claim,
+  { field, claim, contextTexts, evidence, value, numbered, reading }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -675,21 +699,33 @@ function verifyTableContext(
     const target = tm.normalize(claim);
     // A row label is the whole label of its row: "Transportation" is another
     // row than "On-Road Transportation". Only the number printed before it
-    // may be left out. A reference is the row's own only when it is the whole
-    // label, or opens it before a space or a colon and no other reference or
-    // number follows: "Excluding I.1.1 Residential" names another row's
-    // reference, and "I.4.1/2/3", "I.4.1 / 2 / 3" or "I.1.1 and I.1.2
-    // buildings" cover more than "I.4.1" or "I.1.1".
+    // may be left out: a list number, or a reference numeral of the field's
+    // label notation. A reference is the row's own only when it is the whole
+    // label, or opens it before a space or a colon and no other reference
+    // (in the field's notation) or number follows: "Excluding I.1.1
+    // Residential" names another row's reference, and "I.4.1/2/3",
+    // "I.4.1 / 2 / 3" or "I.1.1 and I.1.2 buildings" cover more than "I.4.1"
+    // or "I.1.1".
     const rest = text.slice(target.length);
+    const { rowLabelNumber, reference } = reading.label;
     const matches =
       target !== "" &&
       (field === "rowLabel"
-        ? text === target || text.replace(LABEL_NUMBER, "") === target
+        ? text === target ||
+          text.replace(LABEL_NUMBER, "") === target ||
+          (rowLabelNumber !== undefined &&
+            text.replace(
+              new RegExp(`^(?:${rowLabelNumber.source})\\s+`, "u"),
+              "",
+            ) === target)
         : text.startsWith(target) &&
           (rest === "" ||
             (/^[:\s]/u.test(rest) &&
-              !REFERENCE_SHAPED.test(rest) &&
-              numberRuns(rest, labels).length === 0)));
+              !(
+                reference !== undefined &&
+                new RegExp(reference.source, "u").test(rest)
+              ) &&
+              numberRuns(rest, reading).length === 0)));
     return cites(label, 0) && matches
       ? { status: "verified", method: "row_label" }
       : inconclusive("visual_review_required");
@@ -702,20 +738,25 @@ function verifyTableContext(
     const bare = BARE_NUMBER.test(cellText);
     const inlineUnit = bare
       ? null
-      : printedCellUnit(cellText, value, tm, labels);
+      : printedCellUnit(cellText, value, tm, reading);
     if (!bare && (!claimed || units(inlineUnit) !== claimed))
       return inconclusive("visual_review_required");
 
-    const ownHeader = inspectUnitHeader(tm.normalize(own), units);
+    const { unitMark } = reading;
+    const ownHeader = inspectUnitHeader(tm.normalize(own), units, unitMark);
     const labelHeader = inspectUnitHeader(
       tm.normalize(table.headers[0]),
       units,
+      unitMark,
     );
+    // A header that prints the conversion's unit mark names a unit.
+    const namesUnit = (header: string) =>
+      unitMark !== null && new RegExp(unitMark.source, "iu").test(header);
     const compatible = (found: string[]) =>
       claimed !== null && found.length > 0 && found.every((u) => u === claimed);
     if (ownHeader.qualified || labelHeader.scaled)
       return inconclusive("visual_review_required");
-    if (CO2E.test(own) && !compatible(ownHeader.units))
+    if (namesUnit(own) && !compatible(ownHeader.units))
       return ownHeader.units.length > 0
         ? fail("context_mismatch")
         : inconclusive("visual_review_required");
@@ -728,7 +769,7 @@ function verifyTableContext(
         .trim(),
     );
     const compatibleLabel =
-      !CO2E.test(table.headers[0]) ||
+      !namesUnit(table.headers[0]) ||
       (!labelHeader.qualified && compatible(labelHeader.units));
     const ownCitesUnit = cites(own, col) && inHeader(own);
     const labelCitesUnit =
@@ -738,15 +779,22 @@ function verifyTableContext(
       cites(table.headers[0], 0) &&
       inHeader(table.headers[0]);
     if (
-      (ownCitesUnit && !hasOtherNumber(own, contextTexts, null, tm)) ||
+      (ownCitesUnit &&
+        !hasOtherNumber(own, contextTexts, null, tm, reading.label)) ||
       (labelCitesUnit &&
-        !hasOtherNumber(table.headers[0], contextTexts, null, tm))
+        !hasOtherNumber(
+          table.headers[0],
+          contextTexts,
+          null,
+          tm,
+          reading.label,
+        ))
     )
       return { status: "verified", method: "column_header" };
 
     const compatibleOwn =
       compatible(ownHeader.units) &&
-      !hasOtherNumber(own, contextTexts, null, tm);
+      !hasOtherNumber(own, contextTexts, null, tm, reading.label);
     if (
       inlineUnit === tm.normalize(claim) &&
       sharesValueCell &&
@@ -756,8 +804,8 @@ function verifyTableContext(
     return inconclusive("visual_review_required");
   }
   if (cites(own, col) && inHeader(own)) {
-    return !hasOtherNumber(own, contextTexts, null, tm) &&
-      !(field === "scope" && printsOtherScope(tm.normalize(own), claim, tm))
+    return !hasOtherNumber(own, contextTexts, null, tm, reading.label) &&
+      !(numbered && printsOtherLabel(tm.normalize(own), claim, tm))
       ? { status: "verified", method: "column_header" }
       : inconclusive("visual_review_required");
   }
@@ -767,14 +815,9 @@ function verifyTableContext(
   return inconclusive("visual_review_required");
 }
 
-// The reference or list number printed before a row label: "I.1", "II.",
-// "3.", "2)", "1.1.1". A plain or decimal number is not one: "2022" may be a
-// year and "1.5" an amount.
-const LABEL_NUMBER = new RegExp(
-  `^(?:${SECTION}(?:\\.\\d+)*[.)]?|\\d+(?:\\.\\d+)*[.)]|\\d+(?:\\.\\d+){2,})\\s+`,
-  "u",
-);
-const CO2E = /CO[2\u2082][\s-]?e/i;
+// The list number printed before a row label: "3.", "2)", "1.1.1". A plain
+// or decimal number is not one: "2022" may be a year and "1.5" an amount.
+const LABEL_NUMBER = /^(?:\d+(?:\.\d+)*[.)]|\d+(?:\.\d+){2,})\s+/u;
 // A data column that names nothing but a year, or nothing at all, borrows the
 // unit of the row-label column. What a worded header names is not read.
 const BORROWING_HEADER = /^(?:(?:19|20)\d{2})?$/;
@@ -786,9 +829,9 @@ function printedCellUnit(
   cell: string,
   value: string,
   tm: TextMatch,
-  labels: readonly string[],
+  reading: FieldReading,
 ): string | null {
-  const amount = valueRuns(cell, value, tm, labels).find(
+  const amount = valueRuns(cell, value, tm, reading).find(
     (run) => run.start === 0,
   );
   if (!amount) return null;
@@ -806,13 +849,20 @@ const MULTIPLIER =
 
 /**
  * Recognize units before looking for a multiplier outside them: a symbol
- * inside a known unit belongs to the unit.
+ * inside a known unit belongs to the unit. Units are found by the
+ * conversion's `unitMark`; without one no unit is.
  */
-function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
+function inspectUnitHeader(
+  header: string,
+  vocabulary: UnitVocabulary,
+  unitMark: RegExp | null = null,
+) {
   const units: string[] = [];
   let scaleText = header;
   let qualifiedUnit = false;
-  for (const m of header.matchAll(/CO[2\u2082][\s-]?e(?:q)?/gi)) {
+  const marks =
+    unitMark === null ? [] : header.matchAll(new RegExp(unitMark.source, "gi"));
+  for (const m of marks) {
     const prefix = /[\p{L}]+(?:\s+[\p{L}]+)?\s*$/u.exec(
       header.slice(0, m.index),
     );
@@ -885,9 +935,10 @@ function absoluteUnitTail(after: string): boolean {
 // A line break also ends a clause: a list or a flattened table prints each
 // label and amount on its own line.
 const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+|\n/u;
-// An emissions unit right after the digits makes them an amount ("2022
-// tCO2e"), not a year.
-const AMOUNT_UNIT = /^\s*[([]?[\p{L}\s]*CO[2\u2082][\s-]?e/iu;
+// A unit of the conversion right after the digits makes them an amount
+// ("2022 tCO2e"), not a year.
+const amountUnit = (mark: RegExp) =>
+  new RegExp(`^\\s*[([]?[\\p{L}\\s]*(?:${mark.source})`, "iu");
 
 /**
  * Where the claimed year (four digits) is printed in the quote: exactly once
@@ -903,18 +954,21 @@ function yearOccurrences(
   pageText: string,
   year: string | null,
   tm: TextMatch,
+  reading: FieldReading,
 ): Run[] {
   const target = year === null ? "" : tm.normalize(year);
   if (target === "") return [];
-  const pageStarts = new Set(contextStarts(pageText, target));
+  const pageStarts = new Set(contextStarts(pageText, target, reading.label));
   const quotes = quoteStarts(pageText, quote);
-  const inQuote = contextStarts(quote, target);
+  const inQuote = contextStarts(quote, target, reading.label);
   if (quotes.length === 0 || inQuote.length !== 1) return [];
   const start = inQuote[0];
   const end = start + target.length;
+  const unit = reading.unitMark && amountUnit(reading.unitMark);
   return quotes.every(
     (q) =>
-      pageStarts.has(q + start) && !AMOUNT_UNIT.test(pageText.slice(q + end)),
+      pageStarts.has(q + start) &&
+      !(unit && unit.test(pageText.slice(q + end))),
   )
     ? [{ text: target, start, end }]
     : [];
@@ -1059,12 +1113,14 @@ function verifyContext(
           starts[0] + dateOffset,
           starts[0] + Math.max(quote.length, offset + fragment.length),
         );
-  const dates = yearOccurrences(dateQuote, text, c.year, tm).map((date) => ({
-    ...date,
-    start: date.start + dateOffset,
-    end: date.end + dateOffset,
-  }));
-  const amounts = valueRuns(quote, c.value, tm, c.labels).filter((run) =>
+  const dates = yearOccurrences(dateQuote, text, c.year, tm, c.reading).map(
+    (date) => ({
+      ...date,
+      start: date.start + dateOffset,
+      end: date.end + dateOffset,
+    }),
+  );
+  const amounts = valueRuns(quote, c.value, tm, c.reading).filter((run) =>
     dates.every((date) => run.end <= date.start || run.start >= date.end),
   );
   // The year is printed in the amount's own clause.
@@ -1114,13 +1170,12 @@ function verifyContext(
         guardText.slice(end);
   }
   const contextTexts = c.contextTexts.filter((t) => t !== c.year);
-  // A quote can be cut so that the amount a scope or year belongs to falls
-  // outside it ("1,200 tCO2e Scope 2" out of "Scope 1: 1,200 tCO2e Scope 2:
-  // 800 tCO2e"). So the page clause around the quote, wherever the quote is
-  // printed, has to hold no other amount, and no other scope written with the
-  // claimed label (see `printsOtherScope`). The claimed year is the
-  // observation's own when the clause prints it once. Whether the printed
-  // scope names one scope is the model's reading (`interpretation.scope`).
+  // A quote can be cut so that the amount a numbered label or year belongs to
+  // falls outside it ("1,200 t Zone 2" out of "Zone 1: 1,200 t Zone 2:
+  // 800 t"). So the page clause around the quote, wherever the quote is
+  // printed, has to hold no other amount, and for a numbered claim no other
+  // number written with the claimed label (see `printsOtherLabel`). The
+  // claimed year is the observation's own when the clause prints it once.
   const aloneInClause =
     c.field === "unit" ||
     starts.every((q) => {
@@ -1131,32 +1186,43 @@ function verifyContext(
       );
       if (clause === null) return false;
       let clauseText = text.slice(clause.start, clause.end);
-      if (c.field === "scope" && printsOtherScope(clauseText, c.claim, tm))
-        return false;
-      for (const date of yearOccurrences(clauseText, text, c.year, tm))
+      if (c.numbered && printsOtherLabel(clauseText, c.claim, tm)) return false;
+      for (const date of yearOccurrences(
+        clauseText,
+        text,
+        c.year,
+        tm,
+        c.reading,
+      ))
         clauseText =
           clauseText.slice(0, date.start) +
           " ".repeat(date.end - date.start) +
           clauseText.slice(date.end);
-      return !hasOtherNumber(clauseText, contextTexts, c.value, tm);
+      return !hasOtherNumber(
+        clauseText,
+        contextTexts,
+        c.value,
+        tm,
+        c.reading.label,
+      );
     });
   return inQuote &&
     amounts.length > 0 &&
     aloneInClause &&
-    !hasOtherNumber(guardText, contextTexts, c.value, tm)
+    !hasOtherNumber(guardText, contextTexts, c.value, tm, c.reading.label)
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
 
 /**
- * Whether the text prints the claimed scope label with another digit: the
- * label's text before its digit ("Scope", "Escopo") followed by a different
+ * Whether the text prints the claimed numbered label with another digit: the
+ * label's text before its digit ("Zone", "Zona") followed by a different
  * single digit, not glued to a letter before it or to a letter or digit after
- * it ("Scope1 excludes ... Scope2"). Such a text may give the amount to the
- * other scope. Only the model's own label is compared, so no word of any
+ * it ("Zone1 excludes ... Zone2"). Such a text may give the amount to the
+ * other label. Only the model's own label is compared, so no word of any
  * language is read; a label without text before its digit is not checked.
  */
-function printsOtherScope(text: string, claim: string, tm: TextMatch): boolean {
+function printsOtherLabel(text: string, claim: string, tm: TextMatch): boolean {
   const label = tm.normalize(claim);
   let digitsAt = label.length;
   while (digitsAt > 0 && /\d/.test(label[digitsAt - 1])) digitsAt -= 1;
@@ -1200,7 +1266,7 @@ export function verifyObservations(
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
     const adapterField = fieldById(fields, obs.fieldId);
-    const { valueKind, conversion } = adapterField;
+    const { valueKind, conversion, labelNotation = {} } = adapterField;
     const notation = obs.valueKind === "notation";
     // Each field reads units in its own vocabulary, never in another field's.
     // A number field without a conversion knows no unit, so its range, scale
@@ -1219,13 +1285,34 @@ export function verifyObservations(
       .map((f) => obs.printed[f] ?? null)
       .filter((t): t is string => t !== null);
     const value = obs.printed.value;
-    // The observation's own scope text, blanked out before numbers are read.
-    const scope = obs.printed.scope ?? null;
-    const labels =
-      scope === null ? [] : [...new Set([scope, textMatch.normalize(scope)])];
+    // The observation's own numbered claims, blanked out before numbers are
+    // read.
+    const numberedClaims = labelNotation.numberedClaims ?? [];
+    const reading: FieldReading = {
+      label: labelNotation,
+      unitMark: conversion?.unitMark ?? null,
+      masked: [
+        ...new Set(
+          numberedClaims.flatMap((f) => {
+            const printed = obs.printed[f] ?? null;
+            return printed === null
+              ? []
+              : [printed, textMatch.normalize(printed)];
+          }),
+        ),
+      ],
+    };
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
       value: notation
-        ? verifyNotation(ev, page, prose, value, contextTexts, textMatch)
+        ? verifyNotation(
+            ev,
+            page,
+            prose,
+            value,
+            contextTexts,
+            textMatch,
+            labelNotation,
+          )
         : valueKind === "text"
           ? verifyTextValue(
               ev,
@@ -1243,7 +1330,7 @@ export function verifyObservations(
               textMatch,
               units,
               unconverted,
-              labels,
+              reading,
             ),
     };
     const valueVerified = outcomes.value?.status === "verified";
@@ -1265,13 +1352,15 @@ export function verifyObservations(
         outcomes.year = inconclusive("visual_review_required");
         continue;
       }
-      // A scope claim verifies only as one scope. Which scope a printed scope
-      // names, in any language, is the model's reading: a combined or unclear
-      // one may cover the amounts of other scopes too.
+      // A scope claim verifies only under a reading its field accepts. Which
+      // scope a printed scope names, in any language, is the model's reading;
+      // which readings name one scope the adapter says. A missing reading is
+      // flagged by `checkInterpretation`.
+      const { scope } = obs.interpretation;
       if (
         field === "scope" &&
-        (obs.interpretation.scope === "combined" ||
-          obs.interpretation.scope === "unclear")
+        scope !== null &&
+        !(adapterField.acceptedScopes ?? []).includes(scope)
       ) {
         outcomes.scope = inconclusive("visual_review_required");
         continue;
@@ -1286,7 +1375,8 @@ export function verifyObservations(
                 claim,
                 evidence: evidence.get(obs.claimEvidence[field] ?? ""),
                 contextTexts,
-                labels,
+                numbered: numberedClaims.some((f) => f === field),
+                reading,
                 value: obs.printed.value,
                 year: obs.printed.year ?? null,
               },
@@ -1325,7 +1415,7 @@ export function verifyObservations(
       valueKind: obs.valueKind,
       valueQuote: ev?.quote,
       printedYear: obs.printed.year ?? null,
-      printedScope: scope,
+      printedScope: obs.printed.scope ?? null,
       textMatch,
     });
     if (flags.length > 0) {

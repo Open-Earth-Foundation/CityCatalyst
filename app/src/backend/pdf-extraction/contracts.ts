@@ -113,6 +113,7 @@ export const INTERPRETATION_SCOPES = [
   "combined",
   "unclear",
 ] as const;
+export type InterpretationScope = (typeof INTERPRETATION_SCOPES)[number];
 
 /**
  * How the model reads the sentence or cell around a value: whether the
@@ -140,9 +141,10 @@ export interface Interpretation {
    * ("Scope 1", "Escopo 1", "Alcance 1"): `combined` when it names more than
    * one ("Scope 1 and 2", "Escopo 1+2"), `unclear` when the model cannot
    * tell. Null when no scope is printed or the field has no scope claim. The
-   * scope claim verifies only as one scope.
+   * scope claim verifies only under a reading its field accepts
+   * (`AdapterField.acceptedScopes`).
    */
-  scope: (typeof INTERPRETATION_SCOPES)[number] | null;
+  scope: InterpretationScope | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
@@ -230,6 +232,50 @@ export interface UnitConversion {
   target: string;
   canonicalUnit(printed: string | null): string | null;
   rules: ReadonlyMap<string, { rule: string; places: number }>;
+  /**
+   * The notation every printed unit of this conversion ends with, such as the
+   * CO2e of "t CO2e". The verifier finds unit text in column headers and
+   * after amounts by it, and digits followed by it are an amount, not a year.
+   * Matched case-insensitively; the regex's own flags are ignored.
+   */
+  unitMark: RegExp;
+}
+
+/**
+ * How the documents of a field print labels that hold digits, which only its
+ * adapter knows: chemical formulas, a standard's section numerals, numbered
+ * categories. The verifier reads them as notation, never as words. Without
+ * it a run of digits glued to a letter is part of a name and dropped whole
+ * ("I.1 125,000" may be "1 125,000"). Regex flags are ignored: each is
+ * matched case-sensitively.
+ */
+export interface LabelNotation {
+  /**
+   * Whether `token`, digits glued to the end of `before`, closes a name after
+   * which an amount may follow ("2" of "CO2 850", "1" of "I.1 200"): only the
+   * token is skipped, so the digits after it are read. `after` is the text
+   * after the token.
+   */
+  nameDigits?: (before: string, token: string, after: string) => boolean;
+  /**
+   * A reference numeral printed at the start of a row label ("I.1" of
+   * "I.1 Residential"), which a row label claim may leave out. Plain list
+   * numbers ("3.", "2)", "1.1.1") are the core's.
+   */
+  rowLabelNumber?: RegExp;
+  /**
+   * The shape of a reference wherever it is printed. A row label that prints
+   * another one after the cited reference covers more than that reference.
+   */
+  reference?: RegExp;
+  /**
+   * Claims printed as a label with a number that names a category, not an
+   * amount ("Scope 1"). Their printed text is blanked out before numbers are
+   * read, and a clause or column header that prints the same label with
+   * another digit leaves the claim inconclusive. Only the model's own printed
+   * text is compared, so no word is read.
+   */
+  numberedClaims?: readonly Exclude<ClaimField, "value">[];
 }
 
 /** One value an adapter extracts. */
@@ -251,6 +297,15 @@ export interface AdapterField {
    * reports a list on a text field and an empty list.
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
+  /**
+   * The scope readings (`interpretation.scope`) under which the scope claim
+   * verifies; without a list no reading does. Which scope a printed scope
+   * names is the model's reading, which readings name an accepted scope is
+   * the adapter's.
+   */
+  acceptedScopes?: readonly InterpretationScope[];
+  /** Labels with digits that the field's documents print; see `LabelNotation`. */
+  labelNotation?: LabelNotation;
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core

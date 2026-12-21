@@ -144,32 +144,54 @@ inconclusive. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&
 `RATE` slash, exponent and multiplication-dot forms and the dash range joins
 remain code checks with their own tests.
 
-### Notation the verifier still reads
+### Notation the verifier reads
 
 Regex in the verifier reads no word of any language: what words mean is the
-model's interpretation. It reads only digits, symbols, punctuation,
-whitespace, markup and this notation:
+model's interpretation. The shared core knows no domain. On its own it reads
+only digits, symbols, punctuation, whitespace, markup and these symbols:
 
-- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `SECTION`
-  (roman section numerals I to VII, used by `SECTION_PREFIX`,
-  `REFERENCE_SHAPED` and `LABEL_NUMBER`); `DIRECT_EMISSIONS_UNIT`, `CO2E` and
-  `AMOUNT_UNIT` (CO2e/CO2eq); `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000,
-  000s, x1000, ×10³); `PERCENT` (`%`); `BORROWING_HEADER` (an empty or year
+- `verify-evidence.ts`: `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000, 000s,
+  x1000, ×10³); `PERCENT` (`%`); `LABEL_NUMBER` (a plain list number before a
+  row label: "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year
   header).
-- The observation's own `printed.scope` is blanked out before numbers are
-  read, in any language. Which scope it names, and whether it names several,
-  is `interpretation.scope`: `combined` or `unclear` leaves the scope
-  inconclusive. The scope is also inconclusive when its clause or cited column
-  header prints the same label with another digit ("Scope1 ... Scope2"):
-  `printsOtherScope` compares the model's own label, so it reads no word.
+- Without more, a run of digits glued to a letter is part of a name and
+  dropped whole, with any digit group it takes in: "CO2 850" and "I.1 125,000"
+  may be the space-grouped numbers "2 850" and "1 125,000", so neither 850
+  nor 125,000 is read.
+
+Everything domain-specific comes from the field's adapter:
+
+- `AdapterField.labelNotation` (`LabelNotation` in `contracts.ts`):
+  `nameDigits` (glued digits that close a name, so the amount after them is
+  read), `rowLabelNumber` (a reference numeral a row label claim may leave
+  out), `reference` (the shape of a reference, so a row label that prints
+  another one covers more) and `numberedClaims` (claims such as "Scope 1"
+  whose printed text is blanked out before numbers are read, and that stay
+  inconclusive when their clause or cited column header prints the same
+  label with another digit; only the model's own label is compared, so no
+  word is read).
+- `UnitConversion.unitMark`: the notation that ends every unit of a
+  conversion. The verifier finds units in column headers and right after
+  amounts by it, and digits followed by such a unit are an amount, not a
+  year. A field without a conversion has no unit mark.
+- `AdapterField.acceptedScopes`: the `interpretation.scope` readings under
+  which the scope claim verifies; without a list none does.
 - A scale, share or rate written in words is the model's to report: a scale in
   `printed.unit` ("tCO2e (thousands)"), a share or rate in `quantity`. A word
   the unit vocabulary does not know right before a header unit ("thousand
   tonnes CO2e") leaves that unit inconclusive.
-- `adapters/ghgi-inventory/units.ts` is the adapter's unit vocabulary: the
-  kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne/"million tonnes"
-  words and the CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent"
-  spelled out is not read).
+
+The GHGI adapter supplies:
+
+- `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the gas
+  formula digits (CO2, CH4, N2O, SF6, NF3), the roman sector numerals I to VII
+  of GPC references (as name digits, row label numerals and the reference
+  shape) and `scope` as its numbered claim; `SINGLE_SCOPES` (`1`, `2`, `3`),
+  the field's `acceptedScopes`.
+- `adapters/ghgi-inventory/units.ts`: the unit vocabulary, with the kg/t/kt/Mt
+  symbols, the tonne/kilogram/kilotonne/megatonne/"million tonnes" words and
+  the CO2e mark (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not read)
+  as `unitMark`.
 - `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
   `interpretation.scope`, not the printed text.
 

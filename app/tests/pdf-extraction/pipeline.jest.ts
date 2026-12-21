@@ -1610,10 +1610,11 @@ describe("pipeline", () => {
       producer: "test",
     });
     // The real two-field test adapter comes later; this one keeps the GHGI
-    // schema and prompt but its field converts nothing.
+    // schema, prompt and scope notation but its field converts nothing.
+    const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
     const unconverted: ExtractionAdapter = {
       ...ghgiAdapter,
-      fields: [{ id: "ghgi.emissions_cell", valueKind: "number" }],
+      fields: [ghgiField],
     };
 
     it("converts 100.000,00 kg CO2e to 100 t_CO2e through the GHGI field", () => {

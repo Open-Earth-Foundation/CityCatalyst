@@ -553,6 +553,43 @@ describe("verifyQuotes", () => {
     expect(verifyQuotes([value], pages).verified).toEqual([value]);
   });
 
+  it("matches a quote copied with other quote marks, dashes and a joined line break", () => {
+    const pages = new Map([
+      [
+        1,
+        "Seg\u00fan O\u2019Neill \u2013 2015, el plan clim\u00e1tico- resiliente",
+      ],
+    ]);
+    const value = {
+      fieldId: "A1.1",
+      value: "Madrid",
+      source: {
+        file: "f",
+        page: 1,
+        quote: "O'Neill - 2015, el plan climático-resiliente",
+      },
+      origin: "ai_draft",
+      confirmed: false,
+    } as const;
+
+    expect(verifyQuotes([value], pages).verified).toEqual([value]);
+  });
+
+  it("does not match a quote whose digit differs", () => {
+    const value = {
+      fieldId: "A1.1",
+      value: "Madrid",
+      source: { file: "f", page: 1, quote: "O'Neill - 2015, el plan" },
+      origin: "ai_draft",
+      confirmed: false,
+    } as const;
+
+    expect(
+      verifyQuotes([value], new Map([[1, "O\u2019Neill \u2013 2016, el plan"]]))
+        .dropped[0]?.reason,
+    ).toBe("quote_not_on_page");
+  });
+
   it("matches a quote with decomposed accents", () => {
     const quote = "planificaci\u00f3n urbana de Madrid";
     const value = {

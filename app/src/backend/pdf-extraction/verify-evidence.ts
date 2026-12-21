@@ -20,7 +20,7 @@ import { CLAIM_FIELDS, fieldById } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
-import type { TextMatch } from "./text-match";
+import { locateQuote, type TextMatch } from "./text-match";
 
 export const VERIFY_RULE_VERSION = "2";
 
@@ -476,9 +476,10 @@ function verifyValue(
   const source = prose ?? page.text;
   const raw = source.includes(ev.quote);
   const text = raw ? source : tm.normalize(source);
-  const quote = raw ? ev.quote : tm.normalize(ev.quote);
-  if (!text.includes(quote))
-    return source !== page.text && tm.normalize(page.text).includes(quote)
+  const quote = raw ? ev.quote : locateQuote(text, tm.normalize(ev.quote));
+  if (quote === null)
+    return source !== page.text &&
+      locateQuote(tm.normalize(page.text), tm.normalize(ev.quote)) !== null
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
   const starts = quoteStarts(text, quote);
@@ -546,16 +547,20 @@ function verifyTextValue(
   }
   const source = prose ?? page.text;
   const text = tm.normalize(source);
-  const starts = quoteStarts(text, quote);
+  // The page's own text of the quote and of the value from here on.
+  const located = locateQuote(text, quote) ?? "";
+  const starts = quoteStarts(text, located);
   if (starts.length === 0)
-    return source !== page.text && tm.normalize(page.text).includes(quote)
+    return source !== page.text &&
+      locateQuote(tm.normalize(page.text), quote) !== null
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
+  const printed = locateQuote(located, claim) ?? claim;
   // Whole words also on the page, at every place the quote is printed, so a
   // quote cut inside a word ("Flood" out of "Flooding") does not count. A
   // hyphen with whitespace on its far side may break a word over two lines
   // ("Flood-\ning"), so it is no word boundary here; "Flood-prone" still is.
-  const inQuote = occurrences(quote, claim);
+  const inQuote = occurrences(located, printed);
   if (inQuote.length === 0) return absent;
   const wholeWord = (from: number, to: number) =>
     standalone(text, from, to) &&
@@ -563,7 +568,7 @@ function verifyTextValue(
     !LINE_BREAK_HYPHEN_BEFORE.test(text.slice(0, from));
   return inQuote.length === 1 &&
     starts.every((q) =>
-      wholeWord(q + inQuote[0], q + inQuote[0] + claim.length),
+      wholeWord(q + inQuote[0], q + inQuote[0] + printed.length),
     )
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
@@ -979,11 +984,13 @@ function verifyContext(
   const cited = c.evidence;
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return inconclusive("visual_review_required");
-  const quote = tm.normalize(ev.quote);
-  if (c.field === "scope" && hasMultipleScopes(quote))
+  const copied = tm.normalize(ev.quote);
+  if (c.field === "scope" && hasMultipleScopes(copied))
     return inconclusive("visual_review_required");
   const source = prose ?? page.text;
   const text = tm.normalize(source);
+  // The page's own text of the quote, so positions below line up with it.
+  const quote = locateQuote(text, copied) ?? "";
   const starts = quoteStarts(text, quote);
   if (starts.length === 0) return inconclusive("visual_review_required");
   const lined = withLineBreaks(source, text, tm);

@@ -1,4 +1,7 @@
-import { normalizeForQuoteMatch } from "@/backend/pdf-extraction/text-match";
+import {
+  locateQuote,
+  normalizeForQuoteMatch,
+} from "@/backend/pdf-extraction/text-match";
 import type { CrvaDraftValue, CrvaDroppedValue } from "./draft-schema";
 
 /** A shorter quote matches by chance, so it proves nothing about the value. */
@@ -31,7 +34,9 @@ export function verifyQuotes(
     const report = { fieldId, page: source.page, quote: source.quote };
     if (quote.length < MIN_QUOTE_CHARS) {
       dropped.push({ ...report, reason: "quote_too_short" });
-    } else if (normalizedPages.get(source.page)?.includes(quote)) {
+    } else if (
+      locateQuote(normalizedPages.get(source.page) ?? "", quote) !== null
+    ) {
       verified.push(value);
     } else {
       dropped.push({ ...report, reason: "quote_not_on_page" });

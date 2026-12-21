@@ -388,6 +388,21 @@ describe("text values in prose", () => {
     }
   });
 
+  // A space between two letters separates words: joining or splitting them can
+  // reverse the meaning, so such a quote is not found and a second reading looks.
+  it.each([
+    ["nowhere", "Flood risk is nowhere.", "Flood risk is now here."],
+    ["now here", "Flood risk is now here.", "Flood risk is nowhere."],
+  ])(
+    "does not verify %s from a quote whose words differ",
+    (value, quote, page) => {
+      expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+    },
+  );
+
   it("keeps a hyphenated compound as a word boundary: Flood in Flood-prone", () => {
     const quote = "Flood-prone districts lie to the east.";
     expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({

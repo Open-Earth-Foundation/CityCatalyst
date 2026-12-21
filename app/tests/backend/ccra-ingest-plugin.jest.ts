@@ -575,7 +575,24 @@ describe("verifyQuotes", () => {
     expect(verifyQuotes([value], pages).verified).toEqual([value]);
   });
 
-  it("matches a quote that dropped the spaces between words", () => {
+  it("matches a quote that dropped the space after punctuation", () => {
+    const value = {
+      fieldId: "A1.1",
+      value: "Madrid",
+      source: { file: "f", page: 1, quote: "periodo 1970-2015(Gobierno" },
+      origin: "ai_draft",
+      confirmed: false,
+    } as const;
+
+    expect(
+      verifyQuotes(
+        [value],
+        new Map([[1, "En el periodo 1970-2015 (Gobierno de la Ciudad)"]]),
+      ).verified,
+    ).toEqual([value]);
+  });
+
+  it("does not match a quote that joined two words", () => {
     const value = {
       fieldId: "A1.1",
       value: "Madrid",
@@ -589,7 +606,7 @@ describe("verifyQuotes", () => {
         [value],
         new Map([[1, "En general el clima de CABA es templado"]]),
       ).verified,
-    ).toEqual([value]);
+    ).toEqual([]);
   });
 
   it("does not match a quote whose digit differs", () => {

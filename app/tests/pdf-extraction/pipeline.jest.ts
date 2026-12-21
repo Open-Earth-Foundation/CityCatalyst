@@ -2604,21 +2604,29 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("excludes a citation that was not found, with the rejected reading", () => {
+    // The words that made the model reject the reading are not on the page,
+    // so the rejection rests on a quote code could not find: the page may
+    // hold a valid absolute amount, and a second reading looks again.
+    it("keeps a rejected reading for processing when its citation was not found", () => {
       const result = sentence(
-        PER_RESIDENT,
-        { value: "12" },
+        "Scope 1 emissions were 1200 tCO2e.",
+        { value: "1200" },
         { ...AFFIRMED_AMOUNT, quantity: ["per_unit"] },
-        "Scope 1 emissions were 12 tCO2e for each resident.",
+        "Scope 1 emissions were 1200 tCO2e for each resident.",
       );
+      expect(result.observations[0].verification.status).toBe("failed");
       expect(new Set(result.issues.map((i) => i.kind))).toEqual(
-        new Set(["excluded"]),
+        new Set(["processing"]),
       );
       expect(kinds(result)).toContainEqual([
         "quote_not_on_page",
         "value",
-        "excluded",
+        "processing",
       ]);
+      expect(flags(result)).toEqual({
+        reviewRequired: false,
+        processingRequired: true,
+      });
     });
   });
 

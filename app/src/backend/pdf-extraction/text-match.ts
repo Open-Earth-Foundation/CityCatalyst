@@ -47,22 +47,33 @@ const LOOSE: Record<string, string> = {
   "\u2043": "-",
 };
 
+// The next character that is not whitespace is a letter.
+const LETTER_NEXT = /\s*\p{L}/uy;
+
 /**
  * The text with that typography folded and whitespace dropped, and for each
  * folded character its index in the text. A model drops or adds spaces when
- * it copies a quote ("deCABA", "2015(Gobierno"), and OCR leaves one where a
- * hyphen breaks a word over two lines ("warning- system"). Whitespace before a
- * digit stays when a digit or a dash comes before it: "1 200" and "2015 2016"
- * keep their numbers apart, and "– 1,200" is not the negative "-1,200".
+ * it copies a quote ("2015(Gobierno", "G.y Rusticucci"), and OCR leaves one
+ * where a hyphen breaks a word over two lines ("warning- system").
+ *
+ * Whitespace that separates words or numbers stays, as one space, because
+ * joining them can change the meaning: between two letters ("now here" is
+ * not "nowhere"), and before a digit after a digit or a dash ("1 200" is not
+ * "12 00", and "– 1,200" is not the negative "-1,200").
  */
 function looseText(text: string): { folded: string; at: number[] } {
   let folded = "";
   const at: number[] = [];
   for (let i = 0; i < text.length; i++) {
-    const keepsNumbersApart =
-      /[\d-]/.test(folded.slice(-1)) && /\d/.test(text.slice(i + 1, i + 2));
-    if (/\s/.test(text[i]) && !keepsNumbersApart) continue;
-    folded += LOOSE[text[i]] ?? text[i];
+    if (/\s/.test(text[i])) {
+      const last = folded.slice(-1);
+      LETTER_NEXT.lastIndex = i;
+      const separates =
+        (/[\d-]/.test(last) && /\d/.test(text.slice(i + 1, i + 2))) ||
+        (/\p{L}/u.test(last) && LETTER_NEXT.test(text));
+      if (!separates) continue;
+      folded += " ";
+    } else folded += LOOSE[text[i]] ?? text[i];
     at.push(i);
   }
   return { folded, at };

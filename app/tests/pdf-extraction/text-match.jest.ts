@@ -115,7 +115,6 @@ describe("locateQuote", () => {
 
   // Quotes from CRVA eval runs where the model dropped or added a space.
   it.each([
-    ["between words", "el clima de CABA es", "deCABA", "de CABA"],
     [
       "after a closing parenthesis",
       "(fluviales/costeras) ocasionan",
@@ -135,12 +134,7 @@ describe("locateQuote", () => {
       "1970-2015 (Gobierno",
     ],
     ["before a hyphen", "warning -system", "warning-system", "warning -system"],
-    [
-      "inside the quote",
-      "warningsystem design",
-      "warning system",
-      "warningsystem",
-    ],
+    ["between a letter and a digit", "in Scope 1", "in Scope1", "in Scope 1"],
   ])(
     "matches a quote with a space dropped or added %s",
     (_case, page, quote, span) => {
@@ -149,6 +143,19 @@ describe("locateQuote", () => {
   );
 
   it.each([
+    // Joining or splitting words can reverse the meaning ("now here").
+    ["dropped between two words", "el clima de CABA es", "el clima deCABA es"],
+    [
+      "dropped between now and here",
+      "Flood risk is now here.",
+      "Flood risk is nowhere.",
+    ],
+    [
+      "added inside a word",
+      "Flood risk is nowhere.",
+      "Flood risk is now here.",
+    ],
+    ["added inside the quote", "warningsystem design", "warning system"],
     ["between two digits", "period 2015 2016", "period 20152016"],
     [
       "inside a number with a space for thousands",

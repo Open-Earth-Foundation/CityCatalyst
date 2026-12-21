@@ -327,14 +327,18 @@ function checkGroups(
  * Who resolves an issue. `issues` are all the issues of the result.
  * 1. `excluded` for every issue of an observation whose reading the field
  *    does not accept (see `rejectsReading`), unless code found that reading
- *    unsupported (`interpretation_unsupported`): the model read the value
- *    clearly, the field has no use for it, and code has no reason to doubt
- *    the reading. Nobody looks again, except at an issue under point 2.
+ *    unsupported (`interpretation_unsupported`) or the observation ended
+ *    `failed`: the model read the value clearly, the field has no use for it,
+ *    and code has no reason to doubt the reading. Nobody looks again, except
+ *    at an issue under point 2.
  * 2. `human_judgment` for a printed unit outside the field's vocabulary
  *    (`unsupported_unit`): no reading can tell what the amount is worth.
  * 3. `processing` for everything else, including a missing unit and every
  *    issue of an observation that ended `failed`: the first reading may have
  *    been wrong about a value the document holds, so a second reading looks.
+ *    A failed observation is never excluded: code could not show the page
+ *    says what the model read, so a rejection of that reading (for example
+ *    a per-resident amount read from words not on the page) proves nothing.
  */
 export function issueKind(
   issue: IssueDraft,
@@ -347,6 +351,7 @@ export function issueKind(
   const rejected =
     observation !== undefined &&
     field !== undefined &&
+    observation.verification.status !== "failed" &&
     rejectsReading(
       observation.interpretation,
       field,

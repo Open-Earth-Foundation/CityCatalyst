@@ -3257,9 +3257,9 @@ describe("a quote copied with other typography", () => {
     });
   });
 
-  it("verifies a quote that dropped the page's spaces between words", () => {
+  it("verifies a quote that dropped the page's space after punctuation", () => {
     const [v] = verify(
-      obs({ quote: "Seattle buildings:1,200 tCO2e inScope 1" }),
+      obs({ quote: "Seattle buildings:1,200 tCO2e in Scope 1" }),
       onPage("Seattle buildings: 1,200 tCO2e in Scope 1"),
     );
     expect(v.fields.value).toEqual({
@@ -3267,6 +3267,19 @@ describe("a quote copied with other typography", () => {
       method: "normalized_text",
     });
     expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  // Joined words can change the meaning, so the quote is not found and a
+  // second reading looks at the page.
+  it("does not find a quote that joined two of the page's words", () => {
+    const [v] = verify(
+      obs({ quote: "Seattle buildings: 1,200 tCO2e inScope 1" }),
+      onPage("Seattle buildings: 1,200 tCO2e in Scope 1"),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
   });
 
   it("keeps a page's space between a dash and a number", () => {

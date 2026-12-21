@@ -77,7 +77,7 @@ export class InventoryService {
     });
 
     if (!inventory) {
-      throw new Error("Inventory not found");
+      throw new createHttpError.NotFound("Inventory not found");
     }
 
     // TODO [ON-2429]: Save total emissions for inventory every time activity data is modified

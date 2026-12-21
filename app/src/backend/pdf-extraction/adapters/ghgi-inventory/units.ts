@@ -32,12 +32,13 @@ const WORD_UNITS = new Map<string, string>(
 
 export const co2eConversion: UnitConversion = {
   target: "t_CO2e",
-  /** Only units that print the CO2e basis are supported: a bare "t" or "tCO2" is not. */
+  /**
+   * Only units that print the CO2e basis are supported: a bare "t" or "tCO2" is
+   * not. The suffix is the notation CO2e or CO2eq, never a word.
+   */
   canonicalUnit(printed) {
     if (!printed) return null;
-    const m = /^(.*?)\s*CO[2₂][\s-]?e(?:q(?:uivalents?)?)?$/i.exec(
-      printed.trim(),
-    );
+    const m = /^(.*?)\s*CO[2₂][\s-]?e(?:q)?$/i.exec(printed.trim());
     if (!m) return null;
     const prefix = m[1].trim().replace(/\s+/g, " ");
     return (

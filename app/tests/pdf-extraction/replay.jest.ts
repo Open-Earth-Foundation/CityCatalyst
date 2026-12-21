@@ -246,9 +246,13 @@ describe("saved fixtures", () => {
           });
         }
       } else {
-        // The verifier skips a null scope; the GHGI scope check flags it
+        // The model cannot tell which scope Commercial's "Scope1" names: the
+        // verifier leaves it inconclusive and the GHGI scope check flags it
         // (pipeline.jest.ts).
-        expect(results[1].fields.scope).toBeUndefined();
+        expect(results[1].fields.scope).toEqual({
+          status: "inconclusive",
+          issue: "visual_review_required",
+        });
       }
       expect(variants[name].synthetic).toBe(true);
     },

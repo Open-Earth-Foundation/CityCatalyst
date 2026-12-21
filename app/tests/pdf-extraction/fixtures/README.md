@@ -9,10 +9,10 @@ buildings 850.2, On-road 3400.0, Solid waste disposal 410.8, all Scope1, tCO2e).
 the PDF's printed text, not captured from a model or from Mistral OCR. No
 provider credentials were used and no model was called.
 
-| File                                              | What it is                                                                                                                                                        |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample-ocr.json`                                 | Hand-written `MistralOcrResult` (`model: "synthetic"`), one page with a `<!-- page: 1 -->` marker.                                                                |
-| `sample-response.unresolved-scope.synthetic.json` | The saved response below with Commercial's `printed.scope` set to `null` and its `claimEvidence.scope` set to `null`, so verification reports `scope_unresolved`. |
+| File                                              | What it is                                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sample-ocr.json`                                 | Hand-written `MistralOcrResult` (`model: "synthetic"`), one page with a `<!-- page: 1 -->` marker.                              |
+| `sample-response.unresolved-scope.synthetic.json` | The saved response below with Commercial's `interpretation.scope` set to `unclear`, so verification reports `scope_unresolved`. |
 
 The saved response itself lives next to the replay method, at
 `src/backend/pdf-extraction/methods/replay/responses/<contentHash>.ghgi.report_rows@1.0.0.json`.
@@ -22,14 +22,19 @@ Notes:
 
 - `sample-ocr.json` uses the PDF's printed text verbatim, including
   `Scope1 850.2` (no space or punctuation between the label and the number).
+  The verifier blanks out the observation's own `printed.scope` ("Scope1")
+  before it reads numbers, so it reads 850.2 and not "1 850.2"; without a
+  printed scope the digits stay unread.
 - `printed.year` is `null` on every row: the year is only in the "Inventory
   Year 2022" heading, not in any row's quote, and the verifier ties year to the
   value's quote. This keeps the unresolved-scope variant at exactly one
-  `scope_unresolved` issue (Commercial). All four observations are
+  `scope_unresolved` issue (Commercial), next to the verifier's
+  `visual_review_required` on the same scope. All four observations are
   `inconclusive` with either response: a row label in running text is never
   proven by code (`visual_review_required` on `rowLabel`, kind `processing`).
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
-  period `null` (no row prints a year), with a short reason and
+  period `null` (no row prints a year), scope `"1"` (Commercial's is
+  `"unclear"` in the unresolved variant), with a short reason and
   `reasonQuote: null`, so the interpretation check flags no row.
 
 To replace these with a real capture, run the OCR and the extraction once with
@@ -66,8 +71,9 @@ the page and the cited quote. Each case has:
 
 - `id`, `rule`, `lang`, `pageText` and a GHGI `candidate` without its
   `interpretation` (the reading is what a run supplies).
-- `expectedInterpretation`: `statement`, `quantity` set and `period` a careful
-  reader gives.
+- `expectedInterpretation`: `statement`, `quantity` set, `period` and `scope`
+  a careful reader gives (`scope` is `"1"` for "Scope 1", "Escopo 1" and
+  "Alcance 1").
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
   observation should have given that reading. The test runs every case through
   the pipeline with `expectedInterpretation` and asserts it, so a model's score
@@ -95,15 +101,13 @@ language, `cases`, `wronglyAccepted` (verified where `expectedObservation` is
 for the `regexBaseline` on the cases that have one. A baseline row counts as
 accepted when the field its rule decided was `verified`.
 
-The evaluation runs GHGI without `checkScopeResolved` (the helper asserts it
-removes exactly that one check): the check only knows "Scope 1-3", so every
-Portuguese and Spanish row would be `inconclusive` whatever the reading says.
-Product consequence: in the shipped pipeline no Portuguese or Spanish "Escopo
-1" or "Alcance 1" row can verify, so the "0 wrongly rejected" scores in pt and
-es measure the reading only. This is an open decision for Mirco. The baseline
-is field-level (the rule's field was `verified`; those pt/es rows were
-`inconclusive` through `scope_unresolved` anyway) and the model score is
-observation-level, so comparing them is approximate.
+The evaluation runs the shipped GHGI adapter, `checkScopeResolved` included:
+the check takes the scope from `interpretation.scope`, so a Portuguese
+"Escopo 1" or Spanish "Alcance 1" row read as `"1"` verifies like an English
+one. The baseline is field-level (the rule's field was `verified`; the pt/es
+rows were `inconclusive` through `scope_unresolved` anyway, since the old
+check only knew "Scope 1-3") and the model score is observation-level, so
+comparing them is approximate.
 
 `interpretation-eval.jest.ts` pins, for PR 1 (no live model runs; those are
 PR 3): the careful readings give their expected observations and score 0 wrong
@@ -140,25 +144,38 @@ inconclusive. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&
 `RATE` slash, exponent and multiplication-dot forms and the dash range joins
 remain code checks with their own tests.
 
-### English vocabulary kept on purpose
+### Notation the verifier still reads
 
-The code still reads these words or symbols:
+Regex in the verifier reads no word of any language: what words mean is the
+model's interpretation. It reads only digits, symbols, punctuation,
+whitespace, markup and this notation:
 
-- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `isLabelToken`
-  (scope label `scope`); `SECTION` (roman section numerals I to VII, used by
-  `SECTION_PREFIX`, `REFERENCE_SHAPED` and `LABEL_NUMBER`);
-  `SPACED_SCOPE_LABEL`;
-  `DIRECT_EMISSIONS_UNIT` (CO2e/CO2eq/equivalents); `CO2E`; `BORROWING_HEADER`,
-  which includes the word "total"; `MULTIPLIER` (thousand(s), million(s),
-  billion(s), k, Gg, Mg); `SCALED` ("in" before a multiplier); `PERCENT` and
-  `PERCENT_AFTER` ("per cent", "percent(age)"); `AMOUNT_UNIT` (CO2e after
-  digits); `COMBINED_SCOPE` (`scope` with `and`/`to` between scope digits).
-- `adapters/ghgi-inventory/units.ts`: the kg/t/kt/Mt symbols, the
-  tonne/kilogram/kilotonne/megatonne/"million tonnes" words and the CO2e
-  suffix pattern.
-- `adapters/ghgi-inventory/checks.ts`: `SCOPE` (`scope` followed by 1-3).
+- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `SECTION`
+  (roman section numerals I to VII, used by `SECTION_PREFIX`,
+  `REFERENCE_SHAPED` and `LABEL_NUMBER`); `DIRECT_EMISSIONS_UNIT`, `CO2E` and
+  `AMOUNT_UNIT` (CO2e/CO2eq); `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000,
+  000s, x1000, ×10³); `PERCENT` (`%`); `BORROWING_HEADER` (an empty or year
+  header).
+- The observation's own `printed.scope` is blanked out before numbers are
+  read, in any language. Which scope it names, and whether it names several,
+  is `interpretation.scope`: `combined` or `unclear` leaves the scope
+  inconclusive. The scope is also inconclusive when its clause or cited column
+  header prints the same label with another digit ("Scope1 ... Scope2"):
+  `printsOtherScope` compares the model's own label, so it reads no word.
+- A scale, share or rate written in words is the model's to report: a scale in
+  `printed.unit` ("tCO2e (thousands)"), a share or rate in `quantity`. A word
+  the unit vocabulary does not know right before a header unit ("thousand
+  tonnes CO2e") leaves that unit inconclusive.
+- `adapters/ghgi-inventory/units.ts` is the adapter's unit vocabulary: the
+  kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne/"million tonnes"
+  words and the CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent"
+  spelled out is not read).
+- `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
+  `interpretation.scope`, not the printed text.
 
 `interpretations.ts` holds the interpretations test candidates use when the
-test is not about the interpretation: an affirmed absolute amount with no
-printed year, the same with `period: "reporting"` for an amount that prints
+test is not about the interpretation: an affirmed absolute Scope 1 amount with
+no printed year, the same with `period: "reporting"` for an amount that prints
 its year, and the same with quantity `null` for text values and notations.
+Adapters without a scope claim set `scope: null`. `scopeReading` gives test
+helpers the scope a careful reader gives a printed scope.

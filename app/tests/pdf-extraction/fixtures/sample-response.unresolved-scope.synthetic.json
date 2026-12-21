@@ -34,6 +34,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -44,7 +45,7 @@
           "printed": {
             "value": "850.2",
             "unit": "tCO2e",
-            "scope": null,
+            "scope": "Scope1",
             "year": null,
             "rowLabel": "Commercial buildings",
             "reference": null
@@ -52,7 +53,7 @@
           "claimEvidence": {
             "value": "e2",
             "unit": "e2",
-            "scope": null,
+            "scope": "e2",
             "year": null,
             "rowLabel": "e2",
             "reference": null
@@ -63,6 +64,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "unclear",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -92,6 +94,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -121,6 +124,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }

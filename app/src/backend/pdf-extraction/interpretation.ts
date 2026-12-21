@@ -1,11 +1,11 @@
 /**
  * Checks the model's interpretation of a value. Whether a sentence denies an
- * amount ("were NOT 1200 t"), gives it per resident or prints a publication
- * year is natural language, which the model reads; code only checks that the
- * words it cites come from the value's quote, that the reading is consistent
- * with what was printed, and leaves anything other than an affirmed amount of
- * accepted kinds for its reporting period inconclusive. It never verifies
- * anything.
+ * amount ("were NOT 1200 t"), gives it per resident, prints a publication year
+ * or names one scope ("Escopo 1", "Scope 1 and 2") is natural language, which
+ * the model reads; code only checks that the words it cites come from the
+ * value's quote, that the reading is consistent with what was printed, and
+ * leaves anything other than an affirmed amount of accepted kinds for its
+ * reporting period inconclusive. It never verifies anything.
  */
 import type {
   AdapterField,
@@ -29,12 +29,14 @@ export type InterpretationIssueCode =
  */
 export interface InterpretationFlag {
   code: InterpretationIssueCode;
-  field: "value" | "year";
+  field: "value" | "year" | "scope";
   check?:
     | "duplicate_quantity"
     | "period"
     | "year_without_period"
-    | "period_without_year";
+    | "period_without_year"
+    | "scope_without_reading"
+    | "reading_without_scope";
 }
 
 const DEFAULT_QUANTITIES: readonly InterpretationQuantity[] = ["absolute"];
@@ -69,6 +71,8 @@ export function checkInterpretation(input: {
   valueQuote: string | undefined;
   /** The printed year claim; null when none is printed. */
   printedYear: string | null;
+  /** The printed scope claim; null when none is printed. */
+  printedScope: string | null;
   textMatch: TextMatch;
 }): InterpretationFlag[] {
   const { interpretation, field, textMatch } = input;
@@ -131,6 +135,24 @@ export function checkInterpretation(input: {
       code: "interpretation_flagged",
       field: "year",
       check: "period",
+    });
+  }
+  // The scope reading names the printed scope, so it exists exactly when a
+  // scope is printed. Whether it is one scope is checked where the scope claim
+  // is verified.
+  const { scope } = interpretation;
+  if (input.printedScope === null) {
+    if (scope !== null)
+      flags.push({
+        code: "interpretation_flagged",
+        field: "value",
+        check: "reading_without_scope",
+      });
+  } else if (scope === null) {
+    flags.push({
+      code: "interpretation_flagged",
+      field: "scope",
+      check: "scope_without_reading",
     });
   }
   return flags;

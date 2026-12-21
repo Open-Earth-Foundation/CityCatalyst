@@ -81,19 +81,24 @@ export function createGpcReferenceCheck(
   };
 }
 
-const SCOPE = /^scope\s?[1-3]$/i;
+const SINGLE_SCOPES: ReadonlySet<string | null> = new Set(["1", "2", "3"]);
 
 /**
- * Only Scope 1, 2 or 3 is an emissions scope; a missing scope, "Scope 1+2" or
- * "Other" cannot be placed in an inventory, so the scope is not verified.
+ * Only scope 1, 2 or 3 can be placed in an inventory. A missing scope, or one
+ * the model reads as combined ("Scope 1+2", "Escopo 1 e 2") or unclear
+ * ("Other"), cannot, so the scope is not verified. Which scope a printed scope
+ * names, in any language, is the model's reading (`interpretation.scope`).
  */
 export function checkScopeResolved(
   observations: CheckedObservation[],
 ): IssueDraft[] {
   const issues: IssueDraft[] = [];
   for (const o of observations) {
-    const scope = o.printed.scope ?? null;
-    if (scope !== null && SCOPE.test(scope.trim())) continue;
+    if (
+      (o.printed.scope ?? null) !== null &&
+      SINGLE_SCOPES.has(o.interpretation.scope)
+    )
+      continue;
     issues.push({
       id: `i${issues.length + 1}`,
       code: "scope_unresolved",

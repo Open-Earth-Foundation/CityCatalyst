@@ -61,12 +61,15 @@ function observation(
     claimEvidence,
     componentOf: null,
     group: null,
-    interpretation:
-      fieldId === "hazard"
+    // This adapter has no scope claim, so the reading names no scope.
+    interpretation: {
+      ...(fieldId === "hazard"
         ? AFFIRMED_TEXT
         : claims.year === null
           ? AFFIRMED_AMOUNT
-          : AFFIRMED_AMOUNT_IN_YEAR,
+          : AFFIRMED_AMOUNT_IN_YEAR),
+      scope: null,
+    },
   };
 }
 
@@ -561,17 +564,14 @@ describe("an unconverted population amount", () => {
     issue: "visual_review_required",
   };
 
+  // Code reads scale and percent symbols only; a scale or share written in
+  // words, in any language, is the model's reading (see below).
   it.each([
-    [
-      "1.2",
-      "The city had 1.2 million residents",
-      "The city had 1.2 million residents in 2024.",
-    ],
-    ["1.2", "The city had 1.2", "The city had 1.2 million residents in 2024."],
-    ["125", "Population: 125 thousand.", "Population: 125 thousand."],
-    ["125", "Population (thousands): 125", "Population (thousands): 125"],
+    ["1.2", "The city had 1.2k residents", "The city had 1.2k residents."],
+    ["1.2", "The city had 1.2", "The city had 1.2k residents in 2024."],
+    ["125", "Population ('000): 125", "Population ('000): 125"],
+    ["125", "Population (x1000): 125", "Population (x1000): 125"],
     ["12.5", "Share: 12.5% of residents", "Share: 12.5% of residents"],
-    ["12.5", "Share: 12.5 percent", "Share: 12.5 percent of residents"],
     ["12.5", "Share (%): 12.5", "Share (%): 12.5"],
     ["100", "Use was 100 MWh – 200 MWh.", "Use was 100 MWh – 200 MWh."],
   ])("never verifies %s in %j", (value, quote, page) => {
@@ -591,7 +591,7 @@ describe("an unconverted population amount", () => {
         observations: [
           {
             ...observation("population", "100", "ev_1"),
-            interpretation: { ...AFFIRMED_AMOUNT, quantity },
+            interpretation: { ...AFFIRMED_AMOUNT, scope: null, quantity },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -611,6 +611,44 @@ describe("an unconverted population amount", () => {
       issue: "interpretation_flagged",
     });
     expect(o.verification.status).not.toBe("verified");
+  });
+
+  it.each([
+    ["1.2", "The city had 1.2 million residents.", "million residents"],
+    ["125", "A cidade tinha 125 mil habitantes.", "mil habitantes"],
+  ])(
+    "leaves %s in %j inconclusive when the model reports the scale with the unit",
+    (value, quote, unit) => {
+      const o = run(
+        {
+          observations: [observation("population", value, "ev_1", { unit })],
+          evidence: [textEvidence("ev_1", quote)],
+          pagesReviewed: [{ fieldId: "population", pages: [1] }],
+        },
+        onPage(quote),
+        "en-US",
+      ).observations[0];
+      expect(o.verification.fields.unit).toEqual(INCONCLUSIVE);
+      expect(o.verification.status).not.toBe("verified");
+    },
+  );
+
+  it("leaves a share written in words inconclusive when the model reads a share", () => {
+    const o = populationRead("Share: 100 per cent of residents.", ["share"]);
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
+  });
+
+  it("verifies an amount followed by a scale word the model left out of the unit (code reads no scale word)", () => {
+    const o = populationRead("The city had 100 million residents.", [
+      "absolute",
+    ]);
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
   });
 
   it("verifies a range joined by a word when the model reads an absolute amount (UNKNOWN_UNIT_RANGE_JOIN no longer reads 'to')", () => {

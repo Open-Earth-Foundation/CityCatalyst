@@ -106,13 +106,20 @@ export const INTERPRETATION_PERIODS = [
   "other",
   "unclear",
 ] as const;
+export const INTERPRETATION_SCOPES = [
+  "1",
+  "2",
+  "3",
+  "combined",
+  "unclear",
+] as const;
 
 /**
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
- * of amount a number is, and what its printed year is to it. Code cannot read
- * natural language reliably, so it only checks the words the model cites and
- * leaves anything unusual inconclusive.
+ * of amount a number is, what its printed year is to it and which scope its
+ * printed scope names. Code cannot read natural language reliably, so it only
+ * checks the words the model cites and leaves anything unusual inconclusive.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -128,6 +135,14 @@ export interface Interpretation {
    * printed. The year claim verifies only as the reporting period.
    */
   period: (typeof INTERPRETATION_PERIODS)[number] | null;
+  /**
+   * The GHG scope the printed scope names, in whatever language it is printed
+   * ("Scope 1", "Escopo 1", "Alcance 1"): `combined` when it names more than
+   * one ("Scope 1 and 2", "Escopo 1+2"), `unclear` when the model cannot
+   * tell. Null when no scope is printed or the field has no scope claim. The
+   * scope claim verifies only as one scope.
+   */
+  scope: (typeof INTERPRETATION_SCOPES)[number] | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
@@ -140,6 +155,7 @@ const interpretationSchema = z.strictObject({
   // model's reading must not fail the whole run.
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
+  scope: z.enum(INTERPRETATION_SCOPES).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),
 });

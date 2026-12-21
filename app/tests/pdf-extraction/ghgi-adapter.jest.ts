@@ -1,5 +1,8 @@
 import Decimal from "decimal.js";
-import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
+import type {
+  CheckedObservation,
+  Interpretation,
+} from "@/backend/pdf-extraction/contracts";
 import { convert } from "@/backend/pdf-extraction/normalize";
 import {
   checkComparableTotals,
@@ -14,7 +17,11 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import { loadAdapterPrompt } from "@/backend/pdf-extraction/registry";
 import * as z from "zod/v4";
-import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_TEXT,
+  scopeReading,
+} from "./fixtures/interpretations";
 
 function obs(
   n: number,
@@ -22,18 +29,21 @@ function obs(
   opts: {
     componentOf?: number | null;
     scope?: string | null;
+    /** The model's scope reading; defaults to the one the printed scope names. */
+    scopeReading?: Interpretation["scope"];
     year?: string | null;
     reference?: string | null;
     notation?: string;
   } = {},
 ): CheckedObservation {
+  const scope = opts.scope === undefined ? "Scope 1" : opts.scope;
   return {
     observationId: `obs_${n}`,
     fieldId: "ghgi.emissions_cell",
     printed: {
       value: opts.notation ?? normalized ?? "x",
       unit: "t",
-      scope: opts.scope === undefined ? "1" : opts.scope,
+      scope,
       year: opts.year === undefined ? "2022" : opts.year,
       rowLabel: null,
       reference: opts.reference ?? null,
@@ -46,8 +56,14 @@ function obs(
     normalized: normalized
       ? { value: normalized, unit: "t_CO2e", rule: "identity" }
       : null,
-    interpretation: opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
-    verification: { status: "verified", fields: {}, ruleVersion: "2+1" },
+    interpretation: {
+      ...(opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
+      scope:
+        opts.scopeReading === undefined
+          ? scopeReading(scope)
+          : opts.scopeReading,
+    },
+    verification: { status: "verified", fields: {}, ruleVersion: "3+1" },
   };
 }
 
@@ -201,26 +217,40 @@ describe("createGpcReferenceCheck", () => {
 });
 
 describe("checkScopeResolved", () => {
-  it.each([null, "Scope 1+2", "Other", "Scope 4", "1", ""])(
-    "flags the printed scope %j",
-    (scope) => {
-      expect(checkScopeResolved([obs(1, "1", { scope })])).toEqual([
-        {
-          id: "i1",
-          code: "scope_unresolved",
-          observationId: "obs_1",
-          field: "scope",
-        },
-      ]);
-    },
-  );
+  it.each<[string | null, Interpretation["scope"]]>([
+    [null, null],
+    ["Scope 1+2", "combined"],
+    ["Escopo 1 e 2", "combined"],
+    ["Alcance 1 y 2", "combined"],
+    ["Other", "unclear"],
+    ["Scope 4", "unclear"],
+    ["Scope 1", null],
+    [null, "1"],
+  ])("flags the printed scope %j read as %j", (scope, reading) => {
+    expect(
+      checkScopeResolved([obs(1, "1", { scope, scopeReading: reading })]),
+    ).toEqual([
+      {
+        id: "i1",
+        code: "scope_unresolved",
+        observationId: "obs_1",
+        field: "scope",
+      },
+    ]);
+  });
 
-  it.each(["Scope 1", "scope1", "SCOPE 3", "Scope 2"])(
-    "accepts the printed scope %j",
-    (scope) => {
-      expect(checkScopeResolved([obs(1, "1", { scope })])).toEqual([]);
-    },
-  );
+  it.each<[string, Interpretation["scope"]]>([
+    ["Scope 1", "1"],
+    ["scope1", "1"],
+    ["SCOPE 3", "3"],
+    ["Escopo 1", "1"],
+    ["Alcance 2", "2"],
+    ["1", "1"],
+  ])("accepts the printed scope %j read as %j", (scope, reading) => {
+    expect(
+      checkScopeResolved([obs(1, "1", { scope, scopeReading: reading })]),
+    ).toEqual([]);
+  });
 
   it("numbers issues in output order", () => {
     expect(
@@ -299,6 +329,12 @@ describe("co2eConversion", () => {
     ["ktCO2e", "kt_CO2e"],
     ["MtCO2e", "Mt_CO2e"],
   ])("%s -> %s", (p, u) => expect(co2eConversion.canonicalUnit(p)).toBe(u));
+  // Code reads no English word: "equivalent" spelled out is the model's to
+  // report as CO2e, or it stays an unsupported unit.
+  it.each(["t CO2 equivalent", "tonnes CO2 equivalents", "t CO2-equivalent"])(
+    "%s is unsupported (no English word in the CO2e suffix)",
+    (p) => expect(co2eConversion.canonicalUnit(p)).toBeNull(),
+  );
   it.each([[null], [""], ["MWh"], ["t"], ["tCO2"]])("%s is unsupported", (p) =>
     expect(co2eConversion.canonicalUnit(p as string | null)).toBeNull(),
   );

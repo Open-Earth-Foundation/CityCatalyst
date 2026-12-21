@@ -22,6 +22,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  scopeReading,
 } from "./fixtures/interpretations";
 
 type Evidence = CandidateOutput["evidence"][number];
@@ -44,6 +45,8 @@ interface ObsInput {
   extraEvidence?: Evidence[];
   /** Defaults to an affirmed amount, with a reporting period when a year is printed. */
   interpretation?: Interpretation;
+  /** The model's scope reading; defaults to the one the printed scope names. */
+  scopeReading?: Interpretation["scope"];
 }
 
 const verify = (
@@ -80,13 +83,18 @@ function observation(input: ObsInput): Observation {
     claimEvidence,
     componentOf: null,
     group: null,
-    interpretation:
-      input.interpretation ??
-      (input.valueKind === "notation"
-        ? AFFIRMED_TEXT
-        : printed.year === null
-          ? AFFIRMED_AMOUNT
-          : AFFIRMED_AMOUNT_IN_YEAR),
+    interpretation: {
+      ...(input.interpretation ??
+        (input.valueKind === "notation"
+          ? AFFIRMED_TEXT
+          : printed.year === null
+            ? AFFIRMED_AMOUNT
+            : AFFIRMED_AMOUNT_IN_YEAR)),
+      scope:
+        input.scopeReading === undefined
+          ? scopeReading(printed.scope)
+          : input.scopeReading,
+    },
   };
 }
 
@@ -141,13 +149,98 @@ describe("verifyObservations, value", () => {
     expect(v.issues).toEqual([]);
   });
 
-  it("leaves conflicting compact scopes in one sentence inconclusive", () => {
-    const quote = "Scope1 excludes the 1,200 tCO2e reported for Scope2.";
+  it("leaves a scope the model reads as combined inconclusive", () => {
+    const quote = "Escopo 1 e 2: 1,200 tCO2e.";
     const [v] = verify(
-      obs({ quote, scope: "Scope1" }),
+      obs({ quote, scope: "Escopo 1 e 2", scopeReading: "combined" }),
       pageMap({ page: 1, text: quote, tables: [] }),
     );
-    expect(v.fields.scope?.status).toBe("inconclusive");
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  describe("the claimed scope label printed with another digit", () => {
+    // Code reads no scope word: it only looks for the model's own label with
+    // another digit in the clause, in whatever language the label is printed.
+    const scopeOf = (text: string, input: ObsInput) =>
+      verify(obs(input), pageMap({ page: 1, text, tables: [] }))[0].fields
+        .scope;
+    const INCONCLUSIVE = {
+      status: "inconclusive",
+      issue: "visual_review_required",
+    };
+    const VERIFIED = { status: "verified", method: "in_quote" };
+
+    it.each([
+      [
+        "Scope1 excludes the 1,200 tCO2e reported for Scope2.",
+        "Scope1 excludes the 1,200 tCO2e reported for Scope2.",
+        "1,200",
+        "Scope1",
+      ],
+      [
+        "Escopo 1: 1.200 tCO2e, Escopo 2: 800 tCO2e.",
+        "Escopo 1: 1.200 tCO2e",
+        "1.200",
+        "Escopo 1",
+      ],
+      [
+        "Escopo 1 exclui os 1.200 tCO2e do escopo 2.",
+        "Escopo 1 exclui os 1.200 tCO2e",
+        "1.200",
+        "Escopo 1",
+      ],
+      [
+        "Alcance 1 sin los 1.200 tCO2e del Alcance 3.",
+        "Alcance 1 sin los 1.200 tCO2e",
+        "1.200",
+        "Alcance 1",
+      ],
+    ])(
+      "leaves the scope inconclusive on the page %j quoted as %j",
+      (text, quote, value, scope) => {
+        expect(scopeOf(text, { value, quote, scope })).toEqual(INCONCLUSIVE);
+      },
+    );
+
+    // Another number would leave the scope inconclusive on its own, so the
+    // controls print none: a glued digit is part of a name, and the year is
+    // the observation's own.
+    it.each([
+      ["Scope 1: 1,200 tCO2e", null],
+      ["Scope 1 emissions were 1,200 tCO2e in 2022.", "2022"],
+      ["Scope 1: 1,200 tCO2e for the Scope 2022 plan.", "2022"],
+      ["Scope 1 1,200 tCO2e, as in the Scope 1 table.", null],
+      ["Scope 1: 1,200 tCO2e from the Microscope2 lab.", null],
+    ])("verifies the scope on the page %j", (text, year) => {
+      expect(
+        scopeOf(text, { value: "1,200", quote: text, scope: "Scope 1", year }),
+      ).toEqual(VERIFIED);
+    });
+
+    it("skips a label without a prefix", () => {
+      const text = "1: 1,200 tCO2e, 2: none.";
+      expect(
+        scopeOf(text, { value: "1,200", quote: text, scope: "1" })?.status,
+      ).not.toBe("failed");
+    });
+  });
+
+  it("verifies a Portuguese scope read as scope 1", () => {
+    const quote = "Escopo 1: 1.200 tCO2e";
+    const [v] = verify(
+      obs({ value: "1.200", quote, scope: "Escopo 1" }),
+      pageMap({ page: 1, text: quote, tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+    expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.status).toBe("verified");
   });
 
   it("does not attach a scope from a separate sentence to the amount", () => {
@@ -846,12 +939,12 @@ describe("table context", () => {
       ...input,
     });
 
-  it("leaves conflicting compact scopes in a single header inconclusive", () => {
-    const header = "Scope1 excluding Scope2";
+  it("leaves a header scope the model reads as combined inconclusive", () => {
+    const header = "Alcance 1 y 2";
     const rowLabel = table.rows[0][0];
     const [v] = verify(
       tableObs({
-        scope: "Scope1",
+        scope: header,
         locator: { rowLabel, columnHeader: header },
       }),
       pageMap({
@@ -860,8 +953,34 @@ describe("table context", () => {
         tables: [{ ...table, headers: ["Sector", header, "Other"] }],
       }),
     );
-    expect(v.fields.scope?.status).toBe("inconclusive");
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
   });
+
+  it.each(["Scope1 excluding Scope2", "Escopo 1 sem escopo 3"])(
+    "does not verify a scope from the header %j, which names another",
+    (header) => {
+      const rowLabel = table.rows[0][0];
+      const [v] = verify(
+        tableObs({
+          scope: header.startsWith("Scope1") ? "Scope1" : "Escopo 1",
+          locator: { rowLabel, columnHeader: header },
+        }),
+        pageMap({
+          page: 46,
+          text: "...",
+          tables: [{ ...table, headers: ["Sector", header, "Other"] }],
+        }),
+      );
+      expect(v.fields.scope).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
 
   it("does not verify a parent GPC reference from a more specific row", () => {
     const rowLabel = "I.1.1 Residential buildings";
@@ -948,7 +1067,7 @@ describe("table context", () => {
     });
   });
 
-  it("verifies a unit printed in another header of the same table", () => {
+  it("does not lend a unit printed in another header to a worded column (code reads no header word)", () => {
     const withUnit = {
       id: "p46_t1",
       headers: ["Sector (tCO2e)", "Scope 1", "Scope 2"],
@@ -959,8 +1078,8 @@ describe("table context", () => {
       pageMap({ page: 46, text: "...", tables: [withUnit] }),
     );
     expect(v.fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
     expect(v.fields.scope).toEqual({
       status: "verified",
@@ -968,22 +1087,25 @@ describe("table context", () => {
     });
   });
 
-  it("does not verify Scope 1 from a combined Scope 1 + 2 header", () => {
-    const combined = {
-      id: "p46_t1",
-      headers: ["Sector", "Scope 1 + 2", "Scope 3"],
-      rows: [["I.1 Residential buildings", "196,407", "12,300"]],
-    };
-    const [v] = verify(
-      tableObs({}),
-      pageMap({ page: 46, text: "...", tables: [combined] }),
-    );
-    expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.scope).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
+  it.each(["Scope 1", "Scope 1 + 2"])(
+    "does not verify the scope %j from a combined Scope 1 + 2 header",
+    (scope) => {
+      const combined = {
+        id: "p46_t1",
+        headers: ["Sector", "Scope 1 + 2", "Scope 3"],
+        rows: [["I.1 Residential buildings", "196,407", "12,300"]],
+      };
+      const [v] = verify(
+        tableObs({ scope }),
+        pageMap({ page: 46, text: "...", tables: [combined] }),
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.scope).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
 
   it("leaves a table value inconclusive when only the page text has the number", () => {
     const [v] = verify(
@@ -1073,11 +1195,14 @@ describe("table context", () => {
     });
   });
 
+  // A word the unit vocabulary does not know before the unit may scale it,
+  // in any language.
   it.each([
     [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
+    [["Sector", "Escopo 1 (mil toneladas CO2e)"], "toneladas CO2e"],
     [["Sector (tCO2e)", "Scope 1 (Gg CO2e)"], "tCO2e"],
     [["Sector", "Scope 1 ('000 tCO2e)"], "tCO2e"],
-    [["Sector (thousand tonnes CO2e)", "Scope 1"], "tonnes CO2e"],
+    [["Sector (thousand tonnes CO2e)", ""], "tonnes CO2e"],
   ])(
     "does not verify a unit from the unreadable header in %j",
     (headers, unit) => {
@@ -1105,8 +1230,8 @@ describe("table context", () => {
     [["Sector", "Scope 1 (1000s tCO2e)"]],
     [["Sector", "Scope 1 (x1000 tCO2e)"]],
     [["Sector (tCO2e)", "Scope 1 ('000)"]],
-    [["Sector (tCO2e)", "Scope 1 (thousand)"]],
-    [["Sector (tCO2e)", "Scope 1 (in thousands)"]],
+    [["Sector (tCO2e)", "Scope 1 (x1000)"]],
+    [["Sector (tCO2e)", "Scope 1 [\u00d710\u00b3]"]],
     [["Sector ('000)", "Scope 1 (tCO2e)"]],
   ])("does not verify tCO2e under a multiplier in %j", (headers) => {
     const table = {
@@ -1172,8 +1297,6 @@ describe("verifyObservations, number glued to a label", () => {
     )[0].fields.value?.status;
 
   it.each([
-    ["Residential Scope1 850.2 tCO2e", "850.2"],
-    ["Residential SCOPE3 410.8 tCO2e", "410.8"],
     ["Emissions CO2 850 per year", "850"],
     ["Row I.1 200 tCO2e", "200"],
     ["Row II.1.2 300 tCO2e", "300"],
@@ -1199,35 +1322,71 @@ describe("verifyObservations, number glued to a label", () => {
   ])("does not verify a number inside a label: %s claim %s", (text, claim) => {
     expect(status(text, claim)).not.toBe("verified");
   });
+
+  // Code reads no scope word: without the printed scope, "Scope1 850.2" could
+  // be a label glued to "1 850.2", so nothing in it is read.
+  it.each([
+    ["Residential Scope1 850.2 tCO2e", "850.2"],
+    ["Residential SCOPE3 410.8 tCO2e", "410.8"],
+  ])("does not verify %s claim %s without a printed scope", (text, claim) => {
+    expect(status(text, claim)).not.toBe("verified");
+  });
+
+  it.each([
+    ["Residential Scope1 850.2 tCO2e", "850.2", "Scope1"],
+    ["Residential SCOPE3 410.8 tCO2e", "410.8", "SCOPE3"],
+    ["Residencial Escopo1 850,2 tCO2e", "850,2", "Escopo1"],
+  ])(
+    "starts the number after the printed scope: %s claim %s",
+    (text, claim, scope) => {
+      expect(
+        verify(
+          obs({ value: claim, scope, unit: null, quote: text }),
+          pageMap({ page: 1, text, tables: [] }),
+        )[0].fields.value?.status,
+      ).toBe("verified");
+    },
+  );
 });
 
 describe("verifyObservations, spaced scope label and marks (R23)", () => {
-  const value = (text: string, claim: string) =>
+  const value = (text: string, claim: string, scope: string | null = null) =>
     verify(
-      obs({ value: claim, scope: null, unit: null, quote: text }),
+      obs({ value: claim, scope, unit: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
     )[0].fields.value;
 
+  // The observation's own printed scope is blanked out before numbers are
+  // read, in whatever language it is printed.
   it.each([
-    ["Commercial Scope 1 850.2 tCO2e", "850.2"],
-    ["Scope 2 800 tCO2e in total", "800"],
-    ["Residential SCOPE 3 410.8 tCO2e", "410.8"],
-    ["Emissions Scope 1\n200 tCO2e", "200"],
-  ])("starts the number after a spaced scope label: %j", (text, claim) => {
-    expect(value(text, claim)).toEqual({
+    ["Commercial Scope 1 850.2 tCO2e", "850.2", "Scope 1"],
+    ["Scope 2 800 tCO2e in total", "800", "Scope 2"],
+    ["Residential SCOPE 3 410.8 tCO2e", "410.8", "SCOPE 3"],
+    ["Emissions Scope 1\n200 tCO2e", "200", "Scope 1"],
+    ["Comercial Escopo 1 850,2 tCO2e", "850,2", "Escopo 1"],
+    ["Comercial Alcance 1 850,2 tCO2e", "850,2", "Alcance 1"],
+  ])("starts the number after the printed scope: %j", (text, claim, scope) => {
+    expect(value(text, claim, scope)).toEqual({
       status: "verified",
       method: "exact_text",
     });
   });
 
   it.each([
-    ["Commercial Scope 1 850.2 tCO2e", "1 850.2"],
-    ["Scope 1 emissions total: 1,200 tCO2e", "1"],
-    ["Scope 2 800 tCO2e in total", "2 800"],
-    ["Share of total (.5) per cent", "5"],
-    ["Share of total 0,.5 per cent", "5"],
-  ])("does not verify %j claim %s", (text, claim) => {
-    expect(value(text, claim)?.status).not.toBe("verified");
+    ["Commercial Scope 1 850.2 tCO2e", "1 850.2", "Scope 1"],
+    ["Comercial Escopo 1 850,2 tCO2e", "1 850,2", "Escopo 1"],
+    ["Scope 1 emissions total: 1,200 tCO2e", "1", "Scope 1"],
+    ["Scope 2 800 tCO2e in total", "2 800", "Scope 2"],
+    ["Share of total (.5) per cent", "5", null],
+    ["Share of total 0,.5 per cent", "5", null],
+  ])("does not verify %j claim %s", (text, claim, scope) => {
+    expect(value(text, claim, scope)?.status).not.toBe("verified");
+  });
+
+  it("reads the digits after a scope the model did not report as one number (code reads no scope word)", () => {
+    expect(value("Commercial Scope 1 850.2 tCO2e", "850.2")?.status).not.toBe(
+      "verified",
+    );
   });
 
   it.each([
@@ -1243,9 +1402,16 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
   });
 
   it("agrees with containsWholeNumber", () => {
-    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "850.2")).toBe(true);
-    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1 850.2")).toBe(false);
-    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1")).toBe(false);
+    const scope = ["Scope 1"];
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "850.2", scope)).toBe(
+      true,
+    );
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1 850.2", scope)).toBe(
+      false,
+    );
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1", scope)).toBe(false);
+    // Without the printed scope only digits and separators are read.
+    expect(containsWholeNumber("Scope 1 850.2 tCO2e", "1 850.2")).toBe(true);
   });
 });
 
@@ -1674,8 +1840,8 @@ describe("a column header with its own unit (R31)", () => {
     });
   });
 
-  it("still lends tCO2e to a plain Scope 1 column", () => {
-    expect(unitFor("Scope 1").fields.unit).toEqual({
+  it("still lends tCO2e to a plain year column", () => {
+    expect(unitFor("2022").fields.unit).toEqual({
       status: "verified",
       method: "column_header",
     });
@@ -1690,16 +1856,15 @@ describe("a multiplier right after the unit (R32)", () => {
     )[0];
 
   it.each([
-    [
-      "Residential 1,200 tCO2e (thousands)",
-      "Residential 1,200 tCO2e (thousands)",
-    ],
-    ["Residential 1,200 tCO2e (thousands)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e ('000)", "Residential 1,200 tCO2e ('000)"],
     ["Residential 1,200 tCO2e ('000) in Scope 1", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e (000s) in Scope 1", "Residential 1,200 tCO2e"],
-    ["Residential 1,200 tCO2e [in thousands]", "Residential 1,200 tCO2e"],
-    ["Residential 1,200 tCO2e thousand in Scope 1", "Residential 1,200 tCO2e"],
-    ["Residential 1,200 tCO2e (millions)", "Residential 1,200 tCO2e"],
+    ["Residential 1,200 tCO2e [x1000]", "Residential 1,200 tCO2e"],
+    [
+      "Residential 1,200 tCO2e \u00d710\u00b3 in Scope 1",
+      "Residential 1,200 tCO2e",
+    ],
+    ["Residential 1,200 tCO2e k in Scope 1", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e \u2019000 in Scope 1", "Residential 1,200 tCO2e"],
   ])("leaves the unit inconclusive for %j quoted as %j", (text, quote) => {
     const v = prose(text, quote);
@@ -1710,10 +1875,21 @@ describe("a multiplier right after the unit (R32)", () => {
     });
   });
 
+  it("verifies the unit before a scale written in words: the model reports it with the unit", () => {
+    // Code reads no scale word. The prompt asks the model to copy a printed
+    // scale into printed.unit ("tCO2e (thousands)"), which the unit
+    // vocabulary does not convert.
+    const v = prose(
+      "Residential 1,200 tCO2e (thousands)",
+      "Residential 1,200 tCO2e",
+    );
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
   it.each([
-    [["Sector", "Scope 1 (tCO2e) (thousands)"]],
+    [["Sector", "Scope 1 (tCO2e) (x1000)"]],
     [["Sector", "Scope 1 tCO2e ('000)"]],
-    [["Sector (tCO2e) (000s)", "Scope 1"]],
+    [["Sector (tCO2e) (000s)", ""]],
   ])(
     "leaves a header multiplier after the unit inconclusive: %j",
     (headers) => {
@@ -1785,7 +1961,7 @@ describe("a table cell that prints its own unit (R33)", () => {
   );
 
   it("still lends tCO2e to a plain numeric cell", () => {
-    expect(unitForCell("Scope 1", "1,200", "1,200").fields.unit).toEqual({
+    expect(unitForCell("2022", "1,200", "1,200").fields.unit).toEqual({
       status: "verified",
       method: "column_header",
     });
@@ -1837,8 +2013,8 @@ describe("a ratio column (R34)", () => {
     });
   });
 
-  it("still lends tCO2e to a plain Scope 1 column", () => {
-    expect(unitFor("Scope 1").fields.unit).toEqual({
+  it("still lends tCO2e to a plain year column", () => {
+    expect(unitFor("2022").fields.unit).toEqual({
       status: "verified",
       method: "column_header",
     });
@@ -1886,6 +2062,13 @@ describe("columns that may borrow the row-label unit (R35)", () => {
     ["HFCs"],
     ["Scope 1 total"],
     ["Notes"],
+    // Code reads no header word, so a scope or total column borrows nothing.
+    ["Scope 1"],
+    ["scope3"],
+    ["Total"],
+    ["**Scope 1**"],
+    ["Escopo 1"],
+    ["Alcance 2"],
   ])("does not lend the row-label unit to a column headed %j", (header) => {
     const v = unitFor(header);
     expect(v.fields.value?.status).toBe("verified");
@@ -1895,26 +2078,20 @@ describe("columns that may borrow the row-label unit (R35)", () => {
     });
   });
 
-  it.each([
-    ["Scope 1"],
-    ["Scope 2"],
-    ["scope3"],
-    ["Total"],
-    ["2022"],
-    ["**Scope 1**"],
-    ["_Total_"],
-    [""],
-  ])("lends the row-label unit to a column headed %j", (header) => {
-    expect(unitFor(header).fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
-    });
-  });
+  it.each([["2022"], ["**2022**"], ["_2022_"], [""]])(
+    "lends the row-label unit to a column headed %j",
+    (header) => {
+      expect(unitFor(header).fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
 
   it.each([["**12.5**"], ["-12.5"]])(
     "lends the row-label unit to the bare cell %j",
     (cell) => {
-      expect(unitFor("Scope 1", cell).fields.unit).toEqual({
+      expect(unitFor("2022", cell).fields.unit).toEqual({
         status: "verified",
         method: "column_header",
       });
@@ -2410,12 +2587,6 @@ describe("the page clause around the quote", () => {
       "1200.5",
       "Scope 2",
     ],
-    [
-      "Scope 1 - 1200.5 tCO2e - Scope 2 - 800.2 tCO2e",
-      "1200.5 tCO2e - Scope 2",
-      "1200.5",
-      "Scope 2",
-    ],
     // The same amount twice: the other label still shows a second reading.
     [
       "Scope 1: 800.2 tCO2e Scope 2: 800.2 tCO2e",
@@ -2439,6 +2610,19 @@ describe("the page clause around the quote", () => {
       expect(v.status).toBe("inconclusive");
     },
   );
+
+  it("leaves the amount after another scope's digit and a dash inconclusive", () => {
+    // Only the claimed "Scope 2" is blanked out, so the "1 - 1200.5" before
+    // the amount reads like a range.
+    const v = context("Scope 1 - 1200.5 tCO2e - Scope 2 - 800.2 tCO2e", {
+      value: "1200.5",
+      scope: "Scope 2",
+      quote: "1200.5 tCO2e - Scope 2",
+    });
+    expect(v.fields.value).toEqual(INCONCLUSIVE);
+    expect(v.fields.scope).toEqual(INCONCLUSIVE);
+    expect(v.status).toBe("inconclusive");
+  });
 
   it.each([
     [
@@ -2725,6 +2909,7 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
   });
 
   it.each([
+    // Claimed as Scope 1 alone, the other scope's digit is another number.
     ["Scope 1 and 2 emissions were 900 tCO2e", "Scope 1"],
     ["Scope 1+2 emissions were 900 tCO2e", "Scope 1"],
     ["Scope 1 + 2 emissions were 900 tCO2e", "Scope 1"],
@@ -2737,11 +2922,15 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
     ["Scope 1 to 3 emissions were 900 tCO2e", "Scope 1"],
     ["Scope 1-3: 900 tCO2e", "Scope 1"],
     ["Scope 1 and 2, 900 tCO2e", "Scope 1"],
-    // A separator glued on both sides joins two scopes, whatever follows.
-    ["Scope 1-2 900 tCO2e", "Scope 1"],
-    ["Scope 1/2 900 tCO2e", "Scope 1"],
-    ["Scope 1\u20133 900 tCO2e", "Scope 1"],
-    ["Scope 1-Scope 2 900 tCO2e", "Scope 1"],
+    // The model reads the whole printed label as combined, in any language.
+    ["Scope 1 and 2 emissions were 900 tCO2e", "Scope 1 and 2"],
+    ["Scope 1-2 900 tCO2e", "Scope 1-2"],
+    ["Scope 1/2 900 tCO2e", "Scope 1/2"],
+    ["Scope 1\u20133 900 tCO2e", "Scope 1\u20133"],
+    ["Scope 1-Scope 2 900 tCO2e", "Scope 1-Scope 2"],
+    ["Escopo 1 e 2: 900 tCO2e", "Escopo 1 e 2"],
+    ["Escopos 1+2 900 tCO2e", "Escopos 1+2"],
+    ["Alcance 1 y 2: 900 tCO2e", "Alcance 1 y 2"],
   ])(
     "still leaves the scope of the combined label in %j inconclusive",
     (text, scope) => {

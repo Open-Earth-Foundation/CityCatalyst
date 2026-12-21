@@ -58,13 +58,14 @@ describe("careful readings", () => {
     },
   );
 
-  it("expects an observation verified only for an affirmed absolute amount of its reporting period", () => {
+  it("expects an observation verified only for an affirmed absolute amount of one scope and its reporting period", () => {
     const verifiedReadings = (c: EvalCase) => {
-      const { statement, quantity, period } = c.expectedInterpretation;
+      const { statement, quantity, period, scope } = c.expectedInterpretation;
       return (
         statement === "affirmed" &&
         quantity?.join() === "absolute" &&
-        (period === null || period === "reporting")
+        (period === null || period === "reporting") &&
+        (scope === "1" || scope === "2" || scope === "3")
       );
     };
     expect(

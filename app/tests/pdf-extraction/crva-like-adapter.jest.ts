@@ -62,7 +62,8 @@ const observation = (
   claimEvidence: { value: evidenceId },
   componentOf: null,
   group,
-  interpretation: AFFIRMED_TEXT,
+  // This adapter has no scope claim, so the reading names no scope.
+  interpretation: { ...AFFIRMED_TEXT, scope: null },
 });
 
 const MERI_DESCRIPTION =

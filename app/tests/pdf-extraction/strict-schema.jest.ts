@@ -99,6 +99,7 @@ describe("strict candidate output", () => {
           statement: "affirmed",
           quantity: ["absolute"],
           period: "reporting",
+          scope: null,
           reason: "The sentence states the number of residents.",
           reasonQuote: null,
         },
@@ -151,22 +152,26 @@ describe("strict candidate output", () => {
     );
   });
 
-  it.each(["statement", "quantity", "period", "reason", "reasonQuote"])(
-    "rejects an interpretation that omits %s",
-    (key) => {
-      const [observation] = output.observations;
-      const {
-        [key as keyof typeof observation.interpretation]: _omitted,
-        ...interpretation
-      } = observation.interpretation;
-      expect(() =>
-        parse({
-          ...output,
-          observations: [{ ...observation, interpretation }],
-        }),
-      ).toThrow(invalid);
-    },
-  );
+  it.each([
+    "statement",
+    "quantity",
+    "period",
+    "scope",
+    "reason",
+    "reasonQuote",
+  ])("rejects an interpretation that omits %s", (key) => {
+    const [observation] = output.observations;
+    const {
+      [key as keyof typeof observation.interpretation]: _omitted,
+      ...interpretation
+    } = observation.interpretation;
+    expect(() =>
+      parse({
+        ...output,
+        observations: [{ ...observation, interpretation }],
+      }),
+    ).toThrow(invalid);
+  });
 
   it.each<[string, unknown]>([
     ["statement", "affirmed"],
@@ -186,6 +191,11 @@ describe("strict candidate output", () => {
     ["period", "other"],
     ["period", "unclear"],
     ["period", null],
+    ["scope", "1"],
+    ["scope", "2"],
+    ["scope", "3"],
+    ["scope", "combined"],
+    ["scope", "unclear"],
   ])("accepts an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };
@@ -200,6 +210,10 @@ describe("strict candidate output", () => {
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
     ["period", "baseline"],
+    // The model names the scope; the printed text stays in printed.scope.
+    ["scope", "Scope 1"],
+    ["scope", "4"],
+    ["scope", 1],
   ])("rejects an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };

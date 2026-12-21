@@ -34,6 +34,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -63,6 +64,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -92,6 +94,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }
@@ -121,6 +124,7 @@
             "statement": "affirmed",
             "quantity": ["absolute"],
             "period": null,
+            "scope": "1",
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
           }

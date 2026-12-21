@@ -29,6 +29,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  scopeReading,
 } from "./fixtures/interpretations";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
@@ -107,21 +108,24 @@ describe("checked evidence for a single observation", () => {
     otherEvidence: Evidence[] = [],
     adapter: ExtractionAdapter = ghgiAdapter,
     interpretation?: Interpretation,
+    /** The model's scope reading; defaults to the one the printed scope names. */
+    scope?: Interpretation["scope"],
   ) {
+    const claims = {
+      value: "1.25",
+      unit: "tCO2e",
+      scope: "Scope 1",
+      year: null,
+      rowLabel: null,
+      reference: null,
+      ...printed,
+    };
     const data: CandidateOutput = {
       observations: [
         {
           fieldId: "ghgi.emissions_cell",
           valueKind: "value",
-          printed: {
-            value: "1.25",
-            unit: "tCO2e",
-            scope: "Scope 1",
-            year: null,
-            rowLabel: null,
-            reference: null,
-            ...printed,
-          },
+          printed: claims,
           claimEvidence: {
             ...Object.fromEntries(adapter.claims.map((c) => [c, null])),
             value: valueEvidence.id,
@@ -129,9 +133,13 @@ describe("checked evidence for a single observation", () => {
           },
           componentOf: null,
           group: null,
-          interpretation:
-            interpretation ??
-            (printed.year == null ? AFFIRMED_AMOUNT : AFFIRMED_AMOUNT_IN_YEAR),
+          interpretation: {
+            ...(interpretation ??
+              (printed.year == null
+                ? AFFIRMED_AMOUNT
+                : AFFIRMED_AMOUNT_IN_YEAR)),
+            scope: scope === undefined ? scopeReading(claims.scope) : scope,
+          },
         },
       ],
       evidence: [valueEvidence, ...otherEvidence].map((e) => ({
@@ -184,6 +192,7 @@ describe("checked evidence for a single observation", () => {
     scope: string | null,
     quote: string,
     adapter: ExtractionAdapter = ghgiAdapter,
+    reading?: Interpretation["scope"],
   ) {
     return checkResult(
       quote,
@@ -194,6 +203,8 @@ describe("checked evidence for a single observation", () => {
         : { scope: "sentence", unit: "sentence" },
       [],
       adapter,
+      undefined,
+      reading,
     );
   }
 
@@ -567,7 +578,7 @@ describe("checked evidence for a single observation", () => {
   );
 
   it.each([
-    ["Scope 1", "1.25 tCO2e", "tCO2e", "1.25"],
+    ["2022", "1.25 tCO2e", "tCO2e", "1.25"],
     [
       "Scope 1 (million tonnes CO2e)",
       "1.25 million tonnes CO2e",
@@ -604,6 +615,19 @@ describe("checked evidence for a single observation", () => {
       columnHeader,
     );
     expect(observation.verification.fields.unit?.status).not.toBe("verified");
+    expect(observation.normalized).toBeNull();
+  });
+
+  it("leaves a cell's own unit under a worded header inconclusive (code reads no header word)", () => {
+    // "Scope 1 per capita" would make "1.25 tCO2e" a rate.
+    const observation = table(
+      "1.25 tCO2e",
+      { unit: "tCO2e" },
+      { scope: "cell", unit: "cell" },
+      [],
+      "Scope 1",
+    );
+    expect(observation.verification.fields.unit?.status).toBe("inconclusive");
     expect(observation.normalized).toBeNull();
   });
 
@@ -843,7 +867,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("2+1");
+    ).toBe("3+1");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {
@@ -883,21 +907,24 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe("1.25");
   });
 
-  it.each(["Scope 1 + Scope2", "Scope1 and Scope2"])(
-    "does not verify an individual scope for %s",
-    (scope) => {
-      const candidate = scope.startsWith("Scope1") ? "Scope1" : "Scope 1";
-      const quote = scope + " emissions were 1.25 tCO2e.";
-      const checked = check(
-        quote,
-        { id: "sentence", page: 1, kind: "text", quote },
-        { scope: candidate },
-        { scope: "sentence", unit: "sentence" },
-      );
-      expect(checked.verification.fields.scope?.status).toBe("inconclusive");
-      expect(checked.normalized?.value).toBe("1.25");
-    },
-  );
+  // The model reads the whole printed label as combined, in any language.
+  it.each([
+    "Scope 1 + Scope2",
+    "Scope1 and Scope2",
+    "Escopo 1 e Escopo 2",
+    "Alcance 1 y 2",
+  ])("does not verify an individual scope for %s", (scope) => {
+    const quote = scope + " emissions were 1.25 tCO2e.";
+    const checked = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { scope },
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(checked.interpretation.scope).toBe("combined");
+    expect(checked.verification.fields.scope?.status).toBe("inconclusive");
+    expect(checked.normalized?.value).toBe("1.25");
+  });
 
   it("does not verify a single scope when the citation clips a compound label", () => {
     const quote = "Emissions were 1.25 tCO2e across Scope 1";
@@ -916,9 +943,10 @@ describe("checked evidence for a single observation", () => {
     const observation = check(
       quote,
       { id: "sentence", page: 1, kind: "text", quote },
-      { scope: null },
-      { unit: "sentence" },
+      { scope: "Scope 1+2" },
+      { scope: "sentence", unit: "sentence" },
     );
+    expect(observation.verification.fields.unit?.status).toBe("verified");
     expect(observation.verification.fields.scope?.issue).toBe(
       "scope_unresolved",
     );
@@ -929,7 +957,7 @@ describe("checked evidence for a single observation", () => {
     ["Scope 1+2", "Scope 1+2 emissions: 1.25 tCO2e"],
     ["Other", "Other emissions: 1.25 tCO2e here"],
     ["Scope 4", "Scope 4 emissions: 1.25 tCO2e"],
-    ["1", "Scope 1 emissions: 1.25 tCO2e"],
+    ["Escopo 1+2", "Escopo 1+2 emissões: 1.25 tCO2e"],
   ])(
     "leaves the GHGI scope %j inconclusive as scope_unresolved",
     (scope, quote) => {
@@ -953,15 +981,19 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  it.each([["Scope 1"], ["scope1"], [" SCOPE 3 "]])(
-    "accepts the GHGI scope %j",
-    (scope) => {
-      const quote = `Residential ${scope.trim()} emissions: 1.25 tCO2e`;
-      expect(scoped(scope, quote).issues.map((i) => i.code)).not.toContain(
-        "scope_unresolved",
-      );
-    },
-  );
+  it.each([
+    ["Scope 1"],
+    ["scope1"],
+    [" SCOPE 3 "],
+    ["Escopo 1"],
+    ["Alcance 2"],
+    ["1"],
+  ])("accepts the GHGI scope %j", (scope) => {
+    const quote = `Residential ${scope.trim()} emissions: 1.25 tCO2e`;
+    expect(scoped(scope, quote).issues.map((i) => i.code)).not.toContain(
+      "scope_unresolved",
+    );
+  });
 
   it("leaves a null scope without outcome or issue when the adapter has no scope check", () => {
     const result = scoped(null, "Scope 1 emissions: 1.25 tCO2e", {
@@ -2058,8 +2090,10 @@ describe("a reported notation instead of a number", () => {
       },
       componentOf: null,
       group: null,
-      interpretation:
-        row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT,
+      interpretation: {
+        ...(row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
+        scope: scopeReading(row.scope === undefined ? "Scope 1" : row.scope),
+      },
     })),
     evidence: rows.map((row, i) => ({
       id: `e${i}`,
@@ -2239,7 +2273,11 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
           ),
           componentOf: null,
           group: null,
-          interpretation,
+          // The scope reading names the printed scope.
+          interpretation: {
+            ...interpretation,
+            scope: scopeReading(full.scope),
+          },
         },
       ],
       evidence: [{ id: "e1", page: 1, ...evidence }],

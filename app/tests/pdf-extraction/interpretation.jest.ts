@@ -143,6 +143,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       statement: "affirmed",
       quantity: ["per_unit"],
       period: null,
+      scope: "1",
       reason: "The amount is per resident, not a total.",
       reasonQuote: "for each resident",
     };
@@ -167,6 +168,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           statement: "affirmed",
           quantity: ["per_unit"],
           period: null,
+          scope: "1",
           reason: "The amount is per resident, not a total.",
           reasonQuote: "for each resident",
         },
@@ -191,6 +193,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           statement: "negated",
           quantity: ["absolute"],
           period: null,
+          scope: scope === null ? null : "1",
           reason: "The sentence says the amount was not reached.",
           reasonQuote,
         },
@@ -269,6 +272,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         statement: "negated",
         quantity: ["absolute"],
         period: null,
+        scope: "1",
         reason: "The sentence denies the amount.",
         reasonQuote: "were NOT 1200",
       },
@@ -293,6 +297,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       statement: "negated",
       quantity: ["per_unit"],
       period: null,
+      scope: "1",
       reason: "Made up.",
       reasonQuote: "not in the quote",
     });
@@ -553,6 +558,105 @@ describe("the model's reading of a GHGI amount's printed year", () => {
   });
 });
 
+describe("the model's reading of a GHGI amount's printed scope", () => {
+  it.each([
+    ["Escopo 1", "Residencial Escopo 1: 1200 tCO2e.", "1"],
+    ["Alcance 2", "Residencial Alcance 2: 1200 tCO2e.", "2"],
+    ["Scope 3", "Residential Scope 3: 1200 tCO2e.", "3"],
+  ] as const)(
+    "verifies %s read as one scope, whatever its language",
+    (scope, sentence, reading) => {
+      const result = ghgiProse(
+        "1200",
+        sentence,
+        { ...AFFIRMED_AMOUNT, scope: reading },
+        scope,
+      );
+      const [o] = result.observations;
+      expect(o.verification.fields.scope).toEqual({
+        status: "verified",
+        method: "in_quote",
+      });
+      expect(o.verification.status).toBe("verified");
+      expect(result.issues).toEqual([]);
+    },
+  );
+
+  it.each(["combined", "unclear"] as const)(
+    "leaves a scope the model reads as %s unresolved and keeps the amount",
+    (reading) => {
+      const result = ghgiProse(
+        "1200",
+        "Residencial Escopo 1+2: 1200 tCO2e.",
+        { ...AFFIRMED_AMOUNT, scope: reading },
+        "Escopo 1+2",
+      );
+      const [o] = result.observations;
+      expect(o.verification.fields.scope).toEqual({
+        status: "inconclusive",
+        issue: "scope_unresolved",
+      });
+      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.normalized?.value).toBe("1200");
+      expect(result.issues.map((i) => [i.code, i.field])).toEqual([
+        ["visual_review_required", "scope"],
+        ["scope_unresolved", "scope"],
+      ]);
+    },
+  );
+
+  it("leaves a printed scope without a reading inconclusive", () => {
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
+      ...AFFIRMED_AMOUNT,
+      scope: null,
+    });
+    const [o] = result.observations;
+    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(o.verification.fields.scope?.status).toBe("inconclusive");
+    expect(interpretationIssues(result)).toEqual([
+      ["interpretation_flagged", "scope"],
+    ]);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          field: "scope",
+          detail: expect.objectContaining({
+            check: "scope_without_reading",
+            scope: null,
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it("leaves the amount inconclusive when the model reads a scope that is not printed", () => {
+    const result = ghgiProse(
+      "1200",
+      ABSOLUTE_SENTENCE,
+      { ...AFFIRMED_AMOUNT, scope: "1" },
+      null,
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          field: "value",
+          detail: expect.objectContaining({
+            check: "reading_without_scope",
+            scope: "1",
+          }),
+        }),
+      ]),
+    );
+  });
+});
+
 describe("the model's interpretation of a GHGI notation", () => {
   const notation = (interpretation: Interpretation) =>
     run(
@@ -629,7 +733,8 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        interpretation,
+        // This adapter has no scope claim, so the reading names no scope.
+        interpretation: { ...interpretation, scope: null },
       },
       "Flooding affects the eastern districts.",
       onPage(PAGE),
@@ -652,7 +757,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: "e1" },
         componentOf: null,
         group: null,
-        interpretation,
+        interpretation: { ...interpretation, scope: null },
       },
       "The city had 125,000 residents in 2024.",
       onPage(PAGE),

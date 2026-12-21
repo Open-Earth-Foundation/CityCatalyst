@@ -15,7 +15,6 @@ import {
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
-import { checkScopeResolved } from "@/backend/pdf-extraction/adapters/ghgi-inventory/checks";
 import type {
   CandidateOutput,
   ClaimField,
@@ -76,18 +75,11 @@ export function loadCases(): EvalCase[] {
 }
 
 /**
- * GHGI's scope check only knows "Scope 1-3", so every Portuguese or Spanish
- * row would stay inconclusive for that reason alone and hide what the reading
- * decides. The evaluation runs without it.
+ * The shipped GHGI adapter, scope check included: the check takes the scope
+ * from the reading (`interpretation.scope`), so a Portuguese or Spanish row
+ * ("Escopo 1", "Alcance 1") resolves like an English one.
  */
-const evalAdapter = {
-  ...ghgiAdapter,
-  checks: ghgiAdapter.checks.filter((check) => check !== checkScopeResolved),
-};
-if (evalAdapter.checks.length !== ghgiAdapter.checks.length - 1)
-  throw new Error(
-    "The evaluation adapter must drop exactly checkScopeResolved",
-  );
+const evalAdapter = ghgiAdapter;
 
 /** Runs the case as a saved response and reports the observation's verdict. */
 export function observationVerdict(

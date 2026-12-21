@@ -1,13 +1,14 @@
 import type { Interpretation } from "@/backend/pdf-extraction/contracts";
 
 /**
- * The model's reading of a plainly stated amount with no printed year: nothing
- * for code to flag.
+ * The model's reading of a plainly stated Scope 1 amount with no printed
+ * year: nothing for code to flag.
  */
 export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
   quantity: ["absolute"],
   period: null,
+  scope: "1",
   reason: "The text states the amount.",
   reasonQuote: null,
 };
@@ -26,3 +27,17 @@ export const AFFIRMED_TEXT: Interpretation = {
   ...AFFIRMED_AMOUNT,
   quantity: null,
 };
+
+/**
+ * The scope a careful reader gives a printed scope in tests: the one scope
+ * digit it prints, `combined` for several, `unclear` for none, null when no
+ * scope is printed. Tests only; the extractor never reads scope text.
+ */
+export function scopeReading(
+  printedScope: string | null | undefined,
+): Interpretation["scope"] {
+  if (printedScope == null) return null;
+  const digits = new Set(printedScope.match(/[123]/g) ?? []);
+  if (digits.size === 0) return "unclear";
+  return digits.size > 1 ? "combined" : ([...digits][0] as "1" | "2" | "3");
+}

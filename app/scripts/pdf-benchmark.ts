@@ -721,7 +721,8 @@ export async function main(argv: string[]): Promise<number> {
       promptHash: rowsDir ? null : promptHash(),
       inputRepresentation: rowsDir
         ? null
-        : (process.env.PDF_BENCHMARK_INPUT_REPRESENTATION ?? "ocr-markdown"),
+        : (process.env.PDF_BENCHMARK_INPUT_REPRESENTATION ??
+          "ocr-markdown+selected-images"),
       testSetVersion: combinedTestSetVersion([...caseVersions.values()]),
       scorerVersion: SCORER_VERSION,
       dirty: dirty(),

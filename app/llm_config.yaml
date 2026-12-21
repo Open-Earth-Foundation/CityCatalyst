@@ -1,10 +1,8 @@
 # App LLM configuration (non-secret). Read by src/modules/shared/llm/config.ts.
 models:
-  # GHGI inventory PDF extraction (InventoryExtractionService)
-  # Table extraction needs a stronger model than column mapping (CC-1008:
-  # gpt-4o-mini dropped columns of the Auckland GPC table on 2 calls of 3).
-  pdf_extraction:
-    name: "gpt-5.6-luna"
+  # Inventory PDF page selection, visual correction and full-report extraction
+  visual_pdf:
+    name: "gpt-6.1-terra"
   # CRVA field extraction (CcraIngestPlugin)
   crva_extraction:
     name: "gpt-5.6-luna"

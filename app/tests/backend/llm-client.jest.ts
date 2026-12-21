@@ -20,7 +20,7 @@ const config: LLMConfig = {
   provider: "openai",
   apiKey: "test",
   models: {
-    pdf_extraction: { name: "model-pdf" },
+    visual_pdf: { name: "model-pdf" },
     crva_extraction: { name: "model-crva" },
     file_interpretation: { name: "model-interpret", temperature: 0 },
   },
@@ -65,7 +65,7 @@ describe("createLLMClient", () => {
     process.env.OPENAI_API_KEY = "test";
     delete process.env.LLM_CONFIG_PATH;
     const loaded = createLLMClient().getConfig();
-    expect(loaded.models.pdf_extraction.name).toBe("gpt-5.6-luna");
+    expect(loaded.models.visual_pdf.name).toBe("gpt-6.1-terra");
     expect(loaded.timeoutMs).toBe(180000);
   });
 

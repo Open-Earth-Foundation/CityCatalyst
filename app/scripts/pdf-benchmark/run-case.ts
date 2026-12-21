@@ -342,7 +342,11 @@ const asText = (item: unknown): string | null => {
 
 /** Warnings of the status response: import-level, legacy and per-row. */
 export function collectWarnings(data: unknown): string[] {
-  const root = (data ?? {}) as Record<string, any>;
+  const root = (data ?? {}) as {
+    validationResults?: { warnings?: unknown };
+    validationResults_legacy?: { warnings?: unknown };
+    reviewData?: { warnings?: unknown; rows?: unknown[] };
+  };
   const lists: unknown[] = [
     root.validationResults?.warnings,
     root.validationResults_legacy?.warnings,
@@ -392,9 +396,8 @@ export async function includeHeldRows(
 > {
   const { buildImportResult } = await import("@/backend/ImportResultBuilder");
   const { findPendingRows } = await import("@/backend/ImportRowPreviewService");
-  const { isRowOmittedFromTotal, mixedTotalInclusionRows } = await import(
-    "@/backend/ECRFImportService"
-  );
+  const { isRowOmittedFromTotal, mixedTotalInclusionRows } =
+    await import("@/backend/ECRFImportService");
   const file =
     await ctx.db.models.ImportedInventoryFile.findByPk(importedFileId);
   if (!file)
@@ -427,7 +430,7 @@ export async function setUpImport(
 ) {
   const city = await ctx.db.models.City.create({
     cityId: randomUUID(),
-    name: `Ingestion accuracy ${entry.id} r${attempt}`,
+    name: entry.city,
     country: "Test",
     locode: `XX_IA_${entry.id}_${attempt}_${randomUUID().slice(0, 6)}`.slice(
       0,

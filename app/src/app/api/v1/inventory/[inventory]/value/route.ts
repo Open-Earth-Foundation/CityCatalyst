@@ -7,7 +7,7 @@
  *       - values
  *     operationId: getInventoryValue
  *     summary: List inventory values by subcategories
- *     description: Retrieves inventory values filtered by one or more subcategory IDs. Returns detailed inventory value data including associated data sources, activity values, gas values, and emissions factors. Supports querying multiple subcategories by providing comma-separated IDs. Requires edit access to the inventory.
+ *     description: Retrieves inventory values filtered by one or more subcategory IDs. Returns detailed inventory value data including associated data sources, activity values, gas values, and emissions factors. Supports querying multiple subcategories by providing comma-separated IDs. Requires read access to the inventory (members, or anyone for public inventories).
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -44,7 +44,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
   }
   const subCategoryIds = subCategoryIdsParam.split(",");
 
-  const { resource } = await PermissionService.canEditInventory(
+  const { resource } = await PermissionService.canAccessInventory(
     session,
     params.inventory
   );

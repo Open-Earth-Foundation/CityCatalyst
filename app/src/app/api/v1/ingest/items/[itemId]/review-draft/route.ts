@@ -15,7 +15,7 @@
  *           format: uuid
  *     responses:
  *       200:
- *         description: Review draft. readOnly is true when another collaborator holds the lock.
+ *         description: Review draft. readOnly is true for public readers and when another editor holds the lock.
  *       401:
  *         description: Unauthorized
  *       404:
@@ -64,9 +64,15 @@ export const GET = apiHandler(async (_req, { session, params }) => {
   if (!session?.user) {
     throw new createHttpError.Unauthorized("Unauthorized");
   }
-  const { runner } = await loadIngestReviewContext(params.itemId, session);
-  const loaded = await runner.getReviewDraft(params.itemId, session.user.id);
-  const lockedAt = loaded.item.reviewLockedAt;
+  const { runner, canEdit } = await loadIngestReviewContext(
+    params.itemId,
+    session,
+  );
+  const loaded = await runner.getReviewDraft(
+    params.itemId,
+    canEdit ? session.user.id : null,
+  );
+  const lockedAt = loaded.editorUserId ? loaded.item.reviewLockedAt : null;
   return NextResponse.json({
     data: {
       itemId: loaded.item.id,
@@ -87,7 +93,11 @@ export const PATCH = apiHandler(async (req, { session, params }) => {
     throw new createHttpError.Unauthorized("Unauthorized");
   }
   const body = patchIngestReviewDraftRequest.parse(await req.json());
-  const { runner } = await loadIngestReviewContext(params.itemId, session);
+  const { runner } = await loadIngestReviewContext(
+    params.itemId,
+    session,
+    true,
+  );
   const draft = await runner.saveReviewDraft(params.itemId, session.user.id, {
     payload: body.payload,
     reviewDraftVersion: body.reviewDraftVersion,

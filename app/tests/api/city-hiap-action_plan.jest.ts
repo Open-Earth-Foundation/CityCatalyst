@@ -649,6 +649,67 @@ describe("City HIAP Prioritization API", () => {
       });
     });
 
+    it("rejects a signed-in non-member on a public inventory", async () => {
+      const ranking = await db.models.HighImpactActionRanking.create({
+        id: randomUUID(),
+        inventoryId,
+        locode: "XX-APT",
+        type: ACTION_TYPES.Mitigation,
+        langs: ["en"],
+        jobId: randomUUID(),
+        status: HighImpactActionRankingStatus.SUCCESS,
+      });
+      const rankedAction = await db.models.HighImpactActionRanked.create({
+        id: randomUUID(),
+        hiaRankingId: ranking.id,
+        actionId: "public-delete-action",
+        rank: 1,
+        explanation: { explanations: { en: "Test" } },
+        lang: "en",
+        type: "mitigation",
+        name: "Public Delete Action",
+        isSelected: true,
+      });
+      const actionPlan = await db.models.ActionPlan.create({
+        id: randomUUID(),
+        actionId: rankedAction.actionId,
+        highImpactActionRankedId: rankedAction.id,
+        cityLocode: "XX-APT",
+        cityId: testData.cityId,
+        inventoryId,
+        actionName: "Public Delete Action",
+        language: "en",
+        createdBy: testData.userId,
+      });
+      await db.models.Inventory.update(
+        { isPublic: true },
+        { where: { inventoryId } },
+      );
+      jest.spyOn(Auth, "getServerSession").mockResolvedValueOnce({
+        user: { id: randomUUID(), role: Roles.User },
+        expires: "1h",
+      });
+
+      const res = await deleteActionPlan(mockRequest(), {
+        params: Promise.resolve({ city: testData.cityId, id: actionPlan.id }),
+      });
+
+      await db.models.Inventory.update(
+        { isPublic: false },
+        { where: { inventoryId } },
+      );
+      await expectStatusCode(res, 403);
+      expect(await db.models.ActionPlan.findByPk(actionPlan.id)).not.toBeNull();
+
+      await db.models.ActionPlan.destroy({ where: { id: actionPlan.id } });
+      await db.models.HighImpactActionRanked.destroy({
+        where: { id: rankedAction.id },
+      });
+      await db.models.HighImpactActionRanking.destroy({
+        where: { id: ranking.id },
+      });
+    });
+
     it("returns 404 when action plan does not exist", async () => {
       const req = mockRequest();
       const res = await deleteActionPlan(req, {

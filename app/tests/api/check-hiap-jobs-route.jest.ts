@@ -9,7 +9,7 @@ import {
 } from "@jest/globals";
 import { NextRequest } from "next/server";
 
-const query = jest.fn();
+const query = jest.fn<() => Promise<unknown[]>>();
 const backfillMissingHIAPRankings = jest.fn();
 const backfillMissingHIAPActionPlans = jest.fn();
 
@@ -96,5 +96,23 @@ describe("check-hiap-jobs route", () => {
     expect(backfillMissingHIAPActionPlans).not.toHaveBeenCalled();
     expect(responseBody).not.toHaveProperty("catalogBackfilled");
     expect(responseBody).not.toHaveProperty("actionPlansBackfilled");
+  });
+
+  it.each([
+    ["no Authorization header", undefined, true],
+    ["a wrong key", "Bearer wrong-key", true],
+    ["a no-break space", "Bearer \u00a0", true],
+    ["a vertical tab", "Bearer \u000b", true],
+    ["a form feed", "Bearer \u000c", true],
+    ["a token without a configured key", "Bearer test-cron-key", false],
+    ["an empty token without a configured key", "Bearer \u00a0", false],
+  ] as const)("rejects %s", async (_, authorization, configured) => {
+    if (!configured) delete process.env.CC_CRON_JOB_API_KEY;
+    const request = new NextRequest(
+      "http://localhost/api/v1/cron/check-hiap-jobs",
+      { headers: authorization ? { Authorization: authorization } : {} },
+    );
+    expect((await GET(request)).status).toBe(401);
+    expect(query).not.toHaveBeenCalled();
   });
 });

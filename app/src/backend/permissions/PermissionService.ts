@@ -6,7 +6,6 @@ import {
 import createHttpError from "http-errors";
 import { Roles } from "@/util/types";
 import { logger } from "@/modules/shared";
-import { db } from "@/models";
 
 import {
   UserRole,
@@ -14,7 +13,11 @@ import {
   ResourceAccess,
   PermissionOptions,
 } from "./PermissionTypes";
-import { PermissionResolver } from "./PermissionResolver";
+import {
+  PermissionResolver,
+  type InventoryAccessFacts,
+  type InventoryFactsLoader,
+} from "./PermissionResolver";
 import { RoleChecker } from "./RoleChecker";
 import { ResourceLoader } from "./ResourceLoader";
 
@@ -54,9 +57,15 @@ export class PermissionService {
     context: PermissionContext,
     options: PermissionOptions = {},
   ): Promise<ResourceAccess> {
+    const loadInventoryFacts = this.inventoryFactsLoader(context);
+
     // Check for public inventory access first if not authenticated
     if (!session?.user && context.inventoryId) {
-      const result = await this.checkPublicAccess(context, options);
+      const result = await this.checkPublicAccess(
+        context,
+        options,
+        loadInventoryFacts,
+      );
       if (result) {
         return result;
       }
@@ -90,20 +99,46 @@ export class PermissionService {
         hasAccess: true,
         userRole: UserRole.ORG_ADMIN,
         organizationId:
-          (await PermissionResolver.resolveOrganizationId(context)) || "system",
+          (await PermissionResolver.resolveContext(context, loadInventoryFacts))
+            .organizationId || "system",
         resource,
       };
     }
 
     // check public access for authenticated non-admin accounts
     if (context.inventoryId) {
-      const result = await this.checkPublicAccess(context, options);
+      const result = await this.checkPublicAccess(
+        context,
+        options,
+        loadInventoryFacts,
+      );
       if (result) {
         return result;
       }
     }
 
-    return this.checkUserAccess(session.user.id, context, options);
+    return this.checkUserAccess(
+      session.user.id,
+      context,
+      options,
+      loadInventoryFacts,
+    );
+  }
+
+  /**
+   * The public check and the organization lookup both need the inventory row;
+   * sharing one load per permission check saves a round trip.
+   */
+  private static inventoryFactsLoader(
+    context: PermissionContext,
+  ): InventoryFactsLoader {
+    let facts: Promise<InventoryAccessFacts | null> | undefined;
+    return () => {
+      facts ??= context.inventoryId
+        ? PermissionResolver.getInventoryFacts(context.inventoryId)
+        : Promise.resolve(null);
+      return facts;
+    };
   }
 
   /**
@@ -113,9 +148,15 @@ export class PermissionService {
     userId: string,
     context: PermissionContext,
     options: PermissionOptions = {},
+    loadInventoryFacts: InventoryFactsLoader = this.inventoryFactsLoader(
+      context,
+    ),
   ): Promise<ResourceAccess> {
-    // Resolve organization context
-    const orgId = await PermissionResolver.resolveOrganizationId(context);
+    const scope = await PermissionResolver.resolveContext(
+      context,
+      loadInventoryFacts,
+    );
+    const orgId = scope.organizationId;
     if (!orgId) {
       // If we can't resolve organization context, the resource likely doesn't exist
       // Return 404 instead of 403 to allow proper API error handling
@@ -131,7 +172,7 @@ export class PermissionService {
     const userRole = await RoleChecker.getUserRoleInOrganization(
       userId,
       orgId,
-      context,
+      scope,
     );
 
     if (userRole === UserRole.NO_ACCESS) {
@@ -179,7 +220,8 @@ export class PermissionService {
 
   private static async checkPublicAccess(
     context: PermissionContext,
-    options: PermissionOptions = {},
+    options: PermissionOptions,
+    loadInventoryFacts: InventoryFactsLoader,
   ) {
     if (options.allowPublicRead === false) {
       return;
@@ -190,8 +232,7 @@ export class PermissionService {
       "Checking public inventory access",
     );
 
-    // Load inventory to check if it's public
-    const inventory = await db.models.Inventory.findByPk(context.inventoryId);
+    const inventory = await loadInventoryFacts();
 
     if (inventory?.isPublic) {
       logger.debug(
@@ -209,8 +250,7 @@ export class PermissionService {
       return {
         hasAccess: true,
         userRole: UserRole.PUBLIC_READER,
-        organizationId:
-          (await PermissionResolver.resolveOrganizationId(context)) || "public",
+        organizationId: inventory.organizationId || "public",
         resource,
       };
     }
@@ -382,23 +422,32 @@ export class PermissionService {
   }
 
   /**
-   * Legacy inventory permission check. Use a membership check for scoped writes.
+   * Writes need a real role on the inventory. Public read access never grants
+   * edit access, so a public inventory still rejects anonymous callers (401)
+   * and signed-in non-members (403).
    */
   static async canEditInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    return this.canAccessInventory(session, inventoryId);
+    return this.canAccessInventory(session, inventoryId, {
+      allowPublicRead: false,
+    });
   }
 
   /**
-   * Only ORG_ADMINs can delete inventories
+   * Only ORG_ADMINs can delete inventories. Public read access is skipped so
+   * the owning org admin gets their real role on a public inventory too.
    */
   static async canDeleteInventory(
     session: AppSession | null,
     inventoryId: string,
   ): Promise<ResourceAccess> {
-    const access = await this.checkAccess(session, { inventoryId });
+    const access = await this.checkAccess(
+      session,
+      { inventoryId },
+      { allowPublicRead: false },
+    );
 
     if (access.userRole !== UserRole.ORG_ADMIN) {
       logger.warn(

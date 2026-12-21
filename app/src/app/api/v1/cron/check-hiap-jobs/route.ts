@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/models";
 import { logger } from "@/modules/shared";
@@ -24,9 +25,12 @@ import type { Inventory } from "@/models/Inventory";
  *    - Start ONE batch for that project
  * 3. If ANY PENDING jobs exist, skip batch starting (wait for completion)
  * 
- * SECURITY: This endpoint is protected at the network level via Ingress.
- * The ingress explicitly blocks both /api/cron/* and /api/v1/cron/* paths from external access (see k8s/cc-ingress.yml).
- * Only internal Kubernetes services can call this endpoint.
+ * SECURITY: k8s/cc-ingress.yml is configured to return 403 for paths matching ^/api/v1/cron/,
+ * but next.config.mjs also serves this handler at /api/cron/check-hiap-jobs and
+ * /api/v0/cron/check-hiap-jobs, which that rule does not match, and in-cluster callers bypass
+ * the ingress. The API key check below is therefore the real control: the handler requires
+ * `Authorization: Bearer <CC_CRON_JOB_API_KEY>` and returns 401 when the header is missing,
+ * the token is empty or wrong, or CC_CRON_JOB_API_KEY is not configured.
  * 
  * @swagger
  * /api/v1/cron/check-hiap-jobs:
@@ -52,6 +56,8 @@ import type { Inventory } from "@/models/Inventory";
  *                   type: number
  *                 startedBatches:
  *                   type: number
+ *       401:
+ *         description: Missing, empty or invalid cron-job API key, or CC_CRON_JOB_API_KEY is not configured.
  */
 export async function GET(req: NextRequest) {
   // validate API key from Authorization header to only allow requests from cron job
@@ -62,8 +68,13 @@ export async function GET(req: NextRequest) {
       { status: 401 },
     );
   }
-  const token = authorization.replace("Bearer ", "").trim();
-  if (token.length > 0 && token !== process.env.CC_CRON_JOB_API_KEY) {
+  const token = Buffer.from(authorization.replace("Bearer ", "").trim());
+  const expectedToken = Buffer.from(process.env.CC_CRON_JOB_API_KEY ?? "");
+  if (
+    expectedToken.length === 0 ||
+    token.length !== expectedToken.length ||
+    !timingSafeEqual(token, expectedToken)
+  ) {
     return NextResponse.json(
       { error: { message: "Unauthorized, API key invalid" } },
       { status: 401 },

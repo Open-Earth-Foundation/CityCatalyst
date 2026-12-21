@@ -1,4 +1,8 @@
 import { db } from "@/models";
+import {
+  createPermissionError,
+  PERMISSION_ERRORS,
+} from "@/util/permission-errors";
 import type { PermissionContext } from "./PermissionTypes";
 import { QueryTypes } from "sequelize";
 import { Inventory } from "@/models/Inventory";
@@ -64,7 +68,7 @@ export class ResourceLoader {
     });
 
     if (!inventory) {
-      throw new Error("Inventory not found");
+      throw createPermissionError(PERMISSION_ERRORS.RESOURCE_NOT_FOUND, 404);
     }
 
     const rawQuery = `

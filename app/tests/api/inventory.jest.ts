@@ -458,6 +458,39 @@ describe("Inventory API", () => {
     expect(issues.length).toEqual(1);
   });
 
+  it.each([
+    ["without a session", null, 401],
+    [
+      "from a non-member",
+      { user: { id: randomUUID(), role: Roles.User }, expires: "1h" },
+      403,
+    ],
+  ] as const)(
+    "rejects public inventory updates %s",
+    async (_, session, status) => {
+      await inventory.update({ isPublic: true });
+      Auth.getServerSession = jest.fn(() => Promise.resolve(session));
+      const res = await updateInventory(mockRequest(inventoryData2), {
+        params: Promise.resolve({ inventory: inventory.inventoryId }),
+      });
+      await expectStatusCode(res, status);
+      await inventory.reload();
+      expect(inventory.year).toEqual(inventoryData.year);
+    },
+  );
+
+  it("should let a collaborator update a public inventory", async () => {
+    await inventory.update({ isPublic: true });
+    Auth.getServerSession = jest.fn(() => Promise.resolve(collaboratorSession));
+
+    const res = await updateInventory(mockRequest(inventoryData2), {
+      params: Promise.resolve({ inventory: inventory.inventoryId }),
+    });
+    await expectStatusCode(res, 200);
+    await inventory.reload();
+    expect(inventory.year).toEqual(inventoryData2.year);
+  });
+
   it("should delete an inventory as org admin", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(orgAdminSession));
 

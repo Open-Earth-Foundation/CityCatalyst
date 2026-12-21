@@ -58,7 +58,7 @@ const observation = (
 ): Observation => ({
   fieldId,
   valueKind: "value",
-  printed: { value },
+  printed: { value, scale: null },
   claimEvidence: { value: evidenceId },
   componentOf: null,
   group,

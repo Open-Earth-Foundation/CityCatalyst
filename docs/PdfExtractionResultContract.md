@@ -76,7 +76,7 @@ Each claim outcome keeps its `method` and issue codes. The observation-level out
 
 ### Interpretation
 
-The model's reading of the value. Model-sourced. In PR 1 code checks that `reasonQuote` is in the cited quote, that `quantity` is not empty or repeated, that the year and `period` agree and that the printed scope and `scope` agree; a year verifies only when `period` is `reporting`, and a scope only when `scope` is `1`, `2` or `3`.
+The model's reading of the value. Model-sourced. In PR 1 code checks that `reasonQuote` is in the cited quote, that `quantity` is not empty or repeated, that the year and `period` agree, that the printed scope and `scope` agree and that the printed scale and `multiplier` agree; a year verifies only when `period` is `reporting`, and a scope only when `scope` is `1`, `2` or `3`.
 
 ```json
 "interpretation": {
@@ -84,6 +84,7 @@ The model's reading of the value. Model-sourced. In PR 1 code checks that `reaso
   "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"] | null,
   "period": "reporting" | "other" | "unclear" | null,
   "scope": "1" | "2" | "3" | "combined" | "unclear" | null,
+  "multiplier": 1000000 | null,
   "reason": "short justification",
   "reasonQuote": "for each resident" | null,
   "assessment": "single_model" | "independent"
@@ -94,6 +95,7 @@ The model's reading of the value. Model-sourced. In PR 1 code checks that `reaso
 - `unclear` lets the model say it is unsure instead of guessing.
 - `period` says what the printed year is to the value: the period it covers (`reporting`), another date such as a publication, baseline or target year (`other`), or `unclear`. It is `null` when no year is printed.
 - `scope` says which GHG scope the printed scope names, in any language ("Scope 1", "Escopo 1" and "Alcance 1" are `1`): `combined` when it names more than one, `unclear` when the model cannot tell. It is `null` when no scope is printed. A `combined` or `unclear` scope stays inconclusive, and the GHGI adapter reports it as `scope_unresolved`. Code also leaves a scope inconclusive when its clause or column header prints the same label with another digit ("Scope1 ... Scope2"), comparing only the model's own label text.
+- `multiplier` says what the scale printed with a number multiplies it by, in any language ("million", "millones" and "milhões" are `1000000`): a power of ten from 10 to 10^12, which the output schema enforces. The scale itself is a printed text, `printed.scale` (`{ "value": "5", "scale": "millones" }`). Code checks that the scale is in the value's quote as whole words and multiplies the parsed value exactly (`parsed.value` and `normalized.value` are 5000000). A scale missing from the quote (`interpretation_unsupported`), a scale without a multiplier or a multiplier without a scale (`interpretation_flagged`) leaves the value inconclusive, for a second reading. When the model reports no scale, the value is taken as printed: the second reading assesses whether it missed one.
 - `assessment` records whether a second, independent model call agreed (PR 3). Until then every interpretation is `single_model`.
 
 ### Acceptance
@@ -153,7 +155,7 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 | `RunStatus.reviewRequired`                                               | in PR 1: true only when an issue has kind `human_judgment`                                                                                                                                                                                                 |
 | `RunStatus.processingRequired`                                           | in PR 1: true for a `processing` issue, a result with no observation or a `not_searched` field                                                                                                                                                             |
 | `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`      | split into coverage (stored) and extraction (derived)                                                                                                                                                                                                      |
-| `interpretation.statement` (3 values), `quantity` (single value or null) | PR 1 shape in code: `unclear` added, `quantity` a set or null, `period` and `scope` added; PR 2/3: `assessment`                                                                                                                                            |
+| `interpretation.statement` (3 values), `quantity` (single value or null) | PR 1 shape in code: `unclear` added, `quantity` a set or null, `period`, `scope` and `multiplier` (with `printed.scale`) added; PR 2/3: `assessment`                                                                                                       |
 | `interpretation_flagged` issue, `acceptedQuantities`                     | PR 1: a definite reading the field does not accept makes every issue of the observation `excluded`, unless code found the reading unsupported or the observation failed; an uncertain one is `processing`; PR 2/3: the adapter acceptance rule replaces it |
 | `Issue`                                                                  | `kind` is in PR 1, decided by `issueKind` in `pipeline.ts` (the rule is under Rollout)                                                                                                                                                                     |
 | `JobStatus`                                                              | unchanged                                                                                                                                                                                                                                                  |
@@ -163,6 +165,6 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 - PR 1 keeps contract version "1" and already has three pieces of this contract: the status name `inconclusive`, the `kind` of every issue, and the derived `reviewRequired` and `processingRequired`. Its empty-result rule (`qualityStatus` is `inconclusive` with no observations) is a stopgap until the rest lands.
 - In PR 1 code decides the kind by three rules. (1) A reading that is definite and that the field does not accept (negated, conditional, or a kind of amount the field does not report) leaves the observation out: all its issues are `excluded`, except one that needs a person under rule 2. This does not apply when code found the reading unsupported (`interpretation_unsupported`: the words the model cites are not in the quote), or when the observation ended `failed` (for example `quote_not_on_page`: a quote that adds "for each resident" to the page's "1200 tCO2e" stays `processing`). (2) `unsupported_unit` for a printed unit outside the field's vocabulary is `human_judgment`. (3) Everything else is `processing`, including a missing unit, an uncertain reading and every issue of an observation that ended `failed` (`number_not_in_quote`, `context_mismatch`, `quote_not_on_page`): the first reading may have been wrong about a value the document holds.
 - The second, independent reading that resolves `processing` issues lands in PR 3, with `assessment`. Until then a `processing` issue stays open and nobody is asked to review it.
-- The interpretation changes (`unclear`, the `quantity` set, `period` and `scope`) land in PR 1.
+- The interpretation changes (`unclear`, the `quantity` set, `period`, `scope` and `multiplier`) land in PR 1.
 - The first step of PR 2, before anything is persisted, implements the rest of this contract: the coverage and extraction split, `not_checked` and `not_applicable`, acceptance and `summary`.
 - Nothing is stored yet, so no data migration is needed.

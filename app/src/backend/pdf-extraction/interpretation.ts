@@ -1,11 +1,12 @@
 /**
  * Checks the model's interpretation of a value. Whether a sentence denies an
- * amount ("were NOT 1200 t"), gives it per resident, prints a publication year
- * or names one scope ("Escopo 1", "Scope 1 and 2") is natural language, which
- * the model reads; code only checks that the words it cites come from the
- * value's quote, that the reading is consistent with what was printed, and
- * leaves anything other than an affirmed amount of accepted kinds for its
- * reporting period inconclusive. It never verifies anything.
+ * amount ("were NOT 1200 t"), gives it per resident, prints a publication year,
+ * names one scope ("Escopo 1", "Scope 1 and 2") or scales it ("5 millones") is
+ * natural language, which the model reads; code only checks that the words it
+ * cites and the scale it reports come from the value's quote, that the reading
+ * is consistent with what was printed, and leaves anything other than an
+ * affirmed amount of accepted kinds for its reporting period inconclusive. It
+ * never verifies anything.
  */
 import type {
   AdapterField,
@@ -31,6 +32,9 @@ export interface InterpretationFlag {
   code: InterpretationIssueCode;
   field: "value" | "year" | "scope";
   check?:
+    | "scale_not_in_quote"
+    | "scale_without_multiplier"
+    | "multiplier_without_scale"
     | "duplicate_quantity"
     | "period"
     | "year_without_period"
@@ -73,6 +77,8 @@ export function checkInterpretation(input: {
   printedYear: string | null;
   /** The printed scope claim; null when none is printed. */
   printedScope: string | null;
+  /** The printed scale (`printed.scale`); null when none is printed. */
+  printedScale: string | null;
   textMatch: TextMatch;
 }): InterpretationFlag[] {
   const { interpretation, field, textMatch } = input;
@@ -89,6 +95,29 @@ export function checkInterpretation(input: {
   ) {
     flags.push({ code: "interpretation_unsupported", field: "value" });
   }
+  // A scale is printed with the value, so it has to be in the value's quote,
+  // as whole words: "mil" is not in "milhões". What it multiplies the value
+  // by is the model's reading, which exists exactly when a scale is printed.
+  const scale = input.printedScale;
+  const { multiplier } = interpretation;
+  if (scale !== null && !wholeIn(input.valueQuote, scale, textMatch))
+    flags.push({
+      code: "interpretation_unsupported",
+      field: "value",
+      check: "scale_not_in_quote",
+    });
+  if (scale !== null && multiplier === null)
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "scale_without_multiplier",
+    });
+  else if (scale === null && multiplier !== null)
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "multiplier_without_scale",
+    });
   // Only amounts have a quantity; text values and notations ignore it. An
   // empty set means the model could not tell what kind of amount it is.
   const amount = field.valueKind === "number" && input.valueKind === "value";
@@ -156,4 +185,26 @@ export function checkInterpretation(input: {
     });
   }
   return flags;
+}
+
+/** Whether `part` is in `text`, both normalized, not flanked by a letter or digit. */
+function wholeIn(
+  text: string | undefined,
+  part: string,
+  textMatch: TextMatch,
+): boolean {
+  if (text === undefined) return false;
+  const haystack = textMatch.normalize(text);
+  const needle = textMatch.normalize(part);
+  if (needle === "") return false;
+  const edge = /[\p{L}\p{N}]/u;
+  for (
+    let i = haystack.indexOf(needle);
+    i !== -1;
+    i = haystack.indexOf(needle, i + 1)
+  ) {
+    const after = haystack.charAt(i + needle.length);
+    if (!edge.test(haystack.charAt(i - 1)) && !edge.test(after)) return true;
+  }
+  return false;
 }

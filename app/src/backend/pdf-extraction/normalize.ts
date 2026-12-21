@@ -5,7 +5,7 @@
 import Decimal from "decimal.js";
 import type { NumberFormat, UnitConversion } from "./contracts";
 
-export const NORMALIZE_RULE_VERSION = "1";
+export const NORMALIZE_RULE_VERSION = "2";
 
 const MARKS: Record<NumberFormat, { group: string; decimal: string }> = {
   "en-US": { group: ",", decimal: "." },
@@ -137,6 +137,14 @@ export function plainUnit(printed: string | null): string | null {
 // Moves the decimal point exactly; Decimal.times would round past 20 digits.
 function shift(value: Decimal, places: number): Decimal {
   return new Decimal(`${value.toFixed()}e${places}`);
+}
+
+/**
+ * The value times the multiplier of its printed scale, exactly. The output
+ * schema allows only powers of ten, so this moves the decimal point.
+ */
+export function applyMultiplier(value: Decimal, multiplier: number): Decimal {
+  return shift(value, String(multiplier).length - 1);
 }
 
 /** `canonical` is a unit the conversion's `canonicalUnit` returned. */

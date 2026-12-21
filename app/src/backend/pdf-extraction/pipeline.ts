@@ -23,6 +23,7 @@ import {
   toSourceRef,
 } from "./contracts";
 import {
+  applyMultiplier,
   convert,
   inferNumberFormat,
   NORMALIZE_RULE_VERSION,
@@ -166,10 +167,17 @@ export function convertObservations(
       issue(number.issue, "value");
       return record;
     }
+    // A verified value has a multiplier exactly when its scale is in the quote
+    // (see `checkInterpretation`): "5 millones" is 5000000.
+    const { multiplier } = obs.interpretation;
+    const amount =
+      multiplier === null
+        ? number.value
+        : applyMultiplier(number.value, multiplier);
     // `unit !== null` narrows the type; the check above already returned.
     if (conversion && unit !== null) {
       try {
-        record.normalized = convert(number.value, unit, conversion);
+        record.normalized = convert(amount, unit, conversion);
       } catch (error) {
         if (
           error instanceof Error &&
@@ -182,7 +190,7 @@ export function convertObservations(
       }
     }
     record.parsed = {
-      value: number.value.toFixed(),
+      value: amount.toFixed(),
       unit,
       numberFormat: number.numberFormat,
     };

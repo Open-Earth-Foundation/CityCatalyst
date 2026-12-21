@@ -116,6 +116,7 @@ describe("PDF extraction contracts", () => {
       valueKind: "value",
       printed: {
         value: "1,200",
+        scale: null,
         unit: "tCO2e",
         scope: null,
         year: "2024",
@@ -155,7 +156,16 @@ describe("PDF extraction contracts", () => {
     expect(observation.additionalProperties).toBe(false);
     expect(observation.properties.printed.additionalProperties).toBe(false);
     expect(observation.properties.printed.required.sort()).toEqual(
-      ["rowLabel", "reference", "scope", "unit", "value", "year"].sort(),
+      // `scale` is no claim: every adapter's printed has it.
+      [
+        "rowLabel",
+        "reference",
+        "scale",
+        "scope",
+        "unit",
+        "value",
+        "year",
+      ].sort(),
     );
   });
 
@@ -180,12 +190,19 @@ describe("PDF extraction contracts", () => {
       pagesReviewed: [],
     });
     expect(
-      schema.safeParse(observation({ value: "1", year: null })).success,
-    ).toBe(true);
-    expect(schema.safeParse(observation({ value: "1" })).success).toBe(false);
-    expect(
-      schema.safeParse(observation({ value: "1", year: null, unit: "t" }))
+      schema.safeParse(observation({ value: "1", scale: null, year: null }))
         .success,
+    ).toBe(true);
+    expect(
+      schema.safeParse(observation({ value: "1", scale: null })).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse(observation({ value: "1", year: null })).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse(
+        observation({ value: "1", scale: null, year: null, unit: "t" }),
+      ).success,
     ).toBe(false);
   });
 

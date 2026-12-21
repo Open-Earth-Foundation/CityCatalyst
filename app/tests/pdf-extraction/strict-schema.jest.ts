@@ -68,6 +68,27 @@ describe.each([
       );
     });
 
+    it("offers only powers of ten from 10 to 10^12 as a scale's multiplier", () => {
+      const [interpretation] = [...nodes]
+        .filter(([at]) => at.endsWith(".interpretation"))
+        .map(([, node]) => node);
+      expect(interpretation.properties.multiplier).toEqual({
+        anyOf: [
+          {
+            type: "number",
+            enum: Array.from({ length: 12 }, (_, i) => 10 ** (i + 1)),
+          },
+          { type: "null" },
+        ],
+      });
+      const [printed] = [...nodes]
+        .filter(([at]) => at.endsWith(".printed"))
+        .map(([, node]) => node);
+      expect(printed.properties.scale).toEqual({
+        anyOf: [{ type: "string" }, { type: "null" }],
+      });
+    });
+
     it("offers a notation only when a field accepts one", () => {
       const [observation] = [...nodes]
         .filter(([at]) => at.endsWith(".observations.items"))
@@ -91,7 +112,7 @@ describe("strict candidate output", () => {
       {
         fieldId: "population",
         valueKind: "value",
-        printed: { value: "125,000", unit: null, year: "2024" },
+        printed: { value: "125,000", scale: null, unit: null, year: "2024" },
         claimEvidence: { value: "ev_1", unit: null, year: "ev_1" },
         componentOf: null,
         group: null,
@@ -100,6 +121,7 @@ describe("strict candidate output", () => {
           quantity: ["absolute"],
           period: "reporting",
           scope: null,
+          multiplier: null,
           reason: "The sentence states the number of residents.",
           reasonQuote: null,
         },

@@ -57,7 +57,7 @@ function observation(
   return {
     fieldId,
     valueKind: "value",
-    printed: claims,
+    printed: { ...claims, scale: null },
     claimEvidence,
     componentOf: null,
     group: null,
@@ -707,5 +707,184 @@ describe("an unconverted population amount", () => {
       method: "exact_text",
     });
     expect(o.verification.status).toBe("verified");
+  });
+});
+
+describe("a scale printed in words (read by the model, multiplied by code)", () => {
+  /**
+   * Population 5 with the scale and multiplier the model reports. Code reads
+   * no scale word: it checks that the model's scale is printed in the quote
+   * and multiplies by the model's multiplier.
+   */
+  const scaled = (
+    quote: string,
+    scale: string | null,
+    multiplier: number | null,
+    page = quote,
+  ) =>
+    run(
+      {
+        observations: [
+          {
+            ...observation("population", "5", "ev_1"),
+            printed: { value: "5", unit: null, year: null, scale },
+            interpretation: { ...AFFIRMED_AMOUNT, scope: null, multiplier },
+          },
+        ],
+        evidence: [textEvidence("ev_1", quote)],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage(page),
+    );
+  const MIRCO_EXAMPLES = [
+    ["Population: 5 million.", "million"],
+    ["Población: 5 millones.", "millones"],
+    ["População: 5 milhões.", "milhões"],
+  ];
+
+  it.each(MIRCO_EXAMPLES)(
+    "verifies %j as 5,000,000 when the model reports the scale %j",
+    (quote, scale) => {
+      const result = scaled(quote, scale, 1_000_000);
+      const [o] = result.observations;
+      expect(o.verification.status).toBe("verified");
+      expect(o.verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
+      expect(o.printed.scale).toBe(scale);
+      expect(o.interpretation.multiplier).toBe(1_000_000);
+      expect(o.parsed).toEqual({
+        value: "5000000",
+        unit: null,
+        numberFormat: "none",
+      });
+      expect(result.issues).toEqual([]);
+    },
+  );
+
+  it.each(MIRCO_EXAMPLES)(
+    "does not verify %j when the quote leaves out the scale %j",
+    (page, scale) => {
+      const quote = page.slice(0, page.indexOf("5") + 1);
+      const result = scaled(quote, scale, 1_000_000, page);
+      const [o] = result.observations;
+      expect(o.verification.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "interpretation_unsupported",
+      });
+      expect(o.verification.status).toBe("inconclusive");
+      expect(o.parsed).toBeNull();
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          code: "interpretation_unsupported",
+          kind: "processing",
+          field: "value",
+          detail: expect.objectContaining({
+            check: "scale_not_in_quote",
+            multiplier: 1_000_000,
+          }),
+        }),
+      ]);
+    },
+  );
+
+  it("finds a scale printed whole after a longer word that holds it", () => {
+    const [o] = scaled(
+      "Población (en miles): 5 mil.",
+      "mil",
+      1000,
+    ).observations;
+    expect(o.verification.status).toBe("verified");
+    expect(o.parsed?.value).toBe("5000");
+  });
+
+  it.each([
+    ["an empty scale", "", "ev_1"],
+    ["a value that cites no evidence", "millones", "missing"],
+  ])("finds no support for %s", (_, scale, evidenceId) => {
+    const result = run(
+      {
+        observations: [
+          {
+            ...observation("population", "5", evidenceId),
+            printed: { value: "5", unit: null, year: null, scale },
+            interpretation: {
+              ...AFFIRMED_AMOUNT,
+              scope: null,
+              multiplier: 1_000_000,
+            },
+          },
+        ],
+        evidence: [textEvidence("ev_1", "Población: 5 millones.")],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage("Población: 5 millones."),
+    );
+    expect(result.observations[0].parsed).toBeNull();
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: "interpretation_unsupported",
+        detail: expect.objectContaining({ check: "scale_not_in_quote" }),
+      }),
+    );
+  });
+
+  it("does not take a scale cut out of a longer word: mil in milhões", () => {
+    const [o] = scaled("População: 5 milhões.", "mil", 1000).observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_unsupported",
+    });
+    expect(o.parsed).toBeNull();
+  });
+
+  it.each([
+    [
+      "a scale without a multiplier",
+      "millones",
+      null,
+      "scale_without_multiplier",
+    ],
+    [
+      "a multiplier without a scale",
+      null,
+      1_000_000,
+      "multiplier_without_scale",
+    ],
+  ] as const)(
+    "leaves %s inconclusive for a second reading",
+    (_, scale, multiplier, check) => {
+      const result = scaled("Población: 5 millones.", scale, multiplier);
+      const [o] = result.observations;
+      expect(o.verification.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "interpretation_flagged",
+      });
+      expect(o.parsed).toBeNull();
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          kind: "processing",
+          detail: expect.objectContaining({ check }),
+        }),
+      ]);
+    },
+  );
+
+  it.each([1, 1_500_000, 0.001, -1000, 1e15, "1000000"])(
+    "rejects the multiplier %j as invalid model output",
+    (multiplier) => {
+      expect(() =>
+        scaled("Población: 5 millones.", "millones", multiplier as number),
+      ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
+    },
+  );
+
+  it("keeps the printed amount when the model reports no scale", () => {
+    // Whether the model missed a scale is for the second reading to assess.
+    const [o] = scaled("Población: 5 millones.", null, null).observations;
+    expect(o.verification.status).toBe("verified");
+    expect(o.parsed?.value).toBe("5");
   });
 });

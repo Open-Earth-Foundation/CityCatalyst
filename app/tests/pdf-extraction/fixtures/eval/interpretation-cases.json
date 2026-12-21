@@ -9,6 +9,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -31,6 +32,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -55,6 +57,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -77,6 +80,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -101,6 +105,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -123,6 +128,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -147,6 +153,7 @@
       "valueKind": "value",
       "printed": {
         "value": "0.8",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -169,6 +176,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -193,6 +201,7 @@
       "valueKind": "value",
       "printed": {
         "value": "0,8",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -215,6 +224,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -239,6 +249,7 @@
       "valueKind": "value",
       "printed": {
         "value": "0,8",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -261,6 +272,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -285,6 +297,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -307,6 +320,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -331,6 +345,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -353,6 +368,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -377,6 +393,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,2",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -399,6 +416,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
     },
@@ -423,6 +441,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -445,6 +464,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -473,6 +493,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -495,6 +516,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -519,6 +541,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -541,6 +564,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -565,6 +589,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -587,6 +612,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -615,6 +641,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -637,6 +664,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -661,6 +689,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -683,6 +712,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -707,6 +737,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -729,6 +760,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -757,6 +789,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -779,6 +812,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -803,6 +837,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -825,6 +860,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -849,6 +885,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -871,6 +908,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -899,6 +937,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -921,6 +960,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -945,6 +985,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -967,6 +1008,7 @@
       "quantity": ["approximate"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
     },
@@ -991,6 +1033,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -1013,6 +1056,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -1041,6 +1085,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -1063,6 +1108,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -1087,6 +1133,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -1109,6 +1156,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
     },
@@ -1133,6 +1181,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1155,6 +1204,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1179,6 +1229,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1201,6 +1252,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1230,6 +1282,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1252,6 +1305,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1281,6 +1335,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1303,6 +1358,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1327,6 +1383,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1349,6 +1406,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1378,6 +1436,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1400,6 +1459,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1429,6 +1489,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1451,6 +1512,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1475,6 +1537,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1497,6 +1560,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1526,6 +1590,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1548,6 +1613,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1577,6 +1643,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1599,6 +1666,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1627,6 +1695,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1649,6 +1718,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1678,6 +1748,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1700,6 +1771,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1729,6 +1801,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1751,6 +1824,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1775,6 +1849,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1797,6 +1872,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1826,6 +1902,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1848,6 +1925,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1877,6 +1955,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -1899,6 +1978,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1923,6 +2003,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -1945,6 +2026,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -1974,6 +2056,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -1996,6 +2079,7 @@
       "quantity": ["absolute"],
       "period": "reporting",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
     },
@@ -2025,6 +2109,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -2047,6 +2132,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2071,6 +2157,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -2093,6 +2180,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2122,6 +2210,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -2144,6 +2233,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2173,6 +2263,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -2195,6 +2286,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2219,6 +2311,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -2241,6 +2334,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2270,6 +2364,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -2292,6 +2387,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2321,6 +2417,7 @@
       "valueKind": "value",
       "printed": {
         "value": "12",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -2343,6 +2440,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
     },
@@ -2359,6 +2457,7 @@
       "valueKind": "value",
       "printed": {
         "value": "12",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -2381,6 +2480,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
     },
@@ -2397,6 +2497,7 @@
       "valueKind": "value",
       "printed": {
         "value": "12",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -2419,6 +2520,7 @@
       "quantity": ["per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
     },
@@ -2435,6 +2537,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -2457,6 +2560,7 @@
       "quantity": ["absolute"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
     },
@@ -2473,6 +2577,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -2495,6 +2600,7 @@
       "quantity": ["absolute"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
     },
@@ -2511,6 +2617,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -2533,6 +2640,7 @@
       "quantity": ["absolute"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
     },
@@ -2549,6 +2657,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -2571,6 +2680,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
     },
@@ -2587,6 +2697,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -2609,6 +2720,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
     },
@@ -2625,6 +2737,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1200",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -2647,6 +2760,7 @@
       "quantity": ["bound"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
     },
@@ -2663,6 +2777,7 @@
       "valueKind": "value",
       "printed": {
         "value": "10",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": null,
@@ -2685,6 +2800,7 @@
       "quantity": ["approximate", "range", "per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
     },
@@ -2701,6 +2817,7 @@
       "valueKind": "value",
       "printed": {
         "value": "10",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": null,
@@ -2723,6 +2840,7 @@
       "quantity": ["approximate", "range", "per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
     },
@@ -2739,6 +2857,7 @@
       "valueKind": "value",
       "printed": {
         "value": "10",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": null,
@@ -2761,6 +2880,7 @@
       "quantity": ["approximate", "range", "per_unit"],
       "period": null,
       "scope": "1",
+      "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
     },
@@ -2777,6 +2897,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -2799,6 +2920,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2815,6 +2937,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -2837,6 +2960,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2853,6 +2977,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -2875,6 +3000,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2891,6 +3017,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -2913,6 +3040,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2929,6 +3057,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -2951,6 +3080,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -2967,6 +3097,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -2989,6 +3120,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -3005,6 +3137,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1,234,567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Scope 1",
         "year": "2023",
@@ -3027,6 +3160,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -3043,6 +3177,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Escopo 1",
         "year": "2023",
@@ -3065,6 +3200,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
     },
@@ -3081,6 +3217,7 @@
       "valueKind": "value",
       "printed": {
         "value": "1.234.567",
+        "scale": null,
         "unit": "tCO2e",
         "scope": "Alcance 1",
         "year": "2023",
@@ -3103,6 +3240,7 @@
       "quantity": ["absolute"],
       "period": "other",
       "scope": "1",
+      "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
     },

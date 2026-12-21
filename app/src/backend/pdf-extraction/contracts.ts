@@ -143,11 +143,24 @@ export interface Interpretation {
    * scope claim verifies only as one scope.
    */
   scope: (typeof INTERPRETATION_SCOPES)[number] | null;
+  /**
+   * What the scale printed with the value (`printed.scale`) multiplies it by,
+   * in whatever language it is printed ("million", "millones", "milhões" are
+   * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
+   * printed. Code checks the scale is in the value's quote and multiplies.
+   */
+  multiplier: number | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
   reasonQuote: string | null;
 }
+
+/** The multipliers a printed scale may have: 10 to 10^12. */
+export const SCALE_MULTIPLIERS = Array.from(
+  { length: 12 },
+  (_, i) => 10 ** (i + 1),
+);
 
 const interpretationSchema = z.strictObject({
   statement: z.enum(INTERPRETATION_STATEMENTS),
@@ -156,6 +169,8 @@ const interpretationSchema = z.strictObject({
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
   scope: z.enum(INTERPRETATION_SCOPES).nullable(),
+  // An enum, so strict structured output cannot return any other number.
+  multiplier: z.literal(SCALE_MULTIPLIERS as [number, ...number[]]).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),
 });
@@ -164,7 +179,13 @@ export interface CandidateOutput {
   observations: Array<{
     fieldId: string;
     valueKind: ObservationValueKind;
-    printed: { value: string } & Partial<
+    /**
+     * `scale` is not a claim: it is the scale word or symbol printed with the
+     * value ("million", "millones"), exactly as printed, or null. It must be
+     * in the value's quote; `interpretation.multiplier` says what it is worth.
+     * Optional in this type like the claims; the output schema requires it.
+     */
+    printed: { value: string; scale?: string | null } & Partial<
       Record<Exclude<ClaimField, "value">, string | null>
     >;
     /** An evidence id per declared claim; null when the claim has none. */
@@ -192,7 +213,7 @@ export function buildCandidateSchema(input: {
   fields: readonly AdapterField[];
   claims: readonly ClaimField[];
 }): z.ZodType<CandidateOutput> {
-  const printed: Record<string, z.ZodType> = {};
+  const printed: Record<string, z.ZodType> = { scale: z.string().nullable() };
   const claimEvidence: Record<string, z.ZodType> = {};
   for (const claim of input.claims) {
     printed[claim] = claim === "value" ? z.string() : z.string().nullable();
@@ -347,6 +368,7 @@ export interface CheckedObservation {
   /** The printed notation when the document gives one instead of a value; it is never parsed or converted. */
   notation: string | null;
   parsed: {
+    /** The printed number, times `interpretation.multiplier` when one is read. */
     value: string;
     /** The field's canonical unit, or the printed unit when it has no conversion. */
     unit: string | null;

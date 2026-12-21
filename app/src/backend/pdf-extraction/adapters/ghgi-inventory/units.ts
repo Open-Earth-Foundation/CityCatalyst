@@ -26,7 +26,6 @@ const WORD_UNITS = new Map<string, string>(
     kilotonnes: "kt_CO2e",
     megatonne: "Mt_CO2e",
     megatonnes: "Mt_CO2e",
-    "million tonnes": "Mt_CO2e",
   }),
 );
 

@@ -1875,10 +1875,9 @@ describe("a multiplier right after the unit (R32)", () => {
     });
   });
 
-  it("verifies the unit before a scale written in words: the model reports it with the unit", () => {
-    // Code reads no scale word. The prompt asks the model to copy a printed
-    // scale into printed.unit ("tCO2e (thousands)"), which the unit
-    // vocabulary does not convert.
+  it("verifies the unit before a scale written in words the model left out", () => {
+    // Code reads no scale word. The prompt asks the model to report a printed
+    // scale in printed.scale; whether it missed one is for the second reading.
     const v = prose(
       "Residential 1,200 tCO2e (thousands)",
       "Residential 1,200 tCO2e",

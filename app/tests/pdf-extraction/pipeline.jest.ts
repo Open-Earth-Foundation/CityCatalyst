@@ -113,6 +113,7 @@ describe("checked evidence for a single observation", () => {
   ) {
     const claims = {
       value: "1.25",
+      scale: null,
       unit: "tCO2e",
       scope: "Scope 1",
       year: null,
@@ -577,16 +578,109 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
+  // The model reads the scale and what it is worth, in any language; code
+  // checks the scale is in the quote, between the amount and its unit or
+  // after the unit, and multiplies.
   it.each([
-    ["2022", "1.25 tCO2e", "tCO2e", "1.25"],
+    ["Scope 1 emissions were 1.2 million tCO2e.", "1.2", "million", "tCO2e"],
     [
-      "Scope 1 (million tonnes CO2e)",
-      "1.25 million tonnes CO2e",
-      "million tonnes CO2e",
-      "1250000",
+      "Scope 1 emissions were 1.2 million tonnes CO2e.",
+      "1.2",
+      "million",
+      "tonnes CO2e",
     ],
-    ["Scope 1 (million tonnes CO2e)", "1.25", "million tonnes CO2e", "1250000"],
+    [
+      "As emissões de Escopo 1 foram 1,2 milhões tCO2e.",
+      "1,2",
+      "milhões",
+      "tCO2e",
+    ],
+    [
+      "Las emisiones de Alcance 1 fueron 1,2 millones tCO2e.",
+      "1,2",
+      "millones",
+      "tCO2e",
+    ],
+    [
+      "Scope 1 emissions were 1.2 tCO2e (millions).",
+      "1.2",
+      "millions",
+      "tCO2e",
+    ],
   ])(
+    "converts %j with the scale the model reads to 1200000 t",
+    (quote, value, scale, unit) => {
+      const scope = quote.match(/(?:Scope|Escopo|Alcance) 1/)![0];
+      const observation = check(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value, scale, unit, scope },
+        { scope: "sentence", unit: "sentence" },
+        [],
+        { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
+      );
+      expect(observation.verification.status).toBe("verified");
+      expect(observation.verification.fields.unit).toEqual({
+        status: "verified",
+        method: "in_quote",
+      });
+      expect(observation.parsed?.value).toBe("1200000");
+      expect(observation.normalized).toEqual({
+        value: "1200000",
+        unit: "t_CO2e",
+        rule: "identity@1",
+      });
+    },
+  );
+
+  it("does not verify a unit printed after a scale the model left out", () => {
+    const quote = "Scope 1 emissions were 1.2 million tCO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "1.2", unit: "tCO2e" },
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(observation.verification.fields.unit?.status).toBe("inconclusive");
+    expect(observation.normalized).toBeNull();
+  });
+
+  // A scale in a table header is not in the cell's quote: a second reading
+  // looks. "million tonnes" is no unit: code reads no scale word.
+  it.each([
+    [{ unit: "million tonnes CO2e" }, null],
+    [{ unit: "tonnes CO2e", scale: "million" }, 1_000_000],
+  ])(
+    "does not convert 1.25 under Scope 1 (million tonnes CO2e) read as %j",
+    (printed, multiplier) => {
+      const observation = checkResult(
+        [
+          "| Sector | Scope 1 (million tonnes CO2e) |",
+          "| --- | --- |",
+          "| " + rowLabel + " | 1.25 |",
+        ].join("\n"),
+        {
+          id: "cell",
+          page: 1,
+          kind: "table",
+          quote: "1.25",
+          locator: {
+            rowLabel,
+            columnHeader: "Scope 1 (million tonnes CO2e)",
+          },
+        },
+        printed,
+        { scope: "cell", unit: "cell" },
+        [],
+        ghgiAdapter,
+        { ...AFFIRMED_AMOUNT, multiplier },
+      ).observations[0];
+      expect(observation.verification.status).not.toBe("verified");
+      expect(observation.normalized).toBeNull();
+    },
+  );
+
+  it.each([["2022", "1.25 tCO2e", "tCO2e", "1.25"]])(
     "verifies the supported unit in %s with cell %s",
     (columnHeader, cell, unit, normalized) => {
       const observation = table(
@@ -867,7 +961,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("3+1");
+    ).toBe("4+2");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {
@@ -1508,6 +1602,7 @@ describe("pipeline", () => {
               valueKind: "value",
               printed: {
                 value: "1.200,5",
+                scale: null,
                 unit: "tCO2e",
                 scope: "Scope1",
                 year: null,
@@ -1571,6 +1666,7 @@ describe("pipeline", () => {
               valueKind: "value",
               printed: {
                 value,
+                scale: null,
                 unit,
                 scope: "Scope 1",
                 year: null,
@@ -1750,6 +1846,7 @@ describe("pipeline", () => {
               valueKind: "value",
               printed: {
                 value,
+                scale: null,
                 unit,
                 scope: "Scope1",
                 year: null,
@@ -1857,6 +1954,7 @@ describe("number format of a document whose amount the interpretation leaves inc
     valueKind: "value" as const,
     printed: {
       value,
+      scale: null,
       unit: "tCO2e",
       scope: "Scope 1",
       year: null,
@@ -1970,6 +2068,7 @@ describe("adapter check issues reach the status (R26)", () => {
           valueKind: "value",
           printed: {
             value,
+            scale: null,
             unit: "tCO2e",
             scope: "Scope 1",
             year: null,
@@ -2074,6 +2173,7 @@ describe("a reported notation instead of a number", () => {
       valueKind: row.valueKind,
       printed: {
         value: row.value,
+        scale: null,
         unit: row.unit ?? null,
         scope: row.scope === undefined ? "Scope 1" : row.scope,
         year: null,
@@ -2264,7 +2364,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         {
           fieldId: FIELD,
           valueKind: "value",
-          printed: full,
+          printed: { ...full, scale: null },
           claimEvidence: Object.fromEntries(
             Object.entries(full).map(([claim, text]) => [
               claim,

@@ -4,7 +4,7 @@ Find every reported emissions amount and total in the text, tables and notes.
 
 For each one return an observation:
 
-- `printed.value` and `printed.unit` exactly as printed, with `valueKind: "value"`. Do not convert units, round, reformat or compute anything. `printed.unit` includes any scale printed with the unit, in the row, the cell or its column header, such as "thousand tCO2e", "tCO2e (thousands)" or "mil tCO2e".
+- `printed.value` and `printed.unit` exactly as printed, with `valueKind: "value"`. Do not convert units, round, reformat or compute anything. A scale printed with the amount, in the row, the cell or its column header, such as "thousand" in "thousand tCO2e", "(thousands)" in "tCO2e (thousands)" or "mil" in "mil tCO2e", goes in `printed.scale`, not in `printed.unit`: for "1,2 millones tCO2e" `printed.unit` is "tCO2e".
 - `printed.scope` is the scope text exactly as printed, the whole label when it names several scopes ("Scope 1 and 2", not "Scope 1").
 - When a row prints a notation instead of an amount, do not skip the row: return the notation exactly as printed in `printed.value`, with `valueKind: "notation"` and `printed.unit: null`. The known notation keys are `NE` (not estimated), `NO` (not occurring), `IE` (included elsewhere), `NA` (not applicable) and `C` (confidential). A notation may also be written out, such as "not estimated".
 - `printed.scope`, `printed.year`, `printed.rowLabel` and `printed.reference` (GPC reference such as I.1.1) only when the report prints them. Use `null` when it does not.

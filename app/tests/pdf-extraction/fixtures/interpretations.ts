@@ -9,6 +9,7 @@ export const AFFIRMED_AMOUNT: Interpretation = {
   quantity: ["absolute"],
   period: null,
   scope: "1",
+  multiplier: null,
   reason: "The text states the amount.",
   reasonQuote: null,
 };

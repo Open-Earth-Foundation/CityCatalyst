@@ -91,6 +91,7 @@ function ghgiProse(
       valueKind: "value",
       printed: {
         value,
+        scale: null,
         unit: "tCO2e",
         scope,
         year: null,
@@ -144,6 +145,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       quantity: ["per_unit"],
       period: null,
       scope: "1",
+      multiplier: null,
       reason: "The amount is per resident, not a total.",
       reasonQuote: "for each resident",
     };
@@ -169,6 +171,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           quantity: ["per_unit"],
           period: null,
           scope: "1",
+          multiplier: null,
           reason: "The amount is per resident, not a total.",
           reasonQuote: "for each resident",
         },
@@ -194,6 +197,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           quantity: ["absolute"],
           period: null,
           scope: scope === null ? null : "1",
+          multiplier: null,
           reason: "The sentence says the amount was not reached.",
           reasonQuote,
         },
@@ -273,6 +277,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         quantity: ["absolute"],
         period: null,
         scope: "1",
+        multiplier: null,
         reason: "The sentence denies the amount.",
         reasonQuote: "were NOT 1200",
       },
@@ -298,6 +303,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       quantity: ["per_unit"],
       period: null,
       scope: "1",
+      multiplier: null,
       reason: "Made up.",
       reasonQuote: "not in the quote",
     });
@@ -318,6 +324,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         valueKind: "value",
         printed: {
           value: "1200",
+          scale: null,
           unit: "tCO2e",
           scope: "Scope 1",
           year: null,
@@ -434,6 +441,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
         valueKind: "value",
         printed: {
           value: "1200",
+          scale: null,
           unit: "tCO2e",
           scope: "Scope 1",
           year,
@@ -666,6 +674,7 @@ describe("the model's interpretation of a GHGI notation", () => {
         valueKind: "notation",
         printed: {
           value: "NE",
+          scale: null,
           unit: null,
           scope: "Scope 1",
           year: null,
@@ -729,7 +738,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       {
         fieldId: "hazard",
         valueKind: "value",
-        printed: { value: "Flooding", unit: null, year: null },
+        printed: { value: "Flooding", scale: null, unit: null, year: null },
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
@@ -753,7 +762,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       {
         fieldId: "population",
         valueKind: "value",
-        printed: { value: "125,000", unit: null, year: "2024" },
+        printed: { value: "125,000", scale: null, unit: null, year: "2024" },
         claimEvidence: { value: "e1", unit: null, year: "e1" },
         componentOf: null,
         group: null,

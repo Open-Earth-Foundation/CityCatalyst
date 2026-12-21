@@ -162,14 +162,26 @@ whitespace, markup and this notation:
   inconclusive. The scope is also inconclusive when its clause or cited column
   header prints the same label with another digit ("Scope1 ... Scope2"):
   `printsOtherScope` compares the model's own label, so it reads no word.
-- A scale, share or rate written in words is the model's to report: a scale in
-  `printed.unit` ("tCO2e (thousands)"), a share or rate in `quantity`. A word
-  the unit vocabulary does not know right before a header unit ("thousand
-  tonnes CO2e") leaves that unit inconclusive.
+- A scale, share or rate written in words is the model's to report: a share
+  or rate in `quantity`, a scale in `printed.scale` ("millones" of "5
+  millones") with what it is worth in `interpretation.multiplier` (a power of
+  ten from 10 to 10^12, which the schema enforces). Code checks only that the
+  model's scale string is in the value's quote as whole words, then multiplies
+  the parsed value exactly; a scale without a multiplier, a multiplier without
+  a scale or a scale missing from the quote leaves the value inconclusive. A
+  prose unit verifies after the model's own scale ("1,2 millones tCO2e"). A
+  scale only in a table header is not in the cell's quote, so it stays
+  inconclusive, and a word the unit vocabulary does not know right before a
+  header unit ("thousand tonnes CO2e") leaves that unit inconclusive. Without
+  a scale from the model, an amount followed by a scale word ("5 million")
+  verifies as printed: whether the model missed a scale is for the second
+  reading. The three regression examples (English, Spanish, Portuguese) are in
+  `two-field-adapter.jest.ts`, the emissions ones in `pipeline.jest.ts`.
 - `adapters/ghgi-inventory/units.ts` is the adapter's unit vocabulary: the
-  kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne/"million tonnes"
-  words and the CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent"
-  spelled out is not read).
+  kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne words and the
+  CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not
+  read). It holds no scale word: "million tonnes" is the scale "million" and
+  the unit "tonnes".
 - `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
   `interpretation.scope`, not the printed text.
 
@@ -177,5 +189,6 @@ whitespace, markup and this notation:
 test is not about the interpretation: an affirmed absolute Scope 1 amount with
 no printed year, the same with `period: "reporting"` for an amount that prints
 its year, and the same with quantity `null` for text values and notations.
+None of them reads a scale (`multiplier: null`).
 Adapters without a scope claim set `scope: null`. `scopeReading` gives test
 helpers the scope a careful reader gives a printed scope.

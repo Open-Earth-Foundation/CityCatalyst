@@ -24,7 +24,7 @@ import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import { locateQuote, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "3";
+export const VERIFY_RULE_VERSION = "4";
 
 export interface ObservationVerification {
   observationId: string;
@@ -54,6 +54,8 @@ interface Claim {
   labels: readonly string[];
   value: string;
   year: string | null;
+  /** The printed scale (`printed.scale`), or null. */
+  scale: string | null;
 }
 interface Run {
   text: string;
@@ -799,8 +801,7 @@ function printedCellUnit(
 
 // Multiplier symbols: "'000(s)" with either apostrophe, "000s", "1000s",
 // "x1000", "x 10^3", "× 10³", and standalone k, Gg or Mg. A scale written in
-// words ("thousand", "milhares") is read by the model as part of the printed
-// unit, which the unit vocabulary then has to know.
+// words ("thousand", "milhares") is the model's to report in `printed.scale`.
 const MULTIPLIER =
   /(?<![\p{L}\p{N}])(?:k|Gg|Mg|['\u2019]0{3}s?|\d*000s|(?:[x×]\s*)?10\s*(?:\^\s*[-+\u2212]?\s*\d+|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[x×]\s*\d+(?:[ ,]\d{3})*)(?![\p{L}\p{N}])/iu;
 
@@ -982,25 +983,32 @@ function pageClause(
 
 /**
  * Whether the unit is printed in the quote right after the value, with only
- * whitespace between, and not as a rate. Anything between them may scale the
- * value: "1.2 million tonnes CO2e" is not 1.2 tonnes CO2e. What follows the
+ * whitespace and the model's own printed scale between, and not as a rate.
+ * Anything else between them may scale the value: "1.2 million tonnes CO2e"
+ * is not 1.2 tonnes CO2e, unless the model reports the scale "million" (see
+ * `printed.scale`), which the value is then multiplied by. What follows the
  * unit is read from the page, past the end of the quote, at every place the
  * quote is printed: a quote that stops at "1.2 tCO2e" may hide "/person" or
  * "('000)". A scale written in words after the unit ("(millions)") is the
- * model's to report in `printed.unit`.
+ * model's to report in `printed.scale`.
  */
 function unitFollowsValue(
   page: string,
   valueQuoteStarts: number[],
   amounts: Run[],
   unit: string,
+  scale: string | null,
   cites: (start: number, end: number) => boolean,
 ): boolean {
   return (
     unit !== "" &&
     valueQuoteStarts.every((start) =>
       amounts.every((run) => {
-        const end = inlineUnitEnd(page, start + run.end, unit);
+        const end = inlineUnitEnd(
+          page,
+          afterScale(page, start + run.end, scale),
+          unit,
+        );
         return (
           end !== undefined &&
           cites(end - start - unit.length, end - start) &&
@@ -1009,6 +1017,20 @@ function unitFollowsValue(
       }),
     )
   );
+}
+
+/**
+ * Where the text continues after the scale when it is printed right after
+ * `at`, past whitespace, and followed by whitespace: else `at` itself.
+ */
+function afterScale(text: string, at: number, scale: string | null): number {
+  if (scale === null) return at;
+  const gap = text.slice(at);
+  const lead = gap.length - gap.trimStart().length;
+  return gap.startsWith(scale, lead) &&
+    /^\s/.test(gap.slice(lead + scale.length))
+    ? at + lead + scale.length
+    : at;
 }
 
 function verifyContext(
@@ -1078,7 +1100,14 @@ function verifyContext(
   const claim = tm.normalize(c.claim);
   const inQuote =
     c.field === "unit"
-      ? unitFollowsValue(text, starts, amounts, claim, cites)
+      ? unitFollowsValue(
+          text,
+          starts,
+          amounts,
+          claim,
+          c.scale === null ? null : tm.normalize(c.scale),
+          cites,
+        )
       : c.field === "year"
         ? yearInClause && amounts.length === 1
         : occurrences(quote, claim).some(
@@ -1289,6 +1318,7 @@ export function verifyObservations(
                 labels,
                 value: obs.printed.value,
                 year: obs.printed.year ?? null,
+                scale: obs.printed.scale ?? null,
               },
               ev,
               page,
@@ -1326,6 +1356,7 @@ export function verifyObservations(
       valueQuote: ev?.quote,
       printedYear: obs.printed.year ?? null,
       printedScope: scope,
+      printedScale: obs.printed.scale ?? null,
       textMatch,
     });
     if (flags.length > 0) {
@@ -1335,7 +1366,7 @@ export function verifyObservations(
           outcomes[field] = inconclusive(first.code);
       }
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
-      const { statement, quantity, period, reason, reasonQuote } =
+      const { statement, quantity, period, multiplier, reason, reasonQuote } =
         obs.interpretation;
       const scopeReading = obs.interpretation.scope;
       for (const { code, field, check } of flags) {
@@ -1351,6 +1382,7 @@ export function verifyObservations(
             quantity,
             period,
             scope: scopeReading,
+            multiplier,
             reason,
             reasonQuote,
           },

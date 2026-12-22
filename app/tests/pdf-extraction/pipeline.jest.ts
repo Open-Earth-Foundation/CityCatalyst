@@ -579,8 +579,7 @@ describe("checked evidence for a single observation", () => {
   );
 
   // The model reads the scale and what it is worth, in any language; code
-  // checks the scale is in the quote, between the amount and its unit or
-  // after the unit, and multiplies.
+  // checks the scale is printed right after the amount, and multiplies.
   it.each([
     ["Scope 1 emissions were 1.2 million tCO2e.", "1.2", "million", "tCO2e"],
     [
@@ -599,12 +598,6 @@ describe("checked evidence for a single observation", () => {
       "Las emisiones de Alcance 1 fueron 1,2 millones tCO2e.",
       "1,2",
       "millones",
-      "tCO2e",
-    ],
-    [
-      "Scope 1 emissions were 1.2 tCO2e (millions).",
-      "1.2",
-      "millions",
       "tCO2e",
     ],
   ])(
@@ -633,6 +626,23 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
+  it("does not take a scale printed after the unit: it must follow the amount", () => {
+    const quote = "Scope 1 emissions were 1.2 tCO2e (millions).";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "1.2", unit: "tCO2e", scale: "millions" },
+      { scope: "sentence", unit: "sentence" },
+      [],
+      { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
+    );
+    expect(observation.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_unsupported",
+    });
+    expect(observation.normalized).toBeNull();
+  });
+
   it("does not verify a unit printed after a scale the model left out", () => {
     const quote = "Scope 1 emissions were 1.2 million tCO2e.";
     const observation = check(
@@ -645,40 +655,94 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized).toBeNull();
   });
 
-  // A scale in a table header is not in the cell's quote: a second reading
-  // looks. "million tonnes" is no unit: code reads no scale word.
+  /** 1.25 in the Scope 1 column of a one-row table under `header`. */
+  const scaledCell = (
+    header: string,
+    cell: string,
+    printed: Partial<Observation["printed"]>,
+    multiplier: number | null,
+  ) =>
+    checkResult(
+      [
+        "| Sector | " + header + " |",
+        "| --- | --- |",
+        "| " + rowLabel + " | " + cell + " |",
+      ].join("\n"),
+      {
+        id: "cell",
+        page: 1,
+        kind: "table",
+        quote: cell,
+        locator: { rowLabel, columnHeader: header },
+      },
+      { value: "1.25", ...printed },
+      { scope: "cell", unit: "cell" },
+      [],
+      ghgiAdapter,
+      { ...AFFIRMED_AMOUNT, multiplier },
+    ).observations[0];
+  const MILLION_HEADER = "Scope 1 (million tonnes CO2e)";
+
+  // A scale in the cited column header scales the cell: the model reports it,
+  // code finds it as whole words in the header and multiplies.
   it.each([
+    [MILLION_HEADER, "1.25"],
+    [MILLION_HEADER, "1.25 million tonnes CO2e"],
+    ["Escopo 1 (milhões tCO2e)", "1.25"],
+  ])("converts %s over %j with the scale the model reads", (header, cell) => {
+    const scale = header.match(/\((\S+)/)![1];
+    const unit = header.includes("tonnes") ? "tonnes CO2e" : "tCO2e";
+    const observation = scaledCell(
+      header,
+      cell,
+      { unit, scale, scope: header.slice(0, header.indexOf(" (")) },
+      1_000_000,
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized).toEqual({
+      value: "1250000",
+      unit: "t_CO2e",
+      rule: "identity@1",
+    });
+  });
+
+  // Without the model's scale the header unit stays unread; "million tonnes"
+  // is no unit: code reads no scale word.
+  it.each([
+    [{ unit: "tonnes CO2e" }, null],
     [{ unit: "million tonnes CO2e" }, null],
-    [{ unit: "tonnes CO2e", scale: "million" }, 1_000_000],
+    [{ unit: "tonnes CO2e", scale: "thousand" }, 1000],
   ])(
     "does not convert 1.25 under Scope 1 (million tonnes CO2e) read as %j",
     (printed, multiplier) => {
-      const observation = checkResult(
-        [
-          "| Sector | Scope 1 (million tonnes CO2e) |",
-          "| --- | --- |",
-          "| " + rowLabel + " | 1.25 |",
-        ].join("\n"),
-        {
-          id: "cell",
-          page: 1,
-          kind: "table",
-          quote: "1.25",
-          locator: {
-            rowLabel,
-            columnHeader: "Scope 1 (million tonnes CO2e)",
-          },
-        },
+      const observation = scaledCell(
+        MILLION_HEADER,
+        "1.25",
         printed,
-        { scope: "cell", unit: "cell" },
-        [],
-        ghgiAdapter,
-        { ...AFFIRMED_AMOUNT, multiplier },
-      ).observations[0];
+        multiplier,
+      );
       expect(observation.verification.status).not.toBe("verified");
       expect(observation.normalized).toBeNull();
     },
   );
+
+  it("leaves a range of amounts that repeat their scale and unit inconclusive", () => {
+    const quote =
+      "Scope 1 emissions were 1.2 million tonnes CO2e – 1.5 million tonnes CO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "1.2", unit: "tonnes CO2e", scale: "million" },
+      { scope: "sentence", unit: "sentence" },
+      [],
+      { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
+    );
+    expect(observation.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+    expect(observation.normalized).toBeNull();
+  });
 
   it.each([["2022", "1.25 tCO2e", "tCO2e", "1.25"]])(
     "verifies the supported unit in %s with cell %s",
@@ -2350,7 +2414,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     evidence: Omit<CandidateOutput["evidence"][number], "id" | "page">,
     interpretation: Interpretation,
   ) => {
-    const full = {
+    const { scale = null, ...full } = {
       value: "1200",
       unit: "tCO2e",
       scope: "Scope 1",
@@ -2364,7 +2428,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         {
           fieldId: FIELD,
           valueKind: "value",
-          printed: { ...full, scale: null },
+          printed: { ...full, scale },
           claimEvidence: Object.fromEntries(
             Object.entries(full).map(([claim, text]) => [
               claim,
@@ -2633,6 +2697,22 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         reviewRequired: false,
         processingRequired: false,
       });
+    });
+  });
+
+  it("does not let a scale missing from the quote keep a per-resident amount from exclusion", () => {
+    const result = sentence(
+      "Scope 1 emissions were 12 tCO2e for each resident.",
+      { value: "12", scale: "million" },
+      { ...AFFIRMED_AMOUNT, quantity: ["per_unit"], multiplier: 1_000_000 },
+    );
+    expect(kinds(result)).toEqual([
+      ["interpretation_unsupported", "value", "excluded"],
+      ["interpretation_flagged", "value", "excluded"],
+    ]);
+    expect(flags(result)).toEqual({
+      reviewRequired: false,
+      processingRequired: false,
     });
   });
 

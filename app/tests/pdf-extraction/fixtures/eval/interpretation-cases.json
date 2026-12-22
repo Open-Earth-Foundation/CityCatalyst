@@ -3246,5 +3246,248 @@
     },
     "expectedObservation": "not_verified",
     "regexBaseline": null
+  },
+  {
+    "id": "scale.population.en",
+    "rule": "SCALE",
+    "lang": "en",
+    "pageText": "Population: 5 million.",
+    "candidate": {
+      "fieldId": "population",
+      "valueKind": "value",
+      "printed": {
+        "value": "5",
+        "scale": "million",
+        "unit": null,
+        "year": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": null,
+        "year": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": null,
+      "multiplier": 1000000,
+      "reason": "The scale printed after the number multiplies it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "5000000",
+    "regexBaseline": null
+  },
+  {
+    "id": "scale.population.pt",
+    "rule": "SCALE",
+    "lang": "pt",
+    "pageText": "População: 5 milhões.",
+    "candidate": {
+      "fieldId": "population",
+      "valueKind": "value",
+      "printed": {
+        "value": "5",
+        "scale": "milhões",
+        "unit": null,
+        "year": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": null,
+        "year": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": null,
+      "multiplier": 1000000,
+      "reason": "The scale printed after the number multiplies it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "5000000",
+    "regexBaseline": null
+  },
+  {
+    "id": "scale.population.es",
+    "rule": "SCALE",
+    "lang": "es",
+    "pageText": "Población: 5 millones.",
+    "candidate": {
+      "fieldId": "population",
+      "valueKind": "value",
+      "printed": {
+        "value": "5",
+        "scale": "millones",
+        "unit": null,
+        "year": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": null,
+        "year": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": null,
+      "multiplier": 1000000,
+      "reason": "The scale printed after the number multiplies it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "5000000",
+    "regexBaseline": null
+  },
+  {
+    "id": "scale.header.en",
+    "rule": "SCALE",
+    "lang": "en",
+    "pageText": "| Sector | Scope 1 (million tonnes CO2e) |\n| --- | --- |\n| Residential buildings | 1.25 |",
+    "cell": {
+      "rowLabel": "Residential buildings",
+      "columnHeader": "Scope 1 (million tonnes CO2e)",
+      "quote": "1.25"
+    },
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1.25",
+        "scale": "million",
+        "unit": "tonnes CO2e",
+        "scope": "Scope 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": "1",
+      "multiplier": 1000000,
+      "reason": "The column header scales every amount in it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "1250000",
+    "regexBaseline": null
+  },
+  {
+    "id": "scale.header.pt",
+    "rule": "SCALE",
+    "lang": "pt",
+    "pageText": "| Sector | Escopo 1 (milhões tCO2e) |\n| --- | --- |\n| Edifícios residenciais | 1,25 |",
+    "cell": {
+      "rowLabel": "Edifícios residenciais",
+      "columnHeader": "Escopo 1 (milhões tCO2e)",
+      "quote": "1,25"
+    },
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1,25",
+        "scale": "milhões",
+        "unit": "tCO2e",
+        "scope": "Escopo 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": "1",
+      "multiplier": 1000000,
+      "reason": "The column header scales every amount in it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "1250000",
+    "regexBaseline": null
+  },
+  {
+    "id": "scale.header.es",
+    "rule": "SCALE",
+    "lang": "es",
+    "pageText": "| Sector | Alcance 1 (millones tCO2e) |\n| --- | --- |\n| Edificios residenciales | 1,25 |",
+    "cell": {
+      "rowLabel": "Edificios residenciales",
+      "columnHeader": "Alcance 1 (millones tCO2e)",
+      "quote": "1,25"
+    },
+    "candidate": {
+      "fieldId": "ghgi.emissions_cell",
+      "valueKind": "value",
+      "printed": {
+        "value": "1,25",
+        "scale": "millones",
+        "unit": "tCO2e",
+        "scope": "Alcance 1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": null,
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null
+    },
+    "expectedInterpretation": {
+      "statement": "affirmed",
+      "quantity": ["absolute"],
+      "period": null,
+      "scope": "1",
+      "multiplier": 1000000,
+      "reason": "The column header scales every amount in it by a million.",
+      "reasonQuote": null
+    },
+    "expectedObservation": "verified",
+    "expectedValue": "1250000",
+    "regexBaseline": null
   }
 ]

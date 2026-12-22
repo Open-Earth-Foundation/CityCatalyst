@@ -234,8 +234,6 @@ const WORD_DASH = /\p{L}[\u2010-\u2015]$/u;
 const RANGE_JOIN = /^[\p{Zs}\t]*[-\u2010-\u2015−±][\p{Zs}\t]*$/u;
 const REPEATED_UNIT_JOIN =
   /^([\p{L}\p{Zs}₂2-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
-const DIRECT_EMISSIONS_UNIT =
-  /^\s*([\p{L}]+(?:\s+[\p{L}]+){0,2}\s*CO[2\u2082][\s-]?e(?:q)?)(?![\p{L}\p{N}])/iu;
 // Without a conversion no unit is known, so a dash joins a range whatever
 // unit text sits before it: "100 MWh – 200 MWh".
 const UNKNOWN_UNIT_RANGE_JOIN = /[-\u2010-\u2015−][\p{Zs}\t]*$/u;
@@ -244,22 +242,19 @@ function qualifiedNumber(
   text: string,
   neighbors: Run[],
   run: Run,
-  units: UnitVocabulary,
   unconverted: boolean,
 ): boolean {
   const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
   if (LIMIT_PREFIX.test(before) || WORD_DASH.test(before)) return true;
   const range = (left: Run, right: Run) => {
     const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
-    const unit = REPEATED_UNIT_JOIN.exec(gap)?.[1];
+    // The same unit text printed after both amounts ("1.2 million tonnes CO2e
+    // – 1.5 million tonnes CO2e"), compared as text: no vocabulary needed.
+    const unit = REPEATED_UNIT_JOIN.exec(gap)?.[1].trim() ?? "";
     return (
       RANGE_JOIN.test(gap) ||
       (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
-      (unit !== undefined &&
-        units(unit) !== null &&
-        units(
-          DIRECT_EMISSIONS_UNIT.exec(text.slice(right.end))?.[1] ?? null,
-        ) !== null) ||
+      (unit !== "" && text.slice(right.end).trimStart().startsWith(unit)) ||
       (gap === "" && /^[-\u2212]/u.test(right.text))
     );
   };
@@ -283,7 +278,6 @@ function numberOutcome(
   runs: Run[],
   text: string,
   method: FieldOutcome["method"],
-  units: UnitVocabulary,
   unconverted: boolean,
   labels: readonly string[],
 ): FieldOutcome {
@@ -291,9 +285,7 @@ function numberOutcome(
     return inconclusive("ambiguous_number_format");
   if (runs.length > 0) {
     const neighbors = numberRuns(text, labels);
-    if (
-      runs.some((r) => qualifiedNumber(text, neighbors, r, units, unconverted))
-    )
+    if (runs.some((r) => qualifiedNumber(text, neighbors, r, unconverted)))
       return inconclusive("visual_review_required");
   }
   if (
@@ -461,7 +453,6 @@ function verifyValue(
   prose: string | undefined,
   value: string,
   tm: TextMatch,
-  units: UnitVocabulary,
   unconverted: boolean,
   labels: readonly string[],
 ): FieldOutcome {
@@ -489,7 +480,6 @@ function verifyValue(
       valueRuns(cell, value, tm, labels),
       cell,
       "exact_cell",
-      units,
       unconverted,
       labels,
     );
@@ -534,7 +524,6 @@ function verifyValue(
     runs,
     text,
     raw ? "exact_text" : "normalized_text",
-    units,
     unconverted,
     labels,
   );
@@ -641,7 +630,7 @@ function verifyNotation(
 }
 
 function verifyTableContext(
-  { field, claim, contextTexts, evidence, value, labels }: Claim,
+  { field, claim, contextTexts, evidence, value, labels, scale }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -698,20 +687,22 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
+  const printedScale = scale === null ? null : tm.normalize(scale);
   if (field === "unit") {
     const claimed = units(claim);
     const cellText = tm.normalize(table.rows[row][col]);
     const bare = BARE_NUMBER.test(cellText);
     const inlineUnit = bare
       ? null
-      : printedCellUnit(cellText, value, tm, labels);
+      : printedCellUnit(cellText, value, tm, labels, printedScale);
     if (!bare && (!claimed || units(inlineUnit) !== claimed))
       return inconclusive("visual_review_required");
 
-    const ownHeader = inspectUnitHeader(tm.normalize(own), units);
+    const ownHeader = inspectUnitHeader(tm.normalize(own), units, printedScale);
     const labelHeader = inspectUnitHeader(
       tm.normalize(table.headers[0]),
       units,
+      printedScale,
     );
     const compatible = (found: string[]) =>
       claimed !== null && found.length > 0 && found.every((u) => u === claimed);
@@ -789,12 +780,13 @@ function printedCellUnit(
   value: string,
   tm: TextMatch,
   labels: readonly string[],
+  scale: string | null,
 ): string | null {
   const amount = valueRuns(cell, value, tm, labels).find(
     (run) => run.start === 0,
   );
   if (!amount) return null;
-  const suffix = cell.slice(amount.end).trim();
+  const suffix = cell.slice(afterScale(cell, amount.end, scale)).trim();
   const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
   return (wrapped?.[1] ?? wrapped?.[2] ?? suffix).trim();
 }
@@ -807,9 +799,15 @@ const MULTIPLIER =
 
 /**
  * Recognize units before looking for a multiplier outside them: a symbol
- * inside a known unit belongs to the unit.
+ * inside a known unit belongs to the unit. The model's own printed scale right
+ * before a unit ("million" in "million tonnes CO2e") is its reading, so it
+ * does not qualify the unit.
  */
-function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
+function inspectUnitHeader(
+  header: string,
+  vocabulary: UnitVocabulary,
+  scale: string | null = null,
+) {
   const units: string[] = [];
   let scaleText = header;
   let qualifiedUnit = false;
@@ -832,8 +830,11 @@ function inspectUnitHeader(header: string, vocabulary: UnitVocabulary) {
       scaleText.slice(end);
     // A word the vocabulary does not know right before the unit ("thousand
     // tonnes CO2e", "mil toneladas CO2e") may scale or qualify it, and code
-    // reads no such word.
-    qualifiedUnit ||= full === null || !absoluteUnitTail(header.slice(end));
+    // reads no such word, unless it is the model's printed scale.
+    const before = prefix[0].slice(0, prefix[0].lastIndexOf(last)).trim();
+    qualifiedUnit ||=
+      (full === null && before !== scale) ||
+      !absoluteUnitTail(header.slice(end));
   }
   const scaled = MULTIPLIER.test(scaleText);
   return { units, scaled, qualified: scaled || qualifiedUnit };
@@ -989,8 +990,9 @@ function pageClause(
  * `printed.scale`), which the value is then multiplied by. What follows the
  * unit is read from the page, past the end of the quote, at every place the
  * quote is printed: a quote that stops at "1.2 tCO2e" may hide "/person" or
- * "('000)". A scale written in words after the unit ("(millions)") is the
- * model's to report in `printed.scale`.
+ * "('000)". A scale written in words after the unit ("tCO2e (millions)")
+ * does not follow the amount, so the model's scale leaves the value
+ * inconclusive (see `scalePrinted`).
  */
 function unitFollowsValue(
   page: string,
@@ -1021,16 +1023,44 @@ function unitFollowsValue(
 
 /**
  * Where the text continues after the scale when it is printed right after
- * `at`, past whitespace, and followed by whitespace: else `at` itself.
+ * `at`, with only whitespace between and no letter or digit glued after it
+ * ("mil" is not in "5 milhões"): else `at` itself.
  */
 function afterScale(text: string, at: number, scale: string | null): number {
   if (scale === null) return at;
   const gap = text.slice(at);
   const lead = gap.length - gap.trimStart().length;
-  return gap.startsWith(scale, lead) &&
-    /^\s/.test(gap.slice(lead + scale.length))
-    ? at + lead + scale.length
+  const end = lead + scale.length;
+  return gap.startsWith(scale, lead) && !/[\p{L}\p{N}]/u.test(gap.charAt(end))
+    ? at + end
     : at;
+}
+
+/**
+ * Whether the model's printed scale scales the amount: printed right after
+ * every run of the amount in the quote (see `afterScale`) or, for a table
+ * cell, as whole words in the cited column header, which the locator ties to
+ * the cell ("Scope 1 (million tonnes CO2e)"). Code reads no scale word: it
+ * only finds the model's own text where it has to stand.
+ */
+function scalePrinted(
+  ev: Evidence | undefined,
+  value: string,
+  scale: string,
+  tm: TextMatch,
+  labels: readonly string[],
+): boolean {
+  const target = tm.normalize(scale);
+  if (!ev || target === "") return false;
+  const quote = tm.normalize(ev.quote);
+  const runs = valueRuns(quote, value, tm, labels);
+  if (
+    runs.length > 0 &&
+    runs.every((r) => afterScale(quote, r.end, target) !== r.end)
+  )
+    return true;
+  const header = ev.kind === "table" ? ev.locator?.columnHeader : null;
+  return header != null && occurrences(tm.normalize(header), target).length > 0;
 }
 
 function verifyContext(
@@ -1264,16 +1294,7 @@ export function verifyObservations(
               textMatch,
               inconclusive("visual_review_required"),
             )
-          : verifyValue(
-              ev,
-              page,
-              prose,
-              value,
-              textMatch,
-              units,
-              unconverted,
-              labels,
-            ),
+          : verifyValue(ev, page, prose, value, textMatch, unconverted, labels),
     };
     const valueVerified = outcomes.value?.status === "verified";
 
@@ -1357,6 +1378,9 @@ export function verifyObservations(
       printedYear: obs.printed.year ?? null,
       printedScope: scope,
       printedScale: obs.printed.scale ?? null,
+      scalePrinted:
+        obs.printed.scale != null &&
+        scalePrinted(ev, value, obs.printed.scale, textMatch, labels),
       textMatch,
     });
     if (flags.length > 0) {

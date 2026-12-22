@@ -1,4 +1,6 @@
+import Decimal from "decimal.js";
 import {
+  applyMultiplier,
   inferNumberFormat,
   parsePrintedNumber,
   plainUnit,
@@ -140,4 +142,17 @@ describe("grouped-number head group (R27)", () => {
       });
     },
   );
+});
+
+describe("applyMultiplier", () => {
+  it("multiplies exactly by a power of ten", () => {
+    expect(applyMultiplier(new Decimal("1.25"), 1_000_000).toFixed()).toBe(
+      "1250000",
+    );
+  });
+  it.each([1, 1500, 0.1, -1000])("throws on %s, which is no scale", (m) => {
+    expect(() => applyMultiplier(new Decimal(5), m)).toThrow(
+      "not a power of ten",
+    );
+  });
 });

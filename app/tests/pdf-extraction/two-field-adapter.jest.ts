@@ -789,15 +789,34 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     },
   );
 
-  it("finds a scale printed whole after a longer word that holds it", () => {
-    const [o] = scaled(
-      "Población (en miles): 5 mil.",
-      "mil",
-      1000,
-    ).observations;
+  it("verifies a scale printed right after the amount: 5 mil is 5000", () => {
+    const [o] = scaled("Población: 5 mil.", "mil", 1000).observations;
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5000");
   });
+
+  // The scale has to scale this amount: it must follow the amount, with only
+  // whitespace between.
+  it.each([
+    ["Población: 5 distritos y 3 millones de turistas.", "millones"],
+    ["Población: 5 millones.", "Población"],
+  ])(
+    "does not take a scale that does not follow the amount: %j, %j",
+    (quote, scale) => {
+      const result = scaled(quote, scale, 1_000_000);
+      const [o] = result.observations;
+      expect(o.verification.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "interpretation_unsupported",
+      });
+      expect(o.parsed).toBeNull();
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          detail: expect.objectContaining({ check: "scale_not_in_quote" }),
+        }),
+      ]);
+    },
+  );
 
   it.each([
     ["an empty scale", "", "ev_1"],
@@ -881,8 +900,9 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     },
   );
 
-  it("keeps the printed amount when the model reports no scale", () => {
-    // Whether the model missed a scale is for the second reading to assess.
+  it("known gap: verifies 5 for 5 millones when the model reports no scale", () => {
+    // Open: code reads no scale word, so a scale the model leaves out goes
+    // unnoticed. How to handle it is not decided yet.
     const [o] = scaled("Población: 5 millones.", null, null).observations;
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5");

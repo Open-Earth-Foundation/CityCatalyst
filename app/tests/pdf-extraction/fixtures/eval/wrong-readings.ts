@@ -42,6 +42,8 @@ export const WRONG_READINGS: Record<string, WrongReading[]> = {
     { patch: { period: "reporting" }, effect: "wronglyAccepted" },
     { patch: { period: "other" }, effect: "wronglyRejected" },
   ],
+  // "millones" read as a thousand: the value verifies with the wrong amount.
+  SCALE: [{ patch: { multiplier: 1000 }, effect: "wronglyAccepted" }],
   // "were NOT 1200 tCO2e" read as an affirmation.
   NEGATION: [{ patch: { statement: "affirmed" }, effect: "wronglyAccepted" }],
 };

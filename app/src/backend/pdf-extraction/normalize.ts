@@ -144,6 +144,8 @@ function shift(value: Decimal, places: number): Decimal {
  * schema allows only powers of ten, so this moves the decimal point.
  */
 export function applyMultiplier(value: Decimal, multiplier: number): Decimal {
+  if (!/^10+$/.test(String(multiplier)))
+    throw new Error(`Multiplier ${multiplier} is not a power of ten`);
   return shift(value, String(multiplier).length - 1);
 }
 

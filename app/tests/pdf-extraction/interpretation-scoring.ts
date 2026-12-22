@@ -22,23 +22,29 @@ import type {
   Interpretation,
 } from "@/backend/pdf-extraction/contracts";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
+import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 export const LANGS = ["en", "pt", "es"] as const;
 export type Lang = (typeof LANGS)[number];
-export type Verdict = "verified" | "not_verified";
+/** `wrong_value`: verified, but not as the amount a careful reading yields. */
+export type Verdict = "verified" | "not_verified" | "wrong_value";
 
 export type EvalCase = {
   id: string;
   /** The removed rule (or new example family) the sentence is about. */
   rule: string;
   lang: Lang;
-  /** One sentence: it is the page and the cited quote. */
+  /** One sentence: it is the page and the cited quote, unless `cell` is set. */
   pageText: string;
+  /** A table cell the value cites instead: the page is a one-row table. */
+  cell?: { rowLabel: string; columnHeader: string; quote: string };
   candidate: Omit<CandidateOutput["observations"][number], "interpretation">;
   /** What a careful reader says about the sentence. */
   expectedInterpretation: Interpretation;
   /** What the observation should be given that reading. */
-  expectedObservation: Verdict;
+  expectedObservation: Exclude<Verdict, "wrong_value">;
+  /** The amount that reading yields (`normalized`, else `parsed`), when checked. */
+  expectedValue?: string;
   /**
    * What the removed word-based rules gave, recorded at d9f186dee: the field
    * outcomes of the field each rule decided and the observation's status and
@@ -77,17 +83,29 @@ export function loadCases(): EvalCase[] {
 /**
  * The shipped GHGI adapter, scope check included: the check takes the scope
  * from the reading (`interpretation.scope`), so a Portuguese or Spanish row
- * ("Escopo 1", "Alcance 1") resolves like an English one.
+ * ("Escopo 1", "Alcance 1") resolves like an English one. Population cases use
+ * the two-field test adapter.
  */
-const evalAdapter = ghgiAdapter;
+const adapterFor = (c: EvalCase) =>
+  c.candidate.fieldId === "population" ? twoFieldAdapter : ghgiAdapter;
 
 /** Runs the case as a saved response and reports the observation's verdict. */
 export function observationVerdict(
   c: EvalCase,
   interpretation: Interpretation,
 ): Verdict {
+  const evalAdapter = adapterFor(c);
+  const tables = c.cell
+    ? [
+        {
+          id: "t1",
+          headers: ["Sector", c.cell.columnHeader],
+          rows: [[c.cell.rowLabel, c.cell.quote]],
+        },
+      ]
+    : [];
   const page: PageTextResult = {
-    pages: new Map([[1, { page: 1, text: c.pageText, tables: [] }]]),
+    pages: new Map([[1, { page: 1, text: c.pageText, tables }]]),
     documentPages: 1,
     producer: "test",
   };
@@ -98,9 +116,11 @@ export function observationVerdict(
         id: "e1",
         page: 1,
         printedPageLabel: null,
-        kind: "text",
-        quote: c.pageText,
-        locator: null,
+        kind: c.cell ? "table" : "text",
+        quote: c.cell?.quote ?? c.pageText,
+        locator: c.cell
+          ? { rowLabel: c.cell.rowLabel, columnHeader: c.cell.columnHeader }
+          : null,
       },
     ],
     pagesReviewed: [{ fieldId: c.candidate.fieldId, pages: [1] }],
@@ -126,21 +146,28 @@ export function observationVerdict(
       conversionRef: "conversion:run-1:1",
     },
   });
-  return result.observations[0].verification.status === "verified"
+  const [o] = result.observations;
+  if (o.verification.status !== "verified") return "not_verified";
+  const value = o.normalized?.value ?? o.parsed?.value;
+  return c.expectedValue === undefined || value === c.expectedValue
     ? "verified"
-    : "not_verified";
+    : "wrong_value";
 }
 
 function tally(cases: EvalCase[], verdictOf: (c: EvalCase) => Verdict): Counts {
   return {
     cases: cases.length,
-    wronglyAccepted: cases.filter(
-      (c) =>
-        verdictOf(c) === "verified" && c.expectedObservation !== "verified",
-    ).length,
+    // A wrong amount that verifies is accepted wrongly too.
+    wronglyAccepted: cases.filter((c) => {
+      const verdict = verdictOf(c);
+      return (
+        verdict === "wrong_value" ||
+        (verdict === "verified" && c.expectedObservation !== "verified")
+      );
+    }).length,
     wronglyRejected: cases.filter(
       (c) =>
-        verdictOf(c) !== "verified" && c.expectedObservation === "verified",
+        verdictOf(c) === "not_verified" && c.expectedObservation === "verified",
     ).length,
   };
 }

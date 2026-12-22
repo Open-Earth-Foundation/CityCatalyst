@@ -66,16 +66,23 @@ Portuguese and Spanish, of the statements the word-based rules used to read
 families the rules never covered: Piotr's per-resident amount ("12 tCO2e for
 each resident", rule `RATE`), his negations ("were NOT 1200 tCO2e", "did not
 reach", rule `NEGATION`) and Mirco's "approximately 10-15 tCO2e per resident"
-(rule `QUANTITY_SET`: approximate, range and per_unit at once). Each year-subject family (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`) also has an `other_year` negative: the year is printed once, in the amount's clause, but belongs to another subject (a plan approved, targets set, a plan adopted), so a careful reader gives `period: "other"` and the observation is `not_verified`. The sentence is
+(rule `QUANTITY_SET`: approximate, range and per_unit at once), and Mirco's
+printed scales (rule `SCALE`): "Population: 5 million." and its Portuguese and
+Spanish forms, on the two-field test adapter's `population`, and a GHGI cell
+under a column header that prints the scale ("Scope 1 (million tonnes
+CO2e)"), with `cell` naming the cited cell of a one-row table. Each year-subject family (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`) also has an `other_year` negative: the year is printed once, in the amount's clause, but belongs to another subject (a plan approved, targets set, a plan adopted), so a careful reader gives `period: "other"` and the observation is `not_verified`. The sentence is
 the page and the cited quote. Each case has:
 
-- `id`, `rule`, `lang`, `pageText` and a GHGI `candidate` without its
+- `id`, `rule`, `lang`, `pageText` and a `candidate` without its
   `interpretation` (the reading is what a run supplies).
-- `expectedInterpretation`: `statement`, `quantity` set, `period` and `scope`
-  a careful reader gives (`scope` is `"1"` for "Scope 1", "Escopo 1" and
+- `expectedInterpretation`: `statement`, `quantity` set, `period`, `scope`
+  and `multiplier` a careful reader gives (`scope` is `"1"` for "Scope 1", "Escopo 1" and
   "Alcance 1").
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
-  observation should have given that reading. The test runs every case through
+  observation should have given that reading. `expectedValue`, on the `SCALE`
+  cases, is the amount it yields (`normalized.value`, else `parsed.value`): a
+  verified observation with another amount scores as `wrong_value`, counted
+  as wrongly accepted. The test runs every case through
   the pipeline with `expectedInterpretation` and asserts it, so a model's score
   measures the model, not the code.
 - `regexBaseline`: what the removed rules gave, recorded at `d9f186dee`: the
@@ -97,11 +104,13 @@ calls a model. `scoreInterpretations(readings)` takes `{ [caseId]:
 Interpretation }` from any run (parse the saved responses into that map; an
 unknown id throws, a case without a reading is `unscored`) and returns, per
 language, `cases`, `wronglyAccepted` (verified where `expectedObservation` is
-`not_verified`, the dangerous kind), `wronglyRejected` and the same two counts
+`not_verified`, or verified with another amount than `expectedValue`: the
+dangerous kind), `wronglyRejected` and the same two counts
 for the `regexBaseline` on the cases that have one. A baseline row counts as
 accepted when the field its rule decided was `verified`.
 
-The evaluation runs the shipped GHGI adapter, `checkScopeResolved` included:
+The evaluation runs the shipped GHGI adapter (the two-field test adapter for
+`population`), `checkScopeResolved` included:
 the check takes the scope from `interpretation.scope`, so a Portuguese
 "Escopo 1" or Spanish "Alcance 1" row read as `"1"` verifies like an English
 one. The baseline is field-level (the rule's field was `verified`; the pt/es
@@ -124,6 +133,7 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 | `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT` | the `other_year` year read as `reporting`    | wronglyAccepted | 1 each             |
 | the same three                                                   | the reporting year read as `unclear`/`other` | wronglyRejected | 2 each             |
 | `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
+| `SCALE`                                                          | "million" read as `multiplier: 1000`         | wronglyAccepted | 2                  |
 
 The slash rate and the dash range have another code check, so they are
 `not_verified` under any reading. The "did not reach" bound has none: it stays
@@ -166,17 +176,22 @@ whitespace, markup and this notation:
   or rate in `quantity`, a scale in `printed.scale` ("millones" of "5
   millones") with what it is worth in `interpretation.multiplier` (a power of
   ten from 10 to 10^12, which the schema enforces). Code checks only that the
-  model's scale string is in the value's quote as whole words, then multiplies
-  the parsed value exactly; a scale without a multiplier, a multiplier without
-  a scale or a scale missing from the quote leaves the value inconclusive. A
-  prose unit verifies after the model's own scale ("1,2 millones tCO2e"). A
-  scale only in a table header is not in the cell's quote, so it stays
-  inconclusive, and a word the unit vocabulary does not know right before a
-  header unit ("thousand tonnes CO2e") leaves that unit inconclusive. Without
-  a scale from the model, an amount followed by a scale word ("5 million")
-  verifies as printed: whether the model missed a scale is for the second
-  reading. The three regression examples (English, Spanish, Portuguese) are in
-  `two-field-adapter.jest.ts`, the emissions ones in `pipeline.jest.ts`.
+  model's scale string is printed right after the amount in the quote, with
+  only whitespace between and no letter or digit glued after it, or, for a
+  table cell, as whole words in the cited column header; then it multiplies
+  the parsed value exactly. A scale without a multiplier, a multiplier without
+  a scale or a scale printed elsewhere ("5 distritos y 3 millones", "tCO2e
+  (millions)") leaves the value inconclusive. A unit verifies after the
+  model's own scale, in prose ("1,2 millones tCO2e"), in a cell and in a
+  column header ("million tonnes CO2e"); any other word the unit vocabulary
+  does not know right before a header unit ("thousand tonnes CO2e" without the
+  model's scale) leaves that unit inconclusive. A range repeats its unit text
+  after both amounts ("1.2 million tonnes CO2e – 1.5 million tonnes CO2e"),
+  compared literally. Known gap, not decided yet: without a scale from the
+  model, an amount followed by a scale word ("5 million") verifies as printed.
+  The regression examples are in `two-field-adapter.jest.ts` (English,
+  Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE`
+  evaluation cases.
 - `adapters/ghgi-inventory/units.ts` is the adapter's unit vocabulary: the
   kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne words and the
   CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not

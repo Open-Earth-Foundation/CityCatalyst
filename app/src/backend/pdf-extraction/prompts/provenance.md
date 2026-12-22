@@ -10,7 +10,7 @@ Every claim you return must be backed by evidence from the page text.
 
 Every observation returns `group`: `null` unless the adapter's prompt says the field is part of a group.
 
-Every observation returns `printed.scale`: the scale printed with a number value, in words or symbols and in whatever language ("million", "millones", "milhões", "thousand", "mil", "'000"), copied verbatim from the quote of the evidence item that `claimEvidence.value` cites, so that quote must include it. Use `null` when no scale is printed, and for a text value and for a notation. `printed.value` stays the number as printed: for "5 millones" it is `5`.
+Every observation returns `printed.scale`: the scale printed with a number value, in words or symbols and in whatever language ("million", "millones", "milhões", "thousand", "mil", "'000"), copied verbatim from where it is printed: right after the number in the quote of the evidence item that `claimEvidence.value` cites ("5 millones"), so that quote must include it, or, for a table cell, in the column header given in `locator.columnHeader`. Use `null` when no scale is printed, and for a text value and for a notation. `printed.value` stays the number as printed: for "5 millones" it is `5`.
 
 Every observation also returns `interpretation`, your reading of what the document says about the value:
 

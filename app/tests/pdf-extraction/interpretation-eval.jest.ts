@@ -45,6 +45,8 @@ const WRONG_OUTCOMES: Record<string, number | Record<Lang, number>> = {
   "REPORTING_SUBJECT wronglyAccepted": 1,
   "REPORTING_SUBJECT wronglyRejected": 2,
   "NEGATION wronglyAccepted": 1,
+  // A wrong multiplier verifies a wrong amount, in prose and under a header.
+  "SCALE wronglyAccepted": 2,
 };
 const ofRule = (rule: string) => cases.filter((c) => c.rule === rule);
 
@@ -61,11 +63,16 @@ describe("careful readings", () => {
   it("expects an observation verified only for an affirmed absolute amount of one scope and its reporting period", () => {
     const verifiedReadings = (c: EvalCase) => {
       const { statement, quantity, period, scope } = c.expectedInterpretation;
+      // A field without a scope claim (population) reads no scope.
+      const noScopeClaim = !("scope" in c.candidate.printed);
       return (
         statement === "affirmed" &&
         quantity?.join() === "absolute" &&
         (period === null || period === "reporting") &&
-        (scope === "1" || scope === "2" || scope === "3")
+        (scope === "1" ||
+          scope === "2" ||
+          scope === "3" ||
+          (noScopeClaim && scope === null))
       );
     };
     expect(
@@ -84,17 +91,17 @@ describe("careful readings", () => {
         cases.filter((c) => c.id.startsWith(example + ".")).map((c) => c.lang),
       ).toEqual([...LANGS]);
     expect(Object.keys(WRONG_READINGS).sort()).toEqual(
-      [...REMOVED_RULES, "NEGATION"].sort(),
+      [...REMOVED_RULES, "NEGATION", "SCALE"].sort(),
     );
     expect(new Set(cases.map((c) => c.rule))).toEqual(
-      new Set([...REMOVED_RULES, "NEGATION", "QUANTITY_SET"]),
+      new Set([...REMOVED_RULES, "NEGATION", "QUANTITY_SET", "SCALE"]),
     );
   });
 
   it("has a regex baseline for every example the removed rules could see", () => {
     // Examples added with the interpretation (Piotr's and Mirco's) have none.
     const added =
-      /^(negation|quantity_set|rate\.for_each|[a-z_]+\.other_year)\./;
+      /^(negation|quantity_set|scale|rate\.for_each|[a-z_]+\.other_year)\./;
     expect(
       cases
         .filter((c) => (c.regexBaseline === null) !== added.test(c.id))

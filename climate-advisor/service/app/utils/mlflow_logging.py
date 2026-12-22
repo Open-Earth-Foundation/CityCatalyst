@@ -885,7 +885,6 @@ def update_current_trace_context(
     if not callable(update_trace):
         return False
 
-    # Use the metadata contract supported by the pinned MLflow 3.2 runtime.
     trace_metadata = _string_map(metadata or {})
     if session_id is not None:
         trace_metadata["mlflow.trace.session"] = str(session_id)

@@ -70,7 +70,7 @@ python .cursor/skills/k8s-health-audit/scripts/k8s_health_audit.py --context dev
 - Verifies the target context is a readonly context before doing any cluster inspection.
 - Runs `kubectl auth can-i` checks for read permissions and common write permissions.
 - Refuses to continue if any sampled write permission is still allowed.
-- Collects nodes, pods, deployments, daemonsets, jobs, cronjobs, services, HPA, ingress, and warning events.
+- Collects nodes, pods, deployments, jobs, cronjobs, services, HPA, ingress, and warning events; separately inspects the `kube-system/aws-node` CNI daemonset when available. It does not sweep all daemonsets.
 - Identifies unhealthy resources such as:
   - non-ready nodes
   - pods not in `Running` or `Succeeded`
@@ -82,13 +82,27 @@ python .cursor/skills/k8s-health-audit/scripts/k8s_health_audit.py --context dev
   - checking CNI daemonset state when sandbox creation fails
   - checking HPA target existence when autoscaling objects are broken
   - checking job-family templates and owners instead of only listing failed jobs
-- Uses a very high pod follow-up limit by default so the audit is exhaustive in normal cluster sizes.
+- Defaults to at most 1000 pod, 200 deployment, and 500 failed-job follow-ups. These bounds do not guarantee exhaustive diagnosis.
 - If a safety limit is ever reached, the report calls that out explicitly so no hidden issues are mistaken for a full sweep.
 - Pod logs are still collected with a bounded tail per call, and the report calls that out explicitly so log sampling is not mistaken for full log capture.
 - Produces:
   - a main Markdown report for humans
   - a JSON artifact with structured evidence
   - a separate raw warnings artifact so the main report stays clean
+
+### Automation limits and required follow-through
+
+The investigation contract above is a requirement for the agent, not a guarantee that the script completes every evidence trail. Review the artifacts and perform any remaining useful readonly checks before handing off:
+
+- The script does not automatically fetch referenced ConfigMaps, PVCs, or PVs, or traverse every pod owner. Read-permission probes for those resources do not collect their contents.
+- Pod candidates include non-Running/non-Succeeded phases, waiting reasons, or any restart count above zero. A Running pod with unready containers, no waiting reason, and no restarts can be missed; inspect readiness separately when relevant.
+- Current and previous pod log calls use the default container selection, with a default tail of 80 lines per call. They do not capture every container or full historical logs.
+- `--namespace` scopes the initial namespaced resource lists and their follow-ups; nodes and the `kube-system/aws-node` CNI inspection remain outside that scope.
+- Context validation checks the `-readonly` suffix, and write checks sample four verb/resource combinations. Neither proves that the identity has no other write permissions. Use the actual readonly identity and RBAC required by this skill; do not rely on alias naming alone.
+- Initial resource-list failures can stop the script before report generation. Report that failure and the missing evidence explicitly.
+- Do not fetch Secret objects or Secret data. The repo-managed inspection roles intentionally exclude Secret reads; use workload references and events for those trails.
+
+The implementation is in `scripts/k8s_health_audit.py`; the repo-managed permission definitions are `k8s/access/k8s-readonly-audit-dev.yaml` and `k8s/access/k8s-readonly-audit-prod.yaml` (from the repository root).
 
 ## Output expectations
 

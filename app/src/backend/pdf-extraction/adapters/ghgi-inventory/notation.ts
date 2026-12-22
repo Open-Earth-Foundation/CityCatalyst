@@ -1,10 +1,16 @@
-// The labels with digits that GHG inventories print around their amounts:
-// gas formulas, the sector numerals of GPC references and the numbered scope.
-// Each is read as notation (letters, digits and dots), never as a word.
-import type { InterpretationScope, LabelNotation } from "../../contracts";
+// The labels with digits that GHG inventories print around their amounts,
+// gas formulas and the sector numerals of GPC references, and the scope
+// readings. Each label is read as notation (letters, digits and dots), never
+// as a word; what a printed scope names is the model's reading.
+import type { LabelNotation } from "../../contracts";
 
+/**
+ * What the model may read a printed scope as: one GHG scope, `combined` when
+ * it names more than one ("Scope 1 and 2"), `unclear` when it cannot tell.
+ */
+export const SCOPE_READINGS = ["1", "2", "3", "combined", "unclear"] as const;
 /** The scope readings an inventory can place an amount under. */
-export const SINGLE_SCOPES: readonly InterpretationScope[] = ["1", "2", "3"];
+export const SINGLE_SCOPES: readonly string[] = ["1", "2", "3"];
 
 // The digit of a gas formula: "CO2", "CH4", "N2O", "SF6", "NF3".
 const GAS_FORMULA_DIGITS: Record<string, string> = {
@@ -35,5 +41,4 @@ export const ghgiLabelNotation: LabelNotation = {
   rowLabelNumber: new RegExp(`${SECTION}(?:\\.\\d+)*[.)]?`, "u"),
   // A reference wherever it is printed: a sector numeral and its digit groups.
   reference: new RegExp(`(?<![\\p{L}\\p{N}])${SECTION}(?:\\.\\d+)+`, "u"),
-  numberedClaims: ["scope"],
 };

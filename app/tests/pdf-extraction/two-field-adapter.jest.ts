@@ -28,6 +28,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  withoutScope,
 } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
@@ -65,14 +66,13 @@ function observation(
     componentOf: null,
     group: null,
     // This adapter has no scope claim, so the reading names no scope.
-    interpretation: {
-      ...(fieldId === "hazard"
+    interpretation: withoutScope(
+      fieldId === "hazard"
         ? AFFIRMED_TEXT
         : claims.year === null
           ? AFFIRMED_AMOUNT
-          : AFFIRMED_AMOUNT_IN_YEAR),
-      scope: null,
-    },
+          : AFFIRMED_AMOUNT_IN_YEAR,
+    ),
   };
 }
 
@@ -609,7 +609,7 @@ describe("an unconverted population amount", () => {
         observations: [
           {
             ...observation("population", "100", "ev_1"),
-            interpretation: { ...AFFIRMED_AMOUNT, scope: null, quantity },
+            interpretation: { ...withoutScope(AFFIRMED_AMOUNT), quantity },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -733,7 +733,7 @@ describe("two-field adapter, GHGI notation", () => {
             claimEvidence: { value: "ev_1" },
             componentOf: null,
             group: null,
-            interpretation: { ...AFFIRMED_AMOUNT, scope: null },
+            interpretation: withoutScope(AFFIRMED_AMOUNT),
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -762,5 +762,17 @@ describe("two-field adapter, GHGI notation", () => {
       status: "verified",
       method: "exact_text",
     });
+  });
+});
+
+describe("two-field adapter, no scope claim", () => {
+  it("loads a prompt that says nothing about scopes", () => {
+    const { text } = loadAdapterPrompt(twoFieldAdapter);
+    expect(text).not.toMatch(/scope/i);
+  });
+
+  it("keeps the scope reading in the GHGI prompt", () => {
+    const { text } = loadAdapterPrompt(ghgiAdapter);
+    expect(text).toContain("`interpretation.scope`");
   });
 });

@@ -158,22 +158,29 @@ only digits, symbols, punctuation, whitespace, markup and these symbols:
   dropped whole, with any digit group it takes in: "CO2 850" and "I.1 125,000"
   may be the space-grouped numbers "2 850" and "1 125,000", so neither 850
   nor 125,000 is read.
+- The scope claim, for an adapter that declares it, is a numbered label: the
+  observation's own `printed.scope` is blanked out before numbers are read, in
+  any language, and the scope stays inconclusive when its clause or cited
+  column header prints the same label with another digit ("Scope1 ...
+  Scope2"). `printsOtherLabel` compares the model's own label, so it reads no
+  word. This is a property of the claim, not a setting, so a field cannot
+  verify a scope without it.
 
 Everything domain-specific comes from the field's adapter:
 
 - `AdapterField.labelNotation` (`LabelNotation` in `contracts.ts`):
   `nameDigits` (glued digits that close a name, so the amount after them is
   read), `rowLabelNumber` (a reference numeral a row label claim may leave
-  out), `reference` (the shape of a reference, so a row label that prints
-  another one covers more) and `numberedClaims` (claims such as "Scope 1"
-  whose printed text is blanked out before numbers are read, and that stay
-  inconclusive when their clause or cited column header prints the same
-  label with another digit; only the model's own label is compared, so no
-  word is read).
-- `UnitConversion.unitMark`: the notation that ends every unit of a
-  conversion. The verifier finds units in column headers and right after
-  amounts by it, and digits followed by such a unit are an amount, not a
-  year. A field without a conversion has no unit mark.
+  out) and `reference` (the shape of a reference, so a row label that prints
+  another one covers more).
+- `UnitConversion.unitMark` (optional): the notation that ends every unit of
+  a conversion, for units printed as one to three letter words or symbols
+  and then the mark. The verifier finds units in column headers and right
+  after amounts by it, and digits followed by such a unit are an amount, not
+  a year. Without one (or without a conversion) no header unit is compared.
+- `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
+  from in `interpretation.scope`, which exists only when the adapter declares
+  the scope claim. The prompt text that teaches them is the adapter's.
 - `AdapterField.acceptedScopes`: the `interpretation.scope` readings under
   which the scope claim verifies; without a list none does.
 - A scale, share or rate written in words is the model's to report: a scale in
@@ -186,8 +193,9 @@ The GHGI adapter supplies:
 - `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the gas
   formula digits (CO2, CH4, N2O, SF6, NF3), the roman sector numerals I to VII
   of GPC references (as name digits, row label numerals and the reference
-  shape) and `scope` as its numbered claim; `SINGLE_SCOPES` (`1`, `2`, `3`),
-  the field's `acceptedScopes`.
+  shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
+  `SINGLE_SCOPES` (`1`, `2`, `3`), the field's `acceptedScopes`.
+- `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope`.
 - `adapters/ghgi-inventory/units.ts`: the unit vocabulary, with the kg/t/kt/Mt
   symbols, the tonne/kilogram/kilotonne/megatonne/"million tonnes" words and
   the CO2e mark (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not read)

@@ -95,7 +95,7 @@ export function checkScopeResolved(
   for (const o of observations) {
     if (
       (o.printed.scope ?? null) !== null &&
-      o.interpretation.scope !== null &&
+      o.interpretation.scope != null &&
       SINGLE_SCOPES.includes(o.interpretation.scope)
     )
       continue;

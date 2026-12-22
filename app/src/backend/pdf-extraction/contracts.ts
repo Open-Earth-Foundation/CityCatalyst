@@ -106,21 +106,14 @@ export const INTERPRETATION_PERIODS = [
   "other",
   "unclear",
 ] as const;
-export const INTERPRETATION_SCOPES = [
-  "1",
-  "2",
-  "3",
-  "combined",
-  "unclear",
-] as const;
-export type InterpretationScope = (typeof INTERPRETATION_SCOPES)[number];
 
 /**
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
- * of amount a number is, what its printed year is to it and which scope its
- * printed scope names. Code cannot read natural language reliably, so it only
- * checks the words the model cites and leaves anything unusual inconclusive.
+ * of amount a number is, what its printed year is to it and, for an adapter
+ * with a scope claim, which scope its printed scope names. Code cannot read
+ * natural language reliably, so it only checks the words the model cites and
+ * leaves anything unusual inconclusive.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -137,30 +130,28 @@ export interface Interpretation {
    */
   period: (typeof INTERPRETATION_PERIODS)[number] | null;
   /**
-   * The GHG scope the printed scope names, in whatever language it is printed
-   * ("Scope 1", "Escopo 1", "Alcance 1"): `combined` when it names more than
-   * one ("Scope 1 and 2", "Escopo 1+2"), `unclear` when the model cannot
-   * tell. Null when no scope is printed or the field has no scope claim. The
-   * scope claim verifies only under a reading its field accepts
+   * Only for an adapter that declares the scope claim: which of its scope
+   * readings (`buildCandidateSchema`'s `scopeReadings`) the printed scope
+   * names, in whatever language it is printed. Null when no scope is printed.
+   * The scope claim verifies only under a reading its field accepts
    * (`AdapterField.acceptedScopes`).
    */
-  scope: InterpretationScope | null;
+  scope?: string | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
   reasonQuote: string | null;
 }
 
-const interpretationSchema = z.strictObject({
+const interpretationFields = {
   statement: z.enum(INTERPRETATION_STATEMENTS),
   // A repeated kind is flagged by checkInterpretation: one slip in the
   // model's reading must not fail the whole run.
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
-  scope: z.enum(INTERPRETATION_SCOPES).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),
-});
+};
 
 export interface CandidateOutput {
   observations: Array<{
@@ -188,12 +179,17 @@ export interface CandidateOutput {
  * at every level, as strict structured-output modes need. A claim the page does
  * not give, and the evidence id of such a claim, are null. `valueKind` offers
  * "notation" only when a field accepts one; with several fields, parsing
- * rejects a notation on a field that does not.
+ * rejects a notation on a field that does not. `interpretation.scope` exists
+ * only with the scope claim, and offers the adapter's `scopeReadings`.
  */
 export function buildCandidateSchema(input: {
   fields: readonly AdapterField[];
   claims: readonly ClaimField[];
+  scopeReadings?: readonly string[];
 }): z.ZodType<CandidateOutput> {
+  const scopeReadings = input.scopeReadings ?? [];
+  if (input.claims.includes("scope") !== scopeReadings.length > 0)
+    throw new Error("scopeReadings go with the scope claim, and only with it");
   const printed: Record<string, z.ZodType> = {};
   const claimEvidence: Record<string, z.ZodType> = {};
   for (const claim of input.claims) {
@@ -213,7 +209,14 @@ export function buildCandidateSchema(input: {
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
     group: z.number().int().nullable(),
-    interpretation: interpretationSchema,
+    interpretation: z.strictObject(
+      scopeReadings.length > 0
+        ? {
+            ...interpretationFields,
+            scope: z.enum(scopeReadings as [string, ...string[]]).nullable(),
+          }
+        : interpretationFields,
+    ),
   });
   return z.strictObject({
     observations: z.array(observation),
@@ -234,17 +237,21 @@ export interface UnitConversion {
   rules: ReadonlyMap<string, { rule: string; places: number }>;
   /**
    * The notation every printed unit of this conversion ends with, such as the
-   * CO2e of "t CO2e". The verifier finds unit text in column headers and
-   * after amounts by it, and digits followed by it are an amount, not a year.
-   * Matched case-insensitively; the regex's own flags are ignored.
+   * CO2e of "t CO2e". It assumes units printed as a prefix of one to three
+   * letter words or symbols ("t", "metric tonnes") followed by the mark, with
+   * no letter or digit right after it: that is how the verifier finds units in
+   * column headers and after amounts, and digits followed by such a unit are
+   * an amount, not a year. Without it the verifier checks only the unit text
+   * the model cites: no header unit is compared with the claim. Matched
+   * case-insensitively; the regex's own flags are ignored.
    */
-  unitMark: RegExp;
+  unitMark?: RegExp;
 }
 
 /**
  * How the documents of a field print labels that hold digits, which only its
- * adapter knows: chemical formulas, a standard's section numerals, numbered
- * categories. The verifier reads them as notation, never as words. Without
+ * adapter knows: chemical formulas, a standard's section numerals. The
+ * verifier reads them as notation, never as words. Without
  * it a run of digits glued to a letter is part of a name and dropped whole
  * ("I.1 125,000" may be "1 125,000"). Regex flags are ignored: each is
  * matched case-sensitively.
@@ -268,14 +275,6 @@ export interface LabelNotation {
    * another one after the cited reference covers more than that reference.
    */
   reference?: RegExp;
-  /**
-   * Claims printed as a label with a number that names a category, not an
-   * amount ("Scope 1"). Their printed text is blanked out before numbers are
-   * read, and a clause or column header that prints the same label with
-   * another digit leaves the claim inconclusive. Only the model's own printed
-   * text is compared, so no word is read.
-   */
-  numberedClaims?: readonly Exclude<ClaimField, "value">[];
 }
 
 /** One value an adapter extracts. */
@@ -303,7 +302,7 @@ export interface AdapterField {
    * names is the model's reading, which readings name an accepted scope is
    * the adapter's.
    */
-  acceptedScopes?: readonly InterpretationScope[];
+  acceptedScopes?: readonly string[];
   /** Labels with digits that the field's documents print; see `LabelNotation`. */
   labelNotation?: LabelNotation;
   /**

@@ -1436,18 +1436,34 @@ describe("verifyObservations, scope notation of the field", () => {
     ).toEqual(INCONCLUSIVE);
   });
 
-  it("reads the digit of the printed scope as a number without the field's label notation", () => {
+  // The printed scope is a numbered label whatever notation the field has: a
+  // field cannot verify the scope without also blanking it out and comparing
+  // it with the same label printed with another digit.
+  it("leaves a scope inconclusive next to another digit without the field's label notation", () => {
+    const text = "Scope1 excludes the 1,200 tCO2e reported for Scope2.";
+    const { labelNotation: _notation, ...plain } = ghgiField;
+    for (const fields of [ghgiAdapter.fields, [plain]]) {
+      const [v] = verify(
+        obs({ value: "1,200", scope: "Scope1", unit: null, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+        fields,
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.scope).toEqual(INCONCLUSIVE);
+    }
+  });
+
+  it("blanks out the printed scope without the field's label notation", () => {
     const text = "Commercial Scope 1 850.2 tCO2e";
     const { labelNotation: _notation, ...plain } = ghgiField;
-    const value = (fields: readonly AdapterField[], claim: string) =>
+    const value = (claim: string) =>
       verify(
         obs({ value: claim, scope: "Scope 1", unit: null, quote: text }),
         pageMap({ page: 1, text, tables: [] }),
-        fields,
+        [plain],
       )[0].fields.value?.status;
-    expect(value(ghgiAdapter.fields, "850.2")).toBe("verified");
-    expect(value([plain], "850.2")).not.toBe("verified");
-    expect(value([plain], "1 850.2")).toBe("verified");
+    expect(value("850.2")).toBe("verified");
+    expect(value("1 850.2")).not.toBe("verified");
   });
 });
 

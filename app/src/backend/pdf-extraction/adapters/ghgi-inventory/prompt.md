@@ -11,6 +11,7 @@ For each one return an observation:
 - `componentOf`: when the report presents a value as part of a total, the zero-based position in `observations` of that total. Otherwise `null`.
 - `group` is always `null`.
 - `claimEvidence`: for each claim (value, unit, scope, year, rowLabel, reference) the id of the evidence item that supports it, or `null` when the claim is `null` or no evidence item supports it.
+- `interpretation.scope`: the GHG scope that the printed `scope` names, in whatever language it is printed ("Scope 1", "Escopo 1" and "Alcance 1" are all `1`): `1`, `2` or `3`; `combined` when it names more than one scope ("Scope 1 and 2", "Escopo 1+2"); `unclear` when you cannot tell. Use `null` when `printed.scope` is null.
 
 When you quote prose for a value, include its unit.
 

@@ -10,7 +10,7 @@ import {
   type FailureCode,
   toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
-import { AFFIRMED_AMOUNT } from "./fixtures/interpretations";
+import { AFFIRMED_AMOUNT, withoutScope } from "./fixtures/interpretations";
 
 const validRequest = {
   contractVersion: "1",
@@ -108,6 +108,7 @@ describe("PDF extraction contracts", () => {
   const candidateOutputSchema = buildCandidateSchema({
     fields: [{ id: "stationary_energy.total", valueKind: "number" }],
     claims: ["value", "unit", "scope", "year", "rowLabel", "reference"],
+    scopeReadings: ["1", "2", "3", "combined", "unclear"],
   });
 
   it("accepts a candidate output and rejects one missing printed fields", () => {
@@ -173,7 +174,7 @@ describe("PDF extraction contracts", () => {
           claimEvidence: { value: "ev_1", year: null },
           componentOf: null,
           group: null,
-          interpretation: AFFIRMED_AMOUNT,
+          interpretation: withoutScope(AFFIRMED_AMOUNT),
         },
       ],
       evidence: [],
@@ -187,6 +188,20 @@ describe("PDF extraction contracts", () => {
       schema.safeParse(observation({ value: "1", year: null, unit: "t" }))
         .success,
     ).toBe(false);
+  });
+
+  it("asks for scope readings with the scope claim, and only with it", () => {
+    const fields = [{ id: "a", valueKind: "number" }] as const;
+    expect(() =>
+      buildCandidateSchema({ fields, claims: ["value", "scope"] }),
+    ).toThrow("scopeReadings");
+    expect(() =>
+      buildCandidateSchema({
+        fields,
+        claims: ["value"],
+        scopeReadings: ["1"],
+      }),
+    ).toThrow("scopeReadings");
   });
 
   it("exposes the failure code on ExtractionStageError", () => {

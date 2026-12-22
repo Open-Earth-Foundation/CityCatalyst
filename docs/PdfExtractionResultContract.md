@@ -83,7 +83,7 @@ The model's reading of the value. Model-sourced. In PR 1 code checks that `reaso
   "statement": "affirmed" | "negated" | "conditional" | "unclear",
   "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"] | null,
   "period": "reporting" | "other" | "unclear" | null,
-  "scope": "1" | "2" | "3" | "combined" | "unclear" | null,
+  "scope": "1" | "2" | "3" | "combined" | "unclear" | null, // GHGI only: the adapter's scope readings
   "reason": "short justification",
   "reasonQuote": "for each resident" | null,
   "assessment": "single_model" | "independent"
@@ -93,7 +93,7 @@ The model's reading of the value. Model-sourced. In PR 1 code checks that `reaso
 - `quantity` is a set, so "approximately 10–15 tCO₂e per resident" is `["approximate", "range", "per_unit"]`. An empty set means the model could not tell; `null` is for text values and notations.
 - `unclear` lets the model say it is unsure instead of guessing.
 - `period` says what the printed year is to the value: the period it covers (`reporting`), another date such as a publication, baseline or target year (`other`), or `unclear`. It is `null` when no year is printed.
-- `scope` says which GHG scope the printed scope names, in any language ("Scope 1", "Escopo 1" and "Alcance 1" are `1`): `combined` when it names more than one, `unclear` when the model cannot tell. It is `null` when no scope is printed. A reading the field does not accept (for the GHGI field, `combined` or `unclear`) stays inconclusive, and the GHGI adapter reports it as `scope_unresolved`. The GHGI field's label notation declares the scope a numbered claim, so code blanks out its printed text before reading numbers and leaves the scope inconclusive when its clause or column header prints the same label with another digit ("Scope1 ... Scope2"), comparing only the model's own label text. The shared verifier holds no scope rule of its own.
+- `scope` exists only for an adapter that declares the scope claim, which also supplies the readings and the prompt text for them. For the GHGI adapter it says which GHG scope the printed scope names, in any language ("Scope 1", "Escopo 1" and "Alcance 1" are `1`): `combined` when it names more than one, `unclear` when the model cannot tell. It is `null` when no scope is printed. A reading the field does not accept (`acceptedScopes`; for the GHGI field, `combined` or `unclear`) stays inconclusive, and the GHGI adapter reports it as `scope_unresolved`. Code treats a printed scope as a numbered label: it blanks out its text before reading numbers and leaves the scope inconclusive when its clause or column header prints the same label with another digit ("Scope1 ... Scope2"), comparing only the model's own label text.
 - `assessment` records whether a second, independent model call agreed (PR 3). Until then every interpretation is `single_model`.
 
 ### Acceptance

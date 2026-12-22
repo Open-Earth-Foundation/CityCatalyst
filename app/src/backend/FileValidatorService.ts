@@ -231,7 +231,6 @@ export default class FileValidatorService {
         }
       }
 
-      // Format adapter detection (runs for non-CIRIS, non-BIOMATEC files only)
       if (!isCIRIS && !cirisWithoutEcrf && !isBIOMATEC && !isNICCDIES) {
         const adapterDetection = FormatAdapterService.detect(parsedData);
         if (adapterDetection.adapterType) {

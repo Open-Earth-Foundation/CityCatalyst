@@ -9,7 +9,6 @@ import preset from "ts-jest/presets/index.js";
 const config: JestConfigWithTsJest = {
   ...preset.defaultsESM,
 
-  // Empty string means process all node_modules
   // Only process TypeScript files with ts-jest
   transform: {
     "^.+\\.tsx?$": [

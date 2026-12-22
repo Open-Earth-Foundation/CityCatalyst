@@ -44,7 +44,6 @@ const BulkInventoryCreationTabContent: FC<BulkActionsTabContentProps> = ({
   t,
   onTabReset,
 }) => {
-  // React hook form to manage form state
   const {
     control,
     register,
@@ -86,11 +85,8 @@ const BulkInventoryCreationTabContent: FC<BulkActionsTabContentProps> = ({
     setValue("globalWarmingPotential", "ar6");
   }, [setValue]);
 
-  // create bulk inventories api
   const [createBulkInventories, { isLoading, isError }] =
     api.useCreateBulkInventoriesMutation();
-
-  // fetch projects api
 
   const { data: projectsList } = api.useGetUserProjectsQuery({});
 

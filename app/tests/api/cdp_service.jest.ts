@@ -35,7 +35,6 @@ describe("CDPService", () => {
     jest.restoreAllMocks();
   });
 
-  // What a separate test would start from: the afterEach work, then the beforeEach work.
   it("should get a city ID from CDP", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

@@ -16,7 +16,6 @@ import {
   testUserID,
 } from "../helpers";
 import { randomUUID } from "crypto";
-import { cases } from "../helpers/cases";
 import { AppSession, Auth } from "@/lib/auth";
 import { Roles } from "@/util/types";
 
@@ -70,12 +69,6 @@ describe("Admin Module Edit Route", () => {
   beforeEach(signInAsAdmin);
   afterEach(removeModule);
 
-  // What a separate test would start from: the afterEach work, then the beforeEach work.
-  const resetState = async () => {
-    await removeModule();
-    signInAsAdmin();
-  };
-
   const pocModule = {
     type: "POC",
     stage: "explore",
@@ -89,74 +82,52 @@ describe("Admin Module Edit Route", () => {
   const editModule = (body: object) =>
     PUT(mockRequest(body), { params: Promise.resolve({ module: moduleId }) });
 
-  it(
-    "edits POC modules, marking them as manually edited, and refuses seeded modules",
-    () =>
-      cases(
-        {
-          "sets isManuallyEdited to true when a POC module is edited":
-            async () => {
-              moduleId = randomUUID();
-              await db.models.Module.create({ id: moduleId, ...pocModule });
+  it("sets isManuallyEdited to true when a POC module is edited", async () => {
+    moduleId = randomUUID();
+    await db.models.Module.create({ id: moduleId, ...pocModule });
 
-              await expectStatusCode(
-                await editModule({ stage: "implement" }),
-                200,
-              );
+    await expectStatusCode(await editModule({ stage: "implement" }), 200);
 
-              const updated = await db.models.Module.findByPk(moduleId);
-              expect(updated!.isManuallyEdited).toBe(true);
-              expect(updated!.stage).toBe("implement");
-              expect(translateModuleFields).not.toHaveBeenCalled();
-            },
+    const updated = await db.models.Module.findByPk(moduleId);
+    expect(updated!.isManuallyEdited).toBe(true);
+    expect(updated!.stage).toBe("implement");
+    expect(translateModuleFields).not.toHaveBeenCalled();
+  });
 
-          "translates and marks isManuallyEdited when name changes":
-            async () => {
-              moduleId = randomUUID();
-              await db.models.Module.create({ id: moduleId, ...pocModule });
+  it("translates and marks isManuallyEdited when name changes", async () => {
+    moduleId = randomUUID();
+    await db.models.Module.create({ id: moduleId, ...pocModule });
 
-              translateModuleFields.mockResolvedValue({
-                name: { en: "New name" },
-                description: {},
-                tagline: {},
-              });
+    translateModuleFields.mockResolvedValue({
+      name: { en: "New name" },
+      description: {},
+      tagline: {},
+    });
 
-              await expectStatusCode(
-                await editModule({ name: "New name" }),
-                200,
-              );
+    await expectStatusCode(await editModule({ name: "New name" }), 200);
 
-              const updated = await db.models.Module.findByPk(moduleId);
-              expect(updated!.isManuallyEdited).toBe(true);
-              expect(updated!.name.en).toBe("New name");
-            },
+    const updated = await db.models.Module.findByPk(moduleId);
+    expect(updated!.isManuallyEdited).toBe(true);
+    expect(updated!.name.en).toBe("New name");
+  });
 
-          "returns 403 when trying to edit a non-POC (seeded) module":
-            async () => {
-              moduleId = randomUUID();
-              await db.models.Module.create({
-                id: moduleId,
-                type: "OEF",
-                stage: "explore",
-                name: { en: "Seeded module" },
-                description: { en: "Seeded description" },
-                tagline: { en: "Seeded tagline" },
-                status: "active",
-                author: "Open Earth Foundation",
-                url: "/seeded",
-              });
+  it("returns 403 when trying to edit a non-POC (seeded) module", async () => {
+    moduleId = randomUUID();
+    await db.models.Module.create({
+      id: moduleId,
+      type: "OEF",
+      stage: "explore",
+      name: { en: "Seeded module" },
+      description: { en: "Seeded description" },
+      tagline: { en: "Seeded tagline" },
+      status: "active",
+      author: "Open Earth Foundation",
+      url: "/seeded",
+    });
 
-              await expectStatusCode(
-                await editModule({ stage: "implement" }),
-                403,
-              );
+    await expectStatusCode(await editModule({ stage: "implement" }), 403);
 
-              const updated = await db.models.Module.findByPk(moduleId);
-              expect(updated!.isManuallyEdited).toBe(false);
-            },
-        },
-        { reset: resetState },
-      ),
-    60000,
-  );
+    const updated = await db.models.Module.findByPk(moduleId);
+    expect(updated!.isManuallyEdited).toBe(false);
+  });
 });

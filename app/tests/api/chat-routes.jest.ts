@@ -99,7 +99,6 @@ describe("Chat routes", () => {
     jest.clearAllMocks();
   });
 
-  // What a separate test would start from: the afterEach work, then the beforeEach work.
   afterAll(() => {
     db.initialized = originalDbInitialized;
     process.env.CA_BASE_URL = originalCaBaseUrl;

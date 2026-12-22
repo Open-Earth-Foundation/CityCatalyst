@@ -694,8 +694,6 @@ describe("Import Routes API", () => {
         });
       });
 
-      // What a separate test would start from: this block's afterEach work,
-      // then the outer beforeEach work, then this block's beforeEach work.
       async function createFileWaitingForApproval() {
         return createImportedFile({
           inventoryId: filledInventory.inventoryId,

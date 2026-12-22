@@ -317,7 +317,6 @@ describe("internal CA service auth contract", () => {
     mockCommitStationaryEnergyNotationKeys.mockReset();
   });
 
-  // What afterEach and beforeEach do between two separate tests.
   afterAll(async () => {
     if (db.sequelize) await db.sequelize.close();
     process.env.NEXT_PUBLIC_FEATURE_FLAGS = originalFeatureFlags;

@@ -9,13 +9,21 @@ import type {
   IngestScope,
 } from "./types";
 
-/** Inventory, then city, then project, then org. Returns false when none are set. */
+/**
+ * Inventory, then city, then project, then org. Returns false when none are set.
+ * With `forWrite`, a public inventory does not let non-members through.
+ */
 async function assertCanAccessIngestScope(
   session: AppSession | null,
   scope: IngestScope,
+  forWrite = false,
 ): Promise<boolean> {
   if (scope.inventoryId) {
-    await PermissionService.canAccessInventory(session, scope.inventoryId);
+    if (forWrite) {
+      await PermissionService.canEditInventory(session, scope.inventoryId);
+    } else {
+      await PermissionService.canAccessInventory(session, scope.inventoryId);
+    }
     return true;
   }
   if (scope.cityId) {
@@ -40,7 +48,7 @@ export async function assertCanEnqueueIngest(
   session: AppSession | null,
   scope: IngestScope,
 ): Promise<void> {
-  if (await assertCanAccessIngestScope(session, scope)) {
+  if (await assertCanAccessIngestScope(session, scope, true)) {
     return;
   }
   throw new createHttpError.BadRequest(
@@ -52,13 +60,18 @@ export async function assertCanAccessIngestItem(
   session: AppSession | null,
   job: IngestJobRecord,
   item: IngestItemRecord,
+  forWrite = false,
 ): Promise<void> {
-  const ok = await assertCanAccessIngestScope(session, {
-    inventoryId: item.targetInventoryId,
-    cityId: item.targetCityId ?? job.cityId,
-    projectId: job.projectId,
-    organizationId: job.organizationId,
-  });
+  const ok = await assertCanAccessIngestScope(
+    session,
+    {
+      inventoryId: item.targetInventoryId,
+      cityId: item.targetCityId ?? job.cityId,
+      projectId: job.projectId,
+      organizationId: job.organizationId,
+    },
+    forWrite,
+  );
   if (!ok) {
     throw new createHttpError.Forbidden("Ingest item has no accessible scope");
   }

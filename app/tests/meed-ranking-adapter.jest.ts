@@ -37,10 +37,12 @@ describe("MEED ranking adapter", () => {
   });
 
   it("passes evidence_summary through untouched — it is already snake_case", () => {
-    const legal = (adapted.ranked_actions![0].evidence_summary as any)
-      .feasibility.legal;
-    expect(legal.component_source).toBe("neutral_fallback");
-    expect(legal).toHaveProperty("assessment_missing");
+    const evidence = adapted.ranked_actions![0].evidence_summary;
+    expect(evidence).toHaveProperty(
+      "feasibility.legal.component_source",
+      "neutral_fallback",
+    );
+    expect(evidence).toHaveProperty("feasibility.legal.assessment_missing");
   });
 
   it("carries the locode the caller supplies, since the response has none", () => {
@@ -91,7 +93,7 @@ describe("MEED ranking adapter — removed actions", () => {
       (r) => r.action_id === "icare_0008",
     )!;
     const source = RESPONSE.data.removedActions.find(
-      (r: any) => r.actionId === "icare_0008",
+      (r: { actionId: string }) => r.actionId === "icare_0008",
     );
 
     expect(removed.removal_source).toBe("legal_hard_filter");
@@ -176,7 +178,10 @@ describe("MEED ranking adapter — downstream consumers", () => {
             rank: 1,
             evidenceSummary: {
               feasibility: {
-                legal: { assessment_missing: true, assessment_present: false },
+                legal: {
+                  assessment_missing: true,
+                  assessment_present: false,
+                },
               },
             },
           },
@@ -236,7 +241,7 @@ describe("MEED ranking adapter — downstream consumers", () => {
 });
 
 describe("MEED ranking adapter — malformed input", () => {
-  it.each([
+  for (const [label, payload] of [
     ["null", null],
     ["undefined", undefined],
     ["a string", "nope"],
@@ -246,12 +251,14 @@ describe("MEED ranking adapter — malformed input", () => {
       "wrong-typed arrays",
       { data: { rankedActions: 3, removedActions: null } },
     ],
-  ])("survives %s", (_label, payload) => {
-    const result = toMeedPrioritizeCityResult(payload);
-    expect(result.ranked_actions).toEqual([]);
-    expect(result.removed_actions).toEqual([]);
-    expect(result.metadata?.counts?.ranked_actions).toBe(0);
-  });
+  ] as Array<[string, unknown]>) {
+    it(`survives ${label}`, () => {
+      const result = toMeedPrioritizeCityResult(payload);
+      expect(result.ranked_actions).toEqual([]);
+      expect(result.removed_actions).toEqual([]);
+      expect(result.metadata?.counts?.ranked_actions).toBe(0);
+    });
+  }
 
   it("drops rows with no action ID rather than emitting undefined keys", () => {
     const payload = {

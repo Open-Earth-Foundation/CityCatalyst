@@ -8,10 +8,16 @@ import {
   hasDraftReviewChanges,
   hasInventorySaveReviewChanges,
 } from "@/components/StationaryEnergyDraft/flow";
-import { draftFixture } from "./fixtures/stationary-energy-draft";
+import {
+  draftFixture,
+  leaveDraftDecision,
+  reviewedDraftFixture,
+} from "./fixtures/stationary-energy-draft";
+
+const readyAndConflict = () => new Set(["proposal-ready", "proposal-conflict"]);
 
 describe("stationary energy draft save", () => {
-  it("allows partial inventory save before every source-backed row is resolved", () => {
+  it("allows partial inventory save before every source-backed row is resolved", async () => {
     const draft = draftFixture();
     const decisionState = buildInitialDecisionState(draft);
 
@@ -33,10 +39,6 @@ describe("stationary energy draft save", () => {
       {
         proposal_id: "proposal-ready",
         action: "accept",
-        selected_source_id: undefined,
-        manual_value: undefined,
-        manual_unit: undefined,
-        note: undefined,
       },
       {
         proposal_id: "proposal-conflict",
@@ -45,15 +47,11 @@ describe("stationary energy draft save", () => {
       {
         proposal_id: "proposal-gap",
         action: "leave_draft",
-        selected_source_id: undefined,
-        manual_value: undefined,
-        manual_unit: undefined,
-        note: undefined,
       },
     ]);
   });
 
-  it("allows inventory save when a staged notation key is the only committable decision", () => {
+  it("allows inventory save when a staged notation key is the only committable decision", async () => {
     const draft = draftFixture();
     draft.staged_review_selections = [
       {
@@ -87,41 +85,14 @@ describe("stationary energy draft save", () => {
     ).toEqual({
       proposal_id: "proposal-gap",
       action: "set_notation_key",
-      selected_source_id: undefined,
-      manual_value: undefined,
-      manual_unit: undefined,
       notation_key: "NO",
       unavailable_reason: "no-occurrance",
       unavailable_explanation: "No activity occurs in scope.",
-      note: undefined,
     });
   });
 
-  it("preserves persisted review decisions for unresolved rows during partial inventory save", () => {
-    const draft = draftFixture();
-    draft.status = "reviewed";
-    draft.review_decisions = [
-      {
-        proposal_id: "proposal-ready",
-        action: "accept",
-        selected_source_id: "source-3",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-conflict",
-        action: "accept",
-        selected_source_id: "source-1",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-gap",
-        action: "leave_draft",
-        commit_status: "not_applicable",
-        decision_version: 1,
-      },
-    ];
+  it("preserves persisted review decisions for unresolved rows during partial inventory save", async () => {
+    const draft = reviewedDraftFixture();
 
     const decisionState = buildInitialDecisionState(draft);
 
@@ -142,30 +113,30 @@ describe("stationary energy draft save", () => {
     ).toEqual({
       proposal_id: "proposal-conflict",
       action: "accept",
-      selected_source_id: undefined,
-      manual_value: undefined,
-      manual_unit: undefined,
-      note: undefined,
     });
   });
 
-  it("allows save when a manual override is the only committable decision", () => {
+  it("uses the current staged decisions for inventory save even after a draft was reviewed", async () => {
+    const draft = reviewedDraftFixture();
+
+    const decisionState = buildInitialDecisionState(draft);
+    decisionState["proposal-ready"] = leaveDraftDecision();
+    decisionState["proposal-conflict"] = leaveDraftDecision();
+
+    expect(
+      canSaveDraft({
+        draftState: draft,
+        resolvedProposalIds: readyAndConflict(),
+        decisionState,
+      }),
+    ).toBe(false);
+  });
+
+  it("allows save when a manual override is the only committable decision", async () => {
     const draft = draftFixture();
     const decisionState = buildInitialDecisionState(draft);
-    decisionState["proposal-ready"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
-    decisionState["proposal-conflict"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
+    decisionState["proposal-ready"] = leaveDraftDecision();
+    decisionState["proposal-conflict"] = leaveDraftDecision();
     decisionState["proposal-gap"] = {
       action: "override_manual",
       selectedSourceId: "",
@@ -177,37 +148,14 @@ describe("stationary energy draft save", () => {
     expect(
       canSaveDraft({
         draftState: draft,
-        resolvedProposalIds: new Set(["proposal-ready", "proposal-conflict"]),
+        resolvedProposalIds: readyAndConflict(),
         decisionState,
       }),
     ).toBe(true);
   });
 
-  it("allows saving a reviewed draft after the user changes a persisted choice", () => {
-    const draft = draftFixture();
-    draft.status = "reviewed";
-    draft.review_decisions = [
-      {
-        proposal_id: "proposal-ready",
-        action: "accept",
-        selected_source_id: "source-3",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-conflict",
-        action: "accept",
-        selected_source_id: "source-1",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-gap",
-        action: "leave_draft",
-        commit_status: "not_applicable",
-        decision_version: 1,
-      },
-    ];
+  it("allows saving a reviewed draft after the user changes a persisted choice", async () => {
+    const draft = reviewedDraftFixture();
 
     const decisionState = buildInitialDecisionState(draft);
     decisionState["proposal-conflict"] = {
@@ -227,44 +175,21 @@ describe("stationary energy draft save", () => {
     expect(
       canPersistDraftReview({
         draftState: draft,
-        resolvedProposalIds: new Set(["proposal-ready", "proposal-conflict"]),
+        resolvedProposalIds: readyAndConflict(),
         decisionState,
       }),
     ).toBe(true);
     expect(
       canSaveDraft({
         draftState: draft,
-        resolvedProposalIds: new Set(["proposal-ready", "proposal-conflict"]),
+        resolvedProposalIds: readyAndConflict(),
         decisionState,
       }),
     ).toBe(true);
   });
 
-  it("hides draft save when the persisted review already matches the staged choices", () => {
-    const draft = draftFixture();
-    draft.status = "reviewed";
-    draft.review_decisions = [
-      {
-        proposal_id: "proposal-ready",
-        action: "accept",
-        selected_source_id: "source-3",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-conflict",
-        action: "accept",
-        selected_source_id: "source-1",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-gap",
-        action: "leave_draft",
-        commit_status: "not_applicable",
-        decision_version: 1,
-      },
-    ];
+  it("hides draft save when the persisted review already matches the staged choices", async () => {
+    const draft = reviewedDraftFixture();
 
     const decisionState = buildInitialDecisionState(draft);
 
@@ -277,58 +202,7 @@ describe("stationary energy draft save", () => {
     expect(
       canPersistDraftReview({
         draftState: draft,
-        resolvedProposalIds: new Set(["proposal-ready", "proposal-conflict"]),
-        decisionState,
-      }),
-    ).toBe(false);
-  });
-
-  it("uses the current staged decisions for inventory save even after a draft was reviewed", () => {
-    const draft = draftFixture();
-    draft.status = "reviewed";
-    draft.review_decisions = [
-      {
-        proposal_id: "proposal-ready",
-        action: "accept",
-        selected_source_id: "source-3",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-conflict",
-        action: "accept",
-        selected_source_id: "source-1",
-        commit_status: "pending_cc_commit",
-        decision_version: 1,
-      },
-      {
-        proposal_id: "proposal-gap",
-        action: "leave_draft",
-        commit_status: "not_applicable",
-        decision_version: 1,
-      },
-    ];
-
-    const decisionState = buildInitialDecisionState(draft);
-    decisionState["proposal-ready"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
-    decisionState["proposal-conflict"] = {
-      action: "leave_draft",
-      selectedSourceId: "",
-      manualValue: "",
-      manualUnit: "",
-      note: "",
-    };
-
-    expect(
-      canSaveDraft({
-        draftState: draft,
-        resolvedProposalIds: new Set(["proposal-ready", "proposal-conflict"]),
+        resolvedProposalIds: readyAndConflict(),
         decisionState,
       }),
     ).toBe(false);

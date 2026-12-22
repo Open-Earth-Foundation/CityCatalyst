@@ -184,8 +184,8 @@ export const POST = apiHandler(async (req, { params, session }) => {
  *       - inventory
  *       - activity
  *     operationId: getInventoryActivityValue
- *     summary: List activity values for an inventory (edit access).
- *     description: "Returns activity values filtered by subCategoryIds or subSectorId, optionally by methodology. Requires a signed‑in user with edit access to the inventory. Response is wrapped in '{' data: ActivityValue[] '}'."
+ *     summary: List activity values for an inventory (read access).
+ *     description: "Returns activity values filtered by subCategoryIds or subSectorId, optionally by methodology. Requires read access to the inventory (members, or anyone for public inventories). Response is wrapped in '{' data: ActivityValue[] '}'."
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -343,7 +343,7 @@ export const GET = apiHandler(async (req, { params, session }) => {
     z.string().uuid().parse(methodologyId);
   }
 
-  const { resource } = await PermissionService.canEditInventory(
+  const { resource } = await PermissionService.canAccessInventory(
     session,
     params.inventory,
   );

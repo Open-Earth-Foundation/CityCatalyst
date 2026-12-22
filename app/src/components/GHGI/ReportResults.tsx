@@ -76,6 +76,7 @@ function SectorTabs({
   } = api.useGetSectorBreakdownQuery({
     inventoryId: inventory!.inventoryId!,
     sector: selectedTab,
+    includeActivities: false,
   });
 
   const { showErrorToast } = UseErrorToast({

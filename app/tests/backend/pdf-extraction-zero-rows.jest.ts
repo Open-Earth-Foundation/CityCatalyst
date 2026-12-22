@@ -18,22 +18,26 @@ const summary = (over: Partial<ExtractionSummary> = {}): ExtractionSummary => ({
   ...over,
 });
 
+const total = (
+  label: string,
+  value: number,
+  year: number,
+): ExtractionSummary["reportedTotals"][number] => ({
+  label,
+  value,
+  year,
+  scope: null,
+  sector: null,
+  subsector: null,
+  level: "total",
+});
+
 describe("zeroRowReason", () => {
   it("names a document that only states totals (Münster)", () => {
     const result = zeroRowReason(
       summary({
         droppedRows: { subtotal_or_total: 1 },
-        reportedTotals: [
-          {
-            label: "Total CO2 emissions",
-            value: 1_788_000,
-            year: 2022,
-            scope: null,
-            sector: null,
-            subsector: null,
-            level: "total",
-          },
-        ],
+        reportedTotals: [total("Total CO2 emissions", 1_788_000, 2022)],
       }),
     );
     expect(result).toBe("pdf-extraction-only-totals");
@@ -41,19 +45,7 @@ describe("zeroRowReason", () => {
 
   it("names a missing year when the only totals belong to another year", () => {
     const result = zeroRowReason(
-      summary({
-        reportedTotals: [
-          {
-            label: "Total",
-            value: 2_618_000,
-            year: 1990,
-            scope: null,
-            sector: null,
-            subsector: null,
-            level: "total",
-          },
-        ],
-      }),
+      summary({ reportedTotals: [total("Total", 2_618_000, 1990)] }),
     );
     expect(result).toBe("inventory-not-found-for-target-year");
   });

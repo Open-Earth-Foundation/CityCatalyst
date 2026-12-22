@@ -89,6 +89,21 @@ afterEach(() => {
 const cityId = "11111111-1111-4111-8111-111111111111";
 
 describe("PublicDashboardService.getDashboardShell", () => {
+  const primeCityWithInventory = (population: {
+    cityId: string;
+    year: number | null;
+    population: number | null;
+  }) => {
+    inventoryModel.count.mockResolvedValue(1);
+    cityModel.findByPk.mockResolvedValue({
+      toJSON: () => ({ cityId, name: "Test City" }),
+    });
+    inventoryModel.findAll.mockResolvedValue([
+      { toJSON: () => ({ inventoryId: "inv-2023", cityId, year: 2023 }) },
+    ]);
+    getMostRecentPopulationDataForCity.mockResolvedValue(population);
+  };
+
   it("returns not-found when the city has zero public inventories", async () => {
     inventoryModel.count.mockResolvedValue(0);
 
@@ -108,18 +123,7 @@ describe("PublicDashboardService.getDashboardShell", () => {
   });
 
   it("returns not-found when a year is requested with no matching inventory", async () => {
-    inventoryModel.count.mockResolvedValue(1);
-    cityModel.findByPk.mockResolvedValue({
-      toJSON: () => ({ cityId, name: "Test City" }),
-    });
-    inventoryModel.findAll.mockResolvedValue([
-      { toJSON: () => ({ inventoryId: "inv-2023", cityId, year: 2023 }) },
-    ]);
-    getMostRecentPopulationDataForCity.mockResolvedValue({
-      cityId,
-      year: null,
-      population: null,
-    });
+    primeCityWithInventory({ cityId, year: null, population: null });
 
     const result = await PublicDashboardService.getDashboardShell(cityId, 1999);
 
@@ -127,18 +131,7 @@ describe("PublicDashboardService.getDashboardShell", () => {
   });
 
   it("returns plain, JSON-safe data on the happy path", async () => {
-    inventoryModel.count.mockResolvedValue(1);
-    cityModel.findByPk.mockResolvedValue({
-      toJSON: () => ({ cityId, name: "Test City" }),
-    });
-    inventoryModel.findAll.mockResolvedValue([
-      { toJSON: () => ({ inventoryId: "inv-2023", cityId, year: 2023 }) },
-    ]);
-    getMostRecentPopulationDataForCity.mockResolvedValue({
-      cityId,
-      year: 2023,
-      population: 123456,
-    });
+    primeCityWithInventory({ cityId, year: 2023, population: 123456 });
 
     const result = await PublicDashboardService.getDashboardShell(cityId);
 
@@ -164,13 +157,11 @@ describe("PublicDashboardService.getDashboardShell", () => {
 
 describe("PublicDashboardService.getStreamableWidgetData", () => {
   const latestInventory = { inventoryId: "inv-2023", cityId, year: 2023 };
+  const streamWidgets = (latest: typeof latestInventory | null) =>
+    PublicDashboardService.getStreamableWidgetData(cityId, latest, "en");
 
   it("resolves all three widget promises to null when there is no latest inventory", async () => {
-    const { ghgi, hiap, ccra } = PublicDashboardService.getStreamableWidgetData(
-      cityId,
-      null,
-      "en",
-    );
+    const { ghgi, hiap, ccra } = streamWidgets(null);
 
     await expect(ghgi).resolves.toBeNull();
     await expect(hiap).resolves.toBeNull();
@@ -185,11 +176,7 @@ describe("PublicDashboardService.getStreamableWidgetData", () => {
     getHIAPDashboardData.mockRejectedValue(new Error("boom"));
     getCCRADashboardData.mockRejectedValue(new Error("boom"));
 
-    const { ghgi, hiap, ccra } = PublicDashboardService.getStreamableWidgetData(
-      cityId,
-      latestInventory,
-      "en",
-    );
+    const { ghgi, hiap, ccra } = streamWidgets(latestInventory);
 
     await expect(ghgi).resolves.toBeNull();
     await expect(hiap).resolves.toBeNull();
@@ -199,11 +186,7 @@ describe("PublicDashboardService.getStreamableWidgetData", () => {
   it("resolves to null when the access check rejects the inventory", async () => {
     canAccessInventory.mockRejectedValue(new Error("forbidden"));
 
-    const { ghgi, hiap, ccra } = PublicDashboardService.getStreamableWidgetData(
-      cityId,
-      latestInventory,
-      "en",
-    );
+    const { ghgi, hiap, ccra } = streamWidgets(latestInventory);
 
     await expect(ghgi).resolves.toBeNull();
     await expect(hiap).resolves.toBeNull();
@@ -233,11 +216,7 @@ describe("PublicDashboardService.getStreamableWidgetData", () => {
       inventoryId: latestInventory.inventoryId,
     });
 
-    const { ghgi } = PublicDashboardService.getStreamableWidgetData(
-      cityId,
-      latestInventory,
-      "en",
-    );
+    const { ghgi } = streamWidgets(latestInventory);
 
     const result = await ghgi;
     // BigInt has no JSON representation - the global BigInt.prototype.toJSON

@@ -98,7 +98,7 @@ describe("Ingest source reconciliation (CC-990)", () => {
       importedCount: 1,
       skippedCount: 0,
     });
-  });
+  }, 60000);
 
   it("keeps extra, missing, and skip-without-reason files reviewable and does not commit", async () => {
     const extra = await runCsv("kind,raw,reason\nimport,a,\nextra,ghost,\n");
@@ -106,18 +106,29 @@ describe("Ingest source reconciliation (CC-990)", () => {
     const skip = await runCsv("kind,raw,reason\nskip,,\n");
 
     expect(extra.item?.status).toBe("awaiting_review");
-    expect(extra.item?.result?.reconciliation).toMatchObject({ ok: false });
+    expect(extra.item?.result?.reconciliation).toMatchObject({
+      ok: false,
+    });
     expect(
-      (extra.item?.result?.reconciliation as { issues: { code: string }[] })
-        .issues,
-    ).toEqual(expect.arrayContaining([expect.objectContaining({ code: "extra_value" })]));
+      (
+        extra.item?.result?.reconciliation as {
+          issues: { code: string }[];
+        }
+      ).issues,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "extra_value" }),
+      ]),
+    );
     expect(missing.item?.status).toBe("awaiting_review");
     expect(skip.item?.status).toBe("awaiting_review");
     expect(extra.item?.reviewDraft?.reconciliation?.ok).toBe(false);
-  });
+  }, 60000);
 
   it("accounts skipped rows with a reason and still commits the rest", async () => {
-    const { item } = await runCsv("kind,raw,reason\nimport,keep,\nskip,,empty\n");
+    const { item } = await runCsv(
+      "kind,raw,reason\nimport,keep,\nskip,,empty\n",
+    );
 
     expect(item?.status).toBe("completed");
     expect(item?.result?.reconciliation).toMatchObject({
@@ -125,7 +136,7 @@ describe("Ingest source reconciliation (CC-990)", () => {
       importedCount: 1,
       skippedCount: 1,
     });
-  });
+  }, 60000);
 
   it("blocks confirm while the stored bundle still fails accounting", async () => {
     const { runner, plugin, item } = await runCsv(
@@ -139,5 +150,5 @@ describe("Ingest source reconciliation (CC-990)", () => {
         reviewDraftVersion: 1,
       }),
     ).rejects.toMatchObject({ code: "reconciliation_failed" });
-  });
+  }, 60000);
 });

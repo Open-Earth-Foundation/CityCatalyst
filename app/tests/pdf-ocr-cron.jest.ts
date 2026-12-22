@@ -1,11 +1,4 @@
-import {
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { NextRequest } from "next/server";
 
 const processOcr =
@@ -27,12 +20,8 @@ jest.unstable_mockModule("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 
-let POST: typeof import("@/app/api/v1/cron/process-pdf-ocr-jobs/route").POST;
+const { POST } = await import("@/app/api/v1/cron/process-pdf-ocr-jobs/route");
 const routeContext = { params: Promise.resolve({}) };
-
-beforeAll(async () => {
-  ({ POST } = await import("@/app/api/v1/cron/process-pdf-ocr-jobs/route"));
-});
 
 describe("PDF OCR cron authentication", () => {
   beforeEach(() => {

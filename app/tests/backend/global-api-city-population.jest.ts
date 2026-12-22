@@ -8,12 +8,14 @@ describe("fetchGlobalApiCityPopulation", () => {
   });
 
   it("uses the population series year closest to the inventory year", async () => {
-    jest.spyOn(MeedGlobalApiService, "fetchPopulationHistory").mockResolvedValue({
-      population: [
-        { year: 2017, population: 100 },
-        { year: 2022, population: 189335 },
-      ],
-    } as never);
+    jest
+      .spyOn(MeedGlobalApiService, "fetchPopulationHistory")
+      .mockResolvedValue({
+        population: [
+          { year: 2017, population: 100 },
+          { year: 2022, population: 189335 },
+        ],
+      } as never);
 
     const result = await fetchGlobalApiCityPopulation(["CL13112"], 2022);
     expect(result).toEqual({ year: 2022, population: 189335 });

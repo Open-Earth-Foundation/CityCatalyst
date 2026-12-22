@@ -26,6 +26,23 @@ const page = (
   ...overrides,
 });
 
+const config = { batchSize: 10, maxBatchesPerType: 1, dryRun: false };
+const idle = () =>
+  jest.fn().mockResolvedValue(page({ scanned: 0, repaired: 0 }));
+const makeDeps = (
+  overrides: Partial<HIAPCatalogBackfillRunnerDeps> = {},
+): HIAPCatalogBackfillRunnerDeps => ({
+  acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
+  releaseLock: jest.fn().mockResolvedValue(undefined),
+  loadCheckpoint: jest.fn(),
+  saveCheckpoint: jest.fn(),
+  processRankingsPage: jest.fn(),
+  processActionPlansPage: jest.fn(),
+  processMeedRankingsPage: idle(),
+  processMeedOutputPlansPage: idle(),
+  ...overrides,
+});
+
 describe("HIAP catalog backfill runner", () => {
   it("parses bounded batch settings and dry-run mode", () => {
     expect(
@@ -50,9 +67,7 @@ describe("HIAP catalog backfill runner", () => {
       meedRankings: { cursor: null, completed: false },
       meedOutputPlans: { cursor: null, completed: false },
     };
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn().mockResolvedValue(initialCheckpoint),
       saveCheckpoint: jest.fn(async (checkpoint) => {
         savedCheckpoints.push(checkpoint);
@@ -71,14 +86,9 @@ describe("HIAP catalog backfill runner", () => {
       processMeedOutputPlansPage: jest
         .fn()
         .mockResolvedValue(page({ scanned: 5, repaired: 5 })),
-    };
+    });
 
-    await expect(
-      runHIAPCatalogBackfill(
-        { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-        deps,
-      ),
-    ).resolves.toEqual({
+    await expect(runHIAPCatalogBackfill(config, deps)).resolves.toEqual({
       skipped: false,
       pages: 4,
       rankings: { scanned: 2, repaired: 2, failed: 0 },
@@ -105,16 +115,12 @@ describe("HIAP catalog backfill runner", () => {
   });
 
   it("does not persist checkpoints during a dry run", async () => {
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
-      loadCheckpoint: jest.fn(),
-      saveCheckpoint: jest.fn(),
+    const deps = makeDeps({
       processRankingsPage: jest.fn().mockResolvedValue(page()),
       processActionPlansPage: jest.fn().mockResolvedValue(page()),
       processMeedRankingsPage: jest.fn().mockResolvedValue(page()),
       processMeedOutputPlansPage: jest.fn().mockResolvedValue(page()),
-    };
+    });
 
     await expect(
       runHIAPCatalogBackfill(
@@ -129,9 +135,7 @@ describe("HIAP catalog backfill runner", () => {
 
   it("keeps a failed page resumable instead of advancing past it", async () => {
     const savedCheckpoints: HIAPCatalogBackfillCheckpoint[] = [];
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn().mockResolvedValue({
         rankings: { cursor: null, completed: false },
         actionPlans: { cursor: null, completed: true },
@@ -148,21 +152,9 @@ describe("HIAP catalog backfill runner", () => {
           nextCursor: { created: "2026-01-01T00:00:00.000Z", id: "r-1" },
         }),
       ),
-      processActionPlansPage: jest.fn(),
-      processMeedRankingsPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
-      processMeedOutputPlansPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
-    };
+    });
 
-    await expect(
-      runHIAPCatalogBackfill(
-        { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-        deps,
-      ),
-    ).resolves.toMatchObject({
+    await expect(runHIAPCatalogBackfill(config, deps)).resolves.toMatchObject({
       skipped: false,
       rankings: { failed: 1 },
       actionPlans: { scanned: 0, repaired: 0, failed: 0 },
@@ -175,6 +167,21 @@ describe("HIAP catalog backfill runner", () => {
       meedRankings: { cursor: null, completed: false },
       meedOutputPlans: { cursor: null, completed: false },
     });
+  });
+
+  it("does not process or release a lock it did not acquire", async () => {
+    const deps = makeDeps({
+      acquireLock: jest.fn().mockResolvedValue(null),
+    });
+
+    await expect(runHIAPCatalogBackfill(config, deps)).resolves.toEqual({
+      skipped: true,
+      pages: 0,
+    });
+    expect(deps.loadCheckpoint).not.toHaveBeenCalled();
+    expect(deps.processRankingsPage).not.toHaveBeenCalled();
+    expect(deps.processActionPlansPage).not.toHaveBeenCalled();
+    expect(deps.releaseLock).not.toHaveBeenCalled();
   });
 
   it("uses one dedicated connection for lock acquisition and release", async () => {
@@ -216,60 +223,21 @@ describe("HIAP catalog backfill runner", () => {
     );
   });
 
-  it("does not process or release a lock it did not acquire", async () => {
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue(null),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
-      loadCheckpoint: jest.fn(),
-      saveCheckpoint: jest.fn(),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
-      processMeedRankingsPage: jest.fn(),
-      processMeedOutputPlansPage: jest.fn(),
-    };
-
-    await expect(
-      runHIAPCatalogBackfill(
-        { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-        deps,
-      ),
-    ).resolves.toEqual({ skipped: true, pages: 0 });
-    expect(deps.loadCheckpoint).not.toHaveBeenCalled();
-    expect(deps.processRankingsPage).not.toHaveBeenCalled();
-    expect(deps.processActionPlansPage).not.toHaveBeenCalled();
-    expect(deps.releaseLock).not.toHaveBeenCalled();
-  });
-
   it("processes MEED rankings through the bounded checkpoint runner", async () => {
     const processMeedRankingsPage = jest
       .fn()
       .mockResolvedValue(page({ scanned: 4, repaired: 3 }));
-    const deps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn().mockResolvedValue({
         rankings: { cursor: null, completed: true },
         actionPlans: { cursor: null, completed: true },
         meedRankings: { cursor: null, completed: false },
         meedOutputPlans: { cursor: null, completed: true },
       }),
-      saveCheckpoint: jest.fn(),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
       processMeedRankingsPage,
-      processMeedOutputPlansPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
-    } as unknown as HIAPCatalogBackfillRunnerDeps & {
-      processMeedRankingsPage: jest.Mock;
-    };
+    });
 
-    await expect(
-      runHIAPCatalogBackfill(
-        { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-        deps,
-      ),
-    ).resolves.toMatchObject({
+    await expect(runHIAPCatalogBackfill(config, deps)).resolves.toMatchObject({
       skipped: false,
       pages: 2,
       meedRankings: { scanned: 4, repaired: 3, failed: 0 },
@@ -291,9 +259,7 @@ describe("HIAP catalog backfill runner", () => {
       id: "ranking-c",
     };
     const savedCheckpoints: HIAPCatalogBackfillCheckpoint[] = [];
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn().mockResolvedValue({
         rankings: { cursor: null, completed: true },
         actionPlans: { cursor: null, completed: true },
@@ -303,8 +269,6 @@ describe("HIAP catalog backfill runner", () => {
       saveCheckpoint: jest.fn(async (checkpoint) => {
         savedCheckpoints.push(checkpoint);
       }),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
       processMeedRankingsPage: jest.fn().mockResolvedValue(
         page({
           scanned: 1,
@@ -312,15 +276,9 @@ describe("HIAP catalog backfill runner", () => {
           nextCursor: newRankingCursor,
         }),
       ),
-      processMeedOutputPlansPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
-    };
+    });
 
-    await runHIAPCatalogBackfill(
-      { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-      deps,
-    );
+    await runHIAPCatalogBackfill(config, deps);
 
     expect(deps.processMeedRankingsPage).toHaveBeenCalledWith({
       limit: 10,
@@ -362,21 +320,13 @@ describe("HIAP catalog backfill runner", () => {
     const processMeedRankingsPage = jest
       .fn()
       .mockImplementation(async () => meedPages.shift());
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn(async () => checkpoint),
       saveCheckpoint: jest.fn(async (nextCheckpoint) => {
         checkpoint = nextCheckpoint;
       }),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
       processMeedRankingsPage,
-      processMeedOutputPlansPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
-    };
-    const config = { batchSize: 10, maxBatchesPerType: 1, dryRun: false };
+    });
 
     await runHIAPCatalogBackfill(config, deps);
     await runHIAPCatalogBackfill(config, deps);
@@ -413,26 +363,24 @@ describe("HIAP catalog backfill runner", () => {
       meedOutputPlans: { cursor: null, completed: false },
     };
     const pages = [
-      page({ repaired: 0, failed: 1, hasMore: true, nextCursor: failedCursor }),
+      page({
+        repaired: 0,
+        failed: 1,
+        hasMore: true,
+        nextCursor: failedCursor,
+      }),
       page({ repaired: 1, nextCursor: laterCursor }),
     ];
     const processMeedOutputPlansPage = jest
       .fn()
       .mockImplementation(async () => pages.shift());
-    const deps: HIAPCatalogBackfillRunnerDeps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn(async () => checkpoint),
       saveCheckpoint: jest.fn(async (next) => {
         checkpoint = next;
       }),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
-      processMeedRankingsPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
       processMeedOutputPlansPage,
-    };
+    });
 
     await runHIAPCatalogBackfill(
       { batchSize: 1, maxBatchesPerType: 2, dryRun: false },
@@ -454,32 +402,17 @@ describe("HIAP catalog backfill runner", () => {
     const processMeedOutputPlansPage = jest
       .fn()
       .mockResolvedValue(page({ scanned: 2, repaired: 2 }));
-    const deps = {
-      acquireLock: jest.fn().mockResolvedValue({ connectionId: "lock-1" }),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
+    const deps = makeDeps({
       loadCheckpoint: jest.fn().mockResolvedValue({
         rankings: { cursor: null, completed: true },
         actionPlans: { cursor: null, completed: true },
         meedRankings: { cursor: null, completed: true },
         meedOutputPlans: { cursor: null, completed: false },
       }),
-      saveCheckpoint: jest.fn(),
-      processRankingsPage: jest.fn(),
-      processActionPlansPage: jest.fn(),
-      processMeedRankingsPage: jest
-        .fn()
-        .mockResolvedValue(page({ scanned: 0, repaired: 0 })),
       processMeedOutputPlansPage,
-    } as unknown as HIAPCatalogBackfillRunnerDeps & {
-      processMeedOutputPlansPage: jest.Mock;
-    };
+    });
 
-    await expect(
-      runHIAPCatalogBackfill(
-        { batchSize: 10, maxBatchesPerType: 1, dryRun: false },
-        deps,
-      ),
-    ).resolves.toMatchObject({
+    await expect(runHIAPCatalogBackfill(config, deps)).resolves.toMatchObject({
       skipped: false,
       meedOutputPlans: { scanned: 2, repaired: 2, failed: 0 },
     });

@@ -57,43 +57,53 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it.each(["GET", "HEAD"] as const)(
-  "retries %s after a transport error",
-  async (method) => {
-    const response = new Response(null, { status: 200 });
-    fetchMock
-      .mockRejectedValueOnce(resetError())
-      .mockResolvedValueOnce(response);
-    const result = callClimateAdvisorChat({ ...request, method });
-    await jest.advanceTimersByTimeAsync(199);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(1);
-    await expect(result).resolves.toBe(response);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  },
-);
+for (const [label, caseBody] of (["GET", "HEAD"] as const).map(
+  (method) =>
+    [
+      `retries ${method} after a transport error`,
+      async () => {
+        const response = new Response(null, { status: 200 });
+        fetchMock
+          .mockRejectedValueOnce(resetError())
+          .mockResolvedValueOnce(response);
+        const result = callClimateAdvisorChat({ ...request, method });
+        await jest.advanceTimersByTimeAsync(199);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        await expect(result).resolves.toBe(response);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      },
+    ] as const,
+))
+  it(label, caseBody);
 
-it.each(["POST", "PATCH", "DELETE", "PUT", "SSE"] as const)(
-  "keeps %s single-shot and forwards its signal as-is",
-  async (kind) => {
-    const signal = new AbortController().signal;
-    const failure = resetError();
-    fetchMock.mockRejectedValueOnce(failure);
-    await expect(
-      callClimateAdvisorChat({
-        ...request,
-        signal,
-        method: kind === "SSE" ? "GET" : kind,
-        headers:
-          kind === "SSE"
-            ? { Accept: "text/event-stream; q=1" }
-            : request.headers,
-      }),
-    ).rejects.toMatchObject({ statusCode: 502, cause: failure });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
-  },
-);
+for (const [label, caseBody] of (
+  ["POST", "PATCH", "DELETE", "PUT", "SSE"] as const
+).map(
+  (kind) =>
+    [
+      `keeps ${kind} single-shot and forwards its signal as-is`,
+      async () => {
+        const signal = new AbortController().signal;
+        const failure = resetError();
+        fetchMock.mockRejectedValueOnce(failure);
+        await expect(
+          callClimateAdvisorChat({
+            ...request,
+            signal,
+            method: kind === "SSE" ? "GET" : kind,
+            headers:
+              kind === "SSE"
+                ? { Accept: "text/event-stream; q=1" }
+                : request.headers,
+          }),
+        ).rejects.toMatchObject({ statusCode: 502, cause: failure });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
+      },
+    ] as const,
+))
+  it(label, caseBody);
 
 it("aborts a timed out read before retrying", async () => {
   const response = Response.json({ ok: true });
@@ -152,25 +162,33 @@ it("exhausts stalled attempts within the overall budget", async () => {
   );
 });
 
-it.each(["already aborted", "fetch", "backoff"] as const)(
-  "does not retry a caller abort during %s",
-  async (when) => {
-    const controller = new AbortController();
-    const reason = new DOMException("Caller stopped", "AbortError");
-    if (when === "already aborted") controller.abort(reason);
-    if (when === "backoff") fetchMock.mockRejectedValueOnce(resetError());
-    else fetchMock.mockImplementation(waitForAbort);
-    const failure = expect(
-      callClimateAdvisorChat({ ...request, signal: controller.signal }),
-    ).rejects.toMatchObject({ statusCode: 502, cause: reason });
-    await jest.advanceTimersByTimeAsync(1);
-    controller.abort(reason);
-    await failure;
-    await jest.runAllTimersAsync();
-    expect(fetchMock).toHaveBeenCalledTimes(when === "already aborted" ? 0 : 1);
-    expect(warn).toHaveBeenCalledTimes(1);
-  },
-);
+for (const [label, caseBody] of (
+  ["already aborted", "fetch", "backoff"] as const
+).map(
+  (when) =>
+    [
+      `does not retry a caller abort during ${when}`,
+      async () => {
+        const controller = new AbortController();
+        const reason = new DOMException("Caller stopped", "AbortError");
+        if (when === "already aborted") controller.abort(reason);
+        if (when === "backoff") fetchMock.mockRejectedValueOnce(resetError());
+        else fetchMock.mockImplementation(waitForAbort);
+        const failure = expect(
+          callClimateAdvisorChat({ ...request, signal: controller.signal }),
+        ).rejects.toMatchObject({ statusCode: 502, cause: reason });
+        await jest.advanceTimersByTimeAsync(1);
+        controller.abort(reason);
+        await failure;
+        await jest.runAllTimersAsync();
+        expect(fetchMock).toHaveBeenCalledTimes(
+          when === "already aborted" ? 0 : 1,
+        );
+        expect(warn).toHaveBeenCalledTimes(1);
+      },
+    ] as const,
+))
+  it(label, caseBody);
 
 it("returns upstream status and body after one attempt", async () => {
   const response = Response.json({ detail: "Unavailable" }, { status: 503 });

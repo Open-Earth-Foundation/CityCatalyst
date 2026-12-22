@@ -64,7 +64,10 @@ describe("Concept Note context-bundle retry proxy", () => {
     );
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ run_id: runId, status: "queued" });
+    expect(await response.json()).toEqual({
+      run_id: runId,
+      status: "queued",
+    });
     expect(loadRunCity).toHaveBeenCalledWith({
       runId,
       userId: "owner-user",

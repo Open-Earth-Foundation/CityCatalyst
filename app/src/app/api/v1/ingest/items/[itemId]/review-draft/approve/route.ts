@@ -51,7 +51,11 @@ export const POST = apiHandler(async (req, { session, params }) => {
     throw new createHttpError.Unauthorized("Unauthorized");
   }
   const body = approveIngestReviewDraftRequest.parse(await req.json());
-  const { runner, job } = await loadIngestReviewContext(params.itemId, session);
+  const { runner, job } = await loadIngestReviewContext(
+    params.itemId,
+    session,
+    true,
+  );
   const item = await runner.confirmReview(
     params.itemId,
     createIngestPlugin(job.moduleId),

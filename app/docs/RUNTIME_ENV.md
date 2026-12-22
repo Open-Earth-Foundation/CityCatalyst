@@ -86,7 +86,6 @@ See `src/modules/shared/runtime-env/keys.ts` for the source of truth. At time of
 - `NEXT_PUBLIC_DEPLOYMENT_ENV`
 - `NEXT_PUBLIC_SUPPORT_EMAILS`
 - `NEXT_PUBLIC_CC_CCRA_REPLIT_URL`
-- `NEXT_PUBLIC_HIGHLIGHT_PROJECT_ID`
 
 ## Local development
 

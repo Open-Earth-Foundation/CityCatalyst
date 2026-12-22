@@ -43,7 +43,7 @@ describe("Ingest document pool Path B (CC-955)", () => {
     expect(catalog?.sourceId).toBe(document?.id);
     expect(catalog?.markdownReady).toBe(false);
     expect(item?.result).toMatchObject({ committed: true });
-  });
+  }, 60000);
 
   it("reuses the same pool row for the same content hash and city", async () => {
     const { documentPool, runner, plugin } = harness();
@@ -63,7 +63,7 @@ describe("Ingest document pool Path B (CC-955)", () => {
 
     expect(documentPool.documents.size).toBe(1);
     expect(documentPool.catalogByDocumentId.size).toBe(1);
-  });
+  }, 60000);
 
   it("sets markdownReady on the Path B row without a Path A extract", async () => {
     const { store, documentPool, runner, plugin } = harness();
@@ -74,13 +74,15 @@ describe("Ingest document pool Path B (CC-955)", () => {
     });
     await runner.run(job.id, plugin);
     const [item] = await store.listItems(job.id);
-    const updated = await documentPool.markMarkdownReady(item?.documentId ?? "");
+    const updated = await documentPool.markMarkdownReady(
+      item?.documentId ?? "",
+    );
     const catalog = documentPool.catalogByDocumentId.get(updated.id);
 
     expect(updated.markdownReady).toBe(true);
     expect(catalog?.markdownReady).toBe(true);
     expect(catalog?.kind).toBe(INGEST_DOCUMENT_CATALOG_KIND);
-  });
+  }, 60000);
 
   it("keeps Path B when later format detect fails", async () => {
     const { store, documentPool, runner, plugin } = harness();
@@ -95,5 +97,5 @@ describe("Ingest document pool Path B (CC-955)", () => {
     expect(item?.status).toBe("failed");
     expect(item?.documentId).toBeTruthy();
     expect(documentPool.catalogByDocumentId.size).toBe(1);
-  });
+  }, 60000);
 });

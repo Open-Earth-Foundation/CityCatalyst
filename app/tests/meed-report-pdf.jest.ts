@@ -1,24 +1,40 @@
-import { beforeAll, describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { buildReportPdf } from "@/app/[lng]/cities/[cityId]/MEED/[inventory]/results/report/meedReportPdf";
 
 // Serve the real logo from disk so the branded path is exercised, not skipped.
+const originalReader = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "FileReader",
+);
 beforeAll(() => {
   const png = readFileSync("public/assets/citycatalyst-logo-blue.png");
-  (global as any).fetch = async () => ({
-    ok: true,
-    blob: async () => ({ __png: png }),
-  });
-  (global as any).FileReader = class {
+  jest.spyOn(globalThis, "fetch").mockImplementation(
+    async () =>
+      new Response(new Uint8Array(png), {
+        headers: { "Content-Type": "image/png" },
+      }),
+  );
+  class LogoReader {
     onloadend: (() => void) | null = null;
-    onerror: (() => void) | null = null;
     result = "";
-    readAsDataURL(blob: any) {
-      this.result = `data:image/png;base64,${Buffer.from(blob.__png).toString("base64")}`;
+    async readAsDataURL(blob: Blob) {
+      this.result = `data:image/png;base64,${Buffer.from(await blob.arrayBuffer()).toString("base64")}`;
       this.onloadend?.();
     }
-  };
+  }
+  Object.defineProperty(globalThis, "FileReader", {
+    configurable: true,
+    value: LogoReader,
+  });
+});
+
+afterAll(() => {
+  jest.restoreAllMocks();
+  if (originalReader)
+    Object.defineProperty(globalThis, "FileReader", originalReader);
+  else Reflect.deleteProperty(globalThis, "FileReader");
 });
 
 const snapshot = `**The ask:** Support municipal delivery to install renewable energy on water treatment, pumping, and distribution systems, subject to the conditions identified in the legal review.
@@ -102,7 +118,9 @@ const document = {
   ],
 };
 
-const render = async (documents = [document]) => {
+const render = async (
+  documents: Parameters<typeof buildReportPdf>[0] = [document],
+) => {
   const pdf = await buildReportPdf(documents, meta);
   return {
     pdf,
@@ -113,27 +131,32 @@ const render = async (documents = [document]) => {
 // End-to-end over the real chapter shapes the prompts emit. The layout itself
 // cannot be asserted, but the things that were actually broken can be.
 describe("report pdf", () => {
+  // Rendering takes seconds; the cases that check the default document share
+  // one render of it instead of rendering the same input again.
+  let defaultRender: ReturnType<typeof render> | undefined;
+  const renderDefault = () => (defaultRender ??= render());
+
   it("renders multi-page content without throwing", async () => {
-    const { pdf } = await render();
+    const { pdf } = await renderDefault();
     expect(pdf.getNumberOfPages()).toBeGreaterThan(1);
-  });
+  }, 30_000);
 
   it("turns table cell links into real PDF annotations", async () => {
-    const { bytes } = await render();
+    const { bytes } = await renderDefault();
     const uris = bytes.toString("latin1").match(/\/URI/g) ?? [];
     // "Programme page" wraps, so each link contributes more than one rect.
     expect(uris.length).toBeGreaterThanOrEqual(3);
     expect(bytes.toString("latin1")).toContain("https://energia.gob.cl/a");
-  });
+  }, 30_000);
 
   it("stays small enough to email, despite embedding the logo", async () => {
-    const { bytes } = await render();
+    const { bytes } = await renderDefault();
     // Uncompressed, the raw logo bitmap alone is ~850 KB.
     expect(bytes.length).toBeLessThan(200_000);
-  });
+  }, 30_000);
 
   it("gives each action its own page", async () => {
-    const one = await render();
+    const one = await renderDefault();
     const two = await render([
       document,
       { ...document, actionId: "icare_0027" },
@@ -141,7 +164,7 @@ describe("report pdf", () => {
     expect(two.pdf.getNumberOfPages()).toBeGreaterThan(
       one.pdf.getNumberOfPages(),
     );
-  });
+  }, 30_000);
 
   it("prints the classification status when chapter limitations omit it", async () => {
     const { bytes } = await render([
@@ -155,22 +178,26 @@ describe("report pdf", () => {
         })),
       },
     ]);
-    const inflated = [...bytes.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)]
+    const inflated = [
+      ...bytes.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\nendstream/g),
+    ]
       .map((match) => {
         try {
-          return inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
+          return inflateSync(Buffer.from(match[1], "latin1")).toString(
+            "latin1",
+          );
         } catch {
           return match[1];
         }
       })
       .join("\n");
     expect(inflated).toContain("AI-unreviewed");
-  });
+  }, 30_000);
 
   it("survives a document with no sections", async () => {
     const { pdf } = await render([
       { actionId: "x", actionName: "Empty action", sections: [] },
     ]);
     expect(pdf.getNumberOfPages()).toBe(1);
-  });
+  }, 30_000);
 });

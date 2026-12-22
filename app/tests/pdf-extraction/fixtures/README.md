@@ -200,8 +200,12 @@ Everything domain-specific comes from the field's adapter:
   ten from 10 to 10^12, which the schema enforces). Code checks only that the
   model's scale string is printed right after the amount in the quote, with
   only whitespace between and no letter or digit glued after it, or, for a
-  table cell, as whole words in the cited column header; then it multiplies
-  the parsed value exactly. A scale without a multiplier, a multiplier without
+  table cell, in the cited column header where it can scale the column: right
+  before a unit ("million tonnes CO2e"), right after one ("tCO2e
+  (thousands)") or as the whole of a bracket group ("(thousands)"), by
+  position and punctuation only, and only for a field whose conversion has a
+  unit mark (a population header's "(residents)" could be a unit). Then it
+  multiplies the parsed value exactly. A scale without a multiplier, a multiplier without
   a scale or a scale printed elsewhere ("5 distritos y 3 millones", "tCO2e
   (millions)") leaves the value inconclusive. A unit verifies after the
   model's own scale, in prose ("1,2 millones tCO2e"), in a cell and in a
@@ -209,9 +213,11 @@ Everything domain-specific comes from the field's adapter:
   does not know right before a header unit ("thousand tonnes CO2e" without the
   model's scale) leaves that unit inconclusive. A range repeats its unit text
   after both amounts ("1.2 million tonnes CO2e – 1.5 million tonnes CO2e"),
-  compared literally, or prints two units of the field's vocabulary ("1.2 t
-  CO2e – 1.5 tonnes CO2e"). Known gap, not decided yet: without a scale from the
-  model, an amount followed by a scale word ("5 million") verifies as printed.
+  compared literally as a whole token ("t" does not repeat in "tonnes"), or
+  prints two units of the field's vocabulary ("1.2 t CO2e – 1.5 tonnes
+  CO2e"). Accepted until the second reading (PR 3): a scale the model leaves
+  out goes unnoticed, so "Población: 5 millones." with no scale verifies 5,
+  and 1.25 under "Scope 1 tCO2e (thousands)" with no scale verifies 1.25 t.
   The regression examples are in `two-field-adapter.jest.ts` (English,
   Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE`
   evaluation cases.

@@ -330,8 +330,7 @@ function qualifiedNumber(
     return (
       RANGE_JOIN.test(gap) ||
       (unit === null && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
-      (repeated !== "" &&
-        text.slice(right.end).trimStart().startsWith(repeated)) ||
+      (repeated !== "" && startsWithToken(text.slice(right.end), repeated)) ||
       (repeated !== "" &&
         unit !== null &&
         units(repeated) !== null &&
@@ -1151,11 +1150,57 @@ function afterScale(text: string, at: number, scale: string | null): number {
 }
 
 /**
+ * Whether the text, past leading whitespace, starts with `token` and no letter
+ * or digit is glued after it: "tonnes CO2e" does not start with the token "t".
+ */
+function startsWithToken(text: string, token: string): boolean {
+  const rest = text.trimStart();
+  return (
+    rest.startsWith(token) && !/[\p{L}\p{N}]/u.test(rest.charAt(token.length))
+  );
+}
+
+/**
+ * Whether the scale stands in the column header where it can scale the
+ * column, found by position and punctuation only: right before a unit
+ * ("million tonnes CO2e"), right after one ("tCO2e (thousands)") or as the
+ * whole of a bracket group ("(thousands)"). Only a field whose conversion has
+ * a unit mark tells where its units are; without one, a bracket group may as
+ * well hold a unit ("(residents)"), so no header scale counts.
+ */
+function headerScale(
+  header: string,
+  scale: string,
+  unit: UnitPatterns | null,
+): boolean {
+  if (unit === null) return false;
+  for (const i of occurrences(header, scale)) {
+    const before = header.slice(0, i).trimEnd().slice(-1);
+    const after = header
+      .slice(i + scale.length)
+      .trimStart()
+      .charAt(0);
+    if (
+      (before === "(" && after === ")") ||
+      (before === "[" && after === "]") ||
+      unit.afterAmount.test(header.slice(i + scale.length))
+    )
+      return true;
+  }
+  return [...header.matchAll(unit.inHeader)].some((m) =>
+    startsWithToken(
+      header.slice(m.index + m[0].length).replace(UNIT_PUNCTUATION, ""),
+      scale,
+    ),
+  );
+}
+
+/**
  * Whether the model's printed scale scales the amount: printed right after
  * every run of the amount in the quote (see `afterScale`) or, for a table
- * cell, as whole words in the cited column header, which the locator ties to
- * the cell ("Scope 1 (million tonnes CO2e)"). Code reads no scale word: it
- * only finds the model's own text where it has to stand.
+ * cell, in the cited column header where it can scale the column (see
+ * `headerScale`), which the locator ties to the cell. Code reads no scale
+ * word: it only finds the model's own text where it has to stand.
  */
 function scalePrinted(
   ev: Evidence | undefined,
@@ -1174,7 +1219,9 @@ function scalePrinted(
   )
     return true;
   const header = ev.kind === "table" ? ev.locator?.columnHeader : null;
-  return header != null && occurrences(tm.normalize(header), target).length > 0;
+  return (
+    header != null && headerScale(tm.normalize(header), target, reading.unit)
+  );
 }
 
 function verifyContext(

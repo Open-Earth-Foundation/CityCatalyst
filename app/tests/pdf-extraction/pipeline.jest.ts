@@ -726,6 +726,86 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
+  // A header scale counts only where it can scale the column: right before
+  // the unit, right after it, or as the whole of a bracket group. Code finds
+  // it by position and punctuation only.
+  it.each([
+    ["Scope 1 tCO2e (thousands)", "thousands"],
+    ["Scope 1 (thousands) (tCO2e)", "thousands"],
+    ["Scope 1 [thousands] (tCO2e)", "thousands"],
+  ])("converts 1.25 under %s with the scale %j to 1250 t", (header, scale) => {
+    const observation = scaledCell(
+      header,
+      "1.25",
+      { unit: "tCO2e", scale },
+      1000,
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1250");
+  });
+
+  it.each(["Scope", "1"])(
+    "does not take %j from Scope 1 (tCO2e) as the header's scale",
+    (scale) => {
+      const result = checkResult(
+        [
+          "| Sector | Scope 1 (tCO2e) |",
+          "| --- | --- |",
+          "| " + rowLabel + " | 1.25 |",
+        ].join("\n"),
+        {
+          id: "cell",
+          page: 1,
+          kind: "table",
+          quote: "1.25",
+          locator: { rowLabel, columnHeader: "Scope 1 (tCO2e)" },
+        },
+        { unit: "tCO2e", scale },
+        { scope: "cell", unit: "cell" },
+        [],
+        ghgiAdapter,
+        { ...AFFIRMED_AMOUNT, multiplier: 1000 },
+      );
+      const [observation] = result.observations;
+      expect(observation.verification.status).not.toBe("verified");
+      expect(observation.normalized).toBeNull();
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({
+          detail: expect.objectContaining({ check: "scale_not_in_quote" }),
+        }),
+      );
+    },
+  );
+
+  it("accepts a header scale the model leaves out until the second reading (PR 3)", () => {
+    // Accepted until PR 3: code reads no scale word, so 1.25 under
+    // "Scope 1 tCO2e (thousands)" with no scale from the model is 1.25 t.
+    const observation = scaledCell(
+      "Scope 1 tCO2e (thousands)",
+      "1.25",
+      { unit: "tCO2e" },
+      null,
+    );
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe("1.25");
+  });
+
+  it("does not take a unit that only starts the next one as repeated: 1,200 t – 1,500 tonnes CO2e", () => {
+    // "t" is not the unit printed after 1,500, so no repeated unit makes it a
+    // range; that it is one is the model's reading (`quantity`).
+    const quote = "Scope 1 emissions were 1,200 t – 1,500 tonnes CO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "1,200", unit: "t" },
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(observation.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
   it("leaves a range of two units of the vocabulary, spelled differently, inconclusive", () => {
     const quote = "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.";
     const observation = check(

@@ -792,6 +792,44 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     },
   );
 
+  it("does not take a unit in brackets in a population header as its scale", () => {
+    const header = "Population 2020 (residents)";
+    const result = run(
+      {
+        observations: [
+          {
+            ...observation("population", "5", "ev_1"),
+            printed: { value: "5", unit: null, year: null, scale: "residents" },
+            interpretation: {
+              ...withoutScope(AFFIRMED_AMOUNT),
+              multiplier: 1_000_000,
+            },
+          },
+        ],
+        evidence: [
+          {
+            id: "ev_1",
+            page: 1,
+            printedPageLabel: null,
+            kind: "table",
+            quote: "5",
+            locator: { rowLabel: "Springfield", columnHeader: header },
+          },
+        ],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage(`| City | ${header} |\n| --- | --- |\n| Springfield | 5 |`, [
+        { id: "t1", headers: ["City", header], rows: [["Springfield", "5"]] },
+      ]),
+    );
+    expect(result.observations[0].parsed).toBeNull();
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        detail: expect.objectContaining({ check: "scale_not_in_quote" }),
+      }),
+    );
+  });
+
   it("verifies a scale printed right after the amount: 5 mil is 5000", () => {
     const [o] = scaled("Población: 5 mil.", "mil", 1000).observations;
     expect(o.verification.status).toBe("verified");
@@ -902,9 +940,9 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     },
   );
 
-  it("known gap: verifies 5 for 5 millones when the model reports no scale", () => {
-    // Open: code reads no scale word, so a scale the model leaves out goes
-    // unnoticed. How to handle it is not decided yet.
+  it("accepts a scale the model leaves out until the second reading (PR 3): 5 millones verifies 5", () => {
+    // Accepted until PR 3: code reads no scale word, so a scale the model
+    // leaves out is for the second, independent reading to catch.
     const [o] = scaled("Población: 5 millones.", null, null).observations;
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5");

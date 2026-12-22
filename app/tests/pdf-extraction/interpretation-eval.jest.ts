@@ -72,7 +72,7 @@ describe("careful readings", () => {
         (scope === "1" ||
           scope === "2" ||
           scope === "3" ||
-          (noScopeClaim && scope === null))
+          (noScopeClaim && scope === undefined))
       );
     };
     expect(

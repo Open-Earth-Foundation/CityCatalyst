@@ -106,20 +106,14 @@ export const INTERPRETATION_PERIODS = [
   "other",
   "unclear",
 ] as const;
-export const INTERPRETATION_SCOPES = [
-  "1",
-  "2",
-  "3",
-  "combined",
-  "unclear",
-] as const;
 
 /**
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
- * of amount a number is, what its printed year is to it and which scope its
- * printed scope names. Code cannot read natural language reliably, so it only
- * checks the words the model cites and leaves anything unusual inconclusive.
+ * of amount a number is, what its printed year is to it and, for an adapter
+ * with a scope claim, which scope its printed scope names. Code cannot read
+ * natural language reliably, so it only checks the words the model cites and
+ * leaves anything unusual inconclusive.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -136,18 +130,18 @@ export interface Interpretation {
    */
   period: (typeof INTERPRETATION_PERIODS)[number] | null;
   /**
-   * The GHG scope the printed scope names, in whatever language it is printed
-   * ("Scope 1", "Escopo 1", "Alcance 1"): `combined` when it names more than
-   * one ("Scope 1 and 2", "Escopo 1+2"), `unclear` when the model cannot
-   * tell. Null when no scope is printed or the field has no scope claim. The
-   * scope claim verifies only as one scope.
+   * Only for an adapter that declares the scope claim: which of its scope
+   * readings (`buildCandidateSchema`'s `scopeReadings`) the printed scope
+   * names, in whatever language it is printed. Null when no scope is printed.
+   * The scope claim verifies only under a reading its field accepts
+   * (`AdapterField.acceptedScopes`).
    */
-  scope: (typeof INTERPRETATION_SCOPES)[number] | null;
+  scope?: string | null;
   /**
    * What the scale printed with the value (`printed.scale`) multiplies it by,
    * in whatever language it is printed ("million", "millones", "milhões" are
    * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
-   * printed. Code checks the scale is in the value's quote and multiplies.
+   * printed. Code checks the scale is printed with the value and multiplies.
    */
   multiplier: number | null;
   /** One short sentence. */
@@ -162,18 +156,21 @@ export const SCALE_MULTIPLIERS = Array.from(
   (_, i) => 10 ** (i + 1),
 );
 
-const interpretationSchema = z.strictObject({
+// The keys of the interpretation in the order the model writes them; a scope
+// reading goes between `period` and `multiplier`.
+const interpretationHead = {
   statement: z.enum(INTERPRETATION_STATEMENTS),
   // A repeated kind is flagged by checkInterpretation: one slip in the
   // model's reading must not fail the whole run.
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
-  scope: z.enum(INTERPRETATION_SCOPES).nullable(),
+};
+const interpretationTail = {
   // An enum, so strict structured output cannot return any other number.
   multiplier: z.literal(SCALE_MULTIPLIERS as [number, ...number[]]).nullable(),
   reason: z.string(),
   reasonQuote: z.string().nullable(),
-});
+};
 
 export interface CandidateOutput {
   observations: Array<{
@@ -207,12 +204,17 @@ export interface CandidateOutput {
  * at every level, as strict structured-output modes need. A claim the page does
  * not give, and the evidence id of such a claim, are null. `valueKind` offers
  * "notation" only when a field accepts one; with several fields, parsing
- * rejects a notation on a field that does not.
+ * rejects a notation on a field that does not. `interpretation.scope` exists
+ * only with the scope claim, and offers the adapter's `scopeReadings`.
  */
 export function buildCandidateSchema(input: {
   fields: readonly AdapterField[];
   claims: readonly ClaimField[];
+  scopeReadings?: readonly string[];
 }): z.ZodType<CandidateOutput> {
+  const scopeReadings = input.scopeReadings ?? [];
+  if (input.claims.includes("scope") !== scopeReadings.length > 0)
+    throw new Error("scopeReadings go with the scope claim, and only with it");
   const printed: Record<string, z.ZodType> = { scale: z.string().nullable() };
   const claimEvidence: Record<string, z.ZodType> = {};
   for (const claim of input.claims) {
@@ -232,7 +234,13 @@ export function buildCandidateSchema(input: {
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
     group: z.number().int().nullable(),
-    interpretation: interpretationSchema,
+    interpretation: z.strictObject({
+      ...interpretationHead,
+      ...(scopeReadings.length > 0
+        ? { scope: z.enum(scopeReadings as [string, ...string[]]).nullable() }
+        : {}),
+      ...interpretationTail,
+    }),
   });
   return z.strictObject({
     observations: z.array(observation),
@@ -251,6 +259,48 @@ export interface UnitConversion {
   target: string;
   canonicalUnit(printed: string | null): string | null;
   rules: ReadonlyMap<string, { rule: string; places: number }>;
+  /**
+   * The notation every printed unit of this conversion ends with, such as the
+   * CO2e of "t CO2e". It assumes units printed as a prefix of one to three
+   * letter words or symbols ("t", "metric tonnes") followed by the mark, with
+   * no letter or digit right after it: that is how the verifier finds units in
+   * column headers and after amounts, and digits followed by such a unit are
+   * an amount, not a year. Without it the verifier cannot tell a scale, a
+   * rate or another unit in a header, nor a unit that repeats around a range:
+   * the unit claim stays inconclusive, as for a field without a conversion,
+   * and a dash between two amounts is read as a range. Matched
+   * case-insensitively; the regex's own flags are ignored.
+   */
+  unitMark?: RegExp;
+}
+
+/**
+ * How the documents of a field print labels that hold digits, which only its
+ * adapter knows: chemical formulas, a standard's section numerals. The
+ * verifier reads them as notation, never as words. Without
+ * it a run of digits glued to a letter is part of a name and dropped whole
+ * ("I.1 125,000" may be "1 125,000"). Regex flags are ignored: each is
+ * matched case-sensitively.
+ */
+export interface LabelNotation {
+  /**
+   * Whether `token`, digits glued to the end of `before`, closes a name after
+   * which an amount may follow ("2" of "CO2 850", "1" of "I.1 200"): only the
+   * token is skipped, so the digits after it are read. `after` is the text
+   * after the token.
+   */
+  nameDigits?: (before: string, token: string, after: string) => boolean;
+  /**
+   * A reference numeral printed at the start of a row label ("I.1" of
+   * "I.1 Residential"), which a row label claim may leave out. Plain list
+   * numbers ("3.", "2)", "1.1.1") are the core's.
+   */
+  rowLabelNumber?: RegExp;
+  /**
+   * The shape of a reference wherever it is printed. A row label that prints
+   * another one after the cited reference covers more than that reference.
+   */
+  reference?: RegExp;
 }
 
 /** One value an adapter extracts. */
@@ -272,6 +322,15 @@ export interface AdapterField {
    * reports a list on a text field and an empty list.
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
+  /**
+   * The scope readings (`interpretation.scope`) under which the scope claim
+   * verifies; without a list no reading does. Which scope a printed scope
+   * names is the model's reading, which readings name an accepted scope is
+   * the adapter's.
+   */
+  acceptedScopes?: readonly string[];
+  /** Labels with digits that the field's documents print; see `LabelNotation`. */
+  labelNotation?: LabelNotation;
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core

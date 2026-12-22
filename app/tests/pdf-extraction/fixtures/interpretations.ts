@@ -30,6 +30,15 @@ export const AFFIRMED_TEXT: Interpretation = {
 };
 
 /**
+ * The same reading for an adapter without the scope claim, whose schema has
+ * no `interpretation.scope`.
+ */
+export function withoutScope(interpretation: Interpretation): Interpretation {
+  const { scope: _scope, ...rest } = interpretation;
+  return rest;
+}
+
+/**
  * The scope a careful reader gives a printed scope in tests: the one scope
  * digit it prints, `combined` for several, `unclear` for none, null when no
  * scope is printed. Tests only; the extractor never reads scope text.

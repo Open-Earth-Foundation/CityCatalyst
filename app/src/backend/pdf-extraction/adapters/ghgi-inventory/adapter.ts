@@ -10,6 +10,7 @@ import {
   checkScopeResolved,
   createGpcReferenceCheck,
 } from "./checks";
+import { ghgiLabelNotation, SCOPE_READINGS, SINGLE_SCOPES } from "./notation";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
 import { co2eConversion } from "./units";
 
@@ -33,6 +34,8 @@ const FIELDS: readonly AdapterField[] = [
     conversion: co2eConversion,
     notations: ["NE", "NO", "IE", "NA", "C"],
     acceptedQuantities: ["absolute"],
+    acceptedScopes: SINGLE_SCOPES,
+    labelNotation: ghgiLabelNotation,
   },
 ];
 
@@ -48,6 +51,7 @@ export function createGhgiAdapter(deps: {
     outputSchema: buildCandidateSchema({
       fields: FIELDS,
       claims: CLAIM_FIELDS,
+      scopeReadings: SCOPE_READINGS,
     }),
     prompt: "prompt.md",
     additionalPrompts: [],

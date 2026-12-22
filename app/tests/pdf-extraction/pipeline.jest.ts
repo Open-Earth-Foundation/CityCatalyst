@@ -726,6 +726,20 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
+  it("leaves a range of two units of the vocabulary, spelled differently, inconclusive", () => {
+    const quote = "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.";
+    const observation = check(
+      quote,
+      { id: "sentence", page: 1, kind: "text", quote },
+      { value: "1.2", unit: "t CO2e" },
+      { scope: "sentence", unit: "sentence" },
+    );
+    expect(observation.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
   it("leaves a range of amounts that repeat their scale and unit inconclusive", () => {
     const quote =
       "Scope 1 emissions were 1.2 million tonnes CO2e – 1.5 million tonnes CO2e.";
@@ -1770,10 +1784,11 @@ describe("pipeline", () => {
       producer: "test",
     });
     // The real two-field test adapter comes later; this one keeps the GHGI
-    // schema and prompt but its field converts nothing.
+    // schema, prompt and scope notation but its field converts nothing.
+    const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
     const unconverted: ExtractionAdapter = {
       ...ghgiAdapter,
-      fields: [{ id: "ghgi.emissions_cell", valueKind: "number" }],
+      fields: [ghgiField],
     };
 
     it("converts 100.000,00 kg CO2e to 100 t_CO2e through the GHGI field", () => {

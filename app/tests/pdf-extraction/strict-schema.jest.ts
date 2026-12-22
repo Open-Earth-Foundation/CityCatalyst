@@ -59,6 +59,15 @@ describe.each([
       }
     });
 
+    it("asks for a scope reading only when the adapter declares the scope claim", () => {
+      const [interpretation] = [...nodes]
+        .filter(([at]) => at.endsWith(".interpretation"))
+        .map(([, node]) => node);
+      expect("scope" in interpretation.properties).toBe(
+        adapter.claims.includes("scope"),
+      );
+    });
+
     it("declares every claim in claimEvidence", () => {
       const [claimEvidence] = [...nodes]
         .filter(([at]) => at.endsWith(".claimEvidence"))
@@ -120,7 +129,6 @@ describe("strict candidate output", () => {
           statement: "affirmed",
           quantity: ["absolute"],
           period: "reporting",
-          scope: null,
           multiplier: null,
           reason: "The sentence states the number of residents.",
           reasonQuote: null,
@@ -174,26 +182,22 @@ describe("strict candidate output", () => {
     );
   });
 
-  it.each([
-    "statement",
-    "quantity",
-    "period",
-    "scope",
-    "reason",
-    "reasonQuote",
-  ])("rejects an interpretation that omits %s", (key) => {
-    const [observation] = output.observations;
-    const {
-      [key as keyof typeof observation.interpretation]: _omitted,
-      ...interpretation
-    } = observation.interpretation;
-    expect(() =>
-      parse({
-        ...output,
-        observations: [{ ...observation, interpretation }],
-      }),
-    ).toThrow(invalid);
-  });
+  it.each(["statement", "quantity", "period", "reason", "reasonQuote"])(
+    "rejects an interpretation that omits %s",
+    (key) => {
+      const [observation] = output.observations;
+      const {
+        [key as keyof typeof observation.interpretation]: _omitted,
+        ...interpretation
+      } = observation.interpretation;
+      expect(() =>
+        parse({
+          ...output,
+          observations: [{ ...observation, interpretation }],
+        }),
+      ).toThrow(invalid);
+    },
+  );
 
   it.each<[string, unknown]>([
     ["statement", "affirmed"],
@@ -213,11 +217,6 @@ describe("strict candidate output", () => {
     ["period", "other"],
     ["period", "unclear"],
     ["period", null],
-    ["scope", "1"],
-    ["scope", "2"],
-    ["scope", "3"],
-    ["scope", "combined"],
-    ["scope", "unclear"],
   ])("accepts an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };
@@ -232,10 +231,9 @@ describe("strict candidate output", () => {
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
     ["period", "baseline"],
-    // The model names the scope; the printed text stays in printed.scope.
-    ["scope", "Scope 1"],
-    ["scope", "4"],
-    ["scope", 1],
+    // This adapter has no scope claim, so its reading has no scope at all.
+    ["scope", null],
+    ["scope", "1"],
   ])("rejects an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };
@@ -259,5 +257,38 @@ describe("strict candidate output", () => {
         pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
       }),
     ).toThrow(invalid);
+  });
+});
+
+describe("the GHGI scope reading", () => {
+  // The model names the scope with one of the adapter's readings; the printed
+  // text ("Scope 1") stays in printed.scope.
+  it("offers exactly the GHGI readings, or null, and requires one", () => {
+    const [interpretation] = [
+      ...objectNodes(z.toJSONSchema(ghgiAdapter.outputSchema)),
+    ]
+      .filter(([at]) => at.endsWith(".interpretation"))
+      .map(([, node]) => node);
+    expect(interpretation.required).toContain("scope");
+    // The model writes the keys in this order, the scope before its reason
+    // and the scale's multiplier between them.
+    expect(Object.keys(interpretation.properties)).toEqual([
+      "statement",
+      "quantity",
+      "period",
+      "scope",
+      "multiplier",
+      "reason",
+      "reasonQuote",
+    ]);
+    const branches = interpretation.properties.scope.anyOf;
+    expect(branches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          enum: ["1", "2", "3", "combined", "unclear"],
+        }),
+        expect.objectContaining({ type: "null" }),
+      ]),
+    );
   });
 });

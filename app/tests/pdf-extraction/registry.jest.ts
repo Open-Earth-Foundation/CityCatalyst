@@ -127,6 +127,14 @@ describe("adapter registration", () => {
     ]);
   });
 
+  it("reports accepted scopes the model is not offered", () => {
+    const [field] = ghgiAdapter.fields;
+    const fields = [{ ...field, acceptedScopes: ["1", "4"] }];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      expect.stringContaining(`${field.id}: acceptedScopes`),
+    ]);
+  });
+
   it("reports claims without value", () => {
     expect(
       checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),

@@ -1415,6 +1415,116 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
   });
 });
 
+describe("verifyObservations, conversion without a unit mark", () => {
+  // Without the mark the core cannot find units in headers or after amounts,
+  // so it cannot tell a scale, a rate, another unit or a range: the unit claim
+  // stays inconclusive and any dash between two amounts may join a range.
+  const [ghgiField] = ghgiAdapter.fields;
+  const { unitMark: _mark, ...conversion } = ghgiField.conversion!;
+  const noMark: AdapterField[] = [{ ...ghgiField, conversion }];
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+  const tableCell = (header: string) =>
+    [
+      obs({
+        value: "1,200",
+        unit: "t CO2e",
+        scope: null,
+        kind: "table",
+        quote: "1,200",
+        locator: { rowLabel: "Residential", columnHeader: header },
+        claimEvidence: { value: "ev_1", unit: "ev_1" },
+      }),
+      pageMap({
+        page: 1,
+        text: `| Sector | ${header} |\n| --- | --- |\n| Residential | 1,200 |`,
+        tables: [
+          {
+            id: "t1",
+            headers: ["Sector", header],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+    ] as const;
+
+  it.each([["thousand t CO2e"], ["t CO2e/cap"], ["kt CO2e"]])(
+    "leaves the unit under %j inconclusive",
+    (header) => {
+      const [v] = verify(...tableCell(header), noMark);
+      expect(v.fields.unit).toEqual(INCONCLUSIVE);
+      // The GHGI field, with its mark, does not verify it either.
+      expect(verify(...tableCell(header))[0].fields.unit?.status).not.toBe(
+        "verified",
+      );
+    },
+  );
+
+  it("leaves an amount joined to another by a dash inconclusive", () => {
+    const text = "0.75 t CO2e – 1,200 t CO2e";
+    const [v] = verify(
+      obs({ value: "1,200", unit: null, scope: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      noMark,
+    );
+    expect(v.fields.value).toEqual(INCONCLUSIVE);
+  });
+});
+
+describe("verifyObservations, scope notation of the field", () => {
+  // The GHGI field supplies which scope readings verify and that "Scope 1" is
+  // a numbered label; the core knows neither.
+  const [ghgiField] = ghgiAdapter.fields;
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+
+  it("verifies the scope only under a reading the field accepts", () => {
+    const { acceptedScopes: _accepted, ...noScopes } = ghgiField;
+    expect(verify(obs({}), prose)[0].fields.scope?.status).toBe("verified");
+    expect(verify(obs({}), prose, [noScopes])[0].fields.scope).toEqual(
+      INCONCLUSIVE,
+    );
+    expect(
+      verify(obs({}), prose, [{ ...ghgiField, acceptedScopes: ["2"] }])[0]
+        .fields.scope,
+    ).toEqual(INCONCLUSIVE);
+  });
+
+  // The printed scope is a numbered label whatever notation the field has: a
+  // field cannot verify the scope without also blanking it out and comparing
+  // it with the same label printed with another digit.
+  it("leaves a scope inconclusive next to another digit without the field's label notation", () => {
+    const text = "Scope1 excludes the 1,200 tCO2e reported for Scope2.";
+    const { labelNotation: _notation, ...plain } = ghgiField;
+    for (const fields of [ghgiAdapter.fields, [plain]]) {
+      const [v] = verify(
+        obs({ value: "1,200", scope: "Scope1", unit: null, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+        fields,
+      );
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.scope).toEqual(INCONCLUSIVE);
+    }
+  });
+
+  it("blanks out the printed scope without the field's label notation", () => {
+    const text = "Commercial Scope 1 850.2 tCO2e";
+    const { labelNotation: _notation, ...plain } = ghgiField;
+    const value = (claim: string) =>
+      verify(
+        obs({ value: claim, scope: "Scope 1", unit: null, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+        [plain],
+      )[0].fields.value?.status;
+    expect(value("850.2")).toBe("verified");
+    expect(value("1 850.2")).not.toBe("verified");
+  });
+});
+
 describe("verifyObservations, unit tied to the value (R22)", () => {
   const prosePage = (
     text: string,
@@ -2099,11 +2209,10 @@ describe("columns that may borrow the row-label unit (R35)", () => {
 });
 
 describe("verifyObservations, unit of a field without conversion (R50)", () => {
-  // Same field ID as the GHGI field, without its CO2e conversion. The core has
-  // no vocabulary to tell where an unknown unit ends or whether it is a rate.
-  const plainFields: AdapterField[] = [
-    { id: "ghgi.emissions_cell", valueKind: "number" },
-  ];
+  // The GHGI field without its CO2e conversion. The core has no vocabulary to
+  // tell where an unknown unit ends or whether it is a rate.
+  const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
+  const plainFields: AdapterField[] = [ghgiField];
   const UNIT_INCONCLUSIVE = {
     status: "inconclusive",
     issue: "visual_review_required",

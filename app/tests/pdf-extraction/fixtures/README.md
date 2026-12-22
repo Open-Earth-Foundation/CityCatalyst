@@ -154,24 +154,46 @@ inconclusive. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&
 `RATE` slash, exponent and multiplication-dot forms and the dash range joins
 remain code checks with their own tests.
 
-### Notation the verifier still reads
+### Notation the verifier reads
 
 Regex in the verifier reads no word of any language: what words mean is the
-model's interpretation. It reads only digits, symbols, punctuation,
-whitespace, markup and this notation:
+model's interpretation. The shared core knows no domain. On its own it reads
+only digits, symbols, punctuation, whitespace, markup and these symbols:
 
-- `verify-evidence.ts`: `GAS_FORMULA_PREFIX` (CO/CH/N/SF/NF); `SECTION`
-  (roman section numerals I to VII, used by `SECTION_PREFIX`,
-  `REFERENCE_SHAPED` and `LABEL_NUMBER`); `DIRECT_EMISSIONS_UNIT`, `CO2E` and
-  `AMOUNT_UNIT` (CO2e/CO2eq); `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000,
-  000s, x1000, ×10³); `PERCENT` (`%`); `BORROWING_HEADER` (an empty or year
+- `verify-evidence.ts`: `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000, 000s,
+  x1000, ×10³); `PERCENT` (`%`); `LABEL_NUMBER` (a plain list number before a
+  row label: "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year
   header).
-- The observation's own `printed.scope` is blanked out before numbers are
-  read, in any language. Which scope it names, and whether it names several,
-  is `interpretation.scope`: `combined` or `unclear` leaves the scope
-  inconclusive. The scope is also inconclusive when its clause or cited column
-  header prints the same label with another digit ("Scope1 ... Scope2"):
-  `printsOtherScope` compares the model's own label, so it reads no word.
+- Without more, a run of digits glued to a letter is part of a name and
+  dropped whole, with any digit group it takes in: "CO2 850" and "I.1 125,000"
+  may be the space-grouped numbers "2 850" and "1 125,000", so neither 850
+  nor 125,000 is read.
+- The scope claim, for an adapter that declares it, is a numbered label: the
+  observation's own `printed.scope` is blanked out before numbers are read, in
+  any language, and the scope stays inconclusive when its clause or cited
+  column header prints the same label with another digit ("Scope1 ...
+  Scope2"). `printsOtherLabel` compares the model's own label, so it reads no
+  word. This is a property of the claim, not a setting, so a field cannot
+  verify a scope without it.
+
+Everything domain-specific comes from the field's adapter:
+
+- `AdapterField.labelNotation` (`LabelNotation` in `contracts.ts`):
+  `nameDigits` (glued digits that close a name, so the amount after them is
+  read), `rowLabelNumber` (a reference numeral a row label claim may leave
+  out) and `reference` (the shape of a reference, so a row label that prints
+  another one covers more).
+- `UnitConversion.unitMark` (optional): the notation that ends every unit of
+  a conversion, for units printed as one to three letter words or symbols
+  and then the mark. The verifier finds units in column headers and right
+  after amounts by it, and digits followed by such a unit are an amount, not
+  a year. Without one (or without a conversion) the unit claim stays
+  inconclusive and a dash between two amounts is read as a range.
+- `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
+  from in `interpretation.scope`, which exists only when the adapter declares
+  the scope claim. The prompt text that teaches them is the adapter's.
+- `AdapterField.acceptedScopes`: the `interpretation.scope` readings under
+  which the scope claim verifies; without a list none does.
 - A scale, share or rate written in words is the model's to report: a share
   or rate in `quantity`, a scale in `printed.scale` ("millones" of "5
   millones") with what it is worth in `interpretation.multiplier` (a power of
@@ -187,16 +209,26 @@ whitespace, markup and this notation:
   does not know right before a header unit ("thousand tonnes CO2e" without the
   model's scale) leaves that unit inconclusive. A range repeats its unit text
   after both amounts ("1.2 million tonnes CO2e – 1.5 million tonnes CO2e"),
-  compared literally. Known gap, not decided yet: without a scale from the
+  compared literally, or prints two units of the field's vocabulary ("1.2 t
+  CO2e – 1.5 tonnes CO2e"). Known gap, not decided yet: without a scale from the
   model, an amount followed by a scale word ("5 million") verifies as printed.
   The regression examples are in `two-field-adapter.jest.ts` (English,
   Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE`
   evaluation cases.
-- `adapters/ghgi-inventory/units.ts` is the adapter's unit vocabulary: the
-  kg/t/kt/Mt symbols, the tonne/kilogram/kilotonne/megatonne words and the
-  CO2e suffix pattern (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not
-  read). It holds no scale word: "million tonnes" is the scale "million" and
-  the unit "tonnes".
+
+The GHGI adapter supplies:
+
+- `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the gas
+  formula digits (CO2, CH4, N2O, SF6, NF3), the roman sector numerals I to VII
+  of GPC references (as name digits, row label numerals and the reference
+  shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
+  `SINGLE_SCOPES` (`1`, `2`, `3`), the field's `acceptedScopes`.
+- `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope`.
+- `adapters/ghgi-inventory/units.ts`: the unit vocabulary, with the kg/t/kt/Mt
+  symbols, the tonne/kilogram/kilotonne/megatonne words and the CO2e mark
+  (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not read) as
+  `unitMark`. It holds no scale word: "million tonnes" is the scale "million"
+  and the unit "tonnes".
 - `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
   `interpretation.scope`, not the printed text.
 

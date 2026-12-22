@@ -17,7 +17,11 @@ import type {
   PageTextResult,
   ParsedTable,
 } from "@/backend/pdf-extraction/page-text";
-import { AFFIRMED_AMOUNT, AFFIRMED_TEXT } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_TEXT,
+  withoutScope,
+} from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 type Observation = CandidateOutput["observations"][number];
@@ -742,8 +746,8 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        // This adapter has no scope claim, so the reading names no scope.
-        interpretation: { ...interpretation, scope: null },
+        // This adapter has no scope claim, so its reading has no scope.
+        interpretation: withoutScope(interpretation),
       },
       "Flooding affects the eastern districts.",
       onPage(PAGE),
@@ -766,7 +770,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: "e1" },
         componentOf: null,
         group: null,
-        interpretation: { ...interpretation, scope: null },
+        interpretation: withoutScope(interpretation),
       },
       "The city had 125,000 residents in 2024.",
       onPage(PAGE),

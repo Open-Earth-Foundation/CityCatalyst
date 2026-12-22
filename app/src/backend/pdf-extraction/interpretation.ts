@@ -170,9 +170,10 @@ export function checkInterpretation(input: {
     });
   }
   // The scope reading names the printed scope, so it exists exactly when a
-  // scope is printed. Whether it is one scope is checked where the scope claim
-  // is verified.
-  const { scope } = interpretation;
+  // scope is printed. Whether the field accepts the reading is checked where
+  // the scope claim is verified (`AdapterField.acceptedScopes`). An adapter
+  // without the scope claim has neither.
+  const scope = interpretation.scope ?? null;
   if (input.printedScope === null) {
     if (scope !== null)
       flags.push({

@@ -76,14 +76,14 @@ Each claim outcome keeps its `method` and issue codes. The observation-level out
 
 ### Interpretation
 
-The model's reading of the value. Model-sourced. In PR 1 code checks that `reasonQuote` is in the cited quote, that `quantity` is not empty or repeated, that the year and `period` agree, that the printed scope and `scope` agree and that the printed scale and `multiplier` agree; a year verifies only when `period` is `reporting`, and a scope only when `scope` is `1`, `2` or `3`.
+The model's reading of the value. Model-sourced. In PR 1 code checks that `reasonQuote` is in the cited quote, that `quantity` is not empty or repeated, that the year and `period` agree, that the printed scope and `scope` agree and that the printed scale and `multiplier` agree; a year verifies only when `period` is `reporting`, and a scope only under a `scope` the field lists in `acceptedScopes` (the GHGI field lists `1`, `2` and `3`).
 
 ```json
 "interpretation": {
   "statement": "affirmed" | "negated" | "conditional" | "unclear",
   "quantity": ["absolute" | "per_unit" | "share" | "range" | "approximate" | "bound"] | null,
   "period": "reporting" | "other" | "unclear" | null,
-  "scope": "1" | "2" | "3" | "combined" | "unclear" | null,
+  "scope": "1" | "2" | "3" | "combined" | "unclear" | null, // GHGI only: the adapter's scope readings
   "multiplier": 1000000 | null,
   "reason": "short justification",
   "reasonQuote": "for each resident" | null,
@@ -94,7 +94,7 @@ The model's reading of the value. Model-sourced. In PR 1 code checks that `reaso
 - `quantity` is a set, so "approximately 10–15 tCO₂e per resident" is `["approximate", "range", "per_unit"]`. An empty set means the model could not tell; `null` is for text values and notations.
 - `unclear` lets the model say it is unsure instead of guessing.
 - `period` says what the printed year is to the value: the period it covers (`reporting`), another date such as a publication, baseline or target year (`other`), or `unclear`. It is `null` when no year is printed.
-- `scope` says which GHG scope the printed scope names, in any language ("Scope 1", "Escopo 1" and "Alcance 1" are `1`): `combined` when it names more than one, `unclear` when the model cannot tell. It is `null` when no scope is printed. A `combined` or `unclear` scope stays inconclusive, and the GHGI adapter reports it as `scope_unresolved`. Code also leaves a scope inconclusive when its clause or column header prints the same label with another digit ("Scope1 ... Scope2"), comparing only the model's own label text.
+- `scope` exists only for an adapter that declares the scope claim, which also supplies the readings and the prompt text for them. For the GHGI adapter it says which GHG scope the printed scope names, in any language ("Scope 1", "Escopo 1" and "Alcance 1" are `1`): `combined` when it names more than one, `unclear` when the model cannot tell. It is `null` when no scope is printed. A reading the field does not accept (`acceptedScopes`; for the GHGI field, `combined` or `unclear`) stays inconclusive, and the GHGI adapter reports it as `scope_unresolved`. Code treats a printed scope as a numbered label: it blanks out its text before reading numbers and leaves the scope inconclusive when its clause or column header prints the same label with another digit ("Scope1 ... Scope2"), comparing only the model's own label text.
 - `multiplier` says what the scale printed with a number multiplies it by, in any language ("million", "millones" and "milhões" are `1000000`): a power of ten from 10 to 10^12, which the output schema enforces. The scale itself is a printed text, `printed.scale` (`{ "value": "5", "scale": "millones" }`). Code checks that the scale is printed right after the amount in the quote (only whitespace between) or, for a table cell, in the cited column header, and multiplies the parsed value exactly (`parsed.value` and `normalized.value` are 5000000). A scale printed elsewhere (`interpretation_unsupported`, check `scale_not_in_quote`), a scale without a multiplier or a multiplier without a scale (`interpretation_flagged`) leaves the value inconclusive, for a second reading. A misplaced scale does not stop an observation whose statement or kind of amount the field rejects from being `excluded`. Open: when the model reports no scale, the value is taken as printed ("5 millones" with no scale verifies 5); how to catch a scale the model left out is not decided.
 - `assessment` records whether a second, independent model call agreed (PR 3). Until then every interpretation is `single_model`.
 

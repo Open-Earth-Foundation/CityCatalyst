@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import type { CheckedObservation, IssueDraft } from "../../contracts";
+import { SINGLE_SCOPES } from "./notation";
 
 /**
  * Compares each reported total with the sum of its components. A total is
@@ -81,8 +82,6 @@ export function createGpcReferenceCheck(
   };
 }
 
-const SINGLE_SCOPES: ReadonlySet<string | null> = new Set(["1", "2", "3"]);
-
 /**
  * Only scope 1, 2 or 3 can be placed in an inventory. A missing scope, or one
  * the model reads as combined ("Scope 1+2", "Escopo 1 e 2") or unclear
@@ -96,7 +95,8 @@ export function checkScopeResolved(
   for (const o of observations) {
     if (
       (o.printed.scope ?? null) !== null &&
-      SINGLE_SCOPES.has(o.interpretation.scope)
+      o.interpretation.scope != null &&
+      SINGLE_SCOPES.includes(o.interpretation.scope)
     )
       continue;
     issues.push({

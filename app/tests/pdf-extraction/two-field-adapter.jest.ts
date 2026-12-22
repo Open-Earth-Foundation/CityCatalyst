@@ -10,7 +10,10 @@ import {
   checkAdapterRegistration,
   loadAdapterPrompt,
 } from "@/backend/pdf-extraction/registry";
-import { registry } from "@/backend/pdf-extraction/host/citycatalyst";
+import {
+  ghgiAdapter,
+  registry,
+} from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
   Interpretation,
@@ -25,6 +28,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  withoutScope,
 } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
@@ -61,15 +65,14 @@ function observation(
     claimEvidence,
     componentOf: null,
     group: null,
-    // This adapter has no scope claim, so the reading names no scope.
-    interpretation: {
-      ...(fieldId === "hazard"
+    // This adapter has no scope claim, so its reading has no scope.
+    interpretation: withoutScope(
+      fieldId === "hazard"
         ? AFFIRMED_TEXT
         : claims.year === null
           ? AFFIRMED_AMOUNT
-          : AFFIRMED_AMOUNT_IN_YEAR),
-      scope: null,
-    },
+          : AFFIRMED_AMOUNT_IN_YEAR,
+    ),
   };
 }
 
@@ -606,7 +609,7 @@ describe("an unconverted population amount", () => {
         observations: [
           {
             ...observation("population", "100", "ev_1"),
-            interpretation: { ...AFFIRMED_AMOUNT, scope: null, quantity },
+            interpretation: { ...withoutScope(AFFIRMED_AMOUNT), quantity },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -728,7 +731,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
           {
             ...observation("population", "5", "ev_1"),
             printed: { value: "5", unit: null, year: null, scale },
-            interpretation: { ...AFFIRMED_AMOUNT, scope: null, multiplier },
+            interpretation: { ...withoutScope(AFFIRMED_AMOUNT), multiplier },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -829,8 +832,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", evidenceId),
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
-              ...AFFIRMED_AMOUNT,
-              scope: null,
+              ...withoutScope(AFFIRMED_AMOUNT),
               multiplier: 1_000_000,
             },
           },
@@ -906,5 +908,69 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     const [o] = scaled("Población: 5 millones.", null, null).observations;
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5");
+  });
+});
+
+describe("two-field adapter, GHGI notation", () => {
+  // "CO2" is a gas formula and "I.1" a GPC reference only to the GHGI
+  // adapter, which tells the verifier so. To any other adapter the digits
+  // glued to the letters before them may start a space-grouped number
+  // ("2 125,000", "1 125,000"), so the amount is not read out of them.
+  const valueIn = (
+    fields: typeof twoFieldAdapter.fields,
+    fieldId: string,
+    quote: string,
+  ) =>
+    verifyObservations(
+      {
+        observations: [
+          {
+            fieldId,
+            valueKind: "value",
+            printed: { value: "125,000" },
+            claimEvidence: { value: "ev_1" },
+            componentOf: null,
+            group: null,
+            interpretation: withoutScope(AFFIRMED_AMOUNT),
+          },
+        ],
+        evidence: [textEvidence("ev_1", quote)],
+        pagesReviewed: [],
+      },
+      onPage(quote).pages,
+      defaultTextMatch,
+      fields,
+    )[0].fields.value;
+
+  it.each([
+    ["Sensor CO2 125,000 readings"],
+    ["District I.1 125,000 residents"],
+  ])("reads %j as plain numbers for the population field", (quote) => {
+    expect(valueIn(twoFieldAdapter.fields, "population", quote)).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it.each([
+    ["Sensor CO2 125,000 readings"],
+    ["District I.1 125,000 residents"],
+  ])("reads the amount after the label in %j for the GHGI field", (quote) => {
+    expect(valueIn(ghgiAdapter.fields, "ghgi.emissions_cell", quote)).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+});
+
+describe("two-field adapter, no scope claim", () => {
+  it("loads a prompt that says nothing about scopes", () => {
+    const { text } = loadAdapterPrompt(twoFieldAdapter);
+    expect(text).not.toMatch(/scope/i);
+  });
+
+  it("keeps the scope reading in the GHGI prompt", () => {
+    const { text } = loadAdapterPrompt(ghgiAdapter);
+    expect(text).toContain("`interpretation.scope`");
   });
 });

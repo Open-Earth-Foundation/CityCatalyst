@@ -7,7 +7,7 @@ import CalculationService from "@/backend/CalculationService";
 import { randomUUID } from "crypto";
 import { Inventory } from "@/models/Inventory";
 import { EmissionsFactorAttributes } from "@/models/EmissionsFactor";
-import { useValidationInventory } from "./helpers/validationInventory";
+import { useValidationInventory } from "./helpers/validation-inventory";
 
 // Test configuration constants
 const TOLERANCE = 0.01; // ±0.01 tonnes CO2e tolerance

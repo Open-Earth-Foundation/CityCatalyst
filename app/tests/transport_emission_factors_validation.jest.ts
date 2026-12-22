@@ -8,7 +8,7 @@ import { randomUUID } from "crypto";
 import { TransportTestData, TestResult } from "@/data/transport-test-types";
 import transportSampleData from "@/data/transport-test-sample-data.json";
 import { EmissionsFactorAttributes, Inventory } from "@/models/init-models";
-import { useValidationInventory } from "./helpers/validationInventory";
+import { useValidationInventory } from "./helpers/validation-inventory";
 
 // Test configuration constants
 const SAMPLE_SIZE = 29; // Test 20 random samples (adjust based on available data)

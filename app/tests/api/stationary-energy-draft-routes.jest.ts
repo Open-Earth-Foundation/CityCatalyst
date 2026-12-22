@@ -107,7 +107,6 @@ describe("Stationary Energy draft routes", () => {
   });
   const mockedFetch = () => global.fetch as jest.MockedFunction<typeof fetch>;
 
-  // What afterEach and beforeEach do between two separate tests.
   afterAll(async () => {
     if (db.sequelize) await db.sequelize.close();
     process.env.NEXT_PUBLIC_FEATURE_FLAGS = originalFeatureFlags;

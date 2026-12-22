@@ -295,7 +295,6 @@ describe("Bulk HIAP Prioritization API", () => {
     jest.clearAllMocks();
   });
 
-  // What a separate test would start from: the afterEach work, then the beforeEach work.
   const createRanking = (
     overrides: Partial<HighImpactActionRankingCreationAttributes> & {
       status: HighImpactActionRankingStatus;

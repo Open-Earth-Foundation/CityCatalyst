@@ -126,7 +126,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// What afterEach and beforeEach do between two separate tests.
 async function outsideRefs(
   mappingOverrides?: Record<string, unknown>,
 ): Promise<string[]> {

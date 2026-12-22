@@ -19,7 +19,6 @@ import json
 from typing import Dict, Any
 from app.services.get_context import get_context
 
-# Define the base path to the off_app_cap directory
 BASE_DIR = Path(__file__).parent.parent.parent
 BASE_PATH_CITIES = BASE_DIR / "data" / "city_data"
 

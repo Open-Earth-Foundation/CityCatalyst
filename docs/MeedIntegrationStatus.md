@@ -2,7 +2,7 @@
 
 Where the module stands, what is owed by whom, and what is needed to test on dev.
 
-Companions: [`MeedReferenceDataContractDiff.md`](./MeedReferenceDataContractDiff.md) — the field-by-field contract analysis and its resolution — and `MeedModuleImplementation.md`, which documents what was built and lands with [PR #2956](https://github.com/Open-Earth-Foundation/CityCatalyst/pull/2956) (not yet on `develop`).
+Companions: [`MeedReferenceDataContractDiff.md`](./MeedReferenceDataContractDiff.md) — the field-by-field contract analysis and its resolution. For the current integration boundary, including the persisted ranking and report models, see [`MeedEndpoints.md`](./MeedEndpoints.md).
 
 ---
 

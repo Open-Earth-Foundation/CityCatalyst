@@ -33,8 +33,6 @@ def test_vector_store_download(collection_name: str, path: str):
     """
     print("\n=== Vector Store Download Test ===\n")
 
-    # Ensure path is relative to project root
-    # relative_path = path.lstrip("/")  # Remove leading slashes to ensure relative path
     full_path = PROJECT_ROOT / path
 
     # Print configuration

@@ -53,5 +53,5 @@ Without `-m "not external"` the run also includes the live upstream tests marked
 
 ## Operational notes
 
-- Task state lives in per-process memory. A restart loses running and finished tasks. HIAP runs one replica with one uvicorn worker (see the root [`AGENTS.md`](../AGENTS.md)).
+- Task state lives in per-process memory. A restart loses running and finished tasks. HIAP runs one replica with one uvicorn worker.
 - The plan creators, explanations and translations make paid OpenAI calls.

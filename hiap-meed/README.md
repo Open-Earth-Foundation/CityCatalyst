@@ -5,7 +5,6 @@
 - [`docs/pipeline-description.md`](docs/pipeline-description.md): pipeline flow, scoring, fallbacks and the ranking response.
 - [`docs/prioritization-accuracy-initial-benchmark.md`](docs/prioritization-accuracy-initial-benchmark.md): planned validation of ranking quality.
 - [`../docs/MeedEndpoints.md`](../docs/MeedEndpoints.md): the CityCatalyst integration boundary.
-- Repository-wide agent rules and convention checks: the root [`AGENTS.md`](../AGENTS.md).
 
 ## Getting started
 

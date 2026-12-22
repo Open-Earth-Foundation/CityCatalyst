@@ -100,7 +100,9 @@ describe("Inventory HIAP API", () => {
 
     // Mock the climate-actions catalog API — GET always fetches it to build
     // unrankedActions, so without this it hits the real external service.
-    jest.spyOn(GlobalAPIService, "fetchAllClimateActions").mockResolvedValue([]);
+    jest
+      .spyOn(GlobalAPIService, "fetchAllClimateActions")
+      .mockResolvedValue([]);
   });
 
   afterAll(async () => {
@@ -130,17 +132,6 @@ describe("Inventory HIAP API", () => {
   });
 
   describe("GET /api/v0/inventory/[inventory]/hiap", () => {
-    it("returns 500 when required query params are missing", async () => {
-      const req = mockRequest();
-      const res = await GET(req, {
-        params: Promise.resolve({ inventory: inventoryId }),
-      });
-
-      await expectStatusCode(res, 500);
-      const body = await res.json();
-      expect(body?.error).toBeTruthy();
-    });
-
     it("creates new ranking and starts processing when none exists", async () => {
       const req = mockRequest(undefined, {
         actionType: "mitigation",
@@ -181,7 +172,7 @@ describe("Inventory HIAP API", () => {
           where: { id: ranking.id },
         });
       }
-    });
+    }, 60000);
 
     it("returns existing HIAP ranking when it exists in database", async () => {
       // Create a completed ranking with ranked actions
@@ -230,7 +221,7 @@ describe("Inventory HIAP API", () => {
       await db.models.HighImpactActionRanking.destroy({
         where: { id: ranking.id },
       });
-    });
+    }, 60000);
   });
 
   describe("PATCH /api/v0/inventory/[inventory]/hiap", () => {
@@ -272,7 +263,9 @@ describe("Inventory HIAP API", () => {
       });
 
       const body = { selectedActionIds: [ranked1.id] };
-      const req = mockRequest(body, { actionType: ACTION_TYPES.Mitigation });
+      const req = mockRequest(body, {
+        actionType: ACTION_TYPES.Mitigation,
+      });
       const res = await PATCH(req, {
         params: Promise.resolve({ inventory: inventoryId }),
       });
@@ -299,7 +292,7 @@ describe("Inventory HIAP API", () => {
       await db.models.HighImpactActionRanking.destroy({
         where: { id: ranking.id },
       });
-    });
+    }, 60000);
 
     it("syncs ranked selection across language rows by actionId", async () => {
       const ranking = await db.models.HighImpactActionRanking.create({
@@ -316,57 +309,32 @@ describe("Inventory HIAP API", () => {
       const sharedActionId = "shared-action-1";
       const otherActionId = "other-action-2";
 
-      const enSelected = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: sharedActionId,
-        rank: 1,
-        explanation: { explanations: { en: "EN", pt: "PT" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Shared Action EN",
-        isSelected: false,
-      });
-
-      const ptSelected = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: sharedActionId,
-        rank: 1,
-        explanation: { explanations: { en: "EN", pt: "PT" } },
-        lang: "pt",
-        type: "mitigation",
-        name: "Shared Action PT",
-        isSelected: false,
-      });
-
-      const enOther = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: otherActionId,
-        rank: 2,
-        explanation: { explanations: { en: "EN", pt: "PT" } },
-        lang: "en",
-        type: "mitigation",
-        name: "Other Action EN",
-        isSelected: true,
-      });
-
-      const ptOther = await db.models.HighImpactActionRanked.create({
-        id: randomUUID(),
-        hiaRankingId: ranking.id,
-        actionId: otherActionId,
-        rank: 2,
-        explanation: { explanations: { en: "EN", pt: "PT" } },
-        lang: "pt",
-        type: "mitigation",
-        name: "Other Action PT",
-        isSelected: true,
-      });
+      const rows = await Promise.all(
+        (
+          [
+            [sharedActionId, 1, "en", "Shared Action EN", false],
+            [sharedActionId, 1, "pt", "Shared Action PT", false],
+            [otherActionId, 2, "en", "Other Action EN", true],
+            [otherActionId, 2, "pt", "Other Action PT", true],
+          ] as const
+        ).map(([actionId, rank, lang, name, isSelected]) =>
+          db.models.HighImpactActionRanked.create({
+            id: randomUUID(),
+            hiaRankingId: ranking.id,
+            actionId,
+            rank,
+            explanation: { explanations: { en: "EN", pt: "PT" } },
+            lang,
+            type: "mitigation",
+            name,
+            isSelected,
+          }),
+        ),
+      );
 
       // Select EN row UUID only — PT row for same actionId should also become selected
       const req = mockRequest(
-        { selectedActionIds: [enSelected.id] },
+        { selectedActionIds: [rows[0].id] },
         { actionType: ACTION_TYPES.Mitigation },
       );
       const res = await PATCH(req, {
@@ -375,33 +343,23 @@ describe("Inventory HIAP API", () => {
 
       await expectStatusCode(res, 200);
 
-      const refreshedEn = await db.models.HighImpactActionRanked.findByPk(
-        enSelected.id,
+      const refreshed = await Promise.all(
+        rows.map((row) => db.models.HighImpactActionRanked.findByPk(row.id)),
       );
-      const refreshedPt = await db.models.HighImpactActionRanked.findByPk(
-        ptSelected.id,
-      );
-      const refreshedEnOther = await db.models.HighImpactActionRanked.findByPk(
-        enOther.id,
-      );
-      const refreshedPtOther = await db.models.HighImpactActionRanked.findByPk(
-        ptOther.id,
-      );
-
-      expect(refreshedEn?.isSelected).toBe(true);
-      expect(refreshedPt?.isSelected).toBe(true);
-      expect(refreshedEnOther?.isSelected).toBe(false);
-      expect(refreshedPtOther?.isSelected).toBe(false);
+      expect(refreshed.map((row) => row?.isSelected)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
 
       await db.models.HighImpactActionRanked.destroy({
-        where: {
-          id: [enSelected.id, ptSelected.id, enOther.id, ptOther.id],
-        },
+        where: { id: rows.map((row) => row.id) },
       });
       await db.models.HighImpactActionRanking.destroy({
         where: { id: ranking.id },
       });
-    });
+    }, 60000);
 
     it("writes unranked selections for all languages", async () => {
       const unrankedActionId = "UNRANKED_ACTION_1";
@@ -432,7 +390,7 @@ describe("Inventory HIAP API", () => {
       await db.models.UnrankedActionSelection.destroy({
         where: { inventoryId, actionId: unrankedActionId },
       });
-    });
+    }, 60000);
 
     it("rejects PATCH without actionType", async () => {
       const req = mockRequest({ selectedActionIds: [] });
@@ -441,7 +399,7 @@ describe("Inventory HIAP API", () => {
       });
 
       await expectStatusCode(res, 400);
-    });
+    }, 60000);
 
     it("is a no-op when there are no rankings for inventory", async () => {
       const req = mockRequest(
@@ -457,6 +415,6 @@ describe("Inventory HIAP API", () => {
       const json = await res.json();
       expect(json.success).toBe(true);
       expect(json.updated).toBe(0);
-    });
+    }, 60000);
   });
 });

@@ -13,14 +13,19 @@ import { Sector } from "@/models/Sector";
 import { SubSector } from "@/models/SubSector";
 import { SubCategory } from "@/models/SubCategory";
 import { Scope } from "@/models/init-models";
-import {
-  GlobalWarmingPotentialTypeEnum,
-  InventoryTypeEnum,
-} from "@/util/enums";
 import type { ECRFImportResult } from "@/backend/ECRFImportService";
+import {
+  clearInventoryValues,
+  createImportInventory,
+} from "../helpers/testDataCreationHelper";
 
 const PREFIX = "XX_IMP013_";
 const locode = `${PREFIX}${randomUUID().slice(0, 8)}`;
+
+async function removeInventory(inventoryId: string) {
+  await clearInventoryValues(inventoryId);
+  await db.models.Inventory.destroy({ where: { inventoryId } });
+}
 
 describe("InventoryImportService negative totalCO2e", () => {
   let city: City;
@@ -39,15 +44,11 @@ describe("InventoryImportService negative totalCO2e", () => {
       name: `${PREFIX}city`,
       locode,
     });
-    inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2023,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    inventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}inventory`,
+      2023,
+    );
     sector = await db.models.Sector.create({
       sectorId: randomUUID(),
       sectorName: `${PREFIX}AFOLU`,
@@ -73,24 +74,7 @@ describe("InventoryImportService negative totalCO2e", () => {
 
   afterAll(async () => {
     if (inventory?.inventoryId) {
-      const values = await db.models.InventoryValue.findAll({
-        where: { inventoryId: inventory.inventoryId },
-      });
-      const valueIds = values.map((v) => v.id);
-      if (valueIds.length > 0) {
-        await db.models.GasValue.destroy({
-          where: { inventoryValueId: valueIds },
-        });
-        await db.models.ActivityValue.destroy({
-          where: { inventoryValueId: valueIds },
-        });
-      }
-      await db.models.InventoryValue.destroy({
-        where: { inventoryId: inventory.inventoryId },
-      });
-      await db.models.Inventory.destroy({
-        where: { inventoryId: inventory.inventoryId },
-      });
+      await removeInventory(inventory.inventoryId);
     }
     if (subcategory?.subcategoryId) {
       await db.models.SubCategory.destroy({
@@ -171,15 +155,11 @@ describe("InventoryImportService negative totalCO2e", () => {
   });
 
   it("keeps emissions when a later notation key shares the GPC reference", async () => {
-    const mixedInventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}notation`,
-      year: 2016,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    const mixedInventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}notation`,
+      2016,
+    );
     const rowBase = {
       sectorId: sector.sectorId,
       subsectorId: subsector.subsectorId,
@@ -252,37 +232,16 @@ describe("InventoryImportService negative totalCO2e", () => {
       expect(notationFirst?.unavailableExplanation ?? null).toBeNull();
       expect(BigInt(notationFirst!.co2eq as unknown as string)).toBe(400000n);
     } finally {
-      const values = await db.models.InventoryValue.findAll({
-        where: { inventoryId: mixedInventory.inventoryId },
-      });
-      const valueIds = values.map((value) => value.id);
-      if (valueIds.length > 0) {
-        await db.models.ActivityValue.destroy({
-          where: { inventoryValueId: valueIds },
-        });
-        await db.models.GasValue.destroy({
-          where: { inventoryValueId: valueIds },
-        });
-      }
-      await db.models.InventoryValue.destroy({
-        where: { inventoryId: mixedInventory.inventoryId },
-      });
-      await db.models.Inventory.destroy({
-        where: { inventoryId: mixedInventory.inventoryId },
-      });
+      await removeInventory(mixedInventory.inventoryId);
     }
   });
 
   it("skips totalCO2e 0 as empty rather than a removal", async () => {
-    const otherInventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}zero`,
-      year: 2022,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    const otherInventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}zero`,
+      2022,
+    );
     try {
       const summary = await InventoryImportService.importECRFData(
         otherInventory.inventoryId,
@@ -312,12 +271,7 @@ describe("InventoryImportService negative totalCO2e", () => {
       });
       expect(count).toBe(0);
     } finally {
-      await db.models.InventoryValue.destroy({
-        where: { inventoryId: otherInventory.inventoryId },
-      });
-      await db.models.Inventory.destroy({
-        where: { inventoryId: otherInventory.inventoryId },
-      });
+      await removeInventory(otherInventory.inventoryId);
     }
   });
 });

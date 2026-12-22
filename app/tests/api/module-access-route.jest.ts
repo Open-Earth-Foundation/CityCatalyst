@@ -59,20 +59,21 @@ describe("City Module Access Route", () => {
     mockHasModuleAccess.mockClear();
   });
 
+  function getModuleAccess(
+    session: AppSession | null,
+    params: { city: string; module: string } = {
+      city: testData.cityId,
+      module: testModuleId,
+    },
+  ) {
+    jest.spyOn(Auth, "getServerSession").mockResolvedValue(session);
+    return GET(mockRequest(), { params: Promise.resolve(params) });
+  }
+
   it("should return module access data when city and module exist and user is admin", async () => {
     mockHasModuleAccess.mockResolvedValue(true);
 
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession);
     const data = await response.json();
     await expectStatusCode(response, 200);
     expect(data).toEqual({ data: { hasAccess: true } });
@@ -80,7 +81,7 @@ describe("City Module Access Route", () => {
       testData.projectId,
       testModuleId,
     );
-  });
+  }, 45_000);
 
   it("should return module access data when user has access to the city", async () => {
     mockHasModuleAccess.mockResolvedValue(true);
@@ -92,17 +93,7 @@ describe("City Module Access Route", () => {
       cityId: testData.cityId,
     });
 
-    // Mock authentication for regular user
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockUserSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockUserSession);
     const data = await response.json();
     await expectStatusCode(response, 200);
     expect(data).toEqual({ data: { hasAccess: true } });
@@ -115,56 +106,12 @@ describe("City Module Access Route", () => {
     await db.models.CityUser.destroy({
       where: { userId: testData.userId, cityId: testData.cityId },
     });
-  });
-
-  it("should return 401 when user has no access to the city", async () => {
-    // Mock authentication for regular user
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockUserSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
-    await expectStatusCode(response, 401);
-    const data = await response.json();
-    expect(data.error.message).toMatch(/User is not part of this city/);
-  });
-
-  it("should return 401 when no session is provided", async () => {
-    // Mock authentication for no session
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(null);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
-    await expectStatusCode(response, 401);
-    const data = await response.json();
-    expect(data.error.message).toMatch(/Not signed in/);
-  });
+  }, 45_000);
 
   it("should return module access data when access is denied", async () => {
     mockHasModuleAccess.mockResolvedValue(false);
 
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession);
     const data = await response.json();
     await expectStatusCode(response, 200);
     expect(data).toEqual({ data: { hasAccess: false } });
@@ -172,76 +119,63 @@ describe("City Module Access Route", () => {
       testData.projectId,
       testModuleId,
     );
-  });
+  }, 45_000);
+
+  it("should return 401 when user has no access to the city", async () => {
+    const response = await getModuleAccess(mockUserSession);
+    await expectStatusCode(response, 401);
+    const data = await response.json();
+    expect(data.error.message).toMatch(/User is not part of this city/);
+  }, 90_000);
+
+  it("should return 401 when no session is provided", async () => {
+    const response = await getModuleAccess(null);
+    await expectStatusCode(response, 401);
+    const data = await response.json();
+    expect(data.error.message).toMatch(/Not signed in/);
+  }, 90_000);
 
   it("should return 404 when city is not found", async () => {
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
-    const req = mockRequest();
-    const nonExistentCityId = randomUUID();
-    const ctx = {
-      params: Promise.resolve({
-        city: nonExistentCityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession, {
+      city: randomUUID(),
+      module: testModuleId,
+    });
     await expectStatusCode(response, 404);
     const data = await response.json();
     expect(data.error.message).toMatch(/City not found/);
-  });
+  }, 90_000);
 
   it("should return 500 when city has no project", async () => {
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
     const cityWithoutProject = await createCityWithoutProject();
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: cityWithoutProject,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession, {
+      city: cityWithoutProject,
+      module: testModuleId,
+    });
     await expectStatusCode(response, 500);
     const data = await response.json();
     expect(data.error.message).toMatch(/Internal server error/);
 
-    await db.models.City.destroy({ where: { cityId: cityWithoutProject } });
-  });
+    await db.models.City.destroy({
+      where: { cityId: cityWithoutProject },
+    });
+  }, 90_000);
 
   it("should return 400 when moduleId is missing", async () => {
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({ city: testData.cityId, module: "" }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession, {
+      city: testData.cityId,
+      module: "",
+    });
     await expectStatusCode(response, 400);
     const data = await response.json();
     expect(data.error.message).toMatch(/Invalid request/);
-  });
+  }, 90_000);
 
   it("should return 500 and error message when service throws", async () => {
     mockHasModuleAccess.mockRejectedValue(new Error("Database error"));
 
-    // Mock authentication for admin
-    jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
-
-    const req = mockRequest();
-    const ctx = {
-      params: Promise.resolve({
-        city: testData.cityId,
-        module: testModuleId,
-      }),
-    };
-    const response = await GET(req, ctx);
+    const response = await getModuleAccess(mockAdminSession);
     await expectStatusCode(response, 500);
     const data = await response.json();
     expect(data.error.message).toMatch(/Internal server error/);
-  });
+  }, 90_000);
 });

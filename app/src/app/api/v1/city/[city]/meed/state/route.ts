@@ -167,7 +167,7 @@ const setMeedStateRequest = z.object({
 
 export const POST = apiHandler(async (req, { session }) => {
   const body = setMeedStateRequest.parse(await req.json());
-  await PermissionService.canAccessInventory(session, body.inventoryId);
+  await PermissionService.canEditInventory(session, body.inventoryId);
 
   const result = await MeedApiService.setState(body);
   return NextResponse.json({ data: result });

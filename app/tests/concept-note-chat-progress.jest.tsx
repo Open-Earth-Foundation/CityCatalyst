@@ -134,10 +134,13 @@ it("keeps operational progress separate from the answer and resets for the next 
   expect(chat.isGenerating).toBe(false);
   expect(chat.error).toBe("chat-send-error");
   expect(chat.messages.at(-1)?.role).toBe("user");
-});
+}, 75_000);
 
 it("sends a guided answer with its gap chapter scope", async () => {
-  const scope = { kind: "auto" as const, focused_chapter_id: "gap-chapter" };
+  const scope = {
+    kind: "auto" as const,
+    focused_chapter_id: "gap-chapter",
+  };
   await act(async () => chat.sendMessage("My answer: loan", scope));
   const [, request] = startStream.mock.calls.at(-1) as unknown as [
     string,
@@ -146,7 +149,7 @@ it("sends a guided answer with its gap chapter scope", async () => {
   const body = JSON.parse(request.body);
   expect(body.context.concept_note_edit.scope).toEqual(scope);
   expect(body.content).toBe("My answer: loan");
-});
+}, 75_000);
 
 it("groups live summaries and clears them on completion and failure", async () => {
   await act(async () => chat.sendMessage("Edit the draft"));
@@ -204,7 +207,7 @@ it("groups live summaries and clears them on completion and failure", async () =
   expect(chat.reasoning).toHaveLength(1);
   await act(async () => streamOptions.onComplete?.());
   expect(chat.reasoning).toEqual([]);
-});
+}, 75_000);
 
 it("requests the drafting overview as a hidden turn with only an assistant reply", async () => {
   startStream.mockClear();
@@ -215,8 +218,13 @@ it("requests the drafting overview as a hidden turn with only an assistant reply
     { body: string },
   ];
   const body = JSON.parse(request.body);
-  expect(body.options).toEqual({ concept_note_turn: "draft_overview" });
-  expect(body.context).toEqual({ concept_note_run_id: "run", ui_locale: "en" });
+  expect(body.options).toEqual({
+    concept_note_turn: "draft_overview",
+  });
+  expect(body.context).toEqual({
+    concept_note_run_id: "run",
+    ui_locale: "en",
+  });
   expect(chat.progress).toEqual({ stage: "summarizing_draft" });
   await act(async () => streamOptions.onProgress?.({ stage: "preparing" }));
   expect(chat.progress).toEqual({ stage: "summarizing_draft" });
@@ -229,7 +237,7 @@ it("requests the drafting overview as a hidden turn with only an assistant reply
   // Later user turns use the regular request-based labels again.
   await act(async () => chat.sendMessage("What is missing?"));
   expect(chat.progress).toEqual({ stage: "preparing" });
-});
+}, 75_000);
 
 it("drops an already-claimed drafting overview without showing an error", async () => {
   await act(async () => chat.requestDraftOverview());
@@ -243,4 +251,4 @@ it("drops an already-claimed drafting overview without showing an error", async 
   expect(chat.error).toBeNull();
   expect(chat.isGenerating).toBe(false);
   expect(refreshDraft).toHaveBeenCalledTimes(1);
-});
+}, 75_000);

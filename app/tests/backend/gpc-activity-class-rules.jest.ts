@@ -80,16 +80,28 @@ describe("applyActivityClassRules", () => {
   });
 
   it("moves td_losses to scope 3 off I.4.4", () => {
-    expect(apply(fixtures[1])).toMatchObject({ gpcRefNo: "I.6.3", scope: "3" });
+    expect(apply(fixtures[1])).toMatchObject({
+      gpcRefNo: "I.6.3",
+      scope: "3",
+    });
   });
 
   it("uses non-specified sources for Energy Industries", () => {
-    expect(apply(fixtures[2])).toMatchObject({ gpcRefNo: "I.6.3", scope: "3" });
-    expect(apply(fixtures[3])).toMatchObject({ gpcRefNo: "I.6.2", scope: "2" });
+    expect(apply(fixtures[2])).toMatchObject({
+      gpcRefNo: "I.6.3",
+      scope: "3",
+    });
+    expect(apply(fixtures[3])).toMatchObject({
+      gpcRefNo: "I.6.2",
+      scope: "2",
+    });
   });
 
   it("keeps the row's own sub-sector when usable", () => {
-    expect(apply(fixtures[4])).toMatchObject({ gpcRefNo: "I.1.2", scope: "2" });
+    expect(apply(fixtures[4])).toMatchObject({
+      gpcRefNo: "I.1.2",
+      scope: "2",
+    });
   });
 
   it("falls back for an IPPU sector, and for unknown labels", () => {
@@ -97,7 +109,10 @@ describe("applyActivityClassRules", () => {
       gpcRefNo: "I.6.2",
       scopeSource: "inferred",
     });
-    expect(apply(fixtures[6])).toMatchObject({ gpcRefNo: "I.6.2", scope: "2" });
+    expect(apply(fixtures[6])).toMatchObject({
+      gpcRefNo: "I.6.2",
+      scope: "2",
+    });
   });
 
   it("never changes a document-sourced row", () => {
@@ -116,37 +131,6 @@ describe("applyActivityClassRules", () => {
 
   it("leaves fuel_combustion alone", () => {
     expect(apply(fixtures[8])).toEqual(fixtures[8]);
-  });
-
-  it("maps IPPU classes", () => {
-    expect(apply(fixtures[9])).toMatchObject({ gpcRefNo: "IV.2", scope: "1" });
-    expect(apply(fixtures[10])).toMatchObject({ gpcRefNo: "IV.1" });
-    expect(apply(fixtures[11])).toEqual(fixtures[11]);
-  });
-
-  it("maps grid_supply to I.4.4", () => {
-    expect(apply(fixtures[12]).gpcRefNo).toBe("I.4.4");
-  });
-
-  it("maps grid_supply on Energy Industries without a reference to I.4.4", () => {
-    expect(
-      apply(
-        row({ activityClass: "grid_supply", subsector: "Energy Industries" }),
-      ).gpcRefNo,
-    ).toBe("I.4.4");
-  });
-
-  it("keeps a grid_supply row outside energy industries on its reference", () => {
-    // A consumption row mistagged as grid_supply must not move to I.4.4,
-    // which is left out of the total.
-    const mistagged = row({
-      activityClass: "grid_supply",
-      subsector: "Residential Buildings",
-      gpcRefNo: "I.1.2",
-      scope: "2",
-      category: "Electricity",
-    } as ClassifiableRow);
-    expect(apply(mistagged)).toEqual(mistagged);
   });
 
   it("passes other, null and legacy rows through", () => {
@@ -171,6 +155,40 @@ describe("applyActivityClassRules", () => {
     expect(applyActivityClassRules(rows)).toEqual(rows);
   });
 
+  it("maps IPPU classes", () => {
+    expect(apply(fixtures[9])).toMatchObject({ gpcRefNo: "IV.2", scope: "1" });
+    expect(apply(fixtures[10])).toMatchObject({ gpcRefNo: "IV.1" });
+    expect(apply(fixtures[11])).toEqual(fixtures[11]);
+  });
+
+  it("maps grid_supply to I.4.4", () => {
+    expect(apply(fixtures[12]).gpcRefNo).toBe("I.4.4");
+  });
+
+  it("maps grid_supply on Energy Industries without a reference to I.4.4", () => {
+    expect(
+      apply(
+        row({
+          activityClass: "grid_supply",
+          subsector: "Energy Industries",
+        }),
+      ).gpcRefNo,
+    ).toBe("I.4.4");
+  });
+
+  it("keeps a grid_supply row outside energy industries on its reference", () => {
+    // A consumption row mistagged as grid_supply must not move to I.4.4,
+    // which is left out of the total.
+    const mistagged = row({
+      activityClass: "grid_supply",
+      subsector: "Residential Buildings",
+      gpcRefNo: "I.1.2",
+      scope: "2",
+      category: "Electricity",
+    } as ClassifiableRow);
+    expect(apply(mistagged)).toEqual(mistagged);
+  });
+
   it("only grid_supply rows end on I.4.4", () => {
     for (const r of applyActivityClassRules(fixtures)) {
       if (r.gpcRefNo === "I.4.4" && r.refSource !== "document") {
@@ -181,39 +199,25 @@ describe("applyActivityClassRules", () => {
 });
 
 describe("scope source of grid rows", () => {
-  it.each(["2", "Scope 2"])(
-    "does not mark a model scope %s that already matches as inferred",
-    (scope) => {
-      const out = apply(
-        row({
-          activityClass: "grid_energy",
-          gpcRefNo: "I.6.1",
-          scope,
-          originalScope: scope,
-        }),
-      );
-      expect(out).toMatchObject({ gpcRefNo: "I.6.2", scope: "2" });
-      expect(out.scopeSource).toBeUndefined();
-    },
-  );
-
-  it("marks a changed model scope as inferred", () => {
-    expect(
-      apply(
-        row({
-          activityClass: "grid_energy",
-          gpcRefNo: "I.6.1",
-          scope: "1",
-          originalScope: "1",
-        }),
-      ),
-    ).toMatchObject({
-      gpcRefNo: "I.6.2",
-      scope: "2",
-      scopeSource: "inferred",
-      originalScope: "1",
-    });
-  });
+  for (const [label, body] of ["2", "Scope 2"].map(
+    (scope) =>
+      [
+        `does not mark a model scope ${scope} that already matches as inferred`,
+        () => {
+          const out = apply(
+            row({
+              activityClass: "grid_energy",
+              gpcRefNo: "I.6.1",
+              scope,
+              originalScope: scope,
+            }),
+          );
+          expect(out).toMatchObject({ gpcRefNo: "I.6.2", scope: "2" });
+          expect(out.scopeSource).toBeUndefined();
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("marks a missing model scope as inferred", () => {
     const out = apply(row({ activityClass: "grid_energy", gpcRefNo: "I.6.1" }));
@@ -237,7 +241,11 @@ describe("T&D losses outside stationary energy", () => {
           gpcRefNo: "II.1.1",
         }),
       ),
-    ).toMatchObject({ gpcRefNo: "I.6.3", scope: "3", scopeSource: "inferred" });
+    ).toMatchObject({
+      gpcRefNo: "I.6.3",
+      scope: "3",
+      scopeSource: "inferred",
+    });
   });
 
   it("sends td_losses on a waste sub-sector to I.6.3", () => {

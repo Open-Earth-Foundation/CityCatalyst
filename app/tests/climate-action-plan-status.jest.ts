@@ -48,26 +48,34 @@ describe("Climate Action Plan document state", () => {
     ).toBe("included");
   });
 
-  it.each(["building", "failed", "stale"])(
-    "keeps an included plan included while the bundle is %s for another source",
-    (status) => {
-      expect(
-        getClimateActionPlanState([plan], bundle(status, [plan.uploadId])),
-      ).toBe("included");
-    },
-  );
+  for (const [label, body] of ["building", "failed", "stale"].map(
+    (status) =>
+      [
+        `keeps an included plan included while the bundle is ${status} for another source`,
+        () => {
+          expect(
+            getClimateActionPlanState([plan], bundle(status, [plan.uploadId])),
+          ).toBe("included");
+        },
+      ] as const,
+  ))
+    it(label, body);
 
-  it.each(["queued", "processing"] as const)(
-    "reports %s uploads as processing",
-    (status) => {
-      expect(
-        getClimateActionPlanState(
-          [{ ...plan, status }],
-          bundle("ready", [plan.uploadId]),
-        ),
-      ).toBe("processing");
-    },
-  );
+  for (const [label, body] of (["queued", "processing"] as const).map(
+    (status) =>
+      [
+        `reports ${status} uploads as processing`,
+        () => {
+          expect(
+            getClimateActionPlanState(
+              [{ ...plan, status }],
+              bundle("ready", [plan.uploadId]),
+            ),
+          ).toBe("processing");
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("reports processing failures and supports the retry transition", () => {
     expect(
@@ -101,6 +109,7 @@ describe("plan replacement recovery", () => {
       ),
     ).toBe("included-with-failures");
   });
+
   it("waits for the replacement's actual membership, including during retry", () => {
     expect(
       getClimateActionPlanState(

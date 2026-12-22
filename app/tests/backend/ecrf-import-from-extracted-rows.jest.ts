@@ -4,31 +4,20 @@
  * The database is mocked; only the row mapping is under test.
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { scopeModelsMock } from "../helpers/extraction-module-mocks";
 
-jest.unstable_mockModule("@/models", () => ({
-  db: {
-    models: {
-      Scope: {
-        findAll: async () => [
-          { scopeId: "scope-1-id", scopeName: "1" },
-          { scopeId: "scope-2-id", scopeName: "2" },
-          { scopeId: "scope-3-id", scopeName: "3" },
-        ],
-      },
-    },
-  },
-}));
+jest.unstable_mockModule("@/models", () => scopeModelsMock());
 
 const { default: ECRFImportService } =
   await import("@/backend/ECRFImportService");
 const { applyRowOverrides } = await import("@/backend/ImportResultBuilder");
 const { previewImportRows } = await import("@/backend/ImportRowPreviewService");
 
-describe("ECRFImportService.fromExtractedRows", () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
+describe("ECRFImportService.fromExtractedRows", () => {
   it("keeps scope 1, 2 and 3 of one sub-sector on I.1.1, I.1.2 and I.1.3", async () => {
     jest
       .spyOn(ECRFImportService, "lookupGPCReference")
@@ -105,10 +94,6 @@ describe("ECRFImportService.fromExtractedRows", () => {
 });
 
 describe("fromExtractedRows review data", () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   function mockLookup() {
     jest.spyOn(ECRFImportService, "lookupGPCReference").mockResolvedValue({
       sectorId: "sector",
@@ -159,10 +144,6 @@ describe("fromExtractedRows review data", () => {
 });
 
 describe("manual override of a row with an inferred scope", () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   const inferred = {
     year: 2021,
     sector: "Stationary Energy",
@@ -191,22 +172,28 @@ describe("manual override of a row with an inferred scope", () => {
     return { result, preview: await previewImportRows(result, undefined) };
   }
 
-  it.each([
-    ["scope", { scope: "3", gpcRefNo: "I.6.3" }],
-    ["reference", { gpcRefNo: "I.1.2", subsector: "Residential Buildings" }],
-  ])(
-    "drops the inferred flag when the user changes the %s",
-    async (_k, edit) => {
-      const out = applyRowOverrides(inferred, edit, "file", "tok");
-      expect(out.scopeSource).toBeNull();
+  for (const [label, body] of (
+    [
+      ["scope", { scope: "3", gpcRefNo: "I.6.3" }],
+      ["reference", { gpcRefNo: "I.1.2", subsector: "Residential Buildings" }],
+    ] as const
+  ).map(
+    ([k, edit]) =>
+      [
+        `drops the inferred flag when the user changes the ${k}`,
+        async () => {
+          const out = applyRowOverrides(inferred, edit, "file", "tok");
+          expect(out.scopeSource).toBeNull();
 
-      const { result, preview } = await previewOf(out as typeof inferred);
-      expect(preview.inferredScopeRows).toEqual([]);
-      // The stated scope is the row's current one, not the model's original "1".
-      expect(result.rows[0].review?.scope).toBe(out.scope);
-      expect(preview.reviewRows).toEqual([]);
-    },
-  );
+          const { result, preview } = await previewOf(out as typeof inferred);
+          expect(preview.inferredScopeRows).toEqual([]);
+          // The stated scope is the row's current one, not the model's original "1".
+          expect(result.rows[0].review?.scope).toBe(out.scope);
+          expect(preview.reviewRows).toEqual([]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("keeps the inferred flag when the user edits another field", async () => {
     const out = applyRowOverrides(
@@ -324,7 +311,11 @@ describe("manual override of a row with an inferred scope", () => {
       expect(byRef["I.3"]).toMatchObject({
         status: "skipped",
         issue: "gpc-parent-gap",
-        parentSuperseded: { parentValue: 500, childrenSum: 300, gap: 200 },
+        parentSuperseded: {
+          parentValue: 500,
+          childrenSum: 300,
+          gap: 200,
+        },
       });
       expect(byRef["I.4.1"]).toMatchObject({
         status: "not-counted",

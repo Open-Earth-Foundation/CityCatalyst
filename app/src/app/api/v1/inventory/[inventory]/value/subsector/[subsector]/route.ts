@@ -7,7 +7,7 @@
  *       - values
  *     operationId: getInventoryValueSubsector
  *     summary: List inventory values for a subsector
- *     description: Retrieves all inventory values for a specific subsector within an inventory. Returns values with associated data sources, subcategories, sectors, and subsectors. Requires edit access to the inventory.
+ *     description: Retrieves all inventory values for a specific subsector within an inventory. Returns values with associated data sources, subcategories, sectors, and subsectors. Requires read access to the inventory (members, or anyone for public inventories).
  *     parameters:
  *       - in: path
  *         name: inventory
@@ -35,7 +35,7 @@ import { randomUUID } from "node:crypto";
 import { Inventory } from "@/models/Inventory";
 
 export const GET = apiHandler(async (_req, { params, session }) => {
-  const { resource } = await PermissionService.canEditInventory(
+  const { resource } = await PermissionService.canAccessInventory(
     session,
     params.inventory,
   );

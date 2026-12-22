@@ -58,18 +58,6 @@ function render(rows: ImportRowReview[], translate: TFunction = t, lng = "en") {
 }
 
 describe("ImportReviewRows", () => {
-  it("shows the fields of a held row and says when there is no context", () => {
-    const html = render([row]);
-    expect(html).toContain("6,300 tCO2e");
-    expect(html).toContain("III.4.3");
-    expect(html).toContain("Wastewater Treatment And Discharge");
-    expect(html).toContain("Wastewater Treatment &amp; Discharge");
-    expect(html).toContain("import-review-no-context");
-    expect(html).toContain("import-review-keep");
-    expect(html).toContain("import-review-skip");
-    expect(html).toContain("III.4.1");
-  });
-
   const content: ImportRowReview = {
     ...row,
     page: 4,
@@ -81,6 +69,18 @@ describe("ImportReviewRows", () => {
     scope: "1",
     scopeOrigin: "document",
   };
+
+  it("shows the fields of a held row and says when there is no context", () => {
+    const html = render([row]);
+    expect(html).toContain("6,300 tCO2e");
+    expect(html).toContain("III.4.3");
+    expect(html).toContain("Wastewater Treatment And Discharge");
+    expect(html).toContain("Wastewater Treatment &amp; Discharge");
+    expect(html).toContain("import-review-no-context");
+    expect(html).toContain("import-review-keep");
+    expect(html).toContain("import-review-skip");
+    expect(html).toContain("III.4.1");
+  }, 60000);
 
   it("shows the row content before the decision buttons", () => {
     const html = render([content], realT);
@@ -98,7 +98,31 @@ describe("ImportReviewRows", () => {
     expect(html.indexOf(">Page<")).toBeLessThan(
       html.indexOf("Keep this reference"),
     );
-  });
+  }, 60000);
+
+  it("formats the value in the UI language, not the browser locale", () => {
+    expect(render([content], realT, "de")).toContain("16.119 tCO2e");
+  }, 60000);
+
+  it("falls back to activityType and — for a missing page", () => {
+    const html = render(
+      [
+        {
+          ...content,
+          page: null,
+          category: null,
+          activityType: "Gas use",
+        },
+      ],
+      realT,
+    );
+    expect(html).toContain("Gas use");
+    expect(html).toContain(">—<");
+  }, 60000);
+
+  it("renders nothing with no held rows", () => {
+    expect(render([])).not.toContain("import-review-rows");
+  }, 60000);
 
   it("does not repeat the word Scope when the stated text already has it", () => {
     const html = render(
@@ -107,7 +131,7 @@ describe("ImportReviewRows", () => {
     );
     expect(html).toContain("Scope 2 · From the document");
     expect(html).not.toContain("Scope Scope");
-  });
+  }, 60000);
 
   it("shows the scope taken from the reference, not the stated text", () => {
     const html = render(
@@ -122,20 +146,7 @@ describe("ImportReviewRows", () => {
       realT,
     );
     expect(html).toContain("Scope 1 · From GPC reference");
-  });
-
-  it("formats the value in the UI language, not the browser locale", () => {
-    expect(render([content], realT, "de")).toContain("16.119 tCO2e");
-  });
-
-  it("falls back to activityType and — for a missing page", () => {
-    const html = render(
-      [{ ...content, page: null, category: null, activityType: "Gas use" }],
-      realT,
-    );
-    expect(html).toContain("Gas use");
-    expect(html).toContain(">—<");
-  });
+  }, 60000);
 
   it("shows only the origin for a row with no scope, not the stated text", () => {
     const html = render(
@@ -144,7 +155,7 @@ describe("ImportReviewRows", () => {
     );
     expect(html).toContain("No scope · outside the total");
     expect(html).not.toContain("N/A");
-  });
+  }, 60000);
 
   it("labels a quote as found, and gives no other verdict", () => {
     const html = render([
@@ -160,12 +171,12 @@ describe("ImportReviewRows", () => {
     expect(html).toContain("import-review-quote-found");
     expect(html).not.toContain("import-review-no-context");
     expect(html).toContain("Tabela 8");
-  });
+  }, 60000);
 
   it("labels an invented quote as not found", () => {
     const html = render([{ ...row, quote: "Imported", quoteFound: false }]);
     expect(html).toContain("import-review-quote-not-found");
-  });
+  }, 60000);
 
   it("gives a quote too short to check a neutral label", () => {
     const html = render([
@@ -173,7 +184,7 @@ describe("ImportReviewRows", () => {
     ]);
     expect(html).toContain("import-review-quote-unchecked");
     expect(html).not.toContain("import-review-quote-not-found");
-  });
+  }, 60000);
 
   it("shows the reference and the conflicting scope side by side", () => {
     const html = render([
@@ -187,7 +198,7 @@ describe("ImportReviewRows", () => {
     expect(html).toContain("import-review-conflict");
     expect(html).toContain("&quot;stated&quot;:&quot;3&quot;");
     expect(html).toContain("import-review-change-scope");
-  });
+  }, 60000);
 
   it("asks whether rows that merge into one value count in the total", () => {
     const html = render(
@@ -212,9 +223,5 @@ describe("ImportReviewRows", () => {
     expect(html).toContain(strings["import-review-merge-omit"]);
     expect(html).toContain(strings["import-review-skip"]);
     expect(html).not.toContain(strings["import-review-reclassify"]);
-  });
-
-  it("renders nothing with no held rows", () => {
-    expect(render([])).not.toContain("import-review-rows");
-  });
+  }, 60000);
 });

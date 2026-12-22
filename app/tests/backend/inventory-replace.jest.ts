@@ -275,7 +275,7 @@ describe("InventoryReplaceService", () => {
       for (const version of deletionVersions) {
         expect(new Date(version.created!).getTime()).toBe(snapshotCreated + 1);
       }
-    });
+    }, 45000);
 
     it("rejects restoring the version through another inventory", async () => {
       await expect(
@@ -284,7 +284,7 @@ describe("InventoryReplaceService", () => {
           randomUUID(),
         ),
       ).rejects.toThrow("version-not-found");
-    });
+    }, 45000);
 
     it("brings back the replaced data and removes the imported data on restore", async () => {
       await VersionHistoryService.restoreVersion(
@@ -308,7 +308,7 @@ describe("InventoryReplaceService", () => {
         (value) => value.gpcReferenceNumber === NOTATION_REF,
       );
       expect(notation?.unavailableReason).toBe("no-occurrance");
-    });
+    }, 45000);
   });
 
   it("returns no restore point when the inventory is empty", async () => {

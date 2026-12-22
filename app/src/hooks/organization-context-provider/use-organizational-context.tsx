@@ -5,12 +5,21 @@ import {
   useState,
   ReactNode,
 } from "react";
-import AccountFrozenWarningModal from "@/components/Modals/account-frozen-warning-modal";
+import dynamic from "next/dynamic";
 import { useAppDispatch } from "@/lib/hooks";
 import {
   set as setOrganizationAction,
   clear as clearOrganizationAction,
 } from "@/features/organization/organizationSlice";
+
+const loadAccountFrozenWarningModal = () =>
+  import("@/components/Modals/account-frozen-warning-modal");
+
+// Only frozen organizations ever see this dialog, so its code (and the
+// dashboard translations it loads) stays out of every page's shared bundle.
+const AccountFrozenWarningModal = dynamic(loadAccountFrozenWarningModal, {
+  ssr: false,
+});
 
 type OrganizationState = {
   logoUrl: string | null;
@@ -74,7 +83,16 @@ export const OrganizationContextProvider = ({
     });
 
   const [showFrozenModal, setShowFrozenModal] = useState(false);
+  // Stays true after the first open so the dialog can play its close animation.
+  const [isFrozenModalMounted, setIsFrozenModalMounted] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const isFrozen = !!organization && !organization.active;
+
+  // A frozen organization will likely hit the dialog, so fetch its code ahead
+  // of time to open it without delay.
+  useEffect(() => {
+    if (isFrozen) void loadAccountFrozenWarningModal();
+  }, [isFrozen]);
 
   const dispatch = useAppDispatch();
 
@@ -119,7 +137,8 @@ export const OrganizationContextProvider = ({
   };
 
   const isFrozenCheck = (): boolean => {
-    if (organization && !organization?.active) {
+    if (isFrozen) {
+      setIsFrozenModalMounted(true);
       setShowFrozenModal(true);
       return true;
     } else {
@@ -138,11 +157,13 @@ export const OrganizationContextProvider = ({
       }}
     >
       {children}
-      <AccountFrozenWarningModal
-        isOpen={showFrozenModal}
-        onOpenChange={setShowFrozenModal}
-        closeFunction={() => setShowFrozenModal(false)}
-      />
+      {isFrozenModalMounted && (
+        <AccountFrozenWarningModal
+          isOpen={showFrozenModal}
+          onOpenChange={setShowFrozenModal}
+          closeFunction={() => setShowFrozenModal(false)}
+        />
+      )}
     </OrganizationContext.Provider>
   );
 };

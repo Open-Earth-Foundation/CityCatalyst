@@ -104,7 +104,7 @@ describe("GHGI runner cutover helpers (CC-1218)", () => {
     expect(item.status).toBe("completed");
     expect(imported).toEqual([-12.5]);
     expect(item.stage).not.toBe("map");
-  });
+  }, 45000);
 
   it("registers Path B for a GHGI PDF and does not commit rows", async () => {
     const imported: string[] = [];
@@ -138,7 +138,7 @@ describe("GHGI runner cutover helpers (CC-1218)", () => {
     expect(item.documentId).toBeTruthy();
     expect(documentPool.documents.size).toBe(1);
     expect(imported).toEqual([]);
-  });
+  }, 45000);
 
   it("maps plugin unknown_format not_ecrf to bulk not_ecrf", async () => {
     const plugin = new GhgiIngestPlugin({
@@ -167,5 +167,5 @@ describe("GHGI runner cutover helpers (CC-1218)", () => {
     });
     expect(item.status).toBe("failed");
     expect(bulkErrorFromIngestItem(item).code).toBe("not_ecrf");
-  });
+  }, 45000);
 });

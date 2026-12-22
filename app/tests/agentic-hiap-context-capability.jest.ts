@@ -20,11 +20,14 @@ import {
   Roles,
 } from "@/util/types";
 import { expectStatusCode, mockRequest, setupTests } from "./helpers";
+import {
+  hiapRankedAction as rankedAction,
+  hiapRankingIds,
+  mockHiapReads,
+} from "./helpers/hiap-ranking";
 
 const cityId = "10000000-0000-4000-8000-000000000001";
 const inventoryId = "20000000-0000-4000-8000-000000000001";
-const mitigationRankingId = "30000000-0000-4000-8000-000000000001";
-const adaptationRankingId = "30000000-0000-4000-8000-000000000002";
 const serviceKey = "test-cc-service-key";
 const serviceHeaders = {
   "X-Service-Name": "climate-advisor",
@@ -93,14 +96,14 @@ describe("HIAP inventory internal CA context capability", () => {
       requested_language: "es",
       mitigation: {
         status: "available",
-        ranking_id: mitigationRankingId,
+        ranking_id: hiapRankingIds[ACTION_TYPES.Mitigation],
         language: "en",
         selection_mode: "city_selected",
         counts: { ranked: 2, selected: 2, returned: 2 },
       },
       adaptation: {
         status: "available",
-        ranking_id: adaptationRankingId,
+        ranking_id: hiapRankingIds[ACTION_TYPES.Adaptation],
         language: "en",
         selection_mode: "ranked_fallback",
         counts: { ranked: 4, selected: 0, returned: 4 },
@@ -173,114 +176,63 @@ function capabilityRequest(requestedCityId: string) {
   );
 }
 
-function rankedAction(
-  actionId: string,
-  type: ACTION_TYPES,
-  rank: number,
-  selected: boolean,
-  details: Record<string, unknown> = {},
-) {
-  const attributes = {
-    id: randomUUID(),
-    hiaRankingId:
-      type === ACTION_TYPES.Mitigation
-        ? mitigationRankingId
-        : adaptationRankingId,
-    actionId,
-    rank,
-    explanation: { explanations: { en: `${actionId} explanation` } },
-    lang: "en",
-    type,
-    name: actionId,
-    isSelected: selected,
-    ...details,
-  };
-  return {
-    ...attributes,
-    toJSON: () => attributes,
-  };
-}
-
 function mockPersistedHiapReads() {
   const mitigationRanking = {
-    id: mitigationRankingId,
+    id: hiapRankingIds[ACTION_TYPES.Mitigation],
     status: HighImpactActionRankingStatus.SUCCESS,
     lastUpdated: new Date("2026-07-29T10:00:00Z"),
   };
   const adaptationRanking = {
-    id: adaptationRankingId,
+    id: hiapRankingIds[ACTION_TYPES.Adaptation],
     status: HighImpactActionRankingStatus.SUCCESS,
     lastUpdated: new Date("2026-07-29T11:00:00Z"),
   };
-  jest
-    .spyOn(db.models.HighImpactActionRanking, "findOne")
-    .mockImplementation(async (options: never) => {
-      const where = (options as { where: { type: ACTION_TYPES } }).where;
-      return (
-        where.type === ACTION_TYPES.Mitigation
-          ? mitigationRanking
-          : adaptationRanking
-      ) as never;
-    });
-  jest
-    .spyOn(db.models.HighImpactActionRanked, "findAll")
-    .mockImplementation(async (options: never) => {
-      const where = (
-        options as {
-          where: { hiaRankingId: string };
-        }
-      ).where;
-      if (where.hiaRankingId === mitigationRankingId) {
-        return [
-          rankedAction("ranked-selected", ACTION_TYPES.Mitigation, 1, true, {
-            description: "Persisted ranked detail",
-            sectors: ["Stationary Energy"],
-            primaryPurposes: ["Mitigation"],
-            costInvestmentNeeded: "medium",
-            timelineForImplementation: "<5 years",
-          }),
-          rankedAction(
-            "ranked-not-selected",
-            ACTION_TYPES.Mitigation,
-            2,
-            false,
-          ),
-        ] as never;
-      }
-      return [
-        rankedAction("adaptation-one", ACTION_TYPES.Adaptation, 1, false, {
-          hazards: ["Floods"],
-        }),
-        rankedAction("adaptation-two", ACTION_TYPES.Adaptation, 2, false, {
-          hazards: ["Heat"],
-        }),
-        rankedAction("adaptation-three", ACTION_TYPES.Adaptation, 3, false, {
-          hazards: ["Drought"],
-        }),
-        rankedAction("adaptation-four", ACTION_TYPES.Adaptation, 4, false, {
-          hazards: ["Wildfires"],
-        }),
-      ] as never;
-    });
-  jest
-    .spyOn(db.models.UnrankedActionSelection, "findAll")
-    .mockImplementation(async (options: never) => {
-      const where = (options as { where: { actionType: ACTION_TYPES } }).where;
-      return (
-        where.actionType === ACTION_TYPES.Mitigation
-          ? [
+  mockHiapReads({
+    ranking: (type) =>
+      type === ACTION_TYPES.Mitigation ? mitigationRanking : adaptationRanking,
+    ranked: (type) =>
+      type === ACTION_TYPES.Mitigation
+        ? [
+            rankedAction("ranked-selected", ACTION_TYPES.Mitigation, 1, true, {
+              description: "Persisted ranked detail",
+              sectors: ["Stationary Energy"],
+              primaryPurposes: ["Mitigation"],
+              costInvestmentNeeded: "medium",
+              timelineForImplementation: "<5 years",
+            }),
+            rankedAction(
+              "ranked-not-selected",
+              ACTION_TYPES.Mitigation,
+              2,
+              false,
+            ),
+          ]
+        : [
+            rankedAction("adaptation-one", ACTION_TYPES.Adaptation, 1, false, {
+              hazards: ["Floods"],
+            }),
+            rankedAction("adaptation-two", ACTION_TYPES.Adaptation, 2, false, {
+              hazards: ["Heat"],
+            }),
+            rankedAction(
+              "adaptation-three",
+              ACTION_TYPES.Adaptation,
+              3,
+              false,
               {
-                actionId: "city-added-action",
-                lang: "en",
-                isSelected: true,
+                hazards: ["Drought"],
               },
-              {
-                actionId: "city-added-action",
-                lang: "es",
-                isSelected: true,
-              },
-            ]
-          : []
-      ) as never;
-    });
+            ),
+            rankedAction("adaptation-four", ACTION_TYPES.Adaptation, 4, false, {
+              hazards: ["Wildfires"],
+            }),
+          ],
+    unranked: (type) =>
+      type === ACTION_TYPES.Mitigation
+        ? [
+            { actionId: "city-added-action", lang: "en", isSelected: true },
+            { actionId: "city-added-action", lang: "es", isSelected: true },
+          ]
+        : [],
+  });
 }

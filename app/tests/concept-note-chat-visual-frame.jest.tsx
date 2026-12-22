@@ -1,18 +1,10 @@
 /** @jest-environment jsdom */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
-import { ChakraProvider } from "@chakra-ui/react";
+import { describe, expect, it, jest } from "@jest/globals";
 import i18next from "i18next";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 // Real i18next (default escapeValue: true) so label escaping is exercised.
 const i18n = i18next.createInstance();
@@ -81,41 +73,21 @@ describe("buildSandboxedVisualDocument", () => {
 });
 
 describe("ChatVisualFrame", () => {
-  let root: Root;
-  let container: HTMLDivElement;
-
-  beforeEach(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
-    // jsdom has no layout; the frame re-measures on load in these tests.
-    globalThis.ResizeObserver = class {
-      observe() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-    container = document.createElement("div");
-    root = createRoot(container);
-  });
-
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  });
+  // jsdom has no layout; the frame re-measures on load in these tests.
+  setupDomShims();
+  const view = setupTestRoot(appTheme);
 
   it("renders the sanitized visual in a script-free sandbox", async () => {
     const title = "Emissions (tCO2e/yr) & targets";
-    await act(async () =>
-      root.render(
-        <ChakraProvider value={appTheme}>
-          <ChatVisualFrame
-            lng="en"
-            title={title}
-            html='<svg><rect width="5" height="5"></rect></svg><script>alert(1)</script>'
-          />
-        </ChakraProvider>,
-      ),
+    await view.render(
+      <ChatVisualFrame
+        lng="en"
+        title={title}
+        html='<svg><rect width="5" height="5"></rect></svg><script>alert(1)</script>'
+      />,
     );
 
-    const frames = container.querySelectorAll("iframe");
+    const frames = view.container.querySelectorAll("iframe");
     expect(frames).toHaveLength(1);
     const frame = frames[0];
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
@@ -124,30 +96,25 @@ describe("ChatVisualFrame", () => {
       '<svg><rect width="5" height="5"></rect></svg>',
     );
     expect(frame.getAttribute("srcdoc")).not.toContain("script");
-    expect(container.textContent).toContain("chat-visual-label");
+    expect(view.container.textContent).toContain("chat-visual-label");
     // The accessible name must carry the raw title, not HTML entities.
-    const labels = Array.from(container.querySelectorAll("[aria-label]")).map(
-      (element) => element.getAttribute("aria-label"),
-    );
+    const labels = Array.from(
+      view.container.querySelectorAll("[aria-label]"),
+    ).map((element) => element.getAttribute("aria-label"));
     expect(labels).toContain(`Expand visual: ${title}`);
   });
 
   it("fits the inline frame to its loaded content", async () => {
-    document.body.appendChild(container);
     const onHeightChange = jest.fn();
-    await act(async () =>
-      root.render(
-        <ChakraProvider value={appTheme}>
-          <ChatVisualFrame
-            lng="en"
-            title="Chart"
-            html='<svg><rect width="5" height="5"></rect></svg>'
-            onHeightChange={onHeightChange}
-          />
-        </ChakraProvider>,
-      ),
+    await view.render(
+      <ChatVisualFrame
+        lng="en"
+        title="Chart"
+        html='<svg><rect width="5" height="5"></rect></svg>'
+        onHeightChange={onHeightChange}
+      />,
     );
-    const frame = container.querySelector("iframe")!;
+    const frame = view.container.querySelector("iframe")!;
     const load = (contentHeight: number) =>
       act(async () => {
         const doc = frame.contentDocument!;
@@ -176,7 +143,6 @@ describe("ChatVisualFrame", () => {
     expect(frame.style.height).toBe("1200px");
     await load(10);
     expect(frame.style.height).toBe("120px");
-    container.remove();
   });
 });
 

@@ -143,10 +143,12 @@ const ALL_GPC_ROWS = [
   "III.1.2",
 ];
 
+const restoreMocks = () => {
+  jest.restoreAllMocks();
+};
+
 describe("InventoryProgressService.getInventoryProgress", () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
+  afterEach(restoreMocks);
 
   it("ignores Scope 3 rows that GPC BASIC does not require", async () => {
     const { progress, bySector } = await progressFor(
@@ -232,9 +234,7 @@ describe("InventoryProgressService.getInventoryProgress", () => {
 });
 
 describe("InventoryProgressService.findReferencesOutsideInventoryType", () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
+  afterEach(restoreMocks);
 
   async function outsideFor(
     inventoryType: InventoryTypeEnum,

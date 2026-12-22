@@ -12,7 +12,12 @@ import { type AppSession } from "@/lib/auth";
 import { City } from "@/models/City";
 import { Inventory } from "@/models/Inventory";
 import { User } from "@/models/User";
-import { Includeable, QueryTypes, Transaction } from "sequelize";
+import {
+  Includeable,
+  IncludeOptions,
+  QueryTypes,
+  Transaction,
+} from "sequelize";
 import { UserFile } from "@/models/UserFile";
 import { Project } from "@/models/Project";
 import {
@@ -22,6 +27,20 @@ import {
 import { logger } from "@/modules/shared";
 import EmailService from "@/backend/EmailService";
 import uniqBy from "lodash/uniqBy";
+
+/**
+ * City members as loaded for membership checks: only their ids. A bare
+ * `users` include selected every User column, password hash and 2FA secret
+ * included, and routes that return the city or inventory serialised them.
+ */
+function cityMemberIdsInclude(): IncludeOptions {
+  return {
+    model: db.models.User,
+    as: "users",
+    attributes: ["userId"],
+    through: { attributes: [] },
+  };
+}
 
 export default class UserService {
   public static async findUser(
@@ -61,10 +80,8 @@ export default class UserService {
       where: { cityId },
       include: [
         ...include,
-        {
-          model: db.models.User,
-          as: "users",
-        },
+        // Read-only callers skip the membership check, so they skip the join.
+        ...(isReadOnly ? [] : [cityMemberIdsInclude()]),
         {
           model: db.models.Project,
           as: "project",
@@ -96,32 +113,31 @@ export default class UserService {
     }
     if (!session) throw new createHttpError.Unauthorized("Not signed in");
 
-    const hasOrgLevelAccess = await hasOrgOwnerLevelAccess(
-      city.project?.organizationId,
-      session.user.id,
-    );
+    // Membership is already loaded, so check it before querying the roles.
+    if (city.users.some((u) => u.userId === session.user.id)) {
+      return city;
+    }
 
-    if (hasOrgLevelAccess) {
+    // Run in sequence, not in parallel, so one request holds at most one
+    // pooled connection (the Sequelize pool is small).
+    if (
+      await hasOrgOwnerLevelAccess(
+        city.project?.organizationId,
+        session.user.id,
+      )
+    ) {
       return city;
     }
 
     // Project admins are not CityUser members, but own every city in their project.
-    const hasProjectLevelAccess = city.projectId
-      ? await hasProjectOwnerLevelAccess(city.projectId, session.user.id)
-      : false;
-    if (hasProjectLevelAccess) {
+    if (
+      city.projectId &&
+      (await hasProjectOwnerLevelAccess(city.projectId, session.user.id))
+    ) {
       return city;
     }
 
-    if (
-      (city.users.length === 0 ||
-        !city.users.map((u) => u.userId).includes(session?.user?.id)) &&
-      !isAdmin
-    ) {
-      throw new createHttpError.Unauthorized("User is not part of this city");
-    }
-
-    return city;
+    throw new createHttpError.Unauthorized("User is not part of this city");
   }
 
   /**
@@ -143,10 +159,7 @@ export default class UserService {
           as: "city",
           required: true,
           include: [
-            {
-              model: db.models.User,
-              as: "users",
-            },
+            cityMemberIdsInclude(),
             {
               model: db.models.Project,
               as: "project",
@@ -172,24 +185,30 @@ export default class UserService {
     }
 
     if (!session) throw new createHttpError.Unauthorized("Unauthorized");
+
+    // Membership is already loaded, so check it before querying the roles.
+    const isCityMember =
+      !!session.user?.id &&
+      inventory.city.users.some((u) => u.userId === session.user.id);
+    if (isCityMember) {
+      return inventory;
+    }
+
+    // Run in sequence, not in parallel, so one request holds at most one
+    // pooled connection (the Sequelize pool is small).
     const hasOrgLevelAccess = await hasOrgOwnerLevelAccess(
       inventory.city?.project?.organizationId,
       session.user?.id,
     );
+    const hasProjectLevelAccess =
+      !hasOrgLevelAccess && inventory.city?.projectId
+        ? await hasProjectOwnerLevelAccess(
+            inventory.city.projectId,
+            session.user.id,
+          )
+        : false;
 
-    const hasProjectLevelAccess = inventory.city?.projectId
-      ? await hasProjectOwnerLevelAccess(
-          inventory.city.projectId,
-          session.user.id,
-        )
-      : false;
-
-    const hasNoCityAccess =
-      inventory.city.users.length === 0 ||
-      !session?.user?.id ||
-      !inventory.city.users.map((u) => u.userId).includes(session?.user?.id);
-
-    if (!hasOrgLevelAccess && !hasProjectLevelAccess && hasNoCityAccess) {
+    if (!hasOrgLevelAccess && !hasProjectLevelAccess) {
       throw new createHttpError.Unauthorized(
         "User is not part of this inventory's city",
       );
@@ -498,8 +517,7 @@ export default class UserService {
               ],
             },
             {
-              model: db.models.User,
-              as: "users",
+              ...cityMemberIdsInclude(),
               where: { userId: isAdmin ? undefined : session?.user.id },
             },
           ],

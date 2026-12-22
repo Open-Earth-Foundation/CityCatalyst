@@ -137,9 +137,10 @@ export async function proxy(req: NextRequestWithAuth) {
     !languages.some((loc) => req.nextUrl.pathname.startsWith(`/${loc}`)) &&
     !req.nextUrl.pathname.startsWith("/_next")
   ) {
+    const query = req.nextUrl.searchParams.toString();
     response = NextResponse.redirect(
       new URL(
-        `/${lng}${req.nextUrl.pathname}?${req.nextUrl.searchParams}`,
+        `/${lng}${req.nextUrl.pathname}${query ? `?${query}` : ""}`,
         req.url,
       ),
     );
@@ -148,12 +149,19 @@ export async function proxy(req: NextRequestWithAuth) {
     const lngInReferer = languages.find((l) =>
       refererUrl.pathname.startsWith(`/${l}`),
     );
-    response = await next(req);
+    response = await next(
+      req,
+      getAuthPageLng({
+        lng,
+        hadLngCookie: req.cookies.has(cookieName),
+        lngInReferer,
+      }),
+    );
     if (response instanceof NextResponse && lngInReferer) {
       response.cookies.set(cookieName, lngInReferer);
     }
   } else {
-    response = await next(req);
+    response = await next(req, lng);
   }
 
   if (!req.cookies.has(cookieName) && response instanceof NextResponse) {
@@ -173,7 +181,29 @@ export async function proxy(req: NextRequestWithAuth) {
   return response;
 }
 
-async function next(req: NextRequestWithAuth): Promise<NextMiddlewareResult> {
+/**
+ * Language of the login or signup page withAuth sends a signed-out user to.
+ * It used to send them to the un-prefixed /auth/login, which cost a 308 (slash)
+ * and a 307 (language) before the page. The language that second redirect
+ * picked came from the i18next cookie as this response leaves it, which is
+ * the referer's language when the request already had a cookie, else `lng`.
+ */
+function getAuthPageLng({
+  lng,
+  hadLngCookie,
+  lngInReferer,
+}: {
+  lng: string;
+  hadLngCookie: boolean;
+  lngInReferer: string | undefined;
+}): string {
+  return hadLngCookie && lngInReferer ? lngInReferer : lng;
+}
+
+async function next(
+  req: NextRequestWithAuth,
+  authPageLng: string,
+): Promise<NextMiddlewareResult> {
   const basePath = new URL(req.url).pathname;
   const searchParams = new URL(req.url).searchParams;
 
@@ -195,11 +225,14 @@ async function next(req: NextRequestWithAuth): Promise<NextMiddlewareResult> {
   ) {
     response = await withAuth(req, {
       ...config,
-      pages: { signIn: "/auth/signup" },
+      pages: { signIn: `/${authPageLng}/auth/signup/` },
     });
   } else {
     // Apply authentication to all other routes
-    response = await withAuth(req, config);
+    response = await withAuth(req, {
+      ...config,
+      pages: { signIn: `/${authPageLng}/auth/login/` },
+    });
   }
 
   // Real navigations only: skip prefetches (Link hover/viewport warms the RSC

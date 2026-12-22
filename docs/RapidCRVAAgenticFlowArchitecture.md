@@ -219,8 +219,8 @@ CityCatalyst Postgres vs. the Climate Advisor (CA) database, per entity.
 messages in the Climate Advisor database. Both models use Climate Advisor's
 `Base` and `CA_DATABASE_URL` (see `models/db/thread.py`, `models/db/message.py`
 and `db/session.py` under `climate-advisor/service/app/`).
-`ConceptNoteBuilderArchitecture.md` still attributes this storage to
-CityCatalyst in places. See [N1](#open-decisions).
+CityCatalyst proxies authenticated chat requests. See the
+[CNB state ownership table](./ConceptNoteBuilderArchitecture.md#state-ownership).
 
 | Entity | Lives in | Why |
 |---|---|---|
@@ -577,10 +577,8 @@ that brief.
 
 **New, from this review:**
 
-- **N1** — `AgenticModuleScope.md`'s CA-owned conversation rule matches
-  implementation; reconcile the conflicting CityCatalyst ownership claims
-  in `ConceptNoteBuilderArchitecture.md`
-  (see [Data ownership](#data-ownership)). *Owner: needs assignment.*
+- **N1 (resolved)** — Climate Advisor stores chat threads and messages.
+  The CNB documentation and implementation agree on [data ownership](#data-ownership).
 - **N2** — Where does the OEF baseline reference dataset live: a
   CNB-style externally-operated DB, or Global API (CRVA's existing
   reference source for the deferred data-first path)? *Owner: needs
@@ -655,7 +653,7 @@ this document is a draft until these clear.
 
 Source: Linear CC-931 "Update CRVA architecture proposal to the agentic
 flow pattern (Rapid CRVA slice)." Grounded in
-`docs/ConceptNoteBuilderArchitecture.md`, `docs/AgenticModuleScope.md`,
+`docs/ConceptNoteBuilderArchitecture.md`,
 `climate-advisor/service/app/models/db/concept_note.py`,
 `climate-advisor/service/app/services/concept_note_runs.py`,
 `climate-advisor/service/app/routes/concept_note_edits.py`. Domain content

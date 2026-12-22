@@ -1,15 +1,12 @@
 import createHttpError from "http-errors";
 import jwt from "jsonwebtoken";
-import OpenAI from "openai";
 import { NextRequest, NextResponse } from "next/server";
+import type { APIError as OpenAIAPIError } from "openai";
 import { ForeignKeyConstraintError, ValidationError } from "sequelize";
 import { ZodError } from "zod";
 
 import "@/util/big_int_json";
-import {
-  IngestItemError,
-  ingestItemErrorStatus,
-} from "@/backend/ingest/types";
+import { IngestItemError, ingestItemErrorStatus } from "@/backend/ingest/types";
 import { isPATToken, validatePAT } from "@/lib/auth/access-token-validator";
 import { getOAuthJwksUri } from "@/lib/auth/oauth-config";
 import {
@@ -18,7 +15,14 @@ import {
 } from "@/lib/auth/oauth-signing";
 import { verifyAccessToken } from "@/lib/auth/oauth-verify";
 import { AppSession, Auth } from "@/lib/auth";
-import { CustomInviteError, ManualInputValidationError, CustomOrganizationError, logger, FeatureFlags, hasFeatureFlag } from "@/modules/shared";
+import {
+  CustomInviteError,
+  ManualInputValidationError,
+  CustomOrganizationError,
+  logger,
+  FeatureFlags,
+  hasFeatureFlag,
+} from "@/modules/shared";
 import { db } from "@/models";
 import { Organization } from "@/models/Organization";
 import { RateLimiter } from "@/util/rate-limiter";
@@ -531,7 +535,7 @@ export function apiHandler(
       result = await handler(req, context);
     } catch (err) {
       error = err as Error;
-      result = errorHandler(err);
+      result = await errorHandler(err);
     }
 
     const record = {
@@ -555,7 +559,18 @@ export function apiHandler(
   };
 }
 
-function errorHandler(err: unknown) {
+// openai is loaded only to recognise its errors. Such an error can only exist
+// once a route has loaded the package itself, so the check imports it lazily
+// and only for errors shaped like one, keeping it out of every other route.
+async function asOpenAIApiError(err: unknown): Promise<OpenAIAPIError | null> {
+  if (!(err instanceof Error) || !("status" in err) || !("headers" in err)) {
+    return null;
+  }
+  const { APIError } = await import("openai");
+  return err instanceof APIError ? err : null;
+}
+
+async function errorHandler(err: unknown): Promise<NextResponse> {
   logger.error(err);
   if (err instanceof ManualInputValidationError) {
     return NextResponse.json(
@@ -628,10 +643,12 @@ function errorHandler(err: unknown) {
       },
       { status: 409 },
     );
-  } else if (err instanceof OpenAI.APIError) {
-    const { name, status, headers, message } = err;
-    return NextResponse.json({ name, status, headers, message }, { status });
   } else {
+    const openAIError = await asOpenAIApiError(err);
+    if (openAIError) {
+      const { name, status, headers, message } = openAIError;
+      return NextResponse.json({ name, status, headers, message }, { status });
+    }
     const errorMessage = err instanceof Error ? err.message : String(err);
     return NextResponse.json(
       { error: { message: "Internal server error", error: errorMessage } },

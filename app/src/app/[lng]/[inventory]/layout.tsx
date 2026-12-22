@@ -3,7 +3,7 @@
 import { NavigationBar } from "@/components/navigation-bar";
 import { Box } from "@chakra-ui/react";
 import { useParams } from "next/navigation";
-import { getParamValueRequired } from "@/util/helpers";
+import { getParamValueRequired } from "@/util/params";
 
 /** Layout for the remaining legacy inventory routes (stationary-energy draft redirect). */
 export default function LegacyInventoryLayout(props: {

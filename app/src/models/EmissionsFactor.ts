@@ -268,6 +268,14 @@ export class EmissionsFactor
             unique: true,
             fields: [{ name: "id" }],
           },
+          {
+            name: "idx_emissions_factor_catalogue_lookup",
+            fields: [
+              { name: "methodology_name" },
+              { name: "gpc_reference_number" },
+            ],
+            where: { inventory_id: null },
+          },
         ],
       },
     );

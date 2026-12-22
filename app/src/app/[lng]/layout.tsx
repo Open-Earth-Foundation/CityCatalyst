@@ -6,7 +6,7 @@ import { dir } from "i18next";
 import { languages } from "@/i18n/settings";
 import { RuntimeEnvScript } from "@/modules/shared/server";
 import { Toaster } from "@/components/ui/toaster";
-import ClientRootLayout from "@/components/ClientRootLayout";
+import SessionAwareClientRootLayout from "@/components/ClientRootLayout/SessionAwareClientRootLayout";
 import CookieConsent from "@/components/CookieConsent";
 import { use } from "react";
 import ChatWrapper from "@/components/ChatWrapper";
@@ -49,7 +49,9 @@ export default function RootLayout(props: {
       <body className={openSans.className}>
         <Providers>
           <Toaster />
-          <ClientRootLayout lng={lng}>{props.children}</ClientRootLayout>
+          <SessionAwareClientRootLayout lng={lng}>
+            {props.children}
+          </SessionAwareClientRootLayout>
           <CookieConsent lng={lng} />
           <ChatWrapper lng={lng} />
         </Providers>

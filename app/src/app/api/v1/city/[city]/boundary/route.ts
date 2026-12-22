@@ -30,7 +30,18 @@ export const GET = apiHandler(async (_req, { params }) => {
   try {
     const boundaryData = await CityBoundaryService.getCityBoundary(params.city);
 
-    return NextResponse.json({ ...boundaryData });
+    // Each request costs a Global API round trip and a WKT parse, and city
+    // polygons change rarely. Browsers reuse the answer for a day, then serve
+    // it while they refetch in the background. Errors are not cached.
+    return NextResponse.json(
+      { ...boundaryData },
+      {
+        headers: {
+          "Cache-Control":
+            "private, max-age=86400, stale-while-revalidate=604800",
+        },
+      },
+    );
   } catch (error: unknown) {
     logger.error(error);
     throw new createHttpError.InternalServerError(

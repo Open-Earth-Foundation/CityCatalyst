@@ -348,7 +348,7 @@ with an empty env from the Docker build.
 
 - Client/shared: `import { env } from "@/modules/shared"` then `env("NEXT_PUBLIC_…")`
 - Add new browser-facing keys to `PUBLIC_RUNTIME_ENV_KEYS` in `keys.ts`
-- Full guide: [docs/RUNTIME_ENV.md](./docs/RUNTIME_ENV.md)
+- [Verify runtime injection in a production build](./README.md#runtime-public-environment-variables)
 
 ---
 

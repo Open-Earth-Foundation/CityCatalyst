@@ -339,7 +339,7 @@ app/
 │   ├── components/
 │   │   ├── ModuleWidgets/CCRAMainWidget.tsx    # existing — link swaps to native route
 │   │   └── CCRA/                                # new — table, map, questionnaire components
-│   └── lib/mcp/tools/risk-assessment.ts        # existing stub — implemented later, see AgenticModuleScope.md
+│   └── lib/mcp/tools/risk-assessment.ts        # existing stub — implementation planned
 └── migrations/
     ├── xxxx-CcraAssessment_create.cjs           # new
     ├── xxxx-CcraRiskScore_create.cjs            # new

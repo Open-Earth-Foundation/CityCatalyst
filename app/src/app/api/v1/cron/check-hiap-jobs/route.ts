@@ -34,8 +34,11 @@ import type { Inventory } from "@/models/Inventory";
  *     operationId: getCronCheckHiapJobs
  *     summary: Check pending HIAP jobs and continue batch processing
  *     description: |
- *       Checks status of pending HIAP prioritization jobs and starts next batches.
- *       Also starts new batches for projects with TO_DO rankings but no active PENDING jobs.
+ *       Checks pending HIAP prioritization jobs and saves completed results.
+ *       When a job completes, the scheduler tries to start the next batch
+ *       for the same project and action type.
+ *       If the initial check finds no PENDING jobs system-wide, the scheduler
+ *       tries to start one batch for the project and action type with the oldest TO_DO ranking.
  *     responses:
  *       200:
  *         description: Cron job completed

@@ -215,13 +215,12 @@ work, not a decision this document makes.
 
 CityCatalyst Postgres vs. the Climate Advisor (CA) database, per entity.
 
-**Verified ownership:** CNB chat threads and messages use Climate Advisor's
-`Base` and `CA_DATABASE_URL` (`models/db/thread.py`, `models/db/message.py`,
-`db/session.py` under `climate-advisor/service/app/`). This agrees with
-`AgenticModuleScope.md`'s “CA owns conversation state” rule. The companion
-`ConceptNoteBuilderArchitecture.md` still contains conflicting CityCatalyst
-ownership statements; those are documentation discrepancies, not evidence
-of CityCatalyst-backed chat storage. See [N1](#open-decisions).
+**Climate Advisor owns conversation state.** CNB stores chat threads and
+messages in the Climate Advisor database. Both models use Climate Advisor's
+`Base` and `CA_DATABASE_URL` (see `models/db/thread.py`, `models/db/message.py`
+and `db/session.py` under `climate-advisor/service/app/`).
+`ConceptNoteBuilderArchitecture.md` still attributes this storage to
+CityCatalyst in places. See [N1](#open-decisions).
 
 | Entity | Lives in | Why |
 |---|---|---|

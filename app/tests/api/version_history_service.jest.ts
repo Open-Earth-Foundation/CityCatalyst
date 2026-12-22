@@ -300,6 +300,24 @@ describe("VersionHistoryService", () => {
       );
     });
 
+    it("should destroy entries created after the restore point", async () => {
+      const targetVersion = createMockVersion();
+      const newerVersion = createMockVersion({
+        inventoryId: targetVersion.inventoryId,
+        entryId,
+        table: "InventoryValue",
+        previousVersion: null,
+      });
+
+      await restoreWithNewer(targetVersion, [newerVersion]);
+
+      expect(mockInventoryValueModel.destroy).toHaveBeenCalledWith({
+        where: { id: entryId },
+        transaction: mockTransaction,
+      });
+      expect(mockInventoryValueModel.update).not.toHaveBeenCalled();
+    });
+
     it("should call model.destroy when previousVersion was itself a deletion", async () => {
       const targetVersion = createMockVersion();
       const newerVersion = createMockVersion({
@@ -346,6 +364,7 @@ describe("VersionHistoryService", () => {
         restorePointData,
         { where: { id: entryId }, transaction: mockTransaction },
       );
+      expect(mockInventoryValueModel.create).not.toHaveBeenCalled();
     });
 
     it("should re-create deleted parents before their children", async () => {

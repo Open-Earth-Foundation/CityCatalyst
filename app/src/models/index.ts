@@ -27,7 +27,9 @@ export const db: {
 let refCount = 0;
 
 function poolSetting(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 

@@ -39,6 +39,18 @@ describe("supersedeParentRows", () => {
     expect(supersedeParentRows([parent(0, 500)])).toEqual([]);
   });
 
+  it("children all notation keys: valued parent kept", () => {
+    expect(
+      supersedeParentRows([parent(0, 500), child(1, null, "s", "NO")]),
+    ).toEqual([]);
+  });
+
+  it("other subsector untouched", () => {
+    expect(
+      supersedeParentRows([parent(0, 500, "s1"), child(1, 300, "s2")]),
+    ).toEqual([]);
+  });
+
   it("children match: info", () => {
     expect(
       supersedeParentRows([parent(0, 500), child(1, 300), child(2, 200)]),
@@ -93,12 +105,6 @@ describe("supersedeParentRows", () => {
     ]);
   });
 
-  it("children all notation keys: valued parent kept", () => {
-    expect(
-      supersedeParentRows([parent(0, 500), child(1, null, "s", "NO")]),
-    ).toEqual([]);
-  });
-
   it("notation-key parent with notation-key children is superseded", () => {
     expect(
       supersedeParentRows([
@@ -115,12 +121,6 @@ describe("supersedeParentRows", () => {
         severity: "info",
       },
     ]);
-  });
-
-  it("other subsector untouched", () => {
-    expect(
-      supersedeParentRows([parent(0, 500, "s1"), child(1, 300, "s2")]),
-    ).toEqual([]);
   });
 
   it("compares converted co2eq as given by the caller", () => {

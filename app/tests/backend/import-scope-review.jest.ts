@@ -29,12 +29,6 @@ describe("scope conflict review", () => {
     expect(findPendingRows(result("Scope 3"))).toHaveLength(1);
   });
 
-  it("prevents automatic bulk import from bypassing a pending conflict", () => {
-    expect(() => ensureBulkRowsNeedNoReview(result("Scope 3"))).toThrow(
-      "review",
-    );
-  });
-
   it("does not accept keeping the original incompatible pair", () => {
     expect(findPendingRows(result("3", "keep"))).toHaveLength(1);
   });
@@ -51,5 +45,11 @@ describe("scope conflict review", () => {
     input.rows[0].review!.suggestedRefNo = "I.1.1";
     input.rows[0].review!.refSource = "inferred";
     expect(findPendingRows(input)).toHaveLength(1);
+  });
+
+  it("prevents automatic bulk import from bypassing a pending conflict", () => {
+    expect(() => ensureBulkRowsNeedNoReview(result("Scope 3"))).toThrow(
+      "review",
+    );
   });
 });

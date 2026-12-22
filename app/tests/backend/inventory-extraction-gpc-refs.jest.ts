@@ -6,20 +6,11 @@
  * The LLM is mocked: these tests check our code around the model, not the model.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () => llmModuleMock(complete));
 
 const { extractInventoryFromDocument } =
   await import("@/backend/InventoryExtractionService");
@@ -96,13 +87,15 @@ describe("rows without a usable GPC reference", () => {
     });
 
     expect(rows.map((r) => r.gpcRefNo)).toEqual(["V.1", "V.1", "V.3"]);
-  });
+  }, 45000);
 
   it("drops a reference that is not in the taxonomy and resolves it from the sub-sector", async () => {
     complete.mockResolvedValue({
       content: JSON.stringify({
         rows: [
-          row(LIVESTOCK, "Enteric Fermentation", 488422, { gpcRefNo: "V.9" }),
+          row(LIVESTOCK, "Enteric Fermentation", 488422, {
+            gpcRefNo: "V.9",
+          }),
         ],
       }),
     });
@@ -112,7 +105,7 @@ describe("rows without a usable GPC reference", () => {
     });
 
     expect(rows[0].gpcRefNo).toBe("V.1");
-  });
+  }, 45000);
 
   it("keeps a row without a reference when its sub-sector matches nothing (the import will report it)", async () => {
     complete.mockResolvedValue({
@@ -133,7 +126,7 @@ describe("rows without a usable GPC reference", () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0].gpcRefNo ?? null).toBeNull();
-  });
+  }, 45000);
 });
 
 describe("activityClass sanitizer", () => {

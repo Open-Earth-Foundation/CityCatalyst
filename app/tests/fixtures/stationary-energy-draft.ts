@@ -1,4 +1,7 @@
-import type { DraftStatusResponse } from "@/components/StationaryEnergyDraft/types";
+import type {
+  DraftDecisionState,
+  DraftStatusResponse,
+} from "@/components/StationaryEnergyDraft/types";
 
 export function draftFixture(): DraftStatusResponse {
   return {
@@ -110,5 +113,45 @@ export function draftFixture(): DraftStatusResponse {
       },
     ],
     review_decisions: [],
+  };
+}
+
+export function reviewedDraftFixture(): DraftStatusResponse {
+  const draft = draftFixture();
+  return {
+    ...draft,
+    status: "reviewed",
+    review_decisions: [
+      {
+        proposal_id: "proposal-ready",
+        action: "accept",
+        selected_source_id: "source-3",
+        commit_status: "pending_cc_commit",
+        decision_version: 1,
+      },
+      {
+        proposal_id: "proposal-conflict",
+        action: "accept",
+        selected_source_id: "source-1",
+        commit_status: "pending_cc_commit",
+        decision_version: 1,
+      },
+      {
+        proposal_id: "proposal-gap",
+        action: "leave_draft",
+        commit_status: "not_applicable",
+        decision_version: 1,
+      },
+    ],
+  };
+}
+
+export function leaveDraftDecision(): DraftDecisionState {
+  return {
+    action: "leave_draft",
+    selectedSourceId: "",
+    manualValue: "",
+    manualUnit: "",
+    note: "",
   };
 }

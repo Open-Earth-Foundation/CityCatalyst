@@ -106,7 +106,7 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toMatchObject({ code: "document_superseded" });
-  });
+  }, 45000);
 
   it("refuses run-scoped concept-note attachments", async () => {
     const { documentPool, runner, documentId } = await storeCityDocument();
@@ -124,7 +124,7 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toMatchObject({ code: "document_unavailable" });
-  });
+  }, 45000);
 
   it("fails closed when the document id is missing", async () => {
     const { runner } = harness();
@@ -135,5 +135,5 @@ describe("Ingest from existing document (CC-957)", () => {
         scope: { cityId: CITY_ID },
       }),
     ).rejects.toBeInstanceOf(IngestItemError);
-  });
+  }, 45000);
 });

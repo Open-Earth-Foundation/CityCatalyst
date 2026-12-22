@@ -55,44 +55,6 @@ describe("FormatAdapterService Adapter D removals", () => {
     expect(FormatAdapterService.detect(parsed).adapterType).toBe("near-ecrf");
   });
 
-  it("reads GHGs total CO2e, not the emission-factor column", () => {
-    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(2465.5));
-    expect(rows).toHaveLength(1);
-    expect(rows[0].totalCO2e).toBe(2465.5);
-  });
-
-  it("keeps a negative GHGs total as a removal", () => {
-    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(-239.5));
-    expect(rows).toHaveLength(1);
-    expect(rows[0].totalCO2e).toBe(-239.5);
-  });
-
-  it("parses unicode minus in the GHGs total column", () => {
-    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile("−239.5"));
-    expect(rows).toHaveLength(1);
-    expect(rows[0].totalCO2e).toBe(-239.5);
-  });
-
-  it("does not treat totalCO2e 0 as a removal row without a notation key", () => {
-    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(0));
-    expect(rows[0]?.totalCO2e).toBe(0);
-  });
-
-  it("keeps blank data rows and the Excel row number (CC-1153)", () => {
-    const parsed = nearEcrfFile(12);
-    const blank = Object.fromEntries(
-      parsed.primarySheet!.headers.map((header) => [header, null]),
-    ) as Record<string, string | number | null>;
-    parsed.primarySheet!.rows = [blank, parsed.primarySheet!.rows[0]];
-    parsed.primarySheet!.rowNumbers = [2, 3];
-    const rows = FormatAdapterService.toExtractedRows(parsed);
-    expect(rows).toHaveLength(2);
-    expect(rows[0].totalCO2e).toBeNull();
-    expect(rows[0].sourceRowNumber).toBe(2);
-    expect(rows[1].totalCO2e).toBe(12);
-    expect(rows[1].sourceRowNumber).toBe(3);
-  });
-
   it("detects Chile MEED CSVs (GPC ref + totals, no notation) as near-ecrf", () => {
     const headers = [
       "Inventory Reference",
@@ -151,5 +113,43 @@ describe("FormatAdapterService Adapter D removals", () => {
     expect(FormatAdapterService.detect(parsed).adapterType).not.toBe(
       "near-ecrf",
     );
+  });
+
+  it("reads GHGs total CO2e, not the emission-factor column", () => {
+    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(2465.5));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].totalCO2e).toBe(2465.5);
+  });
+
+  it("keeps a negative GHGs total as a removal", () => {
+    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(-239.5));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].totalCO2e).toBe(-239.5);
+  });
+
+  it("parses unicode minus in the GHGs total column", () => {
+    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile("−239.5"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].totalCO2e).toBe(-239.5);
+  });
+
+  it("does not treat totalCO2e 0 as a removal row without a notation key", () => {
+    const rows = FormatAdapterService.toExtractedRows(nearEcrfFile(0));
+    expect(rows[0]?.totalCO2e).toBe(0);
+  });
+
+  it("keeps blank data rows and the Excel row number (CC-1153)", () => {
+    const parsed = nearEcrfFile(12);
+    const blank = Object.fromEntries(
+      parsed.primarySheet!.headers.map((header) => [header, null]),
+    ) as Record<string, string | number | null>;
+    parsed.primarySheet!.rows = [blank, parsed.primarySheet!.rows[0]];
+    parsed.primarySheet!.rowNumbers = [2, 3];
+    const rows = FormatAdapterService.toExtractedRows(parsed);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].totalCO2e).toBeNull();
+    expect(rows[0].sourceRowNumber).toBe(2);
+    expect(rows[1].totalCO2e).toBe(12);
+    expect(rows[1].sourceRowNumber).toBe(3);
   });
 });

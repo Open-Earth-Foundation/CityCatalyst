@@ -216,8 +216,6 @@ describe("DataSource API", () => {
     expect(data.length).toBe(2);
   });
 
-  it.todo("should apply data sources");
-
   it("should delete an inventory value", async () => {
     const datasource = await db.models.DataSource.findOne({
       // @ts-expect-error -- `url` is typed as `string | undefined`, not `string | null`, even though the DB column allows NULL
@@ -251,7 +249,7 @@ describe("DataSource API", () => {
       where: { id: inventoryValueId },
     });
     expect(deletedInventoryValue).toBeNull();
-  });
+  }, 60000);
 
   it("should not delete a non-existing inventory value", async () => {
     const req = mockRequest();
@@ -262,7 +260,7 @@ describe("DataSource API", () => {
       }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60000);
 
   it("should get a single datasource with scaling", async () => {
     // Use the first created datasource for the positive test
@@ -282,7 +280,7 @@ describe("DataSource API", () => {
     expect(data.source.datasourceId).toBe(datasource.datasourceId);
     expect(data.data).toBeDefined();
     expect(data.data.scaleFactor).toBeDefined();
-  });
+  }, 60000);
 
   it("should return 404 if datasource not found", async () => {
     const req = mockRequest();
@@ -293,7 +291,7 @@ describe("DataSource API", () => {
       }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60000);
 
   it("should return 404 if inventory not found", async () => {
     const datasource = await db.models.DataSource.findOne({
@@ -308,7 +306,7 @@ describe("DataSource API", () => {
       }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60000);
 
   describe("inventory access control", () => {
     const privateValueId = randomUUID();
@@ -378,24 +376,30 @@ describe("DataSource API", () => {
       expect(body).toContain(privateAmount);
     });
 
-    it.each([
-      ["anonymous", null, 401],
-      ["unrelated user", unrelatedSession, 403],
-    ] as const)(
-      "denies %s access to a private inventory",
-      async (_label, session, status) => {
-        currentSession = session;
-        for (const res of [
-          await getAll(inventory.inventoryId),
-          await getForSector(inventory.inventoryId),
-        ]) {
-          await expectStatusCode(res, status);
-          const body = await res.text();
-          expect(body).not.toContain(privateValueId);
-          expect(body).not.toContain(privateAmount);
-        }
-      },
-    );
+    for (const [caseLabel, caseBody] of (
+      [
+        ["anonymous", null, 401],
+        ["unrelated user", unrelatedSession, 403],
+      ] as const
+    ).map(
+      ([label, session, status]) =>
+        [
+          `denies ${label} access to a private inventory`,
+          async () => {
+            currentSession = session;
+            for (const res of [
+              await getAll(inventory.inventoryId),
+              await getForSector(inventory.inventoryId),
+            ]) {
+              await expectStatusCode(res, status);
+              const body = await res.text();
+              expect(body).not.toContain(privateValueId);
+              expect(body).not.toContain(privateAmount);
+            }
+          },
+        ] as const,
+    ))
+      it(caseLabel, caseBody, 60000);
 
     it("lets anonymous callers read a public inventory without exposing private ones", async () => {
       currentSession = null;

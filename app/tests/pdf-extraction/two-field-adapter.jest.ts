@@ -65,7 +65,7 @@ function observation(
     claimEvidence,
     componentOf: null,
     group: null,
-    // This adapter has no scope claim, so the reading names no scope.
+    // This adapter has no scope claim, so its reading has no scope.
     interpretation: withoutScope(
       fieldId === "hazard"
         ? AFFIRMED_TEXT

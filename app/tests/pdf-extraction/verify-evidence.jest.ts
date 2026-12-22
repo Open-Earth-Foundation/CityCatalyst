@@ -1415,6 +1415,64 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
   });
 });
 
+describe("verifyObservations, conversion without a unit mark", () => {
+  // Without the mark the core cannot find units in headers or after amounts,
+  // so it cannot tell a scale, a rate, another unit or a range: the unit claim
+  // stays inconclusive and any dash between two amounts may join a range.
+  const [ghgiField] = ghgiAdapter.fields;
+  const { unitMark: _mark, ...conversion } = ghgiField.conversion!;
+  const noMark: AdapterField[] = [{ ...ghgiField, conversion }];
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+  const tableCell = (header: string) =>
+    [
+      obs({
+        value: "1,200",
+        unit: "t CO2e",
+        scope: null,
+        kind: "table",
+        quote: "1,200",
+        locator: { rowLabel: "Residential", columnHeader: header },
+        claimEvidence: { value: "ev_1", unit: "ev_1" },
+      }),
+      pageMap({
+        page: 1,
+        text: `| Sector | ${header} |\n| --- | --- |\n| Residential | 1,200 |`,
+        tables: [
+          {
+            id: "t1",
+            headers: ["Sector", header],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+    ] as const;
+
+  it.each([["thousand t CO2e"], ["t CO2e/cap"], ["kt CO2e"]])(
+    "leaves the unit under %j inconclusive",
+    (header) => {
+      const [v] = verify(...tableCell(header), noMark);
+      expect(v.fields.unit).toEqual(INCONCLUSIVE);
+      // The GHGI field, with its mark, does not verify it either.
+      expect(verify(...tableCell(header))[0].fields.unit?.status).not.toBe(
+        "verified",
+      );
+    },
+  );
+
+  it("leaves an amount joined to another by a dash inconclusive", () => {
+    const text = "0.75 t CO2e – 1,200 t CO2e";
+    const [v] = verify(
+      obs({ value: "1,200", unit: null, scope: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+      noMark,
+    );
+    expect(v.fields.value).toEqual(INCONCLUSIVE);
+  });
+});
+
 describe("verifyObservations, scope notation of the field", () => {
   // The GHGI field supplies which scope readings verify and that "Scope 1" is
   // a numbered label; the core knows neither.

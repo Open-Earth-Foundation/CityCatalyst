@@ -62,7 +62,7 @@ const observation = (
   claimEvidence: { value: evidenceId },
   componentOf: null,
   group,
-  // This adapter has no scope claim, so the reading names no scope.
+  // This adapter has no scope claim, so its reading has no scope.
   interpretation: withoutScope(AFFIRMED_TEXT),
 });
 

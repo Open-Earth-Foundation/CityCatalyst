@@ -177,7 +177,8 @@ Everything domain-specific comes from the field's adapter:
   a conversion, for units printed as one to three letter words or symbols
   and then the mark. The verifier finds units in column headers and right
   after amounts by it, and digits followed by such a unit are an amount, not
-  a year. Without one (or without a conversion) no header unit is compared.
+  a year. Without one (or without a conversion) the unit claim stays
+  inconclusive and a dash between two amounts is read as a range.
 - `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
   from in `interpretation.scope`, which exists only when the adapter declares
   the scope claim. The prompt text that teaches them is the adapter's.

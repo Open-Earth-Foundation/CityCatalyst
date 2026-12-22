@@ -248,6 +248,15 @@ describe("the GHGI scope reading", () => {
       .filter(([at]) => at.endsWith(".interpretation"))
       .map(([, node]) => node);
     expect(interpretation.required).toContain("scope");
+    // The model writes the keys in this order, the scope before its reason.
+    expect(Object.keys(interpretation.properties)).toEqual([
+      "statement",
+      "quantity",
+      "period",
+      "scope",
+      "reason",
+      "reasonQuote",
+    ]);
     const branches = interpretation.properties.scope.anyOf;
     expect(branches).toEqual(
       expect.arrayContaining([

@@ -59,6 +59,22 @@ function promptFiles(adapter: ExtractionAdapter): string[] {
   return [adapter.prompt, ...adapter.additionalPrompts];
 }
 
+// Just enough of a JSON Schema node to read the scope readings it offers.
+interface JsonSchemaNode {
+  properties?: Record<string, JsonSchemaNode>;
+  items?: JsonSchemaNode;
+  anyOf?: JsonSchemaNode[];
+  enum?: unknown[];
+}
+
+/** The `interpretation.scope` readings the schema offers; empty without the scope claim. */
+function offeredScopes(schema: JsonSchemaNode): unknown[] {
+  const scope =
+    schema.properties?.observations?.items?.properties?.interpretation
+      ?.properties?.scope;
+  return (scope?.anyOf ?? []).flatMap((branch) => branch.enum ?? []);
+}
+
 /** Problems that would make the adapter fail at run time; empty when sound. */
 export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   const problems: string[] = [];
@@ -72,8 +88,11 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
       problems.push(`${adapter.id}: prompt file ${file} not found`);
     }
   }
+  let scopes: unknown[] = [];
   try {
-    z.toJSONSchema(adapter.outputSchema);
+    scopes = offeredScopes(
+      z.toJSONSchema(adapter.outputSchema) as JsonSchemaNode,
+    );
   } catch (error) {
     problems.push(
       `${adapter.id}: output schema cannot be converted to JSON Schema (${(error as Error).message})`,
@@ -114,6 +133,14 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
     }
     if (field.acceptedQuantities.length === 0) {
       problems.push(`${adapter.id}: ${field.id}: acceptedQuantities is empty`);
+    }
+  }
+  // A scope reading the model is never offered can never be accepted.
+  for (const field of adapter.fields) {
+    if (field.acceptedScopes?.some((s) => !scopes.includes(s))) {
+      problems.push(
+        `${adapter.id}: ${field.id}: acceptedScopes lists a reading the schema does not offer`,
+      );
     }
   }
   if (!adapter.claims.includes("value")) {

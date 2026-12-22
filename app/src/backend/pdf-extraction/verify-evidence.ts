@@ -305,8 +305,9 @@ const WORD_DASH = /\p{L}[\u2010-\u2015]$/u;
 const RANGE_JOIN = /^[\p{Zs}\t]*[-\u2010-\u2015−±][\p{Zs}\t]*$/u;
 const REPEATED_UNIT_JOIN =
   /^([\p{L}\p{N}\p{Zs}-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
-// Without a conversion no unit is known, so a dash joins a range whatever
-// unit text sits before it: "100 MWh – 200 MWh".
+// Without a unit mark (no conversion, or one without a mark) no unit is
+// known, so a dash joins a range whatever unit text sits before it:
+// "100 MWh – 200 MWh", "0.75 t CO2e – 1,200 t CO2e".
 const UNKNOWN_UNIT_RANGE_JOIN = /[-\u2010-\u2015−][\p{Zs}\t]*$/u;
 
 function qualifiedNumber(
@@ -314,7 +315,6 @@ function qualifiedNumber(
   neighbors: Run[],
   run: Run,
   units: UnitVocabulary,
-  unconverted: boolean,
   unit: UnitPatterns | null,
 ): boolean {
   const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
@@ -324,7 +324,7 @@ function qualifiedNumber(
     const repeated = REPEATED_UNIT_JOIN.exec(gap)?.[1];
     return (
       RANGE_JOIN.test(gap) ||
-      (unconverted && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
+      (unit === null && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
       (repeated !== undefined &&
         unit !== null &&
         units(repeated) !== null &&
@@ -362,9 +362,7 @@ function numberOutcome(
   if (runs.length > 0) {
     const neighbors = numberRuns(text, reading);
     if (
-      runs.some((r) =>
-        qualifiedNumber(text, neighbors, r, units, unconverted, reading.unit),
-      )
+      runs.some((r) => qualifiedNumber(text, neighbors, r, units, reading.unit))
     )
       return inconclusive("visual_review_required");
   }
@@ -1376,10 +1374,11 @@ export function verifyObservations(
       if (field === "value") continue;
       const claim = obs.printed[field] ?? null;
       if (claim === null) continue;
-      // Without a conversion the core cannot tell where a unit ends ("t" of
-      // "t CO2e") or whether it is a rate ("MWh/yr"): the unit stays
-      // inconclusive. A notation has no unit at all.
-      if (field === "unit" && (!conversion || notation)) {
+      // Without a conversion and its unit mark the core cannot tell where a
+      // unit ends ("t" of "t CO2e"), whether it is a rate ("MWh/yr") or
+      // whether a header scales it: the unit stays inconclusive. A notation
+      // has no unit at all.
+      if (field === "unit" && (!conversion?.unitMark || notation)) {
         outcomes.unit = inconclusive("visual_review_required");
         continue;
       }

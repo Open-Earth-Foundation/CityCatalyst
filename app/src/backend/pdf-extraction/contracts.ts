@@ -143,12 +143,16 @@ export interface Interpretation {
   reasonQuote: string | null;
 }
 
-const interpretationFields = {
+// The keys of the interpretation in the order the model writes them; a scope
+// reading goes between `period` and `reason`.
+const interpretationHead = {
   statement: z.enum(INTERPRETATION_STATEMENTS),
   // A repeated kind is flagged by checkInterpretation: one slip in the
   // model's reading must not fail the whole run.
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
+};
+const interpretationTail = {
   reason: z.string(),
   reasonQuote: z.string().nullable(),
 };
@@ -209,14 +213,13 @@ export function buildCandidateSchema(input: {
     claimEvidence: z.strictObject(claimEvidence),
     componentOf: z.number().int().nullable(),
     group: z.number().int().nullable(),
-    interpretation: z.strictObject(
-      scopeReadings.length > 0
-        ? {
-            ...interpretationFields,
-            scope: z.enum(scopeReadings as [string, ...string[]]).nullable(),
-          }
-        : interpretationFields,
-    ),
+    interpretation: z.strictObject({
+      ...interpretationHead,
+      ...(scopeReadings.length > 0
+        ? { scope: z.enum(scopeReadings as [string, ...string[]]).nullable() }
+        : {}),
+      ...interpretationTail,
+    }),
   });
   return z.strictObject({
     observations: z.array(observation),
@@ -241,8 +244,10 @@ export interface UnitConversion {
    * letter words or symbols ("t", "metric tonnes") followed by the mark, with
    * no letter or digit right after it: that is how the verifier finds units in
    * column headers and after amounts, and digits followed by such a unit are
-   * an amount, not a year. Without it the verifier checks only the unit text
-   * the model cites: no header unit is compared with the claim. Matched
+   * an amount, not a year. Without it the verifier cannot tell a scale, a
+   * rate or another unit in a header, nor a unit that repeats around a range:
+   * the unit claim stays inconclusive, as for a field without a conversion,
+   * and a dash between two amounts is read as a range. Matched
    * case-insensitively; the regex's own flags are ignored.
    */
   unitMark?: RegExp;

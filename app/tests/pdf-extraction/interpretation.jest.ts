@@ -737,7 +737,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        // This adapter has no scope claim, so the reading names no scope.
+        // This adapter has no scope claim, so its reading has no scope.
         interpretation: withoutScope(interpretation),
       },
       "Flooding affects the eastern districts.",

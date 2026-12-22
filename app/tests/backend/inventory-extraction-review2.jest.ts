@@ -5,20 +5,17 @@
  * The LLM is mocked; these tests prove the code around the model.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import {
+  CITY,
+  candidatePage as page,
+  cityTotal,
+  extractedRow as row,
+} from "../helpers/extracted-rows";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
 
 const complete = jest.fn<(args: unknown) => Promise<{ content: string }>>();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () => llmModuleMock(complete));
 
 const {
   canonicalGpcRefNo,
@@ -36,38 +33,23 @@ const SE = "Stationary Energy";
 const TR = "Transportation";
 const TOTAL = 9559215;
 
-const row = (
-  gpcRefNo: string | null,
-  scope: string | null,
-  totalCO2e: number | null,
-  extra: Partial<ExtractedRow> = {},
-): ExtractedRow => ({
-  year: 2021,
-  sector: SE,
-  subsector: "Residential Buildings",
-  category: null,
-  totalCO2e,
-  scope,
-  gpcRefNo,
-  ...extra,
-});
-
-/** A city-wide total row has no sector or sub-sector. */
-const CITY = { sector: null, subsector: null };
-
-const grandTotal = (value = TOTAL, year: number | null = 2021): ExtractedRow =>
-  row(null, null, value, {
-    ...CITY,
-    rowType: "total",
-    category: "BASIC+",
-    year,
-  });
+const grandTotal = (value = TOTAL, year: number | null = 2021) =>
+  cityTotal(value, "BASIC+", year);
 
 /** Finalize one page the way the page path does. */
 const pageOf = (page: number, rows: ExtractedRow[]) => ({
   page,
   result: finalizeExtractedRows(rows, 2021, { deferYearAssumption: true }),
 });
+
+const AFOLU = "Agriculture, Forestry And Other Land Use";
+const sectorRow = (
+  sector: string,
+  category: string,
+  value: number,
+): ExtractedRow =>
+  row(null, null, value, { sector, subsector: sector, category });
+const total = (value: number, category: string) => cityTotal(value, category);
 
 /** Rows of an exact GPC table: two scoped rows that add up to TOTAL. */
 const exactTable = (): ExtractedRow[] => [
@@ -165,7 +147,10 @@ describe("2. year: decided after selection, not per page", () => {
   it("runs no year logic without a target year", () => {
     const yearless = exactTable().map((r) => ({ ...r, year: null }));
     const result = selectReconciledPages([
-      { page: 15, result: finalizeExtractedRows([grandTotal(TOTAL, null)]) },
+      {
+        page: 15,
+        result: finalizeExtractedRows([grandTotal(TOTAL, null)]),
+      },
       {
         page: 46,
         result: finalizeExtractedRows(yearless, undefined, {
@@ -276,13 +261,6 @@ function mockPages(
   });
   return seen;
 }
-
-const numbers = Array.from(
-  { length: 10 },
-  (_, i) => `${100 + i},${100 + i}`,
-).join(" ");
-const page = (n: number, title: string) =>
-  `<!-- page: ${n} -->\n${title}\n${numbers}\n`;
 
 describe("4. progress over page phase and chunk fallback", () => {
   it("never moves back and ends at the total on fallback", async () => {
@@ -402,7 +380,10 @@ describe("6. total labels", () => {
   it("keeps a scoped Total row as a scope subtotal", () => {
     const { summary } = finalizeExtractedRows(
       [
-        row(null, "1", 5200000, { category: "Total", rowType: "line_item" }),
+        row(null, "1", 5200000, {
+          category: "Total",
+          rowType: "line_item",
+        }),
         row(null, "2", 2000000, { category: "Total" }),
         row(null, null, TOTAL, { ...CITY, category: "Total" }),
       ],
@@ -425,7 +406,10 @@ describe("6. total labels", () => {
           row(null, "1", 5200000, { category: "Total" }),
           row(null, "2", 2000000, { category: "Total" }),
           // A total the model typed itself, with a scope.
-          row(null, "1", 5200000, { category: "Scope 1", rowType: "total" }),
+          row(null, "1", 5200000, {
+            category: "Scope 1",
+            rowType: "total",
+          }),
           row(null, null, TOTAL, { ...CITY, category: "Total" }),
         ]),
         pageOf(60, [
@@ -507,6 +491,7 @@ describe("7. hidden Total column with one scope", () => {
     // The 2016 row is dropped by the year filter, not counted as a total.
     expect(rows).toHaveLength(1);
   });
+
   it("keeps an I.4.4 row equal to I.4.1", () => {
     const { rows, summary } = finalizeExtractedRows(
       [
@@ -663,7 +648,6 @@ describe("9. PR review: sector totals and notation-only pages", () => {
 });
 
 describe("10. PR review: Masterton sector total, repeated rows, overflow", () => {
-  const AFOLU = "Agriculture, Forestry And Other Land Use";
   const ag = (
     ref: string,
     subsector: string,
@@ -739,21 +723,10 @@ describe("10. PR review: Masterton sector total, repeated rows, overflow", () =>
 
 describe("11. per-sector tables: a rough run loses to a whole document that reconciles", () => {
   // One table per sector, no scope or reference: the Masterton report layout.
-  const sectorRow = (
-    sector: string,
-    category: string,
-    value: number,
-  ): ExtractedRow =>
-    row(null, null, value, { sector, subsector: sector, category });
-  const gross = (value: number): ExtractedRow =>
-    row(null, null, value, { ...CITY, rowType: "total", category: "Gross" });
-  const net = (value: number): ExtractedRow =>
-    row(null, null, value, { ...CITY, rowType: "total", category: "Net" });
-
   it("takes every page when the sum of all pages matches the net total", () => {
     const result = selectReconciledPages(
       [
-        pageOf(5, [gross(1000), net(400)]),
+        pageOf(5, [total(1000, "Gross"), total(400, "Net")]),
         pageOf(12, [sectorRow("Agriculture", "Enteric", 500)]),
         pageOf(13, [sectorRow("Transportation", "Diesel", 300)]),
         pageOf(14, [sectorRow("Waste", "Landfill", 185)]),
@@ -771,7 +744,7 @@ describe("11. per-sector tables: a rough run loses to a whole document that reco
   it("keeps the run when the whole document does not reconcile either", () => {
     const result = selectReconciledPages(
       [
-        pageOf(5, [gross(1000)]),
+        pageOf(5, [total(1000, "Gross")]),
         pageOf(12, [sectorRow("Agriculture", "Enteric", 500)]),
         pageOf(13, [sectorRow("Transportation", "Diesel", 300)]),
         pageOf(14, [sectorRow("Waste", "Landfill", 185)]),
@@ -799,14 +772,6 @@ describe("11. per-sector tables: a rough run loses to a whole document that reco
 });
 
 describe("12. per-sector pages that reach a net total", () => {
-  const sectorRow = (
-    sector: string,
-    category: string,
-    value: number,
-  ): ExtractedRow =>
-    row(null, null, value, { sector, subsector: sector, category });
-  const total = (value: number, category: string): ExtractedRow =>
-    row(null, null, value, { ...CITY, rowType: "total", category });
   const sectorPages = () => [
     pageOf(12, [sectorRow("Agriculture", "Enteric", 500)]),
     pageOf(13, [sectorRow("Transportation", "Diesel", 300)]),
@@ -843,7 +808,11 @@ describe("12. per-sector pages that reach a net total", () => {
 
   it("takes the sector tables over a table split by greenhouse gas", () => {
     const gas = (name: string, value: number): ExtractedRow =>
-      row(null, null, value, { sector: null, subsector: null, category: name });
+      row(null, null, value, {
+        sector: null,
+        subsector: null,
+        category: name,
+      });
     const result = selectReconciledPages(
       [
         pageOf(5, [total(1000, "Gross")]),
@@ -858,7 +827,6 @@ describe("12. per-sector pages that reach a net total", () => {
 });
 
 describe("13. PR review 2026-10-22: units, repeated rows, small totals", () => {
-  const AFOLU = "Agriculture, Forestry And Other Land Use";
   const livestock = (
     category: string,
     activityType: string,
@@ -910,6 +878,30 @@ describe("13. PR review 2026-10-22: units, repeated rows, small totals", () => {
     );
     expect(rows).toHaveLength(1);
     expect(summary.droppedRows.duplicate).toBe(1);
+  });
+
+  it("accepts a net total below the share when its label says net", () => {
+    const targets = reconciliationTargets(
+      [
+        { label: "Gross", value: 785873, level: "total" },
+        {
+          label: "Total Net Emissions (including Forestry)",
+          value: -25639,
+          level: "total",
+        },
+        { label: "Total", value: 28289, level: "total" },
+      ].map((t) => ({
+        ...t,
+        level: "total" as const,
+        year: 2022,
+        scope: null,
+        sector: null,
+        subsector: null,
+      })),
+      2022,
+    );
+    expect(targets.grand).toEqual([785873]);
+    expect(targets.net).toEqual([-25639]);
   });
 
   describe("a small table with a total of its own", () => {
@@ -965,29 +957,5 @@ describe("13. PR review 2026-10-22: units, repeated rows, small totals", () => {
       expect(notes.reconciliation?.reportedTotal).toBe(1000000);
       expect(notes.reconciliation?.mismatch).toBe(true);
     });
-  });
-
-  it("accepts a net total below the share when its label says net", () => {
-    const targets = reconciliationTargets(
-      [
-        { label: "Gross", value: 785873, level: "total" },
-        {
-          label: "Total Net Emissions (including Forestry)",
-          value: -25639,
-          level: "total",
-        },
-        { label: "Total", value: 28289, level: "total" },
-      ].map((t) => ({
-        ...t,
-        level: "total" as const,
-        year: 2022,
-        scope: null,
-        sector: null,
-        subsector: null,
-      })),
-      2022,
-    );
-    expect(targets.grand).toEqual([785873]);
-    expect(targets.net).toEqual([-25639]);
   });
 });

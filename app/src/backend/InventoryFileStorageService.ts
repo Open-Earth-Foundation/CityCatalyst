@@ -1,13 +1,4 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-  DeleteObjectCommand,
-  HeadObjectCommand,
-  ListObjectsV2Command,
-  DeleteObjectsCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
 import { logger } from "@/modules/shared";
 
@@ -17,8 +8,19 @@ import { logger } from "@/modules/shared";
 const BUCKET = process.env.AWS_FILE_UPLOAD_S3_BUCKET_ID;
 const REGION = process.env.AWS_FILE_UPLOAD_REGION ?? "us-east-1";
 
-function getS3Client(): S3Client {
-  return new S3Client({ region: REGION, followRegionRedirects: true });
+// Many routes and the every-minute cron jobs import this service but never
+// reach S3 on a given request, so the AWS SDK loads on the first S3 call.
+const loadS3Sdk = () => import("@aws-sdk/client-s3");
+const loadS3Presigner = () => import("@aws-sdk/s3-request-presigner");
+
+type S3Sdk = Awaited<ReturnType<typeof loadS3Sdk>>;
+
+async function getS3(): Promise<{ client: S3Client; sdk: S3Sdk }> {
+  const sdk = await loadS3Sdk();
+  return {
+    client: new sdk.S3Client({ region: REGION, followRegionRedirects: true }),
+    sdk,
+  };
 }
 
 /** Returns true when the S3 bucket is configured (production). Falls back to BYTEA in dev when false. */
@@ -66,8 +68,9 @@ export default class InventoryFileStorageService {
     abortSignal?: AbortSignal,
   ): Promise<void> {
     assertConfigured();
-    await getS3Client().send(
-      new PutObjectCommand({
+    const { client, sdk } = await getS3();
+    await client.send(
+      new sdk.PutObjectCommand({
         Bucket: BUCKET!,
         Key: s3Key,
         Body: buffer,
@@ -91,8 +94,9 @@ export default class InventoryFileStorageService {
     assertConfigured();
 
     const key = `imports/${cityId}/${inventoryId}/${fileName}`;
-    await getS3Client().send(
-      new PutObjectCommand({
+    const { client, sdk } = await getS3();
+    await client.send(
+      new sdk.PutObjectCommand({
         Bucket: BUCKET!,
         Key: key,
         Body: buffer,
@@ -172,8 +176,9 @@ export default class InventoryFileStorageService {
   static async getFileBuffer(s3Key: string): Promise<Buffer> {
     assertConfigured();
 
-    const response = await getS3Client().send(
-      new GetObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
+    const { client, sdk } = await getS3();
+    const response = await client.send(
+      new sdk.GetObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
     );
 
     return bodyToBuffer(response.Body);
@@ -184,8 +189,9 @@ export default class InventoryFileStorageService {
     byteCount: number,
   ): Promise<Buffer> {
     assertConfigured();
-    const response = await getS3Client().send(
-      new GetObjectCommand({
+    const { client, sdk } = await getS3();
+    const response = await client.send(
+      new sdk.GetObjectCommand({
         Bucket: BUCKET!,
         Key: s3Key,
         Range: `bytes=0-${Math.max(0, byteCount - 1)}`,
@@ -196,8 +202,9 @@ export default class InventoryFileStorageService {
 
   static async getFileMetadata(s3Key: string) {
     assertConfigured();
-    return getS3Client().send(
-      new HeadObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
+    const { client, sdk } = await getS3();
+    return client.send(
+      new sdk.HeadObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
     );
   }
 
@@ -206,9 +213,13 @@ export default class InventoryFileStorageService {
     expiresIn: number,
   ): Promise<string> {
     assertConfigured();
+    // Sequential: both packages share AWS SDK modules, and Jest's ESM loader
+    // fails on concurrent imports of a shared module.
+    const { client, sdk } = await getS3();
+    const { getSignedUrl } = await loadS3Presigner();
     return getSignedUrl(
-      getS3Client(),
-      new GetObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
+      client,
+      new sdk.GetObjectCommand({ Bucket: BUCKET!, Key: s3Key }),
       { expiresIn },
     );
   }
@@ -233,8 +244,9 @@ export default class InventoryFileStorageService {
     abortSignal?: AbortSignal,
   ): Promise<void> {
     if (!BUCKET || !s3Key) return;
-    await getS3Client().send(
-      new DeleteObjectCommand({ Bucket: BUCKET, Key: s3Key }),
+    const { client, sdk } = await getS3();
+    await client.send(
+      new sdk.DeleteObjectCommand({ Bucket: BUCKET, Key: s3Key }),
       { abortSignal },
     );
     logger.debug({ key: s3Key }, "Inventory file deleted from S3");
@@ -246,13 +258,13 @@ export default class InventoryFileStorageService {
     if (!/^[0-9a-f-]{36}$/i.test(uploadId)) {
       throw new Error("Invalid Concept Note upload identity");
     }
-    const client = getS3Client();
+    const { client, sdk } = await getS3();
     for (const kind of ["sources", "results"]) {
       const prefix = `pdf-ocr/${kind}/concept_note_upload/${uploadId}/`;
       let continuationToken: string | undefined;
       do {
         const page = await client.send(
-          new ListObjectsV2Command({
+          new sdk.ListObjectsV2Command({
             Bucket: BUCKET!,
             Prefix: prefix,
             ContinuationToken: continuationToken,
@@ -263,7 +275,7 @@ export default class InventoryFileStorageService {
         );
         if (objects.length) {
           const result = await client.send(
-            new DeleteObjectsCommand({
+            new sdk.DeleteObjectsCommand({
               Bucket: BUCKET!,
               Delete: { Objects: objects, Quiet: true },
             }),

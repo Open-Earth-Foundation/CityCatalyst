@@ -5,20 +5,29 @@ import {
 } from "@/backend/ingest/coarse-kind";
 
 describe("detectCoarseFileKind (CC-959)", () => {
-  it.each([
-    ["report.pdf", "pdf"],
-    ["inventory.xlsx", "xlsx"],
-    ["legacy.xls", "xlsx"],
-    ["rows.csv", "csv"],
-    ["notes.md", "md"],
-    ["README.markdown", "md"],
-    ["bundle.zip", "zip"],
-    ["notes.txt", "unknown"],
-    ["scan.exe", "unknown"],
-    ["no-extension", "unknown"],
-  ] as const)("maps %s to %s", (name, kind) => {
-    expect(detectCoarseFileKind(name)).toBe(kind);
-  });
+  for (const [label, body] of (
+    [
+      ["report.pdf", "pdf"],
+      ["inventory.xlsx", "xlsx"],
+      ["legacy.xls", "xlsx"],
+      ["rows.csv", "csv"],
+      ["notes.md", "md"],
+      ["README.markdown", "md"],
+      ["bundle.zip", "zip"],
+      ["notes.txt", "unknown"],
+      ["scan.exe", "unknown"],
+      ["no-extension", "unknown"],
+    ] as const
+  ).map(
+    ([name, kind]) =>
+      [
+        `maps ${name} to ${kind}`,
+        () => {
+          expect(detectCoarseFileKind(name)).toBe(kind);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   it("sniffs PDF magic when the name has no useful extension", () => {
     expect(detectCoarseFileKind("blob", Buffer.from("%PDF-1.4"))).toBe("pdf");

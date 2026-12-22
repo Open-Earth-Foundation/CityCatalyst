@@ -5,7 +5,14 @@ import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { randomUUID } from "node:crypto";
 import env from "@next/env";
 import { db } from "@/models";
-import { Roles } from "@/util/types";
+import {
+  testUserID,
+  lettersFromUuid,
+  ecrfCsv as ecrfCsvFor,
+  seedImportUser,
+  cleanupImportJobs,
+  cleanupImportCities,
+} from "../helpers/bulkInventoryImportFixtures";
 import {
   BulkInventoryImportItemStatus,
   GlobalWarmingPotentialTypeEnum,
@@ -18,26 +25,9 @@ import OpenClimateService from "@/backend/OpenClimateService";
 import CityBoundaryService from "@/backend/CityBoundaryService";
 import { formatStoredLocode } from "@/backend/BulkInventoryImportMatcher";
 
-const testUserID = "beb9634a-b68c-4c1b-a20b-2ab0ced5e3c2";
 const PREFIX = `XX_OC_${randomUUID().slice(0, 8)}`;
 
-function lettersFromUuid(count: number): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const hex = randomUUID().replace(/-/g, "");
-  let out = "";
-  for (let i = 0; i < count; i++) {
-    out += alphabet[parseInt(hex[i * 2] ?? "0", 16) % alphabet.length];
-  }
-  return out;
-}
-
-function ecrfCsv(): string {
-  return [
-    "GPC ref. no.,CRF - Sector,CRF - Sub-sector,Scope,GHGs (metric tonnes CO2e) - Total CO2e",
-    `${PREFIX}.1.1,Stationary Energy,Residential Buildings,1,10`,
-    "",
-  ].join("\n");
-}
+const ecrfCsv = () => ecrfCsvFor(`${PREFIX}.1.1`, 10);
 
 describe("Bulk inventory import OpenClimate matching", () => {
   const createdCityIds: string[] = [];
@@ -49,12 +39,7 @@ describe("Bulk inventory import OpenClimate matching", () => {
   beforeAll(async () => {
     env.loadEnvConfig(process.cwd());
     await db.initialize();
-    await db.models.User.upsert({
-      userId: testUserID,
-      name: "Test User",
-      email: "test@example.com",
-      role: Roles.Admin,
-    });
+    await seedImportUser();
 
     jest.spyOn(OpenClimateService, "searchCities").mockResolvedValue([
       {
@@ -82,29 +67,8 @@ describe("Bulk inventory import OpenClimate matching", () => {
   });
 
   afterAll(async () => {
-    if (jobIds.length) {
-      await db.models.BulkInventoryImportJob.destroy({
-        where: { id: jobIds },
-      });
-    }
-    if (createdCityIds.length) {
-      await db.models.Population.destroy({
-        where: { cityId: createdCityIds },
-      });
-      await db.models.CityUser.destroy({
-        where: { cityId: createdCityIds },
-      });
-      const inventories = await db.models.Inventory.findAll({
-        where: { cityId: createdCityIds },
-      });
-      const inventoryIds = inventories.map((inv) => inv.inventoryId);
-      if (inventoryIds.length) {
-        await db.models.Inventory.destroy({
-          where: { inventoryId: inventoryIds },
-        });
-      }
-      await db.models.City.destroy({ where: { cityId: createdCityIds } });
-    }
+    await cleanupImportJobs(jobIds);
+    await cleanupImportCities(createdCityIds);
     jest.restoreAllMocks();
     if (db.sequelize) await db.sequelize.close();
   });

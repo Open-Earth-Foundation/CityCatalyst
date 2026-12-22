@@ -2,6 +2,7 @@
 
 import { NavigationBar } from "@/components/navigation-bar";
 import { Box } from "@chakra-ui/react";
+import { useSelectedLayoutSegments } from "next/navigation";
 import { useGetOrganizationQuery } from "@/services/api";
 import ProgressLoader from "@/components/ProgressLoader";
 import { use } from "react";
@@ -19,6 +20,8 @@ export default function CitiesLayout(props: {
 }) {
   const { lng } = use(props.params);
   const { children } = props;
+  const segments = useSelectedLayoutSegments();
+  const isCityDashboard = segments.length === 2 && segments[1] === "dashboard";
 
   const { setOrganization, organization } = useOrganizationContext();
   const { setTheme } = useTheme();
@@ -42,7 +45,9 @@ export default function CitiesLayout(props: {
     }
   }, [isOrgDataLoading, orgData, organization, setOrganization, setTheme]);
 
-  if (isOrgDataLoading) {
+  // The dashboard loads its own branding before rendering. Keep it mounted
+  // when its organization context starts a refresh here.
+  if (isOrgDataLoading && !isCityDashboard) {
     return <ProgressLoader />;
   }
 

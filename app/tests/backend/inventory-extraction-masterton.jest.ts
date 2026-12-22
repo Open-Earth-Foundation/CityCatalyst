@@ -119,7 +119,10 @@ describe("CC-1161 Masterton 2021/22 replay", () => {
     expect(
       reconciliationTargets(summary.reportedTotals, summary.targetYear).net,
     ).toContain(NET);
-    expect(notes.removalsWarning).toEqual({ kind: "gross-only", net: NET });
+    expect(notes.removalsWarning).toEqual({
+      kind: "gross-only",
+      net: NET,
+    });
     expect(notes.reconciledPages).toEqual([]);
   });
 

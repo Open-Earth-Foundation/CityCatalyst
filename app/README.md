@@ -3,8 +3,7 @@
 `app/` is the main CityCatalyst web app: the Next.js frontend and the REST API in
 one, plus the PostgreSQL migrations and seeders. It calls the Global API, Climate
 Advisor, HIAP, hiap-meed and the external core-identity-service; their URLs are in
-`env.example`. Agent conventions are in [`AGENTS.md`](./AGENTS.md) and the root
-[`AGENTS.md`](../AGENTS.md).
+`env.example`. Agent conventions are in [`AGENTS.md`](./AGENTS.md).
 
 ## Prerequisites
 

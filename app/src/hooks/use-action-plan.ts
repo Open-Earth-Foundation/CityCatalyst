@@ -2,7 +2,7 @@ import {
   useGetActionPlansQuery,
   useGetActionPlanByIdQuery,
 } from "@/services/api";
-import { ActionPlanPDFData } from "@/services/PDFExportService";
+import type { ActionPlanPDFData } from "@/services/PDFExportService";
 
 interface ActionPlan {
   id: string;

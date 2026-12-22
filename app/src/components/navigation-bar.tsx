@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useTranslation } from "@/i18n/client";
 import { languages } from "@/i18n/settings";
 import {
@@ -51,13 +52,19 @@ import { uniqueBy } from "@/util/array";
 import { useTheme } from "next-themes";
 import { useOrganizationContext } from "@/hooks/organization-context-provider/use-organizational-context";
 import { Trans } from "react-i18next";
-import JNDrawer from "./HomePage/JNDrawer";
 import { getCityHomePath } from "@/util/routes";
 import { useRouteParams } from "@/hooks/useRouteParams";
 import { useCitySwitchNavigation } from "@/hooks/useCitySwitchNavigation";
-import { getParamValue } from "@/util/helpers";
+import { getParamValue } from "@/util/params";
 import { env } from "@/modules/shared";
 import { getActiveModuleSegment } from "@/util/module-navigation";
+
+const loadJNDrawer = () => import("./HomePage/JNDrawer");
+
+// The drawer (with its icon set, dialogs and user/projects request) is needed
+// only once someone reaches for the menu button, so it stays out of the
+// shared bundle and off the page's critical path.
+const JNDrawer = dynamic(loadJNDrawer, { ssr: false });
 
 // Derived from the theme's navbar color so it follows every theme.
 const darkerNavbarBg =
@@ -161,6 +168,42 @@ export function NavigationBar({
   const [userMenuHighlight, setUserMenuHighlight] = useState<string | null>();
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  // Set when the page is idle, or earlier on hover, focus or click of the menu
+  // button. Mounting the drawer closed starts its data requests before it is
+  // opened.
+  const [isDrawerWanted, setIsDrawerWanted] = useState(false);
+  const wantDrawer = () => setIsDrawerWanted(true);
+  const canOpenDrawer = showMenu && !isPublic;
+
+  // Once the page is idle, load the drawer code and mount the drawer closed,
+  // so its data is ready by the first open (as it was when the drawer was
+  // always mounted) without competing with the page's own requests.
+  useEffect(() => {
+    if (!canOpenDrawer) return;
+    let cancelled = false;
+    const prepareDrawer = () => {
+      loadJNDrawer()
+        .then(() => {
+          if (!cancelled) setIsDrawerWanted(true);
+        })
+        // A failed chunk load is retried by next/dynamic on the first intent.
+        .catch(() => {});
+    };
+    if (typeof window.requestIdleCallback !== "function") {
+      const timeout = window.setTimeout(prepareDrawer, 2000);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timeout);
+      };
+    }
+    const handle = window.requestIdleCallback(prepareDrawer, {
+      timeout: 5000,
+    });
+    return () => {
+      cancelled = true;
+      window.cancelIdleCallback(handle);
+    };
+  }, [canOpenDrawer]);
 
   // The org context is only populated on some pages (e.g. cities), so fall
   // back to the org in the route, then to the user's first organization.
@@ -246,8 +289,16 @@ export function NavigationBar({
           w={logoUrl ? "250px" : "auto"}
           h={logoUrl ? "40px" : "auto"}
         >
-          {showMenu && !isPublic && (
-            <IconButton variant="ghost" onClick={() => setIsDrawerOpen(true)}>
+          {canOpenDrawer && (
+            <IconButton
+              variant="ghost"
+              onPointerEnter={wantDrawer}
+              onFocus={wantDrawer}
+              onClick={() => {
+                wantDrawer();
+                setIsDrawerOpen(true);
+              }}
+            >
               <Icon as={MdOutlineMenu} boxSize={8} />
             </IconButton>
           )}
@@ -658,18 +709,21 @@ export function NavigationBar({
             </Box>
           </Box>
         </Box>
-        {/* JN Drawer */}
-        <JNDrawer
-          lng={activeLng}
-          currentCityId={currentCityId}
-          organizationId={
-            (currentOrganizationId ??
-              userAccessStatus?.organizationId) as string
-          }
-          isOpen={isDrawerOpen}
-          onClose={() => setIsDrawerOpen(false)}
-          onOpenChange={({ open }) => setIsDrawerOpen(open)}
-        />
+        {/* JN Drawer: stays mounted once wanted, so its state and close
+            animation behave as before */}
+        {isDrawerWanted && (
+          <JNDrawer
+            lng={activeLng}
+            currentCityId={currentCityId}
+            organizationId={
+              (currentOrganizationId ??
+                userAccessStatus?.organizationId) as string
+            }
+            isOpen={isDrawerOpen}
+            onClose={() => setIsDrawerOpen(false)}
+            onOpenChange={({ open }) => setIsDrawerOpen(open)}
+          />
+        )}
       </Box>
       {isFrozen && !isPublic && !isAuth && (
         <Box py={2} px={16} bg="sentiment.warningDefault" w="full" zIndex={50}>

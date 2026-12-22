@@ -1,7 +1,8 @@
 // The RTK Query base API (CC-1312): where requests go and the cache tag names.
 // Each package adds its endpoints with baseApi.injectEndpoints(); for now they
 // are all still in src/services/api.ts.
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
+import { fetchBaseQuery } from "./canonical-base-query";
 
 export const baseApi = createApi({
   reducerPath: "api",

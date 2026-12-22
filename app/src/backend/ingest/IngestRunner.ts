@@ -142,12 +142,15 @@ export class IngestRunner {
       throw new IngestItemError("commit_failed", "Missing bytes to reuse");
     }
 
-    const scope: IngestScope = {
-      organizationId: input.scope.organizationId ?? document.organizationId,
-      projectId: input.scope.projectId ?? document.projectId,
-      cityId: input.scope.cityId ?? document.cityId,
-      inventoryId: input.scope.inventoryId,
-    };
+    // A destination replaces the source scope as a whole. In particular,
+    // a project-level destination cannot inherit the source document's city.
+    const scope: IngestScope = hasScope(input.scope) || input.scope.inventoryId
+      ? input.scope
+      : {
+          organizationId: document.organizationId,
+          projectId: document.projectId,
+          cityId: document.cityId,
+        };
     if (!hasScope(scope)) {
       throw new IngestItemError("missing_scope");
     }
@@ -596,7 +599,7 @@ export class IngestRunner {
 
   async getReviewDraft(
     itemId: string,
-    userId: string,
+    userId: string | null,
   ): Promise<{
     item: IngestItemRecord;
     draft: IngestReviewDraftEnvelope;
@@ -611,12 +614,12 @@ export class IngestRunner {
       lockedBy !== userId &&
       isReviewLockActive(item.reviewLockedAt);
 
-    if (lockHeldByOther) {
+    if (userId === null || lockHeldByOther) {
       return {
         item,
         draft,
         readOnly: true,
-        editorUserId: lockedBy,
+        editorUserId: lockHeldByOther ? lockedBy : null,
       };
     }
 

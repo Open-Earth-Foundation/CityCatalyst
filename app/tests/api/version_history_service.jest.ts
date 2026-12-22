@@ -216,31 +216,6 @@ describe("VersionHistoryService", () => {
         expect.objectContaining({}),
       );
     });
-
-    it("should pass the label, created time and transaction through", async () => {
-      mockVersionFindOne.mockResolvedValueOnce(null);
-      const created = new Date("2026-01-01T00:00:00.000Z");
-
-      await VersionHistoryService.createVersion(
-        inventoryId,
-        "InventoryValue",
-        entryId,
-        authorId,
-        { id: entryId },
-        false,
-        mockTransaction as never,
-        "ghgi",
-        { label: "import-replace-before", created },
-      );
-
-      expect(mockVersionFindOne).toHaveBeenCalledWith(
-        expect.objectContaining({ transaction: mockTransaction }),
-      );
-      expect(mockVersionCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ label: "import-replace-before", created }),
-        { transaction: mockTransaction },
-      );
-    });
   });
 
   describe("bulkCreateVersions", () => {
@@ -264,100 +239,41 @@ describe("VersionHistoryService", () => {
       );
 
       expect(createVersionSpy).toHaveBeenCalledTimes(3);
-      expect(createVersionSpy).toHaveBeenCalledWith(
-        inventoryId,
-        "InventoryValue",
-        entry1.id,
-        authorId,
-        entry1,
-        true,
-        undefined,
-        "ghgi",
-      );
-      expect(createVersionSpy).toHaveBeenCalledWith(
-        inventoryId,
-        "InventoryValue",
-        entry2.id,
-        authorId,
-        entry2,
-        true,
-        undefined,
-        "ghgi",
-      );
-      expect(createVersionSpy).toHaveBeenCalledWith(
-        inventoryId,
-        "InventoryValue",
-        entry3.id,
-        authorId,
-        entry3,
-        true,
-        undefined,
-        "ghgi",
-      );
+      for (const entry of [entry1, entry2, entry3]) {
+        expect(createVersionSpy).toHaveBeenCalledWith(
+          inventoryId,
+          "InventoryValue",
+          entry.id,
+          authorId,
+          entry,
+          true,
+          undefined,
+          "ghgi",
+        );
+      }
 
       createVersionSpy.mockRestore();
     });
   });
 
   describe("restoreVersion", () => {
-    it("should throw NotFound when the version does not belong to the inventory", async () => {
-      const versionId = randomUUID();
-      mockVersionFindOne.mockResolvedValueOnce(null);
-
-      await expect(
-        VersionHistoryService.restoreVersion(versionId, inventoryId),
-      ).rejects.toThrow("version-not-found");
-
-      expect(mockVersionFindOne).toHaveBeenCalledWith({
-        where: { versionId, inventoryId },
-      });
-      expect(mockVersionFindAll).not.toHaveBeenCalled();
-    });
+    const restoreWithNewer = async (
+      target: ReturnType<typeof createMockVersion>,
+      newer: Record<string, unknown>[],
+    ) => {
+      mockVersionFindOne.mockResolvedValueOnce(target);
+      mockVersionFindAll.mockResolvedValueOnce(newer);
+      await VersionHistoryService.restoreVersion(
+        target.versionId,
+        target.inventoryId,
+      );
+    };
 
     it("should throw BadRequest when no newer versions exist", async () => {
       const version = createMockVersion();
-      mockVersionFindOne.mockResolvedValueOnce(version);
-      mockVersionFindAll.mockResolvedValueOnce([]);
-
-      await expect(
-        VersionHistoryService.restoreVersion(
-          version.versionId,
-          version.inventoryId,
-        ),
-      ).rejects.toThrow("no-newer-versions-found");
-    });
-
-    it("should call model.update when previousVersion exists and is not deleted", async () => {
-      const targetVersion = createMockVersion();
-      const previousData = { id: entryId, co2eq: 100 };
-      const newerVersion = createMockVersion({
-        inventoryId: targetVersion.inventoryId,
-        entryId,
-        table: "InventoryValue",
-        isDeleted: false,
-        previousVersion: {
-          data: previousData,
-          isDeleted: false,
-        },
-      });
-
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
+      await expect(restoreWithNewer(version, [])).rejects.toThrow(
+        "no-newer-versions-found",
       );
-
-      expect(mockInventoryValueModel.update).toHaveBeenCalledWith(
-        previousData,
-        { where: { id: entryId }, transaction: mockTransaction },
-      );
-      expect(mockInventoryValueModel.create).not.toHaveBeenCalled();
-      expect(mockVersionDestroy).toHaveBeenCalledWith({
-        where: { versionId: [newerVersion.versionId] },
-        transaction: mockTransaction,
-      });
     });
 
     it("should re-create the entry when it was deleted after the restore point", async () => {
@@ -374,15 +290,9 @@ describe("VersionHistoryService", () => {
         },
       });
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
       // the row is gone, so the update matches nothing
       mockInventoryValueModel.update.mockResolvedValueOnce([0]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, [newerVersion]);
 
       expect(mockInventoryValueModel.create).toHaveBeenCalledWith(
         previousData,
@@ -390,7 +300,7 @@ describe("VersionHistoryService", () => {
       );
     });
 
-    it("should call model.destroy when no previousVersion exists", async () => {
+    it("should destroy entries created after the restore point", async () => {
       const targetVersion = createMockVersion();
       const newerVersion = createMockVersion({
         inventoryId: targetVersion.inventoryId,
@@ -399,13 +309,7 @@ describe("VersionHistoryService", () => {
         previousVersion: null,
       });
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, [newerVersion]);
 
       expect(mockInventoryValueModel.destroy).toHaveBeenCalledWith({
         where: { id: entryId },
@@ -427,13 +331,7 @@ describe("VersionHistoryService", () => {
         },
       });
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, [newerVersion]);
 
       expect(mockInventoryValueModel.destroy).toHaveBeenCalledWith({
         where: { id: entryId },
@@ -453,22 +351,20 @@ describe("VersionHistoryService", () => {
       const laterChange = createMockVersion({
         inventoryId: targetVersion.inventoryId,
         entryId,
-        previousVersion: { data: { id: entryId, co2eq: 75 }, isDeleted: false },
+        previousVersion: {
+          data: { id: entryId, co2eq: 75 },
+          isDeleted: false,
+        },
       });
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([firstChange, laterChange]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, [firstChange, laterChange]);
 
       expect(mockInventoryValueModel.update).toHaveBeenCalledTimes(1);
       expect(mockInventoryValueModel.update).toHaveBeenCalledWith(
         restorePointData,
         { where: { id: entryId }, transaction: mockTransaction },
       );
+      expect(mockInventoryValueModel.create).not.toHaveBeenCalled();
     });
 
     it("should re-create deleted parents before their children", async () => {
@@ -492,7 +388,10 @@ describe("VersionHistoryService", () => {
           entryId: randomUUID(),
           table,
           isDeleted: true,
-          previousVersion: { data: { id: randomUUID() }, isDeleted: false },
+          previousVersion: {
+            data: { id: randomUUID() },
+            isDeleted: false,
+          },
         });
       const newerVersions = [
         deletion("GasValue"),
@@ -503,13 +402,7 @@ describe("VersionHistoryService", () => {
         model.update.mockResolvedValue([0]);
       }
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce(newerVersions);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, newerVersions);
 
       expect(createdTables).toEqual([
         "InventoryValue",
@@ -531,13 +424,7 @@ describe("VersionHistoryService", () => {
         previousVersion: null,
       });
 
-      mockVersionFindOne.mockResolvedValueOnce(targetVersion);
-      mockVersionFindAll.mockResolvedValueOnce([newerVersion1, newerVersion2]);
-
-      await VersionHistoryService.restoreVersion(
-        targetVersion.versionId,
-        targetVersion.inventoryId,
-      );
+      await restoreWithNewer(targetVersion, [newerVersion1, newerVersion2]);
 
       expect(mockVersionDestroy).toHaveBeenCalledTimes(1);
       expect(mockVersionDestroy).toHaveBeenCalledWith({

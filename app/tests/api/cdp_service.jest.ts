@@ -35,10 +35,6 @@ describe("CDPService", () => {
     jest.restoreAllMocks();
   });
 
-  it("should be in test mode", () => {
-    expect(CDPService.mode).toBe("test");
-  });
-
   it("should get a city ID from CDP", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

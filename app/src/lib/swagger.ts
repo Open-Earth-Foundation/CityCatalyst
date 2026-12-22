@@ -1,4 +1,3 @@
-import { createSwaggerSpec } from "next-swagger-doc";
 import fs from "fs";
 import path from "path";
 
@@ -18,7 +17,10 @@ export const getApiDocs = async () => {
     console.warn("Failed to load pre-generated OpenAPI spec, falling back to dynamic generation:", error);
   }
 
-  // Fallback to dynamic generation if pre-generated spec doesn't exist or is empty
+  // Fallback to dynamic generation if pre-generated spec doesn't exist or is empty.
+  // Imported here because the generator is large and production serves the
+  // pre-generated spec.
+  const { createSwaggerSpec } = await import("next-swagger-doc");
   const spec = createSwaggerSpec({
     apiFolder: "src/app/api/v1",
     definition: {

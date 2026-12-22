@@ -48,8 +48,11 @@ export class InventoryService {
     inventoryId: string,
     session: AppSession | null,
   ): Promise<Inventory> {
-    // Check read-only access permission
-    await PermissionService.canAccessInventory(session, inventoryId);
+    // Check read-only access permission; the inventory is loaded below, so
+    // the check need not load it as well.
+    await PermissionService.canAccessInventory(session, inventoryId, {
+      excludeResource: true,
+    });
 
     // Load inventory with includes
     const inventory = await db.models.Inventory.findByPk(inventoryId, {
@@ -74,7 +77,7 @@ export class InventoryService {
     });
 
     if (!inventory) {
-      throw new Error("Inventory not found");
+      throw new createHttpError.NotFound("Inventory not found");
     }
 
     // TODO [ON-2429]: Save total emissions for inventory every time activity data is modified

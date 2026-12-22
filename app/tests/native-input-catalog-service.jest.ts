@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 
 const catalogModel = {
   create: jest.fn(),
@@ -25,21 +18,13 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 
-let registerNativeInput: typeof import("@/backend/NativeInputCatalogService").registerNativeInput;
-let supersedeNativeInput: typeof import("@/backend/NativeInputCatalogService").supersedeNativeInput;
-let withdrawNativeInput: typeof import("@/backend/NativeInputCatalogService").withdrawNativeInput;
-let requireNativeInputCatalogServiceRequest: typeof import("@/backend/NativeInputCatalogService").requireNativeInputCatalogServiceRequest;
-
-beforeAll(async () => {
-  ({
-    registerNativeInput,
-    supersedeNativeInput,
-    withdrawNativeInput,
-    requireNativeInputCatalogServiceRequest,
-  } = await import("@/backend/NativeInputCatalogService"));
-});
+const {
+  registerNativeInput,
+  supersedeNativeInput,
+  withdrawNativeInput,
+  requireNativeInputCatalogServiceRequest,
+} = await import("@/backend/NativeInputCatalogService");
 
 afterEach(() => {
   jest.clearAllMocks();
@@ -153,7 +138,9 @@ describe("NativeInputCatalogService", () => {
 
     await withdrawNativeInput(active.id);
 
-    expect(active.update).toHaveBeenCalledWith({ availability: "withdrawn" });
+    expect(active.update).toHaveBeenCalledWith({
+      availability: "withdrawn",
+    });
 
     const withdrawn = makeCatalog({ availability: "withdrawn" });
     catalogModel.findByPk.mockResolvedValueOnce(withdrawn);

@@ -131,7 +131,10 @@ describe("retention job", () => {
     expect(inviteDestroy).not.toHaveBeenCalled();
     expect(tokenDestroy).not.toHaveBeenCalled();
     expect(logCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ dryRun: true, action: "anonymize_user" }),
+      expect.objectContaining({
+        dryRun: true,
+        action: "anonymize_user",
+      }),
       expect.anything(),
     );
   });

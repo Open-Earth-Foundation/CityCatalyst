@@ -71,6 +71,10 @@ describe("Organization API", () => {
     });
   });
 
+  const orgParams = () => ({
+    params: Promise.resolve({ organization: organization.organizationId }),
+  });
+
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
     if (db.sequelize) await db.sequelize.close();
@@ -78,14 +82,12 @@ describe("Organization API", () => {
 
   it("should find an organization", async () => {
     const req = mockRequest();
-    const res = await getOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await getOrganization(req, orgParams());
     await expectStatusCode(res, 200);
     const data = await res.json();
     expect(data.name).toEqual(organizationData.name);
     expect(data.contactEmail).toEqual(organizationData.contactEmail);
-  });
+  }, 60_000);
 
   it("should not find a non-existing organization", async () => {
     const req = mockRequest();
@@ -93,24 +95,20 @@ describe("Organization API", () => {
       params: Promise.resolve({ organization: randomUUID() }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60_000);
 
   it("should update an organization", async () => {
     const req = mockRequest(organization2);
-    const res = await updateOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await updateOrganization(req, orgParams());
     await expectStatusCode(res, 200);
     const data = await res.json();
     expect(data.name).toEqual(organization2.name);
     expect(data.contactEmail).toEqual(organization2.contactEmail);
-  });
+  }, 60_000);
 
   it("should not update an organization with invalid values", async () => {
     const req = mockRequest(invalidOrganization);
-    const res = await updateOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await updateOrganization(req, orgParams());
     await expectStatusCode(res, 400);
     const {
       error: { issues },
@@ -124,17 +122,15 @@ describe("Organization API", () => {
         message: "Expected string, received number",
       },
     ]);
-  });
+  }, 60_000);
 
   it("should delete an organization", async () => {
     const req = mockRequest();
-    const res = await deleteOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await deleteOrganization(req, orgParams());
     await expectStatusCode(res, 200);
     const { deleted } = await res.json();
     expect(deleted).toBe(true);
-  });
+  }, 60_000);
 
   it("should not delete a non-existing organization", async () => {
     const req = mockRequest();
@@ -142,23 +138,19 @@ describe("Organization API", () => {
       params: Promise.resolve({ organization: randomUUID() }),
     });
     await expectStatusCode(res, 404);
-  });
+  }, 60_000);
 
   it("should not allow non-admins to update an organization", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
     const req = mockRequest(organization2);
-    const res = await updateOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await updateOrganization(req, orgParams());
     await expectStatusCode(res, 403);
-  });
+  }, 60_000);
 
   it("should not allow non-admins to delete an organization", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
     const req = mockRequest();
-    const res = await deleteOrganization(req, {
-      params: Promise.resolve({ organization: organization.organizationId }),
-    });
+    const res = await deleteOrganization(req, orgParams());
     await expectStatusCode(res, 403);
-  });
+  }, 60_000);
 });

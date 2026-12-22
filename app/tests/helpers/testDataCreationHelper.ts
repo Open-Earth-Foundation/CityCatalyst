@@ -1,5 +1,9 @@
 import { db } from "@/models";
 import { randomUUID } from "crypto";
+import {
+  GlobalWarmingPotentialTypeEnum,
+  InventoryTypeEnum,
+} from "@/util/enums";
 
 export interface TestData {
   organizationId: string;
@@ -187,4 +191,39 @@ export async function associateProjectWithModule(
     projectId,
     moduleId,
   });
+}
+
+export function createImportInventory(
+  cityId: string,
+  inventoryName: string,
+  year = 2022,
+  inventoryType: InventoryTypeEnum = InventoryTypeEnum.GPC_BASIC,
+  extra: { isPublic?: boolean } = {},
+) {
+  return db.models.Inventory.create({
+    inventoryId: randomUUID(),
+    cityId,
+    inventoryName,
+    year,
+    totalEmissions: 0,
+    inventoryType,
+    globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
+    ...extra,
+  });
+}
+
+export async function clearInventoryValues(inventoryId: string) {
+  const values = await db.models.InventoryValue.findAll({
+    where: { inventoryId },
+  });
+  const valueIds = values.map((value) => value.id);
+  if (valueIds.length > 0) {
+    await db.models.GasValue.destroy({
+      where: { inventoryValueId: valueIds },
+    });
+    await db.models.ActivityValue.destroy({
+      where: { inventoryValueId: valueIds },
+    });
+  }
+  await db.models.InventoryValue.destroy({ where: { inventoryId } });
 }

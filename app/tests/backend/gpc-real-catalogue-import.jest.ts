@@ -6,6 +6,7 @@
  */
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -62,6 +63,7 @@ import {
 } from "../helpers";
 import {
   cleanupTestData,
+  createImportInventory,
   createTestData,
   type TestData,
 } from "../helpers/testDataCreationHelper";
@@ -82,6 +84,19 @@ const WASTE_SUBSECTORS: Record<string, string> = {
   "III.3": "Incineration and Open Burning",
   "III.4": "Wastewater Treatment and Discharge",
 };
+
+const legacyRows = () => [
+  {
+    year: 2022,
+    sector: "Stationary Energy",
+    subsector: "Residential buildings",
+    category: null,
+    gpcRefNo: "I.1.1",
+    scope: "1",
+    refSource: "document",
+    totalCO2e: 6300,
+  },
+];
 
 function extractedRow(ref: string) {
   const isOther = ref === "VI.1";
@@ -118,15 +133,12 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
   async function newInventory(
     inventoryType = InventoryTypeEnum.GPC_BASIC,
   ): Promise<Inventory> {
-    const inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: city.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2022,
-      totalEmissions: 0,
+    const inventory = await createImportInventory(
+      city.cityId,
+      `${PREFIX}inventory`,
+      2022,
       inventoryType,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-    });
+    );
     inventoryIds.push(inventory.inventoryId);
     return inventory;
   }
@@ -261,7 +273,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       rowNumbers: [2],
     };
     const processed = await ECRFImportService.processECRFFile(
-      { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
+      {
+        primarySheet: sheet,
+        sheets: [sheet],
+      } as unknown as ParsedFileData,
       { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
     );
     const pending = findPendingRows(processed);
@@ -282,12 +297,78 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       rowNumbers: [2],
     };
     const result = await ECRFImportService.processECRFFile(
-      { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
+      {
+        primarySheet: sheet,
+        sheets: [sheet],
+      } as unknown as ParsedFileData,
       { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
     );
     expect(findPendingRows(result)).toEqual([
-      expect.objectContaining({ suggestedRefNo: "I.4.4", expectedScope: 1 }),
+      expect.objectContaining({
+        suggestedRefNo: "I.4.4",
+        expectedScope: 1,
+      }),
     ]);
+  });
+
+  it("uses the database scope for an extracted I.4.4 row", async () => {
+    const file = {
+      id: "pdf-i44",
+      fileType: "pdf",
+      mappingConfiguration: {
+        rows: [
+          {
+            year: 2022,
+            sector: "Stationary Energy",
+            subsector: "Energy Industries",
+            category: null,
+            gpcRefNo: "I.4.4",
+            scope: "3",
+            refSource: "document",
+            totalCO2e: 42,
+          },
+        ],
+      },
+      validationResults: {},
+    } as unknown as Parameters<typeof buildImportResult>[0];
+    const { importResult } = await buildImportResult(file);
+    expect(findPendingRows(importResult)).toEqual([
+      expect.objectContaining({
+        suggestedRefNo: "I.4.4",
+        expectedScope: 1,
+      }),
+    ]);
+  });
+
+  it("does not hold an explicit matching waste reference in a near-eCRF file", async () => {
+    const csv =
+      "GPC reference number,Total emissions,Notation key,Scope,Sector,Subsector\nIII.4.3,6300,,1,Waste,Wastewater Treatment and Discharge\n";
+    const result = await buildBulkInventoryImportResult({
+      kind: "near-ecrf",
+      buffer: Buffer.from(csv),
+      fileType: "csv",
+      validation: {} as never,
+    });
+    expect(result.rows).toHaveLength(1);
+    expect(findPendingRows(result)).toHaveLength(0);
+  });
+
+  it("keeps the model's original scope text when its normalized value differs", async () => {
+    const result = await ECRFImportService.fromExtractedRows([
+      {
+        year: 2022,
+        sector: "Waste",
+        subsector: "Wastewater Treatment And Discharge",
+        category: null,
+        gpcRefNo: "III.4.3",
+        scope: "3",
+        originalScope: "Scope 3",
+        refSource: "document",
+        totalCO2e: 6300,
+      },
+    ]);
+    expect(result.rows[0].review?.scope).toBe("Scope 3");
+    expect(result.rows[0].review?.finalScope).toBe("3");
   });
 
   it("accepts the database scope when correcting an I.4.4 conflict", async () => {
@@ -324,211 +405,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       decision: "correct-scope",
     });
   });
-
-  it("does not let a keep decision dismiss an I.4.4 scope conflict", async () => {
-    const csv = "GPC ref. no.,Scope,Total CO2e\nI.4.4,3,42\n";
-    const file = {
-      id: "i44-keep-file",
-      fileType: "csv",
-      data: Buffer.from(csv),
-      mappingConfiguration: {},
-      validationResults: {
-        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-      },
-    } as unknown as Parameters<typeof buildImportResult>[0];
-    const initial = await buildImportResult(file);
-    const token = initial.importResult.rows[0].review?.decisionToken;
-    const { importResult } = await buildImportResult(file, {
-      columnMappings: {},
-      rowDecisions: {
-        "0": {
-          reviewDecision: "keep",
-          decisionFileId: "i44-keep-file",
-          decisionToken: token,
-          decisionRef: "I.4.4",
-          decisionScope: "3",
-          decisionValue: 42,
-        },
-      },
-    });
-    expect(findPendingRows(importResult)).toEqual([
-      expect.objectContaining({ suggestedRefNo: "I.4.4", expectedScope: 1 }),
-    ]);
-  });
-
-  it("uses the database scope for an extracted I.4.4 row", async () => {
-    const file = {
-      id: "pdf-i44",
-      fileType: "pdf",
-      mappingConfiguration: {
-        rows: [
-          {
-            year: 2022,
-            sector: "Stationary Energy",
-            subsector: "Energy Industries",
-            category: null,
-            gpcRefNo: "I.4.4",
-            scope: "3",
-            refSource: "document",
-            totalCO2e: 42,
-          },
-        ],
-      },
-      validationResults: {},
-    } as unknown as Parameters<typeof buildImportResult>[0];
-    const { importResult } = await buildImportResult(file);
-    expect(findPendingRows(importResult)).toEqual([
-      expect.objectContaining({ suggestedRefNo: "I.4.4", expectedScope: 1 }),
-    ]);
-  });
-
-  it("does not hold an explicit matching waste reference in a near-eCRF file", async () => {
-    const csv =
-      "GPC reference number,Total emissions,Notation key,Scope,Sector,Subsector\nIII.4.3,6300,,1,Waste,Wastewater Treatment and Discharge\n";
-    const result = await buildBulkInventoryImportResult({
-      kind: "near-ecrf",
-      buffer: Buffer.from(csv),
-      fileType: "csv",
-      validation: {} as never,
-    });
-    expect(result.rows).toHaveLength(1);
-    expect(findPendingRows(result)).toHaveLength(0);
-  });
-
-  it("warns without blocking, and does not infer the scope, when a structured row has an invalid scope", async () => {
-    const headers = ["GPC ref. no.", "Scope", "Total CO2e"];
-    const sheet = {
-      name: "Inventory",
-      headers,
-      rows: [
-        { [headers[0]]: "III.4.1", [headers[1]]: "unknown", [headers[2]]: 42 },
-      ],
-      rowNumbers: [2],
-    };
-    const result = await ECRFImportService.processECRFFile(
-      { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
-      { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-    );
-    const preview = await previewImportRows(
-      result,
-      InventoryTypeEnum.GPC_BASIC,
-    );
-    expect(preview.pendingRows).toBe(0);
-    // The spreadsheet path never sets a final scope, so the row stays a warning.
-    expect(preview.scopeWarnings).toMatchObject([
-      {
-        rowNumber: 2,
-        gpcRefNo: "III.4.1",
-        scope: "unknown",
-        scopeOrigin: "none",
-      },
-    ]);
-    expect(preview.inferredScopeRows).toEqual([]);
-  });
-
-  it("warns about an invalid scope when the reference is inferred from labels, without inferring the scope", async () => {
-    const headers = ["Sector", "Subsector", "Scope", "Total CO2e"];
-    const sheet = {
-      name: "Inventory",
-      headers,
-      rows: [
-        {
-          Sector: "Stationary Energy",
-          Subsector: "Residential Buildings",
-          Scope: "unknown",
-          "Total CO2e": 42,
-        },
-      ],
-      rowNumbers: [2],
-    };
-    const result = await ECRFImportService.processECRFFile(
-      { primarySheet: sheet, sheets: [sheet] } as unknown as ParsedFileData,
-      { sector: 0, subsector: 1, scope: 2, totalCO2e: 3 },
-    );
-    const preview = await previewImportRows(
-      result,
-      InventoryTypeEnum.GPC_BASIC,
-    );
-    expect(preview.pendingRows).toBe(0);
-    // The spreadsheet path never sets a final scope, so the row stays a warning.
-    expect(preview.scopeWarnings).toMatchObject([
-      {
-        rowNumber: 2,
-        gpcRefNo: "I.1.1",
-        scope: "unknown",
-        scopeOrigin: "none",
-      },
-    ]);
-    expect(preview.inferredScopeRows).toEqual([]);
-  });
-
-  it("keeps a second identical conflict pending when only the first row is decided", async () => {
-    const csv =
-      "GPC ref. no.,Scope,Total CO2e\nIII.4.3,3,6300\nIII.4.3,3,6300\n";
-    const file = {
-      id: "duplicate-fixture",
-      fileType: "csv",
-      data: Buffer.from(csv),
-      mappingConfiguration: {},
-      validationResults: {
-        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-      },
-    } as unknown as Parameters<typeof buildImportResult>[0];
-    const initial = (await buildImportResult(file)).importResult;
-    const decision = {
-      reviewDecision: "correct-scope",
-      decisionFileId: file.id,
-      decisionToken: initial.rows[0].review?.decisionToken,
-      decisionRef: "III.4.3",
-      decisionScope: "3",
-      decisionValue: 6300,
-      scope: "1",
-    };
-    const result = (
-      await buildImportResult(file, {
-        rowDecisions: { "0": decision, "1": decision },
-      })
-    ).importResult;
-    expect(findPendingRows(result).map((row) => row.rowIndex)).toEqual([1]);
-  });
-
-  it.each([
-    ["correct-scope", "scope", null],
-    ["correct-scope", "scope", "invalid"],
-    ["reclassify", "gpcRefNo", null],
-    ["reclassify", "gpcRefNo", "invalid"],
-  ])(
-    "holds a conflict with %s %s set to %s",
-    async (reviewDecision, field, value) => {
-      const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,3,6300\n";
-      const file = {
-        id: "invalid-final",
-        fileType: "csv",
-        data: Buffer.from(csv),
-        mappingConfiguration: {},
-        validationResults: {
-          detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-        },
-      } as unknown as Parameters<typeof buildImportResult>[0];
-      const initial = (await buildImportResult(file)).importResult;
-      const result = (
-        await buildImportResult(file, {
-          rowDecisions: {
-            "0": {
-              reviewDecision,
-              [field]: value,
-              decisionFileId: file.id,
-              decisionToken: initial.rows[0].review?.decisionToken,
-              decisionRef: "III.4.3",
-              decisionScope: "3",
-              decisionValue: 6300,
-            },
-          },
-        })
-      ).importResult;
-      expect(findPendingRows(result)).toHaveLength(1);
-    },
-  );
 
   it("applies a reviewed scope correction to a structured import", async () => {
     const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
@@ -604,6 +480,108 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
     ).toBe("3");
   });
 
+  it("does not let a keep decision dismiss an I.4.4 scope conflict", async () => {
+    const csv = "GPC ref. no.,Scope,Total CO2e\nI.4.4,3,42\n";
+    const file = {
+      id: "i44-keep-file",
+      fileType: "csv",
+      data: Buffer.from(csv),
+      mappingConfiguration: {},
+      validationResults: {
+        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+      },
+    } as unknown as Parameters<typeof buildImportResult>[0];
+    const initial = await buildImportResult(file);
+    const token = initial.importResult.rows[0].review?.decisionToken;
+    const { importResult } = await buildImportResult(file, {
+      columnMappings: {},
+      rowDecisions: {
+        "0": {
+          reviewDecision: "keep",
+          decisionFileId: "i44-keep-file",
+          decisionToken: token,
+          decisionRef: "I.4.4",
+          decisionScope: "3",
+          decisionValue: 42,
+        },
+      },
+    });
+    expect(findPendingRows(importResult)).toEqual([
+      expect.objectContaining({
+        suggestedRefNo: "I.4.4",
+        expectedScope: 1,
+      }),
+    ]);
+  });
+
+  it("keeps a second identical conflict pending when only the first row is decided", async () => {
+    const csv =
+      "GPC ref. no.,Scope,Total CO2e\nIII.4.3,3,6300\nIII.4.3,3,6300\n";
+    const file = {
+      id: "duplicate-fixture",
+      fileType: "csv",
+      data: Buffer.from(csv),
+      mappingConfiguration: {},
+      validationResults: {
+        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+      },
+    } as unknown as Parameters<typeof buildImportResult>[0];
+    const initial = (await buildImportResult(file)).importResult;
+    const decision = {
+      reviewDecision: "correct-scope",
+      decisionFileId: file.id,
+      decisionToken: initial.rows[0].review?.decisionToken,
+      decisionRef: "III.4.3",
+      decisionScope: "3",
+      decisionValue: 6300,
+      scope: "1",
+    };
+    const result = (
+      await buildImportResult(file, {
+        rowDecisions: { "0": decision, "1": decision },
+      })
+    ).importResult;
+    expect(findPendingRows(result).map((row) => row.rowIndex)).toEqual([1]);
+  });
+
+  it.each([
+    ["correct-scope", "scope", null],
+    ["correct-scope", "scope", "invalid"],
+    ["reclassify", "gpcRefNo", null],
+    ["reclassify", "gpcRefNo", "invalid"],
+  ] as const)(
+    "holds a conflict with %s %s set to %s",
+    async (reviewDecision, field, value) => {
+      const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,3,6300\n";
+      const file = {
+        id: "invalid-final",
+        fileType: "csv",
+        data: Buffer.from(csv),
+        mappingConfiguration: {},
+        validationResults: {
+          detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+        },
+      } as unknown as Parameters<typeof buildImportResult>[0];
+      const initial = (await buildImportResult(file)).importResult;
+      const result = (
+        await buildImportResult(file, {
+          rowDecisions: {
+            "0": {
+              reviewDecision,
+              [field]: value,
+              decisionFileId: file.id,
+              decisionToken: initial.rows[0].review?.decisionToken,
+              decisionRef: "III.4.3",
+              decisionScope: "3",
+              decisionValue: 6300,
+            },
+          },
+        })
+      ).importResult;
+      expect(findPendingRows(result)).toHaveLength(1);
+    },
+  );
+
   it("rejects a decision made for another file even if row values match", async () => {
     const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
     const file = {
@@ -672,24 +650,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
     expect(findPendingRows(importResult)).toHaveLength(1);
   });
 
-  it("keeps the model's original scope text when its normalized value differs", async () => {
-    const result = await ECRFImportService.fromExtractedRows([
-      {
-        year: 2022,
-        sector: "Waste",
-        subsector: "Wastewater Treatment And Discharge",
-        category: null,
-        gpcRefNo: "III.4.3",
-        scope: "3",
-        originalScope: "Scope 3",
-        refSource: "document",
-        totalCO2e: 6300,
-      },
-    ]);
-    expect(result.rows[0].review?.scope).toBe("Scope 3");
-    expect(result.rows[0].review?.finalScope).toBe("3");
-  });
-
   it("does not allow a review decision to create a new reference and scope conflict", async () => {
     const importedFile = {
       id: "pdf-fixture",
@@ -750,30 +710,124 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         },
         validationResults: {},
       } as unknown as Parameters<typeof buildImportResult>[0];
-      const { importResult } = await buildImportResult(file, { "0": override });
+      const { importResult } = await buildImportResult(file, {
+        "0": override,
+      });
       expect(findPendingRows(importResult)).toHaveLength(1);
     },
   );
+
+  it("does not apply a forged review decision to a row that needs no review", async () => {
+    const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,6300\n";
+    const importedFile = {
+      id: "file-safe",
+      fileType: "csv",
+      data: Buffer.from(csv),
+      mappingConfiguration: {},
+      validationResults: {
+        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+      },
+    } as unknown as Parameters<typeof buildImportResult>[0];
+    const initial = await buildImportResult(importedFile);
+    const { importResult } = await buildImportResult(importedFile, {
+      columnMappings: {},
+      rowDecisions: {
+        "0": {
+          reviewDecision: "skip",
+          decisionFileId: "file-safe",
+          decisionToken: initial.importResult.rows[0].review?.decisionToken,
+          decisionRef: "III.4.1",
+          decisionScope: "1",
+          decisionValue: 6300,
+        },
+      },
+    });
+    expect(importResult.rows[0].issue).not.toBe("skipped-in-review");
+  });
+
+  it("warns without blocking, and does not infer the scope, when a structured row has an invalid scope", async () => {
+    const headers = ["GPC ref. no.", "Scope", "Total CO2e"];
+    const sheet = {
+      name: "Inventory",
+      headers,
+      rows: [
+        {
+          [headers[0]]: "III.4.1",
+          [headers[1]]: "unknown",
+          [headers[2]]: 42,
+        },
+      ],
+      rowNumbers: [2],
+    };
+    const result = await ECRFImportService.processECRFFile(
+      {
+        primarySheet: sheet,
+        sheets: [sheet],
+      } as unknown as ParsedFileData,
+      { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+    );
+    const preview = await previewImportRows(
+      result,
+      InventoryTypeEnum.GPC_BASIC,
+    );
+    expect(preview.pendingRows).toBe(0);
+    // The spreadsheet path never sets a final scope, so the row stays a warning.
+    expect(preview.scopeWarnings).toMatchObject([
+      {
+        rowNumber: 2,
+        gpcRefNo: "III.4.1",
+        scope: "unknown",
+        scopeOrigin: "none",
+      },
+    ]);
+    expect(preview.inferredScopeRows).toEqual([]);
+  });
+
+  it("warns about an invalid scope when the reference is inferred from labels, without inferring the scope", async () => {
+    const headers = ["Sector", "Subsector", "Scope", "Total CO2e"];
+    const sheet = {
+      name: "Inventory",
+      headers,
+      rows: [
+        {
+          Sector: "Stationary Energy",
+          Subsector: "Residential Buildings",
+          Scope: "unknown",
+          "Total CO2e": 42,
+        },
+      ],
+      rowNumbers: [2],
+    };
+    const result = await ECRFImportService.processECRFFile(
+      {
+        primarySheet: sheet,
+        sheets: [sheet],
+      } as unknown as ParsedFileData,
+      { sector: 0, subsector: 1, scope: 2, totalCO2e: 3 },
+    );
+    const preview = await previewImportRows(
+      result,
+      InventoryTypeEnum.GPC_BASIC,
+    );
+    expect(preview.pendingRows).toBe(0);
+    // The spreadsheet path never sets a final scope, so the row stays a warning.
+    expect(preview.scopeWarnings).toMatchObject([
+      {
+        rowNumber: 2,
+        gpcRefNo: "I.1.1",
+        scope: "unknown",
+        scopeOrigin: "none",
+      },
+    ]);
+    expect(preview.inferredScopeRows).toEqual([]);
+  });
 
   describe("legacy per-row overrides and the final reference/scope pair", () => {
     const legacyFile = () =>
       ({
         id: "legacy-final-pair",
         fileType: "pdf",
-        mappingConfiguration: {
-          rows: [
-            {
-              year: 2022,
-              sector: "Stationary Energy",
-              subsector: "Residential buildings",
-              category: null,
-              gpcRefNo: "I.1.1",
-              scope: "1",
-              refSource: "document",
-              totalCO2e: 6300,
-            },
-          ],
-        },
+        mappingConfiguration: { rows: legacyRows() },
         validationResults: {},
       }) as unknown as Parameters<typeof buildImportResult>[0];
 
@@ -808,34 +862,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         expect(findPendingRows(importResult)).toHaveLength(0);
       }
     });
-  });
-
-  it("does not apply a forged review decision to a row that needs no review", async () => {
-    const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,6300\n";
-    const importedFile = {
-      id: "file-safe",
-      fileType: "csv",
-      data: Buffer.from(csv),
-      mappingConfiguration: {},
-      validationResults: {
-        detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-      },
-    } as unknown as Parameters<typeof buildImportResult>[0];
-    const initial = await buildImportResult(importedFile);
-    const { importResult } = await buildImportResult(importedFile, {
-      columnMappings: {},
-      rowDecisions: {
-        "0": {
-          reviewDecision: "skip",
-          decisionFileId: "file-safe",
-          decisionToken: initial.importResult.rows[0].review?.decisionToken,
-          decisionRef: "III.4.1",
-          decisionScope: "1",
-          decisionValue: 6300,
-        },
-      },
-    });
-    expect(importResult.rows[0].issue).not.toBe("skipped-in-review");
   });
 
   it("saves a manual activity on III.x.3 and leaves III.x.2 alone", async () => {
@@ -1070,19 +1096,22 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       ["found, table heading", "Efluentes gerados fora do município", true],
       ["found but ambiguous", "Wastewater Treatment & Discharge", true],
       ["not found", "Imported from neighbouring cities", false],
-    ])("keeps the row held when the quote is %s", async (_, quote, found) => {
-      const result = await pdfResult([
-        {
-          ...WASTEWATER,
-          gpcRefNo: "III.4.3",
-          directionEvidence: quote,
-          directionEvidenceFound: found,
-        },
-      ]);
-      const [pending] = findPendingRows(result);
-      expect(pending.quote).toBe(quote);
-      expect(pending.quoteFound).toBe(found);
-    });
+    ] as const)(
+      "keeps the row held when the quote is %s",
+      async (_name, quote, found) => {
+        const result = await pdfResult([
+          {
+            ...WASTEWATER,
+            gpcRefNo: "III.4.3",
+            directionEvidence: quote,
+            directionEvidenceFound: found,
+          },
+        ]);
+        const [pending] = findPendingRows(result);
+        expect(pending.quote).toBe(quote);
+        expect(pending.quoteFound).toBe(found);
+      },
+    );
 
     it("preserves a stated III.x.3 and does not hold it", async () => {
       const result = await pdfResult([
@@ -1133,11 +1162,54 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
     it("rejects a forged keep that changes an inferred reference", async () => {
       const result = await pdfResult(
         [{ ...WASTEWATER, gpcRefNo: "III.4.3", scope: "1" }],
-        { "0": { reviewDecision: "keep", gpcRefNo: "III.4.2", ...SEEN } },
+        {
+          "0": { reviewDecision: "keep", gpcRefNo: "III.4.2", ...SEEN },
+        },
       );
       expect(result.rows[0].gpcRefNo).toBe("III.4.3");
       expect(findPendingRows(result)).toHaveLength(1);
     });
+
+    it("ignores a stale decision entirely", async () => {
+      const result = await pdfResult([{ ...WASTEWATER, gpcRefNo: "III.1.1" }], {
+        "0": {
+          reviewDecision: "reclassify",
+          gpcRefNo: "III.2.1",
+          decisionRef: "III.4.3",
+          decisionValue: 9,
+        },
+      });
+      expect(result.rows[0].gpcRefNo).toBe("III.1.1");
+    });
+
+    it.each([
+      { reviewDecision: "confirmed", ...SEEN },
+      { reviewDecision: "keep" },
+      {
+        reviewDecision: "keep",
+        decisionRef: "III.1.3",
+        decisionValue: 6300,
+      },
+      {
+        reviewDecision: "keep",
+        decisionRef: "III.4.3",
+        decisionValue: 7,
+      },
+      { reviewDecision: "reclassify", ...SEEN },
+      { reviewDecision: "reclassify", gpcRefNo: "III.4.3", ...SEEN },
+      { totalCO2e: 7 },
+    ])(
+      "keeps the row held after an incomplete decision %j",
+      async (override) => {
+        const result = await pdfResult(
+          [{ ...WASTEWATER, gpcRefNo: "III.4.3" }],
+          {
+            "0": override,
+          },
+        );
+        expect(findPendingRows(result)).toHaveLength(1);
+      },
+    );
 
     it("stores a kept row as III.x.3, left out of the total", async () => {
       const { inventoryId } = await newInventory();
@@ -1156,7 +1228,11 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
     it("stores a reclassified row with the chosen reference, counted", async () => {
       const { inventoryId } = await newInventory();
       const result = await pdfResult([{ ...WASTEWATER, gpcRefNo: "III.4.3" }], {
-        "0": { reviewDecision: "reclassify", gpcRefNo: "III.4.1", ...SEEN },
+        "0": {
+          reviewDecision: "reclassify",
+          gpcRefNo: "III.4.1",
+          ...SEEN,
+        },
       });
       expect(findPendingRows(result)).toEqual([]);
       expect(findReviewRows(result)[0].suggestedRefNo).toBe("III.4.3");
@@ -1168,18 +1244,6 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       expect(stored.omitFromTotal).toBe(false);
       const results = await getEmissionResults(inventoryId);
       expect(results.totalEmissions.toNumber()).toBe(6_300_000);
-    });
-
-    it("ignores a stale decision entirely", async () => {
-      const result = await pdfResult([{ ...WASTEWATER, gpcRefNo: "III.1.1" }], {
-        "0": {
-          reviewDecision: "reclassify",
-          gpcRefNo: "III.2.1",
-          decisionRef: "III.4.3",
-          decisionValue: 9,
-        },
-      });
-      expect(result.rows[0].gpcRefNo).toBe("III.1.1");
     });
 
     it("does not store a skipped row", async () => {
@@ -1199,37 +1263,20 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       expect(stored.map((row) => row.gpcReferenceNumber)).toEqual(["III.4.1"]);
     });
 
-    it.each([
-      [{ reviewDecision: "confirmed", ...SEEN }],
-      [{ reviewDecision: "keep" }],
-      [{ reviewDecision: "keep", decisionRef: "III.1.3", decisionValue: 6300 }],
-      [{ reviewDecision: "keep", decisionRef: "III.4.3", decisionValue: 7 }],
-      [{ reviewDecision: "reclassify", ...SEEN }],
-      [{ reviewDecision: "reclassify", gpcRefNo: "III.4.3", ...SEEN }],
-      [{ totalCO2e: 7 }],
-    ])(
-      "keeps the row held after an incomplete decision %j",
-      async (override) => {
-        const result = await pdfResult(
-          [{ ...WASTEWATER, gpcRefNo: "III.4.3" }],
-          {
-            "0": override,
-          },
-        );
-        expect(findPendingRows(result)).toHaveLength(1);
-      },
-    );
-
     describe("approve route", () => {
       let testData: TestData;
       let importedFileId: string;
       let inventoryId: string;
       const params = () =>
         Promise.resolve({ city: testData.cityId, inventory: inventoryId });
-      const approve = (mappingOverrides?: Record<string, unknown>) =>
-        approveImport(mockRequest({ importedFileId, mappingOverrides }), {
-          params: params(),
-        });
+      const approve = (
+        mappingOverrides?: Record<string, unknown>,
+        fileId = importedFileId,
+      ) =>
+        approveImport(
+          mockRequest({ importedFileId: fileId, mappingOverrides }),
+          { params: params() },
+        );
       const tokenFor = async (id: string) => {
         const file = await db.models.ImportedInventoryFile.findByPk(id);
         return (await buildImportResult(file!)).importResult.rows[0].review
@@ -1247,6 +1294,34 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           "background inventory catalog synchronization did not finish",
         );
       };
+      const waitForStatus = async (id: string) => {
+        for (let i = 0; i < 100; i++) {
+          const file = await db.models.ImportedInventoryFile.findByPk(id);
+          if (
+            file?.importStatus === ImportStatusEnum.COMPLETED ||
+            file?.importStatus === ImportStatusEnum.FAILED
+          )
+            return file;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw new Error("import worker did not finish");
+      };
+      const createCsvImport = (id: string, fileName: string, csv: string) =>
+        db.models.ImportedInventoryFile.create({
+          id,
+          userId: testUserID,
+          cityId: testData.cityId,
+          inventoryId,
+          fileName,
+          originalFileName: fileName,
+          fileType: "csv",
+          fileSize: Buffer.byteLength(csv),
+          data: Buffer.from(csv),
+          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
+          validationResults: {
+            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
+          },
+        });
 
       beforeAll(async () => {
         setupTests();
@@ -1267,6 +1342,9 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         });
         inventoryId = inventory.inventoryId;
         inventoryIds.push(inventoryId);
+      });
+
+      beforeEach(async () => {
         importedFileId = randomUUID();
         await db.models.ImportedInventoryFile.create({
           id: importedFileId,
@@ -1287,18 +1365,17 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
         });
       });
 
-      beforeEach(async () => {
+      afterEach(async () => {
         await db.models.NativeInputCatalog.destroy({
           where: { kind: "inventory_import", sourceId: inventoryId },
+        });
+        await db.models.ImportedInventoryFile.destroy({
+          where: { id: importedFileId },
         });
         await db.models.InventoryValue.destroy({ where: { inventoryId } });
       });
 
       afterAll(async () => {
-        await db.models.ImportedInventoryFile.destroy({
-          where: { id: importedFileId },
-        });
-        await db.models.InventoryValue.destroy({ where: { inventoryId } });
         await db.models.Inventory.destroy({ where: { inventoryId } });
         await cleanupTestData(testData);
         teardownTests();
@@ -1325,30 +1402,14 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           fileSize: 1,
           data: Buffer.from("x"),
           importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          mappingConfiguration: {
-            rows: [
-              {
-                year: 2022,
-                sector: "Stationary Energy",
-                subsector: "Residential buildings",
-                category: null,
-                gpcRefNo: "I.1.1",
-                scope: "1",
-                refSource: "document",
-                totalCO2e: 6300,
-              },
-            ],
-          },
+          mappingConfiguration: { rows: legacyRows() },
           rowCount: 1,
           validationResults: { errors: [], warnings: [] },
         });
         try {
-          const response = await approveImport(
-            mockRequest({
-              importedFileId: legacyId,
-              mappingOverrides: { "0": { gpcRefNo: "I.4.3", scope: "1" } },
-            }),
-            { params: params() },
+          const response = await approve(
+            { "0": { gpcRefNo: "I.4.3", scope: "1" } },
+            legacyId,
           );
           await expectStatusCode(response, 409);
           const file = await db.models.ImportedInventoryFile.findByPk(legacyId);
@@ -1356,7 +1417,9 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
             ImportStatusEnum.WAITING_FOR_APPROVAL,
           );
           expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
           ).toBe(0);
         } finally {
           await db.models.ImportedInventoryFile.destroy({
@@ -1375,26 +1438,9 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       it("rejects a CSV with an unresolved scope conflict", async () => {
         const csvId = randomUUID();
         const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
-        await db.models.ImportedInventoryFile.create({
-          id: csvId,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "review.csv",
-          originalFileName: "review.csv",
-          fileType: "csv",
-          fileSize: Buffer.byteLength(csv),
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
+        await createCsvImport(csvId, "review.csv", csv);
         try {
-          const response = await approveImport(
-            mockRequest({ importedFileId: csvId }),
-            { params: params() },
-          );
+          const response = await approve(undefined, csvId);
           await expectStatusCode(response, 409);
         } finally {
           await db.models.ImportedInventoryFile.destroy({
@@ -1406,28 +1452,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
       it("starts only one import for simultaneous approvals", async () => {
         const csvId = randomUUID();
         const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-        await db.models.ImportedInventoryFile.create({
-          id: csvId,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "concurrent.csv",
-          originalFileName: "concurrent.csv",
-          fileType: "csv",
-          fileSize: Buffer.byteLength(csv),
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
+        await createCsvImport(csvId, "concurrent.csv", csv);
         try {
           const responses = await Promise.all(
-            [1, 2].map(() =>
-              approveImport(mockRequest({ importedFileId: csvId }), {
-                params: params(),
-              }),
-            ),
+            [1, 2].map(() => approve(undefined, csvId)),
           );
           expect(
             responses.filter((response) => response.status === 202),
@@ -1435,53 +1463,24 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           expect(
             responses.filter((response) => response.status !== 202),
           ).toHaveLength(1);
-          let status: ImportStatusEnum | undefined;
-          for (let i = 0; i < 100; i++) {
-            status = (await db.models.ImportedInventoryFile.findByPk(csvId))
-              ?.importStatus;
-            if (
-              status === ImportStatusEnum.COMPLETED ||
-              status === ImportStatusEnum.FAILED
-            )
-              break;
-            await new Promise((resolve) => setTimeout(resolve, 100));
-          }
-          expect(status).toBe(ImportStatusEnum.COMPLETED);
+          expect((await waitForStatus(csvId)).importStatus).toBe(
+            ImportStatusEnum.COMPLETED,
+          );
           await waitForCatalog(csvId);
         } finally {
           await db.models.ImportedInventoryFile.destroy({
             where: { id: csvId },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
       });
 
       it("does not start two different files on the same inventory at once", async () => {
         const ids = [randomUUID(), randomUUID()];
         const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-        for (const id of ids)
-          await db.models.ImportedInventoryFile.create({
-            id,
-            userId: testUserID,
-            cityId: testData.cityId,
-            inventoryId,
-            fileName: "concurrent.csv",
-            originalFileName: "concurrent.csv",
-            fileType: "csv",
-            fileSize: Buffer.byteLength(csv),
-            data: Buffer.from(csv),
-            importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-            validationResults: {
-              detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-            },
-          });
+        for (const id of ids) await createCsvImport(id, "concurrent.csv", csv);
         try {
           const responses = await Promise.all(
-            ids.map((id) =>
-              approveImport(mockRequest({ importedFileId: id }), {
-                params: params(),
-              }),
-            ),
+            ids.map((id) => approve(undefined, id)),
           );
           const accepted = responses
             .map((r, i) => (r.status === 202 ? ids[i] : null))
@@ -1489,10 +1488,11 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           expect(accepted).toHaveLength(1);
           await waitForCatalog(accepted[0]!);
         } finally {
-          await db.models.ImportedInventoryFile.destroy({ where: { id: ids } });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
+          await db.models.ImportedInventoryFile.destroy({
+            where: { id: ids },
+          });
         }
-      }, 20000);
+      });
 
       it("does not let a bulk import start while a screen import owns the inventory", async () => {
         const activeId = randomUUID();
@@ -1527,9 +1527,8 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
               originalFileName: ["active.csv", "bulk-concurrency-test.csv"],
             },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
-      }, 20000);
+      });
 
       it("marks a failed bulk import failed and rolls back all rows", async () => {
         const csv =
@@ -1550,22 +1549,144 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
             }),
           ).rejects.toThrow();
           const file = await db.models.ImportedInventoryFile.findOne({
-            where: { inventoryId, originalFileName: "bulk-failure-test.csv" },
+            where: {
+              inventoryId,
+              originalFileName: "bulk-failure-test.csv",
+            },
           });
           expect(file?.importStatus).toBe(ImportStatusEnum.FAILED);
           expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
           ).toBe(0);
         } finally {
           await db.sequelize!.query(
             'DROP TRIGGER IF EXISTS cc1201_bulk_fail ON "InventoryValue"; DROP FUNCTION IF EXISTS cc1201_bulk_fail();',
           );
           await db.models.ImportedInventoryFile.destroy({
-            where: { inventoryId, originalFileName: "bulk-failure-test.csv" },
+            where: {
+              inventoryId,
+              originalFileName: "bulk-failure-test.csv",
+            },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
-      }, 20000);
+      });
+
+      it("rolls back a failed import and requires review after a new upload", async () => {
+        const failedId = randomUUID();
+        const retryId = randomUUID();
+        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
+        const decisionFor = async (fileId: string) => ({
+          columnMappings: {},
+          rowDecisions: {
+            "0": {
+              reviewDecision: "correct-scope",
+              decisionFileId: fileId,
+              decisionToken: await tokenFor(fileId),
+              scope: "1",
+              decisionRef: "III.4.3",
+              decisionScope: "Scope 3",
+              decisionValue: 6300,
+            },
+          },
+        });
+        const createFile = (id: string) =>
+          createCsvImport(id, "retry.csv", csv);
+        await createFile(failedId);
+        await db.sequelize!.query(`
+          CREATE FUNCTION cc1201_test_reject_completion() RETURNS trigger AS $$
+          BEGIN
+            IF NEW.id = '${failedId}'::uuid AND NEW.import_status = 'completed' THEN
+              RAISE EXCEPTION 'simulated completion failure';
+            END IF;
+            RETURN NEW;
+          END; $$ LANGUAGE plpgsql;
+          CREATE TRIGGER cc1201_test_reject_completion BEFORE UPDATE ON "ImportedInventoryFile"
+          FOR EACH ROW EXECUTE FUNCTION cc1201_test_reject_completion();
+        `);
+        try {
+          await expectStatusCode(
+            await approve(await decisionFor(failedId), failedId),
+            202,
+          );
+          const failed = await waitForStatus(failedId);
+          expect(failed.importStatus).toBe(ImportStatusEnum.FAILED);
+          expect(failed.reviewHistory).toBeNull();
+          expect(
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
+          ).toBe(0);
+          await createFile(retryId);
+          await expectStatusCode(await approve(undefined, retryId), 409);
+          await expectStatusCode(
+            await approve(await decisionFor(retryId), retryId),
+            202,
+          );
+          const completed = await waitForStatus(retryId);
+          expect(completed.importStatus).toBe(ImportStatusEnum.COMPLETED);
+          expect(completed.reviewHistory?.rows).toHaveLength(1);
+          await waitForCatalog(retryId);
+        } finally {
+          await db.sequelize!.query(
+            'DROP TRIGGER IF EXISTS cc1201_test_reject_completion ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_test_reject_completion();',
+          );
+          await db.models.ImportedInventoryFile.destroy({
+            where: { id: [failedId, retryId] },
+          });
+        }
+      });
+
+      it("rolls back all rows and history when one valid row fails to save", async () => {
+        const csvId = randomUUID();
+        const csv =
+          "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\nIII.4.2,3,42\n";
+        await createCsvImport(csvId, "row-failure.csv", csv);
+        await db.sequelize!.query(`
+          CREATE FUNCTION cc1201_test_reject_row() RETURNS trigger AS $$
+          BEGIN
+            IF NEW.inventory_id = '${inventoryId}'::uuid AND NEW.gpc_reference_number = 'III.4.2' THEN
+              RAISE EXCEPTION 'simulated row failure';
+            END IF;
+            RETURN NEW;
+          END; $$ LANGUAGE plpgsql;
+          CREATE TRIGGER cc1201_test_reject_row BEFORE INSERT ON "InventoryValue"
+          FOR EACH ROW EXECUTE FUNCTION cc1201_test_reject_row();
+        `);
+        try {
+          const mappingOverrides = {
+            columnMappings: {},
+            rowDecisions: {
+              "0": {
+                reviewDecision: "correct-scope",
+                decisionFileId: csvId,
+                decisionToken: await tokenFor(csvId),
+                scope: "1",
+                decisionRef: "III.4.3",
+                decisionScope: "Scope 3",
+                decisionValue: 6300,
+              },
+            },
+          };
+          await expectStatusCode(await approve(mappingOverrides, csvId), 202);
+          const file = await waitForStatus(csvId);
+          expect(file?.importStatus).toBe(ImportStatusEnum.FAILED);
+          expect(file?.reviewHistory).toBeNull();
+          expect(
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
+          ).toBe(0);
+        } finally {
+          await db.sequelize!.query(
+            'DROP TRIGGER IF EXISTS cc1201_test_reject_row ON "InventoryValue"; DROP FUNCTION IF EXISTS cc1201_test_reject_row();',
+          );
+          await db.models.ImportedInventoryFile.destroy({
+            where: { id: csvId },
+          });
+        }
+      });
 
       it.each([null, "invalid scope"])(
         "records the saved catalogue scope when the source scope is %s",
@@ -1597,46 +1718,30 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
               built.rows[0].scopeId,
             );
             expect(savedScope?.scopeName).toBe("1");
-            const response = await approveImport(
-              mockRequest({
-                importedFileId: id,
-                mappingOverrides: {
-                  rowDecisions: {
-                    "0": {
-                      reviewDecision: "keep",
-                      decisionFileId: id,
-                      decisionToken: built.rows[0].review?.decisionToken,
-                      decisionRef: "III.4.3",
-                      decisionScope: sourceScope,
-                      decisionValue: 6300,
-                    },
+            const response = await approve(
+              {
+                rowDecisions: {
+                  "0": {
+                    reviewDecision: "keep",
+                    decisionFileId: id,
+                    decisionToken: built.rows[0].review?.decisionToken,
+                    decisionRef: "III.4.3",
+                    decisionScope: sourceScope,
+                    decisionValue: 6300,
                   },
                 },
-              }),
-              { params: params() },
+              },
+              id,
             );
             await expectStatusCode(response, 202);
-            let completed = await db.models.ImportedInventoryFile.findByPk(id);
-            for (
-              let i = 0;
-              i < 100 && completed?.importStatus === ImportStatusEnum.IMPORTING;
-              i++
-            ) {
-              await new Promise((resolve) => setTimeout(resolve, 100));
-              completed = await db.models.ImportedInventoryFile.findByPk(id);
-            }
+            const completed = await waitForStatus(id);
             expect(completed?.importStatus).toBe(ImportStatusEnum.COMPLETED);
             expect(completed?.reviewHistory?.rows[0]).toMatchObject({
               originalScope: sourceScope,
               finalScope: "1",
             });
             const history = JSON.stringify(completed?.reviewHistory);
-            await expectStatusCode(
-              await approveImport(mockRequest({ importedFileId: id }), {
-                params: params(),
-              }),
-              400,
-            );
+            await expectStatusCode(await approve(undefined, id), 400);
             expect(
               JSON.stringify(
                 (await db.models.ImportedInventoryFile.findByPk(id))
@@ -1645,222 +1750,45 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
             ).toBe(history);
             expect(
               await db.models.InventoryValue.count({
-                where: { inventoryId, gpcReferenceNumber: "III.4.3" },
+                where: {
+                  inventoryId,
+                  gpcReferenceNumber: "III.4.3",
+                },
               }),
             ).toBe(1);
             await waitForCatalog(id);
           } finally {
-            await db.models.ImportedInventoryFile.destroy({ where: { id } });
-            await db.models.InventoryValue.destroy({ where: { inventoryId } });
+            await db.models.ImportedInventoryFile.destroy({
+              where: { id },
+            });
           }
         },
       );
 
-      it("imports the validated snapshot when the stored source changes on claim", async () => {
-        const id = randomUUID();
-        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-        await db.models.ImportedInventoryFile.create({
-          id,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "snapshot.csv",
-          originalFileName: "snapshot.csv",
-          fileType: "csv",
-          fileSize: csv.length,
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
-        await db.sequelize!
-          .query(`CREATE FUNCTION cc1201_change_source() RETURNS trigger AS $$ BEGIN
-          IF NEW.id = '${id}'::uuid AND NEW.import_status = 'importing' THEN
-            NEW.data = convert_to('GPC ref. no.,Scope,Total CO2e' || chr(10) || 'III.4.2,3,99' || chr(10), 'UTF8');
-          END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
-          CREATE TRIGGER cc1201_change_source BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_change_source();`);
-        try {
-          await expectStatusCode(
-            await approveImport(mockRequest({ importedFileId: id }), {
-              params: params(),
-            }),
-            202,
-          );
-          let file = await db.models.ImportedInventoryFile.findByPk(id);
-          for (
-            let i = 0;
-            i < 100 && file?.importStatus === ImportStatusEnum.IMPORTING;
-            i++
-          ) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            file = await db.models.ImportedInventoryFile.findByPk(id);
-          }
-          expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
-          const values = await db.models.InventoryValue.findAll({
-            where: { inventoryId },
-          });
-          expect(values.map((value) => value.gpcReferenceNumber)).toEqual([
-            "III.4.1",
-          ]);
-          await waitForCatalog(id);
-        } finally {
-          await db.sequelize!.query(
-            'DROP TRIGGER IF EXISTS cc1201_change_source ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_change_source();',
-          );
-          await db.models.ImportedInventoryFile.destroy({ where: { id } });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
-        }
-      });
-
-      it("rolls back a stale worker without failing the active attempt", async () => {
-        const id = randomUUID();
-        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-        await db.models.ImportedInventoryFile.create({
-          id,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "stale.csv",
-          originalFileName: "stale.csv",
-          fileType: "csv",
-          fileSize: csv.length,
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
-        await db.sequelize!
-          .query(`CREATE FUNCTION cc1201_stale_claim() RETURNS trigger AS $$ BEGIN
-          IF NEW.id = '${id}'::uuid AND OLD.import_status = 'waiting_for_approval' AND NEW.import_status = 'importing' THEN
-            NEW.mapping_configuration = jsonb_set(NEW.mapping_configuration::jsonb, '{approvalAttemptId}', to_jsonb('new-attempt'::text));
-          END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
-          CREATE TRIGGER cc1201_stale_claim BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_stale_claim();`);
-        try {
-          await expectStatusCode(
-            await approveImport(mockRequest({ importedFileId: id }), {
-              params: params(),
-            }),
-            202,
-          );
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          const file = await db.models.ImportedInventoryFile.findByPk(id);
-          expect(file?.importStatus).toBe(ImportStatusEnum.IMPORTING);
-          expect(file?.reviewHistory).toBeNull();
-          expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
-          ).toBe(0);
-        } finally {
-          await db.sequelize!.query(
-            'DROP TRIGGER IF EXISTS cc1201_stale_claim ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_stale_claim();',
-          );
-          await db.models.ImportedInventoryFile.destroy({ where: { id } });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
-        }
-      });
-
-      it("keeps a committed import completed when a follow-up fails", async () => {
-        const id = randomUUID();
-        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
-        await db.models.ImportedInventoryFile.create({
-          id,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "followup.csv",
-          originalFileName: "followup.csv",
-          fileType: "csv",
-          fileSize: csv.length,
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
-        const reload = jest
-          .spyOn(db.models.ImportedInventoryFile.prototype, "reload")
-          .mockRejectedValueOnce(new Error("follow-up failed"));
-        try {
-          await expectStatusCode(
-            await approveImport(mockRequest({ importedFileId: id }), {
-              params: params(),
-            }),
-            202,
-          );
-          let file = await db.models.ImportedInventoryFile.findByPk(id);
-          for (
-            let i = 0;
-            i < 100 && file?.importStatus === ImportStatusEnum.IMPORTING;
-            i++
-          ) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            file = await db.models.ImportedInventoryFile.findByPk(id);
-          }
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          file = await db.models.ImportedInventoryFile.findByPk(id);
-          expect(reload).toHaveBeenCalled();
-          expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
-          expect(file?.reviewHistory).not.toBeNull();
-          expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
-          ).toBe(1);
-        } finally {
-          reload.mockRestore();
-          await db.models.ImportedInventoryFile.destroy({ where: { id } });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
-        }
-      });
-
       it("persists the reviewed scope decision when the import completes", async () => {
         const csvId = randomUUID();
         const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
-        await db.models.ImportedInventoryFile.create({
-          id: csvId,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "corrected.csv",
-          originalFileName: "corrected.csv",
-          fileType: "csv",
-          fileSize: Buffer.byteLength(csv),
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
+        await createCsvImport(csvId, "corrected.csv", csv);
         try {
-          const response = await approveImport(
-            mockRequest({
-              importedFileId: csvId,
-              mappingOverrides: {
-                columnMappings: {},
-                rowDecisions: {
-                  "0": {
-                    reviewDecision: "correct-scope",
-                    decisionFileId: csvId,
-                    decisionToken: await tokenFor(csvId),
-                    scope: "1",
-                    decisionRef: "III.4.3",
-                    decisionScope: "Scope 3",
-                    decisionValue: 6300,
-                  },
+          const response = await approve(
+            {
+              columnMappings: {},
+              rowDecisions: {
+                "0": {
+                  reviewDecision: "correct-scope",
+                  decisionFileId: csvId,
+                  decisionToken: await tokenFor(csvId),
+                  scope: "1",
+                  decisionRef: "III.4.3",
+                  decisionScope: "Scope 3",
+                  decisionValue: 6300,
                 },
               },
-            }),
-            { params: params() },
+            },
+            csvId,
           );
           await expectStatusCode(response, 202);
-          let file = await db.models.ImportedInventoryFile.findByPk(csvId);
-          for (
-            let i = 0;
-            i < 100 && file?.importStatus === ImportStatusEnum.IMPORTING;
-            i++
-          ) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            file = await db.models.ImportedInventoryFile.findByPk(csvId);
-          }
+          const file = await waitForStatus(csvId);
           expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
           await waitForCatalog(csvId);
           expect(file?.reviewHistory?.rows).toEqual(
@@ -1882,183 +1810,106 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           await db.models.ImportedInventoryFile.destroy({
             where: { id: csvId },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
       });
 
-      it("rolls back a failed import and requires review after a new upload", async () => {
-        const failedId = randomUUID();
-        const retryId = randomUUID();
-        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\n";
-        const decisionFor = async (fileId: string) => ({
-          columnMappings: {},
-          rowDecisions: {
-            "0": {
-              reviewDecision: "correct-scope",
-              decisionFileId: fileId,
-              decisionToken: await tokenFor(fileId),
-              scope: "1",
-              decisionRef: "III.4.3",
-              decisionScope: "Scope 3",
-              decisionValue: 6300,
-            },
-          },
-        });
-        const createFile = (id: string) =>
-          db.models.ImportedInventoryFile.create({
-            id,
-            userId: testUserID,
-            cityId: testData.cityId,
-            inventoryId,
-            fileName: "retry.csv",
-            originalFileName: "retry.csv",
-            fileType: "csv",
-            fileSize: Buffer.byteLength(csv),
-            data: Buffer.from(csv),
-            importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-            validationResults: {
-              detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-            },
-          });
-        const submit = (
-          id: string,
-          mappingOverrides?: Record<string, unknown>,
-        ) =>
-          approveImport(mockRequest({ importedFileId: id, mappingOverrides }), {
-            params: params(),
-          });
-        const waitForStatus = async (id: string) => {
-          for (let i = 0; i < 100; i++) {
-            const file = await db.models.ImportedInventoryFile.findByPk(id);
-            if (
-              file?.importStatus === ImportStatusEnum.COMPLETED ||
-              file?.importStatus === ImportStatusEnum.FAILED
-            )
-              return file;
-            await new Promise((resolve) => setTimeout(resolve, 100));
-          }
-          throw new Error("import worker did not finish");
-        };
-        await createFile(failedId);
-        await db.sequelize!.query(`
-          CREATE FUNCTION cc1201_test_reject_completion() RETURNS trigger AS $$
-          BEGIN
-            IF NEW.id = '${failedId}'::uuid AND NEW.import_status = 'completed' THEN
-              RAISE EXCEPTION 'simulated completion failure';
-            END IF;
-            RETURN NEW;
-          END; $$ LANGUAGE plpgsql;
-          CREATE TRIGGER cc1201_test_reject_completion BEFORE UPDATE ON "ImportedInventoryFile"
-          FOR EACH ROW EXECUTE FUNCTION cc1201_test_reject_completion();
-        `);
+      it("imports the validated snapshot when the stored source changes on claim", async () => {
+        const id = randomUUID();
+        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
+        await createCsvImport(id, "snapshot.csv", csv);
+        await db.sequelize!
+          .query(`CREATE FUNCTION cc1201_change_source() RETURNS trigger AS $$ BEGIN
+          IF NEW.id = '${id}'::uuid AND NEW.import_status = 'importing' THEN
+            NEW.data = convert_to('GPC ref. no.,Scope,Total CO2e' || chr(10) || 'III.4.2,3,99' || chr(10), 'UTF8');
+          END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
+          CREATE TRIGGER cc1201_change_source BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_change_source();`);
         try {
-          await expectStatusCode(
-            await submit(failedId, await decisionFor(failedId)),
-            202,
-          );
-          const failed = await waitForStatus(failedId);
-          expect(failed.importStatus).toBe(ImportStatusEnum.FAILED);
-          expect(failed.reviewHistory).toBeNull();
-          expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
-          ).toBe(0);
-          await createFile(retryId);
-          await expectStatusCode(await submit(retryId), 409);
-          await expectStatusCode(
-            await submit(retryId, await decisionFor(retryId)),
-            202,
-          );
-          const completed = await waitForStatus(retryId);
-          expect(completed.importStatus).toBe(ImportStatusEnum.COMPLETED);
-          expect(completed.reviewHistory?.rows).toHaveLength(1);
-          await waitForCatalog(retryId);
+          await expectStatusCode(await approve(undefined, id), 202);
+          const file = await waitForStatus(id);
+          expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
+          const values = await db.models.InventoryValue.findAll({
+            where: { inventoryId },
+          });
+          expect(values.map((value) => value.gpcReferenceNumber)).toEqual([
+            "III.4.1",
+          ]);
+          await waitForCatalog(id);
         } finally {
           await db.sequelize!.query(
-            'DROP TRIGGER IF EXISTS cc1201_test_reject_completion ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_test_reject_completion();',
+            'DROP TRIGGER IF EXISTS cc1201_change_source ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_change_source();',
           );
           await db.models.ImportedInventoryFile.destroy({
-            where: { id: [failedId, retryId] },
+            where: { id },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
-      }, 20000);
+      });
 
-      it("rolls back all rows and history when one valid row fails to save", async () => {
-        const csvId = randomUUID();
-        const csv =
-          "GPC ref. no.,Scope,Total CO2e\nIII.4.3,Scope 3,6300\nIII.4.2,3,42\n";
-        await db.models.ImportedInventoryFile.create({
-          id: csvId,
-          userId: testUserID,
-          cityId: testData.cityId,
-          inventoryId,
-          fileName: "row-failure.csv",
-          originalFileName: "row-failure.csv",
-          fileType: "csv",
-          fileSize: Buffer.byteLength(csv),
-          data: Buffer.from(csv),
-          importStatus: ImportStatusEnum.WAITING_FOR_APPROVAL,
-          validationResults: {
-            detectedColumns: { gpcRefNo: 0, scope: 1, totalCO2e: 2 },
-          },
-        });
-        await db.sequelize!.query(`
-          CREATE FUNCTION cc1201_test_reject_row() RETURNS trigger AS $$
-          BEGIN
-            IF NEW.inventory_id = '${inventoryId}'::uuid AND NEW.gpc_reference_number = 'III.4.2' THEN
-              RAISE EXCEPTION 'simulated row failure';
-            END IF;
-            RETURN NEW;
-          END; $$ LANGUAGE plpgsql;
-          CREATE TRIGGER cc1201_test_reject_row BEFORE INSERT ON "InventoryValue"
-          FOR EACH ROW EXECUTE FUNCTION cc1201_test_reject_row();
-        `);
+      it("rolls back a stale worker without failing the active attempt", async () => {
+        const id = randomUUID();
+        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
+        await createCsvImport(id, "stale.csv", csv);
+        await db.sequelize!
+          .query(`CREATE FUNCTION cc1201_stale_claim() RETURNS trigger AS $$ BEGIN
+          IF NEW.id = '${id}'::uuid AND OLD.import_status = 'waiting_for_approval' AND NEW.import_status = 'importing' THEN
+            NEW.mapping_configuration = jsonb_set(NEW.mapping_configuration::jsonb, '{approvalAttemptId}', to_jsonb('new-attempt'::text));
+          END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
+          CREATE TRIGGER cc1201_stale_claim BEFORE UPDATE ON "ImportedInventoryFile" FOR EACH ROW EXECUTE FUNCTION cc1201_stale_claim();`);
         try {
-          const mappingOverrides = {
-            columnMappings: {},
-            rowDecisions: {
-              "0": {
-                reviewDecision: "correct-scope",
-                decisionFileId: csvId,
-                decisionToken: await tokenFor(csvId),
-                scope: "1",
-                decisionRef: "III.4.3",
-                decisionScope: "Scope 3",
-                decisionValue: 6300,
-              },
-            },
-          };
-          await expectStatusCode(
-            await approveImport(
-              mockRequest({ importedFileId: csvId, mappingOverrides }),
-              { params: params() },
-            ),
-            202,
+          await expectStatusCode(await approve(undefined, id), 202);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          const file = await db.models.ImportedInventoryFile.findByPk(id);
+          expect(file?.importStatus).toBe(ImportStatusEnum.IMPORTING);
+          expect(file?.reviewHistory).toBeNull();
+          expect(
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
+          ).toBe(0);
+        } finally {
+          await db.sequelize!.query(
+            'DROP TRIGGER IF EXISTS cc1201_stale_claim ON "ImportedInventoryFile"; DROP FUNCTION IF EXISTS cc1201_stale_claim();',
           );
-          let file = await db.models.ImportedInventoryFile.findByPk(csvId);
+          await db.models.ImportedInventoryFile.destroy({
+            where: { id },
+          });
+        }
+      });
+
+      it("keeps a committed import completed when a follow-up fails", async () => {
+        const id = randomUUID();
+        const csv = "GPC ref. no.,Scope,Total CO2e\nIII.4.1,1,42\n";
+        await createCsvImport(id, "followup.csv", csv);
+        const reload = jest
+          .spyOn(db.models.ImportedInventoryFile.prototype, "reload")
+          .mockRejectedValueOnce(new Error("follow-up failed"));
+        try {
+          await expectStatusCode(await approve(undefined, id), 202);
+          let file = await db.models.ImportedInventoryFile.findByPk(id);
           for (
             let i = 0;
             i < 100 && file?.importStatus === ImportStatusEnum.IMPORTING;
             i++
           ) {
             await new Promise((resolve) => setTimeout(resolve, 100));
-            file = await db.models.ImportedInventoryFile.findByPk(csvId);
+            file = await db.models.ImportedInventoryFile.findByPk(id);
           }
-          expect(file?.importStatus).toBe(ImportStatusEnum.FAILED);
-          expect(file?.reviewHistory).toBeNull();
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          file = await db.models.ImportedInventoryFile.findByPk(id);
+          expect(reload).toHaveBeenCalled();
+          expect(file?.importStatus).toBe(ImportStatusEnum.COMPLETED);
+          expect(file?.reviewHistory).not.toBeNull();
           expect(
-            await db.models.InventoryValue.count({ where: { inventoryId } }),
-          ).toBe(0);
+            await db.models.InventoryValue.count({
+              where: { inventoryId },
+            }),
+          ).toBe(1);
         } finally {
-          await db.sequelize!.query(
-            'DROP TRIGGER IF EXISTS cc1201_test_reject_row ON "InventoryValue"; DROP FUNCTION IF EXISTS cc1201_test_reject_row();',
-          );
+          reload.mockRestore();
           await db.models.ImportedInventoryFile.destroy({
-            where: { id: csvId },
+            where: { id },
           });
-          await db.models.InventoryValue.destroy({ where: { inventoryId } });
         }
-      }, 20000);
+      });
 
       it("accepts approval once the row has a decision", async () => {
         await expectStatusCode(
@@ -2073,20 +1924,10 @@ describe("real catalogue import of III.x.3 and VI.1", () => {
           202,
         );
         // The route returns before importing. Wait for the worker before
-        // afterAll removes the inventory it is writing to.
-        let status: ImportStatusEnum | undefined;
-        for (let i = 0; i < 100; i++) {
-          status = (
-            await db.models.ImportedInventoryFile.findByPk(importedFileId)
-          )?.importStatus;
-          if (
-            status === ImportStatusEnum.COMPLETED ||
-            status === ImportStatusEnum.FAILED
-          )
-            break;
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        expect(status).toBe(ImportStatusEnum.COMPLETED);
+        // afterEach removes the imported file and its values.
+        expect((await waitForStatus(importedFileId)).importStatus).toBe(
+          ImportStatusEnum.COMPLETED,
+        );
         await waitForCatalog(importedFileId);
       });
     });

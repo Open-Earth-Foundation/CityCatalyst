@@ -134,9 +134,7 @@ export const GET = apiHandler(async (req, { session, params }) => {
     );
   }
 
-  // Use PermissionService for access check only
-  await PermissionService.canAccessInventory(session, inventoryId);
-
+  // getInventoryWithTotalEmissions runs the same canAccessInventory check.
   const inventory = await InventoryService.getInventoryWithTotalEmissions(
     inventoryId,
     session,
@@ -347,6 +345,8 @@ export const DELETE = apiHandler(async (_req, { params, session }) => {
  *                       nullable: true
  *       400:
  *         description: Invalid request body
+ *       401:
+ *         description: Unauthorized - sign-in required, also for public inventories
  *       403:
  *         description: Forbidden - insufficient permissions
  *       404:

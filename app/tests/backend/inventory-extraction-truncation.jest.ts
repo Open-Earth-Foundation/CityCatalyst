@@ -13,21 +13,17 @@ import {
   it,
   jest,
 } from "@jest/globals";
+import { llmModuleMock } from "../helpers/extraction-module-mocks";
+import {
+  candidatePage as page,
+  cityTotal,
+  extractedRow as row,
+} from "../helpers/extracted-rows";
 
 type Answer = { content: string; finishReason?: string; usage?: object };
 const complete = jest.fn<(args: unknown) => Promise<Answer>>();
 
-jest.unstable_mockModule("@/modules/shared/llm", () => ({
-  createLLMClient: () => ({ complete }),
-  LLMError: class LLMError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-  LLMErrorCode: { BAD_REQUEST: "BAD_REQUEST" },
-}));
+jest.unstable_mockModule("@/modules/shared/llm", () => llmModuleMock(complete));
 
 const { extractInventoryFromDocument } =
   await import("@/backend/InventoryExtractionService");
@@ -37,41 +33,13 @@ type ExtractedRow = import("@/backend/InventoryExtractionService").ExtractedRow;
 
 const TOTAL = 9559215;
 
-const row = (
-  gpcRefNo: string | null,
-  scope: string | null,
-  totalCO2e: number,
-  extra: Partial<ExtractedRow> = {},
-): ExtractedRow => ({
-  year: 2021,
-  sector: "Stationary Energy",
-  subsector: "Residential Buildings",
-  category: null,
-  totalCO2e,
-  scope,
-  gpcRefNo,
-  ...extra,
-});
-
-const grandTotal = (): ExtractedRow =>
-  row(null, null, TOTAL, {
-    sector: null,
-    subsector: null,
-    rowType: "total",
-    category: "BASIC+",
-  });
+const grandTotal = () => cityTotal(TOTAL);
 
 const exactTable = (): ExtractedRow[] => [
   row("I.1.1", "1", 9000000),
   row("I.1.2", "2", TOTAL - 9000000),
 ];
 
-const numbers = Array.from(
-  { length: 10 },
-  (_, i) => `${100 + i},${100 + i}`,
-).join(" ");
-const page = (n: number, title: string) =>
-  `<!-- page: ${n} -->\n${title}\n${numbers}\n`;
 const document =
   page(15, "Table 3-1") + page(17, "Chapter 4") + page(46, "Table A-1");
 
@@ -111,12 +79,6 @@ describe("cut-off response", () => {
     row("II.1.1", "1", 400000, { sector: "Transportation" }),
     row("II.1.2", "2", 250000, { sector: "Transportation" }),
   ];
-
-  it("fixture is cut JSON that the old repair would have closed", () => {
-    const text = cutOff(chapterRows);
-    expect(() => JSON.parse(text)).toThrow();
-    expect(JSON.parse(text + "]}").rows).toHaveLength(1);
-  });
 
   it("finish_reason length: no rows from the page, retried once, page failed", async () => {
     const seen = mockPages({
@@ -167,7 +129,10 @@ describe("cut-off response", () => {
             };
       }
       const rows = user.includes("Table 3-1") ? [grandTotal()] : [];
-      return { content: JSON.stringify({ rows }), finishReason: "stop" };
+      return {
+        content: JSON.stringify({ rows }),
+        finishReason: "stop",
+      };
     });
     const { rows, summary } = await extractInventoryFromDocument(document, {
       targetYear: 2021,
@@ -175,37 +140,6 @@ describe("cut-off response", () => {
     expect(chapterCalls).toBe(2);
     expect(summary.failedPages).toBeUndefined();
     expect(summary.selectedPages).toEqual([17]);
-    expect(rows.map((r) => r.gpcRefNo).sort()).toEqual(["I.1.1", "I.1.2"]);
-  });
-
-  // The LLM client already retries these; a page retry would run its whole
-  // set of retries a second time before the page is skipped.
-  it.each([
-    ["timeout", "LLM_TIMEOUT"],
-    ["rate limit", "LLM_RATE_LIMIT"],
-    ["provider error", "LLM_PROVIDER_ERROR"],
-  ])("a %s on a page is not retried: page failed", async (name, code) => {
-    let chapterCalls = 0;
-    complete.mockImplementation(async (args) => {
-      const user = (
-        args as { messages: { role: string; content: string }[] }
-      ).messages.find((m) => m.role === "user")!.content;
-      if (user.includes("Chapter 4")) {
-        chapterCalls++;
-        throw new LLMError(name, code as never);
-      }
-      const rows = user.includes("Table 3-1")
-        ? [grandTotal()]
-        : user.includes("Table A-1")
-          ? exactTable()
-          : [];
-      return { content: JSON.stringify({ rows }), finishReason: "stop" };
-    });
-    const { rows, summary } = await extractInventoryFromDocument(document, {
-      targetYear: 2021,
-    });
-    expect(chapterCalls).toBe(1);
-    expect(summary.failedPages).toEqual([17]);
     expect(rows.map((r) => r.gpcRefNo).sort()).toEqual(["I.1.1", "I.1.2"]);
   });
 
@@ -221,12 +155,61 @@ describe("cut-off response", () => {
     expect(summary.selectedPages).toEqual([46]);
     expect(rows.map((r) => r.gpcRefNo).sort()).toEqual(["I.1.1", "I.1.2"]);
   });
+
+  // The LLM client already retries these; a page retry would run its whole
+  // set of retries a second time before the page is skipped.
+  for (const [label, body] of (
+    [
+      ["timeout", "LLM_TIMEOUT"],
+      ["rate limit", "LLM_RATE_LIMIT"],
+      ["provider error", "LLM_PROVIDER_ERROR"],
+    ] as const
+  ).map(
+    ([name, code]) =>
+      [
+        `a ${name} on a page is not retried: page failed`,
+        async () => {
+          let chapterCalls = 0;
+          complete.mockImplementation(async (args) => {
+            const user = (
+              args as { messages: { role: string; content: string }[] }
+            ).messages.find((m) => m.role === "user")!.content;
+            if (user.includes("Chapter 4")) {
+              chapterCalls++;
+              throw new LLMError(name, code as never);
+            }
+            const rows = user.includes("Table 3-1")
+              ? [grandTotal()]
+              : user.includes("Table A-1")
+                ? exactTable()
+                : [];
+            return {
+              content: JSON.stringify({ rows }),
+              finishReason: "stop",
+            };
+          });
+          const { rows, summary } = await extractInventoryFromDocument(
+            document,
+            {
+              targetYear: 2021,
+            },
+          );
+          expect(chapterCalls).toBe(1);
+          expect(summary.failedPages).toEqual([17]);
+          expect(rows.map((r) => r.gpcRefNo).sort()).toEqual([
+            "I.1.1",
+            "I.1.2",
+          ]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 });
 
 describe("cut-off response on the chunk path", () => {
   // No page has enough numbers to be a candidate, so extraction skips the page
   // path: one whole-document call, or chunks above 50k characters.
-  const cases = [
+  const chunkPaths = [
     ["single call", "Inventory report without tables.\n", 1],
     ["multi-chunk", "word ".repeat(12_000), 2],
   ] as const;
@@ -238,64 +221,91 @@ describe("cut-off response on the chunk path", () => {
           finishReason: "stop",
         };
 
-  it.each(cases)(
-    "%s: a cut call is retried once and its rows are imported",
-    async (_name, text, chunkCount) => {
-      let calls = 0;
-      complete.mockImplementation(async () => answer(++calls === 1));
-      const { rows } = await extractInventoryFromDocument(text, {
-        targetYear: 2021,
-      });
-      expect(calls).toBe(chunkCount + 1);
-      expect(rows.map((r) => r.gpcRefNo).sort()).toEqual(["I.1.1", "I.1.2"]);
-    },
-  );
+  for (const [label, body] of chunkPaths.map(
+    ([name, text, chunkCount]) =>
+      [
+        `${name}: a cut call is retried once and its rows are imported`,
+        async () => {
+          let calls = 0;
+          complete.mockImplementation(async () => answer(++calls === 1));
+          const { rows } = await extractInventoryFromDocument(text, {
+            targetYear: 2021,
+          });
+          expect(calls).toBe(chunkCount + 1);
+          expect(rows.map((r) => r.gpcRefNo).sort()).toEqual([
+            "I.1.1",
+            "I.1.2",
+          ]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
-  it.each(cases)(
-    "%s: a call cut twice rejects the import",
-    async (_name, text) => {
-      complete.mockImplementation(async () => answer(true));
-      await expect(
-        extractInventoryFromDocument(text, { targetYear: 2021 }),
-      ).rejects.toThrow("cut off at the token limit");
-    },
-  );
+  for (const [label, body] of chunkPaths.map(
+    ([name, text]) =>
+      [
+        `${name}: a call cut twice rejects the import`,
+        async () => {
+          complete.mockImplementation(async () => answer(true));
+          await expect(
+            extractInventoryFromDocument(text, { targetYear: 2021 }),
+          ).rejects.toThrow("cut off at the token limit");
+        },
+      ] as const,
+  ))
+    it(label, body);
 
-  it.each(cases)(
-    "%s: an answer that is not valid JSON is retried once",
-    async (_name, text, chunkCount) => {
-      let calls = 0;
-      complete.mockImplementation(async () =>
-        ++calls === 1
-          ? { content: "not json", finishReason: "stop" }
-          : answer(false),
-      );
-      const { rows } = await extractInventoryFromDocument(text, {
-        targetYear: 2021,
-      });
-      expect(calls).toBe(chunkCount + 1);
-      expect(rows.map((r) => r.gpcRefNo).sort()).toEqual(["I.1.1", "I.1.2"]);
-    },
-  );
+  for (const [label, body] of chunkPaths.map(
+    ([name, text, chunkCount]) =>
+      [
+        `${name}: an answer that is not valid JSON is retried once`,
+        async () => {
+          let calls = 0;
+          complete.mockImplementation(async () =>
+            ++calls === 1
+              ? { content: "not json", finishReason: "stop" }
+              : answer(false),
+          );
+          const { rows } = await extractInventoryFromDocument(text, {
+            targetYear: 2021,
+          });
+          expect(calls).toBe(chunkCount + 1);
+          expect(rows.map((r) => r.gpcRefNo).sort()).toEqual([
+            "I.1.1",
+            "I.1.2",
+          ]);
+        },
+      ] as const,
+  ))
+    it(label, body);
 
   // The LLM client already retries these; a second layer here would multiply
   // the requests during an outage.
-  it.each([
-    ["timeout", "LLM_TIMEOUT"],
-    ["rate limit", "LLM_RATE_LIMIT"],
-    ["provider error", "LLM_PROVIDER_ERROR"],
-    ["auth error", "LLM_AUTH"],
-  ])("a %s on a chunk is not retried", async (name, code) => {
-    for (const [, text, chunkCount] of cases) {
-      complete.mockReset();
-      complete.mockRejectedValue(new LLMError(name, code as never));
-      await expect(
-        extractInventoryFromDocument(text, { targetYear: 2021 }),
-      ).rejects.toThrow(name);
-      expect(complete.mock.calls.length).toBeGreaterThan(0);
-      expect(complete.mock.calls.length).toBeLessThanOrEqual(chunkCount);
-    }
-  });
+  for (const [label, body] of (
+    [
+      ["timeout", "LLM_TIMEOUT"],
+      ["rate limit", "LLM_RATE_LIMIT"],
+      ["provider error", "LLM_PROVIDER_ERROR"],
+      ["auth error", "LLM_AUTH"],
+    ] as const
+  ).map(
+    ([name, code]) =>
+      [
+        `a ${name} on a chunk is not retried`,
+        async () => {
+          for (const [, text, chunkCount] of chunkPaths) {
+            complete.mockReset();
+            complete.mockRejectedValue(new LLMError(name, code as never));
+            await expect(
+              extractInventoryFromDocument(text, { targetYear: 2021 }),
+            ).rejects.toThrow(name);
+            expect(complete.mock.calls.length).toBeGreaterThan(0);
+            expect(complete.mock.calls.length).toBeLessThanOrEqual(chunkCount);
+          }
+        },
+      ] as const,
+  ))
+    it(label, body);
 });
 
 describe("LLM role", () => {

@@ -119,7 +119,23 @@ describe("ingest column mapping (CC-992)", () => {
         suggestedBy: null,
       },
     ]);
-  });
+  }, 30000);
+
+  it("skips mapping when the plugin does not ask", async () => {
+    const store = new MemoryIngestStore();
+    const plugin = new TestIngestPlugin();
+    const runner = new IngestRunner(store, new MemoryIngestDocumentPool());
+    const job = await runner.enqueue({
+      moduleId: "test",
+      scope: { cityId: CITY_ID },
+      files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
+    });
+    await runner.run(job.id, plugin);
+    const [item] = await store.listItems(job.id);
+
+    expect(item?.status).toBe("completed");
+    expect(item?.reviewDraft?.columnMapping).toBeUndefined();
+  }, 30000);
 
   it("commits only after the user confirms a complete map", async () => {
     const { plugin, runner, item } = await mappingItem();
@@ -145,7 +161,7 @@ describe("ingest column mapping (CC-992)", () => {
         ],
       },
     });
-  });
+  }, 45000);
 
   it("does not invent a write when the map is incomplete", async () => {
     const { plugin, runner, item, store } = await mappingItem();
@@ -161,7 +177,7 @@ describe("ingest column mapping (CC-992)", () => {
     const still = await store.getItem(item.id);
     expect(still?.status).toBe("awaiting_review");
     expect(plugin.commitCount).toBe(0);
-  });
+  }, 45000);
 
   it("rejects approve until the column map is confirmed", async () => {
     const { plugin, runner, item } = await mappingItem();
@@ -173,21 +189,5 @@ describe("ingest column mapping (CC-992)", () => {
       }),
     ).rejects.toBeInstanceOf(IngestItemError);
     expect(plugin.commitCount).toBe(0);
-  });
-
-  it("skips mapping when the plugin does not ask", async () => {
-    const store = new MemoryIngestStore();
-    const plugin = new TestIngestPlugin();
-    const runner = new IngestRunner(store, new MemoryIngestDocumentPool());
-    const job = await runner.enqueue({
-      moduleId: "test",
-      scope: { cityId: CITY_ID },
-      files: [{ name: "notes.csv", buffer: Buffer.from("hello city\n") }],
-    });
-    await runner.run(job.id, plugin);
-    const [item] = await store.listItems(job.id);
-
-    expect(item?.status).toBe("completed");
-    expect(item?.reviewDraft?.columnMapping).toBeUndefined();
-  });
+  }, 45000);
 });

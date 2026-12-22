@@ -13,9 +13,8 @@ jest.unstable_mockModule("@/util/api", () => ({
 
 let identityHandler: typeof import("@/app/api/v1/internal/ca/auth/identity/route").POST;
 beforeAll(async () => {
-  ({ POST: identityHandler } = await import(
-    "@/app/api/v1/internal/ca/auth/identity/route"
-  ));
+  ({ POST: identityHandler } =
+    await import("@/app/api/v1/internal/ca/auth/identity/route"));
 });
 
 describe("CC identity validation endpoint", () => {

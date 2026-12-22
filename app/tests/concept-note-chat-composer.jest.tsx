@@ -1,6 +1,14 @@
 /** @jest-environment jsdom */
 
-import { beforeAll, beforeEach, expect, it, jest } from "@jest/globals";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
 import { act } from "react";
 import {
   readConceptNoteThreadMessages,
@@ -108,7 +116,7 @@ beforeAll(async () => {
   ({ ConceptNoteChatPanel } =
     await import("@/components/ConceptNoteWorkspace/chat-panel"));
 });
-beforeEach(() => {
+function resetChatState() {
   isGenerating = false;
   messages = [];
   sendMessage.mockReset();
@@ -116,7 +124,8 @@ beforeEach(() => {
   gapSaved.mockClear();
   refreshDraft.mockClear();
   sendMessage.mockResolvedValue(undefined);
-});
+}
+beforeEach(resetChatState);
 
 function panel(
   status = contextStatus,
@@ -188,7 +197,11 @@ it.each(["uploading", "processing", "preparing"] as const)(
     expect(composer().value).toBe("A draft edited during processing");
     expect((await pressEnter(true)).defaultPrevented).toBe(false);
 
-    await renderPanel({ ...contextStatus, state: "ready", blocked: false });
+    await renderPanel({
+      ...contextStatus,
+      state: "ready",
+      blocked: false,
+    });
     expect(sendMessage).not.toHaveBeenCalled();
     expect(composer().value).toBe("A draft edited during processing");
     expect(send.disabled).toBe(false);
@@ -271,7 +284,7 @@ const gapAnswer: GapAnswerRequest = {
   },
 };
 
-beforeEach(() => {
+function resetFetches() {
   sessionStorage.clear();
   globalThis.fetch = ((input, init) =>
     String(input).includes("/answers/")
@@ -293,13 +306,14 @@ beforeEach(() => {
       ],
     }),
   );
-});
+}
+beforeEach(resetFetches);
 
 const previewButton = () =>
   byTestId<HTMLButtonElement>("concept-note-gap-preview")!;
 
 it.each([404, 409])(
-  "returns an unavailable gap (%i) to chat without sending",
+  "returns an unavailable gap (%s) to chat without sending",
   async (status) => {
     fetchQuestion.mockResolvedValue(jsonResponse({}, status));
     await renderPanel(contextStatus, "thread", gapAnswer);
@@ -337,7 +351,7 @@ it.each([
   [409, "changed", 1],
   [503, "could not be saved", 0],
 ] as const)(
-  "keeps the unsent answer on save failure (%i)",
+  "keeps the unsent answer on save failure (%s)",
   async (status, message, refreshes) => {
     saveAnswers.mockResolvedValue(jsonResponse({}, status));
     await renderPanel(contextStatus, "thread", gapAnswer);
@@ -360,7 +374,10 @@ it("uses the chosen source value and shows where each value came from", async ()
       value: "Reported total project value: PLN 1.92 billion.",
       source_refs: ["Krakow_KST_IV_Investment_Plan"],
     },
-    { value: "Lifecycle cost", source_refs: ["Annex_7_Cost_Breakdown"] },
+    {
+      value: "Lifecycle cost",
+      source_refs: ["Annex_7_Cost_Breakdown"],
+    },
   ];
   await renderPanel(contextStatus, "thread", krakowGap, [
     {
@@ -395,7 +412,11 @@ it("needs the current value before a changed source value counts as answered", a
     jsonResponse({
       why_asking: "Confirm the instrument.",
       questions: [
-        { question: "Is the loan still planned?", options: [], confirms: true },
+        {
+          question: "Is the loan still planned?",
+          options: [],
+          confirms: true,
+        },
       ],
     }),
   );
@@ -750,7 +771,10 @@ it("saves and previews only the answered parts, including an explicit undecided 
     jsonResponse({
       why_asking: "Funding",
       questions: [
-        { question: "Which financing instrument?", options: ["Loan", "Grant"] },
+        {
+          question: "Which financing instrument?",
+          options: ["Loan", "Grant"],
+        },
         { question: "What amount?", options: [] },
         { question: "Who signs?", options: [] },
       ],
@@ -787,7 +811,10 @@ it("cancels stale generation when another gap is opened", async () => {
       jsonResponse({
         why_asking: "Old",
         questions: [
-          { question: "Stale question?", options: ["Old", "Outdated"] },
+          {
+            question: "Stale question?",
+            options: ["Old", "Outdated"],
+          },
         ],
       }),
     ),
@@ -838,7 +865,7 @@ describe("scrolling to Clima's newest reply", () => {
       toJSON: () => ({}),
     }) as DOMRect;
 
-  beforeEach(() => {
+  function stubLayout() {
     messages = [
       { id: "question-1", role: "user", text: "Summarise the plan" },
       { id: "reply-1", role: "assistant", text: "Here is the draft plan." },
@@ -877,16 +904,20 @@ describe("scrolling to Clima's newest reply", () => {
         callback(0);
         return 0;
       });
-  });
+  }
 
-  afterEach(() => {
+  function restoreLayout() {
     messages = [];
     HTMLElement.prototype.getBoundingClientRect = originalRect;
     Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
     Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
     HTMLElement.prototype.scrollTo = suiteScrollTo;
     requestFrame.mockRestore();
-  });
+  }
+
+  beforeEach(stubLayout);
+
+  afterEach(restoreLayout);
 
   it("stops at the start of a reply taller than the chat area", async () => {
     // The reply starts 400px into the content, so it is 600px tall.
@@ -894,7 +925,10 @@ describe("scrolling to Clima's newest reply", () => {
     await renderPanel();
 
     // 16px of padding above the reply's top edge.
-    expect(scrollTo).toHaveBeenLastCalledWith({ behavior: "auto", top: 384 });
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      behavior: "auto",
+      top: 384,
+    });
   });
 
   it("follows the bottom while the newest reply fits in the chat area", async () => {
@@ -903,7 +937,10 @@ describe("scrolling to Clima's newest reply", () => {
     await renderPanel();
 
     // Bottom is scrollHeight minus clientHeight: 1000 - 324.
-    expect(scrollTo).toHaveBeenLastCalledWith({ behavior: "auto", top: 676 });
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      behavior: "auto",
+      top: 676,
+    });
   });
 });
 
@@ -962,6 +999,7 @@ it("moves an inline draft into the composer when an option is picked instead", a
   ).toBeNull();
   expect(sendMessage).toHaveBeenCalledTimes(1);
 });
+
 it("keeps the unsent inline draft when the main composer sends another message", async () => {
   messages = [choiceQuestion()];
   await renderPanel();
@@ -978,6 +1016,7 @@ it("keeps the unsent inline draft when the main composer sends another message",
   ).toContain("Unsent custom answer");
   expect(sendMessage).toHaveBeenCalledTimes(1);
 });
+
 it("isolates inline and composer drafts between threads and restores them on return", async () => {
   messages = [choiceQuestion()];
   await renderPanel();
@@ -1001,6 +1040,7 @@ it("isolates inline and composer drafts between threads and restores them on ret
   ).toBe("Thread one inline");
   expect(sendMessage).not.toHaveBeenCalled();
 });
+
 it("does not reapply an already used composer request when switching threads", async () => {
   const request = { id: "prefill-once", content: "Requested draft" };
   await renderPanel(contextStatus, "thread", null, undefined, request);
@@ -1078,6 +1118,7 @@ it("announces a finished suggested-answer question politely", async () => {
   await renderPanel();
   expect(status.textContent).toBe("");
 });
+
 it("keeps a card open when its answer was not sent and labels the answer", async () => {
   messages = [
     choiceQuestion(),

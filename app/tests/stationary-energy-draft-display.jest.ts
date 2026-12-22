@@ -21,7 +21,7 @@ import esAgentic from "@/i18n/locales/es/stationary-energy-agentic.json";
 import { draftFixture } from "./fixtures/stationary-energy-draft";
 
 describe("stationary energy draft display", () => {
-  it("resolves draft list status labels through translation keys", () => {
+  it("resolves draft list status labels through translation keys", async () => {
     const t = ((key: string) => key) as Parameters<
       typeof draftRunStatusLabel
     >[0];
@@ -40,7 +40,7 @@ describe("stationary energy draft display", () => {
     );
   });
 
-  it("formats draft list timestamps with the active route locale", () => {
+  it("formats draft list timestamps with the active route locale", async () => {
     const value = "2026-02-03T04:05:00.000Z";
     const expected = new Intl.DateTimeFormat("fr", {
       month: "short",
@@ -59,7 +59,7 @@ describe("stationary energy draft display", () => {
     );
   });
 
-  it("translates GPC names and scope in proposal labels", () => {
+  it("translates GPC names and scope in proposal labels", async () => {
     const es = esData as Record<string, string>;
     const t = ((key: string, options?: { defaultValue?: string }) =>
       es[key] ?? options?.defaultValue ?? key) as Parameters<
@@ -82,25 +82,7 @@ describe("stationary energy draft display", () => {
     );
   });
 
-  it("has data translations for every stationary energy GPC name", () => {
-    const es = esData as Record<string, string>;
-    // Mirrors the backend friendlyLabel() formatting of target_ref names.
-    const missing = (
-      gpcReferenceTable as {
-        sector: string;
-        subsector: string;
-        subcategoryName: string;
-      }[]
-    )
-      .filter((row) => row.sector === "stationary-energy")
-      .flatMap((row) => [row.subsector, row.subcategoryName])
-      .map((name) => nameToI18NKey(name.replace(/[-_]+/g, " ")))
-      .filter((key) => !es[key]);
-
-    expect(missing).toEqual([]);
-  });
-
-  it("translates source geography labels", () => {
+  it("translates source geography labels", async () => {
     const es = esAgentic as Record<string, string>;
     const t = ((key: string) => es[key] ?? key) as Parameters<
       typeof sourceGeographyLabel
@@ -112,7 +94,7 @@ describe("stationary energy draft display", () => {
     expect(sourceGeographyLabel("country")).toBe("country");
   });
 
-  it("translates the review card rationale instead of the English backend text", () => {
+  it("translates the review card rationale instead of the English backend text", async () => {
     const es = esAgentic as Record<string, string>;
     const t = ((key: string, opts?: Record<string, string>) =>
       (es[key] ?? key).replace(
@@ -146,7 +128,25 @@ describe("stationary energy draft display", () => {
     ).toBe(proposal.rationale);
   });
 
-  it("has no English leftovers in the Spanish stationary energy copy", () => {
+  it("has data translations for every stationary energy GPC name", async () => {
+    const es = esData as Record<string, string>;
+    // Mirrors the backend friendlyLabel() formatting of target_ref names.
+    const missing = (
+      gpcReferenceTable as {
+        sector: string;
+        subsector: string;
+        subcategoryName: string;
+      }[]
+    )
+      .filter((row) => row.sector === "stationary-energy")
+      .flatMap((row) => [row.subsector, row.subcategoryName])
+      .map((name) => nameToI18NKey(name.replace(/[-_]+/g, " ")))
+      .filter((key) => !es[key]);
+
+    expect(missing).toEqual([]);
+  });
+
+  it("has no English leftovers in the Spanish stationary energy copy", async () => {
     // Values that read the same in both languages.
     const sameInBoth = new Set(["Sector", "Clima", "Manual"]);
     const es = esAgentic as Record<string, string>;
@@ -157,7 +157,7 @@ describe("stationary energy draft display", () => {
     expect(untranslated).toEqual([]);
   });
 
-  it("maps proposals into artifact row states", () => {
+  it("maps proposals into artifact row states", async () => {
     const rows = buildArtifactRows(draftFixture());
 
     expect(rows.find((row) => row.id === "proposal-ready")?.state).toBe("done");
@@ -167,7 +167,7 @@ describe("stationary energy draft display", () => {
     expect(rows.find((row) => row.id === "proposal-gap")?.state).toBe("empty");
   });
 
-  it("derives source preference chips from real dataset names", () => {
+  it("derives source preference chips from real dataset names", async () => {
     expect(
       buildSourcePreferenceOptions(draftFixture().source_candidates),
     ).toEqual([
@@ -177,7 +177,7 @@ describe("stationary energy draft display", () => {
     ]);
   });
 
-  it("formats raw draft emissions from kg and hides misleading global metadata", () => {
+  it("formats raw draft emissions from kg and hides misleading global metadata", async () => {
     const draft = draftFixture();
     draft.source_candidates[0] = {
       ...draft.source_candidates[0],

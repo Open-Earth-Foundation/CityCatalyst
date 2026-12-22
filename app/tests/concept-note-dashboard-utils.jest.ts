@@ -89,18 +89,27 @@ describe("Concept Note dashboard presentation helpers", () => {
     );
   });
 
-  it.each([
-    [null, 2, null],
-    [validation({ is_stale: true }), 2, "status-review-stale"],
-    [validation(), 3, "status-review-stale"],
-    [validation({ status: "incomplete" }), 2, "status-needs-fixes"],
-    [validation(), 2, "status-ready"],
-  ] as const)("maps review state to %s", (result, revision, translationKey) => {
-    const presentation = getConceptNoteReviewStatusPresentation(
-      reviewedDraft(result, revision),
-    );
-    expect(presentation?.translationKey ?? null).toBe(translationKey);
-  });
+  for (const [label, caseBody] of (
+    [
+      [null, 2, null],
+      [validation({ is_stale: true }), 2, "status-review-stale"],
+      [validation(), 3, "status-review-stale"],
+      [validation({ status: "incomplete" }), 2, "status-needs-fixes"],
+      [validation(), 2, "status-ready"],
+    ] as const
+  ).map(
+    ([result, revision, translationKey], index) =>
+      [
+        `maps review state to ${JSON.stringify(result)} (row ${index})`,
+        () => {
+          const presentation = getConceptNoteReviewStatusPresentation(
+            reviewedDraft(result, revision),
+          );
+          expect(presentation?.translationKey ?? null).toBe(translationKey);
+        },
+      ] as const,
+  ))
+    it(label, caseBody);
 
   it("preserves terminal lifecycle states after a review", () => {
     expect(
@@ -289,29 +298,19 @@ describe("Concept Note dashboard presentation helpers", () => {
 
   it("derives run progress from the workflow step, then the sources", () => {
     const ready = { context_bundle: { status: "ready" } };
-    expect(
-      getRunProgressPercent("active", "assembling_context", {}, false),
-    ).toBe(4);
-    expect(
-      getRunProgressPercent(
-        "active",
-        "assembling_context",
-        { context_bundle: { status: "building" } },
-        false,
-      ),
-    ).toBe(28);
-    expect(getRunProgressPercent("active", "interviewing", ready, false)).toBe(
-      30,
-    );
-    expect(getRunProgressPercent("active", "interviewing", ready, true)).toBe(
-      45,
-    );
-    expect(
-      getRunProgressPercent("active", "drafting_document", ready, true),
-    ).toBe(60);
-    expect(
-      getRunProgressPercent("active", "editing_document", ready, true),
-    ).toBe(80);
+    const building = { context_bundle: { status: "building" } };
+    for (const [step, summary, funded, percent] of [
+      ["assembling_context", {}, false, 4],
+      ["assembling_context", building, false, 28],
+      ["interviewing", ready, false, 30],
+      ["interviewing", ready, true, 45],
+      ["drafting_document", ready, true, 60],
+      ["editing_document", ready, true, 80],
+    ] as const) {
+      expect(getRunProgressPercent("active", step, summary, funded)).toBe(
+        percent,
+      );
+    }
     expect(getRunProgressPercent("exported", "exported", {}, true)).toBe(100);
   });
 });

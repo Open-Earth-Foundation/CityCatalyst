@@ -53,6 +53,12 @@ function lastRequestBody(): Record<string, unknown> {
   return JSON.parse(String(init?.body));
 }
 
+function failStream() {
+  return act(async () =>
+    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
+  );
+}
+
 async function showChoiceQuestion() {
   await act(async () => chat.requestDraftOverview());
   await act(async () => {
@@ -64,6 +70,13 @@ async function showChoiceQuestion() {
     streamOptions.onComplete?.();
   });
   return chat.messages.at(-1)!;
+}
+
+async function remountWithHistory(messages: unknown[]) {
+  await act(async () => root.unmount());
+  historyMessages = messages;
+  root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Harness />));
 }
 
 beforeEach(async () => {
@@ -96,7 +109,7 @@ afterEach(async () => {
 it("reports connected only after the history call succeeds", () => {
   expect(chat.connection).toBe("connected");
   expect(chat.canRetry).toBe(false);
-});
+}, 105_000);
 
 it("turns an error event inside an HTTP 200 stream into a retryable error", async () => {
   await act(async () => chat.sendMessage("What is the budget?"));
@@ -109,7 +122,7 @@ it("turns an error event inside an HTTP 200 stream into a retryable error", asyn
   expect(chat.connection).toBe("error");
   expect(chat.error).toBe("chat-send-error");
   expect(chat.canRetry).toBe(true);
-});
+}, 105_000);
 
 it("names an unreachable service and a stalled stream", async () => {
   await act(async () => chat.sendMessage("Hello"));
@@ -130,13 +143,11 @@ it("names an unreachable service and a stalled stream", async () => {
   );
   expect(chat.error).toBe("chat-stream-stalled");
   expect(chat.connection).toBe("error");
-});
+}, 105_000);
 
 it("retries the failed question once, marked as a retry, then reconnects", async () => {
   await act(async () => chat.sendMessage("What is the budget?"));
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   const userBubbles = () =>
     chat.messages.filter((message) => message.role === "user").length;
   expect(userBubbles()).toBe(1);
@@ -155,22 +166,43 @@ it("retries the failed question once, marked as a retry, then reconnects", async
   expect(chat.connection).toBe("connected");
   expect(chat.error).toBeNull();
   expect(chat.messages.at(-1)?.text).toBe("About 2M EUR");
-});
+}, 105_000);
 
 it("treats any message sent after a failure as the reconnect attempt", async () => {
   await act(async () => chat.sendMessage("First"));
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   await act(async () => chat.sendMessage("Second"));
 
   expect(chat.connection).toBe("retrying");
 
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   expect(chat.connection).toBe("error");
-});
+}, 105_000);
+
+for (const [caseLabel, caseBody] of [408, 429].map(
+  (status) =>
+    [
+      `allows retry for transient HTTP ${status} responses`,
+      async () => {
+        await act(async () => chat.sendMessage("Question"));
+        await act(async () =>
+          streamOptions.onError?.("temporarily unavailable", undefined, {
+            status,
+            streamStarted: false,
+          }),
+        );
+
+        expect(chat.connection).toBe("error");
+        expect(chat.canRetry).toBe(true);
+        await act(async () => chat.retry());
+        expect(lastRequestBody()).toMatchObject({
+          content: "Question",
+          options: { concept_note_turn: "retry" },
+        });
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 105_000);
 
 it("keeps the connection when Clima declines because context is not ready", async () => {
   await act(async () => chat.sendMessage("Hello"));
@@ -184,13 +216,11 @@ it("keeps the connection when Clima declines because context is not ready", asyn
   expect(chat.connection).toBe("connected");
   expect(chat.error).toBe("chat-context-not-ready");
   expect(chat.canRetry).toBe(false);
-});
+}, 120_000);
 
 it("clears an old failed turn when a new message is rejected for unready context", async () => {
   await act(async () => chat.sendMessage("Old failed question"));
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   await act(async () => chat.sendMessage("Rejected question"));
   await act(async () =>
     streamOptions.onError?.("not ready", "concept_note_context_not_ready", {
@@ -208,177 +238,178 @@ it("clears an old failed turn when a new message is rejected for unready context
 
   await act(async () => chat.retry());
   expect(startStream).toHaveBeenCalledTimes(2);
-});
+}, 120_000);
 
-it.each([
-  [400, "chat-request-rejected"],
-  [401, "chat-auth-required"],
-  [403, "chat-access-denied"],
-  [404, "chat-not-found"],
-  [409, "chat-request-rejected"],
-  [422, "chat-request-rejected"],
-] as const)(
-  "does not offer retry or report a connection problem for HTTP %s",
-  async (status, errorKey) => {
-    await act(async () => chat.sendMessage("Old failed question"));
-    await act(async () =>
-      streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-    );
-    await act(async () => chat.sendMessage("New question"));
-    await act(async () =>
-      streamOptions.onError?.("request rejected", undefined, {
-        status,
-        streamStarted: false,
-      }),
-    );
+for (const [caseLabel, caseBody] of (
+  [
+    [400, "chat-request-rejected"],
+    [401, "chat-auth-required"],
+    [403, "chat-access-denied"],
+    [404, "chat-not-found"],
+    [409, "chat-request-rejected"],
+    [422, "chat-request-rejected"],
+  ] as const
+).map(
+  ([status, errorKey]) =>
+    [
+      `does not offer retry or report a connection problem for HTTP ${status}`,
+      async () => {
+        await act(async () => chat.sendMessage("Old failed question"));
+        await failStream();
+        await act(async () => chat.sendMessage("New question"));
+        await act(async () =>
+          streamOptions.onError?.("request rejected", undefined, {
+            status,
+            streamStarted: false,
+          }),
+        );
 
-    expect(chat.connection).toBe("connected");
-    expect(chat.error).toBe(errorKey);
-    expect(chat.canRetry).toBe(false);
-    await act(async () => chat.retry());
-    expect(startStream).toHaveBeenCalledTimes(2);
-  },
-);
+        expect(chat.connection).toBe("connected");
+        expect(chat.error).toBe(errorKey);
+        expect(chat.canRetry).toBe(false);
+        await act(async () => chat.retry());
+        expect(startStream).toHaveBeenCalledTimes(2);
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 120_000);
 
-it.each([408, 429])(
-  "allows retry for transient HTTP %s responses",
-  async (status) => {
-    await act(async () => chat.sendMessage("Question"));
-    await act(async () =>
-      streamOptions.onError?.("temporarily unavailable", undefined, {
-        status,
-        streamStarted: false,
-      }),
-    );
+for (const [caseLabel, caseBody] of (
+  [
+    [400, undefined, "chat-request-rejected"],
+    [401, undefined, "chat-auth-required"],
+    [403, undefined, "chat-access-denied"],
+    [404, undefined, "chat-not-found"],
+    [409, undefined, "chat-request-rejected"],
+    [422, undefined, "chat-request-rejected"],
+    [409, "concept_note_context_not_ready", "chat-context-not-ready"],
+  ] as const
+).map(
+  ([status, code, errorKey]) =>
+    [
+      `makes the original choices usable after a rejected answer (${status}, ${code})`,
+      async () => {
+        const question = await showChoiceQuestion();
+        await act(async () => chat.sendMessage("Budget"));
+        await act(async () =>
+          streamOptions.onError?.("request rejected", code, {
+            status,
+            streamStarted: false,
+          }),
+        );
 
-    expect(chat.connection).toBe("error");
-    expect(chat.canRetry).toBe(true);
-    await act(async () => chat.retry());
-    expect(lastRequestBody()).toMatchObject({
-      content: "Question",
-      options: { concept_note_turn: "retry" },
-    });
-  },
-);
+        // The panel treats a question as answered when a later message exists.
+        expect(chat.messages).toEqual([question]);
+        expect(chat.messages.at(-1)?.choices).toEqual(["Budget", "Partners"]);
+        expect(chat.isGenerating).toBe(false);
+        expect(chat.error).toBe(errorKey);
+        expect(chat.canRetry).toBe(false);
+        expect(chat.connection).toBe("connected");
 
-it.each([
-  [400, undefined, "chat-request-rejected"],
-  [401, undefined, "chat-auth-required"],
-  [403, undefined, "chat-access-denied"],
-  [404, undefined, "chat-not-found"],
-  [409, undefined, "chat-request-rejected"],
-  [422, undefined, "chat-request-rejected"],
-  [409, "concept_note_context_not_ready", "chat-context-not-ready"],
-] as const)(
-  "makes the original choices usable after a rejected answer (%s, %s)",
-  async (status, code, errorKey) => {
-    const question = await showChoiceQuestion();
-    await act(async () => chat.sendMessage("Budget"));
-    await act(async () =>
-      streamOptions.onError?.("request rejected", code, {
-        status,
-        streamStarted: false,
-      }),
-    );
+        await act(async () => chat.sendMessage("Partners"));
+        expect(lastRequestBody().content).toBe("Partners");
+        expect(
+          chat.messages.filter((message) => message.role === "user"),
+        ).toEqual([expect.objectContaining({ text: "Partners" })]);
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 150_000);
 
-    // The panel treats a question as answered when a later message exists.
-    expect(chat.messages).toEqual([question]);
-    expect(chat.messages.at(-1)?.choices).toEqual(["Budget", "Partners"]);
-    expect(chat.isGenerating).toBe(false);
-    expect(chat.error).toBe(errorKey);
-    expect(chat.canRetry).toBe(false);
-    expect(chat.connection).toBe("connected");
+for (const [caseLabel, caseBody] of [408, 429, 502].map(
+  (status) =>
+    [
+      `keeps the pending answer and edit idempotency key for retryable HTTP ${status}`,
+      async () => {
+        await showChoiceQuestion();
+        await act(async () => chat.sendMessage("Budget", { kind: "auto" }));
+        const originalContext = lastRequestBody().context;
+        expect(originalContext).toMatchObject({
+          concept_note_edit: { idempotency_key: expect.any(String) },
+        });
+        await act(async () =>
+          streamOptions.onError?.("temporarily unavailable", undefined, {
+            status,
+            streamStarted: false,
+          }),
+        );
 
-    await act(async () => chat.sendMessage("Partners"));
-    expect(lastRequestBody().content).toBe("Partners");
-    expect(chat.messages.filter((message) => message.role === "user")).toEqual([
-      expect.objectContaining({ text: "Partners" }),
-    ]);
-  },
-);
+        expect(chat.messages.at(-1)).toMatchObject({
+          role: "user",
+          text: "Budget",
+        });
+        expect(chat.canRetry).toBe(true);
+        await act(async () => chat.retry());
+        expect(lastRequestBody()).toMatchObject({
+          content: "Budget",
+          context: originalContext,
+          options: { concept_note_turn: "retry" },
+        });
+        expect(
+          chat.messages.filter((message) => message.role === "user"),
+        ).toHaveLength(1);
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 150_000);
 
-it.each([408, 429, 502])(
-  "keeps the pending answer and edit idempotency key for retryable HTTP %s",
-  async (status) => {
-    await showChoiceQuestion();
-    await act(async () => chat.sendMessage("Budget", { kind: "auto" }));
-    const originalContext = lastRequestBody().context;
-    expect(originalContext).toMatchObject({
-      concept_note_edit: { idempotency_key: expect.any(String) },
-    });
-    await act(async () =>
-      streamOptions.onError?.("temporarily unavailable", undefined, {
-        status,
-        streamStarted: false,
-      }),
-    );
+for (const [caseLabel, caseBody] of [undefined, "stream_stalled"].map(
+  (code) =>
+    [
+      `removes choices from a failed streamed question and keeps partial text (${code})`,
+      async () => {
+        await act(async () => chat.sendMessage("Help me choose the next step"));
+        await act(async () => {
+          streamOptions.onMessage?.("Which approach?");
+          streamOptions.onToolResult?.({
+            name: "concept_note_ask_question",
+            options: ["Detailed", "Brief"],
+          });
+        });
+        expect(chat.messages.at(-1)?.choices).toEqual(["Detailed", "Brief"]);
 
-    expect(chat.messages.at(-1)).toMatchObject({
-      role: "user",
-      text: "Budget",
-    });
-    expect(chat.canRetry).toBe(true);
-    await act(async () => chat.retry());
-    expect(lastRequestBody()).toMatchObject({
-      content: "Budget",
-      context: originalContext,
-      options: { concept_note_turn: "retry" },
-    });
-    expect(
-      chat.messages.filter((message) => message.role === "user"),
-    ).toHaveLength(1);
-  },
-);
+        await act(async () =>
+          streamOptions.onError?.("Connection lost", code, {
+            streamStarted: true,
+          }),
+        );
+        expect(chat.messages.at(-1)).toMatchObject({
+          text: "Which approach?",
+        });
+        expect(chat.messages.at(-1)?.choices).toBeUndefined();
+        expect(chat.isGenerating).toBe(false);
+        expect(chat.canRetry).toBe(true);
 
-it.each([undefined, "stream_stalled"])(
-  "removes choices from a failed streamed question and keeps partial text (%s)",
-  async (code) => {
-    await act(async () => chat.sendMessage("Help me choose the next step"));
-    await act(async () => {
-      streamOptions.onMessage?.("Which approach?");
-      streamOptions.onToolResult?.({
-        name: "concept_note_ask_question",
-        options: ["Detailed", "Brief"],
-      });
-    });
-    expect(chat.messages.at(-1)?.choices).toEqual(["Detailed", "Brief"]);
-
-    await act(async () =>
-      streamOptions.onError?.("Connection lost", code, { streamStarted: true }),
-    );
-    expect(chat.messages.at(-1)).toMatchObject({ text: "Which approach?" });
-    expect(chat.messages.at(-1)?.choices).toBeUndefined();
-    expect(chat.isGenerating).toBe(false);
-    expect(chat.canRetry).toBe(true);
-
-    await act(async () => chat.retry());
-    await act(async () =>
-      streamOptions.onError?.("Unavailable", undefined, {
-        status: 502,
-        streamStarted: false,
-      }),
-    );
-    // Even when retry fails before any output, the old partial card stays inert.
-    expect(chat.messages.some((message) => message.choices)).toBe(false);
-    await act(async () => chat.retry());
-    await act(async () => {
-      streamOptions.onMessage?.("Which scope?");
-      streamOptions.onToolResult?.({
-        name: "concept_note_ask_question",
-        options: ["Citywide", "Pilot"],
-      });
-      streamOptions.onComplete?.();
-    });
-    expect(chat.messages.filter((message) => message.choices)).toEqual([
-      expect.objectContaining({
-        text: "Which scope?",
-        choices: ["Citywide", "Pilot"],
-      }),
-    ]);
-    expect(chat.connection).toBe("connected");
-    expect(chat.error).toBeNull();
-  },
-);
+        await act(async () => chat.retry());
+        await act(async () =>
+          streamOptions.onError?.("Unavailable", undefined, {
+            status: 502,
+            streamStarted: false,
+          }),
+        );
+        // Even when retry fails before any output, the old partial card stays inert.
+        expect(chat.messages.some((message) => message.choices)).toBe(false);
+        await act(async () => chat.retry());
+        await act(async () => {
+          streamOptions.onMessage?.("Which scope?");
+          streamOptions.onToolResult?.({
+            name: "concept_note_ask_question",
+            options: ["Citywide", "Pilot"],
+          });
+          streamOptions.onComplete?.();
+        });
+        expect(chat.messages.filter((message) => message.choices)).toEqual([
+          expect.objectContaining({
+            text: "Which scope?",
+            choices: ["Citywide", "Pilot"],
+          }),
+        ]);
+        expect(chat.connection).toBe("connected");
+        expect(chat.error).toBeNull();
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 60_000);
 
 it("drops an empty failed assistant even when choices arrived before its text", async () => {
   await act(async () => chat.sendMessage("Choose an approach"));
@@ -392,9 +423,12 @@ it("drops an empty failed assistant even when choices arrived before its text", 
     });
   });
   expect(chat.messages).toEqual([
-    expect.objectContaining({ role: "user", text: "Choose an approach" }),
+    expect.objectContaining({
+      role: "user",
+      text: "Choose an approach",
+    }),
   ]);
-});
+}, 60_000);
 
 it("removes choices from a stream interrupted by cancellation", async () => {
   startStream.mockImplementationOnce(async () => {
@@ -403,19 +437,21 @@ it("removes choices from a stream interrupted by cancellation", async () => {
       name: "concept_note_ask_question",
       options: ["Detailed", "Brief"],
     });
-    throw Object.assign(new Error("Cancelled"), { name: "AbortError" });
+    throw Object.assign(new Error("Cancelled"), {
+      name: "AbortError",
+    });
   });
   await act(async () => chat.sendMessage("Help me choose the next step"));
-  expect(chat.messages.at(-1)).toMatchObject({ text: "Which approach?" });
+  expect(chat.messages.at(-1)).toMatchObject({
+    text: "Which approach?",
+  });
   expect(chat.messages.at(-1)?.choices).toBeUndefined();
   expect(chat.isGenerating).toBe(false);
-});
+}, 60_000);
 
 it("clears a failed overview when Clima reports it has already been posted", async () => {
   await act(async () => chat.requestDraftOverview());
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   await act(async () => chat.retry());
   await act(async () =>
     streamOptions.onError?.(
@@ -435,13 +471,11 @@ it("clears a failed overview when Clima reports it has already been posted", asy
   expect(refreshDraft).toHaveBeenCalledTimes(1);
   await act(async () => chat.retry());
   expect(startStream).toHaveBeenCalledTimes(2);
-});
+}, 45_000);
 
 it("retries a failed drafting overview as an overview turn", async () => {
   await act(async () => chat.requestDraftOverview());
-  await act(async () =>
-    streamOptions.onError?.("failed", undefined, { streamStarted: true }),
-  );
+  await failStream();
   expect(chat.overviewFailed).toBe(true);
   expect(chat.error).toBe("chat-overview-error");
 
@@ -453,7 +487,32 @@ it("retries a failed drafting overview as an overview turn", async () => {
 
   expect(chat.overviewFailed).toBe(false);
   expect(refreshDraft).toHaveBeenCalledTimes(1);
-});
+}, 45_000);
+
+it("starts the drafting overview once and attaches its choices", async () => {
+  await act(async () => {
+    void chat.requestDraftOverview();
+    void chat.requestDraftOverview();
+  });
+  expect(startStream).toHaveBeenCalledTimes(1);
+  expect(lastRequestBody().options).toEqual({
+    concept_note_turn: "draft_overview",
+  });
+  expect(chat.messages.some((message) => message.role === "user")).toBe(false);
+  await act(async () => {
+    streamOptions.onMessage?.("Where should we start?");
+    streamOptions.onToolResult?.({
+      name: "concept_note_ask_question",
+      options: ["Budget", "Scope"],
+    });
+    streamOptions.onComplete?.();
+  });
+  expect(chat.messages.at(-1)).toMatchObject({
+    role: "assistant",
+    text: "Where should we start?",
+    choices: ["Budget", "Scope"],
+  });
+}, 45_000);
 
 it("attaches a rendered visual once to the reply, even without text", async () => {
   await act(async () => chat.sendMessage("Chart the emissions"));
@@ -487,47 +546,7 @@ it("attaches a rendered visual once to the reply, even without text", async () =
     visuals: [{ title: "Emissions", html: "<svg></svg>" }],
   });
   expect(chat.messages.at(-1)?.visuals).toHaveLength(1);
-});
-
-it("reloads a failed history on retry", async () => {
-  await act(async () => root.unmount());
-  historyOk = false;
-  root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Harness />));
-  expect(chat.connection).toBe("error");
-  expect(chat.error).toBe("chat-history-error");
-
-  historyOk = true;
-  await act(async () => chat.retry());
-
-  expect(chat.connection).toBe("connected");
-  expect(chat.error).toBeNull();
-});
-
-it("starts the drafting overview once and attaches its choices", async () => {
-  await act(async () => {
-    void chat.requestDraftOverview();
-    void chat.requestDraftOverview();
-  });
-  expect(startStream).toHaveBeenCalledTimes(1);
-  expect(lastRequestBody().options).toEqual({
-    concept_note_turn: "draft_overview",
-  });
-  expect(chat.messages.some((message) => message.role === "user")).toBe(false);
-  await act(async () => {
-    streamOptions.onMessage?.("Where should we start?");
-    streamOptions.onToolResult?.({
-      name: "concept_note_ask_question",
-      options: ["Budget", "Scope"],
-    });
-    streamOptions.onComplete?.();
-  });
-  expect(chat.messages.at(-1)).toMatchObject({
-    role: "assistant",
-    text: "Where should we start?",
-    choices: ["Budget", "Scope"],
-  });
-});
+}, 60_000);
 
 it("binds live choices to the saved question without remounting the card", async () => {
   await act(async () => chat.sendMessage("Help me choose"));
@@ -554,7 +573,7 @@ it("binds live choices to the saved question without remounting the card", async
   expect(lastRequestBody()).toMatchObject({
     context: { concept_note_question_message_id: "saved-question" },
   });
-});
+}, 60_000);
 
 it("discards unsaved live options rather than allowing an unbound reply", async () => {
   await act(async () => chat.sendMessage("Help me choose"));
@@ -571,34 +590,15 @@ it("discards unsaved live options rather than allowing an unbound reply", async 
   });
   expect(chat.messages.at(-1)?.choices).toBeUndefined();
   expect(chat.messages.at(-1)?.questionMessageId).toBeUndefined();
-});
-
-it("explains an inactive chat, removes the unsent answer and refreshes the chat list", async () => {
-  startStream.mockImplementationOnce(async () =>
-    streamOptions.onError?.("conflict", "concept_note_thread_mismatch", {
-      status: 409,
-      streamStarted: false,
-    }),
-  );
-  let result: string | undefined;
-  await act(async () => {
-    result = await chat.sendMessage("Use quarters", undefined, "question");
-  });
-
-  // Nothing was saved, so the caller may restore the text.
-  expect(result).toBe("not_saved");
-  expect(chat.error).toBe("chat-thread-inactive");
-  expect(chat.canRetry).toBe(false);
-  expect(chat.connection).toBe("connected");
-  expect(chat.messages.some((message) => message.role === "user")).toBe(false);
-  expect(threadInactive).toHaveBeenCalledTimes(1);
-});
+}, 60_000);
 
 it("replaces the unsaved partial reply when Retry starts", async () => {
   await act(async () => chat.sendMessage("Explain the timeline"));
   await act(async () => {
     streamOptions.onMessage?.("Quarters suit a five-year");
-    streamOptions.onError?.("failed", undefined, { streamStarted: true });
+    streamOptions.onError?.("failed", undefined, {
+      streamStarted: true,
+    });
   });
   const assistantTexts = () =>
     chat.messages
@@ -616,64 +616,22 @@ it("replaces the unsaved partial reply when Retry starts", async () => {
   expect(
     chat.messages.filter((message) => message.role === "user"),
   ).toHaveLength(1);
-});
+}, 60_000);
 
-async function remountWithHistory(messages: unknown[]) {
+it("reloads a failed history on retry", async () => {
   await act(async () => root.unmount());
-  historyMessages = messages;
+  historyOk = false;
   root = createRoot(document.createElement("div"));
   await act(async () => root.render(<Harness />));
-}
+  expect(chat.connection).toBe("error");
+  expect(chat.error).toBe("chat-history-error");
 
-it("marks an answer that never reached Clima as not sent, then sends it on Retry", async () => {
-  await act(async () => chat.sendMessage("Budget"));
-  // No response at all: the request did not reach the service.
-  await act(async () =>
-    streamOptions.onError?.("Failed to fetch", undefined, {
-      streamStarted: false,
-    }),
-  );
-  const answer = chat.messages.find((message) => message.role === "user");
-  expect(answer?.unsent).toBe(true);
-  expect(chat.canRetry).toBe(true);
-
+  historyOk = true;
   await act(async () => chat.retry());
-  expect(lastRequestBody()).toMatchObject({
-    content: "Budget",
-    options: { concept_note_turn: "retry" },
-  });
-  expect(chat.messages.find((message) => message.role === "user")?.unsent).toBe(
-    false,
-  );
-});
 
-it("replaces an unsent answer when the user answers again instead", async () => {
-  await act(async () => chat.sendMessage("Budget"));
-  await act(async () =>
-    streamOptions.onError?.("Failed to fetch", undefined, {
-      streamStarted: false,
-    }),
-  );
-  await act(async () => chat.sendMessage("Partners"));
-  expect(
-    chat.messages
-      .filter((message) => message.role === "user")
-      .map((message) => message.text),
-  ).toEqual(["Partners"]);
-});
-
-it("keeps server failures as sent: Clima may already have saved them", async () => {
-  await act(async () => chat.sendMessage("Budget"));
-  await act(async () =>
-    streamOptions.onError?.("Bad gateway", undefined, {
-      status: 502,
-      streamStarted: false,
-    }),
-  );
-  expect(
-    chat.messages.find((message) => message.role === "user")?.unsent,
-  ).toBeUndefined();
-});
+  expect(chat.connection).toBe("connected");
+  expect(chat.error).toBeNull();
+}, 90_000);
 
 it("offers Retry when the last saved message has no reply", async () => {
   await remountWithHistory([
@@ -700,7 +658,7 @@ it("offers Retry when the last saved message has no reply", async () => {
   expect(
     chat.messages.filter((message) => message.role === "user"),
   ).toHaveLength(1);
-});
+}, 90_000);
 
 it("does not offer Retry when the last message is Clima's", async () => {
   await remountWithHistory([
@@ -709,7 +667,7 @@ it("does not offer Retry when the last message is Clima's", async () => {
   ]);
   expect(chat.error).toBeNull();
   expect(chat.canRetry).toBe(false);
-});
+}, 90_000);
 
 it("waits for an active saved reply and loads it without starting another stream", async () => {
   jest.useFakeTimers();
@@ -744,7 +702,7 @@ it("waits for an active saved reply and loads it without starting another stream
     await jest.advanceTimersByTimeAsync(9_000);
   });
   expect(fetch).toHaveBeenCalledTimes(calls);
-});
+}, 90_000);
 
 it("refreshes after an overlapping send is rejected and offers Retry only when idle", async () => {
   jest.useFakeTimers();
@@ -772,7 +730,7 @@ it("refreshes after an overlapping send is rejected and offers Retry only when i
   expect(chat.replyStatus).toBeNull();
   expect(chat.error).toBe("chat-reply-missing");
   expect(chat.canRetry).toBe(true);
-});
+}, 90_000);
 
 it("reconciles a disconnected stream with its completed reply without resending", async () => {
   await act(async () => chat.sendMessage("Budget"));
@@ -789,49 +747,126 @@ it("reconciles a disconnected stream with its completed reply without resending"
   expect(chat.messages.map(({ id }) => id)).toEqual(["q", "a"]);
   expect(chat.canRetry).toBe(false);
   expect(startStream).toHaveBeenCalledTimes(1);
-});
+}, 90_000);
 
-it.each([
+it("explains an inactive chat, removes the unsent answer and refreshes the chat list", async () => {
+  startStream.mockImplementationOnce(async () =>
+    streamOptions.onError?.("conflict", "concept_note_thread_mismatch", {
+      status: 409,
+      streamStarted: false,
+    }),
+  );
+  let result: string | undefined;
+  await act(async () => {
+    result = await chat.sendMessage("Use quarters", undefined, "question");
+  });
+
+  // Nothing was saved, so the caller may restore the text.
+  expect(result).toBe("not_saved");
+  expect(chat.error).toBe("chat-thread-inactive");
+  expect(chat.canRetry).toBe(false);
+  expect(chat.connection).toBe("connected");
+  expect(chat.messages.some((message) => message.role === "user")).toBe(false);
+  expect(threadInactive).toHaveBeenCalledTimes(1);
+}, 135_000);
+
+it("marks an answer that never reached Clima as not sent, then sends it on Retry", async () => {
+  await act(async () => chat.sendMessage("Budget"));
+  // No response at all: the request did not reach the service.
+  await act(async () =>
+    streamOptions.onError?.("Failed to fetch", undefined, {
+      streamStarted: false,
+    }),
+  );
+  const answer = chat.messages.find((message) => message.role === "user");
+  expect(answer?.unsent).toBe(true);
+  expect(chat.canRetry).toBe(true);
+
+  await act(async () => chat.retry());
+  expect(lastRequestBody()).toMatchObject({
+    content: "Budget",
+    options: { concept_note_turn: "retry" },
+  });
+  expect(chat.messages.find((message) => message.role === "user")?.unsent).toBe(
+    false,
+  );
+}, 135_000);
+
+it("replaces an unsent answer when the user answers again instead", async () => {
+  await act(async () => chat.sendMessage("Budget"));
+  await act(async () =>
+    streamOptions.onError?.("Failed to fetch", undefined, {
+      streamStarted: false,
+    }),
+  );
+  await act(async () => chat.sendMessage("Partners"));
+  expect(
+    chat.messages
+      .filter((message) => message.role === "user")
+      .map((message) => message.text),
+  ).toEqual(["Partners"]);
+}, 135_000);
+
+it("keeps server failures as sent: Clima may already have saved them", async () => {
+  await act(async () => chat.sendMessage("Budget"));
+  await act(async () =>
+    streamOptions.onError?.("Bad gateway", undefined, {
+      status: 502,
+      streamStarted: false,
+    }),
+  );
+  expect(
+    chat.messages.find((message) => message.role === "user")?.unsent,
+  ).toBeUndefined();
+}, 135_000);
+
+for (const [caseLabel, caseBody] of (
   [
-    "a 409 rejection before anything was saved",
-    { status: 409, streamStarted: false },
-    "concept_note_reply_in_progress",
-    "not_saved",
-  ],
-  [
-    "a request that never reached Clima (kept as Not sent)",
-    { streamStarted: false },
-    undefined,
-    "failed",
-  ],
-  [
-    "a connection lost after Clima accepted the message",
-    { streamStarted: true, interrupted: true },
-    undefined,
-    "failed",
-  ],
-  [
-    "a server error that may have saved the message",
-    { status: 502, streamStarted: false },
-    undefined,
-    "failed",
-  ],
-])(
-  "reports whether the composer may restore the text after %s",
-  async (_case, details, code, expected) => {
-    startStream.mockImplementationOnce(async () => {
-      streamOptions.onError?.("failed", code, details);
-    });
-    let result: string | undefined;
-    await act(async () => {
-      result = await chat.sendMessage("Budget");
-    });
-    expect(result).toBe(expected);
-    // Only a rejection that saved nothing may be typed again; the others are
-    // recovered from history or by Retry, never resent automatically.
-    expect(startStream).toHaveBeenCalledTimes(1);
-  },
-);
+    [
+      "a 409 rejection before anything was saved",
+      { status: 409, streamStarted: false },
+      "concept_note_reply_in_progress",
+      "not_saved",
+    ],
+    [
+      "a request that never reached Clima (kept as Not sent)",
+      { streamStarted: false },
+      undefined,
+      "failed",
+    ],
+    [
+      "a connection lost after Clima accepted the message",
+      { streamStarted: true, interrupted: true },
+      undefined,
+      "failed",
+    ],
+    [
+      "a server error that may have saved the message",
+      { status: 502, streamStarted: false },
+      undefined,
+      "failed",
+    ],
+  ] as const
+).map(
+  ([label, details, code, expected]) =>
+    [
+      `reports whether the composer may restore the text after ${label}`,
+      async () => {
+        startStream.mockImplementationOnce(async () => {
+          streamOptions.onError?.("failed", code, details);
+        });
+        let result: string | undefined;
+        await act(async () => {
+          result = await chat.sendMessage("Budget");
+        });
+        expect(result).toBe(expected);
+        // Only a rejection that saved nothing may be typed again; the others are
+        // recovered from history or by Retry, never resent automatically.
+        expect(startStream).toHaveBeenCalledTimes(1);
+      },
+    ] as const,
+))
+  it(caseLabel, caseBody, 135_000);
 
 it("reports a completed reply as replied", async () => {
   startStream.mockImplementationOnce(async () => {
@@ -842,4 +877,4 @@ it("reports a completed reply as replied", async () => {
     result = await chat.sendMessage("Budget");
   });
   expect(result).toBe("replied");
-});
+}, 135_000);

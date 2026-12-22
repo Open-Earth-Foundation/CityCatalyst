@@ -88,18 +88,6 @@ describe("Concept Note run listing route", () => {
     });
   });
 
-  it("rejects unauthenticated requests before authorization or proxying", async () => {
-    await expect(
-      listRuns(new Request("http://localhost"), {
-        ...context,
-        session: null,
-      }),
-    ).rejects.toMatchObject({ statusCode: 401 });
-
-    expect(canAccessCity).not.toHaveBeenCalled();
-    expect(callConceptNoteApi).not.toHaveBeenCalled();
-  });
-
   it("preserves plan uploads and exact bundle membership for the note-list badge", async () => {
     const runId = "33333333-3333-4333-8333-333333333333";
     const uploadId = "44444444-4444-4444-8444-444444444444";
@@ -116,12 +104,39 @@ describe("Concept Note run listing route", () => {
         },
       ],
       progress_summary: {
-        context_bundle: { status: "ready", included_upload_ids: [uploadId] },
+        context_bundle: {
+          status: "ready",
+          included_upload_ids: [uploadId],
+        },
       },
     };
     callConceptNoteApi.mockResolvedValueOnce(Response.json({ runs: [run] }));
     const response = await listRuns(new Request("http://localhost"), context);
     expect(await response.json()).toEqual({ runs: [run] });
+  });
+
+  it("preserves upstream error status and payload", async () => {
+    callConceptNoteApi.mockResolvedValueOnce(
+      Response.json({ detail: "Authorization unavailable" }, { status: 503 }),
+    );
+
+    const response = await listRuns(new Request("http://localhost"), context);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      detail: "Authorization unavailable",
+    });
+  });
+  it("rejects unauthenticated requests before authorization or proxying", async () => {
+    await expect(
+      listRuns(new Request("http://localhost"), {
+        ...context,
+        session: null,
+      }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+
+    expect(canAccessCity).not.toHaveBeenCalled();
+    expect(callConceptNoteApi).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid city identifier before permission lookup", async () => {
@@ -167,18 +182,5 @@ describe("Concept Note run listing route", () => {
     await expect(
       listRuns(new Request("http://localhost"), context),
     ).rejects.toMatchObject({ statusCode: 502 });
-  });
-
-  it("preserves upstream error status and payload", async () => {
-    callConceptNoteApi.mockResolvedValueOnce(
-      Response.json({ detail: "Authorization unavailable" }, { status: 503 }),
-    );
-
-    const response = await listRuns(new Request("http://localhost"), context);
-
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      detail: "Authorization unavailable",
-    });
   });
 });

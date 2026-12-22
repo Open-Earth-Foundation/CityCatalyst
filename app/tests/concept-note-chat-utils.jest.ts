@@ -25,79 +25,71 @@ describe("chat context readiness", () => {
     isUploading: false,
     isRetrying: false,
   };
+  const contextState = (
+    overrides: Partial<Parameters<typeof getConceptNoteContextState>[0]>,
+  ) => getConceptNoteContextState({ ...base, ...overrides });
 
-  it.each<ConceptNoteUploadStatus>(["queued", "processing"])(
-    "blocks %s uploads even when old evidence is ready",
-    (status) => {
-      expect(
-        getConceptNoteContextState({
-          ...base,
-          activeUpload: { uploadId: "new", status },
-        }),
-      ).toBe("processing");
-    },
-  );
+  for (const [label, body] of (
+    ["queued", "processing"] as ConceptNoteUploadStatus[]
+  ).map(
+    (status) =>
+      [
+        `blocks ${status} uploads even when old evidence is ready`,
+        () => {
+          expect(
+            contextState({ activeUpload: { uploadId: "new", status } }),
+          ).toBe("processing");
+        },
+      ] as const,
+  ))
+    it(label, body);
+
   it("waits for the wizard upload to appear in the run", () => {
-    expect(
-      getConceptNoteContextState({ ...base, initialUploadId: "new" }),
-    ).toBe("processing");
+    expect(contextState({ initialUploadId: "new" })).toBe("processing");
   });
+
   it("waits for context assembly after OCR, then unlocks", () => {
     const activeUpload = { uploadId: "new", status: "ready" as const };
     expect(
-      getConceptNoteContextState({
-        ...base,
+      contextState({
         activeUpload,
         bundle: { ...readyBundle, status: "building" },
       }),
     ).toBe("processing");
     expect(
-      getConceptNoteContextState({
-        ...base,
+      contextState({
         activeUpload,
         bundle: { ...readyBundle, readySources: 0 },
       }),
     ).toBe("processing");
-    expect(getConceptNoteContextState({ ...base, activeUpload })).toBe("ready");
+    expect(contextState({ activeUpload })).toBe("ready");
   });
+
   it("reports failure and stays blocked until retry completes", () => {
     const activeUpload = { uploadId: "new", status: "failed" as const };
-    expect(getConceptNoteContextState({ ...base, activeUpload })).toBe(
+    expect(contextState({ activeUpload })).toBe("failed");
+    expect(contextState({ activeUpload, isRetrying: true })).toBe("processing");
+  });
+
+  it("blocks an upload in flight and context failure", () => {
+    expect(contextState({ isUploading: true })).toBe("uploading");
+    expect(contextState({ bundle: { ...readyBundle, status: "failed" } })).toBe(
       "failed",
     );
-    expect(
-      getConceptNoteContextState({
-        ...base,
-        activeUpload,
-        isRetrying: true,
-      }),
-    ).toBe("processing");
   });
-  it("blocks an upload in flight and context failure", () => {
-    expect(getConceptNoteContextState({ ...base, isUploading: true })).toBe(
-      "uploading",
-    );
-    expect(
-      getConceptNoteContextState({
-        ...base,
-        bundle: { ...readyBundle, status: "failed" },
-      }),
-    ).toBe("failed");
-  });
+
   it("allows a city-only run after its context is ready", () => {
     const bundle = {
       ...readyBundle,
       documentGrounding: "none" as const,
       readySources: 0,
     };
-    expect(getConceptNoteContextState({ ...base, bundle })).toBe("none");
-    expect(
-      getConceptNoteContextState({
-        ...base,
-        bundle: { ...bundle, status: "building" },
-      }),
-    ).toBe("preparing");
+    expect(contextState({ bundle })).toBe("none");
+    expect(contextState({ bundle: { ...bundle, status: "building" } })).toBe(
+      "preparing",
+    );
   });
+
   it("checks every persisted upload, not only the selected file", () => {
     const uploads = ["ready", "processing"].map((status, index) => ({
       upload_id: String(index),
@@ -108,17 +100,15 @@ describe("chat context readiness", () => {
       received_at: "2026-09-09T00:00:00Z",
     }));
     expect(
-      getConceptNoteContextState({
-        ...base,
+      contextState({
         uploads,
         activeUpload: { uploadId: "0", status: "ready" },
       }),
     ).toBe("processing");
     uploads[1].status = "ready";
-    expect(getConceptNoteContextState({ ...base, uploads })).toBe("processing");
+    expect(contextState({ uploads })).toBe("processing");
     expect(
-      getConceptNoteContextState({
-        ...base,
+      contextState({
         uploads,
         bundle: { ...readyBundle, readySources: 2 },
       }),
@@ -220,6 +210,9 @@ describe("uploaded file rows", () => {
   });
 });
 
+const choices = (fields: { options: unknown[]; on_answer?: string }) =>
+  readConceptNoteChoices({ name: "concept_note_ask_question", ...fields });
+
 it("restores valid choices but ignores malformed and user-supplied choices", () => {
   const messages = readConceptNoteThreadMessages({
     messages: [
@@ -235,7 +228,12 @@ it("restores valid choices but ignores malformed and user-supplied choices", () 
         text: "Broken",
         choices: ["Budget", " budget "],
       },
-      { message_id: "3", role: "user", text: "Budget", choices: ["A", "B"] },
+      {
+        message_id: "3",
+        role: "user",
+        text: "Budget",
+        choices: ["A", "B"],
+      },
     ],
   });
   expect(messages[0].choices).toEqual(["Budget", "Scope"]);
@@ -243,69 +241,53 @@ it("restores valid choices but ignores malformed and user-supplied choices", () 
   expect(messages[2].choices).toBeUndefined();
 });
 
-it.each([8, 12])(
-  "preserves all %i individually selectable alternatives in live and saved replies",
-  (count) => {
-    const options = Array.from(
-      { length: count },
-      (_, index) => `Title ${index + 1}`,
-    );
-    expect(
-      readConceptNoteChoices({ name: "concept_note_ask_question", options }),
-    ).toEqual(options);
-    const [restored] = readConceptNoteThreadMessages({
-      messages: [
-        {
-          message_id: "titles",
-          role: "assistant",
-          text: "Which title?",
-          choices: options,
-        },
-      ],
-    });
-    expect(restored.choices).toEqual(options);
-  },
-);
+for (const [label, body] of [8, 12].map(
+  (count) =>
+    [
+      `preserves all ${count} individually selectable alternatives in live and saved replies`,
+      () => {
+        const options = Array.from(
+          { length: count },
+          (_, index) => `Title ${index + 1}`,
+        );
+        expect(choices({ options })).toEqual(options);
+        const [restored] = readConceptNoteThreadMessages({
+          messages: [
+            {
+              message_id: "titles",
+              role: "assistant",
+              text: "Which title?",
+              choices: options,
+            },
+          ],
+        });
+        expect(restored.choices).toEqual(options);
+      },
+    ] as const,
+))
+  it(label, body);
 
 it("rejects more than twelve choices instead of silently truncating them", () => {
   const options = Array.from(
     { length: 13 },
     (_, index) => `Title ${index + 1}`,
   );
-  expect(
-    readConceptNoteChoices({ name: "concept_note_ask_question", options }),
-  ).toBeUndefined();
+  expect(choices({ options })).toBeUndefined();
 });
 
 it("trims option labels so they match the trimmed answer that is sent", () => {
-  expect(
-    readConceptNoteChoices({
-      name: "concept_note_ask_question",
-      options: ["  Use quarters ", "Use months\n"],
-    }),
-  ).toEqual(["Use quarters", "Use months"]);
+  expect(choices({ options: ["  Use quarters ", "Use months\n"] })).toEqual([
+    "Use quarters",
+    "Use months",
+  ]);
 });
 
 it("accepts a single edit option in live and saved replies only", () => {
   const options = ["Update timeline to quarters"];
-  expect(
-    readConceptNoteChoices({
-      name: "concept_note_ask_question",
-      options,
-      on_answer: "propose_edit",
-    }),
-  ).toEqual(options);
+  expect(choices({ options, on_answer: "propose_edit" })).toEqual(options);
   // A reply card still needs two answers, with or without the explicit action.
-  expect(
-    readConceptNoteChoices({ name: "concept_note_ask_question", options }),
-  ).toBeUndefined();
-  expect(
-    readConceptNoteChoices({
-      name: "concept_note_ask_question",
-      options,
-      on_answer: "reply",
-    }),
-  ).toBeUndefined();
+  expect(choices({ options })).toBeUndefined();
+  expect(choices({ options, on_answer: "reply" })).toBeUndefined();
   const [restored] = readConceptNoteThreadMessages({
     messages: [
       {
@@ -320,16 +302,9 @@ it("accepts a single edit option in live and saved replies only", () => {
   expect(restored.questionMessageId).toBe("confirm");
   expect(restored.choices).toEqual(options);
   expect(restored.choiceAction).toBe("propose_edit");
+  expect(choices({ options: [], on_answer: "propose_edit" })).toBeUndefined();
   expect(
-    readConceptNoteChoices({
-      name: "concept_note_ask_question",
-      options: [],
-      on_answer: "propose_edit",
-    }),
-  ).toBeUndefined();
-  expect(
-    readConceptNoteChoices({
-      name: "concept_note_ask_question",
+    choices({
       options: Array.from({ length: 13 }, (_, index) => `Change ${index + 1}`),
       on_answer: "propose_edit",
     }),

@@ -21,21 +21,15 @@ const mockDb = {
 };
 
 jest.unstable_mockModule("@/models", () => ({ db: mockDb }));
-jest.mock("@/models", () => ({ db: mockDb }));
 jest.unstable_mockModule("@/modules/shared/logger", () => ({
-  logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
-}));
-jest.mock("@/modules/shared/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 jest.unstable_mockModule("@/backend/PopulationService", () => ({
   default: {},
 }));
-jest.mock("@/backend/PopulationService", () => ({ default: {} }));
 jest.unstable_mockModule("@/backend/InventoryService", () => ({
   InventoryService: {},
 }));
-jest.mock("@/backend/InventoryService", () => ({ InventoryService: {} }));
 jest.unstable_mockModule(
   "@/backend/meed/MeedNativeInputCatalogService",
   () => ({
@@ -43,10 +37,6 @@ jest.unstable_mockModule(
     registerMEEDOutputPlan,
   }),
 );
-jest.mock("@/backend/meed/MeedNativeInputCatalogService", () => ({
-  registerMEEDRanking: jest.fn(),
-  registerMEEDOutputPlan,
-}));
 
 const MeedApiService = (await import("@/backend/MeedApiService")).default;
 
@@ -92,13 +82,11 @@ describe("MeedApiService plan classification persistence", () => {
     ) as unknown as typeof fetch;
   });
 
+  const generate = (languages = ["en"], debug = false) =>
+    MeedApiService.generatePlan("inventory-1", languages, "icare_0016", debug);
+
   it("stores the backend classification and reloads it on the report row", async () => {
-    const created = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "icare_0016",
-      false,
-    );
+    const created = await generate();
     expect(created.authorityScopeClassification).toEqual(classification);
     expect(reportModel.create).toHaveBeenCalled();
     expect(registerMEEDOutputPlan).toHaveBeenCalledWith(created.id);
@@ -127,22 +115,12 @@ describe("MeedApiService plan classification persistence", () => {
         },
       }),
     ) as unknown as typeof fetch;
-    const created = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "icare_0016",
-      false,
-    );
+    const created = await generate();
     expect(created.authorityScopeClassification).toBeNull();
   });
 
   it("returns debug plans without storing or registering them", async () => {
-    const created = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "icare_0016",
-      true,
-    );
+    const created = await generate(["en"], true);
     expect(created.chapters).toEqual([
       { key: "legal", markdown: { en: "Body" }, limitations: { en: [] } },
     ]);
@@ -158,24 +136,19 @@ describe("MeedApiService plan classification persistence", () => {
       }),
     ) as unknown as typeof fetch;
 
-    await expect(
-      MeedApiService.generatePlan("inventory-1", ["en"], "icare_0016", false),
-    ).rejects.toMatchObject({ statusCode: 502 });
+    await expect(generate()).rejects.toMatchObject({ statusCode: 502 });
     expect(reportModel.create).not.toHaveBeenCalled();
     expect(registerMEEDOutputPlan).not.toHaveBeenCalled();
   });
 
   it("stores an incomplete plan but keeps it out of the catalog", async () => {
     global.fetch = jest.fn(async () =>
-      completePlanResponse({ metadata: { required_sources_ok: false } }),
+      completePlanResponse({
+        metadata: { required_sources_ok: false },
+      }),
     ) as unknown as typeof fetch;
 
-    const created = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en"],
-      "icare_0016",
-      false,
-    );
+    const created = await generate();
     expect(reportModel.create).toHaveBeenCalledWith(
       expect.objectContaining({ catalogEligible: false }),
     );
@@ -184,12 +157,7 @@ describe("MeedApiService plan classification persistence", () => {
   });
 
   it("stores a plan missing a requested language as catalog-ineligible", async () => {
-    const created = await MeedApiService.generatePlan(
-      "inventory-1",
-      ["en", "es"],
-      "icare_0016",
-      false,
-    );
+    const created = await generate(["en", "es"]);
     expect(reportModel.create).toHaveBeenCalledWith(
       expect.objectContaining({ catalogEligible: false }),
     );

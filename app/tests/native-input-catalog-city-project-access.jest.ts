@@ -16,7 +16,7 @@ import {
 import { Roles } from "@/util/types";
 import type { AppSession } from "@/lib/auth";
 import { baseInventory } from "./api/results.data";
-import { setupTests } from "./helpers";
+import { setupTests, teardownTests } from "./helpers";
 import {
   cleanupTestData,
   createTestData,
@@ -157,6 +157,13 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     );
   }
 
+  const scopeA = (inventoryId: string | null) => ({
+    inventoryId,
+    cityId: p1.cityId,
+    projectId: p1.projectId,
+    organizationId: p1.organizationId,
+  });
+
   beforeAll(async () => {
     setupTests();
     await db.initialize();
@@ -219,12 +226,6 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     await createInventory(ids.inv2023, p1.cityId, 2023);
     await createInventory(ids.invA2, cityA2Id, 2022);
 
-    const scopeA = (inventoryId: string | null) => ({
-      inventoryId,
-      cityId: p1.cityId,
-      projectId: p1.projectId,
-      organizationId: p1.organizationId,
-    });
     for (const kind of ROW_KINDS) {
       // new shape: no creator on the row
       await createRow(`${kind}/2022`, kind, scopeA(ids.inv2022));
@@ -272,6 +273,8 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     await cleanupTestData(p1);
     await cleanupTestData(otherOrg);
     await db.models.User.destroy({ where: { userId: { [Op.in]: userIds } } });
+    teardownTests();
+    await db.sequelize?.close();
   });
 
   describe("role matrix for city A in project P1", () => {
@@ -368,12 +371,7 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     });
 
     it("denies a row whose inventory belongs to another city", async () => {
-      await createRow("stale-inventory", "hiap ranking", {
-        inventoryId: ids.invA2,
-        cityId: p1.cityId,
-        projectId: p1.projectId,
-        organizationId: p1.organizationId,
-      });
+      await createRow("stale-inventory", "hiap ranking", scopeA(ids.invA2));
       expect(await canRead(ids.orgAdmin, "stale-inventory")).toBe(false);
     });
 
@@ -396,12 +394,7 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     });
 
     it("lets a city-level row serve a year of the same city only", async () => {
-      await createRow("city-level", "hiap plan", {
-        inventoryId: null,
-        cityId: p1.cityId,
-        projectId: p1.projectId,
-        organizationId: p1.organizationId,
-      });
+      await createRow("city-level", "hiap plan", scopeA(null));
       expect(
         await canRead(ids.collaboratorA, "city-level", {
           inventoryId: ids.inv2023,
@@ -527,10 +520,14 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
       try {
         expect(await discoveredIds(ids.outsider)).toEqual([]);
         expect(
-          await discoveredIds(ids.outsider, { inventoryId: ids.inv2022 }),
+          await discoveredIds(ids.outsider, {
+            inventoryId: ids.inv2022,
+          }),
         ).toEqual([]);
         expect(
-          await discoveredIds(ids.outsider, { owningModule: "hiap_meed" }),
+          await discoveredIds(ids.outsider, {
+            owningModule: "hiap_meed",
+          }),
         ).toEqual([]);
       } finally {
         await setPublic(false);

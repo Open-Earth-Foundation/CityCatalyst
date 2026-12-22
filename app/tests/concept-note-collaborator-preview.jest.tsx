@@ -1,19 +1,9 @@
 /** @jest-environment jsdom */
 
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
-import { act } from "react";
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
-import { createRoot, type Root } from "react-dom/client";
+import { beforeAll, describe, expect, it, jest } from "@jest/globals";
 import type { EditChange, EditProposal } from "@/util/concept-note-edit-types";
 import type { ConceptNotePreview } from "@/util/types";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 const usePreview = jest.fn<() => unknown>();
 
@@ -25,8 +15,6 @@ jest.unstable_mockModule("@/services/api", () => ({
 }));
 
 let ConceptNoteCollaboratorPreview: typeof import("@/components/ConceptNoteWorkspace/collaborator-preview").ConceptNoteCollaboratorPreview;
-let container: HTMLDivElement;
-let root: Root;
 
 const change = (id: string, after: string): EditChange => ({
   change_id: id,
@@ -120,56 +108,31 @@ const preview = {
   ],
 } as unknown as ConceptNotePreview;
 
-function render() {
-  act(() => {
-    root.render(
-      <ChakraProvider value={defaultSystem}>
-        <ConceptNoteCollaboratorPreview
-          cityId="city-1"
-          lng="en"
-          runId="run-1"
-        />
-      </ChakraProvider>,
-    );
-  });
-}
-
+setupDomShims();
 beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-  globalThis.structuredClone = (value) =>
-    value === undefined ? value : JSON.parse(JSON.stringify(value));
   ({ ConceptNoteCollaboratorPreview } =
     await import("@/components/ConceptNoteWorkspace/collaborator-preview"));
 });
 
 describe("ConceptNoteCollaboratorPreview", () => {
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-  });
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const view = setupTestRoot();
+  const render = () =>
+    view.render(
+      <ConceptNoteCollaboratorPreview cityId="city-1" lng="en" runId="run-1" />,
+    );
 
-  it("shows saved answers and which proposed changes were applied, read-only", () => {
+  it("shows saved answers and which proposed changes were applied, read-only", async () => {
     usePreview.mockReturnValue({ data: preview, isLoading: false });
-    render();
+    await render();
 
-    expect(container.textContent).toContain("preview-read-only");
+    expect(view.container.textContent).toContain("preview-read-only");
     expect(
-      container.querySelector(
+      view.container.querySelector(
         "[data-testid='concept-note-preview-saved-answers']",
       )?.textContent,
     ).toContain("USD 2 million");
     const states = [
-      ...container.querySelectorAll(
+      ...view.container.querySelectorAll(
         "[data-testid='concept-note-preview-change-state']",
       ),
     ].map((badge) => badge.textContent);
@@ -178,25 +141,25 @@ describe("ConceptNoteCollaboratorPreview", () => {
       "preview-change-not-applied",
       "preview-change-pending",
     ]);
-    expect(container.textContent).toContain("A trust leads.");
+    expect(view.container.textContent).toContain("A trust leads.");
     // No save, accept or reject control; marker info tooltips are the only buttons.
     expect(
-      container.querySelectorAll(
+      view.container.querySelectorAll(
         "button:not([data-testid='concept-note-missing-information']), textarea, input",
       ),
     ).toHaveLength(0);
   });
 
-  it("offers only the way back when the note is not visible to this user", () => {
+  it("offers only the way back when the note is not visible to this user", async () => {
     usePreview.mockReturnValue({
       data: undefined,
       error: { status: 404 },
       isLoading: false,
       refetch: jest.fn(),
     });
-    render();
+    await render();
 
-    expect(container.textContent).toContain("workspace-load-error-title");
-    expect(container.textContent).toContain("all-concept-notes");
+    expect(view.container.textContent).toContain("workspace-load-error-title");
+    expect(view.container.textContent).toContain("all-concept-notes");
   });
 });

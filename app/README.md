@@ -151,8 +151,3 @@ npm run e2e:test
   `CA_SERVICE_INTEGRATION`.
 - Global setup deletes and re-creates the E2E admin in the database that the
   test-mode env points at.
-
-### Checks
-
-Run `npm run check` and `npm run check:baselines -- <base>`; the root
-[`AGENTS.md`](../AGENTS.md) says when and how.

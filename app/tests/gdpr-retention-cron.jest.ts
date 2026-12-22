@@ -37,7 +37,6 @@ beforeAll(async () => {
 });
 
 describe("retention cron authentication", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.CC_CRON_JOB_API_KEY = "cron-secret";

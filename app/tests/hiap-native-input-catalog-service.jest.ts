@@ -73,7 +73,6 @@ const {
   withdrawHIAPCatalogForCity,
 } = await import("@/backend/hiap/HiapNativeInputCatalogService");
 
-/** Also run between the cases of a merged test, so each starts like a separate test. */
 beforeEach(() => {
   inventoryModel.findByPk.mockResolvedValue({
     inventoryId: "inventory-1",

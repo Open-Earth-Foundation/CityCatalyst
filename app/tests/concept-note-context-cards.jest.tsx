@@ -15,7 +15,6 @@ import type {
   ConceptNoteUploadResponse,
   ConceptNoteUploadStatus,
 } from "@/util/types";
-import { cases } from "./helpers/cases";
 import {
   bundleProgress as bundle,
   contextTabProps,
@@ -103,14 +102,6 @@ function setUp() {
 }
 
 beforeEach(setUp);
-
-// Each merged case starts from a fresh mount, as a separate test would.
-const remount = {
-  reset: async () => {
-    await view.reset();
-    setUp();
-  },
-};
 
 const withInventory = {
   inventoryAvailable: true,
@@ -348,122 +339,92 @@ describe("Context tab missing-state cards", () => {
     expect(container.textContent).toContain("source-help-failed");
   }, 210_000);
 
-  it(
-    "the upload pickers keep their role and block overlapping uploads",
-    () =>
-      cases(
-        {
-          "opens a role-specific upload picker on the Climate Action Plan card":
-            async () => {
-              const onUploadFile = jest
-                .fn<ContextTabProps["onUploadFile"]>()
-                .mockResolvedValue(undefined);
-              await renderTab({ ...withInventory, ...withPlan, onUploadFile });
+  it("opens a role-specific upload picker on the Climate Action Plan card", async () => {
+    const onUploadFile = jest
+      .fn<ContextTabProps["onUploadFile"]>()
+      .mockResolvedValue(undefined);
+    await renderTab({ ...withInventory, ...withPlan, onUploadFile });
 
-              expect(container.textContent).toContain(
-                "bundle-source-available",
-              );
-              expect(
-                container.querySelectorAll(
-                  'button[title="inventory-choose-different"]',
-                ),
-              ).toHaveLength(1);
-              expect(container.querySelector('a[href*="/HIAP/"]')).toBeNull();
-              expect(container.textContent).toContain("plan-upload-limits");
-              const planButton = control("upload-climate-action-plan")!;
-              const inputs =
-                container.querySelectorAll<HTMLInputElement>(
-                  'input[type="file"]',
-                );
-              expect(inputs).toHaveLength(1);
-              const planInput = inputs[0];
-              const picker = jest.spyOn(planInput, "click");
-              await act(async () => planButton.click());
-              expect(picker).toHaveBeenCalledTimes(1);
-              expect(onUploadFile).not.toHaveBeenCalled();
-              const file = new File(["%PDF-1.7"], "city-plan.pdf", {
-                type: "application/pdf",
-              });
-              await chooseFile(planInput, file);
-              expect(onUploadFile).toHaveBeenCalledWith(
-                file,
-                "climate_action_plan",
-              );
-            },
-          "resets the shared picker role for ordinary and recommended sources":
-            async () => {
-              const onUploadFile = jest
-                .fn<ContextTabProps["onUploadFile"]>()
-                .mockResolvedValue(undefined);
-              await renderTab({ onUploadFile });
-              const input = fileInput();
-              const file = new File(["# Plan"], "plan.md", {
-                type: "text/markdown",
-              });
+    expect(container.textContent).toContain("bundle-source-available");
+    expect(
+      container.querySelectorAll('button[title="inventory-choose-different"]'),
+    ).toHaveLength(1);
+    expect(container.querySelector('a[href*="/HIAP/"]')).toBeNull();
+    expect(container.textContent).toContain("plan-upload-limits");
+    const planButton = control("upload-climate-action-plan")!;
+    const inputs =
+      container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    expect(inputs).toHaveLength(1);
+    const planInput = inputs[0];
+    const picker = jest.spyOn(planInput, "click");
+    await act(async () => planButton.click());
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(onUploadFile).not.toHaveBeenCalled();
+    const file = new File(["%PDF-1.7"], "city-plan.pdf", {
+      type: "application/pdf",
+    });
+    await chooseFile(planInput, file);
+    expect(onUploadFile).toHaveBeenCalledWith(file, "climate_action_plan");
+  });
 
-              await act(async () =>
-                control("upload-climate-action-plan")!.click(),
-              );
-              await chooseFile(input, file);
-              expect(onUploadFile).toHaveBeenLastCalledWith(
-                file,
-                "climate_action_plan",
-              );
+  it("resets the shared picker role for ordinary and recommended sources", async () => {
+    const onUploadFile = jest
+      .fn<ContextTabProps["onUploadFile"]>()
+      .mockResolvedValue(undefined);
+    await renderTab({ onUploadFile });
+    const input = fileInput();
+    const file = new File(["# Plan"], "plan.md", {
+      type: "text/markdown",
+    });
 
-              await act(async () => uploadButton().click());
-              await chooseFile(input, file);
-              expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
+    await act(async () => control("upload-climate-action-plan")!.click());
+    await chooseFile(input, file);
+    expect(onUploadFile).toHaveBeenLastCalledWith(file, "climate_action_plan");
 
-              // A cancelled plan picker must not affect the recommended source action.
-              await act(async () =>
-                control("upload-climate-action-plan")!.click(),
-              );
-              await renderTab({ onUploadFile, uploadPickerRequest: 1 });
-              await chooseFile(input, file);
-              expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
-              expect(onUploadFile).toHaveBeenCalledTimes(3);
-            },
-          ...Object.fromEntries(
-            ["upload-climate-action-plan", "upload-pdf"].map((trigger) => [
-              `blocks both picker actions until ${trigger} finishes validation and upload`,
-              async () => {
-                let finishUpload!: () => void;
-                const onUploadFile = jest.fn<ContextTabProps["onUploadFile"]>(
-                  () =>
-                    new Promise<void>((resolve) => {
-                      finishUpload = resolve;
-                    }),
-                );
-                await renderTab({ onUploadFile });
-                await act(async () => control(trigger)!.click());
-                const input = fileInput();
-                await chooseFile(
-                  input,
-                  new File(["# Plan"], "plan.md", { type: "text/markdown" }),
-                );
+    await act(async () => uploadButton().click());
+    await chooseFile(input, file);
+    expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
 
-                expect(uploadButton().disabled).toBe(true);
-                expect(
-                  (control("upload-climate-action-plan") as HTMLButtonElement)
-                    .disabled,
-                ).toBe(true);
-                // An external picker request must not start a second, overlapping upload.
-                const picker = jest.spyOn(input, "click");
-                await renderTab({ onUploadFile, uploadPickerRequest: 1 });
-                expect(picker).not.toHaveBeenCalled();
-                await act(async () => finishUpload());
-                expect(uploadButton().disabled).toBe(false);
-                expect(
-                  (control("upload-climate-action-plan") as HTMLButtonElement)
-                    .disabled,
-                ).toBe(false);
-              },
-            ]),
-          ),
-        },
-        remount,
-      ),
-    60_000,
+    // A cancelled plan picker must not affect the recommended source action.
+    await act(async () => control("upload-climate-action-plan")!.click());
+    await renderTab({ onUploadFile, uploadPickerRequest: 1 });
+    await chooseFile(input, file);
+    expect(onUploadFile).toHaveBeenLastCalledWith(file, "reference");
+    expect(onUploadFile).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["upload-climate-action-plan", "upload-pdf"])(
+    "blocks both picker actions until %s finishes validation and upload",
+    async (trigger) => {
+      let finishUpload!: () => void;
+      const onUploadFile = jest.fn<ContextTabProps["onUploadFile"]>(
+        () =>
+          new Promise<void>((resolve) => {
+            finishUpload = resolve;
+          }),
+      );
+      await renderTab({ onUploadFile });
+      await act(async () => control(trigger)!.click());
+      const input = fileInput();
+      await chooseFile(
+        input,
+        new File(["# Plan"], "plan.md", { type: "text/markdown" }),
+      );
+
+      expect(uploadButton().disabled).toBe(true);
+      expect(
+        (control("upload-climate-action-plan") as HTMLButtonElement).disabled,
+      ).toBe(true);
+      // An external picker request must not start a second, overlapping upload.
+      const picker = jest.spyOn(input, "click");
+      await renderTab({ onUploadFile, uploadPickerRequest: 1 });
+      expect(picker).not.toHaveBeenCalled();
+      await act(async () => finishUpload());
+      expect(uploadButton().disabled).toBe(false);
+      expect(
+        (control("upload-climate-action-plan") as HTMLButtonElement).disabled,
+      ).toBe(false);
+    },
   );
 
   it("shows a persisted plan and waits for its own bundle inclusion", async () => {

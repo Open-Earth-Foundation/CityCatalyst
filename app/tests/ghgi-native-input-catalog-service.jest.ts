@@ -91,7 +91,6 @@ function makeImportedFile(overrides: Record<string, unknown> = {}) {
 }
 
 describe("GHGI NativeInputCatalog adapter", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     catalogModel.create.mockReset();
     catalogModel.findAll.mockReset();

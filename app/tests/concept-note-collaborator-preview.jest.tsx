@@ -3,7 +3,6 @@
 import { beforeAll, describe, expect, it, jest } from "@jest/globals";
 import type { EditChange, EditProposal } from "@/util/concept-note-edit-types";
 import type { ConceptNotePreview } from "@/util/types";
-import { cases } from "./helpers/cases";
 import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 const usePreview = jest.fn<() => unknown>();
@@ -122,54 +121,45 @@ describe("ConceptNoteCollaboratorPreview", () => {
       <ConceptNoteCollaboratorPreview cityId="city-1" lng="en" runId="run-1" />,
     );
 
-  it("shows the read-only preview or the way back", () =>
-    cases(
-      {
-        "shows saved answers and which proposed changes were applied, read-only":
-          async () => {
-            usePreview.mockReturnValue({ data: preview, isLoading: false });
-            await render();
+  it("shows saved answers and which proposed changes were applied, read-only", async () => {
+    usePreview.mockReturnValue({ data: preview, isLoading: false });
+    await render();
 
-            expect(view.container.textContent).toContain("preview-read-only");
-            expect(
-              view.container.querySelector(
-                "[data-testid='concept-note-preview-saved-answers']",
-              )?.textContent,
-            ).toContain("USD 2 million");
-            const states = [
-              ...view.container.querySelectorAll(
-                "[data-testid='concept-note-preview-change-state']",
-              ),
-            ].map((badge) => badge.textContent);
-            expect(states).toEqual([
-              "preview-change-applied",
-              "preview-change-not-applied",
-              "preview-change-pending",
-            ]);
-            expect(view.container.textContent).toContain("A trust leads.");
-            // No save, accept or reject control; marker info tooltips are the only buttons.
-            expect(
-              view.container.querySelectorAll(
-                "button:not([data-testid='concept-note-missing-information']), textarea, input",
-              ),
-            ).toHaveLength(0);
-          },
-        "offers only the way back when the note is not visible to this user":
-          async () => {
-            usePreview.mockReturnValue({
-              data: undefined,
-              error: { status: 404 },
-              isLoading: false,
-              refetch: jest.fn(),
-            });
-            await render();
+    expect(view.container.textContent).toContain("preview-read-only");
+    expect(
+      view.container.querySelector(
+        "[data-testid='concept-note-preview-saved-answers']",
+      )?.textContent,
+    ).toContain("USD 2 million");
+    const states = [
+      ...view.container.querySelectorAll(
+        "[data-testid='concept-note-preview-change-state']",
+      ),
+    ].map((badge) => badge.textContent);
+    expect(states).toEqual([
+      "preview-change-applied",
+      "preview-change-not-applied",
+      "preview-change-pending",
+    ]);
+    expect(view.container.textContent).toContain("A trust leads.");
+    // No save, accept or reject control; marker info tooltips are the only buttons.
+    expect(
+      view.container.querySelectorAll(
+        "button:not([data-testid='concept-note-missing-information']), textarea, input",
+      ),
+    ).toHaveLength(0);
+  });
 
-            expect(view.container.textContent).toContain(
-              "workspace-load-error-title",
-            );
-            expect(view.container.textContent).toContain("all-concept-notes");
-          },
-      },
-      { reset: view.reset },
-    ));
+  it("offers only the way back when the note is not visible to this user", async () => {
+    usePreview.mockReturnValue({
+      data: undefined,
+      error: { status: 404 },
+      isLoading: false,
+      refetch: jest.fn(),
+    });
+    await render();
+
+    expect(view.container.textContent).toContain("workspace-load-error-title");
+    expect(view.container.textContent).toContain("all-concept-notes");
+  });
 });

@@ -119,7 +119,7 @@ beforeEach(async () => {
   });
   await render();
 });
-// Each merged case starts from a fresh mount, as a separate test would.
+
 it("starts the import as soon as the file is uploaded and follows its stage", async () => {
   await upload();
   expect(startImport).toHaveBeenCalledWith(funderStart);

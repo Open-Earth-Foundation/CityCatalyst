@@ -4,7 +4,6 @@ import { act } from "react";
 import { describe, expect, it, jest } from "@jest/globals";
 import i18next from "i18next";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
-import { cases } from "./helpers/cases";
 import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 // Real i18next (default escapeValue: true) so label escaping is exercised.
@@ -78,82 +77,73 @@ describe("ChatVisualFrame", () => {
   setupDomShims();
   const view = setupTestRoot(appTheme);
 
-  it(
-    "renders and sizes the sandboxed visual",
-    () =>
-      cases(
-        {
-          "renders the sanitized visual in a script-free sandbox": async () => {
-            const title = "Emissions (tCO2e/yr) & targets";
-            await view.render(
-              <ChatVisualFrame
-                lng="en"
-                title={title}
-                html='<svg><rect width="5" height="5"></rect></svg><script>alert(1)</script>'
-              />,
-            );
+  it("renders the sanitized visual in a script-free sandbox", async () => {
+    const title = "Emissions (tCO2e/yr) & targets";
+    await view.render(
+      <ChatVisualFrame
+        lng="en"
+        title={title}
+        html='<svg><rect width="5" height="5"></rect></svg><script>alert(1)</script>'
+      />,
+    );
 
-            const frames = view.container.querySelectorAll("iframe");
-            expect(frames).toHaveLength(1);
-            const frame = frames[0];
-            expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
-            expect(frame.getAttribute("title")).toBe(title);
-            expect(frame.getAttribute("srcdoc")).toContain(
-              '<svg><rect width="5" height="5"></rect></svg>',
-            );
-            expect(frame.getAttribute("srcdoc")).not.toContain("script");
-            expect(view.container.textContent).toContain("chat-visual-label");
-            // The accessible name must carry the raw title, not HTML entities.
-            const labels = Array.from(
-              view.container.querySelectorAll("[aria-label]"),
-            ).map((element) => element.getAttribute("aria-label"));
-            expect(labels).toContain(`Expand visual: ${title}`);
-          },
-          "fits the inline frame to its loaded content": async () => {
-            const onHeightChange = jest.fn();
-            await view.render(
-              <ChatVisualFrame
-                lng="en"
-                title="Chart"
-                html='<svg><rect width="5" height="5"></rect></svg>'
-                onHeightChange={onHeightChange}
-              />,
-            );
-            const frame = view.container.querySelector("iframe")!;
-            const load = (contentHeight: number) =>
-              act(async () => {
-                const doc = frame.contentDocument!;
-                doc.documentElement.getBoundingClientRect = () =>
-                  ({ height: contentHeight }) as DOMRect;
-                Object.defineProperty(doc.body, "scrollHeight", {
-                  configurable: true,
-                  value: 0,
-                });
-                // No horizontal scrollbar.
-                Object.defineProperty(doc.documentElement, "clientHeight", {
-                  configurable: true,
-                  value: frame.contentWindow!.innerHeight,
-                });
-                frame.dispatchEvent(new Event("load"));
-              });
+    const frames = view.container.querySelectorAll("iframe");
+    expect(frames).toHaveLength(1);
+    const frame = frames[0];
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+    expect(frame.getAttribute("title")).toBe(title);
+    expect(frame.getAttribute("srcdoc")).toContain(
+      '<svg><rect width="5" height="5"></rect></svg>',
+    );
+    expect(frame.getAttribute("srcdoc")).not.toContain("script");
+    expect(view.container.textContent).toContain("chat-visual-label");
+    // The accessible name must carry the raw title, not HTML entities.
+    const labels = Array.from(
+      view.container.querySelectorAll("[aria-label]"),
+    ).map((element) => element.getAttribute("aria-label"));
+    expect(labels).toContain(`Expand visual: ${title}`);
+  });
 
-            onHeightChange.mockClear();
-            await load(536.4);
-            expect(frame.style.height).toBe("537px");
-            expect(onHeightChange).toHaveBeenCalledTimes(1);
-            // Throttled offscreen frames report 0; the card keeps its height.
-            await load(0);
-            expect(frame.style.height).toBe("537px");
-            await load(2012);
-            expect(frame.style.height).toBe("1200px");
-            await load(10);
-            expect(frame.style.height).toBe("120px");
-          },
-        },
-        { reset: view.reset },
-      ),
-    30_000,
-  );
+  it("fits the inline frame to its loaded content", async () => {
+    const onHeightChange = jest.fn();
+    await view.render(
+      <ChatVisualFrame
+        lng="en"
+        title="Chart"
+        html='<svg><rect width="5" height="5"></rect></svg>'
+        onHeightChange={onHeightChange}
+      />,
+    );
+    const frame = view.container.querySelector("iframe")!;
+    const load = (contentHeight: number) =>
+      act(async () => {
+        const doc = frame.contentDocument!;
+        doc.documentElement.getBoundingClientRect = () =>
+          ({ height: contentHeight }) as DOMRect;
+        Object.defineProperty(doc.body, "scrollHeight", {
+          configurable: true,
+          value: 0,
+        });
+        // No horizontal scrollbar.
+        Object.defineProperty(doc.documentElement, "clientHeight", {
+          configurable: true,
+          value: frame.contentWindow!.innerHeight,
+        });
+        frame.dispatchEvent(new Event("load"));
+      });
+
+    onHeightChange.mockClear();
+    await load(536.4);
+    expect(frame.style.height).toBe("537px");
+    expect(onHeightChange).toHaveBeenCalledTimes(1);
+    // Throttled offscreen frames report 0; the card keeps its height.
+    await load(0);
+    expect(frame.style.height).toBe("537px");
+    await load(2012);
+    expect(frame.style.height).toBe("1200px");
+    await load(10);
+    expect(frame.style.height).toBe("120px");
+  });
 });
 
 describe("local SVG references", () => {

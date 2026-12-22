@@ -92,7 +92,6 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-// afterEach work, then beforeEach work, as between separate tests.
 describe("NativeInputCatalog reconciliation", () => {
   it("reports missing registrations without writing in dry-run", async () => {
     const report = await reconcileNativeInputCatalog({

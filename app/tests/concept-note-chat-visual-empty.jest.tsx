@@ -2,7 +2,6 @@
 
 import { describe, expect, it, jest } from "@jest/globals";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
-import { cases } from "./helpers/cases";
 import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
@@ -45,44 +44,23 @@ const VISIBLE = [
 ];
 
 describe("sanitized visual content", () => {
-  for (const [caseLabel, caseBody] of BLANK.map(
-    (html) =>
-      [
-        `is blank after sanitizing: ${html}`,
-        () => {
-          expect(hasVisualContent(html)).toBe(false);
-        },
-      ] as const,
-  ))
-    it(caseLabel, caseBody);
+  it.each(BLANK)("is blank after sanitizing: %s", (html) => {
+    expect(hasVisualContent(html)).toBe(false);
+  });
 
-  for (const [caseLabel, caseBody] of [
+  it.each([
     '<style>.b::after{content:""}</style><div class="b" style="width:62%"></div>',
     '<div style="background:transparent;width:62%;height:20px"></div>',
     '<svg viewBox="0 0 30 10"><use href="https://evil.test/i.svg#h"></use></svg>',
     // One painted container a script was meant to fill draws no chart.
     '<style>#chart{background:#fff;height:200px}</style><div id="chart"></div><script>draw()</script>',
-  ].map(
-    (html) =>
-      [
-        `draws nothing with CSS or a removed reference alone: ${html}`,
-        () => {
-          expect(hasVisualContent(html)).toBe(false);
-        },
-      ] as const,
-  ))
-    it(caseLabel, caseBody);
+  ])("draws nothing with CSS or a removed reference alone: %s", (html) => {
+    expect(hasVisualContent(html)).toBe(false);
+  });
 
-  for (const [caseLabel, caseBody] of VISIBLE.map(
-    (html) =>
-      [
-        `keeps legitimate content: ${html}`,
-        () => {
-          expect(hasVisualContent(html)).toBe(true);
-        },
-      ] as const,
-  ))
-    it(caseLabel, caseBody);
+  it.each(VISIBLE)("keeps legitimate content: %s", (html) => {
+    expect(hasVisualContent(html)).toBe(true);
+  });
 });
 
 describe("ChatVisualFrame blank visuals", () => {
@@ -94,33 +72,28 @@ describe("ChatVisualFrame blank visuals", () => {
   const expandButton = () =>
     view.container.querySelector<HTMLButtonElement>("button[aria-label]");
 
-  it("shows a note only for a blank visual", () =>
-    cases(
-      {
-        "shows a note and hides Expand for a script-only visual": async () => {
-          await render(BLANK[0]);
+  it("shows a note and hides Expand for a script-only visual", async () => {
+    await render(BLANK[0]);
 
-          expect(view.container.querySelector("iframe")).toBeNull();
-          const note = view.container.querySelector(
-            '[data-testid="concept-note-chat-visual-empty"]',
-          );
-          expect(note?.textContent).toBe("chat-visual-empty");
-          // The title stays so the reader knows which visual failed.
-          expect(view.container.textContent).toContain("Emissions");
-          expect(expandButton()?.hidden).toBe(true);
-        },
-        "keeps an SVG chart with no HTML text": async () => {
-          await render(VISIBLE[1]);
+    expect(view.container.querySelector("iframe")).toBeNull();
+    const note = view.container.querySelector(
+      '[data-testid="concept-note-chat-visual-empty"]',
+    );
+    expect(note?.textContent).toBe("chat-visual-empty");
+    // The title stays so the reader knows which visual failed.
+    expect(view.container.textContent).toContain("Emissions");
+    expect(expandButton()?.hidden).toBe(true);
+  });
 
-          expect(view.container.querySelector("iframe")).not.toBeNull();
-          expect(
-            view.container.querySelector(
-              '[data-testid="concept-note-chat-visual-empty"]',
-            ),
-          ).toBeNull();
-          expect(expandButton()?.hidden).toBe(false);
-        },
-      },
-      { reset: view.reset },
-    ));
+  it("keeps an SVG chart with no HTML text", async () => {
+    await render(VISIBLE[1]);
+
+    expect(view.container.querySelector("iframe")).not.toBeNull();
+    expect(
+      view.container.querySelector(
+        '[data-testid="concept-note-chat-visual-empty"]',
+      ),
+    ).toBeNull();
+    expect(expandButton()?.hidden).toBe(false);
+  });
 });

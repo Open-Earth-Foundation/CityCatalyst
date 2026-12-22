@@ -49,7 +49,6 @@ beforeAll(async () => {
 });
 
 describe("consent ledger", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     stored.length = 0;
     create.mockClear();

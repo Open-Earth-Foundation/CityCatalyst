@@ -117,7 +117,6 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-// afterEach work, then beforeEach work, as between separate tests.
 const activeCatalog = (id: string, sourceId?: string) => ({
   id,
   sourceId,

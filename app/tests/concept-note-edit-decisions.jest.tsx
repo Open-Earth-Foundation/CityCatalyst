@@ -178,7 +178,7 @@ beforeEach(async () => {
   container = view.container;
   await act(async () => view.root.render(<Harness />));
 });
-// Each merged case starts from a fresh mount, as a separate test would.
+
 async function click(label: string) {
   const button = [...container.querySelectorAll("button")].find(
     (b) => b.textContent === label,

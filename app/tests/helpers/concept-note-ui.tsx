@@ -98,13 +98,7 @@ export function setupTestRoot(theme: Theme = defaultSystem) {
   };
   beforeEach(mount);
   afterEach(unmount);
-  return Object.assign(view, {
-    /** Gives the next case the same fresh root as a separate test. */
-    async reset() {
-      await unmount();
-      mount();
-    },
-  });
+  return view;
 }
 
 /** Sets a field's value the way React sees typing. */

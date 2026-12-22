@@ -18,7 +18,6 @@ import type {
   useUpdateConceptNotePopulationMutation,
 } from "@/services/api";
 
-import { cases } from "./helpers/cases";
 import {
   contextTabProps,
   setupDomShims,
@@ -400,11 +399,6 @@ function setUp() {
 
 beforeEach(setUp);
 
-async function resetCase() {
-  await view.reset();
-  setUp();
-}
-
 describe("useConceptNoteWorkspaceData", () => {
   it("reloads the city's inventories on focus so the picker sees new ones", async () => {
     await act(async () => root.render(<DraftStartHarness />));
@@ -778,8 +772,9 @@ describe("useConceptNoteWorkspaceData", () => {
     }
   });
 
-  const retryOlderFailedRow =
-    (newerStatus: "ready" | "processing") => async () => {
+  it.each(["ready", "processing"] as const)(
+    "retries older failed A from its own row while newer %s B is tracked",
+    async (newerStatus) => {
       contextScenario = {
         progress_summary: readyEvidence,
         uploads: [source(newerStatus, "B"), source("failed", "A")],
@@ -817,111 +812,91 @@ describe("useConceptNoteWorkspaceData", () => {
         runId: "run-1",
         uploadId: "A",
       });
-    };
-
-  it(
-    "retries failed uploads from their own rows",
-    () =>
-      cases(
-        {
-          "retries a failed upload restored from the persisted run":
-            async () => {
-              await act(async () => root.render(<Harness />));
-
-              const retryButton = container.querySelector("button");
-              if (!(retryButton instanceof HTMLButtonElement)) {
-                throw new Error("Retry button not found");
-              }
-
-              await act(async () => {
-                retryButton.click();
-                await Promise.resolve();
-                await Promise.resolve();
-              });
-
-              expect(retryUpload).toHaveBeenCalledWith({
-                runId: "run-1",
-                uploadId: persistedUploadId,
-              });
-              expect(refetchRun).not.toHaveBeenCalled();
-            },
-          "retries older failed A from its own row while newer ready B is tracked":
-            retryOlderFailedRow("ready"),
-          "retries older failed A from its own row while newer processing B is tracked":
-            retryOlderFailedRow("processing"),
-        },
-        { reset: resetCase },
-      ),
-    45_000,
+    },
   );
 
-  const rejectsOverLimit = (data: unknown) => async () => {
-    contextScenario = {
-      progress_summary: readyEvidence,
-      uploads: Array.from({ length: 9 }, (_, index) =>
-        source("ready", `file-${index}`),
-      ),
-    };
+  it("retries a failed upload restored from the persisted run", async () => {
+    await act(async () => root.render(<Harness />));
+
+    const retryButton = container.querySelector("button");
+    if (!(retryButton instanceof HTMLButtonElement)) {
+      throw new Error("Retry button not found");
+    }
+
+    await act(async () => {
+      retryButton.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(retryUpload).toHaveBeenCalledWith({
+      runId: "run-1",
+      uploadId: persistedUploadId,
+    });
+    expect(refetchRun).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "problem body",
+      {
+        code: "concept_note_upload_limit_reached",
+        detail: "A concept note can have at most 10 files",
+        status: 409,
+      },
+    ],
+    [
+      "nested detail",
+      { detail: { code: "concept_note_upload_limit_reached" } },
+    ],
+  ] as const)(
+    "tells the user when Climate Advisor rejects a file over the limit (%s)",
+    async (_format, data) => {
+      contextScenario = {
+        progress_summary: readyEvidence,
+        uploads: Array.from({ length: 9 }, (_, index) =>
+          source("ready", `file-${index}`),
+        ),
+      };
+      uploadSourceMutation.mockReturnValueOnce({
+        unwrap: async () => {
+          throw { status: 409, data };
+        },
+      });
+      await act(async () => root.render(<UploadHarness file={pdf()} />));
+      await act(async () => container.querySelector("button")!.click());
+      expect(uploadSourceMutation).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toBe("upload-limit-reached");
+    },
+  );
+
+  it("keeps the generic message for other upload failures", async () => {
+    contextScenario = { progress_summary: {}, uploads: [] };
     uploadSourceMutation.mockReturnValueOnce({
       unwrap: async () => {
-        throw { status: 409, data };
+        throw {
+          status: 409,
+          data: { detail: { code: "other_conflict" } },
+        };
       },
     });
     await act(async () => root.render(<UploadHarness file={pdf()} />));
     await act(async () => container.querySelector("button")!.click());
-    expect(uploadSourceMutation).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toBe("upload-limit-reached");
-  };
+    expect(container.textContent).toBe("upload-source-error");
+  });
 
-  it(
-    "reports upload limit and other upload failures",
-    () =>
-      cases(
-        {
-          "tells the user when Climate Advisor rejects a file over the limit (problem body)":
-            rejectsOverLimit({
-              code: "concept_note_upload_limit_reached",
-              detail: "A concept note can have at most 10 files",
-              status: 409,
-            }),
-          "tells the user when Climate Advisor rejects a file over the limit (nested detail)":
-            rejectsOverLimit({
-              detail: { code: "concept_note_upload_limit_reached" },
-            }),
-          "keeps the generic message for other upload failures": async () => {
-            contextScenario = { progress_summary: {}, uploads: [] };
-            uploadSourceMutation.mockReturnValueOnce({
-              unwrap: async () => {
-                throw {
-                  status: 409,
-                  data: { detail: { code: "other_conflict" } },
-                };
-              },
-            });
-            await act(async () => root.render(<UploadHarness file={pdf()} />));
-            await act(async () => container.querySelector("button")!.click());
-            expect(container.textContent).toBe("upload-source-error");
-          },
-          "does not send an 11th file once the note has 10 uploads":
-            async () => {
-              contextScenario = {
-                progress_summary: readyEvidence,
-                uploads: Array.from({ length: 10 }, (_, index) =>
-                  source(index ? "ready" : "failed", `file-${index}`),
-                ),
-              };
-              await act(async () =>
-                root.render(<UploadHarness file={pdf()} />),
-              );
-              await act(async () => container.querySelector("button")!.click());
-              expect(uploadSourceMutation).not.toHaveBeenCalled();
-              expect(container.textContent).toBe("upload-limit-reached");
-            },
-        },
-        { reset: resetCase },
+  it("does not send an 11th file once the note has 10 uploads", async () => {
+    contextScenario = {
+      progress_summary: readyEvidence,
+      uploads: Array.from({ length: 10 }, (_, index) =>
+        source(index ? "ready" : "failed", `file-${index}`),
       ),
-    60_000,
-  );
+    };
+    await act(async () => root.render(<UploadHarness file={pdf()} />));
+    await act(async () => container.querySelector("button")!.click());
+    expect(uploadSourceMutation).not.toHaveBeenCalled();
+    expect(container.textContent).toBe("upload-limit-reached");
+  });
 
   it("stops tracking ?uploadId once the run lists it and drops it from the URL", async () => {
     window.history.replaceState(

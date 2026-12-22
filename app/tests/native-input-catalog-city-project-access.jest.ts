@@ -16,8 +16,7 @@ import {
 import { Roles } from "@/util/types";
 import type { AppSession } from "@/lib/auth";
 import { baseInventory } from "./api/results.data";
-import { setupTests } from "./helpers";
-import { cases } from "./helpers/cases";
+import { setupTests, teardownTests } from "./helpers";
 import {
   cleanupTestData,
   createTestData,
@@ -274,6 +273,8 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     await cleanupTestData(p1);
     await cleanupTestData(otherOrg);
     await db.models.User.destroy({ where: { userId: { [Op.in]: userIds } } });
+    teardownTests();
+    await db.sequelize?.close();
   });
 
   describe("role matrix for city A in project P1", () => {
@@ -300,87 +301,54 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
     ];
 
     describe.each(ROW_KINDS)("%s", (kind) => {
-      it(
-        "reads by role, creator, year and public flag",
-        () =>
-          cases([
-            ...matrix.map(
-              ([who, user, readsP1, readsP2]) =>
-                [
-                  who,
-                  async () => {
-                    expect(await canRead(user(), `${kind}/2022`)).toBe(readsP1);
-                    expect(await canRead(user(), `${kind}/A2`)).toBe(readsP2);
-                  },
-                ] as const,
+      it.each(matrix)("%s", async (_who, user, readsP1, readsP2) => {
+        expect(await canRead(user(), `${kind}/2022`)).toBe(readsP1);
+        expect(await canRead(user(), `${kind}/A2`)).toBe(readsP2);
+      });
+
+      it("lets a colleague read a row another user created", async () => {
+        expect(await canRead(ids.collaboratorA, `${kind}/legacy`)).toBe(true);
+        expect(await canRead(ids.projectAdminP1, `${kind}/legacy`)).toBe(true);
+        // The creator has no special right once access is gone.
+        expect(await canRead(ids.formerCreator, `${kind}/legacy`)).toBe(false);
+        // A creator that keeps access still reads it, and so does a colleague.
+        expect(await canRead(ids.creator, `${kind}/legacy-creator`)).toBe(true);
+        expect(await canRead(ids.collaboratorA, `${kind}/legacy-creator`)).toBe(
+          true,
+        );
+      });
+
+      it("reads every year of the same city and project", async () => {
+        expect(await canRead(ids.collaboratorA, `${kind}/2022`)).toBe(true);
+        expect(await canRead(ids.collaboratorA, `${kind}/2023`)).toBe(true);
+        expect(
+          await canRead(ids.collaboratorA, `${kind}/2023`, {
+            cityId: p1.cityId,
+          }),
+        ).toBe(true);
+      });
+
+      it("denies an outsider even when the inventory is public", async () => {
+        await setPublic(true);
+        try {
+          // the public path of canAccessInventory would let the outsider in
+          await expect(
+            PermissionService.canAccessInventory(
+              session(ids.outsider),
+              ids.inv2022,
+              { includeResource: false },
             ),
-            [
-              "lets a colleague read a row another user created",
-              async () => {
-                expect(await canRead(ids.collaboratorA, `${kind}/legacy`)).toBe(
-                  true,
-                );
-                expect(
-                  await canRead(ids.projectAdminP1, `${kind}/legacy`),
-                ).toBe(true);
-                // The creator has no special right once access is gone.
-                expect(await canRead(ids.formerCreator, `${kind}/legacy`)).toBe(
-                  false,
-                );
-                // A creator that keeps access still reads it, and so does a colleague.
-                expect(
-                  await canRead(ids.creator, `${kind}/legacy-creator`),
-                ).toBe(true);
-                expect(
-                  await canRead(ids.collaboratorA, `${kind}/legacy-creator`),
-                ).toBe(true);
-              },
-            ],
-            [
-              "reads every year of the same city and project",
-              async () => {
-                expect(await canRead(ids.collaboratorA, `${kind}/2022`)).toBe(
-                  true,
-                );
-                expect(await canRead(ids.collaboratorA, `${kind}/2023`)).toBe(
-                  true,
-                );
-                expect(
-                  await canRead(ids.collaboratorA, `${kind}/2023`, {
-                    cityId: p1.cityId,
-                  }),
-                ).toBe(true);
-              },
-            ],
-            [
-              "denies an outsider even when the inventory is public",
-              async () => {
-                await setPublic(true);
-                try {
-                  // the public path of canAccessInventory would let the outsider in
-                  await expect(
-                    PermissionService.canAccessInventory(
-                      session(ids.outsider),
-                      ids.inv2022,
-                      { includeResource: false },
-                    ),
-                  ).resolves.toMatchObject({ hasAccess: true });
-                  expect(await canRead(ids.outsider, `${kind}/2022`)).toBe(
-                    false,
-                  );
-                  expect(
-                    await canRead(ids.outsider, `${kind}/2022`, {
-                      inventoryId: ids.inv2022,
-                    }),
-                  ).toBe(false);
-                } finally {
-                  await setPublic(false);
-                }
-              },
-            ],
-          ]),
-        120_000,
-      );
+          ).resolves.toMatchObject({ hasAccess: true });
+          expect(await canRead(ids.outsider, `${kind}/2022`)).toBe(false);
+          expect(
+            await canRead(ids.outsider, `${kind}/2022`, {
+              inventoryId: ids.inv2022,
+            }),
+          ).toBe(false);
+        } finally {
+          await setPublic(false);
+        }
+      });
     });
 
     it("lets a system admin read", async () => {
@@ -391,81 +359,66 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
   });
 
   describe("fail-closed consistency checks", () => {
-    it(
-      "denies or allows rows by scope consistency",
-      () =>
-        cases({
-          "denies a row whose projectId disagrees with the city project":
-            async () => {
-              await createRow("stale-project", "meed ranking", {
-                inventoryId: ids.inv2022,
-                cityId: p1.cityId,
-                projectId: p2ProjectId,
-                organizationId: p1.organizationId,
-              });
-              expect(await canRead(ids.orgAdmin, "stale-project")).toBe(false);
-              expect(await canRead(ids.collaboratorA, "stale-project")).toBe(
-                false,
-              );
-            },
-          "denies a row whose inventory belongs to another city": async () => {
-            await createRow(
-              "stale-inventory",
-              "hiap ranking",
-              scopeA(ids.invA2),
-            );
-            expect(await canRead(ids.orgAdmin, "stale-inventory")).toBe(false);
-          },
-          "denies a request that names another project, city or organization":
-            async () => {
-              expect(
-                await canRead(ids.collaboratorA, "hiap ranking/2022", {
-                  projectId: p2ProjectId,
-                }),
-              ).toBe(false);
-              expect(
-                await canRead(ids.collaboratorA, "hiap ranking/2022", {
-                  cityId: cityA2Id,
-                }),
-              ).toBe(false);
-              expect(
-                await canRead(ids.collaboratorA, "hiap ranking/2022", {
-                  organizationId: otherOrg.organizationId,
-                }),
-              ).toBe(false);
-            },
-          "lets a city-level row serve a year of the same city only":
-            async () => {
-              await createRow("city-level", "hiap plan", scopeA(null));
-              expect(
-                await canRead(ids.collaboratorA, "city-level", {
-                  inventoryId: ids.inv2023,
-                }),
-              ).toBe(true);
-              expect(
-                await canRead(ids.collaboratorA, "city-level", {
-                  inventoryId: ids.invA2,
-                }),
-              ).toBe(false);
-            },
-          "authorizes legacy rows that miss projectId from the city":
-            async () => {
-              await createRow("no-project", "hiap ranking", {
-                inventoryId: ids.inv2022,
-                cityId: p1.cityId,
-                projectId: null,
-                organizationId: null,
-                userId: ids.formerCreator,
-              });
-              expect(await canRead(ids.collaboratorA, "no-project")).toBe(true);
-              expect(await canRead(ids.projectAdminP2, "no-project")).toBe(
-                false,
-              );
-              expect(await canRead(ids.outsider, "no-project")).toBe(false);
-            },
+    it("denies a row whose projectId disagrees with the city project", async () => {
+      await createRow("stale-project", "meed ranking", {
+        inventoryId: ids.inv2022,
+        cityId: p1.cityId,
+        projectId: p2ProjectId,
+        organizationId: p1.organizationId,
+      });
+      expect(await canRead(ids.orgAdmin, "stale-project")).toBe(false);
+      expect(await canRead(ids.collaboratorA, "stale-project")).toBe(false);
+    });
+
+    it("denies a row whose inventory belongs to another city", async () => {
+      await createRow("stale-inventory", "hiap ranking", scopeA(ids.invA2));
+      expect(await canRead(ids.orgAdmin, "stale-inventory")).toBe(false);
+    });
+
+    it("denies a request that names another project, city or organization", async () => {
+      expect(
+        await canRead(ids.collaboratorA, "hiap ranking/2022", {
+          projectId: p2ProjectId,
         }),
-      75_000,
-    );
+      ).toBe(false);
+      expect(
+        await canRead(ids.collaboratorA, "hiap ranking/2022", {
+          cityId: cityA2Id,
+        }),
+      ).toBe(false);
+      expect(
+        await canRead(ids.collaboratorA, "hiap ranking/2022", {
+          organizationId: otherOrg.organizationId,
+        }),
+      ).toBe(false);
+    });
+
+    it("lets a city-level row serve a year of the same city only", async () => {
+      await createRow("city-level", "hiap plan", scopeA(null));
+      expect(
+        await canRead(ids.collaboratorA, "city-level", {
+          inventoryId: ids.inv2023,
+        }),
+      ).toBe(true);
+      expect(
+        await canRead(ids.collaboratorA, "city-level", {
+          inventoryId: ids.invA2,
+        }),
+      ).toBe(false);
+    });
+
+    it("authorizes legacy rows that miss projectId from the city", async () => {
+      await createRow("no-project", "hiap ranking", {
+        inventoryId: ids.inv2022,
+        cityId: p1.cityId,
+        projectId: null,
+        organizationId: null,
+        userId: ids.formerCreator,
+      });
+      expect(await canRead(ids.collaboratorA, "no-project")).toBe(true);
+      expect(await canRead(ids.projectAdminP2, "no-project")).toBe(false);
+      expect(await canRead(ids.outsider, "no-project")).toBe(false);
+    });
   });
 
   describe("rows without a city or inventory fail closed", () => {
@@ -477,70 +430,58 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
         ["outsider", ids.outsider],
       ] as const;
 
-    it(
-      "decides rows that miss city and inventory",
-      () =>
-        cases({
-          "denies a userId-only row and a row with no scope field":
-            async () => {
-              await createRow("user-only", "hiap ranking", {
-                inventoryId: null,
-                cityId: null,
-                projectId: null,
-                organizationId: null,
-                userId: ids.collaboratorA,
-              });
-              await createRow("no-scope", "meed ranking", {
-                inventoryId: null,
-                cityId: null,
-                projectId: null,
-                organizationId: null,
-              });
-              for (const key of ["user-only", "no-scope"]) {
-                for (const [who, userId] of everyone()) {
-                  for (const request of [{}, { cityId: p1.cityId }]) {
-                    expect([
-                      key,
-                      who,
-                      request,
-                      await canRead(userId, key, request),
-                    ]).toEqual([key, who, request, false]);
-                  }
-                }
-              }
-            },
-          "keeps project-only and organization-only rows as before":
-            async () => {
-              await createRow("project-only", "hiap plan", {
-                inventoryId: null,
-                cityId: null,
-                projectId: p1.projectId,
-                organizationId: null,
-              });
-              await createRow("org-only", "hiap plan", {
-                inventoryId: null,
-                cityId: null,
-                projectId: null,
-                organizationId: p1.organizationId,
-              });
-              // project-only: organization admin and project admin of P1 pass
-              expect(await canRead(ids.orgAdmin, "project-only")).toBe(true);
-              expect(await canRead(ids.projectAdminP1, "project-only")).toBe(
-                true,
-              );
-              expect(await canRead(ids.collaboratorA, "project-only")).toBe(
-                false,
-              );
-              expect(await canRead(ids.outsider, "project-only")).toBe(false);
-              // organization-only: organization admin only
-              expect(await canRead(ids.orgAdmin, "org-only")).toBe(true);
-              expect(await canRead(ids.projectAdminP1, "org-only")).toBe(false);
-              expect(await canRead(ids.collaboratorA, "org-only")).toBe(false);
-              expect(await canRead(ids.outsider, "org-only")).toBe(false);
-            },
-        }),
-      30_000,
-    );
+    it("denies a userId-only row and a row with no scope field", async () => {
+      await createRow("user-only", "hiap ranking", {
+        inventoryId: null,
+        cityId: null,
+        projectId: null,
+        organizationId: null,
+        userId: ids.collaboratorA,
+      });
+      await createRow("no-scope", "meed ranking", {
+        inventoryId: null,
+        cityId: null,
+        projectId: null,
+        organizationId: null,
+      });
+      for (const key of ["user-only", "no-scope"]) {
+        for (const [who, userId] of everyone()) {
+          for (const request of [{}, { cityId: p1.cityId }]) {
+            expect([
+              key,
+              who,
+              request,
+              await canRead(userId, key, request),
+            ]).toEqual([key, who, request, false]);
+          }
+        }
+      }
+    });
+
+    it("keeps project-only and organization-only rows as before", async () => {
+      await createRow("project-only", "hiap plan", {
+        inventoryId: null,
+        cityId: null,
+        projectId: p1.projectId,
+        organizationId: null,
+      });
+      await createRow("org-only", "hiap plan", {
+        inventoryId: null,
+        cityId: null,
+        projectId: null,
+        organizationId: p1.organizationId,
+      });
+      // project-only: organization admin and project admin of P1 pass
+      expect(await canRead(ids.orgAdmin, "project-only")).toBe(true);
+      expect(await canRead(ids.projectAdminP1, "project-only")).toBe(true);
+      expect(await canRead(ids.collaboratorA, "project-only")).toBe(false);
+      expect(await canRead(ids.outsider, "project-only")).toBe(false);
+      // organization-only: organization admin only
+      expect(await canRead(ids.orgAdmin, "org-only")).toBe(true);
+      expect(await canRead(ids.projectAdminP1, "org-only")).toBe(false);
+      expect(await canRead(ids.collaboratorA, "org-only")).toBe(false);
+      expect(await canRead(ids.outsider, "org-only")).toBe(false);
+    });
   });
 
   describe("discovery and reads through the service", () => {
@@ -557,84 +498,76 @@ describe("NativeInputCatalog access at city and project (CC-1060 PR 2)", () => {
         .filter((id) => catalogIds.includes(id));
     };
 
-    it(
-      "discovers and reads rows only within access",
-      () =>
-        cases({
-          "shows a colleague both years of the same city and project":
-            async () => {
-              const found = await discoveredIds(ids.collaboratorA);
-              for (const kind of ROW_KINDS) {
-                expect(found).toContain(rows[`${kind}/2022`]);
-                expect(found).toContain(rows[`${kind}/2023`]);
-                expect(found).toContain(rows[`${kind}/legacy`]);
-              }
-              expect(found).not.toContain(rows["hiap ranking/A2"]);
-            },
-          "shows a project admin the rows of their own project only":
-            async () => {
-              expect(await discoveredIds(ids.projectAdminP1)).toContain(
-                rows["meed ranking/2022"],
-              );
-              expect(await discoveredIds(ids.projectAdminP2)).toEqual([]);
-            },
-          "shows an outsider nothing, even for a public inventory":
-            async () => {
-              await setPublic(true);
-              try {
-                expect(await discoveredIds(ids.outsider)).toEqual([]);
-                expect(
-                  await discoveredIds(ids.outsider, {
-                    inventoryId: ids.inv2022,
-                  }),
-                ).toEqual([]);
-                expect(
-                  await discoveredIds(ids.outsider, {
-                    owningModule: "hiap_meed",
-                  }),
-                ).toEqual([]);
-              } finally {
-                await setPublic(false);
-              }
-            },
-          "answers an unauthorized row exactly like a missing one":
-            async () => {
-              const attempt = (catalogId: string) =>
-                readNativeInputCapability(
-                  {
-                    userId: ids.outsider,
-                    catalogId,
-                    capabilityId: "hiap_meed.ranking.context",
-                    input: {},
-                  },
-                  session(ids.outsider),
-                ).then(
-                  () => null,
-                  (error: unknown) => {
-                    const e = error as {
-                      statusCode: number;
-                      code: string;
-                      message: string;
-                    };
-                    return {
-                      statusCode: e.statusCode,
-                      code: e.code,
-                      message: e.message,
-                    };
-                  },
-                );
+    it("shows a colleague both years of the same city and project", async () => {
+      const found = await discoveredIds(ids.collaboratorA);
+      for (const kind of ROW_KINDS) {
+        expect(found).toContain(rows[`${kind}/2022`]);
+        expect(found).toContain(rows[`${kind}/2023`]);
+        expect(found).toContain(rows[`${kind}/legacy`]);
+      }
+      expect(found).not.toContain(rows["hiap ranking/A2"]);
+    });
 
-              const unauthorized = await attempt(rows["meed ranking/2022"]);
-              const missing = await attempt(randomUUID());
-              expect(unauthorized).not.toBeNull();
-              expect(unauthorized).toEqual(missing);
-              expect(unauthorized).toMatchObject({
-                statusCode: 404,
-                code: "capability_unavailable",
-              });
-            },
-        }),
-      60_000,
-    );
+    it("shows a project admin the rows of their own project only", async () => {
+      expect(await discoveredIds(ids.projectAdminP1)).toContain(
+        rows["meed ranking/2022"],
+      );
+      expect(await discoveredIds(ids.projectAdminP2)).toEqual([]);
+    });
+
+    it("shows an outsider nothing, even for a public inventory", async () => {
+      await setPublic(true);
+      try {
+        expect(await discoveredIds(ids.outsider)).toEqual([]);
+        expect(
+          await discoveredIds(ids.outsider, {
+            inventoryId: ids.inv2022,
+          }),
+        ).toEqual([]);
+        expect(
+          await discoveredIds(ids.outsider, {
+            owningModule: "hiap_meed",
+          }),
+        ).toEqual([]);
+      } finally {
+        await setPublic(false);
+      }
+    });
+
+    it("answers an unauthorized row exactly like a missing one", async () => {
+      const attempt = (catalogId: string) =>
+        readNativeInputCapability(
+          {
+            userId: ids.outsider,
+            catalogId,
+            capabilityId: "hiap_meed.ranking.context",
+            input: {},
+          },
+          session(ids.outsider),
+        ).then(
+          () => null,
+          (error: unknown) => {
+            const e = error as {
+              statusCode: number;
+              code: string;
+              message: string;
+            };
+            return {
+              statusCode: e.statusCode,
+              code: e.code,
+              message: e.message,
+            };
+          },
+        );
+
+      const unauthorized = await attempt(rows["meed ranking/2022"]);
+      const missing = await attempt(randomUUID());
+      expect(unauthorized).not.toBeNull();
+      expect(unauthorized).toEqual(missing);
+      expect(unauthorized).toMatchObject({
+        statusCode: 404,
+        code: "capability_unavailable",
+      });
+    });
   });
 });

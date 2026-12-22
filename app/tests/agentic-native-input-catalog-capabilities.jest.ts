@@ -74,7 +74,6 @@ beforeAll(async () => {
 });
 
 describe("internal CA NativeInputCatalog discovery route", () => {
-  /** Also run between the cases of a merged test, so each starts like a separate test. */
   beforeEach(() => {
     setupTests();
     process.env.CC_SERVICE_API_KEY = serviceKey;

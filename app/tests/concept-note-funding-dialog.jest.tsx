@@ -10,7 +10,6 @@ import {
 } from "@jest/globals";
 import { act } from "react";
 import translations from "@/i18n/locales/en/concept-notes.json";
-import { cases } from "./helpers/cases";
 import {
   applicationContextFixture,
   setupDomShims,
@@ -51,12 +50,7 @@ const opportunity: ConceptNoteFundingOpportunity = {
 let funders: ConceptNoteFunder[];
 let catalogueFailed = false;
 
-let rejection: unknown;
-const save = jest.fn(() => ({
-  unwrap: async () => {
-    throw rejection;
-  },
-}));
+const save = jest.fn<(input: unknown) => { unwrap: () => Promise<unknown> }>();
 const onClose = jest.fn();
 const createFunder = jest.fn();
 const refetch = jest.fn<() => { unwrap: () => Promise<unknown> }>();
@@ -110,14 +104,10 @@ function setUp() {
       opportunities: [opportunity],
     },
   ];
-  jest.clearAllMocks();
+  save.mockReset().mockReturnValue({ unwrap: async () => ({}) });
   refetch.mockReturnValue({ unwrap: async () => undefined });
 }
 beforeEach(setUp);
-async function resetCase() {
-  await view.reset();
-  setUp();
-}
 
 const applicationContext = applicationContextFixture({
   run_id: "run",
@@ -202,119 +192,80 @@ async function type(label: string, value: string) {
   await typeInto(input as HTMLInputElement, value);
 }
 
-it(
-  "searches only visible funding fields",
-  () =>
-    cases(
-      (
-        [
-          ["NEW funder", true],
-          ["poland", true],
-          ["europe", true],
-          ["green cities", true],
-          ["transport", true],
-          ["poland mobility", true],
-          ["new-funder", false],
-          ["programme-internal-id", false],
-          ["hidden template keyword", false],
-          ["profile-only-keyword", false],
-          ["region_scope", false],
-        ] as const
-      ).map(
-        ([query, matches]) =>
-          [
-            `searches visible funding fields for ${query}`,
-            async () => {
-              await renderDialog();
-              const input =
-                document.querySelector<HTMLInputElement>("#funding-search")!;
-              await typeInto(input, query);
-              const funderButton = [
-                ...document.querySelectorAll("nav button"),
-              ].find((button) => button.textContent?.includes("New funder"));
-              expect(Boolean(funderButton)).toBe(matches);
-            },
-          ] as const,
-      ),
-      { reset: resetCase },
-    ),
-  165_000,
+it.each([
+  ["NEW funder", true],
+  ["poland", true],
+  ["europe", true],
+  ["green cities", true],
+  ["transport", true],
+  ["poland mobility", true],
+  ["new-funder", false],
+  ["programme-internal-id", false],
+  ["hidden template keyword", false],
+  ["profile-only-keyword", false],
+  ["region_scope", false],
+] as const)(
+  "searches visible funding fields for %s",
+  async (query, matches) => {
+    await renderDialog();
+    const input = document.querySelector<HTMLInputElement>("#funding-search")!;
+    await typeInto(input, query);
+    const funderButton = [...document.querySelectorAll("nav button")].find(
+      (button) => button.textContent?.includes("New funder"),
+    );
+    expect(Boolean(funderButton)).toBe(matches);
+  },
 );
 
-it(
-  "renders awards without invalid numeric formatting",
-  () =>
-    cases(
-      (
-        [
-          ["123456.78", "123,457"],
-          ["0", "0"],
-          ["Negotiable", "Negotiable"],
-          ["Infinity", "Infinity"],
-          [null, translations["not-available"]],
-          ["  ", translations["not-available"]],
-        ] as const
-      ).map(
-        ([value, expected]) =>
-          [
-            `renders award ${value} without invalid numeric formatting`,
-            async () => {
-              await view.render(
-                <FundingOpportunityDetails
-                  opportunity={{
-                    ...opportunity,
-                    min_award: value,
-                    max_award: "2000000",
-                  }}
-                  lng="en"
-                />,
-              );
-              const label = [...view.container.querySelectorAll("dt")].find(
-                (item) => item.textContent === translations["funding-award"],
-              );
-              expect(label?.nextElementSibling?.textContent).toBe(
-                `${expected} – 2,000,000 EUR`,
-              );
-            },
-          ] as const,
-      ),
-      { reset: resetCase },
-    ),
-  90_000,
+it.each([
+  ["123456.78", "123,457"],
+  ["0", "0"],
+  ["Negotiable", "Negotiable"],
+  ["Infinity", "Infinity"],
+  [null, translations["not-available"]],
+  ["  ", translations["not-available"]],
+] as const)(
+  "renders award %s without invalid numeric formatting",
+  async (value, expected) => {
+    await view.render(
+      <FundingOpportunityDetails
+        opportunity={{
+          ...opportunity,
+          min_award: value,
+          max_award: "2000000",
+        }}
+        lng="en"
+      />,
+    );
+    const label = [...view.container.querySelectorAll("dt")].find(
+      (item) => item.textContent === translations["funding-award"],
+    );
+    expect(label?.nextElementSibling?.textContent).toBe(
+      `${expected} – 2,000,000 EUR`,
+    );
+  },
 );
 
-it(
-  "keeps the dialog open with the appropriate funding conflict message",
-  () =>
-    cases(
-      (
-        [
-          [
-            { code: "funding_template_incompatible" },
-            "funding-template-incompatible",
-          ],
-          ["Funding selection changed", "funding-save-conflict"],
-        ] as const
-      ).map(
-        ([detail, key]) =>
-          [
-            `keeps the dialog open with the appropriate funding conflict message for ${JSON.stringify(detail)}`,
-            async () => {
-              rejection = { status: 409, data: { detail } };
-              await renderDialog();
-              await click("New funder");
-              await click(translations["funding-save"]);
-              expect(save).toHaveBeenCalledTimes(1);
-              expect(
-                document.querySelector('[role="alert"]')?.textContent,
-              ).toBe(translations[key]);
-              expect(onClose).not.toHaveBeenCalled();
-            },
-          ] as const,
-      ),
-      { reset: resetCase },
-    ),
-  30_000,
+it.each([
+  [{ code: "funding_template_incompatible" }, "funding-template-incompatible"],
+  ["Funding selection changed", "funding-save-conflict"],
+] as const)(
+  "keeps the dialog open with the appropriate funding conflict message for %j",
+  async (detail, key) => {
+    save.mockReturnValueOnce({
+      unwrap: async () => {
+        throw { status: 409, data: { detail } };
+      },
+    });
+    await renderDialog();
+    await click("New funder");
+    await click(translations["funding-save"]);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      translations[key],
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  },
 );
 
 describe("own template", () => {
@@ -327,9 +278,7 @@ describe("own template", () => {
     ],
     required_fields: [],
   };
-  beforeEach(() => {
-    save.mockImplementation(() => ({ unwrap: async () => ({}) }));
-  });
+
   it("uses a template defined by hand without a funder", async () => {
     await renderDialog();
     await click(translations["template-own-entry"]);

@@ -275,21 +275,12 @@ export interface UnitConversion {
 }
 
 /**
- * How the documents of a field print labels that hold digits, which only its
- * adapter knows: chemical formulas, a standard's section numerals. The
- * verifier reads them as notation, never as words. Without
- * it a run of digits glued to a letter is part of a name and dropped whole
- * ("I.1 125,000" may be "1 125,000"). Regex flags are ignored: each is
- * matched case-sensitively.
+ * How the documents of a field number their row labels, which only its adapter
+ * knows, such as a standard's section numerals. The verifier matches row label
+ * and reference claims with it, never the number of a value. Regex flags are
+ * ignored: each is matched case-sensitively.
  */
 export interface LabelNotation {
-  /**
-   * Whether `token`, digits glued to the end of `before`, closes a name after
-   * which an amount may follow ("2" of "CO2 850", "1" of "I.1 200"): only the
-   * token is skipped, so the digits after it are read. `after` is the text
-   * after the token.
-   */
-  nameDigits?: (before: string, token: string, after: string) => boolean;
   /**
    * A reference numeral printed at the start of a row label ("I.1" of
    * "I.1 Residential"), which a row label claim may leave out. Plain list
@@ -329,7 +320,7 @@ export interface AdapterField {
    * the adapter's.
    */
   acceptedScopes?: readonly string[];
-  /** Labels with digits that the field's documents print; see `LabelNotation`. */
+  /** How the field's documents number their row labels; see `LabelNotation`. */
   labelNotation?: LabelNotation;
   /**
    * The structured value this text field is one part of, such as "A2.1b" for

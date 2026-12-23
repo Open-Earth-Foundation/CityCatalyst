@@ -212,7 +212,7 @@ describe("saved fixtures", () => {
   };
 
   it.each(["base", "unresolved"] as const)(
-    "%s: candidates validate and every value verifies",
+    "%s: candidates validate and a value verifies unless a scope digit may join it",
     (name) => {
       const output = ghgiAdapter.outputSchema.parse(
         variants[name].envelope.data,
@@ -229,17 +229,16 @@ describe("saved fixtures", () => {
         defaultTextMatch,
         ghgiAdapter.fields,
       );
-      for (const r of results) {
-        expect([r.observationId, r.fields.value]).toEqual([
-          r.observationId,
-          expect.objectContaining({ status: "verified" }),
-        ]);
-      }
+      // "Scope1 850.2" and "Scope1 410.8" may each hold one space-grouped
+      // number, so code leaves the value and its context inconclusive.
+      const statuses = ["verified", "inconclusive", "verified", "inconclusive"];
+      expect(results.map((r) => r.fields.value?.status)).toEqual(statuses);
       if (name === "base") {
-        // Prose row labels are always inconclusive; the other claims verify.
-        for (const r of results) {
-          expect(r.fields.unit?.status).toBe("verified");
-          expect(r.fields.scope?.status).toBe("verified");
+        // Prose row labels are always inconclusive; the other claims
+        // follow the value.
+        for (const [i, r] of results.entries()) {
+          expect(r.fields.unit?.status).toBe(statuses[i]);
+          expect(r.fields.scope?.status).toBe(statuses[i]);
           expect(r.fields.rowLabel).toEqual({
             status: "inconclusive",
             issue: "visual_review_required",

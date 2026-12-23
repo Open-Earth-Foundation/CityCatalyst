@@ -1119,7 +1119,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("4+2");
+    ).toBe("5+2");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {
@@ -1503,7 +1503,7 @@ describe("pipeline", () => {
     });
   });
 
-  it("keeps the amount and reports scope_unresolved for the unresolved-scope variant", () => {
+  it("keeps the printed amount, stores none and reports scope_unresolved for the unresolved-scope variant", () => {
     const result = run(unresolvedScopeResponse);
     const commercial = result.observations.find((o) =>
       o.printed.rowLabel?.includes("Commercial"),
@@ -1512,7 +1512,9 @@ describe("pipeline", () => {
       status: "inconclusive",
       issue: "scope_unresolved",
     });
-    expect(commercial.normalized?.value).toBe("850.2");
+    // "Scope1 850.2" may hold one space-grouped number: nothing is stored.
+    expect(commercial.printed.value).toBe("850.2");
+    expect(commercial.normalized).toBeNull();
     expect(result.issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1701,12 +1703,12 @@ describe("pipeline", () => {
       saved.envelope.data as {
         observations: Array<{ componentOf: number | null }>;
       }
-    ).observations[1].componentOf = 0;
+    ).observations[2].componentOf = 0;
     const result = run(saved);
     expect(result.observations.map((o) => o.componentOf)).toEqual([
       null,
-      0,
       null,
+      0,
       null,
     ]);
     const mismatch = result.issues.find((i) => i.code === "total_mismatch");
@@ -2711,7 +2713,8 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         "verified",
         "failed",
         "verified",
-        "verified",
+        // "Scope1 410.8" may hold one space-grouped number.
+        "inconclusive",
       ]);
       expect(
         result.issues.map((i) => [i.code, i.observationId, i.kind]),
@@ -2719,6 +2722,9 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         ["quote_not_on_page", "obs_2", "processing"],
         ["visual_review_required", "obs_2", "processing"],
         ["visual_review_required", "obs_2", "processing"],
+        ["visual_review_required", "obs_4", "processing"],
+        ["visual_review_required", "obs_4", "processing"],
+        ["visual_review_required", "obs_4", "processing"],
       ]);
     });
 
@@ -3001,12 +3007,18 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
   describe("every other unproven claim needs more processing", () => {
     it("gives the row label in running text the kind processing", () => {
       const result = run(sampleResponse);
+      // The second and fourth amounts follow "Scope1 " and may be the end of a
+      // space-grouped number, so their other claims stay unproven too.
+      const unproven = [
+        ["rowLabel"],
+        ["value", "unit", "scope", "rowLabel"],
+        ["rowLabel"],
+        ["value", "unit", "scope", "rowLabel"],
+      ];
       expect(kinds(result)).toEqual(
-        result.observations.map(() => [
-          "visual_review_required",
-          "rowLabel",
-          "processing",
-        ]),
+        unproven
+          .flat()
+          .map((claim) => ["visual_review_required", claim, "processing"]),
       );
       expect(result.observations).toHaveLength(4);
       // Four inconclusive observations and nothing for a person to judge.
@@ -3066,7 +3078,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
 
     it("gives a total that its components do not add up to the kind processing", () => {
       const saved = clone(sampleResponse);
-      (saved.envelope.data as CandidateOutput).observations[1].componentOf = 0;
+      (saved.envelope.data as CandidateOutput).observations[2].componentOf = 0;
       const mismatch = run(saved).issues.find(
         (i) => i.code === "total_mismatch",
       );

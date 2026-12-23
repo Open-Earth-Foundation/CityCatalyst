@@ -2,13 +2,16 @@
  * Decides whether each printed value is on the cited page and whether its
  * context (unit, scope, year, row label, reference) is tied to it. A wrong
  * "verified" sends a false number to users as checked, so every unclear case
- * resolves to inconclusive or failed, never to verified. Code does mechanical
- * checks on digits, symbols, punctuation and whitespace, the scale symbols and
- * the notation the field's adapter supplies (`labelNotation`, a conversion's
- * `unitMark`), as listed in tests/pdf-extraction/fixtures/README.md. It knows
- * no domain and reads no word of any language: what the words around a value
- * mean (a bound, a rate, a scale, which date a year is, which scope a printed
- * scope names) is the model's interpretation, checked in interpretation.ts.
+ * resolves to inconclusive or failed, never to verified. A value verifies only
+ * when the edges of its printed number are certain from characters alone (see
+ * `valueMatches`), and nothing the model returns changes the text its value is
+ * read from. Code does mechanical checks on digits, symbols, punctuation and
+ * whitespace, the scale symbols and the notation the field's adapter supplies
+ * (`labelNotation`, a conversion's `unitMark`), as listed in
+ * tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no word
+ * of any language: what the words around a value mean (a bound, a rate, a scale,
+ * which date a year is, which scope a printed scope names) is the model's
+ * interpretation, checked in interpretation.ts.
  */
 import type {
   AdapterField,
@@ -23,9 +26,9 @@ import { CLAIM_FIELDS, fieldById } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
-import { locateQuote, type TextMatch } from "./text-match";
+import { defaultTextMatch, locateQuote, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "4";
+export const VERIFY_RULE_VERSION = "5";
 
 export interface ObservationVerification {
   observationId: string;
@@ -45,7 +48,6 @@ type UnitVocabulary = (printed: string | null) => string | null;
 
 /** A field's `LabelNotation`, its regexes compiled once with fixed flags. */
 interface LabelPatterns {
-  nameDigits: LabelNotation["nameDigits"];
   /** The reference numeral at the start of a row label, with its spaces. */
   rowLabelNumber: RegExp | null;
   reference: RegExp | null;
@@ -61,31 +63,16 @@ interface UnitPatterns {
   /** The unit right after an amount: up to three letter words, then the mark. */
   afterAmount: RegExp;
 }
-/**
- * How numbers are read for one observation: its field's label notation and
- * unit mark (null without a conversion or a mark), and the printed scope
- * texts, blanked out before numbers are read.
- */
+/** What one field's adapter supplies: its label notation and its unit mark. */
 interface FieldReading {
   label: LabelPatterns;
+  /** Null without a conversion or a mark. */
   unit: UnitPatterns | null;
-  masked: readonly string[];
 }
-const PLAIN_LABEL: LabelPatterns = {
-  nameDigits: undefined,
-  rowLabelNumber: null,
-  reference: null,
-};
-const PLAIN_READING: FieldReading = {
-  label: PLAIN_LABEL,
-  unit: null,
-  masked: [],
-};
 
 function labelPatterns(notation: LabelNotation): LabelPatterns {
-  const { nameDigits, rowLabelNumber, reference } = notation;
+  const { rowLabelNumber, reference } = notation;
   return {
-    nameDigits,
     rowLabelNumber: rowLabelNumber
       ? new RegExp(`^(?:${rowLabelNumber.source})\\s+`, "u")
       : null,
@@ -107,13 +94,8 @@ function unitPatterns(mark: RegExp): UnitPatterns {
 }
 
 // Each field's patterns are compiled once, on its first observation.
-const FIELD_PATTERNS = new WeakMap<
-  AdapterField,
-  Pick<FieldReading, "label" | "unit">
->();
-function fieldPatterns(
-  field: AdapterField,
-): Pick<FieldReading, "label" | "unit"> {
+const FIELD_PATTERNS = new WeakMap<AdapterField, FieldReading>();
+function fieldPatterns(field: AdapterField): FieldReading {
   let patterns = FIELD_PATTERNS.get(field);
   if (!patterns) {
     const mark = field.conversion?.unitMark;
@@ -145,6 +127,11 @@ interface Run {
   start: number;
   end: number;
 }
+/** A match of `NUMBER_RUN`. */
+interface NumberMatch extends Run {
+  /** A letter stands right before it, directly or through one `.` or `,`. */
+  glued: boolean;
+}
 interface Cell {
   table: ParsedTable;
   row: number;
@@ -161,119 +148,83 @@ const SEVERITY: Record<FieldStatus, number> = {
 // "2022 1200" stays two numbers) when the digits before the first space are
 // one to three ("2022 850" is two numbers), then groups joined by `.` or `,`.
 // A space after a `.` or `,` ends the run, so "196,407 196,407" is two
-// numbers. Line breaks never join groups. Keep a scientific exponent attached
-// even though normalization does not support scientific notation. A
-// typographic dash (U+2010 to U+2015) glued to the digits is a sign like the
-// hyphen-minus, unless a digit or letter comes before it: "850–900" and
-// "0.75 tCO2e–1.25 tCO2e" are ranges (see `qualifiedNumber`).
+// numbers. Line breaks never join groups. Whether a joining space groups digits
+// or separates two things ("Scope 1 850") cannot be told from characters, so
+// a value next to one is uncertain (see `valueMatches`). Keep a scientific
+// exponent attached even though normalization does not support scientific
+// notation. A typographic dash (U+2010 to U+2015) glued to the digits is a sign
+// like the hyphen-minus, unless a digit or letter comes before it: "850–900"
+// and "0.75 tCO2e–1.25 tCO2e" are ranges (see `qualifiedNumber`).
 const NUMBER_RUN =
   /(?:[-\u2212]|(?<![\p{L}\p{N}])[\u2010-\u2015])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
 const EXPONENT = /[eE][-+\u2212]?\d+$/;
 
-/**
- * A run glued to a preceding letter, directly or through `.`/`,` ("Total1
- * 200", "A1"), is part of a name, not a number, and is dropped whole. A
- * following letter is allowed: OCR prints "1,200tCO2e".
- *
- * Exception: when the field's label notation says the glued token closes a
- * name (`LabelNotation.nameDigits`), only that token is skipped and matching
- * resumes after it. Any other glued label could hide a space-grouped number
- * ("Total1 200" is 1 200), so its run is not restarted. A printed scope is
- * not read here: the observation's own scope text is blanked out before (see
- * `maskLabels`). A run right after `.` or `,` is the tail of
- * something else (".5"), not a number.
- */
-const LEADING_TOKEN = /^[-\u2212]?\d+(?:[.,]\d+)*/;
+const GROUP_SPACE = /[ \u00a0\u2009\u202f]/u;
 
-function rawRuns(text: string, label: LabelPatterns): Run[] {
-  const runs: Run[] = [];
-  const re = new RegExp(NUMBER_RUN.source, NUMBER_RUN.flags);
-  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    const before = text.slice(0, m.index);
-    if (/[.,]$/.test(before) && !/\p{L}[.,]$/u.test(before.slice(-2))) {
-      continue;
-    }
-    if (!/\p{L}[.,]?$/u.test(before.slice(-2))) {
-      runs.push({ text: m[0], start: m.index, end: m.index + m[0].length });
-      continue;
-    }
-    const token = LEADING_TOKEN.exec(m[0])?.[0] ?? m[0];
-    const after = text.slice(m.index + token.length);
-    if (label.nameDigits?.(before, token, after)) {
-      re.lastIndex = m.index + token.length;
-    }
+/**
+ * Every number match of a text. A match right after `.` or `,` is the tail of
+ * something else (".5"), not a number, unless a letter stands before the mark.
+ */
+function numberMatches(text: string): NumberMatch[] {
+  const matches: NumberMatch[] = [];
+  for (const m of text.matchAll(NUMBER_RUN)) {
+    const before = text.slice(Math.max(0, m.index - 2), m.index);
+    const glued = /\p{L}[.,]?$/u.test(before);
+    if (!glued && /[.,]$/.test(before)) continue;
+    const end = m.index + m[0].length;
+    matches.push({ text: m[0], start: m.index, end, glued });
   }
-  return runs;
+  return matches;
 }
 
 /**
- * Blanks out each whole occurrence of the labels, keeping every offset, so the
- * digit of a printed scope ("Scope 1 850.2", "Escopo 1 850,2") is not read as
- * part of the amount. Only a label with a letter is masked: one of
- * digits alone cannot be told apart from a number.
+ * The matches that can be read as numbers. A run glued to a preceding letter
+ * ("Total1 200", "A1") is dropped whole. A following letter is allowed: OCR
+ * prints "1,200tCO2e".
  */
-function maskLabels(text: string, labels: readonly string[]): string {
-  let masked = text;
-  for (const label of labels) {
-    if (!/\p{L}/u.test(label)) continue;
-    for (const i of occurrences(masked, label))
-      masked =
-        masked.slice(0, i) +
-        " ".repeat(label.length) +
-        masked.slice(i + label.length);
-  }
-  return masked;
+function rawRuns(text: string): Run[] {
+  return numberMatches(text).filter((m) => !m.glued);
 }
 
 /**
- * Whole-number runs of a text, read with the field's label notation, once the
- * printed scope is blanked out (see `maskLabels`). OCR `*` markers and
- * soft hyphens split a number in the raw text ("-**1,200**", "1\u00ad200")
- * but vanish when the text is normalized, so a run counts only if it is also a
- * whole run, at the same place, once they are removed. Whitespace is kept: a
- * line break still splits.
+ * The runs `read` finds in a text. OCR `*` markers and soft hyphens split a
+ * number in the raw text ("-**1,200**", "1\u00ad200") but vanish when the text
+ * is normalized, so a run counts only if it is also a whole run, at the same
+ * place, once they are removed, and it is described as read there: a letter
+ * may be glued to it through a mark. Whitespace is kept: a line break still
+ * splits.
  */
-function numberRuns(
+function wholeRuns<R extends Run>(
   text: string,
-  reading: FieldReading = PLAIN_READING,
-): Run[] {
-  const masked = maskLabels(text, reading.masked);
+  read: (text: string) => R[],
+): R[] {
   let stripped = "";
   const rawIndex: number[] = [];
-  for (let i = 0; i < masked.length; i++) {
-    if (masked[i] === "*" || masked[i] === "\u00ad") continue;
-    stripped += masked[i];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "*" || text[i] === "\u00ad") continue;
+    stripped += text[i];
     rawIndex.push(i);
   }
-  const whole = new Set(
-    rawRuns(stripped, reading.label).map(
-      (r) => `${rawIndex[r.start]}:${r.text}`,
-    ),
+  const whole = new Map(
+    read(stripped).map((r) => [`${rawIndex[r.start]}:${r.text}`, r]),
   );
-  return rawRuns(masked, reading.label).filter((r) =>
-    whole.has(`${r.start}:${r.text}`),
-  );
+  return read(text).flatMap((r) => {
+    const match = whole.get(`${r.start}:${r.text}`);
+    return match ? [{ ...match, start: r.start, end: r.end }] : [];
+  });
 }
 
-/**
- * Whether the printed value, sign included, is one whole number in the quote,
- * read with `label`, once the `masked` texts are blanked out.
- */
+/** Whole-number runs of a text, as the guards and context checks read them. */
+function numberRuns(text: string): Run[] {
+  return wholeRuns(text, rawRuns);
+}
+
+/** Whether the printed value, sign included, is one whole number in the quote. */
 export function containsWholeNumber(
   quote: string,
   printedValue: string,
-  masked: readonly string[] = [],
-  label: LabelNotation = {},
 ): boolean {
-  const value = foldSign(printedValue.trim());
-  return (
-    value !== "" &&
-    numberRuns(quote, {
-      label: labelPatterns(label),
-      unit: null,
-      masked,
-    }).some((r) => foldSign(r.text) === value)
-  );
+  return valueMatches(quote, printedValue, defaultTextMatch).certain.length > 0;
 }
 
 // The document and the model may write the minus sign of the same negative
@@ -281,20 +232,54 @@ export function containsWholeNumber(
 const foldSign = (number: string) =>
   number.replace(/^[\u2010-\u2015\u2212]/u, "-");
 
+/** Runs equal to the value, space kinds and the sign character aside. */
+function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
+  const target = foldSign(tm.normalize(value));
+  return numberRuns(text).filter(
+    (r) => foldSign(tm.normalize(r.text)) === target,
+  );
+}
+
+/** A match and, when spaces group it, every run of its neighbouring groups. */
+function pieces(match: Run): Run[] {
+  const groups: Run[] = [];
+  let start = match.start;
+  for (const text of match.text.split(GROUP_SPACE)) {
+    groups.push({ text, start, end: start + text.length });
+    start += text.length + 1;
+  }
+  return groups.flatMap((first, i) =>
+    groups.slice(i).map((last) => ({
+      text: match.text.slice(first.start - match.start, last.end - match.start),
+      start: first.start,
+      end: last.end,
+    })),
+  );
+}
+
 /**
- * Runs equal to the value, space kinds and the sign character aside, read as
- * `numberRuns` reads them.
+ * Where the value is printed in the text, split by whether the edges of the
+ * number are certain from characters alone. A group space may as well separate
+ * two things ("Scope 1 850"), and digits glued to a letter may belong to a name
+ * ("S10 500"): the value is then uncertain, whether it is the whole match or a
+ * piece of it, because which one is meant is a reading. A value that only
+ * differs from a number with certain edges is in neither list.
  */
-function valueRuns(
+function valueMatches(
   text: string,
   value: string,
   tm: TextMatch,
-  reading: FieldReading,
-): Run[] {
+): { certain: Run[]; uncertain: Run[] } {
   const target = foldSign(tm.normalize(value));
-  return numberRuns(text, reading).filter(
-    (r) => foldSign(tm.normalize(r.text)) === target,
-  );
+  const equalsValue = (r: Run) => foldSign(tm.normalize(r.text)) === target;
+  const certain: Run[] = [];
+  const uncertain: Run[] = [];
+  for (const match of wholeRuns(text, numberMatches)) {
+    if (match.glued || GROUP_SPACE.test(match.text))
+      uncertain.push(...pieces(match).filter(equalsValue));
+    else if (equalsValue(match)) certain.push(match);
+  }
+  return { certain, uncertain };
 }
 
 // Symbols that bound or approximate the number after them. Bounds, ranges
@@ -361,15 +346,13 @@ function numberOutcome(
   method: FieldOutcome["method"],
   units: UnitVocabulary,
   unconverted: boolean,
-  reading: FieldReading,
+  unit: UnitPatterns | null,
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return inconclusive("ambiguous_number_format");
   if (runs.length > 0) {
-    const neighbors = numberRuns(text, reading);
-    if (
-      runs.some((r) => qualifiedNumber(text, neighbors, r, units, reading.unit))
-    )
+    const neighbors = numberRuns(text);
+    if (runs.some((r) => qualifiedNumber(text, neighbors, r, units, unit)))
       return inconclusive("visual_review_required");
   }
   if (
@@ -420,14 +403,10 @@ function occurrences(text: string, target: string): number[] {
   );
 }
 
-function contextStarts(
-  text: string,
-  target: string,
-  label: LabelPatterns,
-): number[] {
+function contextStarts(text: string, target: string): number[] {
   if (!/^\d+$/.test(target)) return occurrences(text, target);
   // A year such as 2022 does not occur in the measured amount "2022.5".
-  return numberRuns(text, { ...PLAIN_READING, label })
+  return numberRuns(text)
     .filter((r) => r.text === target && standalone(text, r.start, r.end))
     .map((r) => r.start);
 }
@@ -448,14 +427,13 @@ function hasOtherNumber(
   contextTexts: string[],
   allowedValue: string | null,
   tm: TextMatch,
-  label: LabelPatterns,
 ): boolean {
   let text = tm.normalize(haystack);
   const targets = contextTexts.map((t) => tm.normalize(t));
   for (const target of targets.sort((a, b) => b.length - a.length)) {
     let kept = "";
     let end = 0;
-    for (const i of contextStarts(text, target, label)) {
+    for (const i of contextStarts(text, target)) {
       if (i < end) continue; // overlaps the previous occurrence
       kept += `${text.slice(end, i)} `;
       end = i + target.length;
@@ -544,16 +522,18 @@ function verifyValue(
   tm: TextMatch,
   units: UnitVocabulary,
   unconverted: boolean,
-  reading: FieldReading,
+  unit: UnitPatterns | null,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   if (ev.kind === "table") {
     // The number is on the page but in no parsed cell (the table may have
     // been dropped): code cannot tell which cell it belongs to.
-    if (tableCells(page, ev.quote, tm).length === 0)
-      return valueRuns(page.text, value, tm, reading).length > 0
+    if (tableCells(page, ev.quote, tm).length === 0) {
+      const { certain, uncertain } = valueMatches(page.text, value, tm);
+      return certain.length + uncertain.length > 0
         ? inconclusive("visual_review_required")
         : fail("quote_not_on_page");
+    }
     // The value is read from the cell the cited row and column locate, not
     // from any cell equal to the quote: a quote taken from another row would
     // otherwise verify the amount for the wrong row. Without a full locator,
@@ -566,13 +546,21 @@ function verifyValue(
     if (cells.length !== 1) return inconclusive("visual_review_required");
     const { table, row, col } = cells[0];
     const cell = tm.normalize(table.rows[row][col]);
+    const { certain, uncertain } = valueMatches(cell, value, tm);
+    // The borders of the cell make the edges of a value that fills it certain.
+    const matches = [
+      ...certain,
+      ...uncertain.filter((r) => r.start === 0 && r.end === cell.length),
+    ];
+    if (matches.length === 0 && uncertain.length > 0)
+      return inconclusive("visual_review_required");
     const outcome = numberOutcome(
-      valueRuns(cell, value, tm, reading),
+      matches,
       cell,
       "exact_cell",
       units,
       unconverted,
-      reading,
+      unit,
     );
     // An unconverted amount verifies only as a bare cell whose own headers
     // and row label carry no scale: "125" under "Population ('000)" is not 125.
@@ -604,20 +592,26 @@ function verifyValue(
   // keeps normalize from trimming at the cut.
   const at = (i: number) =>
     raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
-  const runs = valueRuns(source, value, tm, reading)
-    .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
-    .filter(
-      (r) =>
-        text.slice(r.start, r.end) === (raw ? r.text : tm.normalize(r.text)) &&
-        starts.some((i) => r.start >= i && r.end <= i + quote.length),
-    );
+  const inQuote = (runs: Run[]) =>
+    runs
+      .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
+      .filter(
+        (r) =>
+          text.slice(r.start, r.end) ===
+            (raw ? r.text : tm.normalize(r.text)) &&
+          starts.some((i) => r.start >= i && r.end <= i + quote.length),
+      );
+  const matches = valueMatches(source, value, tm);
+  const certain = inQuote(matches.certain);
+  if (certain.length === 0 && inQuote(matches.uncertain).length > 0)
+    return inconclusive("visual_review_required");
   return numberOutcome(
-    runs,
+    certain,
     text,
     raw ? "exact_text" : "normalized_text",
     units,
     unconverted,
-    reading,
+    unit,
   );
 }
 
@@ -703,7 +697,6 @@ function verifyNotation(
   value: string,
   contextTexts: string[],
   tm: TextMatch,
-  label: LabelPatterns,
 ): FieldOutcome {
   if (tm.normalize(value) === "" || /\p{N}/u.test(value))
     return inconclusive("visual_review_required");
@@ -717,7 +710,7 @@ function verifyNotation(
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
-    hasOtherNumber(ev.quote, contextTexts, null, tm, label)
+    hasOtherNumber(ev.quote, contextTexts, null, tm)
     ? inconclusive("visual_review_required")
     : outcome;
 }
@@ -779,7 +772,7 @@ function verifyTableContext(
           (rest === "" ||
             (/^[:\s]/u.test(rest) &&
               !reference?.test(rest) &&
-              numberRuns(rest, reading).length === 0)));
+              numberRuns(rest).length === 0)));
     return cites(label, 0) && matches
       ? { status: "verified", method: "row_label" }
       : inconclusive("visual_review_required");
@@ -793,7 +786,7 @@ function verifyTableContext(
     const bare = BARE_NUMBER.test(cellText);
     const inlineUnit = bare
       ? null
-      : printedCellUnit(cellText, value, tm, reading, printedScale);
+      : printedCellUnit(cellText, value, tm, printedScale);
     if (!bare && (!claimed || units(inlineUnit) !== claimed))
       return inconclusive("visual_review_required");
 
@@ -839,22 +832,15 @@ function verifyTableContext(
       cites(table.headers[0], 0) &&
       inHeader(table.headers[0]);
     if (
-      (ownCitesUnit &&
-        !hasOtherNumber(own, contextTexts, null, tm, reading.label)) ||
+      (ownCitesUnit && !hasOtherNumber(own, contextTexts, null, tm)) ||
       (labelCitesUnit &&
-        !hasOtherNumber(
-          table.headers[0],
-          contextTexts,
-          null,
-          tm,
-          reading.label,
-        ))
+        !hasOtherNumber(table.headers[0], contextTexts, null, tm))
     )
       return { status: "verified", method: "column_header" };
 
     const compatibleOwn =
       compatible(ownHeader.units) &&
-      !hasOtherNumber(own, contextTexts, null, tm, reading.label);
+      !hasOtherNumber(own, contextTexts, null, tm);
     if (
       inlineUnit === tm.normalize(claim) &&
       sharesValueCell &&
@@ -864,7 +850,7 @@ function verifyTableContext(
     return inconclusive("visual_review_required");
   }
   if (cites(own, col) && inHeader(own)) {
-    return !hasOtherNumber(own, contextTexts, null, tm, reading.label) &&
+    return !hasOtherNumber(own, contextTexts, null, tm) &&
       !(field === "scope" && printsOtherLabel(tm.normalize(own), claim, tm))
       ? { status: "verified", method: "column_header" }
       : inconclusive("visual_review_required");
@@ -889,12 +875,9 @@ function printedCellUnit(
   cell: string,
   value: string,
   tm: TextMatch,
-  reading: FieldReading,
   scale: string | null,
 ): string | null {
-  const amount = valueRuns(cell, value, tm, reading).find(
-    (run) => run.start === 0,
-  );
+  const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
   if (!amount) return null;
   const suffix = cell.slice(afterScale(cell, amount.end, scale)).trim();
   const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
@@ -1019,9 +1002,9 @@ function yearOccurrences(
 ): Run[] {
   const target = year === null ? "" : tm.normalize(year);
   if (target === "") return [];
-  const pageStarts = new Set(contextStarts(pageText, target, reading.label));
+  const pageStarts = new Set(contextStarts(pageText, target));
   const quotes = quoteStarts(pageText, quote);
-  const inQuote = contextStarts(quote, target, reading.label);
+  const inQuote = contextStarts(quote, target);
   if (quotes.length === 0 || inQuote.length !== 1) return [];
   const start = inQuote[0];
   const end = start + target.length;
@@ -1212,7 +1195,7 @@ function scalePrinted(
   const target = tm.normalize(scale);
   if (!ev || target === "") return false;
   const quote = tm.normalize(ev.quote);
-  const runs = valueRuns(quote, value, tm, reading);
+  const runs = valueRuns(quote, value, tm);
   if (
     runs.length > 0 &&
     runs.every((r) => afterScale(quote, r.end, target) !== r.end)
@@ -1279,7 +1262,7 @@ function verifyContext(
       end: date.end + dateOffset,
     }),
   );
-  const amounts = valueRuns(quote, c.value, tm, c.reading).filter((run) =>
+  const amounts = valueRuns(quote, c.value, tm).filter((run) =>
     dates.every((date) => run.end <= date.start || run.start >= date.end),
   );
   // The year is printed in the amount's own clause.
@@ -1365,18 +1348,12 @@ function verifyContext(
           clauseText.slice(0, date.start) +
           " ".repeat(date.end - date.start) +
           clauseText.slice(date.end);
-      return !hasOtherNumber(
-        clauseText,
-        contextTexts,
-        c.value,
-        tm,
-        c.reading.label,
-      );
+      return !hasOtherNumber(clauseText, contextTexts, c.value, tm);
     });
   return inQuote &&
     amounts.length > 0 &&
     aloneInClause &&
-    !hasOtherNumber(guardText, contextTexts, c.value, tm, c.reading.label)
+    !hasOtherNumber(guardText, contextTexts, c.value, tm)
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
@@ -1452,26 +1429,11 @@ export function verifyObservations(
       .map((f) => obs.printed[f] ?? null)
       .filter((t): t is string => t !== null);
     const value = obs.printed.value;
-    // The printed scope is a numbered label ("Scope 1", "Escopo 1"), not an
-    // amount, for every adapter with the scope claim: the observation's own
-    // scope text is blanked out before numbers are read.
     const scope = obs.printed.scope ?? null;
-    const reading: FieldReading = {
-      ...fieldPatterns(adapterField),
-      masked:
-        scope === null ? [] : [...new Set([scope, textMatch.normalize(scope)])],
-    };
+    const reading = fieldPatterns(adapterField);
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
       value: notation
-        ? verifyNotation(
-            ev,
-            page,
-            prose,
-            value,
-            contextTexts,
-            textMatch,
-            reading.label,
-          )
+        ? verifyNotation(ev, page, prose, value, contextTexts, textMatch)
         : valueKind === "text"
           ? verifyTextValue(
               ev,
@@ -1489,7 +1451,7 @@ export function verifyObservations(
               textMatch,
               units,
               unconverted,
-              reading,
+              reading.unit,
             ),
     };
     const valueVerified = outcomes.value?.status === "verified";

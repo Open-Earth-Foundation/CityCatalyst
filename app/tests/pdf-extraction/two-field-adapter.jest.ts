@@ -950,10 +950,9 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
 });
 
 describe("two-field adapter, GHGI notation", () => {
-  // "CO2" is a gas formula and "I.1" a GPC reference only to the GHGI
-  // adapter, which tells the verifier so. To any other adapter the digits
-  // glued to the letters before them may start a space-grouped number
-  // ("2 125,000", "1 125,000"), so the amount is not read out of them.
+  // "CO2" is a gas formula and "I.1" a GPC reference to a GHGI reader, but the
+  // digits glued to the letters may also start a space-grouped number
+  // ("2 125,000", "1 125,000"). Code does not decide which, for any adapter.
   const valueIn = (
     fields: typeof twoFieldAdapter.fields,
     fieldId: string,
@@ -983,20 +982,23 @@ describe("two-field adapter, GHGI notation", () => {
   it.each([
     ["Sensor CO2 125,000 readings"],
     ["District I.1 125,000 residents"],
-  ])("reads %j as plain numbers for the population field", (quote) => {
-    expect(valueIn(twoFieldAdapter.fields, "population", quote)).toEqual({
-      status: "failed",
-      issue: "number_not_in_quote",
-    });
-  });
+  ])(
+    "leaves the amount in %j inconclusive for the population field",
+    (quote) => {
+      expect(valueIn(twoFieldAdapter.fields, "population", quote)).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
 
   it.each([
     ["Sensor CO2 125,000 readings"],
     ["District I.1 125,000 residents"],
-  ])("reads the amount after the label in %j for the GHGI field", (quote) => {
+  ])("leaves the amount in %j inconclusive for the GHGI field", (quote) => {
     expect(valueIn(ghgiAdapter.fields, "ghgi.emissions_cell", quote)).toEqual({
-      status: "verified",
-      method: "exact_text",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
   });
 });

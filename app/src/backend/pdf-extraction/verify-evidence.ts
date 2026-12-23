@@ -132,6 +132,14 @@ interface NumberMatch extends Run {
   /** A letter stands right before it, directly or through one `.` or `,`. */
   glued: boolean;
 }
+/** A whole number run of the text that no space groups. */
+interface Token extends Run {
+  /**
+   * It is no whole number once every run of horizontal whitespace is one
+   * space ("1  850"), so its edges are uncertain.
+   */
+  joined: boolean;
+}
 interface Cell {
   table: ParsedTable;
   row: number;
@@ -150,16 +158,23 @@ const SEVERITY: Record<FieldStatus, number> = {
 // A space after a `.` or `,` ends the run, so "196,407 196,407" is two
 // numbers. Line breaks never join groups. Whether a joining space groups digits
 // or separates two things ("Scope 1 850") cannot be told from characters, so
-// a value next to one is uncertain (see `valueMatches`). Keep a scientific
-// exponent attached even though normalization does not support scientific
-// notation. A typographic dash (U+2010 to U+2015) glued to the digits is a sign
-// like the hyphen-minus, unless a digit or letter comes before it: "850–900"
-// and "0.75 tCO2e–1.25 tCO2e" are ranges (see `qualifiedNumber`).
+// a value next to one is uncertain. Other horizontal whitespace (two spaces, a
+// tab) does not join groups here, but makes a value as uncertain (see
+// `valueMatches`). Keep a scientific exponent attached even though
+// normalization does not support scientific notation. A typographic dash
+// (U+2010 to U+2015) glued to the digits is a sign like the hyphen-minus,
+// unless a digit or letter comes before it: "850–900" and "0.75 tCO2e–1.25
+// tCO2e" may be ranges (see `qualifiedNumber`), so a value claimed with that
+// dash as its sign is uncertain (see `readings`).
 const NUMBER_RUN =
   /(?:[-\u2212]|(?<![\p{L}\p{N}])[\u2010-\u2015])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
 const EXPONENT = /[eE][-+\u2212]?\d+$/;
 
 const GROUP_SPACE = /[ \u00a0\u2009\u202f]/u;
+const HORIZONTAL_SPACE = /[\p{Zs}\t]/u;
+// A dash that `NUMBER_RUN` takes as a sign only without a letter or digit
+// before it.
+const TYPOGRAPHIC_DASH = /[\u2010-\u2015]/u;
 
 /**
  * Every number match of a text. A match right after `.` or `,` is the tail of
@@ -202,6 +217,24 @@ function withoutMarks(text: string): { stripped: string; rawIndex: number[] } {
 }
 
 /**
+ * The text without OCR marks and with every run of horizontal whitespace as
+ * one space, and for each character left its index in the text. Line breaks
+ * stay.
+ */
+function withPlainSpaces(text: string): { plain: string; rawIndex: number[] } {
+  const { stripped, rawIndex: strippedIndex } = withoutMarks(text);
+  let plain = "";
+  const rawIndex: number[] = [];
+  for (let i = 0; i < stripped.length; i++) {
+    const space = HORIZONTAL_SPACE.test(stripped[i]);
+    if (space && i > 0 && HORIZONTAL_SPACE.test(stripped[i - 1])) continue;
+    plain += space ? " " : stripped[i];
+    rawIndex.push(strippedIndex[i]);
+  }
+  return { plain, rawIndex };
+}
+
+/**
  * Whole-number runs of a text. OCR marks split a number in the raw text
  * ("-**1,200**", "1\u00ad200") but vanish when the text is normalized, so a run
  * counts only if it is also a whole run, at the same place, once they are
@@ -215,12 +248,17 @@ function numberRuns(text: string): Run[] {
   return rawRuns(text).filter((r) => whole.has(`${r.start}:${r.text}`));
 }
 
-/** Whether the printed value, sign included, is one whole number in the quote. */
+/**
+ * Whether the printed value, sign included, is one whole number with certain
+ * edges in the quote. "1 200 300" in "1 200 300 t" is not: spaces group it.
+ */
 export function containsWholeNumber(
   quote: string,
   printedValue: string,
 ): boolean {
-  return valueMatches(quote, printedValue, defaultTextMatch).certain.length > 0;
+  return valueMatches(quote, printedValue, defaultTextMatch).tokens.some(
+    (token) => !token.joined,
+  );
 }
 
 // The document and the model may write the minus sign of the same negative
@@ -254,40 +292,63 @@ function pieces(match: Run): Run[] {
 }
 
 /**
- * Where the value is printed in the text, split by whether the edges of the
- * number are certain from characters alone. The text is read as given and
- * without its OCR marks. The value is certain when it is the same whole number
- * in both readings. It is uncertain when either reading prints it otherwise:
+ * Every way to read a match: its pieces and, when a typographic dash stands
+ * right before its digits, its pieces with that dash as a sign. The grammar
+ * left the dash out because a letter or digit comes before it ("Scope 1\u2013850",
+ * "land\u2013850"), but whether it is a sign or a joiner is a reading.
+ */
+function readings(text: string, match: Run): Run[] {
+  const dash = text.charAt(match.start - 1);
+  if (!TYPOGRAPHIC_DASH.test(dash)) return pieces(match);
+  const signed = { ...match, text: dash + match.text, start: match.start - 1 };
+  return [...pieces(match), ...pieces(signed)];
+}
+
+/**
+ * Where the value is printed in the text, split by whether it is a whole
+ * number there. The text is read as given, without its OCR marks, and without
+ * them and with plain spaces (see `withPlainSpaces`). A token is the same whole
+ * number in the first two readings, grouped by no space; its edges are certain
+ * from characters alone unless the third reading joins it to its neighbours
+ * (`joined`). The value is uncertain when any reading prints it otherwise:
  * - next to a group space, which may as well separate two things ("Scope 1
  *   850"), or glued to a letter, as part of a name ("S10 500"). The value may
  *   be the whole match or a piece of it: which one is meant is a reading;
- * - as a number that the marks cut out of a longer one ("1,**200**").
- * A value that neither reading prints is in neither list. The `text` of an
- * uncertain run has no marks; `start` and `end` are places in the given text.
+ * - as a number that the marks cut out of a longer one ("1,**200**");
+ * - with a sign that may be a joiner (see `readings`).
+ * A value that no reading prints is in neither list. The `text` of an uncertain
+ * run has no marks and plain spaces; `start` and `end` are places in the given
+ * text.
  */
 function valueMatches(
   text: string,
   value: string,
   tm: TextMatch,
-): { certain: Run[]; uncertain: Run[] } {
+): { tokens: Token[]; uncertain: Run[] } {
   const target = foldSign(tm.normalize(value));
   const { stripped, rawIndex } = withoutMarks(text);
-  const certain = valueRuns(text, value, tm).filter(
-    (r) => !GROUP_SPACE.test(r.text),
+  const { plain, rawIndex: plainIndex } = withPlainSpaces(text);
+  const whole = new Set(
+    rawRuns(plain).map((r) => `${plainIndex[r.start]}:${r.text}`),
   );
-  const printed = (matches: NumberMatch[]) =>
-    matches
-      .flatMap(pieces)
-      .filter((r) => foldSign(tm.normalize(r.text)) === target);
+  const tokens = valueRuns(text, value, tm)
+    .filter((r) => !GROUP_SPACE.test(r.text))
+    .map((r) => ({ ...r, joined: !whole.has(`${r.start}:${r.text}`) }));
+  const printed = (reading: string, index: (i: number) => number) =>
+    numberMatches(reading)
+      .flatMap((match) => readings(reading, match))
+      .filter((r) => foldSign(tm.normalize(r.text)) === target)
+      .map((r) => ({
+        text: withPlainSpaces(r.text).plain,
+        start: index(r.start),
+        end: index(r.end - 1) + 1,
+      }));
   const uncertain = [
-    ...printed(numberMatches(text)),
-    ...printed(numberMatches(stripped)).map((r) => ({
-      text: r.text,
-      start: rawIndex[r.start],
-      end: rawIndex[r.end - 1] + 1,
-    })),
-  ].filter((r) => !certain.some((c) => c.start === r.start));
-  return { certain, uncertain };
+    ...printed(text, (i) => i),
+    ...printed(stripped, (i) => rawIndex[i]),
+    ...printed(plain, (i) => plainIndex[i]),
+  ].filter((r) => !tokens.some((token) => token.start === r.start));
+  return { tokens, uncertain };
 }
 
 // Symbols that bound or approximate the number after them. Bounds, ranges
@@ -341,15 +402,17 @@ function qualifiedNumber(
 }
 
 /**
- * Verified only by a bare run: "(196,407)" may be a negative in accounting
- * notation. An unconverted amount is kept as printed, with no unit to carry a
- * scale, so a multiplier symbol or percent sign after it ("1.2k", "12.5%") or
- * a scale in its own label ("Population ('000): 125") leaves it inconclusive.
+ * Verified only by a bare token with certain edges: "(196,407)" may be a
+ * negative in accounting notation. A `joined` token verifies nothing, but the
+ * guards still read it. An unconverted amount is kept as printed, with no unit
+ * to carry a scale, so a multiplier symbol or percent sign after it ("1.2k",
+ * "12.5%") or a scale in its own label ("Population ('000): 125") leaves it
+ * inconclusive.
  * A scale written in words ("1.2 million") is the model's reading.
  * The text after the run is read past the end of the quote.
  */
 function numberOutcome(
-  runs: Run[],
+  runs: (Run & Partial<Token>)[],
   text: string,
   method: FieldOutcome["method"],
   units: UnitVocabulary,
@@ -381,7 +444,8 @@ function numberOutcome(
     const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
     return before.endsWith("(") && after.startsWith(")");
   };
-  if (runs.some((r) => !enclosed(r))) return { status: "verified", method };
+  if (runs.some((r) => !r.joined && !enclosed(r)))
+    return { status: "verified", method };
   return runs.length > 0
     ? inconclusive("visual_review_required")
     : fail("number_not_in_quote");
@@ -537,8 +601,8 @@ function verifyValue(
     // The number is on the page but in no parsed cell (the table may have
     // been dropped): code cannot tell which cell it belongs to.
     if (tableCells(page, ev.quote, tm).length === 0) {
-      const { certain, uncertain } = valueMatches(page.text, value, tm);
-      return certain.length + uncertain.length > 0
+      const { tokens, uncertain } = valueMatches(page.text, value, tm);
+      return tokens.length + uncertain.length > 0
         ? inconclusive("visual_review_required")
         : fail("quote_not_on_page");
     }
@@ -554,16 +618,18 @@ function verifyValue(
     if (cells.length !== 1) return inconclusive("visual_review_required");
     const { table, row, col } = cells[0];
     const cell = tm.normalize(table.rows[row][col]);
-    const { certain, uncertain } = valueMatches(cell, value, tm);
+    const { tokens, uncertain } = valueMatches(cell, value, tm);
     // Normalizing removed the marks, so the cell as printed is read too.
     const printed = valueMatches(table.rows[row][col], value, tm);
     // The borders of the cell make the edges of a value that fills it certain.
-    const whole = [...certain, ...uncertain].filter((r) => r.text === cell);
-    const matches =
-      whole.length > 0 || printed.certain.length === 0 ? whole : certain;
+    const whole = [...tokens, ...uncertain].filter((r) => r.text === cell);
+    // A value that does not fill the cell counts only when the cell as printed
+    // holds it as a token too.
+    const readWhole = whole.length > 0 || printed.tokens.length === 0;
+    const matches = readWhole ? whole : tokens;
     if (
       matches.length === 0 &&
-      certain.length + uncertain.length + printed.uncertain.length > 0
+      tokens.length + uncertain.length + printed.uncertain.length > 0
     )
       return inconclusive("visual_review_required");
     const outcome = numberOutcome(
@@ -605,7 +671,10 @@ function verifyValue(
   // digit depends on that digit.
   const at = (i: number) =>
     raw ? i : tm.normalize(source.slice(0, i + 1)).length - 1;
-  const inQuote = (runs: Run[], printed = (slice: string) => slice) =>
+  const inQuote = <R extends Run>(
+    runs: R[],
+    printed = (slice: string) => slice,
+  ) =>
     runs
       .map((r) => ({ ...r, start: at(r.start), end: at(r.end - 1) + 1 }))
       .filter(
@@ -615,15 +684,15 @@ function verifyValue(
           starts.some((i) => r.start >= i && r.end <= i + quote.length),
       );
   const matches = valueMatches(source, value, tm);
-  const certain = inQuote(matches.certain);
+  const tokens = inQuote(matches.tokens);
   const uncertain = inQuote(
     matches.uncertain,
-    (slice) => withoutMarks(slice).stripped,
+    (slice) => withPlainSpaces(slice).plain,
   );
-  if (certain.length === 0 && uncertain.length > 0)
+  if (tokens.length === 0 && uncertain.length > 0)
     return inconclusive("visual_review_required");
   return numberOutcome(
-    certain,
+    tokens,
     text,
     raw ? "exact_text" : "normalized_text",
     units,

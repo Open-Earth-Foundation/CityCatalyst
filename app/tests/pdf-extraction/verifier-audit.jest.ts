@@ -6,16 +6,17 @@
  * file is the before and after. A case is open while `now` misses `expected`;
  * the test name says which. Case ids (A1, T1) match the team's tracker page.
  *
- * B1 to B3 and B6 are done at `inconclusive`: code cannot prove where their
- * number starts, so the second, independent reading is what confirms them.
+ * B1 to B3 and B6 to B8 are done at `inconclusive`: code cannot prove where
+ * their number starts, so the second, independent reading is what decides them.
  *
- * A `known` case is a result accepted for stage 1: only a reading mistake by the
- * model produces it, or it is the correct reading. Code does not catch such a
- * mistake; the second reading does.
+ * A `known` case is a result accepted for stage 1: either only a reading mistake
+ * by the model produces it, which the second reading catches and code does not,
+ * or the model's reading is correct. `known` cases have no target, so look at
+ * them again when the guards they depend on leave (stages 2 and 3).
  *
- * Every input is written by hand, not captured from a model. In all cases but
- * A1 to A3 the model's answer is correct. `stored` is the amount after unit
- * conversion.
+ * Every input is written by hand, not captured from a model. The model's answer
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12, may be one in
+ * B8, and is correct in every other case. `stored` is the amount after unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -229,6 +230,33 @@ const CASES: AuditCase[] = [
     now: { value: I, unit: I, scope: I, stored: null },
     expected: { value: I },
   },
+  {
+    id: "B7",
+    todo: "T3",
+    title: "a piece of an amount grouped by two spaces",
+    page: "Total: 1  850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: I, unit: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B8",
+    todo: "T3",
+    title: "a dash after the scope's digit claimed as a sign",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "–850", unit: T, scope: "Scope 1" },
+    now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B9",
+    todo: "T3",
+    title: "a piece of an amount grouped by an apostrophe",
+    page: "Total: 1'850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: V, unit: I, stored: null },
+    expected: { value: I },
+  },
 
   // 3. Sentence reading.
   {
@@ -435,8 +463,9 @@ const CASES: AuditCase[] = [
     todo: "T11",
     title: "a Czech sentence with the word k",
     ...population,
-    page: "Stav k roku 2023: 125 000 obyvatel",
-    printed: { value: "125 000" },
+    // No space in the amount: a space-grouped one is inconclusive anyway.
+    page: "Stav k roku 2023: 125000 obyvatel",
+    printed: { value: "125000" },
     now: { value: I, stored: null },
     expected: { value: V },
   },
@@ -512,8 +541,9 @@ const CASES: AuditCase[] = [
   },
 
   // 8. Known results of stage 1: digits glued to a label are no number to the
-  // guards, a dash after a scope's digit is no sign, the scope's text no longer
-  // cuts a longer number, and the scope's own digit is a number like any other.
+  // guards, nor is a dash after a scope's digit a sign to them, the scope's text
+  // no longer cuts a longer number, and the scope's own digit is a number like
+  // any other.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -631,15 +661,6 @@ const CASES: AuditCase[] = [
       stored: null,
       issues: ["unsupported_unit"],
     },
-  },
-  {
-    id: "H13",
-    title: "a dash after the scope's digit claimed as a sign",
-    known:
-      "Telling a sign from a joiner after a digit is a reading, and a failed observation still goes to the second reading.",
-    page: "Scope 1–850 tCO2e",
-    printed: { value: "–850", unit: T, scope: "Scope 1" },
-    now: { value: "failed", unit: I, scope: I, stored: null },
   },
 
   // Controls: a fix must leave these as they are.

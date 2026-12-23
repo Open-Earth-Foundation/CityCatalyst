@@ -626,24 +626,27 @@ describe("verifyObservations, value", () => {
 
   // Marks and no space between two digits: the amount is a token only with the
   // marks, the joined number only without them.
-  it.each([
-    ["**Scope 1**850.2 tCO2e", "850.2"],
-    ["**Scope 1**850.2 tCO2e", "1850.2"],
-    ["**Scope1**850.2 tCO2e", "850.2"],
-    ["Commercial Scope 1**850.2** tCO2e", "850.2"],
-    ["Scope 1\u00ad850.2 tCO2e", "850.2"],
-  ])("leaves %j claimed as %j inconclusive", (text, claim) => {
-    // The second page differs from the quote, so it is found normalized.
-    for (const page of [text, text.replace(" tCO2e", "  tCO2e")]) {
+  describe.each([
+    ["copied from the page", (text: string) => text],
+    // This page differs from the quote, so the quote is found normalized.
+    ["found normalized", (text: string) => text.replace(" tCO2e", "  tCO2e")],
+  ])("marks and no space between two digits, quote %s", (_case, printed) => {
+    it.each([
+      ["**Scope 1**850.2 tCO2e", "850.2"],
+      ["**Scope 1**850.2 tCO2e", "1850.2"],
+      ["**Scope1**850.2 tCO2e", "850.2"],
+      ["Commercial Scope 1**850.2** tCO2e", "850.2"],
+      ["Scope 1\u00ad850.2 tCO2e", "850.2"],
+    ])("leaves %j claimed as %j inconclusive", (text, claim) => {
       const [v] = verify(
         obs({ value: claim, scope: null, unit: null, quote: text }),
-        pageMap({ page: 1, text: page, tables: [] }),
+        pageMap({ page: 1, text: printed(text), tables: [] }),
       );
       expect(v.fields.value).toEqual({
         status: "inconclusive",
         issue: "visual_review_required",
       });
-    }
+    });
   });
 
   it.each([
@@ -726,6 +729,7 @@ describe("containsWholeNumber", () => {
       false,
     );
     expect(containsWholeNumber("Total 1 200 tCO2e", "200")).toBe(false);
+    expect(containsWholeNumber("Total 1  200 tCO2e", "200")).toBe(false);
     expect(containsWholeNumber("Total was 1,200.", "1,200")).toBe(true);
   });
 
@@ -902,6 +906,103 @@ describe("the edges of a printed number", () => {
     expect(value(text, claim)).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
+    });
+  });
+
+  // Whitespace the grammar does not join may still group the digits it stands
+  // between, so it makes an edge no more certain than one plain space does.
+  describe.each([
+    ["two spaces", "  "],
+    ["a figure space", "\u2007"],
+    ["a punctuation space", "\u2008"],
+    ["a hair space", "\u200a"],
+    ["an en space", "\u2002"],
+    ["an ideographic space", "\u3000"],
+    ["a tab", "\t"],
+    ["a space and a no-break space", " \u00a0"],
+  ])("%s between two groups", (_case, gap) => {
+    const text = `Total: 1${gap}850 tCO2e`;
+
+    it.each([
+      ["850", "copied", text],
+      ["850", "with one space", "Total: 1 850 tCO2e"],
+      ["1 850", "copied", text],
+      ["1 850", "with one space", "Total: 1 850 tCO2e"],
+    ])("leaves %j inconclusive, quoted %s", (claim, _quoted, quote) => {
+      const [v] = verify(
+        obs({ value: claim, scope: null, unit: null, quote }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    });
+  });
+
+  it.each([
+    ["**Scope 1**  850 tCO2e", "850"],
+    ["Total 850  200 tCO2e", "850"],
+    // The range keeps the claim inconclusive although 850 is also printed alone.
+    ["Total 1  850 \u2013 900 t, that is 850 t", "850"],
+  ])("leaves %j claimed as %j inconclusive", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["2022  850 tCO2e", "850"],
+    ["Total 1  850 t, that is 850 t", "850"],
+    ["Emissions Scope 1 \n 850 tCO2e", "850"],
+  ])("still verifies %j claimed as %j", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  // After a letter or a digit a typographic dash may be a sign or a joiner.
+  it.each([
+    ["Scope 1\u2013850 tCO2e", "\u2013850"],
+    ["Scope 1\u2013850 tCO2e", "-850"],
+    ["Scope 1\u2010850 tCO2e", "\u2010850"],
+    ["Scope 1\u2015850 tCO2e", "\u2212850"],
+    ["Net land\u2013850 tCO2e", "\u2013850"],
+    ["Scope 1\u2013**850** tCO2e", "\u2013850"],
+    ["Scope 1\u20131 850 tCO2e", "\u20131 850"],
+  ])("leaves the sign of %j claimed as %j inconclusive", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("leaves a sign the page prints as a dash inconclusive when quoted as a hyphen", () => {
+    const [v] = verify(
+      obs({
+        value: "-850",
+        scope: null,
+        unit: null,
+        quote: "Scope 1-850 tCO2e",
+      }),
+      pageMap({ page: 1, text: "Scope 1\u2013850 tCO2e", tables: [] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it.each([
+    ["Scope 1\u2013850 tCO2e", "\u201350"],
+    ["Scope 1\u2013850.5 tCO2e", "\u2013850"],
+    ["Scope 1 \u2013 850 tCO2e", "\u2013850"],
+  ])("fails the sign of %j claimed as %j", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
     });
   });
 

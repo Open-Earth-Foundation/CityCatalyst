@@ -166,11 +166,13 @@ only digits, symbols, punctuation, whitespace, markup and these symbols:
   row label: "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year
   header).
 - A value verifies only when the edges of its number are certain from
-  characters alone. It is inconclusive next to a space that may group three
-  digits ("1 850", "Scope 1 850.2"), glued to a letter as part of a name
-  ("S10 500"; "CO2 850" and "I.1 125,000" may be "2 850" and "1 125,000"), or
-  when OCR marks split the number ("1,**200**"). In a table, a value that fills
-  the cited cell has certain edges.
+  characters alone. It is inconclusive next to whitespace on the same line that
+  may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),
+  glued to a letter as part of a name ("S10 500"; "CO2 850" and "I.1 125,000"
+  may be "2 850" and "1 125,000"), when OCR marks split the number
+  ("1,**200**"), or when its sign is a dash after a letter or digit
+  ("Scope 1–850" claimed as "–850"). In a table, a value that fills the cited
+  cell has certain edges.
 - The scope claim, for an adapter that declares it, is a numbered label: the
   scope stays inconclusive when its clause or cited column header prints the
   same label with another digit ("Scope1 ... Scope2"). `printsOtherLabel`

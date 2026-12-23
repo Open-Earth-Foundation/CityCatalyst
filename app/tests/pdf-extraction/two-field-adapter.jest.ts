@@ -949,7 +949,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
   });
 });
 
-describe("two-field adapter, GHGI notation", () => {
+describe("two-field adapter, digits glued to a label", () => {
   // "CO2" is a gas formula and "I.1" a GPC reference to a GHGI reader, but the
   // digits glued to the letters may also start a space-grouped number
   // ("2 125,000", "1 125,000"). Code does not decide which, for any adapter.

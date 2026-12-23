@@ -2707,7 +2707,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("gives one wrong page among verified observations the kind processing", () => {
+    it("gives one wrong page the kind processing when no other observation failed", () => {
       const result = sampleRows(4, (index) => index === 1);
       expect(result.observations.map((o) => o.verification.status)).toEqual([
         "verified",

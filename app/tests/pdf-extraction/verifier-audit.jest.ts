@@ -512,8 +512,8 @@ const CASES: AuditCase[] = [
   },
 
   // 8. Known results of stage 1: digits glued to a label are no number to the
-  // guards, a dash after a scope's digit is no sign, and the scope's text no
-  // longer cuts a longer number.
+  // guards, a dash after a scope's digit is no sign, the scope's text no longer
+  // cuts a longer number, and the scope's own digit is a number like any other.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -617,6 +617,20 @@ const CASES: AuditCase[] = [
     page: "Emissions CO2 850 – 1,200 tCO2e. Total: 850 tCO2e",
     printed: { value: "850", unit: T },
     now: { value: V, unit: I, stored: null },
+  },
+  {
+    id: "H12",
+    title: "the digit of the scope claimed as the amount",
+    known:
+      "The scope's text is no longer erased, so its digit is a printed number; a careful model does not take it for the amount.",
+    page: "Scope 1 emissions total: 1,200 tCO2e",
+    printed: { value: "1", scope: "Scope 1" },
+    now: {
+      value: V,
+      scope: I,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
   },
 
   // Controls: a fix must leave these as they are.

@@ -187,17 +187,10 @@ function rawRuns(text: string): Run[] {
 }
 
 /**
- * The runs `read` finds in a text. OCR `*` markers and soft hyphens split a
- * number in the raw text ("-**1,200**", "1\u00ad200") but vanish when the text
- * is normalized, so a run counts only if it is also a whole run, at the same
- * place, once they are removed, and it is described as read there: a letter
- * may be glued to it through a mark. Whitespace is kept: a line break still
- * splits.
+ * The text without OCR `*` markers and soft hyphens, and for each character
+ * left its index in the text.
  */
-function wholeRuns<R extends Run>(
-  text: string,
-  read: (text: string) => R[],
-): R[] {
+function withoutMarks(text: string): { stripped: string; rawIndex: number[] } {
   let stripped = "";
   const rawIndex: number[] = [];
   for (let i = 0; i < text.length; i++) {
@@ -205,18 +198,21 @@ function wholeRuns<R extends Run>(
     stripped += text[i];
     rawIndex.push(i);
   }
-  const whole = new Map(
-    read(stripped).map((r) => [`${rawIndex[r.start]}:${r.text}`, r]),
-  );
-  return read(text).flatMap((r) => {
-    const match = whole.get(`${r.start}:${r.text}`);
-    return match ? [{ ...match, start: r.start, end: r.end }] : [];
-  });
+  return { stripped, rawIndex };
 }
 
-/** Whole-number runs of a text, as the guards and context checks read them. */
+/**
+ * Whole-number runs of a text. OCR marks split a number in the raw text
+ * ("-**1,200**", "1\u00ad200") but vanish when the text is normalized, so a run
+ * counts only if it is also a whole run, at the same place, once they are
+ * removed. Whitespace is kept: a line break still splits.
+ */
 function numberRuns(text: string): Run[] {
-  return wholeRuns(text, rawRuns);
+  const { stripped, rawIndex } = withoutMarks(text);
+  const whole = new Set(
+    rawRuns(stripped).map((r) => `${rawIndex[r.start]}:${r.text}`),
+  );
+  return rawRuns(text).filter((r) => whole.has(`${r.start}:${r.text}`));
 }
 
 /** Whether the printed value, sign included, is one whole number in the quote. */
@@ -264,6 +260,10 @@ function pieces(match: Run): Run[] {
  * ("S10 500"): the value is then uncertain, whether it is the whole match or a
  * piece of it, because which one is meant is a reading. A value that only
  * differs from a number with certain edges is in neither list.
+ *
+ * Uncertain numbers are read without the OCR marks, which may stand between
+ * their groups ("**Scope 1** 850"): `text` has no marks, while `start` and `end`
+ * are places in the given text.
  */
 function valueMatches(
   text: string,
@@ -271,14 +271,19 @@ function valueMatches(
   tm: TextMatch,
 ): { certain: Run[]; uncertain: Run[] } {
   const target = foldSign(tm.normalize(value));
-  const equalsValue = (r: Run) => foldSign(tm.normalize(r.text)) === target;
-  const certain: Run[] = [];
-  const uncertain: Run[] = [];
-  for (const match of wholeRuns(text, numberMatches)) {
-    if (match.glued || GROUP_SPACE.test(match.text))
-      uncertain.push(...pieces(match).filter(equalsValue));
-    else if (equalsValue(match)) certain.push(match);
-  }
+  const { stripped, rawIndex } = withoutMarks(text);
+  const certain = valueRuns(text, value, tm).filter(
+    (r) => !GROUP_SPACE.test(r.text),
+  );
+  const uncertain = numberMatches(stripped)
+    .filter((m) => m.glued || GROUP_SPACE.test(m.text))
+    .flatMap(pieces)
+    .filter((r) => foldSign(tm.normalize(r.text)) === target)
+    .map((r) => ({
+      text: r.text,
+      start: rawIndex[r.start],
+      end: rawIndex[r.end - 1] + 1,
+    }));
   return { certain, uncertain };
 }
 
@@ -548,10 +553,7 @@ function verifyValue(
     const cell = tm.normalize(table.rows[row][col]);
     const { certain, uncertain } = valueMatches(cell, value, tm);
     // The borders of the cell make the edges of a value that fills it certain.
-    const matches = [
-      ...certain,
-      ...uncertain.filter((r) => r.start === 0 && r.end === cell.length),
-    ];
+    const matches = [...certain, ...uncertain.filter((r) => r.text === cell)];
     if (matches.length === 0 && uncertain.length > 0)
       return inconclusive("visual_review_required");
     const outcome = numberOutcome(
@@ -592,18 +594,22 @@ function verifyValue(
   // keeps normalize from trimming at the cut.
   const at = (i: number) =>
     raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
-  const inQuote = (runs: Run[]) =>
+  const inQuote = (runs: Run[], printed = (slice: string) => slice) =>
     runs
       .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
       .filter(
         (r) =>
-          text.slice(r.start, r.end) ===
+          printed(text.slice(r.start, r.end)) ===
             (raw ? r.text : tm.normalize(r.text)) &&
           starts.some((i) => r.start >= i && r.end <= i + quote.length),
       );
   const matches = valueMatches(source, value, tm);
   const certain = inQuote(matches.certain);
-  if (certain.length === 0 && inQuote(matches.uncertain).length > 0)
+  const uncertain = inQuote(
+    matches.uncertain,
+    (slice) => withoutMarks(slice).stripped,
+  );
+  if (certain.length === 0 && uncertain.length > 0)
     return inconclusive("visual_review_required");
   return numberOutcome(
     certain,

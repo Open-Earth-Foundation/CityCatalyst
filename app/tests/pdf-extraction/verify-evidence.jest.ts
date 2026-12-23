@@ -552,7 +552,6 @@ describe("verifyObservations, value", () => {
     ["Total: 1,200.**75** tCO2e", "Total: 1,200.75 tCO2e", "1,200"],
     ["Removals: -\u00ad1,200 tCO2e", "Removals: -1,200 tCO2e", "1,200"],
     ["Total: 1\u00ad200 tCO2e", "Total: 1200 tCO2e", "200"],
-    ["Total: 1 *200 tCO2e", "Total: 1 200 tCO2e", "200"],
     ["Removals: -**1,200** tCO2e", "Removals: -**1,200** tCO2e", "1,200"],
   ])(
     "does not verify a fragment glued by removed marks in %j",
@@ -576,6 +575,48 @@ describe("verifyObservations, value", () => {
     expect(v.fields.value).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
+    });
+  });
+
+  // OCR prints labels and amounts in bold. The marks do not make the edge of a
+  // space-grouped number any more certain, whether or not the quote copies them.
+  describe.each([
+    ["with the marks", (text: string) => text],
+    ["without the marks", (text: string) => text.replace(/[*\u00ad]/g, "")],
+  ])("marks inside a space-grouped number, quoted %s", (_case, quoted) => {
+    it.each([
+      ["**Scope 1** 850.2 tCO2e", "850.2"],
+      ["Commercial Scope 1 **850.2** tCO2e", "850.2"],
+      ["Commercial Scope1 **850.2** tCO2e", "850.2"],
+      ["Emissions **CO2** 850 tCO2e", "850"],
+      ["Diesel **S10** 500 tCO2e", "500"],
+      ["Total **1** 850 tCO2e", "1 850"],
+      ["Total **1 850** tCO2e", "1 850"],
+      ["Total: 1 *200 tCO2e", "200"],
+      ["Total 1\u00ad 850 tCO2e", "850"],
+    ])("leaves %j claimed as %j inconclusive", (text, claim) => {
+      const [v] = verify(
+        obs({ value: claim, scope: null, unit: null, quote: quoted(text) }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    });
+
+    it.each([
+      ["Net -**1** 850 tCO2e", "1 850"],
+      ["Total **1** 850 tCO2e", "50"],
+    ])("still fails %j claimed as %j", (text, claim) => {
+      const [v] = verify(
+        obs({ value: claim, scope: null, unit: null, quote: quoted(text) }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
     });
   });
 
@@ -923,6 +964,13 @@ describe("table value read from the cited cell", () => {
     expect(spaceGrouped("1 850")).toEqual({
       status: "verified",
       method: "exact_cell",
+    });
+  });
+
+  it("does not verify a space-grouped value a mark splits inside a group", () => {
+    expect(spaceGrouped("1 8*50")).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
   });
 

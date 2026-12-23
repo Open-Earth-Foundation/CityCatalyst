@@ -54,36 +54,39 @@ describe("Admin Module Edit Route", () => {
     if (db.sequelize) await db.sequelize.close();
   });
 
-  beforeEach(() => {
+  const signInAsAdmin = () => {
     jest.spyOn(Auth, "getServerSession").mockResolvedValue(mockAdminSession);
     translateModuleFields.mockReset();
-  });
+  };
 
-  afterEach(async () => {
+  const removeModule = async () => {
     if (moduleId) {
       await db.models.Module.destroy({ where: { id: moduleId } });
     }
     jest.restoreAllMocks();
-  });
+  };
+
+  beforeEach(signInAsAdmin);
+  afterEach(removeModule);
+
+  const pocModule = {
+    type: "POC",
+    stage: "explore",
+    name: { en: "Original name" },
+    description: { en: "Original description" },
+    tagline: { en: "Original tagline" },
+    status: "poc",
+    author: "Open Earth Foundation",
+    url: "/original",
+  };
+  const editModule = (body: object) =>
+    PUT(mockRequest(body), { params: Promise.resolve({ module: moduleId }) });
 
   it("sets isManuallyEdited to true when a POC module is edited", async () => {
     moduleId = randomUUID();
-    await db.models.Module.create({
-      id: moduleId,
-      type: "POC",
-      stage: "explore",
-      name: { en: "Original name" },
-      description: { en: "Original description" },
-      tagline: { en: "Original tagline" },
-      status: "poc",
-      author: "Open Earth Foundation",
-      url: "/original",
-    });
+    await db.models.Module.create({ id: moduleId, ...pocModule });
 
-    const req = mockRequest({ stage: "implement" });
-    const ctx = { params: Promise.resolve({ module: moduleId }) };
-    const response = await PUT(req, ctx);
-    await expectStatusCode(response, 200);
+    await expectStatusCode(await editModule({ stage: "implement" }), 200);
 
     const updated = await db.models.Module.findByPk(moduleId);
     expect(updated!.isManuallyEdited).toBe(true);
@@ -93,17 +96,7 @@ describe("Admin Module Edit Route", () => {
 
   it("translates and marks isManuallyEdited when name changes", async () => {
     moduleId = randomUUID();
-    await db.models.Module.create({
-      id: moduleId,
-      type: "POC",
-      stage: "explore",
-      name: { en: "Original name" },
-      description: { en: "Original description" },
-      tagline: { en: "Original tagline" },
-      status: "poc",
-      author: "Open Earth Foundation",
-      url: "/original",
-    });
+    await db.models.Module.create({ id: moduleId, ...pocModule });
 
     translateModuleFields.mockResolvedValue({
       name: { en: "New name" },
@@ -111,10 +104,7 @@ describe("Admin Module Edit Route", () => {
       tagline: {},
     });
 
-    const req = mockRequest({ name: "New name" });
-    const ctx = { params: Promise.resolve({ module: moduleId }) };
-    const response = await PUT(req, ctx);
-    await expectStatusCode(response, 200);
+    await expectStatusCode(await editModule({ name: "New name" }), 200);
 
     const updated = await db.models.Module.findByPk(moduleId);
     expect(updated!.isManuallyEdited).toBe(true);
@@ -135,10 +125,7 @@ describe("Admin Module Edit Route", () => {
       url: "/seeded",
     });
 
-    const req = mockRequest({ stage: "implement" });
-    const ctx = { params: Promise.resolve({ module: moduleId }) };
-    const response = await PUT(req, ctx);
-    await expectStatusCode(response, 403);
+    await expectStatusCode(await editModule({ stage: "implement" }), 403);
 
     const updated = await db.models.Module.findByPk(moduleId);
     expect(updated!.isManuallyEdited).toBe(false);

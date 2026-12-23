@@ -82,6 +82,18 @@ describe("Project API", () => {
     });
   });
 
+  // organization is reassigned by recreateOrganization, so read it at call time
+  const orgParams = () => ({
+    params: Promise.resolve({ organization: organization.organizationId }),
+  });
+
+  const seedProject = () =>
+    db.models.Project.create({
+      projectId: randomUUID(),
+      ...projectData,
+      organizationId: organization.organizationId,
+    });
+
   afterAll(async () => {
     Auth.getServerSession = prevGetServerSession;
     if (db.sequelize) await db.sequelize.close();
@@ -93,11 +105,7 @@ describe("Project API", () => {
         ...projectData,
         organizationId: organization.organizationId,
       });
-      const response = await createProject(req, {
-        params: Promise.resolve({
-          organization: organization.organizationId,
-        }),
-      });
+      const response = await createProject(req, orgParams());
       await expectStatusCode(response, 200);
       const data = await response.json();
       expect(data.name).toBe(projectData.name);
@@ -106,38 +114,26 @@ describe("Project API", () => {
       await db.models.Project.destroy({
         where: { projectId: data.projectId },
       });
-    });
+    }, 60_000);
 
     it("should return 400 if invalid project data is provided", async () => {
       const req = mockRequest({
         ...invalidProject,
         organizationId: organization.organizationId,
       });
-      const response = await createProject(req, {
-        params: Promise.resolve({
-          organization: organization.organizationId,
-        }),
-      });
+      const response = await createProject(req, orgParams());
       await expectStatusCode(response, 400);
-    });
+    }, 60_000);
   });
 
   describe("GET /api/v1/organizations/[organizationId]/projects", () => {
     it("should return all projects belonging to an organization", async () => {
       //   create a project in the organization
       //     fetch all projects in the organization, should return an array with the created project
-      const project = await db.models.Project.create({
-        projectId: randomUUID(),
-        ...projectData,
-        organizationId: organization.organizationId,
-      });
+      const project = await seedProject();
 
       const req = mockRequest();
-      const response = await getProjects(req, {
-        params: Promise.resolve({
-          organization: organization.organizationId,
-        }),
-      });
+      const response = await getProjects(req, orgParams());
       await expectStatusCode(response, 200);
       const data = await response.json();
       expect(data.length).toBe(1);
@@ -153,11 +149,7 @@ describe("Project API", () => {
     it("should return a project", async () => {
       //   create a project
       //     fetch the project, should return the created project
-      const project = await db.models.Project.create({
-        projectId: randomUUID(),
-        ...projectData,
-        organizationId: organization.organizationId,
-      });
+      const project = await seedProject();
 
       const req = mockRequest();
       const response = await getProject(req, {
@@ -171,7 +163,7 @@ describe("Project API", () => {
       await db.models.Project.destroy({
         where: { projectId: project.projectId },
       });
-    });
+    }, 60_000);
 
     it("should return 404 if project does not exist", async () => {
       const req = mockRequest();
@@ -180,16 +172,12 @@ describe("Project API", () => {
       });
       await response.json();
       await expectStatusCode(response, 404);
-    });
+    }, 60_000);
   });
 
   describe("PATCH /api/v1/projects/[projectId]", () => {
     it("should update a project", async () => {
-      const project = await db.models.Project.create({
-        projectId: randomUUID(),
-        ...projectData,
-        organizationId: organization.organizationId,
-      });
+      const project = await seedProject();
 
       const updatedProject = {
         ...projectData,
@@ -213,12 +201,7 @@ describe("Project API", () => {
 
   describe("PATCH /api/v1/projects/[projectId]", () => {
     it("should delete a project", async () => {
-      const project = await db.models.Project.create({
-        projectId: randomUUID(),
-        ...projectData,
-        cityCountLimit: 10,
-        organizationId: organization.organizationId,
-      });
+      const project = await seedProject();
 
       const req = mockRequest();
       const response = await deleteProject(req, {

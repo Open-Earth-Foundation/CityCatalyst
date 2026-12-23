@@ -136,7 +136,15 @@ export default class FileParserService {
           /^results_overview$/i.test(worksheet.name) ||
           isNiccdiesForm ||
           isEcrf1);
-      if (synthesizeMissingHeaders) {
+      if (isEcrf1) {
+        // eCRF_1 is a label/value form. CIRIS often seeds row 1 with
+        // "Type" / inventory year — promoting that year to a header key makes
+        // Object.values reorder (integer keys first) so extractors treat the
+        // field label as the value (e.g. boundaryType = "Geographic boundary").
+        for (let col = 1; col <= maxCol; col++) {
+          headers[col] = `Column ${col}`;
+        }
+      } else if (synthesizeMissingHeaders) {
         for (let col = 1; col <= maxCol; col++) {
           if (!headers[col]) headers[col] = `Column ${col}`;
         }

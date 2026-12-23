@@ -36,10 +36,7 @@ import { Sector } from "@/models/Sector";
 import { SubCategory } from "@/models/SubCategory";
 import { SubSector } from "@/models/SubSector";
 import { cdpEmissionsRows } from "@/util/cdp-emissions-crosswalk";
-import {
-  GlobalWarmingPotentialTypeEnum,
-  InventoryTypeEnum,
-} from "@/util/enums";
+import { InventoryTypeEnum } from "@/util/enums";
 import {
   expectStatusCode,
   mockRequest,
@@ -49,6 +46,7 @@ import {
 } from "../helpers";
 import {
   cleanupTestData,
+  createImportInventory,
   createTestData,
   type TestData,
 } from "../helpers/testDataCreationHelper";
@@ -69,16 +67,13 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
   const inventoryIds: string[] = [];
 
   async function newInventory(isPublic = false): Promise<Inventory> {
-    const inventory = await db.models.Inventory.create({
-      inventoryId: randomUUID(),
-      cityId: testData.cityId,
-      inventoryName: `${PREFIX}inventory`,
-      year: 2022,
-      totalEmissions: 0,
-      inventoryType: InventoryTypeEnum.GPC_BASIC_PLUS,
-      globalWarmingPotentialType: GlobalWarmingPotentialTypeEnum.ar6,
-      isPublic,
-    });
+    const inventory = await createImportInventory(
+      testData.cityId,
+      `${PREFIX}inventory`,
+      2022,
+      InventoryTypeEnum.GPC_BASIC_PLUS,
+      { isPublic },
+    );
     inventoryIds.push(inventory.inventoryId);
     return inventory;
   }
@@ -186,7 +181,7 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
   });
 
   describe("model save", () => {
-    it.each(EXCLUDED)("flags %s on create", async (ref) => {
+    it.each([...EXCLUDED, "I.4.4"])("flags %s on create", async (ref) => {
       const { inventoryId } = await newInventory();
       const value = await addValue(inventoryId, ref, 10n);
       await value.reload();
@@ -204,13 +199,6 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
       await value.reload();
       expect(value.omitFromTotal).toBe(true);
       expect(BigInt(value.co2eq as unknown as string)).toBe(20n);
-    });
-
-    it("keeps flagging I.4.4", async () => {
-      const { inventoryId } = await newInventory();
-      const value = await addValue(inventoryId, "I.4.4", 10n);
-      await value.reload();
-      expect(value.omitFromTotal).toBe(true);
     });
 
     it.each([...INCLUDED, "III.1.30", "III.X.3", "VI", "VI.1.1", "vi.1"])(
@@ -277,6 +265,7 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
 
     // CC-1311 review: the stored flag predates the reference rule, so the
     // rule decides both sides before the merge check.
+
     it("re-import adds 3 t to a stored III.1.3 of 2 t left unflagged", async () => {
       const { inventoryId } = await newInventory();
       const stored = await addValue(inventoryId, "III.1.3", 2n * TONNE);
@@ -336,7 +325,11 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
         }),
       };
       const save = await saveSubCategoryValue(
-        mockRequest({ co2eq: 608000n, activityValue: 1, activityUnits: "t" }),
+        mockRequest({
+          co2eq: 608000n,
+          activityValue: 1,
+          activityUnits: "t",
+        }),
         context,
       );
       await expectStatusCode(save, 200);
@@ -533,6 +526,16 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
       }
     });
 
+    it("batch results keep I.4.4 out", async () => {
+      const { inventoryId } = await newInventory();
+      await addValue(inventoryId, "III.1.1", 3n * TONNE);
+      await addValue(inventoryId, "I.4.4", 2n * TONNE);
+      const batch = await getEmissionResultsBatch([inventoryId]);
+      expect(batch[inventoryId].totalEmissions.sumOfEmissions.toNumber()).toBe(
+        3000,
+      );
+    });
+
     it("CDP keeps BASIC and territorial scope 1 apart", () => {
       const row = (title: string) =>
         cdpEmissionsRows.find((entry) => entry.rowRegex.test(title))!.refNos;
@@ -614,7 +617,7 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
       expect(csvText).toContain("1188394");
     });
 
-    it("eCRF keeps III.x.3 on its own row", async () => {
+    it("eCRF puts III.x.2 under Outside city (CC-1421); III.x.3 stays on eCRF_3", async () => {
       const res = await downloadInventory(
         mockRequest(undefined, { format: "ecrf" }),
         { params: Promise.resolve({ inventory: inventory.inventoryId }) },
@@ -622,20 +625,23 @@ describe("GPC references left out of BASIC/BASIC+ totals", () => {
       await expectStatusCode(res, 200);
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await res.arrayBuffer());
-      const sheet = workbook.getWorksheet(2)!;
-      // III.4.3 on the wastewater row, III.x.1 and III.x.2 unchanged
-      expect(sheet.getCell("F20").value).toBe(608);
-      expect(sheet.getCell("D17").value).toBe(200);
-    });
-
-    it("batch results keep I.4.4 out", async () => {
-      const { inventoryId } = await newInventory();
-      await addValue(inventoryId, "III.1.1", 3n * TONNE);
-      await addValue(inventoryId, "I.4.4", 2n * TONNE);
-      const batch = await getEmissionResultsBatch([inventoryId]);
-      expect(batch[inventoryId].totalEmissions.sumOfEmissions.toNumber()).toBe(
-        3000,
-      );
+      const sheet2 = workbook.getWorksheet(2)!;
+      // Waste has no Scope 2: Indirect cleared; III.1.2 is Outside city (F17).
+      expect(
+        sheet2.getCell("D17").value === "" ||
+          sheet2.getCell("D17").value == null,
+      ).toBe(true);
+      expect(sheet2.getCell("F17").value).toBe(200);
+      // Wastewater Outside city is III.4.2 (not III.4.3).
+      expect(sheet2.getCell("F20").value).toBe(-50);
+      // III.4.3 remains on the detail sheet, not the summary Indirect/Outside mix-up.
+      const sheet3 = workbook.getWorksheet(3)!;
+      let iii43: ExcelJS.Row | undefined;
+      sheet3.eachRow((row) => {
+        if (row.getCell(2).value === "III.4.3") iii43 = row;
+      });
+      expect(iii43).toBeDefined();
+      expect(iii43!.getCell(28).value).toBe(608);
     });
   });
 

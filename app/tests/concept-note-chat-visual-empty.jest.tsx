@@ -1,17 +1,8 @@
 /** @jest-environment jsdom */
 
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from "@jest/globals";
-import { ChakraProvider } from "@chakra-ui/react";
+import { describe, expect, it, jest } from "@jest/globals";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 jest.unstable_mockModule("@/i18n/client", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -73,57 +64,35 @@ describe("sanitized visual content", () => {
 });
 
 describe("ChatVisualFrame blank visuals", () => {
-  let root: Root;
-  let container: HTMLDivElement;
-
-  beforeEach(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
-    globalThis.ResizeObserver = class {
-      observe() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-  });
-
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    container.remove();
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-  });
+  setupDomShims();
+  const view = setupTestRoot(appTheme);
 
   const render = (html: string) =>
-    act(async () =>
-      root.render(
-        <ChakraProvider value={appTheme}>
-          <ChatVisualFrame lng="en" title="Emissions" html={html} />
-        </ChakraProvider>,
-      ),
-    );
+    view.render(<ChatVisualFrame lng="en" title="Emissions" html={html} />);
   const expandButton = () =>
-    container.querySelector<HTMLButtonElement>("button[aria-label]");
+    view.container.querySelector<HTMLButtonElement>("button[aria-label]");
 
   it("shows a note and hides Expand for a script-only visual", async () => {
     await render(BLANK[0]);
 
-    expect(container.querySelector("iframe")).toBeNull();
-    const note = container.querySelector(
+    expect(view.container.querySelector("iframe")).toBeNull();
+    const note = view.container.querySelector(
       '[data-testid="concept-note-chat-visual-empty"]',
     );
     expect(note?.textContent).toBe("chat-visual-empty");
     // The title stays so the reader knows which visual failed.
-    expect(container.textContent).toContain("Emissions");
+    expect(view.container.textContent).toContain("Emissions");
     expect(expandButton()?.hidden).toBe(true);
   });
 
   it("keeps an SVG chart with no HTML text", async () => {
     await render(VISIBLE[1]);
 
-    expect(container.querySelector("iframe")).not.toBeNull();
+    expect(view.container.querySelector("iframe")).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="concept-note-chat-visual-empty"]'),
+      view.container.querySelector(
+        '[data-testid="concept-note-chat-visual-empty"]',
+      ),
     ).toBeNull();
     expect(expandButton()?.hidden).toBe(false);
   });

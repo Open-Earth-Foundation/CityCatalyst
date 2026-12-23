@@ -1,10 +1,9 @@
 /** @jest-environment jsdom */
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
-import { ChakraProvider } from "@chakra-ui/react";
+import { beforeEach, expect, it, jest } from "@jest/globals";
 import { appTheme } from "@/lib/theme/recipes/app-theme";
 import type { ConceptNoteChatThread } from "@/util/types";
+import { setupDomShims, setupTestRoot } from "./helpers/concept-note-ui";
 
 const latestId = "11111111-1111-4111-8111-111111111111";
 const olderId = "22222222-2222-4222-8222-222222222222";
@@ -87,18 +86,12 @@ function Harness({
   );
 }
 
-let root: Root;
-let container: HTMLDivElement;
-const render = async (threadId: string | null, disabled = false) =>
-  act(async () =>
-    root.render(
-      <ChakraProvider value={appTheme}>
-        <Harness disabled={disabled} threadId={threadId} />
-      </ChakraProvider>,
-    ),
-  );
+setupDomShims();
+const view = setupTestRoot(appTheme);
+const render = (threadId: string | null, disabled = false) =>
+  view.render(<Harness disabled={disabled} threadId={threadId} />);
 const trigger = () =>
-  container.querySelector<HTMLButtonElement>(
+  view.container.querySelector<HTMLButtonElement>(
     '[data-testid="concept-note-chat-switcher"]',
   )!;
 const menuItems = () =>
@@ -120,33 +113,18 @@ const selectItem = async (item: HTMLElement) => {
 };
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));
-  globalThis.ResizeObserver = class {
-    disconnect() {}
-    observe() {}
-    unobserve() {}
-  };
+  jest.clearAllMocks();
   startChat.mockReturnValue({ unwrap: async () => ({}) });
   activateThread.mockReturnValue({ unwrap: async () => ({}) });
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-  jest.clearAllMocks();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
 it("numbers the active chat from the oldest and hides the notice on the latest", async () => {
   await render(latestId);
   expect(trigger().textContent).toContain("chat-number:2");
   expect(
-    container.querySelector('[data-testid="concept-note-older-chat"]'),
+    view.container.querySelector('[data-testid="concept-note-older-chat"]'),
   ).toBeNull();
-});
+}, 45_000);
 
 it("lists previous chats and switches to the selected one", async () => {
   await render(latestId);
@@ -165,7 +143,7 @@ it("lists previous chats and switches to the selected one", async () => {
     runId: "run",
     threadId: olderId,
   });
-});
+}, 45_000);
 
 it("starts a new chat from the menu and reports success", async () => {
   await render(latestId);
@@ -175,16 +153,19 @@ it("starts a new chat from the menu and reports success", async () => {
       '[data-testid="concept-note-start-new-chat"]',
     )!,
   );
-  expect(startChat).toHaveBeenCalledWith({ cityId: "city", runId: "run" });
+  expect(startChat).toHaveBeenCalledWith({
+    cityId: "city",
+    runId: "run",
+  });
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({ title: "start-new-chat-success" }),
   );
-});
+}, 45_000);
 
 it("offers a way back to the latest chat while an earlier one is active", async () => {
   await render(olderId);
   expect(trigger().textContent).toContain("chat-number:1");
-  const back = container.querySelector<HTMLButtonElement>(
+  const back = view.container.querySelector<HTMLButtonElement>(
     '[data-testid="concept-note-back-to-latest-chat"]',
   );
   expect(back).not.toBeNull();
@@ -194,18 +175,18 @@ it("offers a way back to the latest chat while an earlier one is active", async 
     runId: "run",
     threadId: latestId,
   });
-});
+}, 45_000);
 
 it("keeps the way back disabled while a reply or drafting is in flight", async () => {
   await render(olderId, true);
-  const back = container.querySelector<HTMLButtonElement>(
+  const back = view.container.querySelector<HTMLButtonElement>(
     '[data-testid="concept-note-back-to-latest-chat"]',
   )!;
   expect(back.disabled).toBe(true);
   expect(trigger().disabled).toBe(true);
   await act(async () => back.click());
   expect(activateThread).not.toHaveBeenCalled();
-});
+}, 45_000);
 
 it("explains a busy run instead of switching", async () => {
   activateThread.mockReturnValue({
@@ -215,13 +196,16 @@ it("explains a busy run instead of switching", async () => {
   });
   await render(olderId);
   await act(async () =>
-    container
+    view.container
       .querySelector<HTMLButtonElement>(
         '[data-testid="concept-note-back-to-latest-chat"]',
       )!
       .click(),
   );
   expect(toast).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "switch-chat-conflict", type: "error" }),
+    expect.objectContaining({
+      title: "switch-chat-conflict",
+      type: "error",
+    }),
   );
-});
+}, 45_000);

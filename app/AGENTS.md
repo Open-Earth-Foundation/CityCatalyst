@@ -82,8 +82,7 @@ app/src/
 │   ├── theme/                  # Chakra v3 theme system (recipes, custom-colors)
 │   ├── custom-errors/          # ManualInputValidationError, CustomOrganizationError, CustomInviteError
 │   ├── emails/                 # React Email templates (registration, invites, HIAP, etc.)
-│   ├── mcp/                    # MCP server + tools (cities, emissions, action-plans, risk-assessment)
-│   └── highlight.ts            # Highlight.io integration
+│   └── mcp/                    # MCP server + tools (cities, emissions, action-plans, risk-assessment)
 │
 ├── models/                     # Sequelize v6 models (PostgreSQL)
 │   ├── init-models.ts          # Model registration + associations
@@ -330,7 +329,7 @@ Most API responses wrap data in `{ data: ... }` — use `transformResponse` to u
 ```
 ENTERPRISE_MODE, PROJECT_OVERVIEW_ENABLED, ACCOUNT_SETTINGS_ENABLED,
 UPLOAD_OWN_DATA_ENABLED, OAUTH_ENABLED, IDENTITY_SERVICE_LOGIN (required after CC-1283),
-ANALYTICS_ENABLED, CCRA_MODULE, CA_SERVICE_INTEGRATION, HIGHLIGHT_ENABLED
+ANALYTICS_ENABLED, CCRA_MODULE, CA_SERVICE_INTEGRATION
 # Login is OIDC via core-identity-service; credentials/2FA columns are gone from User.
 ```
 

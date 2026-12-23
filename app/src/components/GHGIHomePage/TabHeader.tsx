@@ -29,7 +29,10 @@ export function TabHeader({
   inventory?: InventoryResponse;
   showActionButtons?: boolean;
 }) {
-  const { data: citiesAndYears } = useGetCitiesAndYearsQuery();
+  // Only the public year selector reads these years.
+  const { data: citiesAndYears } = useGetCitiesAndYearsQuery(undefined, {
+    skip: !isPublic,
+  });
 
   const [setUserInfo] = api.useSetUserInfoMutation();
   const router = useRouter();

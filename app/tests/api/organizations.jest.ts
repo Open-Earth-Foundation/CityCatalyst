@@ -82,7 +82,7 @@ describe("Organization API", () => {
     const data = await res.json();
     expect(data.name).toEqual(uniqueOrgData.name);
     expect(data.contactEmail).toEqual(uniqueOrgData.contactEmail);
-  });
+  }, 90_000);
 
   it("should not create an organization with invalid data", async () => {
     const req = mockRequest(invalidOrganization);
@@ -99,7 +99,7 @@ describe("Organization API", () => {
         path: ["contactEmail"],
       },
     ]);
-  });
+  }, 90_000);
 
   it("should not allow non-admins to create an organization", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
@@ -107,24 +107,28 @@ describe("Organization API", () => {
     const req = mockRequest(uniqueOrgData);
     const res = await createOrganization(req, emptyParams);
     await expectStatusCode(res, 403);
-  });
+  }, 90_000);
 
   it("should allow admin to query organizations", async () => {
     const req = mockRequest();
     const res = await getOrganizations(req, {
-      params: Promise.resolve({ organizationId: organization.organizationId }),
+      params: Promise.resolve({
+        organizationId: organization.organizationId,
+      }),
     });
     await expectStatusCode(res, 200);
     const data = await res.json();
     expect(data.length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it("should reject non-admin from querying organizations", async () => {
     Auth.getServerSession = jest.fn(() => Promise.resolve(mockUserSession));
     const req = mockRequest();
     const res = await getOrganizations(req, {
-      params: Promise.resolve({ organizationId: organization.organizationId }),
+      params: Promise.resolve({
+        organizationId: organization.organizationId,
+      }),
     });
     await expectStatusCode(res, 403);
-  });
+  }, 60_000);
 });

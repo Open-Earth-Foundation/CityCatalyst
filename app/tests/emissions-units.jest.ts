@@ -10,7 +10,7 @@ import {
 
 describe("emissions unit formatting (CC-486)", () => {
   describe("resolveEmissionsScale", () => {
-    it.each([
+    for (const [kg, unit] of [
       [0, "kgCO₂e"],
       [5e-4, "mgCO₂e"],
       [0.5, "gCO₂e"],
@@ -20,9 +20,11 @@ describe("emissions unit formatting (CC-486)", () => {
       [5e9, "MtCO₂e"],
       [5e12, "GtCO₂e"],
       [5e15, "TtCO₂e"],
-    ] as const)("maps %s kg → %s", (kg, unit) => {
-      expect(resolveEmissionsScale(kg).unit).toBe(unit);
-    });
+    ] as const) {
+      it(`maps ${kg} kg → ${unit}`, () => {
+        expect(resolveEmissionsScale(kg).unit).toBe(unit);
+      });
+    }
   });
 
   describe("formatEmissions", () => {

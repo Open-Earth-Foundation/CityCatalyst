@@ -130,10 +130,7 @@ export const PATCH = apiHandler(
       params.city,
     );
 
-    await PermissionService.canAccessInventory(
-      session,
-      actionPlan.inventoryId!,
-    );
+    await PermissionService.canEditInventory(session, actionPlan.inventoryId!);
 
     const updatedActionPlan = await ActionPlanService.updateActionPlan({
       id,
@@ -199,10 +196,7 @@ export const DELETE = apiHandler(
       params.city,
     );
 
-    await PermissionService.canAccessInventory(
-      session,
-      actionPlan.inventoryId!,
-    );
+    await PermissionService.canEditInventory(session, actionPlan.inventoryId!);
     await ActionPlanService.deleteActionPlan(id, params.city);
 
     return NextResponse.json({ success: true });

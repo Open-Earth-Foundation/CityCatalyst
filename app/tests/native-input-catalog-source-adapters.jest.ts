@@ -13,7 +13,9 @@ const catalogEntry = {
 
 describe("NativeInputCatalog source adapters", () => {
   it("keeps discovery readiness probing separate from capability execution", async () => {
-    const executeSelected = jest.fn(async () => ({ content: "must not load" }));
+    const executeSelected = jest.fn(async () => ({
+      content: "must not load",
+    }));
     const adapter = createNativeInputSourceAdapter({
       probeReadiness: jest.fn(async () => true),
       executeSelected,

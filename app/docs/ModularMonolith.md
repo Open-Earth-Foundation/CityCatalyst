@@ -196,7 +196,7 @@ Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/
 - **Backend:** `ModuleDashboardService.ts`, `PublicDashboardService.ts`
 - **API routes:** `check`, `city/[city]/dashboard`, `mock`, `public`, `route.ts`
 - **Pages:** `[lng]/[inventory]`, `[lng]/cities/[cityId]/dashboard`, `[lng]/cities/[cityId]/layout.tsx`, `[lng]/cities/[cityId]/loading.tsx`, `[lng]/cities/[cityId]/page.tsx`, `[lng]/cities/layout.tsx`, `[lng]/cities/page.tsx`, `[lng]/error.tsx`, `[lng]/layout.tsx`, `[lng]/page.tsx`, `[lng]/public`, `[...not_found]`, `docs`, `favicon.ico`, `fonts`, `fonts.ts`, `globals.css`, `providers.tsx`
-- **Components:** `CityDashboard`, `CityMap.tsx`, `ClientRootLayout`, `HighlightIo`, `HomePage`, `HomePageJN`, `ModuleWidgets`, `Navigation`, `ProjectMap`, `PublicDashboard`, `Sections`, `missing-city-dashboard.tsx`, `navigation-bar.tsx`, `not-found-page.tsx`, `wrapper.tsx`
+- **Components:** `CityDashboard`, `CityMap.tsx`, `ClientRootLayout`, `HomePage`, `HomePageJN`, `ModuleWidgets`, `Navigation`, `ProjectMap`, `PublicDashboard`, `Sections`, `missing-city-dashboard.tsx`, `navigation-bar.tsx`, `not-found-page.tsx`, `wrapper.tsx`
 - **util:** `iframe-routes.ts`, `legacy-inventory-middleware.ts`, `module-navigation.ts`, `routes.ts`
 - **Hooks:** `useCitySwitchNavigation.ts`, `useRouteParams.ts`
 - **Other:** `proxy.ts`, `instrumentation-client.ts`, `config`

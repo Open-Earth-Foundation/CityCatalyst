@@ -120,6 +120,14 @@ export class GasValue
             unique: true,
             fields: [{ name: "id" }],
           },
+          {
+            name: "idx_gas_value_activity_value_id",
+            fields: [{ name: "activity_value_id" }],
+          },
+          {
+            name: "idx_gas_value_inventory_value_id",
+            fields: [{ name: "inventory_value_id" }],
+          },
         ],
       },
     );

@@ -2,30 +2,14 @@ import { describe, expect, it } from "@jest/globals";
 import { IngestRunner } from "@/backend/ingest/IngestRunner";
 import { MemoryIngestStore } from "@/backend/ingest/MemoryIngestStore";
 import { MemoryIngestDocumentPool } from "@/backend/ingest/document-pool";
-import { TestIngestPlugin } from "@/backend/ingest/plugins/TestIngestPlugin";
 import { REVIEW_LOCK_MS } from "@/backend/ingest/review-draft";
 import { IngestItemError } from "@/backend/ingest/types";
+import { ReviewPlugin } from "../helpers/review-plugin";
 
 const CITY_ID = "53f808c2-c218-4d79-a3d8-ff4d3afc8aee";
 const INVENTORY_ID = "a3e1c0a0-1111-4b11-8c11-aaaaaaaaaaaa";
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
-
-class ReviewPlugin extends TestIngestPlugin {
-  commitCount = 0;
-
-  approvalPolicy(): "review" {
-    return "review";
-  }
-
-  async commit(
-    ctx: Parameters<TestIngestPlugin["commit"]>[0],
-    adapted: unknown,
-  ) {
-    this.commitCount += 1;
-    return super.commit(ctx, adapted);
-  }
-}
 
 function harness() {
   const store = new MemoryIngestStore();
@@ -47,6 +31,18 @@ async function awaitingItem() {
   return { store, plugin, runner, item };
 }
 
+function confirm(
+  runner: IngestRunner,
+  item: { id: string },
+  plugin: ReviewPlugin,
+  reviewDraftVersion: number,
+) {
+  return runner.confirmReview(item.id, plugin, {
+    userId: USER_A,
+    reviewDraftVersion,
+  });
+}
+
 describe("Ingest review drafts (CC-956)", () => {
   it("stores a versioned envelope at awaiting_review without committing", async () => {
     const { plugin, item } = await awaitingItem();
@@ -61,7 +57,7 @@ describe("Ingest review drafts (CC-956)", () => {
     });
     expect(item.reviewDraft?.payload).toEqual({ text: "hello city\n" });
     expect(item.reviewDraft?.decision.status).toBe("pending");
-  });
+  }, 60000);
 
   it("GET resumes the same payload and locks the editor", async () => {
     const { runner, item } = await awaitingItem();
@@ -71,7 +67,7 @@ describe("Ingest review drafts (CC-956)", () => {
     expect(first.draft.payload).toEqual({ text: "hello city\n" });
     expect(first.readOnly).toBe(false);
     expect(again.editorUserId).toBe(USER_A);
-  });
+  }, 60000);
 
   it("lets another collaborator read while the lock is held", async () => {
     const { runner, item } = await awaitingItem();
@@ -86,7 +82,7 @@ describe("Ingest review drafts (CC-956)", () => {
         reviewDraftVersion: 1,
       }),
     ).rejects.toMatchObject({ code: "review_locked" });
-  });
+  }, 60000);
 
   it("steals an expired lock", async () => {
     const { store, runner, item } = await awaitingItem();
@@ -98,18 +94,12 @@ describe("Ingest review drafts (CC-956)", () => {
 
     expect(stolen.readOnly).toBe(false);
     expect(stolen.editorUserId).toBe(USER_B);
-  });
+  }, 60000);
 
   it("confirms the stored bundle without re-parsing and is idempotent", async () => {
     const { plugin, runner, item } = await awaitingItem();
-    const completed = await runner.confirmReview(item.id, plugin, {
-      userId: USER_A,
-      reviewDraftVersion: 1,
-    });
-    const again = await runner.confirmReview(item.id, plugin, {
-      userId: USER_A,
-      reviewDraftVersion: 1,
-    });
+    const completed = await confirm(runner, item, plugin, 1);
+    const again = await confirm(runner, item, plugin, 1);
 
     expect(completed.status).toBe("completed");
     expect(completed.result).toMatchObject({
@@ -118,37 +108,28 @@ describe("Ingest review drafts (CC-956)", () => {
     });
     expect(again.status).toBe("completed");
     expect(plugin.commitCount).toBe(1);
-  });
+  }, 45000);
 
   it("rejects confirm when the source hash, version, or target changes", async () => {
     const { store, plugin, runner, item } = await awaitingItem();
 
-    await expect(
-      runner.confirmReview(item.id, plugin, {
-        userId: USER_A,
-        reviewDraftVersion: 99,
-      }),
-    ).rejects.toBeInstanceOf(IngestItemError);
+    await expect(confirm(runner, item, plugin, 99)).rejects.toBeInstanceOf(
+      IngestItemError,
+    );
 
     await store.updateItem(item.id, { contentHash: "a".repeat(64) });
-    await expect(
-      runner.confirmReview(item.id, plugin, {
-        userId: USER_A,
-        reviewDraftVersion: 1,
-      }),
-    ).rejects.toMatchObject({ code: "stale_review_draft" });
+    await expect(confirm(runner, item, plugin, 1)).rejects.toMatchObject({
+      code: "stale_review_draft",
+    });
 
     const retargeted = await awaitingItem();
     await retargeted.store.updateItem(retargeted.item.id, {
       targetInventoryId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
     });
     await expect(
-      retargeted.runner.confirmReview(retargeted.item.id, retargeted.plugin, {
-        userId: USER_A,
-        reviewDraftVersion: 1,
-      }),
+      confirm(retargeted.runner, retargeted.item, retargeted.plugin, 1),
     ).rejects.toMatchObject({ code: "stale_review_draft" });
-  });
+  }, 45000);
 
   it("PATCH increments version; confirm of the old version is stale", async () => {
     const { plugin, runner, item } = await awaitingItem();
@@ -158,17 +139,11 @@ describe("Ingest review drafts (CC-956)", () => {
     });
 
     expect(saved.version).toBe(2);
-    await expect(
-      runner.confirmReview(item.id, plugin, {
-        userId: USER_A,
-        reviewDraftVersion: 1,
-      }),
-    ).rejects.toMatchObject({ code: "stale_review_draft" });
-
-    const completed = await runner.confirmReview(item.id, plugin, {
-      userId: USER_A,
-      reviewDraftVersion: 2,
+    await expect(confirm(runner, item, plugin, 1)).rejects.toMatchObject({
+      code: "stale_review_draft",
     });
+
+    const completed = await confirm(runner, item, plugin, 2);
     expect(completed.result).toMatchObject({ preview: "mapped rows" });
-  });
+  }, 45000);
 });

@@ -323,8 +323,9 @@ jobs:
           echo "NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}" >> .env && \
           echo "NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com" >> .env
 
-      # Turbopack and TypeScript keep incremental state in .next/cache. PRs start from the latest develop build.
+      # Reuse incremental state from this PR or develop only for the same lockfile.
       - name: Restore Next.js build cache
+        id: next_cache
         uses: actions/cache/restore@v4
         with:
           path: app/.next/cache
@@ -334,13 +335,19 @@ jobs:
       - name: Run NextJS build
         run: npm run build
 
-      # Only develop saves the cache, so PR runs pay no upload.
+      # Chromium writes once per cold PR lockfile. A prefix hit already gives
+      # all three shards a usable cache, even when the commit SHA changes.
       - name: Save Next.js build cache
-        if: github.ref == 'refs/heads/develop' && matrix.project == 'chromium'
+        if: >-
+          matrix.project == 'chromium' &&
+          ((github.ref == 'refs/heads/develop' && steps.next_cache.outputs.cache-hit != 'true') ||
+           (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            steps.next_cache.outputs.cache-matched-key == ''))
         uses: actions/cache/save@v4
         with:
           path: app/.next/cache
-          key: nextjs-${{ hashFiles('app/package-lock.json') }}-${{ github.sha }}
+          key: ${{ steps.next_cache.outputs.cache-primary-key }}
 
       - name: Run Playwright tests
         run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
@@ -352,8 +359,8 @@ jobs:
           path: app/playwright-report/
           retention-days: 30
 
-  # Keeps the repo under GitHub's 10 GB cache limit: each develop push saves a new Next.js build cache,
-  # and a lockfile change saves new node_modules caches. Only the newest of each is ever restored.
+  # Stacked PRs can still use an older lockfile after develop updates dependencies.
+  # cache-cleanup.yml removes same-repository PR caches on close.
   pruneCaches:
     needs: e2eTests
     runs-on: ubuntu-latest
@@ -364,11 +371,19 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Delete all but the newest develop cache per prefix
+      - name: Keep the newest develop cache for each of the last three lockfiles
+        shell: bash
         run: |
+          # Each key contains the 64-character lockfile hash. Group before
+          # limiting so repeat builds of one lockfile only occupy one slot.
           for prefix in nextjs- node-modules-host- node-modules-playwright-; do
             gh cache list --ref refs/heads/develop --key "$prefix" --sort created_at --order desc \
-              --limit 100 --json id --jq '.[1:][].id' | xargs -r -n1 gh cache delete
+              --limit 100 --json id,key,createdAt |
+              jq -r '
+                map(. + {lock: (.key | match("[0-9a-f]{64}").string)})
+                | (group_by(.lock) | map(max_by(.createdAt)) | sort_by(.createdAt) | .[-3:]) as $keep
+                | (. - $keep)[].id
+              ' | xargs -r -n1 gh cache delete
           done
 
   pushToGHCR:
@@ -675,14 +690,13 @@ jobs:
             "NEXT_PUBLIC_OPENCLIMATE_API_URL=https://openclimate.openearth.dev" \
             "OPENCLIMATE_API_URL=https://openclimate.openearth.dev" \
             "NEXT_PUBLIC_CC_CCRA_REPLIT_URL=https://citycatalyst-ccra.replit.app" \
-            "NEXT_PUBLIC_FEATURE_FLAGS=ENTERPRISE_MODE,ACCOUNT_SETTINGS_ENABLED,OAUTH_ENABLED,ANALYTICS_ENABLED,JN_ENABLED,CA_SERVICE_INTEGRATION,CONCEPT_NOTE_BUILDER,STATIONARY_ENERGY_AGENTIC,HIGHLIGHT_ENABLED,NUMERICAL_FORMATS,HIAP_BR_DEMO" \
+            "NEXT_PUBLIC_FEATURE_FLAGS=ENTERPRISE_MODE,ACCOUNT_SETTINGS_ENABLED,OAUTH_ENABLED,ANALYTICS_ENABLED,JN_ENABLED,CA_SERVICE_INTEGRATION,CONCEPT_NOTE_BUILDER,STATIONARY_ENERGY_AGENTIC,NUMERICAL_FORMATS,HIAP_BR_DEMO" \
             "NEXT_PUBLIC_POSTHOG_KEY=${{secrets.NEXT_PUBLIC_POSTHOG_KEY}}" \
             "NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com" \
             "ALLOWED_ORIGINS=https://citycatalyst.openearth.dev,https://www.citycatalyst.openearth.dev" \
             "NEXT_PUBLIC_DEPLOYMENT_ENV=development" \
             "AWS_FILE_UPLOAD_S3_BUCKET_ID=citycatalyst-files" \
             "AWS_FILE_UPLOAD_REGION=us-east-1" \
-            "NEXT_PUBLIC_HIGHLIGHT_PROJECT_ID=${{secrets.NEXT_PUBLIC_HIGHLIGHT_PROJECT_ID}}" \
             "AWS_REGION"=${{secrets.AWS_REGION}} \
             "AWS_ACCESS_KEY_ID"=${{secrets.AWS_ACCESS_KEY_ID}} \
             "AWS_SECRET_ACCESS_KEY"=${{secrets.AWS_SECRET_ACCESS_KEY}} \

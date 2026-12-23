@@ -18,6 +18,23 @@ const render = (html: string) =>
     "text/html",
   );
 
+const expandedCss = () =>
+  document.querySelector("style[data-cc-expanded]")!.textContent;
+
+// Restores the viewport and removes the host styles between tests.
+const originalSize = { width: window.innerWidth, height: window.innerHeight };
+const setViewport = (width: number, height = 900) => {
+  window.innerWidth = width;
+  window.innerHeight = height;
+};
+const restorePage = () => {
+  setViewport(originalSize.width, originalSize.height);
+  document
+    .querySelectorAll("style[data-cc-expanded]")
+    .forEach((style) => style.remove());
+  document.body.innerHTML = "";
+};
+
 describe("visual layout: tables", () => {
   it("leaves documents without tables untouched", () => {
     expect(
@@ -46,21 +63,24 @@ describe("visual layout: tables", () => {
 describe("prepareVisualDocument", () => {
   it("parses the model HTML once and adapts the sanitized DOM", () => {
     const parse = jest.spyOn(DOMParser.prototype, "parseFromString");
-    const visual = prepareVisualDocument(
-      `<table onclick="steal()"><tbody><tr><td>D01</td><td>1 ktCO₂e</td></tr></tbody></table><script>alert(1)</script>`,
-    );
-    expect(parse).toHaveBeenCalledTimes(1);
-    parse.mockRestore();
+    try {
+      const visual = prepareVisualDocument(
+        `<table onclick="steal()"><tbody><tr><td>D01</td><td>1 ktCO₂e</td></tr></tbody></table><script>alert(1)</script>`,
+      );
+      expect(parse).toHaveBeenCalledTimes(1);
 
-    expect(visual.hasContent).toBe(true);
-    expect(
-      visual.srcDoc.startsWith(
-        '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"',
-      ),
-    ).toBe(true);
-    expect(visual.srcDoc).not.toMatch(/script|onclick/);
-    expect(visual.srcDoc).toContain('<div class="cc-visual-table-scroll">');
-    expect(visual.srcDoc).toContain("<td>D01</td><td>1 ktCO₂e</td>");
+      expect(visual.hasContent).toBe(true);
+      expect(
+        visual.srcDoc.startsWith(
+          '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"',
+        ),
+      ).toBe(true);
+      expect(visual.srcDoc).not.toMatch(/script|onclick/);
+      expect(visual.srcDoc).toContain('<div class="cc-visual-table-scroll">');
+      expect(visual.srcDoc).toContain("<td>D01</td><td>1 ktCO₂e</td>");
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   it("reports a blank document after sanitizing", () => {
@@ -71,19 +91,7 @@ describe("prepareVisualDocument", () => {
 });
 
 describe("expanded layout", () => {
-  // Restores the viewport and removes the host styles between tests.
-  const originalSize = { width: window.innerWidth, height: window.innerHeight };
-  const setViewport = (width: number, height = 900) => {
-    window.innerWidth = width;
-    window.innerHeight = height;
-  };
-  afterEach(() => {
-    setViewport(originalSize.width, originalSize.height);
-    document
-      .querySelectorAll("style[data-cc-expanded]")
-      .forEach((style) => style.remove());
-    document.body.innerHTML = "";
-  });
+  afterEach(restorePage);
 
   // A chart, then a legend, at fixed viewport positions (jsdom has no layout).
   const rect = (top: number, height: number) =>
@@ -113,12 +121,8 @@ describe("expanded layout", () => {
   it("keeps a phone-width dialog at zoom 1", () => {
     setViewport(344, 768);
     applyExpandedLayout(document);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).toContain("html{zoom:1}");
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).toContain("max-height:720px!important");
+    expect(expandedCss()).toContain("html{zoom:1}");
+    expect(expandedCss()).toContain("max-height:720px!important");
   });
 
   it("updates the zoom on window resize, with one listener per document", () => {
@@ -140,9 +144,9 @@ describe("expanded layout", () => {
     const chart = layoutChart(200, 700, 60);
     applyExpandedLayout(document);
     expect(chart.hasAttribute("data-cc-fit")).toBe(true);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).toContain("svg[viewBox][data-cc-fit]{max-height:548px!important}");
+    expect(expandedCss()).toContain(
+      "svg[viewBox][data-cc-fit]{max-height:548px!important}",
+    );
   });
 
   it("does not mark a first chart that already fits with its legend", () => {
@@ -151,9 +155,7 @@ describe("expanded layout", () => {
     const chart = layoutChart(100, 300, 60);
     applyExpandedLayout(document);
     expect(chart.hasAttribute("data-cc-fit")).toBe(false);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).not.toContain("data-cc-fit");
+    expect(expandedCss()).not.toContain("data-cc-fit");
   });
 
   it("leaves a first chart that starts far down the page to the screen cap", () => {
@@ -162,9 +164,7 @@ describe("expanded layout", () => {
     const chart = layoutChart(500, 700, 60);
     applyExpandedLayout(document);
     expect(chart.hasAttribute("data-cc-fit")).toBe(false);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).not.toContain("data-cc-fit");
+    expect(expandedCss()).not.toContain("data-cc-fit");
   });
 
   it("does not reserve a follower taller than a quarter of the window", () => {
@@ -172,9 +172,9 @@ describe("expanded layout", () => {
     setViewport(600, 832);
     layoutChart(200, 700, 300);
     applyExpandedLayout(document);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).toContain("svg[viewBox][data-cc-fit]{max-height:616px!important}");
+    expect(expandedCss()).toContain(
+      "svg[viewBox][data-cc-fit]{max-height:616px!important}",
+    );
   });
 });
 
@@ -245,15 +245,7 @@ describe("host styles", () => {
 });
 
 describe("expanded layout: whole-page fit and chart text", () => {
-  const originalSize = { width: window.innerWidth, height: window.innerHeight };
-  afterEach(() => {
-    window.innerWidth = originalSize.width;
-    window.innerHeight = originalSize.height;
-    document
-      .querySelectorAll("style[data-cc-expanded]")
-      .forEach((style) => style.remove());
-    document.body.innerHTML = "";
-  });
+  afterEach(restorePage);
   const box = (top: number, width: number, height: number) =>
     ({
       top,
@@ -265,34 +257,29 @@ describe("expanded layout: whole-page fit and chart text", () => {
     }) as DOMRect;
 
   it("zooms a page that fits at 1x only as far as it still fits whole", () => {
-    window.innerWidth = 1200;
-    window.innerHeight = 900;
+    setViewport(1200, 900);
     document.body.innerHTML = "<ol><li>Abbey 120</li></ol>";
     // 700 px of content and jsdom's 8 px body margin: (900 - 16) / 708 = 1.248,
     // under the width zoom 1.6.
     document.querySelector("ol")!.getBoundingClientRect = () =>
       box(0, 560, 700);
     applyExpandedLayout(document);
-    const css = document.querySelector("style[data-cc-expanded]")!.textContent;
+    const css = expandedCss();
     expect(css).toContain("html{zoom:1.248}");
     expect(css).not.toContain("data-cc-fit");
   });
 
   it("keeps the width zoom for a page taller than the frame", () => {
-    window.innerWidth = 1200;
-    window.innerHeight = 900;
+    setViewport(1200, 900);
     document.body.innerHTML = "<ol><li>Abbey 120</li></ol>";
     document.querySelector("ol")!.getBoundingClientRect = () =>
       box(0, 560, 1400);
     applyExpandedLayout(document);
-    expect(
-      document.querySelector("style[data-cc-expanded]")!.textContent,
-    ).toContain("html{zoom:1.6}");
+    expect(expandedCss()).toContain("html{zoom:1.6}");
   });
 
   it("narrows a chart whose labels would outgrow the page text", () => {
-    window.innerWidth = 1200;
-    window.innerHeight = 900;
+    setViewport(1200, 900);
     document.body.innerHTML =
       '<div><svg viewBox="0 0 150 120"><text style="font-size:13px">Waste</text><text style="font-size:13px">2019</text></svg></div><p style="font-size:12px">Source</p><div><svg viewBox="0 0 320 200"><text style="font-size:12px">Ok</text></svg></div>';
     const [mini, wide] = Array.from(document.querySelectorAll("svg"));
@@ -302,7 +289,7 @@ describe("expanded layout: whole-page fit and chart text", () => {
     // 12 units in 320 drawn 400 wide is 15 px, under the 18 px limit.
     wide.getBoundingClientRect = () => box(300, 400, 250);
     applyExpandedLayout(document);
-    const css = document.querySelector("style[data-cc-expanded]")!.textContent;
+    const css = expandedCss();
     expect(mini.getAttribute("data-cc-text-cap")).toBe("0");
     // 150 x 18 / 13 = 207 px wide, centred in its cell.
     expect(css).toContain(

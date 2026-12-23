@@ -22,9 +22,10 @@ Notes:
 
 - `sample-ocr.json` uses the PDF's printed text verbatim, including
   `Scope1 850.2` (no space or punctuation between the label and the number).
-  The verifier blanks out the observation's own `printed.scope` ("Scope1")
-  before it reads numbers, so it reads 850.2 and not "1 850.2"; without a
-  printed scope the digits stay unread.
+  Characters alone cannot tell 850.2 after "Scope1" from the space-grouped
+  "1 850.2", so the value is `inconclusive` (`visual_review_required`) and not
+  normalized, and the same holds for `Scope1 410.8`. 1200.5 and 3400.0 still
+  verify: four digits after a space never join the digit before it.
 - `printed.year` is `null` on every row: the year is only in the "Inventory
   Year 2022" heading, not in any row's quote, and the verifier ties year to the
   value's quote. This keeps the unresolved-scope variant at exactly one
@@ -164,25 +165,24 @@ only digits, symbols, punctuation, whitespace, markup and these symbols:
   x1000, ×10³); `PERCENT` (`%`); `LABEL_NUMBER` (a plain list number before a
   row label: "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year
   header).
-- Without more, a run of digits glued to a letter is part of a name and
-  dropped whole, with any digit group it takes in: "CO2 850" and "I.1 125,000"
-  may be the space-grouped numbers "2 850" and "1 125,000", so neither 850
-  nor 125,000 is read.
+- A value verifies only when the edges of its number are certain from
+  characters alone. It is inconclusive next to a space that may group three
+  digits ("1 850", "Scope 1 850.2"), glued to a letter as part of a name
+  ("S10 500"; "CO2 850" and "I.1 125,000" may be "2 850" and "1 125,000"), or
+  when OCR marks cut it out of a longer number ("1,**200**"). In a table, a
+  value that fills the cited cell has certain edges.
 - The scope claim, for an adapter that declares it, is a numbered label: the
-  observation's own `printed.scope` is blanked out before numbers are read, in
-  any language, and the scope stays inconclusive when its clause or cited
-  column header prints the same label with another digit ("Scope1 ...
-  Scope2"). `printsOtherLabel` compares the model's own label, so it reads no
-  word. This is a property of the claim, not a setting, so a field cannot
-  verify a scope without it.
+  scope stays inconclusive when its clause or cited column header prints the
+  same label with another digit ("Scope1 ... Scope2"). `printsOtherLabel`
+  compares the model's own label, so it reads no word. This is a property of
+  the claim, not a setting, so a field cannot verify a scope without it.
 
 Everything domain-specific comes from the field's adapter:
 
 - `AdapterField.labelNotation` (`LabelNotation` in `contracts.ts`):
-  `nameDigits` (glued digits that close a name, so the amount after them is
-  read), `rowLabelNumber` (a reference numeral a row label claim may leave
-  out) and `reference` (the shape of a reference, so a row label that prints
-  another one covers more).
+  `rowLabelNumber` (a reference numeral a row label claim may leave out) and
+  `reference` (the shape of a reference, so a row label that prints another one
+  covers more).
 - `UnitConversion.unitMark` (optional): the notation that ends every unit of
   a conversion, for units printed as one to three letter words or symbols
   and then the mark. The verifier finds units in column headers and right
@@ -224,10 +224,9 @@ Everything domain-specific comes from the field's adapter:
 
 The GHGI adapter supplies:
 
-- `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the gas
-  formula digits (CO2, CH4, N2O, SF6, NF3), the roman sector numerals I to VII
-  of GPC references (as name digits, row label numerals and the reference
-  shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
+- `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the roman
+  sector numerals I to VII of GPC references (as row label numerals and the
+  reference shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
   `SINGLE_SCOPES` (`1`, `2`, `3`), the field's `acceptedScopes`.
 - `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope`.
 - `adapters/ghgi-inventory/units.ts`: the unit vocabulary, with the kg/t/kt/Mt

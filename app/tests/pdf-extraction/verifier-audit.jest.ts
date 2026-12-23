@@ -632,6 +632,15 @@ const CASES: AuditCase[] = [
       issues: ["unsupported_unit"],
     },
   },
+  {
+    id: "H13",
+    title: "a dash after the scope's digit claimed as a sign",
+    known:
+      "Telling a sign from a joiner after a digit is a reading, and a failed observation still goes to the second reading.",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "–850", unit: T, scope: "Scope 1" },
+    now: { value: "failed", unit: I, scope: I, stored: null },
+  },
 
   // Controls: a fix must leave these as they are.
   {

@@ -517,35 +517,39 @@ describe("verifyObservations, value", () => {
     });
   });
 
-  it.each([
-    [
-      "a line break",
-      "Emissions Scope 1\n200 tCO2e. Total 1 200 t",
-      "Scope 1 200 tCO2e",
-      "1 200",
-    ],
-    [
-      "a soft hyphen",
-      "Residential: 1\u00ad200 tCO2e here. Total 1200",
-      "Residential: 1200 tCO2e here",
-      "1200",
-    ],
-  ])(
-    "does not verify a number joined across %s, even if it is elsewhere on the page",
-    (_case, text, quote, value) => {
-      const [v] = verify(
-        obs({ value, quote }),
-        pageMap({ page: 1, text, tables: [] }),
-      );
-      expect(v.fields.value).toEqual({
-        status: "failed",
-        issue: "number_not_in_quote",
-      });
-    },
-  );
+  it("fails a number joined across a line break, even if it is elsewhere on the page", () => {
+    const [v] = verify(
+      obs({ value: "1 200", quote: "Scope 1 200 tCO2e" }),
+      pageMap({
+        page: 1,
+        text: "Emissions Scope 1\n200 tCO2e. Total 1 200 t",
+        tables: [],
+      }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("does not verify a number joined across a soft hyphen, even if it is elsewhere on the page", () => {
+    const [v] = verify(
+      obs({ value: "1200", quote: "Residential: 1200 tCO2e here" }),
+      pageMap({
+        page: 1,
+        text: "Residential: 1\u00ad200 tCO2e here. Total 1200",
+        tables: [],
+      }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
 
   // Normalizing removes * and soft hyphens, which can glue a raw fragment to
-  // the rest of its number; the fragment must not verify on either path.
+  // the rest of its number: the page prints the fragment with the marks and the
+  // longer number without them, so its edge is uncertain on either path.
   it.each([
     ["Removals:\n-**1,200** tCO2e", "Removals: -1,200 tCO2e", "1,200"],
     ["Total: 1,**200** tCO2e", "Total: 1,200 tCO2e", "200"],
@@ -554,15 +558,15 @@ describe("verifyObservations, value", () => {
     ["Total: 1\u00ad200 tCO2e", "Total: 1200 tCO2e", "200"],
     ["Removals: -**1,200** tCO2e", "Removals: -**1,200** tCO2e", "1,200"],
   ])(
-    "does not verify a fragment glued by removed marks in %j",
+    "leaves a fragment glued by removed marks inconclusive in %j",
     (text, quote, value) => {
       const [v] = verify(
         obs({ value, quote }),
         pageMap({ page: 1, text, tables: [] }),
       );
       expect(v.fields.value).toEqual({
-        status: "failed",
-        issue: "number_not_in_quote",
+        status: "inconclusive",
+        issue: "visual_review_required",
       });
     },
   );
@@ -619,6 +623,46 @@ describe("verifyObservations, value", () => {
       });
     });
   });
+
+  // Marks and no space between two digits: the amount is a token only with the
+  // marks, the joined number only without them.
+  it.each([
+    ["**Scope 1**850.2 tCO2e", "850.2"],
+    ["**Scope 1**850.2 tCO2e", "1850.2"],
+    ["**Scope1**850.2 tCO2e", "850.2"],
+    ["Commercial Scope 1**850.2** tCO2e", "850.2"],
+    ["Scope 1\u00ad850.2 tCO2e", "850.2"],
+  ])("leaves %j claimed as %j inconclusive", (text, claim) => {
+    // The second page differs from the quote, so it is found normalized.
+    for (const page of [text, text.replace(" tCO2e", "  tCO2e")]) {
+      const [v] = verify(
+        obs({ value: claim, scope: null, unit: null, quote: text }),
+        pageMap({ page: 1, text: page, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    }
+  });
+
+  it.each([
+    ["Total: 1,**200** tCO2e", "20"],
+    ["Total: 1,**200** tCO2e", "1200"],
+    ["**Scope 1**850.2 tCO2e", "50.2"],
+  ])(
+    "fails %j claimed as %j, printed neither with nor without the marks",
+    (text, claim) => {
+      const [v] = verify(
+        obs({ value: claim, scope: null, unit: null, quote: text }),
+        pageMap({ page: 1, text, tables: [] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
 
   it("still splits numbers at a line break", () => {
     const text = "Emissions Scope 1\n200 tCO2e";
@@ -940,10 +984,10 @@ describe("table value read from the cited cell", () => {
     });
   });
 
-  const spaceGrouped = (printed: string) =>
+  const valueInCell = (printed: string, value = "1 850") =>
     verify(
       cellObs({
-        value: "1 850",
+        value,
         quote: printed,
         locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
       }),
@@ -961,21 +1005,40 @@ describe("table value read from the cited cell", () => {
     )[0].fields.value;
 
   it("verifies a space-grouped value that is the whole cell", () => {
-    expect(spaceGrouped("1 850")).toEqual({
+    expect(valueInCell("1 850")).toEqual({
       status: "verified",
       method: "exact_cell",
     });
   });
 
   it("does not verify a space-grouped value a mark splits inside a group", () => {
-    expect(spaceGrouped("1 8*50")).toEqual({
+    expect(valueInCell("1 8*50")).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
   });
 
+  it.each([
+    ["1,**200**", "200"],
+    ["**Scope 1**850.2", "850.2"],
+    ["1\u00ad850.2", "850.2"],
+    ["1,**200** tCO2e", "1,200"],
+  ])("leaves the cell %j claimed as %j inconclusive", (printed, claim) => {
+    expect(valueInCell(printed, claim)).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("verifies a value that is the whole cell without its marks", () => {
+    expect(valueInCell("1,**200**", "1,200")).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+  });
+
   it("leaves a space-grouped value inconclusive when the cell holds more", () => {
-    expect(spaceGrouped("1 850 tCO2e")).toEqual({
+    expect(valueInCell("1 850 tCO2e")).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });

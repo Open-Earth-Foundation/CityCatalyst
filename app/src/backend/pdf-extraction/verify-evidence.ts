@@ -255,15 +255,15 @@ function pieces(match: Run): Run[] {
 
 /**
  * Where the value is printed in the text, split by whether the edges of the
- * number are certain from characters alone. A group space may as well separate
- * two things ("Scope 1 850"), and digits glued to a letter may belong to a name
- * ("S10 500"): the value is then uncertain, whether it is the whole match or a
- * piece of it, because which one is meant is a reading. A value that only
- * differs from a number with certain edges is in neither list.
- *
- * Uncertain numbers are read without the OCR marks, which may stand between
- * their groups ("**Scope 1** 850"): `text` has no marks, while `start` and `end`
- * are places in the given text.
+ * number are certain from characters alone. The text is read as given and
+ * without its OCR marks. The value is certain when it is the same whole number
+ * in both readings. It is uncertain when either reading prints it otherwise:
+ * - next to a group space, which may as well separate two things ("Scope 1
+ *   850"), or glued to a letter, as part of a name ("S10 500"). The value may
+ *   be the whole match or a piece of it: which one is meant is a reading;
+ * - as a number that the marks cut out of a longer one ("1,**200**").
+ * A value that neither reading prints is in neither list. The `text` of an
+ * uncertain run has no marks; `start` and `end` are places in the given text.
  */
 function valueMatches(
   text: string,
@@ -275,15 +275,18 @@ function valueMatches(
   const certain = valueRuns(text, value, tm).filter(
     (r) => !GROUP_SPACE.test(r.text),
   );
-  const uncertain = numberMatches(stripped)
-    .filter((m) => m.glued || GROUP_SPACE.test(m.text))
-    .flatMap(pieces)
-    .filter((r) => foldSign(tm.normalize(r.text)) === target)
-    .map((r) => ({
+  const printed = (matches: NumberMatch[]) =>
+    matches
+      .flatMap(pieces)
+      .filter((r) => foldSign(tm.normalize(r.text)) === target);
+  const uncertain = [
+    ...printed(numberMatches(text)),
+    ...printed(numberMatches(stripped)).map((r) => ({
       text: r.text,
       start: rawIndex[r.start],
       end: rawIndex[r.end - 1] + 1,
-    }));
+    })),
+  ].filter((r) => !certain.some((c) => c.start === r.start));
   return { certain, uncertain };
 }
 
@@ -552,9 +555,16 @@ function verifyValue(
     const { table, row, col } = cells[0];
     const cell = tm.normalize(table.rows[row][col]);
     const { certain, uncertain } = valueMatches(cell, value, tm);
+    // Normalizing removed the marks, so the cell as printed is read too.
+    const printed = valueMatches(table.rows[row][col], value, tm);
     // The borders of the cell make the edges of a value that fills it certain.
-    const matches = [...certain, ...uncertain.filter((r) => r.text === cell)];
-    if (matches.length === 0 && uncertain.length > 0)
+    const whole = [...certain, ...uncertain].filter((r) => r.text === cell);
+    const matches =
+      whole.length > 0 || printed.certain.length === 0 ? whole : certain;
+    if (
+      matches.length === 0 &&
+      certain.length + uncertain.length + printed.uncertain.length > 0
+    )
       return inconclusive("visual_review_required");
     const outcome = numberOutcome(
       matches,
@@ -590,13 +600,14 @@ function verifyValue(
   // Runs are read from the raw page, where line breaks and soft hyphens still
   // split numbers, and must lie inside a quote occurrence, so a quote that cuts
   // into a number ("1,200" out of "-1,200" or "1,200.75") does not count. On
-  // the normalized path each run is mapped to its normalized offset; the "x"
-  // keeps normalize from trimming at the cut.
+  // the normalized path each run is mapped through its first and last
+  // characters: normalize keeps them, and what it does to the marks before a
+  // digit depends on that digit.
   const at = (i: number) =>
-    raw ? i : tm.normalize(`${source.slice(0, i)}x`).length - 1;
+    raw ? i : tm.normalize(source.slice(0, i + 1)).length - 1;
   const inQuote = (runs: Run[], printed = (slice: string) => slice) =>
     runs
-      .map((r) => ({ ...r, start: at(r.start), end: at(r.end) }))
+      .map((r) => ({ ...r, start: at(r.start), end: at(r.end - 1) + 1 }))
       .filter(
         (r) =>
           printed(text.slice(r.start, r.end)) ===

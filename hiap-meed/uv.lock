@@ -795,7 +795,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/0e/72/a3add0e4eec4eb9e2
 
 [[package]]
 name = "mlflow-skinny"
-version = "3.18.0"
+version = "3.18.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -821,9 +821,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9c/c3/8b98f8171346c42eae45af19c979030780ee36021bd835c30427fc4f5928/mlflow_skinny-3.18.0.tar.gz", hash = "sha256:2653292a390d399ee2dd49e81380a89b16265a05747eb5ea0e6c1b7987e398dd", size = 3750581, upload-time = "2026-11-03T23:32:45.613Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d2/fa/761aa0dceb22977e1dce0a665c6272dfbe4e6a671263a1038a0862fa2026/mlflow_skinny-3.18.1.tar.gz", hash = "sha256:41165c6d2c631931928f36b696a9ce784de499c17c381b0ee1fde9db7fec957a", size = 3766832, upload-time = "2026-12-09T05:32:45.383Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/02/9062e57d6f78ac150c53c8e970275d1e9f4b57aeb11abdb9a24bcb43b10e/mlflow_skinny-3.18.0-py3-none-any.whl", hash = "sha256:93715e152061e0ecabcc9aa70330b296141a806de9da6b2c29cff8703b00608f", size = 4421618, upload-time = "2026-11-03T23:32:43.463Z" },
+    { url = "https://files.pythonhosted.org/packages/84/ea/f389bae06b36119c61ed63ae14eb5d515dedd955d54412d39aa89bdefce6/mlflow_skinny-3.18.1-py3-none-any.whl", hash = "sha256:a1ee1382a4e49b032f3df6dda4ac7f858482df7eab845b081bcdb371d50c61bd", size = 4438753, upload-time = "2026-12-09T05:32:43.29Z" },
 ]
 
 [[package]]

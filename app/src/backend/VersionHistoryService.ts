@@ -19,9 +19,6 @@ export default class VersionHistoryService {
 
     // HIAP module
     HighImpactActionRanked: db.models.HighImpactActionRanked,
-    // ActionPlan: db.models.ActionPlan,
-    // UnrankedActionSelection: db.models.UnrankedActionSelection,
-    // HighImpactActionRanking: db.models.HighImpactActionRanking,
   };
 
   static MODEL_ID_COLUMNS: Record<string, string> = {
@@ -33,9 +30,6 @@ export default class VersionHistoryService {
 
     // HIAP module
     HighImpactActionRanked: "id",
-    // ActionPlan: "id",
-    // UnrankedActionSelection: "id",
-    // HighImpactActionRanking: "id",
   };
 
   static MODULE_HANDLES_DELETIONS: Record<string, boolean> = {

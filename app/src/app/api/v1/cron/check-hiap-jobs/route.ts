@@ -22,11 +22,9 @@ const loadBulkHiapPrioritizationService = () =>
  * Should be called every minute by Kubernetes CronJob
  * 
 
- * 1. Check all PENDING jobs - if completed, save results (mark SUCCESS/FAILURE)
- * 2. If NO PENDING jobs exist anywhere in the system:
- *    - Find ONE project with TO_DO rankings (oldest first, FIFO)
- *    - Start ONE batch for that project
- * 3. If ANY PENDING jobs exist, skip batch starting (wait for completion)
+ * Check pending jobs and save completed results. After a job completes, try
+ * to start the next batch for its project. If the initial pending-job query
+ * is empty, try the oldest queued project.
  * 
  * SECURITY: k8s/cc-ingress.yml is configured to return 403 for paths matching ^/api/v1/cron/,
  * but next.config.mjs also serves this handler at /api/cron/check-hiap-jobs and
@@ -43,8 +41,11 @@ const loadBulkHiapPrioritizationService = () =>
  *     operationId: getCronCheckHiapJobs
  *     summary: Check pending HIAP jobs and continue batch processing
  *     description: |
- *       Checks status of pending HIAP prioritization jobs and starts next batches.
- *       Also starts new batches for projects with TO_DO rankings but no active PENDING jobs.
+ *       Checks pending HIAP prioritization jobs and saves completed results.
+ *       When a job completes, the scheduler tries to start the next batch
+ *       for the same project and action type.
+ *       If the initial check finds no PENDING jobs system-wide, the scheduler
+ *       tries to start one batch for the project and action type with the oldest TO_DO ranking.
  *     responses:
  *       200:
  *         description: Cron job completed

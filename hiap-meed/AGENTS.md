@@ -10,9 +10,9 @@ This repository contains a single AI project. All contributions must optimize fo
 
 ---
 
-## Cursor Agent Skills (project-level)
+## Shared agent skills
 
-This repo includes **project-level Cursor skills** under `.cursor/skills/` (version-controlled). These skills are available to anyone who checks out the repository and opens it in Cursor. See [Cursor Skills docs](https://cursor.com/docs/context/skills).
+The shared skills live in `../.agents/skills/` and work in Cursor, Codex, Kiro CLI and Claude Code. See the [root `AGENTS.md`](../AGENTS.md) before editing them.
 
 Skills included:
 

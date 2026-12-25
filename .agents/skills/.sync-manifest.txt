@@ -1,0 +1,17 @@
+add-rtk-endpoint
+create-api-endpoint
+create-component
+create-migration
+create-ticket
+docs-after-change
+full-feature
+k8s-health-audit
+k8s-readonly-query
+non-tech-contribute
+pr-review-gate
+prompt-schema-authoring
+pull-request-standards
+refine-ticket
+repo-doc-audit
+script-quality-gate
+simplify-after-change

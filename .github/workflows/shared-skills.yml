@@ -1,0 +1,23 @@
+name: Shared skills
+
+on:
+  pull_request:
+    paths:
+      - ".agents/skills/**"
+      - ".claude/skills/**"
+      - "tools/sync_skills.py"
+      - "tools/test_sync_skills.py"
+      - ".github/workflows/shared-skills.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python tools/sync_skills.py --check
+      - run: python -m unittest tools.test_sync_skills

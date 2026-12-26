@@ -1,0 +1,809 @@
+/**
+ * Tracks the verifier behaviours found in the audit of 23 Dec 2026 (CC-1413):
+ * places where code reads the page again instead of checking what the model
+ * returned. Each case pins what the code does today (`now`) next to the target
+ * (`expected`). A fix changes `now` in the same commit, so the diff of this
+ * file is the before and after. A case is open while `now` misses `expected`;
+ * the test name says which. Case ids (A1, T1) match the team's tracker page.
+ *
+ * B1 to B3 and B6 to B8 are done at `inconclusive`: code cannot prove where
+ * their number starts, so the second, independent reading is what decides them.
+ *
+ * A `known` case is a result accepted for stage 1: either only a reading mistake
+ * by the model produces it, which the second reading catches and code does not,
+ * or the model's reading is correct. `known` cases have no target, so look at
+ * them again when the guards they depend on leave (stages 2 and 3).
+ *
+ * Every input is written by hand, not captured from a model. The model's answer
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12, may be one in
+ * B8, and is correct in every other case. `stored` is the amount after unit conversion.
+ */
+import { describe, expect, it } from "@jest/globals";
+import type {
+  CandidateOutput,
+  ClaimField,
+  ExtractionAdapter,
+  FieldStatus,
+  Interpretation,
+  IssueCode,
+  NumberFormat,
+} from "@/backend/pdf-extraction/contracts";
+import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
+import { buildPageText } from "@/backend/pdf-extraction/page-text";
+import { convertObservations } from "@/backend/pdf-extraction/pipeline";
+import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
+import {
+  AFFIRMED_AMOUNT,
+  AFFIRMED_AMOUNT_IN_YEAR,
+  AFFIRMED_TEXT,
+  scopeReading,
+  withoutScope,
+} from "./fixtures/interpretations";
+import { twoFieldAdapter } from "./fixtures/two-field-adapter";
+
+type Evidence = CandidateOutput["evidence"][number];
+type Printed = { value: string } & Partial<
+  Record<Exclude<ClaimField, "value">, string>
+>;
+type Outcome = Partial<Record<ClaimField, FieldStatus>> & {
+  stored: string | null;
+  issues?: IssueCode[];
+};
+/** The target for a claim: a status, or anything but `verified`. */
+type Want = FieldStatus | "not_verified";
+type Expected = Partial<Record<ClaimField, Want>> & { stored?: string | null };
+
+interface AuditCase {
+  id: string;
+  /** The tracker to-do the case belongs to; a control has none. */
+  todo?: string;
+  title: string;
+  /** Defaults to the GHGI adapter and its emissions field. */
+  adapter?: ExtractionAdapter;
+  fieldId?: string;
+  page: string;
+  /** Defaults to the whole page as a prose quote. */
+  evidence?: Partial<Pick<Evidence, "kind" | "quote" | "locator">>;
+  printed: Printed;
+  /** Claims that cite another evidence item than the value's. */
+  claimEvidence?: Partial<Record<ClaimField, string>>;
+  extraEvidence?: Evidence[];
+  numberFormat?: NumberFormat;
+  now: Outcome;
+  /** Why a `known` result is accepted, in one sentence. */
+  known?: string;
+  /** Absent for a control, which only has to stay as it is, and a known case. */
+  expected?: Expected;
+}
+
+const V = "verified";
+const I = "inconclusive";
+const T = "tCO2e";
+const STORED_1200 = "1200 t_CO2e";
+
+const REFERENCE_FIRST = [
+  "| Ref | Sector | Scope 1 (tCO2e) |",
+  "| --- | --- | --- |",
+  "| I.1.1 | Residential buildings | 1,200 |",
+  "| I.2.1 | Commercial buildings | 800 |",
+].join("\n");
+const REPEATED_ROW_LABEL = [
+  "| Sector | Scope | tCO2e |",
+  "| --- | --- | --- |",
+  "| Residential | Scope 1 | 1,200 |",
+  "| Residential | Scope 2 | 800 |",
+  "| Commercial | Scope 1 | 500 |",
+].join("\n");
+const CAPTION = "Table 3: Emissions by sector (tCO2e)";
+const UNIT_IN_CAPTION = [
+  CAPTION,
+  "",
+  "| Sector | Scope 1 | Scope 2 |",
+  "| --- | --- | --- |",
+  "| Residential | 1,200 | 800 |",
+  "| Commercial | 500 | 300 |",
+].join("\n");
+const UNIT_IN_OWN_COLUMN = [
+  "| Sector | Emissions | Unit |",
+  "| --- | --- | --- |",
+  "| Residential | 1,200 | tCO2e |",
+].join("\n");
+const UNIT_GG = [
+  "| Sector | Emissions (Gg CO2e) |",
+  "| --- | --- |",
+  "| Residential | 1,200 |",
+].join("\n");
+const LABEL_FIRST = [
+  "| Sector | Scope 1 (tCO2e) |",
+  "| --- | --- |",
+  "| Residential buildings | 1,200 |",
+].join("\n");
+const SPACE_GROUPED_CELL = [
+  "| Sector | Scope 1 (tCO2e) |",
+  "| --- | --- |",
+  "| Residential buildings | 1 850 |",
+].join("\n");
+
+const LABEL_DIGIT_IN_ROW = [
+  "| Sector | Scope 1 (tCO2e) |",
+  "| --- | --- |",
+  "| I.1.1 CH4 200 | 1,200 |",
+].join("\n");
+
+const cell = (rowLabel: string, columnHeader: string, quote = "1,200") => ({
+  kind: "table" as const,
+  quote,
+  locator: { rowLabel, columnHeader },
+});
+const population = { adapter: twoFieldAdapter, fieldId: "population" };
+const hazard = { adapter: twoFieldAdapter, fieldId: "hazard" };
+
+const CASES: AuditCase[] = [
+  // 1. Wrong verified: the model's own text is erased from the evidence.
+  {
+    id: "A1",
+    todo: "T1",
+    title: "a scope that swallows a digit of the amount",
+    page: "Scope 1: 1 850 tCO2e",
+    printed: { value: "850", unit: T, scope: "Scope 1: 1" },
+    now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: "not_verified", stored: null },
+  },
+  {
+    id: "A2",
+    todo: "T1",
+    title: "the same without the colon",
+    page: "Scope 1 1 850 tCO2e",
+    printed: { value: "850", unit: T, scope: "Scope 1 1" },
+    now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: "not_verified", stored: null },
+  },
+  {
+    id: "A3",
+    todo: "T2",
+    title: "a row label that covers the other amount and year",
+    page: "2021: 1,200 tCO2e, 2022: 800 tCO2e",
+    printed: {
+      value: "800",
+      unit: T,
+      year: "2021",
+      rowLabel: "1,200 tCO2e, 2022",
+    },
+    now: { value: V, unit: V, year: V, rowLabel: I, stored: "800 t_CO2e" },
+    expected: { year: "not_verified" },
+  },
+
+  // 2. Number boundary.
+  {
+    id: "B1",
+    todo: "T3",
+    title: "a fuel name that ends in digits",
+    page: "Diesel S10 500 tCO2e",
+    printed: { value: "500", unit: T },
+    now: { value: I, unit: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B2",
+    todo: "T3",
+    title: "another fuel name that ends in digits",
+    page: "Gasolina E27 850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: I, unit: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B3",
+    todo: "T3",
+    title: "a district name that ends in a digit",
+    ...population,
+    page: "District A1 125,000 residents",
+    printed: { value: "125,000" },
+    now: { value: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B4",
+    todo: "T4",
+    title: "a dash between a year and the amount",
+    page: "2022 – 1,200 tCO2e",
+    printed: { value: "1,200", unit: T, year: "2022" },
+    now: { value: I, unit: I, year: I, stored: null },
+    expected: { value: V, unit: V, year: V },
+  },
+  {
+    id: "B5",
+    todo: "T4",
+    title: "a dash between a numbered label and the amount",
+    page: "Zone 3 - 1,200 tCO2e",
+    printed: { value: "1,200", unit: T },
+    now: { value: I, unit: I, stored: null },
+    expected: { value: V, unit: V },
+  },
+  {
+    id: "B6",
+    todo: "T3",
+    title: "a space-grouped amount in running text",
+    page: "Scope 1: 1 850 tCO2e",
+    printed: { value: "1 850", unit: T, scope: "Scope 1" },
+    now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B7",
+    todo: "T3",
+    title: "a piece of an amount grouped by two spaces",
+    page: "Total: 1  850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: I, unit: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B8",
+    todo: "T3",
+    title: "a dash after the scope's digit claimed as a sign",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "–850", unit: T, scope: "Scope 1" },
+    now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B9",
+    todo: "T3",
+    title: "a piece of an amount grouped by an apostrophe",
+    page: "Total: 1'850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: V, unit: I, stored: null },
+    expected: { value: I },
+  },
+
+  // 3. Sentence reading.
+  {
+    id: "C1",
+    todo: "T5",
+    title: "a second amount in the sentence",
+    page: "In 2022, Scope 1 emissions were 1,200 tCO2e, up from 1,100 tCO2e in 2021.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
+    now: { value: V, unit: I, scope: I, year: I, stored: null },
+    expected: { unit: V, scope: V, year: V, stored: STORED_1200 },
+  },
+  {
+    id: "C2",
+    todo: "T5",
+    title: "a percentage in the sentence",
+    page: "Scope 1 emissions fell 12% to 1,200 tCO2e in 2022.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
+    now: { value: V, unit: I, scope: I, year: I, stored: null },
+    expected: { unit: V, scope: V, year: V, stored: STORED_1200 },
+  },
+  {
+    id: "C3",
+    todo: "T6",
+    title: "an abbreviated place name",
+    page: "Total Scope 1 emissions for the City of St. Louis were 1,200 tCO2e.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
+    expected: { scope: V },
+  },
+  {
+    id: "C4",
+    todo: "T6",
+    title: "an abbreviation before the amount",
+    page: "Scope 1 emissions were approx. 1,200 tCO2e in 2022.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { scope: V, year: V },
+  },
+  {
+    id: "C5",
+    todo: "T7",
+    title: "a fiscal year",
+    page: "Scope 1 emissions were 1,200 tCO2e in FY2022.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "FY2022" },
+    now: { value: V, unit: V, scope: V, year: I, stored: STORED_1200 },
+    expected: { year: V },
+  },
+  {
+    id: "C6",
+    todo: "T7",
+    title: "a year that spans two",
+    page: "Scope 1 emissions were 1,200 tCO2e in 2022/23.",
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022/23" },
+    now: { value: V, unit: V, scope: V, year: I, stored: STORED_1200 },
+    expected: { year: V },
+  },
+
+  // 4. Unit.
+  {
+    id: "D1",
+    todo: "T8",
+    title: "a unit written in Portuguese",
+    page: "Em 2022, as emissões de Escopo 1 foram de 1.200 toneladas de CO2e.",
+    printed: {
+      value: "1.200",
+      unit: "toneladas de CO2e",
+      scope: "Escopo 1",
+      year: "2022",
+    },
+    numberFormat: "de-DE",
+    now: {
+      value: V,
+      unit: V,
+      scope: V,
+      year: V,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+    expected: { stored: STORED_1200 },
+  },
+  {
+    id: "D2",
+    todo: "T8",
+    // Metric tons, as inventories from the United States write them.
+    title: "a unit written MT CO2e",
+    page: "Scope 1 emissions were 1,200 MT CO2e in 2022.",
+    printed: {
+      value: "1,200",
+      unit: "MT CO2e",
+      scope: "Scope 1",
+      year: "2022",
+    },
+    now: {
+      value: V,
+      unit: V,
+      scope: V,
+      year: V,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+    expected: { stored: STORED_1200 },
+  },
+  {
+    id: "D3",
+    todo: "T8",
+    title: "a unit written with a joining word",
+    page: "Scope 1 emissions were 1,200 tonnes of CO2e in 2022.",
+    printed: {
+      value: "1,200",
+      unit: "tonnes of CO2e",
+      scope: "Scope 1",
+      year: "2022",
+    },
+    now: {
+      value: V,
+      unit: V,
+      scope: V,
+      year: V,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+    expected: { stored: STORED_1200 },
+  },
+  {
+    id: "D4",
+    todo: "T9",
+    title: "a unit printed before the amount",
+    page: "Total Scope 1 emissions (tCO2e): 1,200",
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: I, scope: V, stored: null },
+    expected: { unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "D5",
+    todo: "T9",
+    title: "a unit printed only in the table caption",
+    page: UNIT_IN_CAPTION,
+    evidence: cell("Residential", "Scope 1"),
+    printed: {
+      value: "1,200",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential",
+    },
+    claimEvidence: { unit: "ev_2" },
+    extraEvidence: [
+      {
+        id: "ev_2",
+        page: 1,
+        printedPageLabel: null,
+        kind: "text",
+        quote: CAPTION,
+        locator: null,
+      },
+    ],
+    now: { value: V, unit: I, scope: V, rowLabel: V, stored: null },
+    expected: { unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "D6",
+    todo: "T9",
+    title: "a unit printed in its own column",
+    page: UNIT_IN_OWN_COLUMN,
+    evidence: cell("Residential", "Emissions"),
+    printed: { value: "1,200", unit: T, rowLabel: "Residential" },
+    now: { value: V, unit: I, rowLabel: V, stored: null },
+    expected: { unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "D7",
+    todo: "T8",
+    // 1 Gg is 1,000 t.
+    title: "a header unit in gigagrams",
+    page: UNIT_GG,
+    evidence: cell("Residential", "Emissions (Gg CO2e)"),
+    printed: { value: "1,200", unit: "Gg CO2e", rowLabel: "Residential" },
+    now: { value: V, unit: I, rowLabel: V, stored: null },
+    expected: { stored: "1200000 t_CO2e" },
+  },
+  {
+    id: "D8",
+    todo: "T10",
+    title: "the unit of a field without conversion",
+    ...population,
+    page: "The city had 125,000 residents in 2024.",
+    printed: { value: "125,000", unit: "residents", year: "2024" },
+    now: { value: V, unit: I, year: V, stored: null },
+    expected: { unit: V },
+  },
+
+  // 5. Symbol guards.
+  {
+    id: "E1",
+    todo: "T11",
+    title: "a label with a lone K",
+    ...population,
+    page: "Class K: 125 schools",
+    printed: { value: "125" },
+    now: { value: I, stored: null },
+    expected: { value: V },
+  },
+  {
+    id: "E2",
+    todo: "T11",
+    title: "a Czech sentence with the word k",
+    ...population,
+    // No space in the amount: a space-grouped one is inconclusive anyway.
+    page: "Stav k roku 2023: 125000 obyvatel",
+    printed: { value: "125000" },
+    now: { value: I, stored: null },
+    expected: { value: V },
+  },
+
+  // 6. Tables.
+  {
+    id: "F1",
+    todo: "T12",
+    title: "a reference column first, row located by the sector",
+    page: REFERENCE_FIRST,
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: {
+      value: "1,200",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential buildings",
+      reference: "I.1.1",
+    },
+    now: {
+      value: I,
+      unit: I,
+      scope: I,
+      rowLabel: I,
+      reference: I,
+      stored: null,
+    },
+    expected: { value: V, unit: V, scope: V, rowLabel: V, reference: V },
+  },
+  {
+    id: "F2",
+    todo: "T12",
+    title: "a reference column first, row located by the reference",
+    page: REFERENCE_FIRST,
+    evidence: cell("I.1.1", "Scope 1 (tCO2e)"),
+    printed: {
+      value: "1,200",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential buildings",
+      reference: "I.1.1",
+    },
+    now: {
+      value: V,
+      unit: V,
+      scope: V,
+      rowLabel: I,
+      reference: V,
+      stored: STORED_1200,
+    },
+    expected: { rowLabel: V },
+  },
+  {
+    id: "F3",
+    todo: "T13",
+    title: "a row label printed on two rows",
+    page: REPEATED_ROW_LABEL,
+    evidence: cell("Residential", "tCO2e"),
+    printed: { value: "1,200", unit: T, rowLabel: "Residential" },
+    now: { value: I, unit: I, rowLabel: I, stored: null },
+    expected: { value: V, unit: V, rowLabel: V },
+  },
+
+  // 7. Text values.
+  {
+    id: "G1",
+    todo: "T14",
+    title: "a word in a language without spaces",
+    ...hazard,
+    page: "主な災害は洪水です。",
+    printed: { value: "洪水" },
+    now: { value: I, stored: null },
+    expected: { value: V },
+  },
+
+  // 8. Known results of stage 1: digits glued to a label are no number to the
+  // guards, nor is a dash after a scope's digit a sign to them, the scope's text
+  // no longer cuts a longer number, and the scope's own digit is a number like
+  // any other.
+  {
+    id: "H1",
+    title: "the end of a range after a gas formula",
+    known:
+      "The range guard no longer sees 850; a careful model reads this as a range.",
+    page: "Emissions CO2 850 – 1,200 tCO2e",
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H2",
+    title: "the end of a range after a reference",
+    known:
+      "The range guard no longer sees 200; a careful model reads this as a range.",
+    page: "Row I.1 200 - 850.2 tCO2e",
+    printed: { value: "850.2", unit: T },
+    now: { value: V, unit: I, stored: null },
+  },
+  {
+    id: "H3",
+    title: "the end of a range after a glued scope",
+    known:
+      "The range guard no longer sees 850; a careful model reads this as a range.",
+    page: "Residential Scope1 850 – 1,200 tCO2e",
+    printed: { value: "1,200", unit: T, scope: "Scope1" },
+    now: { value: V, unit: I, scope: I, stored: null },
+  },
+  {
+    id: "H4",
+    title: "an amount joined to its scope by a dash",
+    known:
+      "The dash after the scope's digit is no longer read as a sign, and 1,200 is the correct reading.",
+    page: "Scope1–1,200 tCO2e",
+    printed: { value: "1,200", unit: T, scope: "Scope1" },
+    now: { value: V, unit: I, scope: I, stored: null },
+  },
+  {
+    id: "H5",
+    title: "the last digit of a scope range",
+    known:
+      "The dash after the scope's digit is no longer read as a sign; a careful model does not take a scope's digit for the amount.",
+    page: "Scope1–3 emissions: 1,200 tCO2e",
+    printed: { value: "3", scope: "Scope1" },
+    now: {
+      value: V,
+      scope: I,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+  },
+  {
+    id: "H6",
+    title: "a reference on a row that also prints a gas formula and a number",
+    known:
+      "The check for a number after the reference no longer sees 200, and I.1.1 is the correct reading.",
+    page: LABEL_DIGIT_IN_ROW,
+    evidence: cell("I.1.1 CH4 200", "Scope 1 (tCO2e)"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1", reference: "I.1.1" },
+    now: { value: V, unit: V, scope: V, reference: V, stored: STORED_1200 },
+  },
+  {
+    id: "H7",
+    title: "an amount that starts with the scope's digit",
+    known:
+      "Erasing the scope no longer cuts 1,200, which the page prints whole.",
+    page: "Scope 1,200",
+    printed: { value: "1,200", scope: "Scope 1" },
+    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+  },
+  {
+    id: "H8",
+    title: "a decimal that starts with the scope's digit",
+    known: "Erasing the scope no longer cuts 1.5, which the page prints whole.",
+    page: "Scope 1.5",
+    printed: { value: "1.5", scope: "Scope 1" },
+    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+  },
+  {
+    id: "H9",
+    title: "an amount after a decimal that starts with the scope's digit",
+    known:
+      "Erasing the scope no longer cuts 2,2, so 850 is not read as the end of 2 850.",
+    page: "Scope 2,2 850",
+    printed: { value: "850", scope: "Scope 2" },
+    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+  },
+  {
+    id: "H10",
+    title: "a year next to an amount repeated after a gas formula",
+    known:
+      "The check that the amount is printed once no longer sees the second 850; which one the year covers is the model's reading.",
+    page: "Total 850 tCO2e with CH4 850 in 2022",
+    printed: { value: "850", unit: T, year: "2022" },
+    now: { value: V, unit: V, year: V, stored: "850 t_CO2e" },
+  },
+  {
+    id: "H11",
+    title: "an amount printed alone and also in a range after a gas formula",
+    known:
+      "The range guard no longer sees the 850 of the range, and the total of 850 is a correct reading.",
+    page: "Emissions CO2 850 – 1,200 tCO2e. Total: 850 tCO2e",
+    printed: { value: "850", unit: T },
+    now: { value: V, unit: I, stored: null },
+  },
+  {
+    id: "H12",
+    title: "the digit of the scope claimed as the amount",
+    known:
+      "The scope's text is no longer erased, so its digit is a printed number; a careful model does not take it for the amount.",
+    page: "Scope 1 emissions total: 1,200 tCO2e",
+    printed: { value: "1", scope: "Scope 1" },
+    now: {
+      value: V,
+      scope: I,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+  },
+
+  // Controls: a fix must leave these as they are.
+  {
+    id: "OK1",
+    title: "a space-grouped amount alone in a table cell",
+    page: SPACE_GROUPED_CELL,
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)", "1 850"),
+    printed: {
+      value: "1 850",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential buildings",
+    },
+    now: { value: V, unit: V, scope: V, rowLabel: V, stored: "1850 t_CO2e" },
+  },
+  {
+    id: "OK2",
+    title: "a Portuguese sentence with one amount",
+    page: "Em 2022, as emissões de Escopo 1 foram de 1.200 tCO2e.",
+    printed: { value: "1.200", unit: T, scope: "Escopo 1", year: "2022" },
+    numberFormat: "de-DE",
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+  },
+  {
+    id: "OK3",
+    title: "a table with the row label first",
+    page: LABEL_FIRST,
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: {
+      value: "1,200",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential buildings",
+    },
+    now: { value: V, unit: V, scope: V, rowLabel: V, stored: STORED_1200 },
+  },
+  {
+    id: "OK4",
+    title: "a text value between spaces",
+    ...hazard,
+    page: "Flooding affects the eastern districts.",
+    printed: { value: "Flooding" },
+    now: { value: V, stored: null },
+  },
+];
+
+/** The reading a careful model gives the case: affirmed, absolute, reporting. */
+function interpretation(c: AuditCase, textValue: boolean): Interpretation {
+  const base = textValue
+    ? AFFIRMED_TEXT
+    : c.printed.year === undefined
+      ? AFFIRMED_AMOUNT
+      : AFFIRMED_AMOUNT_IN_YEAR;
+  return c.adapter === undefined
+    ? { ...base, scope: scopeReading(c.printed.scope) }
+    : withoutScope(base);
+}
+
+/** What verification and unit conversion make of the case today. */
+function outcome(c: AuditCase): Outcome {
+  const adapter = c.adapter ?? ghgiAdapter;
+  const fieldId = c.fieldId ?? adapter.fields[0].id;
+  const field = adapter.fields.find((f) => f.id === fieldId)!;
+  const claims = Object.keys(c.printed) as ClaimField[];
+  const output: CandidateOutput = {
+    observations: [
+      {
+        fieldId,
+        valueKind: "value",
+        printed: { ...c.printed, scale: null },
+        claimEvidence: Object.fromEntries(
+          claims.map((claim) => [claim, c.claimEvidence?.[claim] ?? "ev_1"]),
+        ),
+        componentOf: null,
+        group: null,
+        interpretation: interpretation(c, field.valueKind === "text"),
+      },
+    ],
+    evidence: [
+      {
+        id: "ev_1",
+        page: 1,
+        printedPageLabel: null,
+        kind: "text",
+        quote: c.page,
+        locator: null,
+        ...c.evidence,
+      },
+      ...(c.extraEvidence ?? []),
+    ],
+    pagesReviewed: [],
+  };
+  const { pages } = buildPageText([{ page: 1, markdown: c.page }], {
+    documentPages: 1,
+    producer: "test",
+  });
+  const verification = verifyObservations(
+    output,
+    pages,
+    defaultTextMatch,
+    adapter.fields,
+  );
+  const [conversion] = convertObservations(
+    { output, observationIds: ["obs_1"] },
+    verification,
+    adapter,
+    c.numberFormat ?? "en-US",
+  );
+  const statuses = Object.fromEntries(
+    Object.entries(verification[0].fields).map(([claim, o]) => [
+      claim,
+      o.status,
+    ]),
+  ) as Partial<Record<ClaimField, FieldStatus>>;
+  const { normalized, issues } = conversion;
+  return {
+    ...statuses,
+    stored: normalized ? `${normalized.value} ${normalized.unit}` : null,
+    ...(issues.length > 0 ? { issues: issues.map((i) => i.code) } : {}),
+  };
+}
+
+/** Whether an outcome reaches the target of its case. */
+function meets(outcome: Outcome, expected: Expected): boolean {
+  return Object.entries(expected).every(([key, want]) => {
+    const got = outcome[key as keyof Outcome] ?? null;
+    return want === "not_verified" ? got !== V : got === want;
+  });
+}
+
+const label = (c: AuditCase) =>
+  c.known !== undefined
+    ? "known"
+    : c.expected === undefined
+      ? "control"
+      : `${c.todo} ${meets(c.now, c.expected) ? "fixed" : "open"}`;
+
+describe("verifier audit", () => {
+  it.each(CASES.map((c) => [`${c.id} (${label(c)}): ${c.title}`, c] as const))(
+    "%s",
+    (_name, c) => {
+      expect(outcome(c)).toEqual(c.now);
+    },
+  );
+});

@@ -1,0 +1,17 @@
+{
+  "markdown": "<!-- page: 1 -->\nCitywide GHG Emissions Summary\nInventory Year 2022\n\nStationary Energy Residential buildings Scope1 1200.5 tCO2e\nStationary Energy Commercial buildings Scope1 850.2 tCO2e\nTransportation On-road Scope1 3400.0 tCO2e\nWaste Solid waste disposal Scope1 410.8 tCO2e\n",
+  "pageCount": 1,
+  "model": "synthetic",
+  "structured": {
+    "document": {
+      "page_count": 1,
+      "pages": [
+        {
+          "page_index": 0,
+          "header": null,
+          "footer": null
+        }
+      ]
+    }
+  }
+}

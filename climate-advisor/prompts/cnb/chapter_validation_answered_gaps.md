@@ -68,7 +68,7 @@ Do not emit workflow status, labels, timestamps, or model reasoning.
 </output>
 
 <example_output>
-{"findings":[{"category":"cross_chapter_conflict","severity":"warning","message":"The output still asks for the planned start and end dates of the Riverside drainage project, but the schedule chapter states that it runs from 1 March 2026 to 31 December 2028.","suggested_action":"Confirm the project period, then replace the question with the stated dates or correct the schedule chapter.","involved_chapter_ids":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"excerpts":["[Information needed: Confirm the planned start and end dates of the Riverside drainage project.]","The Riverside drainage project runs from 1 March 2026 to 31 December 2028."],"evidence_positions":[]}]}
+{"findings":[{"category":"cross_chapter_conflict","severity":"warning","message":"The output still asks how many electric buses the first procurement round of the Brenmouth depot electrification buys, but the fleet chapter states that it buys 24 buses.","suggested_action":"Confirm the number of buses, then replace the question with the stated number or correct the fleet chapter.","involved_chapter_ids":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"excerpts":["[Information needed: Confirm the number of electric buses in the first procurement round of the Brenmouth depot electrification.]","The first procurement round of the Brenmouth depot electrification buys 24 electric buses."],"evidence_positions":[]}]}
 </example_output>
 
 <example_output>

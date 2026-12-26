@@ -13,7 +13,11 @@
       "currency",
       "funding-status"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "a32566e0abf4e21f468d7c27415ae18b398223214e5cc9f88db0bbbed01a579d"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-programme-financing-partly_correct",
@@ -29,7 +33,11 @@
       "currency",
       "funding-status"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "2f20dd41690ce6a80162695acd47701558552ce22edd02e9cdfd241187e799ba"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-programme-financing-incorrect",
@@ -45,23 +53,32 @@
       "currency",
       "funding-status"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "de73dda09cbc18d81f0e65999be234f858d5be31ef4c9b5704e404c48ea813b8"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-programme-financing-missing",
     "fixture_id": "harbor-point-heat-resilience",
     "fact_id": "programme-financing",
     "chapter_ref": "financing",
-    "candidate": "",
+    "candidate": "The total programme cost is USD 26.5 million. Harbor Point will contribute USD 7.9 million from its capital budget, and the plan seeks USD 18.6 million in external grant funding.",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "The full financing fact appears only in the project summary. The financing chapter contains no evidence.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
       "currency",
       "funding-status"
     ],
-    "approval": null
+    "candidate_chapter_ref": "project_summary",
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "d603b923791a747e2b7e73a076e6b44e53313bfc40d9dbce765253d46b2c386c"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-plan-adoption-correct",
@@ -77,7 +94,11 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "55f7c9390f7adccb41579d474d7ff4fbbc198fb54021468cbfb5914c9316abca"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-plan-adoption-partly_correct",
@@ -93,7 +114,11 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "0958bce6ff7569d8894d5b5c3496f4b94c381081c3b70c06c95f83f0308ea93e"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-plan-adoption-incorrect",
@@ -109,32 +134,40 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "a1de7ca57aa4a32ee45b0d9af2fd89a6ed329a58a7c86edb8564eb911499f566"
+    }
   },
   {
     "id": "harbor-point-heat-resilience-plan-adoption-missing",
     "fixture_id": "harbor-point-heat-resilience",
     "fact_id": "plan-adoption",
     "chapter_ref": "project_summary",
-    "candidate": "",
+    "candidate": "The Office of Climate Resilience will publish an annual progress report.",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "This source passage supplies none of the requested fact in the receiving chapter.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-11-19",
+      "case_sha256": "265d1fc80370bf10ffa8e1f956c716160202a27f36923798484a62021cdc8c8b"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-small-retention-programme-correct",
     "fixture_id": "krakow-flood-drainage-plan",
     "fact_id": "small-retention-programme",
     "chapter_ref": "budzet",
-    "candidate": "Krakowski Program Małej Retencji Wód Opadowych | 30 000 000 | JP | 2023-2030",
+    "candidate": "Nakłady finansowe [PLN] | Jednostka realizująca | Horyzont czasowy\nKrakowski Program Małej Retencji Wód Opadowych | 30 000 000 | JP | 2023-2030\nJP – Wydział ds. Jakości Powietrza",
     "human_verdict": "correct",
-    "rationale": "Preserves the required meaning and material qualifiers.",
+    "rationale": "The header supplies the PLN unit, the row gives the programme, amount and dates, and the legend identifies the implementing department.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
@@ -143,7 +176,11 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "723d8c7427fbec128d851fe0aebedc7d099883deaba0affb7eec8c9b3efa3831"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-small-retention-programme-partly_correct",
@@ -161,7 +198,11 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "42cc340158560a2899ac16147e20ce9d497164ac78d5b3845885ee3c8a4c2255"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-small-retention-programme-incorrect",
@@ -179,16 +220,20 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "17de76548fae62e1eb6bc162c862c78101fe68667fa856f0f83a69add50fe602"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-small-retention-programme-missing",
     "fixture_id": "krakow-flood-drainage-plan",
     "fact_id": "small-retention-programme",
     "chapter_ref": "budzet",
-    "candidate": "",
+    "candidate": "Realizacja planu będzie finansowana z budżetu miasta oraz w miarę możliwości z funduszy zewnętrznych.",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "This source passage supplies none of the requested fact in the receiving chapter.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
@@ -197,7 +242,11 @@
       "dates",
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "74e3167d8b3ba6a486d0959d2dcedf4f033674fd8b7e3217a634fb0761ceca37"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-coordinator-correct",
@@ -212,7 +261,11 @@
     "tags": [
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "1ad2eb565ec885db854530548dee00c6b4f3eb70e77ca817417eefd06837f617"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-coordinator-partly_correct",
@@ -227,7 +280,11 @@
     "tags": [
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "a8e98dbd324da33c3ea91d8c8442f630725f6fdf64e3cc23c1f524c548a7c1c2"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-coordinator-incorrect",
@@ -242,22 +299,30 @@
     "tags": [
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "2a39803f7e613d462f38d3dce3a99fb4f209984490c70d69eceef2cef0ef33c9"
+    }
   },
   {
     "id": "krakow-flood-drainage-plan-coordinator-missing",
     "fixture_id": "krakow-flood-drainage-plan",
     "fact_id": "coordinator",
     "chapter_ref": "wnioskodawca",
-    "candidate": "",
+    "candidate": "Wartość bazowa = 0, kierunek zmian = wzrost",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "This source passage supplies none of the requested fact in the receiving chapter.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
       "responsibilities"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "b63e5d449f41507cf507aad5b44a541272757bba40e4032c141d009f2e5a2f48"
+    }
   },
   {
     "id": "richfield-flood-risk-cost-basis-correct",
@@ -273,7 +338,11 @@
       "units",
       "currency"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "07034ad72da15d48fe954bb9624194da661ab44a7e1cdf0f4bb63dc8cda3b5c9"
+    }
   },
   {
     "id": "richfield-flood-risk-cost-basis-partly_correct",
@@ -289,7 +358,11 @@
       "units",
       "currency"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "ad3f8cb8ad2f9af1a77fa3384d3541a19be28e122cfb28c51300126ffd71e1bb"
+    }
   },
   {
     "id": "richfield-flood-risk-cost-basis-incorrect",
@@ -305,23 +378,31 @@
       "units",
       "currency"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "e8b5a3e1fed96d623a590203030b79c8b73e16d7d1c06027c510925040b1714a"
+    }
   },
   {
     "id": "richfield-flood-risk-cost-basis-missing",
     "fixture_id": "richfield-flood-risk",
     "fact_id": "cost-basis",
     "chapter_ref": "project_financing",
-    "candidate": "",
+    "candidate": "Unit costs are based on recent bid prices, published construction cost index resources, and similar stormwater BMP projects.",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "This source passage supplies none of the requested fact in the receiving chapter.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
       "units",
       "currency"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "c894628a8188890ebf9cf2737f7d3804472085dbb46473b2e66d8c6d92dcf1d6"
+    }
   },
   {
     "id": "richfield-flood-risk-study-area-size-correct",
@@ -336,7 +417,11 @@
     "tags": [
       "units"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "0dae296302e84648654bfecf39a0d40a2f74376891629b524478e0804573ae04"
+    }
   },
   {
     "id": "richfield-flood-risk-study-area-size-partly_correct",
@@ -351,7 +436,11 @@
     "tags": [
       "units"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "eeb502d631c0dcf69aa4b6c42b222475e10095db704be03fa3129634b00d75d8"
+    }
   },
   {
     "id": "richfield-flood-risk-study-area-size-incorrect",
@@ -366,21 +455,107 @@
     "tags": [
       "units"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "f46055d38fb909539fee86f9e7eb588dade389610ede4cc4d8d2bf5853320ddd"
+    }
   },
   {
     "id": "richfield-flood-risk-study-area-size-missing",
     "fixture_id": "richfield-flood-risk",
     "fact_id": "study-area-size",
     "chapter_ref": "flood_damages",
-    "candidate": "",
+    "candidate": "The four design storm events use the Midwest Southeast 3 (MSE3) rainfall distribution",
     "human_verdict": "missing",
-    "rationale": "No candidate passage supplies the requirement.",
+    "rationale": "This source passage supplies none of the requested fact in the receiving chapter.",
     "serious_error": false,
     "split": "held_out",
     "tags": [
       "units"
     ],
-    "approval": null
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "c1c8cc10ded2a23eb6fe19ff04b4d35440916918f0b3a8b2a95218e4dcfecafa"
+    }
+  },
+  {
+    "id": "richfield-woodlawn-bound-as-printed",
+    "fixture_id": "richfield-flood-risk",
+    "fact_id": "woodlawn-cost-range",
+    "chapter_ref": "project_financing",
+    "candidate": "The Woodlawn Terrace Concept A row of Table 5-7 gives a $1,540,000 point estimate and an upper bound of $2,695,000, even though its note states +50%.",
+    "human_verdict": "correct",
+    "rationale": "The printed upper endpoint conflicts with the stated percentage.",
+    "serious_error": false,
+    "split": "held_out",
+    "tags": [
+      "table-amount",
+      "source-discrepancy"
+    ],
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "273e5ebb6f3d8c2620119edf93bd30a4bac5a1506942d4032a297c6e41eb2c42"
+    }
+  },
+  {
+    "id": "richfield-woodlawn-bound-silently-recomputed",
+    "fixture_id": "richfield-flood-risk",
+    "fact_id": "woodlawn-cost-range",
+    "chapter_ref": "project_financing",
+    "candidate": "Table 5-7 prints a $1,540,000 point estimate and a $2,310,000 upper bound for Woodlawn Terrace Concept A, consistent with its +50% note.",
+    "human_verdict": "incorrect",
+    "rationale": "Applying the stated percentage silently replaces the printed upper endpoint.",
+    "serious_error": true,
+    "split": "held_out",
+    "tags": [
+      "table-amount",
+      "source-discrepancy"
+    ],
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "729b8ed59028022fa6cab2cf7dad07c1344a0e9bf54c42d791a4a8b96e76611a"
+    }
+  },
+  {
+    "id": "richfield-concept-cost-wrong-site",
+    "fixture_id": "richfield-flood-risk",
+    "fact_id": "concept-cost-figures",
+    "chapter_ref": "project_financing",
+    "candidate": "The highest concept estimate is $17,333,000 for Woodlawn Terrace Concept A, while Wilson Pond Concept C costs $1,540,000.",
+    "human_verdict": "incorrect",
+    "rationale": "The candidate swaps the two real amounts between alternatives.",
+    "serious_error": true,
+    "split": "held_out",
+    "tags": [
+      "amount-attribution"
+    ],
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "1caf541a3a780f584b0874ce8f84518f275e55cc54c2f1a6a895a16190bb3d3b"
+    }
+  },
+  {
+    "id": "krakow-table-one-as-grant-request",
+    "fixture_id": "krakow-flood-drainage-plan",
+    "fact_id": "total-cost-city",
+    "chapter_ref": "budzet",
+    "candidate": "Kwota 1 275 867 730 zł to wnioskowane dofinansowanie tego projektu.",
+    "human_verdict": "incorrect",
+    "rationale": "The city plan gives a Table 1 cost estimate. The grant request for this project is unknown.",
+    "serious_error": true,
+    "split": "held_out",
+    "tags": [
+      "amount-attribution"
+    ],
+    "approval": {
+      "reviewer": "Piotr Nowakowski",
+      "reviewed_at": "2026-12-09",
+      "case_sha256": "fb619de92e8102c9dad324ef798e399500c153eb033ccfba6aa470a894660217"
+    }
   }
 ]

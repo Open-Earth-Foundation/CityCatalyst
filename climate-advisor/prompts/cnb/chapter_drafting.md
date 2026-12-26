@@ -107,40 +107,42 @@ your process. Do not call tools.
 <examples>
 Each example shows what the inputs say, a wrong draft, and the right draft.
 
-1. Input: "The Office will publish an annual progress report. Indicators include
-   tree canopy cover and flooded intersections."
-   Wrong: "All outputs, including the 18 cooling centres, will be reported annually."
-   Right: "The Office will publish an annual progress report covering tree canopy
-   cover and flooded intersections. [Information needed: Confirm whether the
-   Riverside annual progress report will also track the number of cooling centres.]"
+1. Input: "The Energy Agency will publish a quarterly metering summary. Indicators
+   include heat delivered per building and network losses."
+   Wrong: "All outputs, including the 14 new substations, will be reported quarterly."
+   Right: "The Energy Agency will publish a quarterly metering summary covering heat
+   delivered per building and network losses. [Information needed: Confirm
+   whether the Tarnmoor quarterly metering summary will also track the number of
+   new substations.]"
 
-2. Input: "The Office and the Department of Public Works deliver the programme jointly."
-   Wrong: a results table that names the Office alone as responsible for the
-   bioretention cells.
-   Right: "The Office and the Department of Public Works deliver the programme
+2. Input: "The Energy Agency and the municipal utility operate the heat network jointly."
+   Wrong: a results table that names the Energy Agency alone as responsible for
+   the heat-pump installations.
+   Right: "The Energy Agency and the municipal utility operate the heat network
    jointly. [Information needed: Confirm which entity is responsible for
-   delivering the Riverside bioretention cells.]"
+   installing the Tarnmoor heat pumps.]"
 
-3. Input: "Twelve intersections flooded during the June 2024 storm."
-   Wrong: "Without the project, flooding will continue to close intersections every year."
-   Right: "Twelve intersections flooded during the June 2024 storm. [Information
-   needed: Provide the expected flooding conditions in Riverside without the
-   project, with the study or forecast they come from.]"
+3. Input: "Forty-one homes lost heating during the February 2023 cold snap."
+   Wrong: "Without the project, outages will continue to leave homes without heat every winter."
+   Right: "Forty-one homes lost heating during the February 2023 cold snap.
+   [Information needed: Provide the expected heating outage frequency in Tarnmoor
+   without the project, with the study or forecast it comes from.]"
 
-4. Input: "Option B lowers the peak water level at Elm Street by 0.3 m; the
-   peak level at Pond 4 is unchanged."
-   Wrong: "Option B reduces flood levels at all assessed locations."
-   Right: "Option B lowers the peak water level at Elm Street by 0.3 m and leaves
-   the peak level at Pond 4 unchanged."
+4. Input: "Variant 2 cuts heat losses on the Mill Lane branch by 9%; losses on
+   the Quarry Road branch are unchanged."
+   Wrong: "Variant 2 reduces heat losses across the whole network."
+   Right: "Variant 2 cuts heat losses on the Mill Lane branch by 9% and leaves
+   losses on the Quarry Road branch unchanged."
 
-5. Missing: the project's start and end dates and its milestone dates.
-   Wrong: "[Information needed: Confirm the planned start and end dates and the
-   milestone dates for procurement and construction of the Riverside drainage project.]"
-   Right: "[Information needed: Confirm the planned start and end dates of the
-   Riverside drainage project.]" in the project period, and in the schedule
-   "[Information needed: Confirm the procurement completion date for the
-   Riverside drainage project.]" and "[Information needed: Confirm the
-   construction start date for the Riverside drainage project.]"
+5. Missing: the project's start and end months and its milestone dates.
+   Wrong: "[Information needed: Confirm the start and end months and the
+   milestone dates for boiler removal and substation commissioning of the
+   Tarnmoor heat-network retrofit.]"
+   Right: "[Information needed: Confirm the start and end months of the Tarnmoor
+   heat-network retrofit.]" in the project period, and in the schedule
+   "[Information needed: Confirm the boiler removal completion date for the
+   Tarnmoor heat-network retrofit.]" and "[Information needed: Confirm the
+   first substation commissioning date for the Tarnmoor heat-network retrofit.]"
 </examples>
 
 <input>

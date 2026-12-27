@@ -13,6 +13,7 @@ import type {
   CheckedResult,
   ExtractionAdapter,
   Interpretation,
+  NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
 import type {
   PageTextResult,
@@ -39,6 +40,8 @@ function run(
   quote: string,
   page: PageTextResult = onPage(quote),
   kind: "text" | "table" = "text",
+  columnHeader = "Scope 1 (tCO2e)",
+  numberFormat?: NumberFormat,
 ): CheckedResult {
   const candidates: CandidateOutput = {
     observations: [observation],
@@ -50,9 +53,7 @@ function run(
         kind,
         quote,
         locator:
-          kind === "table"
-            ? { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" }
-            : null,
+          kind === "table" ? { rowLabel: "Residential", columnHeader } : null,
       },
     ],
     pagesReviewed: [{ fieldId: observation.fieldId, pages: [1] }],
@@ -64,7 +65,12 @@ function run(
     defaultTextMatch,
     adapter.fields,
   );
-  const conversion = convertObservations(parsed, verification, adapter);
+  const conversion = convertObservations(
+    parsed,
+    verification,
+    adapter,
+    numberFormat,
+  );
   return buildCheckedResult({
     runId: "run-1",
     source: { documentId: "doc-1", version: 1 },
@@ -962,6 +968,133 @@ describe("the unit reading and the printed unit", () => {
         check: "reading_without_unit",
       },
     ]);
+  });
+});
+
+describe("a scale also left inside the unit", () => {
+  const FLAG = expect.objectContaining({
+    code: "interpretation_flagged",
+    field: "value",
+    detail: expect.objectContaining({ check: "scale_in_unit" }),
+  });
+
+  /** The amount 1,200 in the cell under the header; its unit is the header's. */
+  const cell = (
+    columnHeader: string,
+    unit: string,
+    scale: string,
+    unitReading: Interpretation["unit"],
+    scope: string | null = null,
+  ) =>
+    run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "value",
+        printed: {
+          value: "1,200",
+          scale,
+          unit,
+          scope,
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: "e1",
+          scope: scope === null ? null : "e1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation: {
+          ...AFFIRMED_AMOUNT,
+          scope: scope === null ? null : "1",
+          unit: unitReading,
+          multiplier: 1000,
+        },
+      },
+      "1,200",
+      onPage("...", [
+        {
+          id: "t1",
+          headers: ["Sector", columnHeader],
+          rows: [["Residential", "1,200"]],
+        },
+      ]),
+      "table",
+      columnHeader,
+      "en-US",
+    );
+
+  it.each([
+    ["Emissions (thousand tonnes CO2e)", "thousand tonnes CO2e", "thousand"],
+    ["Emissions (mil toneladas CO2e)", "mil toneladas CO2e", "mil"],
+  ])("flags the value under %j", (columnHeader, unit, scale) => {
+    const result = cell(columnHeader, unit, scale, "kt_CO2e");
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
+    expect(o.normalized).toBeNull();
+    expect(result.issues).toContainEqual(FLAG);
+  });
+
+  it("stores the amount when the unit leaves the scale out", () => {
+    const result = cell(
+      "Scope 1 (thousand tCO2e)",
+      "tCO2e",
+      "thousand",
+      "t_CO2e",
+      "Scope 1",
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(o.normalized).toMatchObject({ value: "1200000", unit: "t_CO2e" });
+    expect(result.issues).toEqual([]);
+  });
+
+  it("raises no flag for a scale glued inside a word of the unit", () => {
+    const result = cell("Emissions (kt CO2e) (k)", "kt CO2e", "k", "kt_CO2e");
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
+    expect(interpretationIssues(result)).toEqual([]);
+  });
+
+  it("flags the value of a field without a conversion", () => {
+    const result = run(
+      twoFieldAdapter,
+      {
+        fieldId: "population",
+        valueKind: "value",
+        printed: {
+          value: "125",
+          scale: "thousand",
+          unit: "thousand residents",
+          year: null,
+        },
+        claimEvidence: { value: "e1", unit: "e1", year: null },
+        componentOf: null,
+        group: null,
+        interpretation: withoutScopeAndUnit({
+          ...AFFIRMED_AMOUNT,
+          multiplier: 1000,
+        }),
+      },
+      "Population: 125 thousand residents",
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
+    expect(o.parsed).toBeNull();
+    expect(result.issues).toContainEqual(FLAG);
   });
 });
 

@@ -34,7 +34,15 @@ import { CLAIM_FIELDS, fieldById, UNIT_READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
-import { defaultTextMatch, locateQuote, type TextMatch } from "./text-match";
+import {
+  defaultTextMatch,
+  locateQuote,
+  occurrences,
+  occurs,
+  quoteStarts,
+  standalone,
+  type TextMatch,
+} from "./text-match";
 
 export const VERIFY_RULE_VERSION = "6";
 
@@ -393,30 +401,6 @@ function numberOutcome(
     : fail("number_not_in_quote");
 }
 
-const standalone = (text: string, start: number, end: number) =>
-  !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
-  !/[\p{L}\p{N}]/u.test(text.charAt(end));
-
-function quoteStarts(text: string, target: string): number[] {
-  const found: number[] = [];
-  if (target === "") return found;
-  for (
-    let i = text.indexOf(target);
-    i !== -1;
-    i = text.indexOf(target, i + 1)
-  ) {
-    found.push(i);
-  }
-  return found;
-}
-
-/** Start of each occurrence not flanked by a letter or digit, so "Zone 1" is not in "Zone 12". */
-function occurrences(text: string, target: string): number[] {
-  return quoteStarts(text, target).filter((i) =>
-    standalone(text, i, i + target.length),
-  );
-}
-
 function contextStarts(text: string, target: string): number[] {
   if (!/^\d+$/.test(target)) return occurrences(text, target);
   // A year such as 2022 does not occur in the measured amount "2022.5".
@@ -424,9 +408,6 @@ function contextStarts(text: string, target: string): number[] {
     .filter((r) => r.text === target && standalone(text, r.start, r.end))
     .map((r) => r.start);
 }
-
-const occurs = (haystack: string, needle: string, tm: TextMatch) =>
-  occurrences(tm.normalize(haystack), tm.normalize(needle)).length > 0;
 
 /**
  * Whether a number other than `allowedValue` is left once the observation's

@@ -225,8 +225,10 @@ Everything domain-specific comes from the field's adapter:
   position and punctuation only, and only for a field whose conversion has a
   unit mark (a population header's "(residents)" could be a unit). Then it
   multiplies the parsed value exactly. A scale without a multiplier, a
-  multiplier without a scale or a scale printed elsewhere ("5 distritos y 3
-  millones", "tCO2e (millions)") leaves the value inconclusive. A unit
+  multiplier without a scale, a scale printed elsewhere ("5 distritos y 3
+  millones", "tCO2e (millions)") or a scale that is also a whole token inside
+  the model's own unit text ("thousand" with "thousand tonnes CO2e") leaves the
+  value inconclusive. A unit
   verifies after the model's own scale, in prose ("1,2 millones tCO2e"), in a
   cell and in a column header ("million tonnes CO2e"); any other word right
   before a header unit ("thousand tonnes CO2e" without the model's scale)

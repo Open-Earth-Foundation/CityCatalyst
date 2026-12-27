@@ -17,7 +17,7 @@ import type {
   ObservationValueKind,
 } from "./contracts";
 import { printsMinus } from "./normalize";
-import type { TextMatch } from "./text-match";
+import { occurs, type TextMatch } from "./text-match";
 
 export const INTERPRETATION_ISSUE_CODES = [
   "interpretation_unsupported",
@@ -38,6 +38,7 @@ export interface InterpretationFlag {
     | "scale_not_in_quote"
     | "scale_without_multiplier"
     | "multiplier_without_scale"
+    | "scale_in_unit"
     | "duplicate_quantity"
     | "sign"
     | "period"
@@ -129,6 +130,19 @@ export function checkInterpretation(input: {
       code: "interpretation_flagged",
       field: "value",
       check: "multiplier_without_scale",
+    });
+  // A scale the model also left inside the unit ("thousand" and "thousand tonnes
+  // CO2e") may be counted twice: in the unit reading and in the multiplier.
+  // Both texts are the model's own.
+  if (
+    scale !== null &&
+    input.printedUnit !== null &&
+    occurs(input.printedUnit, scale, textMatch)
+  )
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "scale_in_unit",
     });
   // Only amounts have a quantity; text values and notations ignore it. An
   // empty set means the model could not tell what kind of amount it is.

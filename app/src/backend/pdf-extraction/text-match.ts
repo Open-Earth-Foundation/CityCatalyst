@@ -95,6 +95,36 @@ export function locateQuote(text: string, quote: string): string | null {
     : text.slice(page.at[i], page.at[i + target.length - 1] + 1);
 }
 
+/** Whether no letter or digit stands right before `start` or right after `end`. */
+export const standalone = (text: string, start: number, end: number) =>
+  !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
+  !/[\p{L}\p{N}]/u.test(text.charAt(end));
+
+/** Start of each occurrence; none for an empty target. */
+export function quoteStarts(text: string, target: string): number[] {
+  const found: number[] = [];
+  if (target === "") return found;
+  for (
+    let i = text.indexOf(target);
+    i !== -1;
+    i = text.indexOf(target, i + 1)
+  ) {
+    found.push(i);
+  }
+  return found;
+}
+
+/** Start of each occurrence not flanked by a letter or digit, so "Zone 1" is not in "Zone 12". */
+export function occurrences(text: string, target: string): number[] {
+  return quoteStarts(text, target).filter((i) =>
+    standalone(text, i, i + target.length),
+  );
+}
+
+/** Whether the needle is in the text as a whole token, once both are normalized. */
+export const occurs = (haystack: string, needle: string, tm: TextMatch) =>
+  occurrences(tm.normalize(haystack), tm.normalize(needle)).length > 0;
+
 /**
  * Quote normalization shared with the CRVA plugin. The CRVA plugin's 10-character
  * quote minimum is not used here: a short quote such as "Bus: 42 t" can prove

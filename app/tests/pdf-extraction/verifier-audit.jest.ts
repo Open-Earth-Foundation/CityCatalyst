@@ -13,13 +13,13 @@
  * A `known` case is a result accepted for stage 1 or 2: either only a reading
  * mistake by the model produces it, which the second reading catches and code
  * does not, or the model's reading is correct. `known` cases have no target,
- * so look at them again when the guards they depend on leave (stage 3). H24 is a
- * retired id: a rule now covers it, as case B14.
+ * so look at them again when the guards they depend on leave (stage 3). H15
+ * and H24 are retired ids: a rule now covers them, as cases D10 and B14.
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, B10, H1 to H3, H5, H12 to H20, H22,
- * H23, H26 to H28 and H30, may be one in B8, B14, H21, H25 and H29, and is
- * correct in every other case. `stored` is the amount after unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, B10, D10, H1 to H3, H5, H12 to H14,
+ * H16 to H20, H22, H23, H26 to H28 and H30, may be one in B8, B14, H21, H25 and
+ * H29, and is correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
@@ -559,6 +559,19 @@ const CASES: AuditCase[] = [
     expected: { unit: V },
   },
 
+  {
+    id: "D10",
+    todo: "T8",
+    title: "the scale reported in the unit and as a scale",
+    page: UNIT_WITH_SCALE,
+    evidence: cell("Residential", "Emissions (thousand tonnes CO2e)"),
+    printed: { value: "1,200", unit: "thousand tonnes CO2e" },
+    scale: "thousand",
+    reading: { unit: "kt_CO2e", multiplier: 1000 },
+    now: { value: I, unit: V, stored: null },
+    expected: { value: "not_verified", stored: null },
+  },
+
   // 5. Symbol guards.
   {
     id: "E1",
@@ -655,8 +668,8 @@ const CASES: AuditCase[] = [
   // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
   // label are no number to the guards, nor is a dash after a scope's digit a
   // sign to them, the scope's text no longer cuts a longer number, and the
-  // scope's own digit is a number like any other. Stage 2 (H13 to H23, H26 to
-  // H28 and H30): the unit word lists and the symbol guards are gone, so the
+  // scope's own digit is a number like any other. Stage 2 (H13, H14, H16 to
+  // H23, H26 to H28 and H30): the unit word lists and the symbol guards are gone, so the
   // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
   // value is checked by presence.
   {
@@ -795,18 +808,6 @@ const CASES: AuditCase[] = [
     page: "The city emitted 125,000 t CO2e.",
     printed: { value: "125,000", unit: "t" },
     now: { value: V, unit: V, stored: null },
-  },
-  {
-    id: "H15",
-    title: "a header scale reported in the unit and again as the scale",
-    known:
-      "With the word lists gone the model's unit reading picks the factor, and here the model counts the thousand twice: in the unit and in the scale.",
-    page: UNIT_WITH_SCALE,
-    evidence: cell("Residential", "Emissions (thousand tonnes CO2e)"),
-    printed: { value: "1,200", unit: "thousand tonnes CO2e" },
-    scale: "thousand",
-    reading: { unit: "kt_CO2e", multiplier: 1000 },
-    now: { value: V, unit: V, stored: "1200000000 t_CO2e" },
   },
   {
     id: "H16",

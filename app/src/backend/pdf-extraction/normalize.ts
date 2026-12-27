@@ -153,14 +153,14 @@ export function applyMultiplier(value: Decimal, multiplier: number): Decimal {
   return shift(value, String(multiplier).length - 1);
 }
 
-/** `canonical` is a key of the conversion's `rules`: the model's unit reading. */
+/** `ruleUnit` is a key of the conversion's `rules`: the model's unit reading. */
 export function convert(
   value: Decimal,
-  canonical: string,
+  ruleUnit: string,
   conversion: UnitConversion,
 ): { value: string; unit: string; rule: string } {
-  const entry = conversion.rules.get(canonical);
-  if (!entry) throw new Error(`Unsupported unit: ${canonical}`);
+  const entry = conversion.rules.get(ruleUnit);
+  if (!entry) throw new Error(`Unsupported unit: ${ruleUnit}`);
   return {
     value: shift(value, entry.places).toFixed(), // plain notation, no trailing zeros
     unit: conversion.target,

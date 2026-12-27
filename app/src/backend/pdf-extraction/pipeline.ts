@@ -185,20 +185,8 @@ export function convertObservations(
     const amount =
       multiplier === null ? signed : applyMultiplier(signed, multiplier);
     // `unit !== null` narrows the type; the check above already returned.
-    if (conversion && unit !== null) {
-      try {
-        record.normalized = convert(amount, unit, conversion);
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message.startsWith("Unsupported unit:")
-        ) {
-          issue("unsupported_unit", "unit");
-          return record;
-        }
-        throw error;
-      }
-    }
+    if (conversion && unit !== null)
+      record.normalized = convert(amount, unit, conversion);
     record.parsed = {
       value: amount.toFixed(),
       unit,

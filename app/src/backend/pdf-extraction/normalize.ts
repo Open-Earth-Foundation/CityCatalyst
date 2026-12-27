@@ -5,7 +5,7 @@
 import Decimal from "decimal.js";
 import type { NumberFormat, UnitConversion } from "./contracts";
 
-export const NORMALIZE_RULE_VERSION = "2";
+export const NORMALIZE_RULE_VERSION = "3";
 
 const MARKS: Record<NumberFormat, { group: string; decimal: string }> = {
   "en-US": { group: ",", decimal: "." },
@@ -75,6 +75,14 @@ export function inferNumberFormat(
 
 const AMBIGUOUS = { ok: false, issue: "ambiguous_number_format" } as const;
 
+// A typographic dash (U+2010 to U+2015) copied as the sign is a minus too.
+const MINUS_SIGN = /^[-\u2010-\u2015\u2212]/u;
+
+/** Whether the printed number starts with a minus sign. */
+export function printsMinus(printed: string): boolean {
+  return MINUS_SIGN.test(printed.trim());
+}
+
 export function parsePrintedNumber(
   printed: string,
   format: NumberFormat | null,
@@ -82,12 +90,8 @@ export function parsePrintedNumber(
   | { ok: true; value: Decimal; numberFormat: NumberFormat | "none" }
   | { ok: false; issue: "ambiguous_number_format" } {
   let body = printed.trim();
-  let negative = false;
-  // A typographic dash (U+2010 to U+2015) copied as the sign is a minus too.
-  if (/^[-\u2010-\u2015\u2212]/u.test(body)) {
-    negative = true;
-    body = body.slice(1);
-  }
+  const negative = printsMinus(body);
+  if (negative) body = body.slice(1);
   // Space grouping (regular, no-break, narrow no-break, thin space) between
   // digit groups of three. Parentheses and anything else fail the checks below.
   if (/[ \u00a0\u202f\u2009]/u.test(body)) {

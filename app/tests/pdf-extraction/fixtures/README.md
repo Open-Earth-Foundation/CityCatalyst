@@ -34,7 +34,7 @@ Notes:
   `inconclusive` with either response: a row label in running text is never
   proven by code (`visual_review_required` on `rowLabel`, kind `processing`).
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
-  period `null` (no row prints a year), scope `"1"` (Commercial's is
+  sign `"positive"`, period `null` (no row prints a year), scope `"1"` (Commercial's is
   `"unclear"` in the unresolved variant), with a short reason and
   `reasonQuote: null`, so the interpretation check flags no row.
 
@@ -76,7 +76,7 @@ the page and the cited quote. Each case has:
 
 - `id`, `rule`, `lang`, `pageText` and a `candidate` without its
   `interpretation` (the reading is what a run supplies).
-- `expectedInterpretation`: `statement`, `quantity` set, `period`, `scope`
+- `expectedInterpretation`: `statement`, `quantity` set, `sign`, `period`, `scope`
   and `multiplier` a careful reader gives (`scope` is `"1"` for "Scope 1", "Escopo 1" and
   "Alcance 1").
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
@@ -242,7 +242,9 @@ The GHGI adapter supplies:
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute Scope 1 amount with
 no printed year, the same with `period: "reporting"` for an amount that prints
-its year, and the same with quantity `null` for text values and notations.
+its year, and the same with quantity and sign `null` for text values and
+notations. They read the sign `positive`; `signReading` gives test helpers
+`negative` for a value printed with a minus sign.
 None of them reads a scale (`multiplier: null`).
 Adapters without a scope claim set `scope: null`. `scopeReading` gives test
 helpers the scope a careful reader gives a printed scope.

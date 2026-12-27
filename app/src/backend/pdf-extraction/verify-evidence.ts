@@ -1621,6 +1621,7 @@ export function verifyObservations(
       interpretation: obs.interpretation,
       field: adapterField,
       valueKind: obs.valueKind,
+      printedValue: obs.printed.value,
       valueQuote: ev?.quote,
       printedYear: obs.printed.year ?? null,
       printedScope: scope,
@@ -1637,8 +1638,15 @@ export function verifyObservations(
           outcomes[field] = inconclusive(first.code);
       }
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
-      const { statement, quantity, period, multiplier, reason, reasonQuote } =
-        obs.interpretation;
+      const {
+        statement,
+        quantity,
+        sign,
+        period,
+        multiplier,
+        reason,
+        reasonQuote,
+      } = obs.interpretation;
       // Only an adapter with the scope claim has a scope reading to report.
       const scopeReading = obs.interpretation.scope;
       for (const { code, field, check } of flags) {
@@ -1652,6 +1660,7 @@ export function verifyObservations(
             ...(check ? { check } : {}),
             statement,
             quantity,
+            sign,
             period,
             ...(scopeReading !== undefined ? { scope: scopeReading } : {}),
             multiplier,

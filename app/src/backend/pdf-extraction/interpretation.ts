@@ -1,7 +1,8 @@
 /**
  * Checks the model's interpretation of a value. Whether a sentence denies an
  * amount ("were NOT 1200 t"), gives it per resident, prints a publication year,
- * names one scope ("Escopo 1", "Scope 1 and 2") or scales it ("5 millones") is
+ * names one scope ("Escopo 1", "Scope 1 and 2"), scales it ("5 millones") or
+ * prints it as negative ("(196,407)") is
  * natural language, which the model reads; code only checks that the words it
  * cites come from the value's quote, that the scale it reports is printed with
  * the value, that the reading
@@ -15,6 +16,7 @@ import type {
   InterpretationQuantity,
   ObservationValueKind,
 } from "./contracts";
+import { printsMinus } from "./normalize";
 import type { TextMatch } from "./text-match";
 
 export const INTERPRETATION_ISSUE_CODES = [
@@ -37,6 +39,7 @@ export interface InterpretationFlag {
     | "scale_without_multiplier"
     | "multiplier_without_scale"
     | "duplicate_quantity"
+    | "sign"
     | "period"
     | "year_without_period"
     | "period_without_year"
@@ -72,6 +75,8 @@ export function checkInterpretation(input: {
   interpretation: Interpretation;
   field: AdapterField;
   valueKind: ObservationValueKind;
+  /** The printed value claim (`printed.value`). */
+  printedValue: string;
   /** The quote `claimEvidence.value` cites; undefined when it cites none. */
   valueQuote: string | undefined;
   /** The printed year claim; null when none is printed. */
@@ -144,6 +149,20 @@ export function checkInterpretation(input: {
       code: "interpretation_flagged",
       field: "value",
       check: "duplicate_quantity",
+    });
+  // Only amounts have a sign. The model reads it; a reading of "positive"
+  // contradicts a printed minus sign.
+  const { sign } = interpretation;
+  if (
+    amount &&
+    (sign === null ||
+      sign === "unclear" ||
+      (sign === "positive" && printsMinus(input.printedValue)))
+  )
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "sign",
     });
   // The period is what the printed year is to the value, so it exists exactly
   // when a year is printed. Without a year, a period has nothing to describe

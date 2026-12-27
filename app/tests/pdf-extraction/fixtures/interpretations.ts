@@ -1,4 +1,5 @@
 import type { Interpretation } from "@/backend/pdf-extraction/contracts";
+import { printsMinus } from "@/backend/pdf-extraction/normalize";
 
 /**
  * The model's reading of a plainly stated Scope 1 amount with no printed
@@ -7,6 +8,7 @@ import type { Interpretation } from "@/backend/pdf-extraction/contracts";
 export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
   quantity: ["absolute"],
+  sign: "positive",
   period: null,
   scope: "1",
   multiplier: null,
@@ -27,6 +29,7 @@ export const AFFIRMED_AMOUNT_IN_YEAR: Interpretation = {
 export const AFFIRMED_TEXT: Interpretation = {
   ...AFFIRMED_AMOUNT,
   quantity: null,
+  sign: null,
 };
 
 /**
@@ -50,4 +53,12 @@ export function scopeReading(
   const digits = new Set(printedScope.match(/[123]/g) ?? []);
   if (digits.size === 0) return "unclear";
   return digits.size > 1 ? "combined" : ([...digits][0] as "1" | "2" | "3");
+}
+
+/**
+ * The sign a careful reader gives a printed amount in tests that print no
+ * accounting brackets: negative when it starts with a minus sign. Tests only.
+ */
+export function signReading(printedValue: string): Interpretation["sign"] {
+  return printsMinus(printedValue) ? "negative" : "positive";
 }

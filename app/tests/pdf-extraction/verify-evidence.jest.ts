@@ -23,6 +23,7 @@ import {
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
   scopeReading,
+  signReading,
 } from "./fixtures/interpretations";
 
 type Evidence = CandidateOutput["evidence"][number];
@@ -87,9 +88,12 @@ function observation(input: ObsInput): Observation {
       ...(input.interpretation ??
         (input.valueKind === "notation"
           ? AFFIRMED_TEXT
-          : printed.year === null
-            ? AFFIRMED_AMOUNT
-            : AFFIRMED_AMOUNT_IN_YEAR)),
+          : {
+              ...(printed.year === null
+                ? AFFIRMED_AMOUNT
+                : AFFIRMED_AMOUNT_IN_YEAR),
+              sign: signReading(printed.value),
+            })),
       scope:
         input.scopeReading === undefined
           ? scopeReading(printed.scope)

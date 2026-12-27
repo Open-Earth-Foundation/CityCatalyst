@@ -147,6 +147,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     const interpretation: Interpretation = {
       statement: "affirmed",
       quantity: ["per_unit"],
+      sign: "positive",
       period: null,
       scope: "1",
       multiplier: null,
@@ -173,6 +174,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         detail: {
           statement: "affirmed",
           quantity: ["per_unit"],
+          sign: "positive",
           period: null,
           scope: "1",
           multiplier: null,
@@ -199,6 +201,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         {
           statement: "negated",
           quantity: ["absolute"],
+          sign: "positive",
           period: null,
           scope: scope === null ? null : "1",
           multiplier: null,
@@ -279,6 +282,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       {
         statement: "negated",
         quantity: ["absolute"],
+        sign: "positive",
         period: null,
         scope: "1",
         multiplier: null,
@@ -305,6 +309,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
       statement: "negated",
       quantity: ["per_unit"],
+      sign: "positive",
       period: null,
       scope: "1",
       multiplier: null,
@@ -859,5 +864,91 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       population({ ...POPULATION, quantity: ["per_unit"] }, adapter)
         .observations[0].verification.fields.value?.issue,
     ).toBe("interpretation_flagged");
+  });
+});
+
+describe("the sign of an amount", () => {
+  const signFlags = (result: CheckedResult) =>
+    result.issues.filter((i) => i.detail?.check === "sign");
+
+  it.each<[string, Interpretation["sign"], boolean]>([
+    ["1,200", "positive", false],
+    ["-1,200", "negative", false],
+    ["1,200", "negative", false],
+    ["-1,200", "positive", true],
+    ["\u22121,200", "positive", true],
+    ["1,200", "unclear", true],
+    ["1,200", null, true],
+  ])("value %j read as %j: flagged %j", (value, sign, flagged) => {
+    const result = ghgiProse(
+      value,
+      `Removals: ${value} tCO2e`,
+      { ...AFFIRMED_AMOUNT, scope: null, sign },
+      null,
+    );
+    const status = result.observations[0].verification.fields.value?.status;
+    if (flagged) {
+      expect(status).toBe("inconclusive");
+      expect(signFlags(result)).toEqual([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          field: "value",
+        }),
+      ]);
+    } else {
+      expect(status).toBe("verified");
+      expect(signFlags(result)).toEqual([]);
+    }
+  });
+
+  it("raises no sign flag for a text value without a sign", () => {
+    const quote = "Flooding affects the eastern districts.";
+    const result = run(
+      twoFieldAdapter,
+      {
+        fieldId: "hazard",
+        valueKind: "value",
+        printed: { value: "Flooding", scale: null, unit: null, year: null },
+        claimEvidence: { value: "e1", unit: null, year: null },
+        componentOf: null,
+        group: null,
+        interpretation: withoutScope({ ...AFFIRMED_TEXT, sign: null }),
+      },
+      quote,
+    );
+    expect(signFlags(result)).toEqual([]);
+    expect(result.observations[0].verification.status).toBe("verified");
+  });
+
+  it("raises no sign flag for a notation without a sign", () => {
+    const result = run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "notation",
+        printed: {
+          value: "NE",
+          scale: null,
+          unit: null,
+          scope: null,
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: null,
+          scope: null,
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation: { ...AFFIRMED_TEXT, scope: null, sign: null },
+      },
+      "Removals: NE",
+    );
+    expect(signFlags(result)).toEqual([]);
   });
 });

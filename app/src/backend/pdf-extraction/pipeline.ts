@@ -169,11 +169,15 @@ export function convertObservations(
     }
     // A verified value has a multiplier exactly when its scale is in the quote
     // (see `checkInterpretation`): "5 millones" is 5000000.
-    const { multiplier } = obs.interpretation;
+    const { multiplier, sign } = obs.interpretation;
+    // An amount the model reads as negative is negative, printed with a minus
+    // sign (already parsed) or without one, as in accounting brackets.
+    const signed =
+      sign === "negative" && !number.value.isNegative()
+        ? number.value.neg()
+        : number.value;
     const amount =
-      multiplier === null
-        ? number.value
-        : applyMultiplier(number.value, multiplier);
+      multiplier === null ? signed : applyMultiplier(signed, multiplier);
     // `unit !== null` narrows the type; the check above already returned.
     if (conversion && unit !== null) {
       try {

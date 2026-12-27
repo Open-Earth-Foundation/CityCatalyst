@@ -101,6 +101,11 @@ export const INTERPRETATION_QUANTITIES = [
   "bound",
 ] as const;
 export type InterpretationQuantity = (typeof INTERPRETATION_QUANTITIES)[number];
+export const INTERPRETATION_SIGNS = [
+  "positive",
+  "negative",
+  "unclear",
+] as const;
 export const INTERPRETATION_PERIODS = [
   "reporting",
   "other",
@@ -110,8 +115,9 @@ export const INTERPRETATION_PERIODS = [
 /**
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
- * of amount a number is, what its printed year is to it and, for an adapter
- * with a scope claim, which scope its printed scope names. Code cannot read
+ * of amount a number is, whether the document prints it as negative, what its
+ * printed year is to it and, for an adapter with a scope claim, which scope
+ * its printed scope names. Code cannot read
  * natural language reliably, so it only checks the words the model cites and
  * leaves anything unusual inconclusive.
  */
@@ -123,6 +129,12 @@ export interface Interpretation {
    * cannot tell. Null for text values and notations.
    */
   quantity: readonly InterpretationQuantity[] | null;
+  /**
+   * Number values only: whether the document prints the amount as negative,
+   * with a minus sign or, in accounting notation, in brackets; "unclear" when
+   * the model cannot tell. Null for text values and notations.
+   */
+  sign: (typeof INTERPRETATION_SIGNS)[number] | null;
   /**
    * What the printed year is to the value: the period it covers, another date
    * (publication, baseline, target year) or unclear. Null when no year is
@@ -163,6 +175,7 @@ const interpretationHead = {
   // A repeated kind is flagged by checkInterpretation: one slip in the
   // model's reading must not fail the whole run.
   quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
+  sign: z.enum(INTERPRETATION_SIGNS).nullable(),
   period: z.enum(INTERPRETATION_PERIODS).nullable(),
 };
 const interpretationTail = {
@@ -418,7 +431,11 @@ export interface CheckedObservation {
   /** The printed notation when the document gives one instead of a value; it is never parsed or converted. */
   notation: string | null;
   parsed: {
-    /** The printed number, times `interpretation.multiplier` when one is read. */
+    /**
+     * The printed number, negated when `interpretation.sign` reads a number
+     * printed without a minus sign as negative, times
+     * `interpretation.multiplier` when one is read.
+     */
     value: string;
     /** The field's canonical unit, or the printed unit when it has no conversion. */
     unit: string | null;

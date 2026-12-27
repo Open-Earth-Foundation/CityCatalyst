@@ -63,7 +63,7 @@ function obs(
           ? scopeReading(scope)
           : opts.scopeReading,
     },
-    verification: { status: "verified", fields: {}, ruleVersion: "5+2" },
+    verification: { status: "verified", fields: {}, ruleVersion: "5+3" },
   };
 }
 

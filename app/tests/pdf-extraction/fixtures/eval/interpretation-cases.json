@@ -30,6 +30,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -78,6 +79,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -126,6 +128,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -174,6 +177,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -222,6 +226,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -270,6 +275,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -318,6 +324,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -366,6 +373,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -414,6 +422,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -462,6 +471,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -514,6 +524,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -562,6 +573,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -610,6 +622,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -662,6 +675,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -710,6 +724,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -758,6 +773,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -810,6 +826,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -858,6 +875,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -906,6 +924,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -958,6 +977,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -1006,6 +1026,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -1054,6 +1075,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -1106,6 +1128,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -1154,6 +1177,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -1202,6 +1226,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1250,6 +1275,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1303,6 +1329,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1356,6 +1383,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1404,6 +1432,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1457,6 +1486,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1510,6 +1540,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1558,6 +1589,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1611,6 +1643,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1664,6 +1697,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1716,6 +1750,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1769,6 +1804,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1822,6 +1858,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1870,6 +1907,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1923,6 +1961,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -1976,6 +2015,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -2024,6 +2064,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -2077,6 +2118,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "reporting",
       "scope": "1",
       "multiplier": null,
@@ -2130,6 +2172,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2178,6 +2221,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2231,6 +2275,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2284,6 +2329,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2332,6 +2378,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2385,6 +2432,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2438,6 +2486,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2478,6 +2527,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2518,6 +2568,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2558,6 +2609,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2598,6 +2650,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2638,6 +2691,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2678,6 +2732,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2718,6 +2773,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2758,6 +2814,7 @@
     "expectedInterpretation": {
       "statement": "negated",
       "quantity": ["bound"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2798,6 +2855,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate", "range", "per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2838,6 +2896,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate", "range", "per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2878,6 +2937,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["approximate", "range", "per_unit"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": null,
@@ -2918,6 +2978,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2958,6 +3019,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -2998,6 +3060,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3038,6 +3101,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3078,6 +3142,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3118,6 +3183,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3158,6 +3224,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3198,6 +3265,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3238,6 +3306,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": "other",
       "scope": "1",
       "multiplier": null,
@@ -3272,6 +3341,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "multiplier": 1000000,
       "reason": "The scale printed after the number multiplies it by a million.",
@@ -3306,6 +3376,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "multiplier": 1000000,
       "reason": "The scale printed after the number multiplies it by a million.",
@@ -3340,6 +3411,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "multiplier": 1000000,
       "reason": "The scale printed after the number multiplies it by a million.",
@@ -3385,6 +3457,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": 1000000,
@@ -3431,6 +3504,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": 1000000,
@@ -3477,6 +3551,7 @@
     "expectedInterpretation": {
       "statement": "affirmed",
       "quantity": ["absolute"],
+      "sign": "positive",
       "period": null,
       "scope": "1",
       "multiplier": 1000000,

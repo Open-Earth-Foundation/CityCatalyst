@@ -30,6 +30,7 @@ import {
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
   scopeReading,
+  signReading,
 } from "./fixtures/interpretations";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
@@ -110,6 +111,7 @@ describe("checked evidence for a single observation", () => {
     interpretation?: Interpretation,
     /** The model's scope reading; defaults to the one the printed scope names. */
     scope?: Interpretation["scope"],
+    numberFormatHint?: "en-US" | "de-DE",
   ) {
     const claims = {
       value: "1.25",
@@ -135,10 +137,12 @@ describe("checked evidence for a single observation", () => {
           componentOf: null,
           group: null,
           interpretation: {
-            ...(interpretation ??
-              (printed.year == null
+            ...(interpretation ?? {
+              ...(printed.year == null
                 ? AFFIRMED_AMOUNT
-                : AFFIRMED_AMOUNT_IN_YEAR)),
+                : AFFIRMED_AMOUNT_IN_YEAR),
+              sign: signReading(claims.value),
+            }),
             scope: scope === undefined ? scopeReading(claims.scope) : scope,
           },
         },
@@ -157,7 +161,7 @@ describe("checked evidence for a single observation", () => {
     return run(
       { ...sampleResponse, envelope: { data } },
       pages,
-      undefined,
+      numberFormatHint,
       undefined,
       adapter,
     );
@@ -239,6 +243,37 @@ describe("checked evidence for a single observation", () => {
       otherEvidence,
     );
   }
+
+  describe("the sign reading is applied once", () => {
+    it.each<[string, string, Partial<Interpretation>, string | null, string]>([
+      ["Removals: 1,200 tCO2e", "1,200", { sign: "negative" }, null, "-1200"],
+      ["Removals: -1,200 tCO2e", "-1,200", { sign: "negative" }, null, "-1200"],
+      [
+        "Removals: 5 millones tCO2e",
+        "5",
+        { sign: "negative", multiplier: 1_000_000 },
+        "millones",
+        "-5000000",
+      ],
+      ["Emissions: 1,200 tCO2e", "1,200", { sign: "positive" }, null, "1200"],
+    ])("%s", (quote, value, patch, scale, normalized) => {
+      // The caller's format hint: "1,200" alone does not decide one.
+      const [observation] = checkResult(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value, scale, scope: null },
+        { unit: "sentence" },
+        [],
+        ghgiAdapter,
+        { ...AFFIRMED_AMOUNT, ...patch },
+        undefined,
+        "en-US",
+      ).observations;
+      expect(observation.normalized).toEqual(
+        expect.objectContaining({ value: normalized, unit: "t_CO2e" }),
+      );
+    });
+  });
 
   it.each(["1.25E-03", "1.25e+03", "1.25e−03"])(
     "does not verify a mantissa quoted from %s",
@@ -1119,7 +1154,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("5+2");
+    ).toBe("5+3");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {

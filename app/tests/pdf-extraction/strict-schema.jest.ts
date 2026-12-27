@@ -77,6 +77,19 @@ describe.each([
       );
     });
 
+    it("requires the sign of an amount: one of the three readings or null", () => {
+      const [interpretation] = [...nodes]
+        .filter(([at]) => at.endsWith(".interpretation"))
+        .map(([, node]) => node);
+      expect(interpretation.required).toContain("sign");
+      expect(interpretation.properties.sign).toEqual({
+        anyOf: [
+          { type: "string", enum: ["positive", "negative", "unclear"] },
+          { type: "null" },
+        ],
+      });
+    });
+
     it("offers only powers of ten from 10 to 10^12 as a scale's multiplier", () => {
       const [interpretation] = [...nodes]
         .filter(([at]) => at.endsWith(".interpretation"))
@@ -128,6 +141,7 @@ describe("strict candidate output", () => {
         interpretation: {
           statement: "affirmed",
           quantity: ["absolute"],
+          sign: "positive",
           period: "reporting",
           multiplier: null,
           reason: "The sentence states the number of residents.",
@@ -182,7 +196,7 @@ describe("strict candidate output", () => {
     );
   });
 
-  it.each(["statement", "quantity", "period", "reason", "reasonQuote"])(
+  it.each(["statement", "quantity", "sign", "period", "reason", "reasonQuote"])(
     "rejects an interpretation that omits %s",
     (key) => {
       const [observation] = output.observations;
@@ -214,6 +228,9 @@ describe("strict candidate output", () => {
     // must not fail the whole run.
     ["quantity", ["absolute", "absolute"]],
     ["quantity", null],
+    ["sign", "negative"],
+    ["sign", "unclear"],
+    ["sign", null],
     ["period", "other"],
     ["period", "unclear"],
     ["period", null],
@@ -230,6 +247,7 @@ describe("strict candidate output", () => {
     ["statement", "doubtful"],
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
+    ["sign", "minus"],
     ["period", "baseline"],
     // This adapter has no scope claim, so its reading has no scope at all.
     ["scope", null],
@@ -275,6 +293,7 @@ describe("the GHGI scope reading", () => {
     expect(Object.keys(interpretation.properties)).toEqual([
       "statement",
       "quantity",
+      "sign",
       "period",
       "scope",
       "multiplier",

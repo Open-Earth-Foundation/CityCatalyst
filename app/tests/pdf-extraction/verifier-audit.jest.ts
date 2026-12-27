@@ -66,6 +66,8 @@ interface AuditCase {
   /** Defaults to the whole page as a prose quote. */
   evidence?: Partial<Pick<Evidence, "kind" | "quote" | "locator">>;
   printed: Printed;
+  /** Where the case's reading differs from the careful one. */
+  reading?: Partial<Interpretation>;
   /** Claims that cite another evidence item than the value's. */
   claimEvidence?: Partial<Record<ClaimField, string>>;
   extraEvidence?: Evidence[];
@@ -245,6 +247,7 @@ const CASES: AuditCase[] = [
     title: "a dash after the scope's digit claimed as a sign",
     page: "Scope 1–850 tCO2e",
     printed: { value: "–850", unit: T, scope: "Scope 1" },
+    reading: { sign: "negative" },
     now: { value: I, unit: I, scope: I, stored: null },
     expected: { value: I },
   },
@@ -255,6 +258,17 @@ const CASES: AuditCase[] = [
     page: "Total: 1'850 tCO2e",
     printed: { value: "850", unit: T },
     now: { value: V, unit: I, stored: null },
+    expected: { value: I },
+  },
+
+  {
+    id: "B10",
+    todo: "T4",
+    title: "a dash after the scope's digit, the sign read as positive",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "–850", unit: T, scope: "Scope 1" },
+    reading: { sign: "positive" },
+    now: { value: I, unit: I, scope: I, stored: null },
     expected: { value: I },
   },
 
@@ -715,9 +729,11 @@ function interpretation(c: AuditCase, textValue: boolean): Interpretation {
     : c.printed.year === undefined
       ? AFFIRMED_AMOUNT
       : AFFIRMED_AMOUNT_IN_YEAR;
-  return c.adapter === undefined
-    ? { ...base, scope: scopeReading(c.printed.scope) }
-    : withoutScope(base);
+  const reading =
+    c.adapter === undefined
+      ? { ...base, scope: scopeReading(c.printed.scope) }
+      : withoutScope(base);
+  return { ...reading, ...c.reading };
 }
 
 /** What verification and unit conversion make of the case today. */

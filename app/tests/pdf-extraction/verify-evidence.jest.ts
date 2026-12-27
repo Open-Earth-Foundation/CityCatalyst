@@ -2932,6 +2932,29 @@ describe("a reported notation instead of a number", () => {
     });
   });
 
+  // The quote is checked against the page too, at every place it is printed.
+  it.each([
+    ["inside a page word", "Residential buildings: NEW"],
+    ["before a line-break hyphen", "Residential buildings: NE-\nW"],
+  ])("leaves a notation whose quote is cut %s inconclusive", (_, page) => {
+    const [v] = verify(
+      notation("NE", "Residential buildings: NE"),
+      onPage(page),
+    );
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("verifies a notation that is a whole word on a longer page", () => {
+    const [v] = verify(
+      notation("NE", "Residential buildings: NE"),
+      onPage("Residential buildings: NE\nCommercial buildings: NO"),
+    );
+    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+  });
+
   it("matches the notation case-sensitively", () => {
     const quote = "Residential buildings: ne";
     const [v] = verify(notation("NE", quote), onPage(quote));

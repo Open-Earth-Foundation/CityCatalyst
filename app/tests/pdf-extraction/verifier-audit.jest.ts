@@ -15,7 +15,7 @@
  * them again when the guards they depend on leave (stages 2 and 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12 to H14, may be
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12 to H18, may be
  * one in B8, and is correct in every other case. `stored` is the amount after
  * unit conversion.
  */
@@ -68,6 +68,8 @@ interface AuditCase {
   /** Defaults to the whole page as a prose quote. */
   evidence?: Partial<Pick<Evidence, "kind" | "quote" | "locator">>;
   printed: Printed;
+  /** The printed scale (`printed.scale`), which is no claim; none by default. */
+  scale?: string;
   /** Where the case's reading differs from the careful one. */
   reading?: Partial<Interpretation>;
   /** Claims that cite another evidence item than the value's. */
@@ -115,6 +117,11 @@ const UNIT_IN_OWN_COLUMN = [
 ].join("\n");
 const UNIT_GG = [
   "| Sector | Emissions (Gg CO2e) |",
+  "| --- | --- |",
+  "| Residential | 1,200 |",
+].join("\n");
+const UNIT_WITH_SCALE = [
+  "| Sector | Emissions (thousand tonnes CO2e) |",
   "| --- | --- |",
   "| Residential | 1,200 |",
 ].join("\n");
@@ -698,6 +705,49 @@ const CASES: AuditCase[] = [
     printed: { value: "125,000", unit: "t" },
     now: { value: V, unit: V, stored: null },
   },
+  {
+    id: "H15",
+    title: "a header scale reported in the unit and again as the scale",
+    known:
+      "With the word lists gone the model's unit reading picks the factor, and here the model counts the thousand twice: in the unit and in the scale.",
+    page: UNIT_WITH_SCALE,
+    evidence: cell("Residential", "Emissions (thousand tonnes CO2e)"),
+    printed: { value: "1,200", unit: "thousand tonnes CO2e" },
+    scale: "thousand",
+    reading: { unit: "kt_CO2e", multiplier: 1000 },
+    now: { value: V, unit: V, stored: "1200000000 t_CO2e" },
+  },
+  {
+    id: "H16",
+    title: "a header scale left inside the unit and read as tonnes",
+    known:
+      "With the word lists gone the model's unit reading picks the factor, and here the model reads thousand tonnes as tonnes and reports no scale.",
+    page: UNIT_WITH_SCALE,
+    evidence: cell("Residential", "Emissions (thousand tonnes CO2e)"),
+    printed: { value: "1,200", unit: "thousand tonnes CO2e" },
+    reading: { unit: "t_CO2e" },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H17",
+    title: "a rate left inside the unit and read as tonnes",
+    known:
+      "With the word lists gone the model's unit reading picks the factor, and here the model reads a rate per person as tonnes and as an absolute amount.",
+    page: "Residential emissions were 1,200 tCO2e/cap.",
+    printed: { value: "1,200", unit: "tCO2e/cap" },
+    reading: { unit: "t_CO2e", quantity: ["absolute"] },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H18",
+    title: "a unit without the CO2e basis read as tonnes CO2e",
+    known:
+      "With the word lists gone the model's unit reading picks the factor, and here the model reads tonnes as tonnes CO2e, a basis the page does not print.",
+    page: "Residential emissions were 1,200 tonnes.",
+    printed: { value: "1,200", unit: "tonnes" },
+    reading: { unit: "t_CO2e" },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
 
   // Controls: a fix must leave these as they are.
   {
@@ -773,7 +823,7 @@ function outcome(c: AuditCase): Outcome {
       {
         fieldId,
         valueKind: "value",
-        printed: { ...c.printed, scale: null },
+        printed: { ...c.printed, scale: c.scale ?? null },
         claimEvidence: Object.fromEntries(
           claims.map((claim) => [claim, c.claimEvidence?.[claim] ?? "ev_1"]),
         ),

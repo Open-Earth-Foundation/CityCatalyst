@@ -202,10 +202,10 @@ Everything domain-specific comes from the field's adapter:
   unit claim and a field has a conversion. The prompt text that says what each
   unit is is the adapter's. The only unit text code knows is the model's own
   `printed.unit`, compared with whitespace removed ("t CO2e" is "tCO2e"). A
-  reading the field does not list raises `unsupported_unit` once the unit
-  claim is verified. Under a column header with the unit mark, or for a unit
-  printed in the value's cell, such a reading maps to nothing and the claim
-  ends `inconclusive` instead.
+  reading the field does not list raises `unsupported_unit` once the value and
+  unit claims are both verified. Under a column header with the unit mark, or
+  for a unit printed in the value's cell, such a reading maps to nothing and
+  the claim ends `inconclusive` instead.
 - `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
   from in `interpretation.scope`, which exists only when the adapter declares
   the scope claim. The prompt text that teaches them is the adapter's.

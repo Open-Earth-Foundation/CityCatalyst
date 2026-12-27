@@ -15,8 +15,8 @@
  * them again when the guards they depend on leave (stages 2 and 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5, H12 to H20, H22 and
- * H23, may be one in B8 and H21, and is correct in every other case. `stored` is the amount after
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5, H12 to H20 and H22
+ * to H24, may be one in B8 and H21, and is correct in every other case. `stored` is the amount after
  * unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -313,6 +313,16 @@ const CASES: AuditCase[] = [
     expected: { value: V, stored: null },
   },
 
+  {
+    id: "B13",
+    todo: "T3",
+    title: "a hyphen after the scope's digit, the amount read without it",
+    page: "Scope 1-850 tCO2e",
+    printed: { value: "850", unit: T, scope: "Scope 1" },
+    now: { value: "failed", unit: I, scope: I, stored: null },
+    expected: { value: I },
+  },
+
   // 3. Sentence reading.
   {
     id: "C1",
@@ -596,10 +606,12 @@ const CASES: AuditCase[] = [
     expected: { value: V },
   },
 
-  // 8. Known results of stage 1: digits glued to a label are no number to the
-  // guards, nor is a dash after a scope's digit a sign to them, the scope's text
-  // no longer cuts a longer number, and the scope's own digit is a number like
-  // any other.
+  // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
+  // label are no number to the guards, nor is a dash after a scope's digit a
+  // sign to them, the scope's text no longer cuts a longer number, and the
+  // scope's own digit is a number like any other. Stage 2 (H13 to H24): the unit
+  // word lists and the symbol guards are gone, so the model's unit, quantity,
+  // scale and sign readings decide.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -831,6 +843,17 @@ const CASES: AuditCase[] = [
     printed: { value: "196,407", unit: T, scope: "Scope 2" },
     reading: { sign: "negative" },
     now: { value: V, unit: I, scope: "failed", stored: null },
+  },
+
+  {
+    id: "H24",
+    title: "a hyphen after the scope's digit read as a minus",
+    known:
+      "The guard for a hyphen glued between two numbers is gone and the number grammar always takes a hyphen-minus as a sign, so the model's -850 verifies; reading the joiner as a minus is the model's mistake.",
+    page: "Scope 1-850 tCO2e",
+    printed: { value: "-850", unit: T, scope: "Scope 1" },
+    reading: { sign: "negative" },
+    now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
   },
 
   // Controls: a fix must leave these as they are.

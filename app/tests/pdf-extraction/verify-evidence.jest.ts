@@ -1069,6 +1069,24 @@ describe("symbols around a number are the model's reading", () => {
     });
   });
 
+  // Unlike a typographic dash, which is uncertain after a digit.
+  it.each([
+    ["Scope 1-850 tCO2e", "-850"],
+    ["Scope 1\u2212850 tCO2e", "\u2212850"],
+  ])(
+    "takes the hyphen-minus or minus sign in %j as a sign always: %j verifies, 850 fails",
+    (text, signed) => {
+      expect(value(text, signed)).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
+      expect(value(text, "850")).toEqual({
+        status: "failed",
+        issue: "number_not_in_quote",
+      });
+    },
+  );
+
   it("still leaves an exponent inconclusive", () => {
     expect(value("Total 1.2e3 tCO2e", "1.2e3")).toEqual({
       status: "inconclusive",

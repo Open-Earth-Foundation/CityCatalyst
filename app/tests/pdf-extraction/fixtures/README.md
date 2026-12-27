@@ -172,8 +172,10 @@ markup and these shapes:
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),
   glued to a letter as part of a name ("S10 500"; "CO2 850" and "I.1 125,000"
   may be "2 850" and "1 125,000"), when OCR marks split the number
-  ("1,**200**"), or when its sign is a dash after a letter or digit
-  ("Scope 1–850" claimed as "–850"). In a table, a value that fills the cited
+  ("1,**200**"), or when its sign is a typographic dash (U+2010 to U+2015)
+  after a letter or digit ("Scope 1–850" claimed as "–850"). A hyphen-minus or
+  a minus sign (U+2212) right before the digits is always a sign ("Scope 1-850"
+  prints -850, not 850). In a table, a value that fills the cited
   cell has certain edges.
 - The scope claim, for an adapter that declares it, is a numbered label: the
   scope stays inconclusive when its clause or cited column header prints the

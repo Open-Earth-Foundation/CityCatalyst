@@ -3893,6 +3893,15 @@ describe("a negative printed with any dash character", () => {
     },
   );
 
+  // The exponent limit again: after any other letter or digit it is inconclusive.
+  it.each(["-", "\u2212"].map((sign) => [code(sign), sign]))(
+    "fails the amount claimed with %s as its sign after a digit and an e, the exponent limit",
+    (_code, sign) => {
+      const text = `Scope 1 emissions were 0.75 tCO2e${sign}1.25 tCO2e.`;
+      expect(prose(text, `${sign}1.25`).fields.value).toEqual(FAILED);
+    },
+  );
+
   it.each(SIGNS.map((sign) => [code(sign), sign]))(
     "verifies the amount after the scope's digit and the separator %s",
     (_code, sign) => {

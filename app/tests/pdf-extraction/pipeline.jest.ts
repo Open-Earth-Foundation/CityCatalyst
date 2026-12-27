@@ -3233,7 +3233,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("gives a printed unit outside the vocabulary the kind human_judgment", () => {
+    it("gives a printed unit the model reads as one the field does not list the kind human_judgment", () => {
       const result = sentence("Scope 1 emissions were 1200 tCO2.", {
         unit: "tCO2",
       });

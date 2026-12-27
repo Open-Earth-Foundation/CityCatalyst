@@ -176,8 +176,10 @@ markup and these shapes:
   ("Scope 1-850" claimed as "-850"). Every dash character (the hyphen-minus,
   the minus sign U+2212 and U+2010 to U+2015) is a sign only when no letter or
   digit stands right before it; otherwise the number is read without it
-  ("Scope 1-850" prints 850). In a table, a value that fills the cited cell has
-  certain edges.
+  ("Scope 1-850" prints 850). One exception: after a letter "e" that follows a
+  digit ("CO2e-1.25"), a hyphen-minus or U+2212 is read as part of an exponent,
+  so the number after it is not read on its own (audit case B15). In a table, a
+  value that fills the cited cell has certain edges.
 - The scope claim, for an adapter that declares it, is a numbered label: the
   scope stays inconclusive when its clause or cited column header prints the
   same label with another digit ("Scope1 ... Scope2"). `printsOtherLabel`

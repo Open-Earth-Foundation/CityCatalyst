@@ -198,7 +198,9 @@ const SEVERITY: Record<FieldStatus, number> = {
 // scientific exponent attached even though normalization does not support
 // scientific notation. A dash right after a letter or digit may join a range or
 // a label ("850-900", "Scope 1-850"), so the number is read without it, and a
-// value claimed with it as its sign is uncertain (see `readings`).
+// value claimed with it as its sign is uncertain (see `readings`). Exception:
+// after an "e" that follows a digit ("CO2e-1.25"), a hyphen-minus or U+2212
+// belongs to an exponent ("2e-1"), so the number after it is not read on its own.
 const NUMBER_RUN =
   /(?:(?<![\p{L}\p{N}])[-\u2010-\u2015\u2212])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
 const EXPONENT = /[eE][-+\u2212]?\d+$/;

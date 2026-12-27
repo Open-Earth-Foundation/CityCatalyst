@@ -427,8 +427,11 @@ export interface FieldOutcome {
 
 /**
  * Who resolves an issue. `human_judgment`: a person has to decide, because no
- * further reading can settle it. `processing`: more processing can resolve it
- * (a second independent reading, a visual check of a table, another search).
+ * further reading can settle it, or, for now, because the model reads a printed
+ * unit as one the field does not list (`unsupported_unit`; whether a second
+ * reading looks first is decided in PR 3). `processing`: more processing can
+ * resolve it (a second independent reading, a visual check of a table, another
+ * search).
  * `excluded`: nobody looks again; the model read the value clearly, the field
  * does not accept that reading and code has no reason to doubt it, so the
  * observation is left out. `issueKind` in pipeline.ts decides it.

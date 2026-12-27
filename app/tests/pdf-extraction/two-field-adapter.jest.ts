@@ -358,6 +358,13 @@ describe("text values in prose", () => {
     });
   });
 
+  it.each([[""], [" "]])("does not verify the empty value %j", (value) => {
+    expect(hazardIn(value, HAZARD_QUOTE).verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
   it("never verifies a hazard the quote does not name", () => {
     const o = hazardIn("Drought", HAZARD_QUOTE);
     expect(o.verification.fields.value?.status).not.toBe("verified");

@@ -25,6 +25,7 @@ import type {
   ExtractionAdapter,
   Interpretation,
   IssueDraft,
+  NumberFormat,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
 import {
@@ -2368,10 +2369,12 @@ describe("number format of a document whose amount the interpretation leaves inc
     quote,
     locator: null,
   });
-  /** A residential total and the per-resident amount, both on page 1. */
+  /** A total and a neighbour amount, both on page 1. */
   const runWith = (
     total: { value: string; sentence: string },
-    perResident: CandidateOutput["observations"][number]["interpretation"],
+    reading: CandidateOutput["observations"][number]["interpretation"],
+    neighbour = { value: "12,5", sentence: PER_RESIDENT_SENTENCE },
+    hint: NumberFormat = "en-US",
   ) => {
     const saved: SavedResponse = {
       ...sampleResponse,
@@ -2379,17 +2382,17 @@ describe("number format of a document whose amount the interpretation leaves inc
         data: {
           observations: [
             amount(total.value, "e1", AFFIRMED_AMOUNT),
-            amount("12,5", "e2", perResident),
+            amount(neighbour.value, "e2", reading),
           ],
           evidence: [
             evidence("e1", total.sentence),
-            evidence("e2", PER_RESIDENT_SENTENCE),
+            evidence("e2", neighbour.sentence),
           ],
           pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
         },
       },
     };
-    const text = `${total.sentence} ${PER_RESIDENT_SENTENCE}`;
+    const text = `${total.sentence} ${neighbour.sentence}`;
     return run(
       saved,
       {
@@ -2397,7 +2400,7 @@ describe("number format of a document whose amount the interpretation leaves inc
         documentPages: 1,
         producer: "test",
       },
-      "en-US",
+      hint,
     );
   };
 
@@ -2431,6 +2434,32 @@ describe("number format of a document whose amount the interpretation leaves inc
       expect(o.normalized).toBeNull();
     }
   });
+
+  // A limit symbol no longer holds 12.5 back, so it shows a decimal point,
+  // which wins over the caller's de-DE (that would store 1.2 for 1,200).
+  it.each([
+    ["bound", "inconclusive"],
+    ["absolute", "verified"],
+  ] as const)(
+    "counts a value proven printed as number-format evidence: < 12.5 read as %s (%s) makes 1,200 store 1200",
+    (quantity, status) => {
+      const [total, neighbour] = runWith(
+        {
+          value: "1,200",
+          sentence: "Residential Scope 1 emissions were 1,200 tCO2e.",
+        },
+        { ...AFFIRMED_AMOUNT, quantity: [quantity] },
+        {
+          value: "12.5",
+          sentence: "Transport Scope 1 emissions were < 12.5 tCO2e.",
+        },
+        "de-DE",
+      ).observations;
+      expect(neighbour.verification.fields.value?.status).toBe(status);
+      expect(total.parsed).toMatchObject({ numberFormat: "en-US" });
+      expect(total.normalized?.value).toBe("1200");
+    },
+  );
 });
 
 describe("adapter check issues reach the status (R26)", () => {

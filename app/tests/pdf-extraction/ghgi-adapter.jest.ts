@@ -360,7 +360,7 @@ describe("co2eConversion", () => {
         .value,
     ).toBe("123456789012345678901500");
   });
-  it("refuses a canonical unit outside its rules", () => {
+  it("refuses a unit that is not in its rules", () => {
     expect(() => convert(new Decimal("1"), "MWh", co2eConversion)).toThrow(
       "Unsupported unit: MWh",
     );

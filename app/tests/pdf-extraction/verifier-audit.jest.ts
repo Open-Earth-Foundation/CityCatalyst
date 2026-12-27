@@ -16,9 +16,15 @@
  * so look at them again when the guards they depend on leave (stage 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, B10, H1 to H3, H5, H12 to H20 and
- * H22 to H24, may be one in B8, H21 and H25, and is correct in every other
- * case. `stored` is the amount after unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, B10, H1 to H3, H5, H12 to H20, H22,
+ * H23, H26 to H28 and H30, may be one in B8, H21, H24, H25 and H29, and is
+ * correct in every other case. `stored` is the amount after unit conversion.
+ *
+ * B8, H21 and H24 are one ambiguity: the dash in "Scope 1–850" may be a sign or
+ * a joiner. The number grammar decides it only for a hyphen-minus and a minus
+ * sign (U+2212), which are always a sign (H24). A typographic dash (U+2010 to
+ * U+2015) after a letter or digit stays undecided, so a value claimed with it
+ * is inconclusive (B8).
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -146,6 +152,21 @@ const POPULATION_IN_THOUSANDS = [
   "| City | Population ('000) |",
   "| --- | --- |",
   "| Springfield | 125 |",
+].join("\n");
+const UNIT_THEN_SYMBOL_SCALE = [
+  "| Sector | Emissions (tCO2e) (k) |",
+  "| --- | --- |",
+  "| Residential | 1,200 |",
+].join("\n");
+const UNIT_OF_THREE_WORDS = [
+  "| Sector | Emisiones (toneladas métricas de CO2e) |",
+  "| --- | --- |",
+  "| Residential | 1,200 |",
+].join("\n");
+const BRACKETED_CELL_BY_YEAR = [
+  "| Sector | 2021 (tCO2e) | 2022 (tCO2e) |",
+  "| --- | --- | --- |",
+  "| Land use | (196,407) | 800 |",
 ].join("\n");
 const LABEL_DIGIT_IN_ROW = [
   "| Sector | Scope 1 (tCO2e) |",
@@ -296,12 +317,14 @@ const CASES: AuditCase[] = [
 
   {
     id: "B11",
-    todo: "T4",
+    // The value was T4. The unit and the scope wait for T5: the scope's digit
+    // counts as another number next to them.
+    todo: "T5",
     title: "a dash after the scope's digit, the amount read without it",
     page: "Scope 1–850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
     now: { value: V, unit: I, scope: I, stored: null },
-    expected: { value: V },
+    expected: { value: V, stored: "850 t_CO2e" },
   },
   {
     id: "B12",
@@ -513,6 +536,17 @@ const CASES: AuditCase[] = [
     now: { value: V, unit: V, year: V, stored: null },
     expected: { unit: V },
   },
+  {
+    id: "D9",
+    todo: "T9",
+    title: "a header unit of three words",
+    page: UNIT_OF_THREE_WORDS,
+    evidence: cell("Residential", "Emisiones (toneladas métricas de CO2e)"),
+    printed: { value: "1,200", unit: "toneladas métricas de CO2e" },
+    reading: { unit: "t_CO2e" },
+    now: { value: V, unit: I, stored: null },
+    expected: { unit: V },
+  },
 
   // 5. Symbol guards.
   {
@@ -610,10 +644,10 @@ const CASES: AuditCase[] = [
   // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
   // label are no number to the guards, nor is a dash after a scope's digit a
   // sign to them, the scope's text no longer cuts a longer number, and the
-  // scope's own digit is a number like any other. Stage 2 (H13 to H24): the
-  // unit word lists and the symbol guards are gone, so the model's unit,
-  // quantity, scale and sign readings decide. H25: a text value is checked by
-  // presence.
+  // scope's own digit is a number like any other. Stage 2 (H13 to H24, H26 to
+  // H28 and H30): the unit word lists and the symbol guards are gone, so the
+  // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
+  // value is checked by presence.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -851,7 +885,7 @@ const CASES: AuditCase[] = [
     id: "H24",
     title: "a hyphen after the scope's digit read as a minus",
     known:
-      "The guard for a hyphen glued between two numbers is gone and the number grammar always takes a hyphen-minus as a sign, so the model's -850 verifies; reading the joiner as a minus is the model's mistake.",
+      "The guard for a hyphen glued between two numbers is gone and the number grammar always takes a hyphen-minus as a sign, so the model's -850 verifies; whether the hyphen is a minus or a joiner is the model's reading.",
     page: "Scope 1-850 tCO2e",
     printed: { value: "-850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
@@ -867,6 +901,56 @@ const CASES: AuditCase[] = [
     page: "Flooding is the main hazard.",
     printed: { value: "Flood" },
     now: { value: V, stored: null },
+  },
+  {
+    id: "H26",
+    title: "a rate symbol after the unit, read as an absolute amount",
+    known:
+      "The guard for a rate symbol after the unit (`RATE`) is removed; here the model reads an amount per person as absolute, and a careful model reads it as `per_unit`, which the field does not accept.",
+    page: "Residential: 1,200 tCO2e/person",
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H27",
+    title: "a symbol scale in the header the model leaves out",
+    known:
+      "The guard for a scale symbol next to a header's unit (`SCALED`) is removed; here the model leaves out the (k), so the amount is stored 1000 times too small.",
+    page: UNIT_THEN_SYMBOL_SCALE,
+    evidence: cell("Residential", "Emissions (tCO2e) (k)"),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H28",
+    title: "a percentage read as an amount, on a field without conversion",
+    known:
+      "The guard for a percent sign after the amount (`PERCENT_AFTER`) is removed; here the model reads a share as absolute, and a careful model reads it as `share`, which the field does not accept.",
+    ...population,
+    page: "Share of residents: 12.5%",
+    printed: { value: "12.5" },
+    now: { value: V, stored: null },
+  },
+  {
+    id: "H29",
+    title: "a hazard printed twice in its quote",
+    known:
+      "The rule that a text value occurs once in its quote is gone; if the model took the word from the wrong place, presence does not show it.",
+    ...hazard,
+    page: "Flood damage and Flood risk rose.",
+    printed: { value: "Flood" },
+    now: { value: V, stored: null },
+  },
+  {
+    id: "H30",
+    title: "a year from another column than the bracketed amount",
+    known:
+      "The bracket rule no longer holds the value back, so the year from another column reaches the same existing table mismatch rule as the scope of H23; the model's year is the mistake.",
+    page: BRACKETED_CELL_BY_YEAR,
+    evidence: cell("Land use", "2021 (tCO2e)", "(196,407)"),
+    printed: { value: "196,407", unit: T, year: "2022" },
+    reading: { sign: "negative" },
+    now: { value: V, unit: I, year: "failed", stored: null },
   },
 
   // Controls: a fix must leave these as they are.

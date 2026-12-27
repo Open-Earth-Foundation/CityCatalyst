@@ -1682,7 +1682,8 @@ describe("table context", () => {
         rows: [["I.1 Residential buildings", "196,407"]],
       };
       const [v] = verify(
-        // The model reads each unit correctly; the header is what stops it.
+        // The reading fits each claimed unit, but in the Gg row the claim itself
+        // is a mistake: it comes from another column. The header stops them all.
         tableObs({ unit, unitReading: "t_CO2e" }),
         pageMap({ page: 46, text: "...", tables: [table] }),
       );
@@ -2940,6 +2941,17 @@ describe("a reported notation instead of a number", () => {
     const [v] = verify(
       notation("NE", "Residential buildings: NE"),
       onPage(page),
+    );
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  it("leaves a notation whose quote starts after a line-break hyphen inconclusive", () => {
+    const [v] = verify(
+      notation("NE", "NE"),
+      onPage("Residential buildings: Z-\nNE"),
     );
     expect(v.fields.value).toEqual({
       status: "inconclusive",

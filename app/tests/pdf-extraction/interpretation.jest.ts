@@ -965,6 +965,37 @@ describe("the unit reading and the printed unit", () => {
   });
 });
 
+/** The notation NE with no unit, cited from prose. */
+const ghgiNotation = (interpretation: Interpretation): CheckedResult =>
+  run(
+    ghgiAdapter,
+    {
+      fieldId: "ghgi.emissions_cell",
+      valueKind: "notation",
+      printed: {
+        value: "NE",
+        scale: null,
+        unit: null,
+        scope: null,
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      claimEvidence: {
+        value: "e1",
+        unit: null,
+        scope: null,
+        year: null,
+        rowLabel: null,
+        reference: null,
+      },
+      componentOf: null,
+      group: null,
+      interpretation,
+    },
+    "Removals: NE",
+  );
+
 describe("the sign of an amount", () => {
   const signFlags = (result: CheckedResult) =>
     result.issues.filter((i) => i.detail?.check === "sign");
@@ -999,6 +1030,21 @@ describe("the sign of an amount", () => {
     }
   });
 
+  // 1200 needs no number format, so only the sign can hold it back.
+  it.each<[string, Interpretation["sign"], string | null]>([
+    ["1200", "positive", "1200"],
+    ["1200", "unclear", null],
+    ["-1200", "positive", null],
+  ])("value %j read as %j stores %j", (value, sign, stored) => {
+    const result = ghgiProse(
+      value,
+      `Removals: ${value} tCO2e`,
+      { ...AFFIRMED_AMOUNT, scope: null, sign },
+      null,
+    );
+    expect(result.observations[0].normalized?.value ?? null).toBe(stored);
+  });
+
   it("raises no sign flag for a text value without a sign", () => {
     const quote = "Flooding affects the eastern districts.";
     const result = run(
@@ -1019,34 +1065,34 @@ describe("the sign of an amount", () => {
   });
 
   it("raises no sign flag for a notation without a sign", () => {
-    const result = run(
-      ghgiAdapter,
-      {
-        fieldId: "ghgi.emissions_cell",
-        valueKind: "notation",
-        printed: {
-          value: "NE",
-          scale: null,
-          unit: null,
-          scope: null,
-          year: null,
-          rowLabel: null,
-          reference: null,
-        },
-        claimEvidence: {
-          value: "e1",
-          unit: null,
-          scope: null,
-          year: null,
-          rowLabel: null,
-          reference: null,
-        },
-        componentOf: null,
-        group: null,
-        interpretation: { ...AFFIRMED_TEXT, scope: null, sign: null },
-      },
-      "Removals: NE",
-    );
+    const result = ghgiNotation({ ...AFFIRMED_TEXT, scope: null, sign: null });
     expect(signFlags(result)).toEqual([]);
+  });
+});
+
+describe("the unit reading of a notation", () => {
+  it("leaves a notation with a unit reading inconclusive", () => {
+    const result = ghgiNotation({
+      ...AFFIRMED_TEXT,
+      scope: null,
+      unit: "t_CO2e",
+    });
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "inconclusive",
+    );
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: "interpretation_flagged",
+        field: "value",
+        detail: expect.objectContaining({ check: "reading_without_unit" }),
+      }),
+    );
+  });
+
+  it("verifies the same notation without a unit reading", () => {
+    const result = ghgiNotation({ ...AFFIRMED_TEXT, scope: null, unit: null });
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
   });
 });

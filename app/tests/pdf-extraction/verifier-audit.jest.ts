@@ -6,18 +6,19 @@
  * file is the before and after. A case is open while `now` misses `expected`;
  * the test name says which. Case ids (A1, T1) match the team's tracker page.
  *
- * B1 to B3 and B6 to B8 are done at `inconclusive`: code cannot prove where
- * their number starts, so the second, independent reading is what decides them.
+ * B1 to B3, B6 to B8 and B10 are done at `inconclusive`: code cannot prove
+ * where their number starts, so the second, independent reading is what
+ * decides them.
  *
  * A `known` case is a result accepted for stage 1 or 2: either only a reading
  * mistake by the model produces it, which the second reading catches and code
- * does not, or the model's reading is correct. `known` cases have no target, so look at
- * them again when the guards they depend on leave (stages 2 and 3).
+ * does not, or the model's reading is correct. `known` cases have no target,
+ * so look at them again when the guards they depend on leave (stage 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5, H12 to H20 and H22
- * to H24, may be one in B8, H21 and H25, and is correct in every other case. `stored` is the amount after
- * unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, B10, H1 to H3, H5, H12 to H20 and
+ * H22 to H24, may be one in B8, H21 and H25, and is correct in every other
+ * case. `stored` is the amount after unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -609,9 +610,10 @@ const CASES: AuditCase[] = [
   // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
   // label are no number to the guards, nor is a dash after a scope's digit a
   // sign to them, the scope's text no longer cuts a longer number, and the
-  // scope's own digit is a number like any other. Stage 2 (H13 to H24): the unit
-  // word lists and the symbol guards are gone, so the model's unit, quantity,
-  // scale and sign readings decide. H25: a text value is checked by presence.
+  // scope's own digit is a number like any other. Stage 2 (H13 to H24): the
+  // unit word lists and the symbol guards are gone, so the model's unit,
+  // quantity, scale and sign readings decide. H25: a text value is checked by
+  // presence.
   {
     id: "H1",
     title: "the end of a range after a gas formula",

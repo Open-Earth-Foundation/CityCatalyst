@@ -150,8 +150,8 @@ export function convertObservations(
       }
       if (!valueVerified || outcomes.unit?.status !== "verified") return record;
     } else if (!valueVerified) {
-      // Without a conversion the unit is kept as printed; verification
-      // already leaves a printed unit inconclusive.
+      // Without a conversion the unit is kept as printed, so only the value
+      // has to be verified to parse it. The unit claim has its own outcome.
       return record;
     }
 

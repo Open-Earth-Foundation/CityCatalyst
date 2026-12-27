@@ -201,8 +201,11 @@ Everything domain-specific comes from the field's adapter:
   `buildCandidateSchema`). The key exists only when the adapter declares the
   unit claim and a field has a conversion. The prompt text that says what each
   unit is is the adapter's. The only unit text code knows is the model's own
-  `printed.unit`, compared with whitespace removed ("t CO2e" is "tCO2e"); a
-  reading the field does not list raises `unsupported_unit`.
+  `printed.unit`, compared with whitespace removed ("t CO2e" is "tCO2e"). A
+  reading the field does not list raises `unsupported_unit` once the unit
+  claim is verified. Under a column header with the unit mark, or for a unit
+  printed in the value's cell, such a reading maps to nothing and the claim
+  ends `inconclusive` instead.
 - `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
   from in `interpretation.scope`, which exists only when the adapter declares
   the scope claim. The prompt text that teaches them is the adapter's.
@@ -220,20 +223,19 @@ Everything domain-specific comes from the field's adapter:
   (thousands)") or as the whole of a bracket group ("(thousands)"), by
   position and punctuation only, and only for a field whose conversion has a
   unit mark (a population header's "(residents)" could be a unit). Then it
-  multiplies the parsed value exactly. A scale without a multiplier, a multiplier without
-  a scale or a scale printed elsewhere ("5 distritos y 3 millones", "tCO2e
-  (millions)") leaves the value inconclusive. A unit verifies after the
-  model's own scale, in prose ("1,2 millones tCO2e"), in a cell and in a
-  column header ("million tonnes CO2e"); any other word right before a header
-  unit ("thousand tonnes CO2e" without the
-  model's scale) leaves that unit inconclusive. Accepted until the second
-  reading (PR 3): a range, limit, share or rate the model reads as absolute
-  verifies, and a scale it leaves out goes unnoticed, so "Población: 5
-  millones." with no scale verifies 5,
-  and 1.25 under "Scope 1 tCO2e (thousands)" with no scale verifies 1.25 t.
-  The regression examples are in `two-field-adapter.jest.ts` (English,
-  Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE`
-  evaluation cases.
+  multiplies the parsed value exactly. A scale without a multiplier, a
+  multiplier without a scale or a scale printed elsewhere ("5 distritos y 3
+  millones", "tCO2e (millions)") leaves the value inconclusive. A unit
+  verifies after the model's own scale, in prose ("1,2 millones tCO2e"), in a
+  cell and in a column header ("million tonnes CO2e"); any other word right
+  before a header unit ("thousand tonnes CO2e" without the model's scale)
+  leaves that unit inconclusive. Accepted until the second reading (PR 3): a
+  range, limit, share or rate the model reads as absolute verifies, and a
+  scale it leaves out goes unnoticed, so "Población: 5 millones." with no
+  scale verifies 5, and 1.25 under "Scope 1 tCO2e (thousands)" with no scale
+  verifies 1.25 t. The regression examples are in `two-field-adapter.jest.ts`
+  (English, Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the
+  `SCALE` evaluation cases.
 
 The GHGI adapter supplies:
 

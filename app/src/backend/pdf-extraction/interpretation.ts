@@ -5,9 +5,10 @@
  * ("toneladas de CO2e"), scales it ("5 millones") or prints it as negative
  * ("(196,407)") is natural language, which the model reads; code only checks
  * that the words it cites come from the value's quote, that the scale it
- * reports is printed with the value, that the reading is consistent with what was printed, and leaves anything other than an
- * affirmed amount of accepted kinds for its reporting period inconclusive. It
- * never verifies anything.
+ * reports is printed with the value and that the reading is consistent with
+ * what was printed, and leaves anything other than an affirmed amount of
+ * accepted kinds for its reporting period inconclusive. It never verifies
+ * anything.
  */
 import type {
   AdapterField,

@@ -14,8 +14,11 @@
  * brackets, which date a year is, which scope a printed scope names and which
  * unit a printed unit is are the model's interpretation
  * (`interpretation.quantity`, `sign`, `multiplier` with `printed.scale`,
- * `period`, `scope`, `unit`), checked in interpretation.ts. Until a second
- * reading exists, nothing here catches a wrong one.
+ * `period`, `scope`, `unit`), checked in interpretation.ts. Those checks find
+ * only a reading that does not fit what is printed, such as a scale that is
+ * not printed where it can scale the value or a `positive` sign on a printed
+ * minus. Until a second reading exists, a wrong reading that fits the print
+ * is not caught.
  */
 import type {
   AdapterField,
@@ -619,13 +622,13 @@ const LINE_BREAK_HYPHEN_AFTER = /^[-‐‑]\s/u;
 const LINE_BREAK_HYPHEN_BEFORE = /[-‐‑]\s$/u;
 
 /**
- * A text value is a name, not an amount: number parsing and the number guards
- * do not apply. In prose it is checked by presence: it has to occur in the
- * quote, and may be part of a longer word ("Flood" in "Flooding") or occur
- * more than once. In a table it has to be the whole cell that a full locator
- * points to. A notation printed instead of a number ("NE", "not estimated")
- * sets `wholeWords`: in prose it has to occur exactly once in the quote as
- * whole words, since a short key is inside almost any quote. `absent` is the
+ * A text value is a name, not an amount: no number is parsed from it. In
+ * prose it is checked by presence: it has to occur in the quote, and may be
+ * part of a longer word ("Flood" in "Flooding") or occur more than once. In
+ * a table it has to be the whole cell that a full locator points to. A
+ * notation printed instead of a number ("NE", "not estimated") sets
+ * `wholeWords`: in prose it has to occur exactly once in the quote as whole
+ * words, since a short key is inside almost any quote. `absent` is the
  * outcome when the quote is on the page but the value is nowhere in it (as
  * whole words, for a notation).
  */

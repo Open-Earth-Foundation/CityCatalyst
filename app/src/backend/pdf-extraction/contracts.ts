@@ -475,16 +475,16 @@ export interface CheckedObservation {
      * `interpretation.multiplier` when one is read.
      */
     value: string;
-    /** The field's canonical unit, or the printed unit when it has no conversion. */
+    /** The model's unit reading, or the printed unit when the field has no conversion. */
     unit: string | null;
     numberFormat: NumberFormat | "none";
   } | null;
   normalized: { value: string; unit: string; rule: string } | null;
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
-   * code checks only that `reasonQuote` comes from the cited quote and leaves
-   * anything other than an affirmed amount of accepted kinds inconclusive. The
-   * number itself is code-verified on the page.
+   * code only checks that it fits what is printed and leaves anything other
+   * than an affirmed amount of accepted kinds inconclusive (see
+   * `checkInterpretation`). The number itself is code-verified on the page.
    */
   interpretation: Interpretation;
   verification: {

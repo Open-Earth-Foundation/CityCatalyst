@@ -1257,11 +1257,11 @@ describe("checked evidence for a single observation", () => {
     expect(interval.normalized).toBeNull();
   });
 
-  // In a header, the digits of "^-1" are another number.
+  // In a header, the digits of "^-1" and "−1" are another number.
   it.each([
     ["person⁻¹", "1.25"],
     ["person^-1", undefined],
-    ["person−1", "1.25"],
+    ["person−1", undefined],
   ])(
     "stores an amount per %s when the model reads it as absolute",
     (suffix, inHeader) => {

@@ -6,25 +6,25 @@
  * file is the before and after. A case is open while `now` misses `expected`;
  * the test name says which. Case ids (A1, T1) match the team's tracker page.
  *
- * B1 to B3, B6 to B8 and B10 are done at `inconclusive`: code cannot prove
+ * B1 to B3, B6 to B8, B10 and B14 are done at `inconclusive`: code cannot prove
  * where their number starts, so the second, independent reading is what
  * decides them.
  *
  * A `known` case is a result accepted for stage 1 or 2: either only a reading
  * mistake by the model produces it, which the second reading catches and code
  * does not, or the model's reading is correct. `known` cases have no target,
- * so look at them again when the guards they depend on leave (stage 3).
+ * so look at them again when the guards they depend on leave (stage 3). H24 is a
+ * retired id: a rule now covers it, as case B14.
  *
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, H1 to H3, H5, H12 to H20, H22,
- * H23, H26 to H28 and H30, may be one in B8, H21, H24, H25 and H29, and is
+ * H23, H26 to H28 and H30, may be one in B8, B14, H21, H25 and H29, and is
  * correct in every other case. `stored` is the amount after unit conversion.
  *
- * B8, H21 and H24 are one ambiguity: the dash in "Scope 1–850" may be a sign or
- * a joiner. The number grammar decides it only for a hyphen-minus and a minus
- * sign (U+2212), which are always a sign (H24). A typographic dash (U+2010 to
- * U+2015) after a letter or digit stays undecided, so a value claimed with it
- * is inconclusive (B8).
+ * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
+ * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
+ * for any dash character after a letter or digit: the number is read without the
+ * dash (B11, B13, H21), and a value claimed with it is inconclusive (B8, B14).
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -339,11 +339,22 @@ const CASES: AuditCase[] = [
 
   {
     id: "B13",
-    todo: "T3",
+    // Like B11: the unit and the scope wait for T5.
+    todo: "T5",
     title: "a hyphen after the scope's digit, the amount read without it",
     page: "Scope 1-850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
-    now: { value: "failed", unit: I, scope: I, stored: null },
+    now: { value: V, unit: I, scope: I, stored: null },
+    expected: { value: V, stored: "850 t_CO2e" },
+  },
+  {
+    id: "B14",
+    todo: "T3",
+    title: "a hyphen after the scope's digit claimed as a sign",
+    page: "Scope 1-850 tCO2e",
+    printed: { value: "-850", unit: T, scope: "Scope 1" },
+    reading: { sign: "negative" },
+    now: { value: I, unit: I, scope: I, stored: null },
     expected: { value: I },
   },
 
@@ -644,7 +655,7 @@ const CASES: AuditCase[] = [
   // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
   // label are no number to the guards, nor is a dash after a scope's digit a
   // sign to them, the scope's text no longer cuts a longer number, and the
-  // scope's own digit is a number like any other. Stage 2 (H13 to H24, H26 to
+  // scope's own digit is a number like any other. Stage 2 (H13 to H23, H26 to
   // H28 and H30): the unit word lists and the symbol guards are gone, so the
   // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
   // value is checked by presence.
@@ -879,17 +890,6 @@ const CASES: AuditCase[] = [
     printed: { value: "196,407", unit: T, scope: "Scope 2" },
     reading: { sign: "negative" },
     now: { value: V, unit: I, scope: "failed", stored: null },
-  },
-
-  {
-    id: "H24",
-    title: "a hyphen after the scope's digit read as a minus",
-    known:
-      "The guard for a hyphen glued between two numbers is gone and the number grammar always takes a hyphen-minus as a sign, so the model's -850 verifies; whether the hyphen is a minus or a joiner is the model's reading.",
-    page: "Scope 1-850 tCO2e",
-    printed: { value: "-850", unit: T, scope: "Scope 1" },
-    reading: { sign: "negative" },
-    now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
   },
 
   {

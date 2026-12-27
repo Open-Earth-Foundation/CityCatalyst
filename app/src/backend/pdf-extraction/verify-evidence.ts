@@ -178,29 +178,28 @@ const SEVERITY: Record<FieldStatus, number> = {
   failed: 2,
 };
 
-// A sign, digits, groups joined by a space before exactly three digits (so
-// "2022 1200" stays two numbers) when the digits before the first space are
-// one to three ("2022 850" is two numbers), then groups joined by `.` or `,`.
-// A space after a `.` or `,` ends the run, so "196,407 196,407" is two
-// numbers. Line breaks never join groups. Whether a joining space groups digits
-// or separates two things ("Scope 1 850") cannot be told from characters, so
-// a value next to one is uncertain. Other horizontal whitespace (two spaces, a
-// tab) does not join groups here, but makes a value as uncertain (see
-// `valueMatches`). Keep a scientific exponent attached even though
-// normalization does not support scientific notation. A typographic dash
-// (U+2010 to U+2015) glued to the digits is a sign like the hyphen-minus,
-// unless a digit or letter comes before it: "850–900" and "0.75 tCO2e–1.25
-// tCO2e" may be ranges, so a value claimed with that dash as its sign is
-// uncertain (see `readings`).
+// A sign (a `SIGN` with no letter or digit right before it), digits, groups
+// joined by a space before exactly three digits (so "2022 1200" stays two
+// numbers) when the digits before the first space are one to three ("2022 850"
+// is two numbers), then groups joined by `.` or `,`. A space after a `.` or `,`
+// ends the run, so "196,407 196,407" is two numbers. Line breaks never join
+// groups. Whether a joining space groups digits or separates two things
+// ("Scope 1 850") cannot be told from characters, so a value next to one is
+// uncertain. Other horizontal whitespace (two spaces, a tab) does not join
+// groups here, but makes a value as uncertain (see `valueMatches`). Keep a
+// scientific exponent attached even though normalization does not support
+// scientific notation. A dash right after a letter or digit may join a range or
+// a label ("850-900", "Scope 1-850"), so the number is read without it, and a
+// value claimed with it as its sign is uncertain (see `readings`).
 const NUMBER_RUN =
-  /(?:[-\u2212]|(?<![\p{L}\p{N}])[\u2010-\u2015])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
+  /(?:(?<![\p{L}\p{N}])[-\u2010-\u2015\u2212])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
 const EXPONENT = /[eE][-+\u2212]?\d+$/;
 
 const GROUP_SPACE = /[ \u00a0\u2009\u202f]/u;
 const HORIZONTAL_SPACE = /[\p{Zs}\t]/u;
-// A dash that `NUMBER_RUN` takes as a sign only without a letter or digit
-// before it.
-const TYPOGRAPHIC_DASH = /[\u2010-\u2015]/u;
+// Every dash character a sign may be printed with: the hyphen-minus, the minus
+// sign and the typographic dashes. `NUMBER_RUN` takes the same ones.
+const SIGN = /[-\u2010-\u2015\u2212]/u;
 
 /**
  * Every number match of a text. A match right after `.` or `,` is the tail of
@@ -318,14 +317,14 @@ function pieces(match: Run): Run[] {
 }
 
 /**
- * Every way to read a match: its pieces and, when a typographic dash stands
- * right before its digits, its pieces with that dash as a sign. The grammar
- * left the dash out because a letter or digit comes before it ("Scope 1\u2013850",
- * "land\u2013850"), but whether it is a sign or a joiner is a reading.
+ * Every way to read a match: its pieces and, when a dash stands right before
+ * its digits, its pieces with that dash as a sign. The grammar left the dash
+ * out because a letter or digit comes before it ("Scope 1-850", "land-850"),
+ * but whether it is a sign or a joiner is a reading.
  */
 function readings(text: string, match: Run): Run[] {
   const dash = text.charAt(match.start - 1);
-  if (!TYPOGRAPHIC_DASH.test(dash)) return pieces(match);
+  if (!SIGN.test(dash)) return pieces(match);
   const signed = { ...match, text: dash + match.text, start: match.start - 1 };
   return [...pieces(match), ...pieces(signed)];
 }

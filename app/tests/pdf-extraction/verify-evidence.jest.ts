@@ -976,7 +976,7 @@ describe("the edges of a printed number", () => {
     });
   });
 
-  // After a letter or a digit a typographic dash may be a sign or a joiner.
+  // The other dash characters, and a sign character that is not the page's.
   it.each([
     ["Scope 1\u2013850 tCO2e", "\u2013850"],
     ["Scope 1\u2013850 tCO2e", "-850"],
@@ -1033,6 +1033,62 @@ describe("the edges of a printed number", () => {
     });
   });
 
+  // A dash is a sign only when no letter or digit stands right before it. Glued
+  // after one it may be a joiner, so the number is read without it and its sign
+  // is uncertain.
+  describe("a dash glued after a letter or digit", () => {
+    const VERIFIED = { status: "verified", method: "exact_text" };
+    const INCONCLUSIVE = {
+      status: "inconclusive",
+      issue: "visual_review_required",
+    };
+    const FAILED = { status: "failed", issue: "number_not_in_quote" };
+
+    it.each([
+      ["Scope 1-850 tCO2e", "850", VERIFIED],
+      ["Scope 1-850 tCO2e", "-850", INCONCLUSIVE],
+      ["Emissions: 1,200-1,500 tCO2e", "1,500", VERIFIED],
+      ["Emissions: 1,200-1,500 tCO2e", "-1,500", INCONCLUSIVE],
+      ["Forest land-1,313 tCO2e", "1,313", VERIFIED],
+      ["Forest land-1,313 tCO2e", "-1,313", INCONCLUSIVE],
+      ["Removals: -1,200 tCO2e", "-1,200", VERIFIED],
+      ["Removals: -1,200 tCO2e", "1,200", FAILED],
+      ["Scope 1\u2212850 tCO2e", "850", VERIFIED],
+      ["Scope 1\u2212850 tCO2e", "\u2212850", INCONCLUSIVE],
+      ["Emissions: 1,200\u22121,500 tCO2e", "1,500", VERIFIED],
+      ["Emissions: 1,200\u22121,500 tCO2e", "\u22121,500", INCONCLUSIVE],
+    ])("reads %j claimed as %j: %j", (text, claim, outcome) => {
+      expect(value(text, claim)).toEqual(outcome);
+    });
+
+    it("verifies a negative that fills its table cell", () => {
+      const columnHeader = "Scope 1 (tCO2e)";
+      const [v] = verify(
+        obs({
+          value: "-1,200",
+          quote: "-1,200",
+          kind: "table",
+          locator: { rowLabel: "Land", columnHeader },
+        }),
+        pageMap({
+          page: 1,
+          text: "...",
+          tables: [
+            {
+              id: "t1",
+              headers: ["Sector", columnHeader],
+              rows: [["Land", "-1,200"]],
+            },
+          ],
+        }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+    });
+  });
+
   it.each([["Scope 1"], ["Scope 1: 1"], [null]])(
     "gives the same outcome whatever scope the model returns: %j",
     (scope) => {
@@ -1068,24 +1124,6 @@ describe("symbols around a number are the model's reading", () => {
       method: "exact_text",
     });
   });
-
-  // Unlike a typographic dash, which is uncertain after a digit.
-  it.each([
-    ["Scope 1-850 tCO2e", "-850"],
-    ["Scope 1\u2212850 tCO2e", "\u2212850"],
-  ])(
-    "takes the hyphen-minus or minus sign in %j as a sign always: %j verifies, 850 fails",
-    (text, signed) => {
-      expect(value(text, signed)).toEqual({
-        status: "verified",
-        method: "exact_text",
-      });
-      expect(value(text, "850")).toEqual({
-        status: "failed",
-        issue: "number_not_in_quote",
-      });
-    },
-  );
 
   it("still leaves an exponent inconclusive", () => {
     expect(value("Total 1.2e3 tCO2e", "1.2e3")).toEqual({
@@ -3653,7 +3691,8 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
     expect(v.status).toBe("inconclusive");
   });
 
-  // A hyphen glued to the digits is a minus sign, with either first digit.
+  // After a space, a hyphen glued to the digits is a minus sign, with either
+  // first digit.
   it.each([
     ["Scope 1 -1,313 tCO2e", "1,313"],
     ["Scope 1 -4,313 tCO2e", "4,313"],
@@ -3711,9 +3750,16 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
   );
 });
 
-describe("a negative printed with a typographic dash", () => {
-  const DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015"];
-  const SIGNS = [...DASHES, "-", "\u2212"];
+describe("a negative printed with any dash character", () => {
+  const TYPOGRAPHIC = [
+    "\u2010",
+    "\u2011",
+    "\u2012",
+    "\u2013",
+    "\u2014",
+    "\u2015",
+  ];
+  const SIGNS = [...TYPOGRAPHIC, "-", "\u2212"];
   const FAILED = { status: "failed", issue: "number_not_in_quote" };
   const code = (sign: string) =>
     `U+${sign.charCodeAt(0).toString(16).padStart(4, "0")}`;
@@ -3796,10 +3842,10 @@ describe("a negative printed with a typographic dash", () => {
     },
   );
 
-  // After a letter or a digit the grammar takes no typographic dash as a sign.
+  // After a letter or a digit the grammar takes no dash as a sign.
   // Whether it joins a range, a label or a negative is the model's reading, here
   // an absolute amount.
-  it.each(DASHES.map((dash) => [code(dash), dash]))(
+  it.each(SIGNS.map((dash) => [code(dash), dash]))(
     "verifies the amount after %s and another number",
     (_code, dash) => {
       const v = prose(`Scope 1 emissions were 850${dash}900 tCO2e.`, "900");
@@ -3810,7 +3856,7 @@ describe("a negative printed with a typographic dash", () => {
     },
   );
 
-  it.each(DASHES.map((dash) => [code(dash), dash]))(
+  it.each(SIGNS.map((dash) => [code(dash), dash]))(
     "verifies the amount after %s glued to a word",
     (_code, dash) => {
       const v = prose(
@@ -3824,7 +3870,7 @@ describe("a negative printed with a typographic dash", () => {
     },
   );
 
-  it.each(DASHES.map((dash) => [code(dash), dash]))(
+  it.each(TYPOGRAPHIC.map((dash) => [code(dash), dash]))(
     "verifies the amount after %s and a repeated unit",
     (_code, dash) => {
       const v = prose(
@@ -3835,6 +3881,15 @@ describe("a negative printed with a typographic dash", () => {
         status: "verified",
         method: "exact_text",
       });
+    },
+  );
+
+  // "CO2e-1.25" prints "2e-1", an exponent to the grammar, so 1.25 is no number.
+  it.each(["-", "\u2212"].map((sign) => [code(sign), sign]))(
+    "fails the amount after %s and a repeated unit that ends in a digit and an e",
+    (_code, sign) => {
+      const text = `Scope 1 emissions were 0.75 tCO2e${sign}1.25 tCO2e.`;
+      expect(prose(text, "1.25").fields.value).toEqual(FAILED);
     },
   );
 

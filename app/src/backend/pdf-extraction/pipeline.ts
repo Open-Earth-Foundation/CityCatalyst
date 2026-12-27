@@ -156,7 +156,8 @@ export function convertObservations(
     }
 
     // Which unit the printed one is, the model reads; a reading the field does
-    // not list ("other", another field's unit) converts nothing.
+    // not list ("other", another field's unit) converts nothing and asks a
+    // person (see `issueKind`).
     const unitReading = obs.interpretation.unit ?? null;
     let unit = plainUnit(printedUnit);
     if (conversion)
@@ -337,8 +338,11 @@ function checkGroups(
  *    the observation ended `failed`: the model read the value clearly, the
  *    field has no use for it, and code has no reason to doubt the reading.
  *    Nobody looks again, except at an issue under point 2.
- * 2. `human_judgment` for a printed unit that is none of the field's units
- *    (`unsupported_unit`): no reading can tell what the amount is worth.
+ * 2. `human_judgment` for a printed unit the model reads as one the field does
+ *    not list (`unsupported_unit`): the amount and its unit are on the page,
+ *    but the field has no rule that converts it, so a person decides what to do
+ *    with the amount. The model may have misread a unit the field does list; a
+ *    second reading does not check that yet.
  * 3. `processing` for everything else, including a missing unit and every
  *    issue of an observation that ended `failed`: the first reading may have
  *    been wrong about a value the document holds, so a second reading looks.

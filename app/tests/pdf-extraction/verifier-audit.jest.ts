@@ -17,14 +17,16 @@
  * and H24 are retired ids: a rule now covers them, as cases D10 and B14.
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, B10, D10, H1 to H3, H5, H12 to H14,
- * H16 to H20, H22, H23, H26 to H28 and H30, may be one in B8, B14, H21, H25 and
- * H29, and is correct in every other case. `stored` is the amount after unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, H1 to H3, H5, H12 to
+ * H14, H16 to H20, H22, H23, H26 to H28 and H30 to H32, may be one in B8, B14,
+ * H21, H25 and H29, and is correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
  * for any dash character after a letter or digit: the number is read without the
  * dash (B11, B13, H21), and a value claimed with it is inconclusive (B8, B14).
+ * H31 and H32 are accepted results of that rule. B15 is a hyphen it does not
+ * reach, because the grammar reads "e-1" as an exponent.
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -167,6 +169,11 @@ const BRACKETED_CELL_BY_YEAR = [
   "| Sector | 2021 (tCO2e) | 2022 (tCO2e) |",
   "| --- | --- | --- |",
   "| Land use | (196,407) | 800 |",
+].join("\n");
+const RANGE_CELL = [
+  "| Sector | Scope 1 (tCO2e) | Scope 2 (tCO2e) |",
+  "| --- | --- | --- |",
+  "| Residential | 1,100-1,200 | 800 |",
 ].join("\n");
 const LABEL_DIGIT_IN_ROW = [
   "| Sector | Scope 1 (tCO2e) |",
@@ -355,6 +362,15 @@ const CASES: AuditCase[] = [
     printed: { value: "-850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
     now: { value: I, unit: I, scope: I, stored: null },
+    expected: { value: I },
+  },
+  {
+    id: "B15",
+    todo: "T3",
+    title: "a hyphen after a unit that ends in e",
+    page: "0.75 tCO2e-1.25 tCO2e",
+    printed: { value: "1.25", unit: T },
+    now: { value: "failed", unit: I, stored: null },
     expected: { value: I },
   },
 
@@ -671,7 +687,8 @@ const CASES: AuditCase[] = [
   // scope's own digit is a number like any other. Stage 2 (H13, H14, H16 to
   // H23, H26 to H28 and H30): the unit word lists and the symbol guards are gone, so the
   // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
-  // value is checked by presence.
+  // value is checked by presence. H31 and H32: a number is read without a hyphen
+  // glued after a letter or digit.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -952,6 +969,25 @@ const CASES: AuditCase[] = [
     printed: { value: "196,407", unit: T, year: "2022" },
     reading: { sign: "negative" },
     now: { value: V, unit: I, year: "failed", stored: null },
+  },
+  {
+    id: "H31",
+    title: "a scope from another column than the end of a hyphen range",
+    known:
+      "The number is now read without the glued hyphen, so the value verifies and the scope from another column reaches the existing table mismatch rule, as in H23.",
+    page: RANGE_CELL,
+    evidence: cell("Residential", "Scope 1 (tCO2e)", "1,100-1,200"),
+    printed: { value: "1,200", unit: T, scope: "Scope 2" },
+    now: { value: V, unit: I, scope: "failed", stored: null },
+  },
+  {
+    id: "H32",
+    title: "the digit of a negative exponent claimed as the amount",
+    known:
+      "The digit after a glued hyphen is now a number on its own, like any label digit; taking it for the amount is the model's mistake, as in H12.",
+    page: "850 tCO2e person-1",
+    printed: { value: "1", unit: T },
+    now: { value: V, unit: I, stored: null },
   },
 
   // Controls: a fix must leave these as they are.

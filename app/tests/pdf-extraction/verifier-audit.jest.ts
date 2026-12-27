@@ -15,8 +15,8 @@
  * them again when the guards they depend on leave (stages 2 and 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12 to H18, may be
- * one in B8, and is correct in every other case. `stored` is the amount after
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5, H12 to H20, H22 and
+ * H23, may be one in B8 and H21, and is correct in every other case. `stored` is the amount after
  * unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -136,6 +136,16 @@ const SPACE_GROUPED_CELL = [
   "| Residential buildings | 1 850 |",
 ].join("\n");
 
+const BRACKETED_CELL = [
+  "| Sector | Scope 1 (tCO2e) | Scope 2 (tCO2e) |",
+  "| --- | --- | --- |",
+  "| Land use | (196,407) | 800 |",
+].join("\n");
+const POPULATION_IN_THOUSANDS = [
+  "| City | Population ('000) |",
+  "| --- | --- |",
+  "| Springfield | 125 |",
+].join("\n");
 const LABEL_DIGIT_IN_ROW = [
   "| Sector | Scope 1 (tCO2e) |",
   "| --- | --- |",
@@ -220,16 +230,18 @@ const CASES: AuditCase[] = [
     title: "a dash between a year and the amount",
     page: "2022 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, year: "2022" },
-    now: { value: I, unit: I, year: I, stored: null },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
     expected: { value: V, unit: V, year: V },
   },
   {
     id: "B5",
-    todo: "T4",
+    // The value was T4. The unit waits for T5: the label's digit counts as
+    // another number next to it.
+    todo: "T5",
     title: "a dash between a numbered label and the amount",
     page: "Zone 3 - 1,200 tCO2e",
     printed: { value: "1,200", unit: T },
-    now: { value: I, unit: I, stored: null },
+    now: { value: V, unit: I, stored: null },
     expected: { value: V, unit: V },
   },
   {
@@ -279,6 +291,26 @@ const CASES: AuditCase[] = [
     reading: { sign: "positive" },
     now: { value: I, unit: I, scope: I, stored: null },
     expected: { value: I },
+  },
+
+  {
+    id: "B11",
+    todo: "T4",
+    title: "a dash after the scope's digit, the amount read without it",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "850", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: I, scope: I, stored: null },
+    expected: { value: V },
+  },
+  {
+    id: "B12",
+    todo: "T4",
+    title: "an amount in accounting brackets",
+    page: "Land use: (196,407) tCO2e",
+    printed: { value: "196,407", unit: T },
+    reading: { sign: "negative" },
+    now: { value: V, unit: I, stored: null },
+    expected: { value: V, stored: null },
   },
 
   // 3. Sentence reading.
@@ -479,7 +511,7 @@ const CASES: AuditCase[] = [
     ...population,
     page: "Class K: 125 schools",
     printed: { value: "125" },
-    now: { value: I, stored: null },
+    now: { value: V, stored: null },
     expected: { value: V },
   },
   {
@@ -490,7 +522,7 @@ const CASES: AuditCase[] = [
     // No space in the amount: a space-grouped one is inconclusive anyway.
     page: "Stav k roku 2023: 125000 obyvatel",
     printed: { value: "125000" },
-    now: { value: I, stored: null },
+    now: { value: V, stored: null },
     expected: { value: V },
   },
 
@@ -572,7 +604,7 @@ const CASES: AuditCase[] = [
     id: "H1",
     title: "the end of a range after a gas formula",
     known:
-      "The range guard no longer sees 850; a careful model reads this as a range.",
+      "No range guard is left (it already missed 850, glued to a label's digit); a careful model reads this as a range.",
     page: "Emissions CO2 850 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T },
     now: { value: V, unit: V, stored: STORED_1200 },
@@ -581,7 +613,7 @@ const CASES: AuditCase[] = [
     id: "H2",
     title: "the end of a range after a reference",
     known:
-      "The range guard no longer sees 200; a careful model reads this as a range.",
+      "No range guard is left (it already missed 200, glued to a label's digit); a careful model reads this as a range.",
     page: "Row I.1 200 - 850.2 tCO2e",
     printed: { value: "850.2", unit: T },
     now: { value: V, unit: I, stored: null },
@@ -590,7 +622,7 @@ const CASES: AuditCase[] = [
     id: "H3",
     title: "the end of a range after a glued scope",
     known:
-      "The range guard no longer sees 850; a careful model reads this as a range.",
+      "No range guard is left (it already missed 850, glued to a label's digit); a careful model reads this as a range.",
     page: "Residential Scope1 850 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
     now: { value: V, unit: I, scope: I, stored: null },
@@ -667,7 +699,7 @@ const CASES: AuditCase[] = [
     id: "H11",
     title: "an amount printed alone and also in a range after a gas formula",
     known:
-      "The range guard no longer sees the 850 of the range, and the total of 850 is a correct reading.",
+      "No range guard is left (it already missed the 850 of the range), and the total of 850 is a correct reading.",
     page: "Emissions CO2 850 – 1,200 tCO2e. Total: 850 tCO2e",
     printed: { value: "850", unit: T },
     now: { value: V, unit: I, stored: null },
@@ -690,7 +722,7 @@ const CASES: AuditCase[] = [
     id: "H13",
     title: "the start of a range whose unit is printed in two forms",
     known:
-      "The range guard knew the second unit only through the removed word lists; a correct reading is a range, which the field does not accept.",
+      "No range guard is left (it knew the second unit only through the removed word lists); a correct reading is a range, which the field does not accept.",
     page: "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.",
     printed: { value: "1.2", unit: "t CO2e", scope: "Scope 1" },
     now: { value: V, unit: I, scope: I, stored: null },
@@ -747,6 +779,58 @@ const CASES: AuditCase[] = [
     printed: { value: "1,200", unit: "tonnes" },
     reading: { unit: "t_CO2e" },
     now: { value: V, unit: V, stored: STORED_1200 },
+  },
+
+  {
+    id: "H19",
+    title: "a range read as one amount",
+    known:
+      "The range guard (`RANGE_JOIN`) is removed; a careful model reads this as a range, which the field does not accept.",
+    page: "Range 1,200 – 1,500 tCO2e",
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: I, stored: null },
+  },
+  {
+    id: "H20",
+    title: "a limit read as an amount",
+    known:
+      "The limit guard (`LIMIT_PREFIX`) is removed; a careful model reads this as a bound, which the field does not accept.",
+    page: "Emissions: < 50 tCO2e",
+    printed: { value: "50", unit: T },
+    now: { value: V, unit: V, stored: "50 t_CO2e" },
+  },
+  {
+    id: "H21",
+    title: "a minus applied to a value printed without one",
+    known:
+      "The range guard (`RANGE_JOIN`) is removed and code applies the model's sign; whether the dash is a minus is the model's reading.",
+    page: "Scope 1–850 tCO2e",
+    printed: { value: "850", unit: T, scope: "Scope 1" },
+    reading: { sign: "negative" },
+    now: { value: V, unit: I, scope: I, stored: null },
+  },
+  {
+    id: "H22",
+    title: "a header scale the model leaves out",
+    known:
+      "The scale guard for a field without conversion (`scaleSignal` in the cell's headers) is removed; a careful model returns the scale, which code then cannot place.",
+    ...population,
+    page: POPULATION_IN_THOUSANDS,
+    evidence: cell("Springfield", "Population ('000)", "125"),
+    printed: { value: "125" },
+    now: { value: V, stored: null },
+  },
+
+  {
+    id: "H23",
+    title: "a scope from another column than the bracketed amount",
+    known:
+      "The bracket rule no longer holds the value back, so the scope from another column reaches the existing table mismatch rule, as a plain cell always did; the model's scope is the mistake.",
+    page: BRACKETED_CELL,
+    evidence: cell("Land use", "Scope 1 (tCO2e)", "(196,407)"),
+    printed: { value: "196,407", unit: T, scope: "Scope 2" },
+    reading: { sign: "negative" },
+    now: { value: V, unit: I, scope: "failed", stored: null },
   },
 
   // Controls: a fix must leave these as they are.

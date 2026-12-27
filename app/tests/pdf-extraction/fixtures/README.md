@@ -129,7 +129,7 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 
 | Rule                                                             | Wrong reading                                | Counted as      | Cases per language |
 | ---------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------ |
-| `RATE`                                                           | per-capita read as `["absolute"]`            | wronglyAccepted | 3                  |
+| `RATE`                                                           | per-capita read as `["absolute"]`            | wronglyAccepted | 4                  |
 | `LIMIT_PREFIX`                                                   | "about", "less than" read as `["absolute"]`  | wronglyAccepted | 5                  |
 | `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2 en; 1 pt, 1 es   |
 | `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT` | the `other_year` year read as `reporting`    | wronglyAccepted | 1 each             |
@@ -137,8 +137,9 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 | `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
 | `SCALE`                                                          | "million" read as `multiplier: 1000`         | wronglyAccepted | 2                  |
 
-The slash rate and the dash range have another code check, so they are
-`not_verified` under any reading. The "did not reach" bound has none: it stays
+The dash range ("10-15 tCO2e") is `not_verified` under any reading, because the
+unit does not follow its first amount. The slash rate has no code check. Nor
+has the "did not reach" bound: it stays
 `not_verified` under the `NEGATION` wrong reading only because that patch keeps
 the careful reading's quantity `["bound"]`; read as `affirmed` with
 `["absolute"]`, "Scope 1 emissions did not reach 1200 tCO2e." verifies.
@@ -152,20 +153,20 @@ How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
 limit word, `negated` for a denial, and `period` `other` or `unclear` for a
 year that is not the reporting period; each leaves the value or the year
-inconclusive. The `LIMIT_PREFIX` symbols (`<`, `>`, `≤`, `≥`, `~`, `≈`, `&lt;`), the
-`RATE` slash, exponent and multiplication-dot forms and the dash range joins
-remain code checks with their own tests.
+inconclusive. The same holds for the symbols: `<`, `≤` or `~` before the amount,
+a slash or a negative exponent after the unit and a dash between two amounts
+have no code check either.
 
 ### Notation the verifier reads
 
 Regex in the verifier reads no word of any language: what words mean is the
-model's interpretation. The shared core knows no domain. On its own it reads
-only digits, symbols, punctuation, whitespace, markup and these symbols:
+model's interpretation, and so is what the symbols around a number mean (a
+limit, a range, a share, a rate, a scale, a negative in brackets). The shared
+core knows no domain. On its own it reads only digits, punctuation, whitespace,
+markup and these shapes:
 
-- `verify-evidence.ts`: `MULTIPLIER` and `SCALED` (k, Gg, Mg, '000, 000s,
-  x1000, ×10³); `PERCENT` (`%`); `LABEL_NUMBER` (a plain list number before a
-  row label: "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year
-  header).
+- `verify-evidence.ts`: `LABEL_NUMBER` (a plain list number before a row label:
+  "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year header).
 - A value verifies only when the edges of its number are certain from
   characters alone. It is inconclusive next to whitespace on the same line that
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),
@@ -192,8 +193,7 @@ Everything domain-specific comes from the field's adapter:
   after amounts by it, and digits followed by such a unit are an amount, not
   a year. A marked unit in a column header that is not the model's printed
   unit leaves the unit claim inconclusive. Without a mark (or without a
-  conversion) the unit claim is checked only where it is printed, and a dash
-  between two amounts is read as a range.
+  conversion) the unit claim is checked only where it is printed.
 - `UnitConversion.rules`: its keys are the units the model chooses from in
   `interpretation.unit`, with `other` and `unclear` (`unitReadings`,
   `buildCandidateSchema`). The key exists only when the adapter declares the
@@ -206,11 +206,12 @@ Everything domain-specific comes from the field's adapter:
   the scope claim. The prompt text that teaches them is the adapter's.
 - `AdapterField.acceptedScopes`: the `interpretation.scope` readings under
   which the scope claim verifies; without a list none does.
-- A scale, share or rate written in words is the model's to report: a share
-  or rate in `quantity`, a scale in `printed.scale` ("millones" of "5
-  millones") with what it is worth in `interpretation.multiplier` (a power of
-  ten from 10 to 10^12, which the schema enforces). Code checks only that the
-  model's scale string is printed right after the amount in the quote, with
+- A scale, share, rate, limit or range, in words or symbols, is the model's to
+  report: a scale in `printed.scale` ("millones" of "5 millones") with what it
+  is worth in `interpretation.multiplier` (a power of ten from 10 to 10^12,
+  which the schema enforces), the others in `quantity`, whose kinds the field
+  accepts or not (`acceptedQuantities`). Code checks only that the model's
+  scale string is printed right after the amount in the quote, with
   only whitespace between and no letter or digit glued after it, or, for a
   table cell, in the cited column header where it can scale the column: right
   before a unit ("million tonnes CO2e"), right after one ("tCO2e
@@ -223,12 +224,10 @@ Everything domain-specific comes from the field's adapter:
   model's own scale, in prose ("1,2 millones tCO2e"), in a cell and in a
   column header ("million tonnes CO2e"); any other word right before a header
   unit ("thousand tonnes CO2e" without the
-  model's scale) leaves that unit inconclusive. A range repeats its unit text
-  after both amounts ("1.2 million tonnes CO2e – 1.5 million tonnes CO2e"),
-  compared literally as a whole token ("t" does not repeat in "tonnes"), or
-  prints the model's unit spaced in two ways ("1.2 t CO2e – 1.5 tCO2e"); in two
-  other forms ("1.2 t CO2e – 1.5 tonnes CO2e") it is no range to code. Accepted until the second reading (PR 3): a scale the model leaves
-  out goes unnoticed, so "Población: 5 millones." with no scale verifies 5,
+  model's scale) leaves that unit inconclusive. Accepted until the second
+  reading (PR 3): a range, limit, share or rate the model reads as absolute
+  verifies, and a scale it leaves out goes unnoticed, so "Población: 5
+  millones." with no scale verifies 5,
   and 1.25 under "Scope 1 tCO2e (thousands)" with no scale verifies 1.25 t.
   The regression examples are in `two-field-adapter.jest.ts` (English,
   Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE`

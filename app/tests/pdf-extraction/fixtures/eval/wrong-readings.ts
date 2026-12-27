@@ -12,9 +12,9 @@ type WrongReading = {
  * `effect` is how the scoring helper must count it where no code check also
  * catches the sentence: a wrong reading that verifies is "wronglyAccepted",
  * one that leaves a verifiable row inconclusive is "wronglyRejected". QUANTITY_SET
- * (a dash range) has none: the range check in code leaves it inconclusive
- * under any reading.
- * The same holds for the slash rate; the "did not reach" bound has no code check.
+ * (a dash range) has none: the unit does not follow the first amount, so the
+ * unit claim is inconclusive under any reading.
+ * The slash rate and the "did not reach" bound have no code check.
  */
 export const WRONG_READINGS: Record<string, WrongReading[]> = {
   // "1.2 tCO2e per capita" read as a plain amount.

@@ -28,14 +28,15 @@ const REMOVED_RULES = [
   "REPORTING_SUBJECT",
   "PUBLICATION_YEAR",
 ];
-// Cases per language the wrong reading turns into a wrong outcome: the slash
-// rate and the dash range have another code check; the "did not reach" bound
+// Cases per language the wrong reading turns into a wrong outcome. The dash
+// range ("10-15 tCO2e") stays inconclusive under any reading because the unit
+// does not follow its first amount; the "did not reach" bound
 // stays inconclusive only because the NEGATION patch keeps its quantity ["bound"].
 // The Portuguese and Spanish "published after" sentences print a comma between
 // the amount and the year ("1.234.567 tCO2e, segundo ... 2023"), which the
 // same-clause check leaves inconclusive under any reading; the English one has none.
 const WRONG_OUTCOMES: Record<string, number | Record<Lang, number>> = {
-  "RATE wronglyAccepted": 3,
+  "RATE wronglyAccepted": 4,
   "LIMIT_PREFIX wronglyAccepted": 5,
   "PUBLICATION_YEAR wronglyAccepted": { en: 2, pt: 1, es: 1 },
   "EMISSIONS_SUBJECT wronglyAccepted": 1,
@@ -156,8 +157,8 @@ describe("scoring helper", () => {
       const other =
         effect === "wronglyAccepted" ? "wronglyRejected" : "wronglyAccepted";
       for (const lang of LANGS) {
-        // A code check that also catches the sentence (the slash rate) is
-        // not a wrong outcome whatever the reading says.
+        // A sentence a code check also catches is not a wrong outcome,
+        // whatever the reading says.
         const inLang = wrong.filter((c) => c.lang === lang);
         const counted = inLang.filter(
           (c) =>

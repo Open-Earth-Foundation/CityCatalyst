@@ -564,9 +564,8 @@ describe("text values in a table", () => {
 });
 
 describe("an unconverted population amount", () => {
-  // Without a conversion `unit: null` is the only way to a verified amount, so
-  // a scale, a percentage or a range printed around the number must not hide
-  // behind it.
+  // What the symbols and words around the number say (a scale, a share, a
+  // range) is the model's reading; code only checks that the number is printed.
   const populationIn = (
     value: string,
     evidence: Evidence,
@@ -582,13 +581,8 @@ describe("an unconverted population amount", () => {
       onPage(page, tables),
       "en-US",
     ).observations[0];
-  const INCONCLUSIVE = {
-    status: "inconclusive",
-    issue: "visual_review_required",
-  };
 
-  // Code reads scale and percent symbols only; a scale or share written in
-  // words, in any language, is the model's reading (see below).
+  // Each is a reading mistake: the model leaves the scale, share or range out.
   it.each([
     ["1.2", "The city had 1.2k residents", "The city had 1.2k residents."],
     ["1.2", "The city had 1.2", "The city had 1.2k residents in 2024."],
@@ -597,12 +591,17 @@ describe("an unconverted population amount", () => {
     ["12.5", "Share: 12.5% of residents", "Share: 12.5% of residents"],
     ["12.5", "Share (%): 12.5", "Share (%): 12.5"],
     ["100", "Use was 100 MWh – 200 MWh.", "Use was 100 MWh – 200 MWh."],
-  ])("never verifies %s in %j", (value, quote, page) => {
-    const o = populationIn(value, textEvidence("ev_1", quote), page);
-    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
-    expect(o.verification.status).not.toBe("verified");
-    expect(o.parsed).toBeNull();
-  });
+  ])(
+    "verifies %s in %j read as an absolute amount without a scale",
+    (value, quote, page) => {
+      const o = populationIn(value, textEvidence("ev_1", quote), page);
+      expect(o.verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
+      expect(o.parsed?.value).toBe(value);
+    },
+  );
 
   /** One population amount in its own sentence, read as the model reads it. */
   const populationRead = (
@@ -630,6 +629,7 @@ describe("an unconverted population amount", () => {
   it.each([
     "Use was 100 MWh to 200 MWh per year.",
     "From 100 residents to 200 residents.",
+    "Use was 100 MWh – 200 MWh.",
   ])("leaves the range the model reads in %j inconclusive", (quote) => {
     const o = populationRead(quote, ["range"]);
     expect(o.verification.fields.value).toEqual({
@@ -662,8 +662,12 @@ describe("an unconverted population amount", () => {
     },
   );
 
-  it("leaves a share written in words inconclusive when the model reads a share", () => {
-    const o = populationRead("Share: 100 per cent of residents.", ["share"]);
+  it.each([
+    "Share: 100 per cent of residents.",
+    "Share: 100% of residents.",
+    "Share (%): 100",
+  ])("leaves the share the model reads in %j inconclusive", (quote) => {
+    const o = populationRead(quote, ["share"]);
     expect(o.verification.fields.value).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
@@ -680,7 +684,7 @@ describe("an unconverted population amount", () => {
     });
   });
 
-  it("verifies a range joined by a word when the model reads an absolute amount (UNKNOWN_UNIT_RANGE_JOIN no longer reads 'to')", () => {
+  it("verifies a range joined by a word when the model reads an absolute amount", () => {
     const o = populationRead("From 100 residents to 200 residents.", [
       "absolute",
     ]);
@@ -690,7 +694,7 @@ describe("an unconverted population amount", () => {
     });
   });
 
-  it("never verifies a cell under the header Population ('000)", () => {
+  it("verifies a cell under the header Population ('000) when the model leaves the scale out", () => {
     const header = "Population ('000)";
     const o = populationIn(
       "125",
@@ -705,9 +709,23 @@ describe("an unconverted population amount", () => {
       `| City | ${header} |\n| --- | --- |\n| Springfield | 125 |`,
       [{ id: "t1", headers: ["City", header], rows: [["Springfield", "125"]] }],
     );
-    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
-    expect(o.verification.status).not.toBe("verified");
-    expect(o.parsed).toBeNull();
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+    expect(o.parsed?.value).toBe("125");
+  });
+
+  it.each([
+    ["125", "Class K: 125 schools"],
+    ["125000", "Stav k roku 2023: 125000 obyvatel"],
+    ["12.5", "Share of residents: 12.5%"],
+  ])("verifies %s in %j", (value, quote) => {
+    const o = populationIn(value, textEvidence("ev_1", quote), quote);
+    expect(o.verification.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
   });
 
   it("verifies a plain count without a unit", () => {
@@ -837,6 +855,49 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
       ]),
     );
     expect(result.observations[0].parsed).toBeNull();
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        detail: expect.objectContaining({ check: "scale_not_in_quote" }),
+      }),
+    );
+  });
+
+  it("leaves a scale in a population header, which code cannot place, inconclusive", () => {
+    const header = "Population ('000)";
+    const result = run(
+      {
+        observations: [
+          {
+            ...observation("population", "125", "ev_1"),
+            printed: { value: "125", unit: null, year: null, scale: "'000" },
+            interpretation: {
+              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              multiplier: 1000,
+            },
+          },
+        ],
+        evidence: [
+          {
+            id: "ev_1",
+            page: 1,
+            printedPageLabel: null,
+            kind: "table",
+            quote: "125",
+            locator: { rowLabel: "Springfield", columnHeader: header },
+          },
+        ],
+        pagesReviewed: [{ fieldId: "population", pages: [1] }],
+      },
+      onPage(`| City | ${header} |\n| --- | --- |\n| Springfield | 125 |`, [
+        { id: "t1", headers: ["City", header], rows: [["Springfield", "125"]] },
+      ]),
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_unsupported",
+    });
+    expect(o.parsed).toBeNull();
     expect(result.issues).toContainEqual(
       expect.objectContaining({
         detail: expect.objectContaining({ check: "scale_not_in_quote" }),

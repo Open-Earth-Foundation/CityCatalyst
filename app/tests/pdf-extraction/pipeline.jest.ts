@@ -281,6 +281,58 @@ describe("checked evidence for a single observation", () => {
     });
   });
 
+  describe("symbols the model reads in a table", () => {
+    const inTable = (
+      columnHeader: string,
+      cell: string,
+      printed: Partial<Observation["printed"]>,
+      patch: Partial<Interpretation>,
+    ) =>
+      checkResult(
+        `| Sector | ${columnHeader} |\n| --- | --- |\n| Residential | ${cell} |`,
+        {
+          id: "cell",
+          page: 1,
+          kind: "table",
+          quote: cell,
+          locator: { rowLabel: "Residential", columnHeader },
+        },
+        { scope: null, ...printed },
+        { unit: "cell" },
+        [],
+        ghgiAdapter,
+        { ...AFFIRMED_AMOUNT, ...patch },
+        undefined,
+        "en-US",
+      ).observations[0];
+
+    it("multiplies by the model's scale symbol in the header", () => {
+      const observation = inTable(
+        "Emissions (tCO2e) (k)",
+        "1,200",
+        { value: "1,200", scale: "k" },
+        { multiplier: 1000 },
+      );
+      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized).toEqual(
+        expect.objectContaining({ value: "1200000", unit: "t_CO2e" }),
+      );
+    });
+
+    it("verifies an amount in accounting brackets but stores nothing", () => {
+      const observation = inTable(
+        "Scope 1 (tCO2e)",
+        "(196,407)",
+        { value: "196,407" },
+        { sign: "negative" },
+      );
+      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
+      expect(observation.normalized).toBeNull();
+    });
+  });
+
   describe("the unit reading picks the conversion", () => {
     const [ghgiField] = ghgiAdapter.fields;
     const TONNES = { rule: "identity@1", places: 0 };
@@ -644,7 +696,7 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe("1.25");
   });
 
-  it.each(["(per capita)", "– per capita"])(
+  it.each(["(per capita)", "– per capita", ")/person", "person⁻¹"])(
     "leaves the per-unit amount the model reads past the quote in %s inconclusive",
     (qualifier) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
@@ -665,7 +717,7 @@ describe("checked evidence for a single observation", () => {
   );
 
   it.each([")/person", "(x 10^3)", "[× 10³]", "(10^3)"])(
-    "checks past a prose quote for the unit qualifier %s",
+    "stores the amount before %s when the model reads it as absolute, without a scale",
     (qualifier) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
       const observation = check(
@@ -674,14 +726,18 @@ describe("checked evidence for a single observation", () => {
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-      expect(observation.normalized).toBeNull();
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
     },
   );
 
-  it.each(["Scope 1 (tCO2e) / person", "Scope 1 (tCO2e) (x 10^3)"])(
-    "does not inherit an absolute unit from %s",
-    (columnHeader) => {
+  // The digits of "10^3" are another number in the header.
+  it.each([
+    ["Scope 1 (tCO2e) / person", "verified", "1.25"],
+    ["Scope 1 (tCO2e) (x 10^3)", "inconclusive", undefined],
+  ])(
+    "checks the unit under %s when the model reads an absolute amount",
+    (columnHeader, unit, stored) => {
       const observation = table(
         "1.25",
         {},
@@ -689,8 +745,8 @@ describe("checked evidence for a single observation", () => {
         [],
         columnHeader,
       );
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-      expect(observation.normalized).toBeNull();
+      expect(observation.verification.fields.unit?.status).toBe(unit);
+      expect(observation.normalized?.value).toBe(stored);
     },
   );
 
@@ -939,55 +995,46 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe("1.25");
   });
 
-  it("does not take a unit that only starts the next one as repeated: 1,200 t – 1,500 tonnes CO2e", () => {
-    // "t" is not the unit printed after 1,500, so no repeated unit makes it a
-    // range; that it is one is the model's reading (`quantity`).
-    const quote = "Scope 1 emissions were 1,200 t – 1,500 tonnes CO2e.";
-    const observation = check(
-      quote,
-      { id: "sentence", page: 1, kind: "text", quote },
-      { value: "1,200", unit: "t" },
-      { scope: "sentence", unit: "sentence" },
-    );
-    expect(observation.verification.fields.value).toEqual({
-      status: "verified",
-      method: "exact_text",
-    });
-  });
+  it.each([
+    ["1,200", "t", "1,200 t – 1,500 tonnes CO2e"],
+    ["1.2", "t CO2e", "1.2 t CO2e – 1.5 tonnes CO2e"],
+  ])(
+    "verifies %s %s at the start of the range %s when the model reads an absolute amount",
+    (value, unit, range) => {
+      const quote = `Scope 1 emissions were ${range}.`;
+      const observation = check(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value, unit },
+        { scope: "sentence", unit: "sentence" },
+      );
+      expect(observation.verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
+    },
+  );
 
-  it("verifies the start of a range whose unit is printed in two forms when the model reads an absolute amount", () => {
-    // Code knows only the model's printed unit, "t CO2e", so "tonnes CO2e" after
-    // the second amount joins no range; that it is one is the model's reading.
-    const quote = "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.";
-    const observation = check(
-      quote,
-      { id: "sentence", page: 1, kind: "text", quote },
-      { value: "1.2", unit: "t CO2e" },
-      { scope: "sentence", unit: "sentence" },
-    );
-    expect(observation.verification.fields.value).toEqual({
-      status: "verified",
-      method: "exact_text",
-    });
-  });
-
-  it("leaves a range of amounts that repeat their scale and unit inconclusive", () => {
-    const quote =
-      "Scope 1 emissions were 1.2 million tonnes CO2e – 1.5 million tonnes CO2e.";
-    const observation = check(
-      quote,
-      { id: "sentence", page: 1, kind: "text", quote },
-      { value: "1.2", unit: "tonnes CO2e", scale: "million" },
-      { scope: "sentence", unit: "sentence" },
-      [],
-      { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
-    );
-    expect(observation.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-    expect(observation.normalized).toBeNull();
-  });
+  it.each<[Interpretation["quantity"], object]>([
+    [["absolute"], { status: "verified", method: "exact_text" }],
+    [["range"], { status: "inconclusive", issue: "interpretation_flagged" }],
+  ])(
+    "follows the reading %j of amounts that repeat their scale and unit",
+    (quantity, value) => {
+      const quote =
+        "Scope 1 emissions were 1.2 million tonnes CO2e – 1.5 million tonnes CO2e.";
+      const observation = check(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value: "1.2", unit: "tonnes CO2e", scale: "million" },
+        { scope: "sentence", unit: "sentence" },
+        [],
+        { ...AFFIRMED_AMOUNT, quantity, multiplier: 1_000_000 },
+      );
+      expect(observation.verification.fields.value).toEqual(value);
+      expect(observation.normalized).toBeNull();
+    },
+  );
 
   it.each([["2022", "1.25 tCO2e", "tCO2e", "1.25"]])(
     "verifies the supported unit in %s with cell %s",
@@ -1159,10 +1206,9 @@ describe("checked evidence for a single observation", () => {
       "Scope 1 emissions were between 0.75 and 1.25 tCO2e in 2022.",
       ["range"],
     ],
-    // Symbols stay a code check: an absolute reading is still inconclusive.
-    ["Scope 1 emissions were < ", "1.25 tCO2e in 2022.", ["absolute"]],
+    ["Scope 1 emissions were < ", "1.25 tCO2e in 2022.", ["bound"]],
     ["Scope 1 emissions were at least ", "1.25 tCO2e in 2022.", ["bound"]],
-    ["Scope 1 emissions were 0.75–", "1.25 tCO2e in 2022.", ["absolute"]],
+    ["Scope 1 emissions were 0.75–", "1.25 tCO2e in 2022.", ["range"]],
   ])(
     "keeps a bound unconverted when cited after %s",
     (before, valueQuote, quantity) => {
@@ -1182,18 +1228,42 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  it("does not convert a quoted upper bound or a range endpoint in a table", () => {
+  it.each(["Scope 1 emissions were < ", "Scope 1 emissions were 0.75–"])(
+    "verifies the amount cited after %s when the model reads an absolute amount",
+    (before) => {
+      const quote = "1.25 tCO2e in 2022.";
+      const observation = check(
+        before + quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { year: "2022" },
+        { unit: "sentence", year: "sentence" },
+        [],
+        reading(["absolute"], "reporting"),
+      );
+      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
+
+  it("stores an upper bound the model reads as absolute, but no range endpoint in a table", () => {
     const bound = prose("Scope 1 emissions were <1.25 tCO2e in 2022.", "1.25");
-    expect(bound.verification.fields.value?.status).toBe("inconclusive");
-    expect(bound.normalized).toBeNull();
+    expect(bound.verification.fields.value?.status).toBe("verified");
+    expect(bound.normalized?.value).toBe("1.25");
+    // The cell holds more than the amount, so it prints no unit of its own.
     const interval = table("1.25–1.50");
-    expect(interval.verification.fields.value?.status).toBe("inconclusive");
+    expect(interval.verification.fields.value?.status).toBe("verified");
+    expect(interval.verification.fields.unit?.status).toBe("inconclusive");
     expect(interval.normalized).toBeNull();
   });
 
-  it.each(["person⁻¹", "person^-1", "person−1"])(
-    "does not convert inverse-denominator units written %s",
-    (suffix) => {
+  // In a header, the digits of "^-1" are another number.
+  it.each([
+    ["person⁻¹", "1.25"],
+    ["person^-1", undefined],
+    ["person−1", "1.25"],
+  ])(
+    "stores an amount per %s when the model reads it as absolute",
+    (suffix, inHeader) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
       const observation = check(
         quote + " " + suffix,
@@ -1201,8 +1271,8 @@ describe("checked evidence for a single observation", () => {
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-      expect(observation.normalized).toBeNull();
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
       expect(
         table(
           "1.25",
@@ -1210,8 +1280,8 @@ describe("checked evidence for a single observation", () => {
           { scope: "cell", unit: "cell" },
           [],
           "Scope 1 (tCO2e " + suffix + ")",
-        ).normalized,
-      ).toBeNull();
+        ).normalized?.value,
+      ).toBe(inHeader);
     },
   );
 
@@ -1450,9 +1520,12 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized).toBeNull();
   });
 
-  it.each(["·capita⁻¹", "⋅person^-1"])(
-    "recognizes a denominator joined with a mathematical separator (%s)",
-    (suffix) => {
+  it.each([
+    ["·capita⁻¹", "1.25"],
+    ["⋅person^-1", undefined],
+  ])(
+    "stores an amount before the joined denominator %s when the model reads it as absolute",
+    (suffix, inHeader) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
       const observation = check(
         quote + suffix,
@@ -1460,7 +1533,7 @@ describe("checked evidence for a single observation", () => {
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.normalized).toBeNull();
+      expect(observation.normalized?.value).toBe("1.25");
       expect(
         table(
           "1.25",
@@ -1468,8 +1541,8 @@ describe("checked evidence for a single observation", () => {
           { scope: "cell", unit: "cell" },
           [],
           "Scope 1 (tCO2e" + suffix + ")",
-        ).normalized,
-      ).toBeNull();
+        ).normalized?.value,
+      ).toBe(inHeader);
     },
   );
 
@@ -1477,7 +1550,7 @@ describe("checked evidence for a single observation", () => {
     ["exceeded ", ["bound"]],
     ["was over ", ["bound"]],
     ["were 0.75 tCO2e to ", ["range"]],
-    ["were 0.75 tCO2e–", ["absolute"]],
+    ["were 0.75 tCO2e–", ["range"]],
   ])(
     "leaves a value preceded by %s inconclusive even when the quote starts at the number",
     (before, quantity) => {
@@ -1502,8 +1575,9 @@ describe("checked evidence for a single observation", () => {
     ["BETWEEN_JOIN", "Scope 1 emissions were between 0.75 and 1.25 tCO2e."],
     ["RANGE_JOIN", "Scope 1 emissions were 0.75 to 1.25 tCO2e."],
     ["REPEATED_UNIT_JOIN", "Scope 1 emissions were 0.75 tCO2e to 1.25 tCO2e."],
+    ["REPEATED_UNIT_JOIN", "Scope 1 emissions were 0.75 tCO2e–1.25 tCO2e."],
   ])(
-    "verifies the amount when the model reads an absolute amount where %s read words",
+    "verifies the amount when the model reads an absolute amount where %s left it inconclusive",
     (_rule, quote) => {
       const observation = check(
         quote,

@@ -692,27 +692,27 @@ describe("verifyObservations, value", () => {
     });
   });
 
-  it("leaves a number in spaced parentheses inconclusive", () => {
+  it("verifies a number in spaced parentheses", () => {
     const text = "Removals ( 196,407 ) tCO2e";
     const [v] = verify(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_text",
     });
   });
 
-  it("leaves a parenthesized number inconclusive", () => {
+  it("verifies a parenthesized number", () => {
     const text = "Removals (196,407) tCO2e";
     const [v] = verify(
       obs({ value: "196,407", quote: text }),
       pageMap({ page: 1, text, tables: [] }),
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_text",
     });
   });
 });
@@ -888,6 +888,8 @@ describe("the edges of a printed number", () => {
     ["Total 12345 678 tCO2e", "678"],
     ["Residential Scope1 1200.5 tCO2e", "1200.5"],
     ["Emissions Scope 1\n850 tCO2e", "850"],
+    // Uncertain in the range, but printed alone too.
+    ["Total 1  850 \u2013 900 t, that is 850 t", "850"],
   ])("verifies %j claimed as %j", (text, claim) => {
     expect(value(text, claim)).toEqual({
       status: "verified",
@@ -956,8 +958,6 @@ describe("the edges of a printed number", () => {
   it.each([
     ["**Scope 1**  850 tCO2e", "850"],
     ["Total 850  200 tCO2e", "850"],
-    // The range keeps the claim inconclusive although 850 is also printed alone.
-    ["Total 1  850 \u2013 900 t, that is 850 t", "850"],
   ])("leaves %j claimed as %j inconclusive", (text, claim) => {
     expect(value(text, claim)).toEqual({
       status: "inconclusive",
@@ -1041,6 +1041,79 @@ describe("the edges of a printed number", () => {
       );
     },
   );
+});
+
+describe("symbols around a number are the model's reading", () => {
+  const value = (text: string, claim: string) =>
+    verify(
+      obs({ value: claim, scope: null, unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    )[0].fields.value;
+
+  it.each([
+    ["2022 \u2013 1,200 tCO2e", "1,200"],
+    ["Zone 3 - 1,200 tCO2e", "1,200"],
+    ["Scope 1 - 1,200 tCO2e", "1,200"],
+    ["Scope 1\u2013850 tCO2e", "850"],
+    ["Emissions: < 50 tCO2e", "50"],
+    ["Emissions: \u2264 50 tCO2e", "50"],
+    ["Emissions: ~1,200 tCO2e", "1,200"],
+    ["Range 1,200 \u2013 1,500 tCO2e", "1,200"],
+    ["Range 1,200 \u2013 1,500 tCO2e", "1,500"],
+    ["Land use: (196,407) tCO2e", "196,407"],
+    ["Forest land\u20131,313 tCO2e", "1,313"],
+  ])("verifies %j claimed as %j", (text, claim) => {
+    expect(value(text, claim)).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
+  });
+
+  it("still leaves an exponent inconclusive", () => {
+    expect(value("Total 1.2e3 tCO2e", "1.2e3")).toEqual({
+      status: "inconclusive",
+      issue: "ambiguous_number_format",
+    });
+  });
+
+  it("verifies a unit followed by a denominator", () => {
+    const text = "Residential: 1,200 tCO2e/person";
+    const [v] = verify(
+      obs({ scope: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
+
+  it("verifies a header unit next to the model's scale symbol", () => {
+    const columnHeader = "Emissions (tCO2e) (k)";
+    const [v] = verify(
+      obs({
+        scope: null,
+        scale: "k",
+        quote: "1,200",
+        kind: "table",
+        locator: { rowLabel: "Residential", columnHeader },
+        interpretation: { ...AFFIRMED_AMOUNT, multiplier: 1000 },
+      }),
+      pageMap({
+        page: 1,
+        text: `| Sector | ${columnHeader} |\n| --- | --- |\n| Residential | 1,200 |`,
+        tables: [
+          {
+            id: "t1",
+            headers: ["Sector", columnHeader],
+            rows: [["Residential", "1,200"]],
+          },
+        ],
+      }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
 });
 
 describe("table value read from the cited cell", () => {
@@ -1485,7 +1558,7 @@ describe("table context", () => {
     });
   });
 
-  it("leaves a parenthesized cell inconclusive", () => {
+  it("verifies a parenthesized cell", () => {
     const negative = {
       id: "p46_t1",
       headers: ["Sector", "Scope 1"],
@@ -1496,8 +1569,45 @@ describe("table context", () => {
       pageMap({ page: 46, text: "...", tables: [negative] }),
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_cell",
+    });
+  });
+
+  // The value verifies whatever symbols its cell prints, so a scope the model
+  // took from another column is a mismatch, as it is for a plain cell.
+  it.each([
+    ["(196,407)", "196,407"],
+    ["< 50", "50"],
+    ["1,200\u20131,500", "1,200"],
+  ])("fails the scope of another column for the cell %j", (cell, value) => {
+    const table = {
+      id: "p46_t1",
+      headers: ["Sector", "Scope 1 (tCO2e)", "Scope 2 (tCO2e)"],
+      rows: [["I.1 Residential buildings", cell, "800"]],
+    };
+    const [v] = verify(
+      obs({
+        value,
+        unit: null,
+        scope: "Scope 2",
+        quote: cell,
+        page: 46,
+        kind: "table",
+        locator: {
+          rowLabel: "I.1 Residential buildings",
+          columnHeader: "Scope 1 (tCO2e)",
+        },
+      }),
+      pageMap({ page: 46, text: "...", tables: [table] }),
+    );
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+    expect(v.fields.scope).toEqual({
+      status: "failed",
+      issue: "context_mismatch",
     });
   });
 
@@ -1566,32 +1676,52 @@ describe("table context", () => {
     },
   );
 
-  it.each([
-    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
-    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
-    [["Sector", "Scope 1 (000s tCO2e)"]],
-    [["Sector", "Scope 1 (1000s tCO2e)"]],
-    [["Sector", "Scope 1 (x1000 tCO2e)"]],
-    [["Sector (tCO2e)", "Scope 1 ('000)"]],
-    [["Sector (tCO2e)", "Scope 1 (x1000)"]],
-    [["Sector (tCO2e)", "Scope 1 [\u00d710\u00b3]"]],
-    [["Sector ('000)", "Scope 1 (tCO2e)"]],
-  ])("does not verify tCO2e under a multiplier in %j", (headers) => {
+  const unitUnder = (headers: string[]) => {
     const table = {
       id: "p46_t1",
       headers,
       rows: [["I.1 Residential buildings", "196,407"]],
     };
-    const [v] = verify(
+    return verify(
       tableObs({ unit: "tCO2e" }),
       pageMap({ page: 46, text: "...", tables: [table] }),
-    );
-    expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
+    )[0];
+  };
+
+  it.each([
+    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
+    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
+    [["Sector", "Scope 1 (000s tCO2e)"]],
+    [["Sector", "Scope 1 (1000s tCO2e)"]],
+    [["Sector (tCO2e)", "Scope 1 ('000)"]],
+    [["Sector (tCO2e)", "Scope 1 (x1000)"]],
+    [["Sector (tCO2e)", "Scope 1 [\u00d710\u00b3]"]],
+  ])(
+    "does not verify tCO2e next to another number or away from the column in %j",
+    (headers) => {
+      const v = unitUnder(headers);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  it.each([
+    [["Sector", "Scope 1 (x1000 tCO2e)"]],
+    [["Sector ('000)", "Scope 1 (tCO2e)"]],
+  ])(
+    "verifies tCO2e under a multiplier the model left out in %j",
+    (headers) => {
+      const v = unitUnder(headers);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
 
   it("records quote_not_on_page when the table quote equals no cell", () => {
     const [v] = verify(tableObs({ value: "196,408", quote: "196,408" }), pages);
@@ -1758,10 +1888,10 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
     ["Removals ( **196,407** ) tCO2e"],
     ["Removals **(196,407)** tCO2e"],
     ["Removals (\u00ad196,407\u00ad) tCO2e"],
-  ])("leaves a parenthesized number inconclusive through marks: %j", (text) => {
+  ])("verifies a parenthesized number through marks: %j", (text) => {
     expect(value(text, "196,407")).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_text",
     });
   });
 
@@ -1775,9 +1905,8 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
 
 describe("verifyObservations, conversion without a unit mark", () => {
   // Without the mark the core cannot find units in headers or after amounts:
-  // the unit claim is checked only where it is printed, what is printed around
-  // it is the model's reading, and any dash between two amounts may join a
-  // range.
+  // the unit claim is checked only where it is printed, and what is printed
+  // around it is the model's reading.
   const [ghgiField] = ghgiAdapter.fields;
   const { unitMark: _mark, ...conversion } = ghgiField.conversion!;
   const noMark: AdapterField[] = [{ ...ghgiField, conversion }];
@@ -1785,6 +1914,7 @@ describe("verifyObservations, conversion without a unit mark", () => {
     status: "inconclusive",
     issue: "visual_review_required",
   };
+  const IN_HEADER = { status: "verified", method: "column_header" };
   const tableCell = (header: string) =>
     [
       obs({
@@ -1810,29 +1940,30 @@ describe("verifyObservations, conversion without a unit mark", () => {
     ] as const;
 
   it.each([
-    ["thousand t CO2e", { status: "verified", method: "column_header" }],
-    ["t CO2e/cap", { status: "verified", method: "column_header" }],
-    ["kt CO2e", INCONCLUSIVE],
+    ["thousand t CO2e", IN_HEADER, INCONCLUSIVE],
+    ["t CO2e/cap", IN_HEADER, IN_HEADER],
+    ["kt CO2e", INCONCLUSIVE, INCONCLUSIVE],
   ])(
     "verifies the unit under %j only when the header prints it",
-    (header, unit) => {
+    (header, unit, withMark) => {
       const [v] = verify(...tableCell(header), noMark);
       expect(v.fields.unit).toEqual(unit);
-      // The GHGI field, with its mark, verifies none of them.
-      expect(verify(...tableCell(header))[0].fields.unit?.status).not.toBe(
-        "verified",
-      );
+      // The GHGI field, with its mark, also reads the word before the unit.
+      expect(verify(...tableCell(header))[0].fields.unit).toEqual(withMark);
     },
   );
 
-  it("leaves an amount joined to another by a dash inconclusive", () => {
+  it("verifies an amount joined to another by a dash when the model reads an absolute amount", () => {
     const text = "0.75 t CO2e – 1,200 t CO2e";
     const [v] = verify(
       obs({ value: "1,200", unit: null, scope: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
       noMark,
     );
-    expect(v.fields.value).toEqual(INCONCLUSIVE);
+    expect(v.fields.value).toEqual({
+      status: "verified",
+      method: "exact_text",
+    });
   });
 });
 
@@ -1912,18 +2043,6 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
       "tCO2e",
     ],
     [
-      "Residential: 1,200 tCO2e/yr in Scope 1",
-      "Residential: 1,200 tCO2e/yr in Scope 1",
-      "1,200",
-      "tCO2e",
-    ],
-    [
-      "Residential: 1,200 tCO2e / resident in Scope 1",
-      "Residential: 1,200 tCO2e / resident in Scope 1",
-      "1,200",
-      "tCO2e",
-    ],
-    [
       "Scope 1 tCO2e for residential: 1,200 in 2022",
       "Scope 1 tCO2e for residential: 1,200",
       "1,200",
@@ -1938,7 +2057,7 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     });
   });
 
-  // A rate written in words is the model's reading, not a unit rule.
+  // A rate, in words or symbols, is the model's reading, not a unit rule.
   const PER_UNIT: Interpretation = {
     ...AFFIRMED_AMOUNT,
     quantity: ["per_unit"],
@@ -1948,6 +2067,8 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
   it.each([
     ["Residential: 1.2 tCO2e per capita in Scope 1", "1.2", "tCO2e"],
     ["Residential: 1,200 kg CO2e Per Person in Scope 1", "1,200", "kg CO2e"],
+    ["Residential: 1,200 tCO2e/yr in Scope 1", "1,200", "tCO2e"],
+    ["Residential: 1,200 tCO2e / resident in Scope 1", "1,200", "tCO2e"],
   ])(
     "leaves the per-unit amount the model reads in %j inconclusive",
     (text, value, unit) => {
@@ -1963,12 +2084,18 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     },
   );
 
-  it("verifies a rate written in words when the model reads an absolute amount (RATE no longer reads 'per')", () => {
-    const text = "Residential: 1.2 tCO2e per capita in Scope 1";
-    const v = prosePage(text, text, "1.2", "tCO2e");
-    expect(v.status).toBe("verified");
-    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
-  });
+  it.each([
+    ["Residential: 1.2 tCO2e per capita in Scope 1", "1.2"],
+    ["Residential: 1,200 tCO2e/yr in Scope 1", "1,200"],
+    ["Residential: 1,200 tCO2e / resident in Scope 1", "1,200"],
+  ])(
+    "verifies the rate in %j when the model reads an absolute amount",
+    (text, value) => {
+      const v = prosePage(text, text, value, "tCO2e");
+      expect(v.status).toBe("verified");
+      expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    },
+  );
 
   it.each([
     ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200"],
@@ -2000,6 +2127,7 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
   it.each([
     [["Sector", "Scope 1 (tCO2e per capita)"]],
     [["Sector (tCO2e per capita)", "Scope 1"]],
+    [["Sector", "Scope 1 (tCO2e/cap)"]],
   ])(
     "leaves the per-unit amount the model reads under %j inconclusive",
     (headers) => {
@@ -2012,12 +2140,12 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
     },
   );
 
-  it("leaves a per-unit header written with a slash inconclusive", () => {
+  it("verifies the unit of a per-unit header when the model reads an absolute amount", () => {
     const v = perUnitTable(["Sector", "Scope 1 (tCO2e/cap)"]);
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "column_header",
     });
   });
 });
@@ -2267,6 +2395,7 @@ describe("page text after the quote (R30, R32)", () => {
       "Scope 1 residential: 1.2 tCO2e per capita",
       "Scope 1 residential: 1.2 tCO2e",
     ],
+    ["Residential 1.2 tCO2e/yr in Scope 1", "Residential 1.2 tCO2e"],
   ])(
     "leaves the per-unit amount the model reads after the quote in %j inconclusive",
     (text, quote) => {
@@ -2285,23 +2414,14 @@ describe("page text after the quote (R30, R32)", () => {
     },
   );
 
-  it.each([
-    [
+  it("verifies the unit before a rate the model left out", () => {
+    const v = check(
       "Residential 1,200 tCO2e/yr in Scope 1",
       "Residential 1,200 tCO2e",
       "1,200",
-    ],
-  ])(
-    "leaves the unit inconclusive for a rate printed after the quote in %j",
-    (text, quote, value) => {
-      const v = check(text, quote, value);
-      expect(v.fields.unit).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
-      });
-      expect(v.status).not.toBe("verified");
-    },
-  );
+    );
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+  });
 
   it.each([
     ["Residential buildings: 1,200 tCO2e in Scope 1", "1,200", "tCO2e", null],
@@ -2410,8 +2530,21 @@ describe("a multiplier right after the unit (R32)", () => {
       pageMap({ page: 1, text, tables: [] }),
     )[0];
 
+  it("leaves the unit inconclusive when its quote prints the digits of a multiplier", () => {
+    const text = "Residential 1,200 tCO2e ('000)";
+    const v = prose(text, text);
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.unit).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
+  // Code reads no scale, in words or symbols. The prompt asks the model to
+  // report a printed scale in printed.scale; whether it missed one is for the
+  // second reading.
   it.each([
-    ["Residential 1,200 tCO2e ('000)", "Residential 1,200 tCO2e ('000)"],
+    ["Residential 1,200 tCO2e (thousands)", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e ('000) in Scope 1", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e (000s) in Scope 1", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e [x1000]", "Residential 1,200 tCO2e"],
@@ -2421,32 +2554,30 @@ describe("a multiplier right after the unit (R32)", () => {
     ],
     ["Residential 1,200 tCO2e k in Scope 1", "Residential 1,200 tCO2e"],
     ["Residential 1,200 tCO2e \u2019000 in Scope 1", "Residential 1,200 tCO2e"],
-  ])("leaves the unit inconclusive for %j quoted as %j", (text, quote) => {
-    const v = prose(text, quote);
-    expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
-
-  it("verifies the unit before a scale written in words the model left out", () => {
-    // Code reads no scale word. The prompt asks the model to report a printed
-    // scale in printed.scale; whether it missed one is for the second reading.
-    const v = prose(
-      "Residential 1,200 tCO2e (thousands)",
-      "Residential 1,200 tCO2e",
-    );
-    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
-  });
-
-  it.each([
-    [["Sector", "Scope 1 (tCO2e) (x1000)"]],
-    [["Sector", "Scope 1 tCO2e ('000)"]],
-    [["Sector (tCO2e) (000s)", ""]],
   ])(
-    "leaves a header multiplier after the unit inconclusive: %j",
-    (headers) => {
+    "verifies the unit before a scale the model left out: %j quoted as %j",
+    (text, quote) => {
+      const v = prose(text, quote);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    },
+  );
+
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+  // Bare digits in the header are another number, whatever they scale.
+  it.each([
+    [
+      ["Sector", "Scope 1 (tCO2e) (x1000)"],
+      { status: "verified", method: "column_header" },
+    ],
+    [["Sector", "Scope 1 tCO2e ('000)"], INCONCLUSIVE],
+    [["Sector (tCO2e) (000s)", ""], INCONCLUSIVE],
+  ])(
+    "checks the unit before a header multiplier the model left out: %j",
+    (headers, unit) => {
       const [v] = verify(
         obs({
           value: "1,200",
@@ -2463,10 +2594,7 @@ describe("a multiplier right after the unit (R32)", () => {
         }),
       );
       expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.unit).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
-      });
+      expect(v.fields.unit).toEqual(unit);
     },
   );
 });
@@ -2687,22 +2815,20 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
     });
   const IN_HEADER = { status: "verified", method: "column_header" };
 
-  // A cell that holds more than the number leaves the unconverted value
-  // inconclusive too (R56): code cannot tell whether that text scales it.
   it.each([
-    ["Energy (MWh/yr)", "1,200", "verified", IN_HEADER],
-    ["Energy (MWh per capita)", "1,200", "verified", IN_HEADER],
-    ["Energy (MWh)", "1,200", "verified", IN_HEADER],
-    ["Energy (MWh)", "1,200 MWh", "inconclusive", UNIT_INCONCLUSIVE],
+    ["Energy (MWh/yr)", "1,200", IN_HEADER],
+    ["Energy (MWh per capita)", "1,200", IN_HEADER],
+    ["Energy (MWh)", "1,200", IN_HEADER],
+    ["Energy (MWh)", "1,200 MWh", IN_HEADER],
   ])(
     "checks the claim MWh under %s, cell %s, where it is printed",
-    (header, cell, value, unit) => {
+    (header, cell, unit) => {
       const [v] = verify(
         energyCell(header, cell),
         energyTable(header, cell),
         plainFields,
       );
-      expect(v.fields.value?.status).toBe(value);
+      expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual(unit);
       expect(v.status).not.toBe("verified");
     },
@@ -3167,14 +3293,13 @@ describe("the page clause around the quote", () => {
     },
   );
 
-  it("leaves the amount after another scope's digit and a dash inconclusive", () => {
-    // The "1 - 1200.5" before the amount reads like a range.
+  it("leaves the scope inconclusive when the amount follows another scope and a dash", () => {
     const v = context("Scope 1 - 1200.5 tCO2e - Scope 2 - 800.2 tCO2e", {
       value: "1200.5",
       scope: "Scope 2",
       quote: "1200.5 tCO2e - Scope 2",
     });
-    expect(v.fields.value).toEqual(INCONCLUSIVE);
+    expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual(INCONCLUSIVE);
     expect(v.status).toBe("inconclusive");
   });
@@ -3432,6 +3557,14 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
     ["Scope 1: 1,200 tCO2e", "1,200", "Scope 1", "tCO2e"],
     ["Scope 1 -1,313 tCO2e", "-1,313", "Scope 1", "tCO2e"],
     ["Scope 1 -4,313 tCO2e", "-4,313", "Scope 1", "tCO2e"],
+    ["Scope 1 - 1,200 tCO2e", "1,200", "Scope 1", "tCO2e"],
+    ["Scope 1 - 4,200 tCO2e", "4,200", "Scope 1", "tCO2e"],
+    ["Scope 1 \u2013 2,500 tCO2e", "2,500", "Scope 1", "tCO2e"],
+    ["Scope 1 \u2013 4,500 tCO2e", "4,500", "Scope 1", "tCO2e"],
+    ["Scope 2 - 3.5 MtCO2e", "3.5", "Scope 2", "MtCO2e"],
+    ["Scope 2 - 4.5 MtCO2e", "4.5", "Scope 2", "MtCO2e"],
+    ["Scope 1 - 1,956,185 tCO2e", "1,956,185", "Scope 1", "tCO2e"],
+    ["Scope 1 - 12,200 tCO2e", "12,200", "Scope 1", "tCO2e"],
   ])("verifies %j for the amount %s", (text, value, scope, unit) => {
     const v = line(text, value, scope, unit);
     expect(v.fields.value).toEqual({
@@ -3443,19 +3576,10 @@ describe("an amount after a scope label and a dash, comma or slash", () => {
     expect(v.status).toBe("verified");
   });
 
-  // A spaced dash after the scope's digit reads like a range, and a space
-  // inside the amount may group its digits or not.
+  // A space inside the amount may group its digits or not.
   it.each([
-    ["Scope 1 - 1,200 tCO2e", "1,200", "Scope 1", "tCO2e"],
-    ["Scope 1 - 4,200 tCO2e", "4,200", "Scope 1", "tCO2e"],
-    ["Scope 1 \u2013 2,500 tCO2e", "2,500", "Scope 1", "tCO2e"],
-    ["Scope 1 \u2013 4,500 tCO2e", "4,500", "Scope 1", "tCO2e"],
-    ["Scope 2 - 3.5 MtCO2e", "3.5", "Scope 2", "MtCO2e"],
-    ["Scope 2 - 4.5 MtCO2e", "4.5", "Scope 2", "MtCO2e"],
-    ["Scope 1 - 1,956,185 tCO2e", "1,956,185", "Scope 1", "tCO2e"],
     ["Scope 1 \u2014 1 200 tCO2e", "1 200", "Scope 1", "tCO2e"],
     ["Scope 1 \u2014 4 200 tCO2e", "4 200", "Scope 1", "tCO2e"],
-    ["Scope 1 - 12,200 tCO2e", "12,200", "Scope 1", "tCO2e"],
     ["Scope 1 - 2 900 tCO2e", "2 900", "Scope 1", "tCO2e"],
     ["Scope 1 / 2 900 tCO2e", "2 900", "Scope 1", "tCO2e"],
     ["Scope 1 -2 900 tCO2e", "-2 900", "Scope 1", "tCO2e"],
@@ -3610,57 +3734,57 @@ describe("a negative printed with a typographic dash", () => {
     },
   );
 
-  // A dash between two numbers is a range, not a sign.
+  // After a letter or a digit the grammar takes no typographic dash as a sign.
+  // Whether it joins a range, a label or a negative is the model's reading, here
+  // an absolute amount.
   it.each(DASHES.map((dash) => [code(dash), dash]))(
-    "keeps %s between two numbers a range",
+    "verifies the amount after %s and another number",
     (_code, dash) => {
       const v = prose(`Scope 1 emissions were 850${dash}900 tCO2e.`, "900");
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "exact_text",
       });
     },
   );
 
-  // Between a word and the digits it may be a sign or a joiner.
   it.each(DASHES.map((dash) => [code(dash), dash]))(
-    "leaves the amount after %s glued to a word inconclusive",
+    "verifies the amount after %s glued to a word",
     (_code, dash) => {
       const v = prose(
         `Scope 1 emissions from land${dash}1,313,386 tCO2e.`,
         "1,313,386",
       );
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "exact_text",
       });
     },
   );
 
   it.each(DASHES.map((dash) => [code(dash), dash]))(
-    "keeps %s after a repeated unit a range",
+    "verifies the amount after %s and a repeated unit",
     (_code, dash) => {
       const v = prose(
         `Scope 1 emissions were 0.75 tCO2e${dash}1.25 tCO2e.`,
         "1.25",
       );
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "exact_text",
       });
     },
   );
 
-  // After the scope's digit a spaced dash reads like a range.
   it.each(SIGNS.map((sign) => [code(sign), sign]))(
-    "leaves the amount after the scope's digit and the separator %s inconclusive",
+    "verifies the amount after the scope's digit and the separator %s",
     (_code, sign) => {
       const v = prose(`Scope 1 ${sign} 2,500 tCO2e`, "2,500");
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "exact_text",
       });
-      expect(v.status).toBe("inconclusive");
+      expect(v.status).toBe("verified");
     },
   );
 

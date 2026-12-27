@@ -5,13 +5,17 @@
  * resolves to inconclusive or failed, never to verified. A value verifies only
  * when the edges of its printed number are certain from characters alone (see
  * `valueMatches`), and nothing the model returns changes the text its value is
- * read from. Code does mechanical checks on digits, symbols, punctuation and
- * whitespace, the scale symbols and the notation the field's adapter supplies
- * (`labelNotation`, a conversion's `unitMark`), as listed in
- * tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no word
- * of any language: what the words around a value mean (a bound, a rate, a scale,
- * which date a year is, which scope a printed scope names, which unit a printed
- * unit is) is the model's interpretation, checked in interpretation.ts.
+ * read from. Code does mechanical checks on digits, punctuation and whitespace
+ * and on the notation the field's adapter supplies (`labelNotation`, a
+ * conversion's `unitMark`), as listed in tests/pdf-extraction/fixtures/README.md.
+ * It knows no domain and reads no word of any language, nor the symbols around
+ * a number: whether they make it a bound ("< 50"), a range ("1,200 – 1,500"),
+ * an approximation, a share, a rate, a scaled amount ("'000") or a negative in
+ * brackets, which date a year is, which scope a printed scope names and which
+ * unit a printed unit is are the model's interpretation
+ * (`interpretation.quantity`, `sign`, `multiplier` with `printed.scale`,
+ * `period`, `scope`, `unit`), checked in interpretation.ts. Until a second
+ * reading exists, nothing here catches a wrong one.
  */
 import type {
   AdapterField,
@@ -42,8 +46,7 @@ export interface ObservationVerification {
  * The units code knows for one observation: a unit text to the unit it is, or
  * null when code does not know it. For a field with a conversion the only unit
  * known is the model's own (see `modelUnit`). Fields without one read unit text
- * through `plainUnit`, but their range, scale and percent guards do not depend
- * on it.
+ * through `plainUnit`.
  */
 type UnitVocabulary = (printed: string | null) => string | null;
 
@@ -184,8 +187,8 @@ const SEVERITY: Record<FieldStatus, number> = {
 // normalization does not support scientific notation. A typographic dash
 // (U+2010 to U+2015) glued to the digits is a sign like the hyphen-minus,
 // unless a digit or letter comes before it: "850–900" and "0.75 tCO2e–1.25
-// tCO2e" may be ranges (see `qualifiedNumber`), so a value claimed with that
-// dash as its sign is uncertain (see `readings`).
+// tCO2e" may be ranges, so a value claimed with that dash as its sign is
+// uncertain (see `readings`).
 const NUMBER_RUN =
   /(?:[-\u2212]|(?<![\p{L}\p{N}])[\u2010-\u2015])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
 const EXPONENT = /[eE][-+\u2212]?\d+$/;
@@ -371,101 +374,18 @@ function valueMatches(
   return { tokens, uncertain };
 }
 
-// Symbols that bound or approximate the number after them. Bounds, ranges
-// and approximations written in words ("less than", "between ... and", "to",
-// "about") are the model's reading (`interpretation.quantity`), not code's.
-const LIMIT_PREFIX = /(?:[<>≤≥≲≳~≈]=?|&(?:lt|gt|le|ge);)\s*$/iu;
-// A typographic dash between a word and the digits may be a minus sign or a
-// joiner ("land–1,313", "tCO2e–1.25"): code cannot tell.
-const WORD_DASH = /\p{L}[\u2010-\u2015]$/u;
-const RANGE_JOIN = /^[\p{Zs}\t]*[-\u2010-\u2015−±][\p{Zs}\t]*$/u;
-const REPEATED_UNIT_JOIN =
-  /^([\p{L}\p{N}\p{Zs}-]+?)[\p{Zs}\t]*[-\u2010-\u2015−][\p{Zs}\t]*$/iu;
-// Without a unit mark (no conversion, or one without a mark) no unit is
-// known, so a dash joins a range whatever unit text sits before it:
-// "100 MWh – 200 MWh", "0.75 t CO2e – 1,200 t CO2e".
-const UNKNOWN_UNIT_RANGE_JOIN = /[-\u2010-\u2015−][\p{Zs}\t]*$/u;
-
-function qualifiedNumber(
-  text: string,
-  neighbors: Run[],
-  run: Run,
-  units: UnitVocabulary,
-  unit: UnitPatterns | null,
-): boolean {
-  const before = text.slice(0, run.start).replace(/[*\u00ad]/g, "");
-  if (LIMIT_PREFIX.test(before) || WORD_DASH.test(before)) return true;
-  const range = (left: Run, right: Run) => {
-    const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
-    // A unit printed after both amounts: the same text ("1.2 million tonnes
-    // CO2e – 1.5 million tonnes CO2e", whatever the vocabulary knows), or the
-    // model's unit spaced in two ways ("1.2 t CO2e – 1.5 tCO2e").
-    const repeated = REPEATED_UNIT_JOIN.exec(gap)?.[1].trim() ?? "";
-    return (
-      RANGE_JOIN.test(gap) ||
-      (unit === null && UNKNOWN_UNIT_RANGE_JOIN.test(gap)) ||
-      (repeated !== "" && startsWithToken(text.slice(right.end), repeated)) ||
-      (repeated !== "" &&
-        unit !== null &&
-        units(repeated) !== null &&
-        units(unit.afterAmount.exec(text.slice(right.end))?.[1] ?? null) !==
-          null) ||
-      (gap === "" && /^[-\u2212]/u.test(right.text))
-    );
-  };
-  const i = neighbors.findIndex((candidate) => candidate.start === run.start);
-  if (i < 0) return false;
-  return (
-    (i > 0 && range(neighbors[i - 1], run)) ||
-    (i + 1 < neighbors.length && range(run, neighbors[i + 1]))
-  );
-}
-
 /**
- * Verified only by a bare token with certain edges: "(196,407)" may be a
- * negative in accounting notation. A `joined` token verifies nothing, but the
- * guards still read it. An unconverted amount is kept as printed, with no unit
- * to carry a scale, so a multiplier symbol or percent sign after it ("1.2k",
- * "12.5%") or a scale in its own label ("Population ('000): 125") leaves it
- * inconclusive.
- * A scale written in words ("1.2 million") is the model's reading.
- * The text after the run is read past the end of the quote.
+ * Verified only by a token with certain edges: a `joined` one verifies nothing.
+ * What kind of amount the number is, whatever is printed around it, is the
+ * model's reading.
  */
 function numberOutcome(
   runs: (Run & Partial<Token>)[],
-  text: string,
   method: FieldOutcome["method"],
-  units: UnitVocabulary,
-  unconverted: boolean,
-  unit: UnitPatterns | null,
 ): FieldOutcome {
   if (runs.some((r) => EXPONENT.test(r.text)))
     return inconclusive("ambiguous_number_format");
-  if (runs.length > 0) {
-    const neighbors = numberRuns(text);
-    if (runs.some((r) => qualifiedNumber(text, neighbors, r, units, unit)))
-      return inconclusive("visual_review_required");
-  }
-  if (
-    unconverted &&
-    runs.some((r) => {
-      const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
-      return (
-        SCALED.test(after) ||
-        PERCENT_AFTER.test(after) ||
-        scaleSignal(ownLabel(text.slice(0, r.start)))
-      );
-    })
-  )
-    return inconclusive("visual_review_required");
-  // OCR emphasis and soft hyphens may sit between the number and a bracket.
-  const enclosed = (r: Run) => {
-    const before = text.slice(0, r.start).replace(/[\s*\u00ad]+$/u, "");
-    const after = text.slice(r.end).replace(/^[\s*\u00ad]+/u, "");
-    return before.endsWith("(") && after.startsWith(")");
-  };
-  if (runs.some((r) => !r.joined && !enclosed(r)))
-    return { status: "verified", method };
+  if (runs.some((r) => !r.joined)) return { status: "verified", method };
   return runs.length > 0
     ? inconclusive("visual_review_required")
     : fail("number_not_in_quote");
@@ -612,9 +532,6 @@ function verifyValue(
   prose: string | undefined,
   value: string,
   tm: TextMatch,
-  units: UnitVocabulary,
-  unconverted: boolean,
-  unit: UnitPatterns | null,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   if (ev.kind === "table") {
@@ -652,24 +569,8 @@ function verifyValue(
       tokens.length + uncertain.length + printed.uncertain.length > 0
     )
       return inconclusive("visual_review_required");
-    const outcome = numberOutcome(
-      matches,
-      cell,
-      "exact_cell",
-      units,
-      unconverted,
-      unit,
-    );
-    // An unconverted amount verifies only as a bare cell whose own headers
-    // and row label carry no scale: "125" under "Population ('000)" is not 125.
-    const scaledCell =
-      unconverted &&
-      (!BARE_NUMBER.test(cell) ||
-        [table.headers[col], table.rows[row][0], table.headers[0]].some((h) =>
-          scaleSignal(tm.normalize(h)),
-        ));
-    return outcome.status === "verified" &&
-      (cell !== tm.normalize(ev.quote) || scaledCell)
+    const outcome = numberOutcome(matches, "exact_cell");
+    return outcome.status === "verified" && cell !== tm.normalize(ev.quote)
       ? inconclusive("visual_review_required")
       : outcome;
   }
@@ -711,14 +612,7 @@ function verifyValue(
   );
   if (tokens.length === 0 && uncertain.length > 0)
     return inconclusive("visual_review_required");
-  return numberOutcome(
-    tokens,
-    text,
-    raw ? "exact_text" : "normalized_text",
-    units,
-    unconverted,
-    unit,
-  );
+  return numberOutcome(tokens, raw ? "exact_text" : "normalized_text");
 }
 
 const LINE_BREAK_HYPHEN_AFTER = /^[-‐‑]\s/u;
@@ -913,11 +807,7 @@ function verifyTableContext(
     const namesUnit = (header: string) => unit?.inText.test(header) ?? false;
     const compatible = (found: string[]) =>
       claimed !== null && found.length > 0 && found.every((u) => u === claimed);
-    if (
-      ownHeader.qualified ||
-      labelHeader.scaled ||
-      (namesUnit(own) && !compatible(ownHeader.units))
-    )
+    if (ownHeader.qualified || (namesUnit(own) && !compatible(ownHeader.units)))
       return inconclusive("visual_review_required");
 
     // A row-label unit applies only to an otherwise unqualified data column.
@@ -990,29 +880,23 @@ function printedCellUnit(
   return (wrapped?.[1] ?? wrapped?.[2] ?? suffix).trim();
 }
 
-// Multiplier symbols: "'000(s)" with either apostrophe, "000s", "1000s",
-// "x1000", "x 10^3", "× 10³", and standalone k, Gg or Mg. A scale written in
-// words ("thousand", "milhares") is the model's to report in `printed.scale`.
-const MULTIPLIER =
-  /(?<![\p{L}\p{N}])(?:k|Gg|Mg|['\u2019]0{3}s?|\d*000s|(?:[x×]\s*)?10\s*(?:\^\s*[-+\u2212]?\s*\d+|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[x×]\s*\d+(?:[ ,]\d{3})*)(?![\p{L}\p{N}])/iu;
-
 /**
- * Recognize units before looking for a multiplier outside them: a symbol
- * inside a known unit belongs to the unit. Units are found by the
- * conversion's `unitMark`; without one no unit is. A marked unit the vocabulary
- * does not know may be another unit, so it qualifies the header. The model's
- * own printed scale right before a unit ("million" in "million tonnes CO2e") is
- * its reading, so it does not qualify the unit.
+ * The units a header prints, found by the conversion's `unitMark`; without one
+ * no unit is. `qualified` when a marked unit is not the plain unit the
+ * vocabulary knows: a unit it does not know may be another one, and a word it
+ * does not know right before a unit ("thousand tonnes CO2e") may scale it. The
+ * model's own printed scale there ("million" in "million tonnes CO2e") is its
+ * reading, so it does not qualify the unit. What the symbols around a unit mean
+ * ("('000)", "/person") is the model's reading too.
  */
 function inspectUnitHeader(
   header: string,
   vocabulary: UnitVocabulary,
-  unit: UnitPatterns | null = null,
-  scale: string | null = null,
+  unit: UnitPatterns | null,
+  scale: string | null,
 ) {
   const units: string[] = [];
-  let scaleText = header;
-  let qualifiedUnit = false;
+  let qualified = false;
   for (const m of unit === null ? [] : header.matchAll(unit.inHeader)) {
     const prefix = /[\p{L}]+(?:\s+[\p{L}]+)?\s*$/u.exec(
       header.slice(0, m.index),
@@ -1024,56 +908,20 @@ function inspectUnitHeader(
     const last = prefix[0].trim().split(/\s+/).at(-1)!;
     const unit = full ?? vocabulary(last + " " + m[0]);
     if (!unit) {
-      qualifiedUnit = true;
+      qualified = true;
       continue;
     }
     units.push(unit);
-    const start = prefix.index + (full ? 0 : prefix[0].lastIndexOf(last));
-    scaleText =
-      scaleText.slice(0, start) +
-      " ".repeat(end - start) +
-      scaleText.slice(end);
     // A word the vocabulary does not know right before the unit ("thousand
     // tonnes CO2e", "mil toneladas CO2e") may scale or qualify it, and code
     // reads no such word, unless it is the model's printed scale.
     const before = prefix[0].slice(0, prefix[0].lastIndexOf(last)).trim();
-    qualifiedUnit ||=
-      (full === null && before !== scale) ||
-      !absoluteUnitTail(header.slice(end));
+    qualified ||= full === null && before !== scale;
   }
-  const scaled = MULTIPLIER.test(scaleText);
-  return { units, scaled, qualified: scaled || qualifiedUnit };
+  return { units, qualified };
 }
 
-// A denominator written with a slash or a negative exponent. A rate written in
-// words ("per capita") is the model's reading (`interpretation.quantity`).
-const RATE =
-  /^(?:[/⁄∕]|(?:[·⋅∙×*]\s*)?[\p{L}]+(?:\s+[\p{L}]+){0,2}(?:\s*⁻\s*¹|\s*\^\s*[{(]?\s*[-−]\s*1|[-−]1)(?!\p{N}))/iu;
 const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
-// A multiplier symbol printed right after the unit, bare or in brackets:
-// "tCO2e ('000)", "tCO2e [x1000]".
-const SCALED = new RegExp(`^${MULTIPLIER.source}`, MULTIPLIER.flags);
-// A share written in words ("per cent", "por cento") is the model's reading
-// (`interpretation.quantity`).
-const PERCENT = /%/;
-const PERCENT_AFTER = /^%/;
-
-/** Whether a label or header scales or qualifies the amounts it names. */
-function scaleSignal(label: string): boolean {
-  return (
-    MULTIPLIER.test(label) ||
-    PERCENT.test(label) ||
-    inspectUnitHeader(label, plainUnit).qualified
-  );
-}
-
-/** The text of the clause before an amount, which labels it in prose. */
-function ownLabel(before: string): string {
-  let start = 0;
-  for (const m of before.matchAll(/[.!?;]\s+|\n\s*\n/gu))
-    start = m.index + m[0].length;
-  return before.slice(start);
-}
 
 function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
   const tail = quote.slice(amountEnd).trimStart();
@@ -1082,11 +930,9 @@ function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
     : undefined;
 }
 
+/** Whether no letter or digit is glued after the unit. */
 function absoluteUnitTail(after: string): boolean {
-  const suffix = after.replace(UNIT_PUNCTUATION, "");
-  return (
-    !/^[\p{L}\p{N}]/u.test(after) && !RATE.test(suffix) && !SCALED.test(suffix)
-  );
+  return !/^[\p{L}\p{N}]/u.test(after);
 }
 
 // A line break also ends a clause: a list or a flattened table prints each
@@ -1190,15 +1036,14 @@ function pageClause(
 
 /**
  * Whether the unit is printed in the quote right after the value, with only
- * whitespace and the model's own printed scale between, and not as a rate.
+ * whitespace and the model's own printed scale between.
  * Anything else between them may scale the value: "1.2 million tonnes CO2e"
  * is not 1.2 tonnes CO2e, unless the model reports the scale "million" (see
  * `printed.scale`), which the value is then multiplied by. What follows the
  * unit is read from the page, past the end of the quote, at every place the
- * quote is printed: a quote that stops at "1.2 tCO2e" may hide "/person" or
- * "('000)". A scale written in words after the unit ("tCO2e (millions)")
- * does not follow the amount, so the model's scale leaves the value
- * inconclusive (see `scalePrinted`).
+ * quote is printed: a quote that stops at "1.2 t" may cut "tonnes". A scale
+ * printed after the unit ("tCO2e (millions)") does not follow the amount, so
+ * the model's scale leaves the value inconclusive (see `scalePrinted`).
  */
 function unitFollowsValue(
   page: string,
@@ -1523,12 +1368,9 @@ export function verifyObservations(
     const { valueKind, conversion } = adapterField;
     const notation = obs.valueKind === "notation";
     const unitReading = obs.interpretation.unit ?? null;
-    // A number field without a conversion knows no unit, so its range, scale
-    // and percent guards do not depend on one.
     const units: UnitVocabulary = conversion
       ? modelUnit(obs.printed.unit ?? null, unitReading, conversion, textMatch)
       : plainUnit;
-    const unconverted = valueKind === "number" && !conversion;
     // A null evidence id cites nothing, like an absent one.
     const ev = evidence.get(obs.claimEvidence.value ?? "");
     const page = ev ? pages.get(ev.page) : undefined;
@@ -1553,16 +1395,7 @@ export function verifyObservations(
               textMatch,
               inconclusive("visual_review_required"),
             )
-          : verifyValue(
-              ev,
-              page,
-              prose,
-              value,
-              textMatch,
-              units,
-              unconverted,
-              reading.unit,
-            ),
+          : verifyValue(ev, page, prose, value, textMatch),
     };
     const valueVerified = outcomes.value?.status === "verified";
 

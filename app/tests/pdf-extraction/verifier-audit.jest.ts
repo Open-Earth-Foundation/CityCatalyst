@@ -16,7 +16,7 @@
  *
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5, H12 to H20 and H22
- * to H24, may be one in B8 and H21, and is correct in every other case. `stored` is the amount after
+ * to H24, may be one in B8, H21 and H25, and is correct in every other case. `stored` is the amount after
  * unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -602,7 +602,7 @@ const CASES: AuditCase[] = [
     ...hazard,
     page: "主な災害は洪水です。",
     printed: { value: "洪水" },
-    now: { value: I, stored: null },
+    now: { value: V, stored: null },
     expected: { value: V },
   },
 
@@ -611,7 +611,7 @@ const CASES: AuditCase[] = [
   // sign to them, the scope's text no longer cuts a longer number, and the
   // scope's own digit is a number like any other. Stage 2 (H13 to H24): the unit
   // word lists and the symbol guards are gone, so the model's unit, quantity,
-  // scale and sign readings decide.
+  // scale and sign readings decide. H25: a text value is checked by presence.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -854,6 +854,17 @@ const CASES: AuditCase[] = [
     printed: { value: "-850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
     now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
+  },
+
+  {
+    id: "H25",
+    title: "a hazard that is only a part of the printed word",
+    known:
+      "The whole-word rule for text values is gone, and presence does not tell a word from a part of one.",
+    ...hazard,
+    page: "Flooding is the main hazard.",
+    printed: { value: "Flood" },
+    now: { value: V, stored: null },
   },
 
   // Controls: a fix must leave these as they are.

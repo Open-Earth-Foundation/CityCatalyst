@@ -339,31 +339,43 @@ describe("a notation on a field that does not accept one", () => {
 });
 
 describe("text values in prose", () => {
+  it.each([
+    ["洪水", "主な災害は洪水です。"],
+    ["Flood", "Flooding is the main hazard."],
+    ["Flood", "Flood damage and Flood risk rose."],
+  ])("verifies %j because %j contains it", (value, quote) => {
+    expect(hazardIn(value, quote, quote).verification.fields.value).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+  });
+
+  it("leaves a value the quote does not contain inconclusive", () => {
+    const quote = "Drought is the main hazard.";
+    expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
+
   it("never verifies a hazard the quote does not name", () => {
     const o = hazardIn("Drought", HAZARD_QUOTE);
     expect(o.verification.fields.value?.status).not.toBe("verified");
     expect(o.verification.status).not.toBe("verified");
   });
 
-  it("does not verify Flood inside Flooding", () => {
-    expect(hazardIn("Flood", HAZARD_QUOTE).verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
-
-  it("does not verify a word the quote cuts out of a longer word", () => {
+  it("verifies a word the quote cuts out of a longer word", () => {
     expect(hazardIn("Flood", "Flood").verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
   });
 
-  it("leaves a value the quote names twice inconclusive", () => {
+  it("verifies a value the quote names twice", () => {
     const page = "Flooding in the east, Flooding in the west.";
     expect(hazardIn("Flooding", page, page).verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
   });
 
@@ -381,7 +393,7 @@ describe("text values in prose", () => {
     ).toEqual({ status: "verified", method: "in_quote" });
   });
 
-  it("never verifies a word that a line-break hyphen splits", () => {
+  it("verifies a part of a word that a line-break hyphen splits", () => {
     // OCR prints "Flooding" broken over two lines; normalized, "Flood- ing".
     const page = "Flood-\ning affects the eastern districts.";
     for (const [value, quote] of [
@@ -390,8 +402,8 @@ describe("text values in prose", () => {
       ["ing", "Flood-\ning affects"],
     ]) {
       expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "in_quote",
       });
     }
   });
@@ -411,7 +423,7 @@ describe("text values in prose", () => {
     },
   );
 
-  it("keeps a hyphenated compound as a word boundary: Flood in Flood-prone", () => {
+  it("verifies Flood in the hyphenated compound Flood-prone", () => {
     const quote = "Flood-prone districts lie to the east.";
     expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({
       status: "verified",
@@ -512,6 +524,15 @@ describe("text values in a table", () => {
     expect(
       hazardCell("Flooding", "Flooding risk", {
         rowLabel: "West",
+        columnHeader: "Main hazard",
+      }),
+    ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
+  });
+
+  it("does not verify Flood in a cell that holds Flooding", () => {
+    expect(
+      hazardCell("Flood", "Flooding", {
+        rowLabel: "East",
         columnHeader: "Main hazard",
       }),
     ).toEqual({ status: "inconclusive", issue: "visual_review_required" });

@@ -620,11 +620,14 @@ const LINE_BREAK_HYPHEN_BEFORE = /[-‐‑]\s$/u;
 
 /**
  * A text value is a name, not an amount: number parsing and the number guards
- * do not apply. In prose it has to occur exactly once in the quote as whole
- * words ("Flood" is not in "Flooding"); in a table it has to be the whole cell
- * that a full locator points to. A notation printed instead of a number ("NE",
- * "not estimated") follows the same rule. `absent` is the outcome when the
- * quote is on the page but the value is nowhere in it as whole words.
+ * do not apply. In prose it is checked by presence: it has to occur in the
+ * quote, and may be part of a longer word ("Flood" in "Flooding") or occur
+ * more than once. In a table it has to be the whole cell that a full locator
+ * points to. A notation printed instead of a number ("NE", "not estimated")
+ * sets `wholeWords`: in prose it has to occur exactly once in the quote as
+ * whole words, since a short key is inside almost any quote. `absent` is the
+ * outcome when the quote is on the page but the value is nowhere in it (as
+ * whole words, for a notation).
  */
 function verifyTextValue(
   ev: Evidence | undefined,
@@ -633,6 +636,7 @@ function verifyTextValue(
   value: string,
   tm: TextMatch,
   absent: FieldOutcome,
+  wholeWords: boolean,
 ): FieldOutcome {
   if (!ev || !page || ev.page < 1) return fail("quote_not_on_page");
   const claim = tm.normalize(value);
@@ -665,20 +669,19 @@ function verifyTextValue(
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
   const printed = locateQuote(located, claim) ?? claim;
+  const found = (wholeWords ? occurrences : quoteStarts)(located, printed);
+  if (found.length === 0) return absent;
+  if (!wholeWords) return { status: "verified", method: "in_quote" };
   // Whole words also on the page, at every place the quote is printed, so a
-  // quote cut inside a word ("Flood" out of "Flooding") does not count. A
+  // quote cut inside a word ("NE" out of "NEW") does not count. A
   // hyphen with whitespace on its far side may break a word over two lines
-  // ("Flood-\ning"), so it is no word boundary here; "Flood-prone" still is.
-  const inQuote = occurrences(located, printed);
-  if (inQuote.length === 0) return absent;
+  // ("NE-\nW"), so it is no word boundary here; "NE-based" still is.
   const wholeWord = (from: number, to: number) =>
     standalone(text, from, to) &&
     !LINE_BREAK_HYPHEN_AFTER.test(text.slice(to)) &&
     !LINE_BREAK_HYPHEN_BEFORE.test(text.slice(0, from));
-  return inQuote.length === 1 &&
-    starts.every((q) =>
-      wholeWord(q + inQuote[0], q + inQuote[0] + printed.length),
-    )
+  return found.length === 1 &&
+    starts.every((q) => wholeWord(q + found[0], q + found[0] + printed.length))
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
@@ -688,7 +691,7 @@ function verifyTextValue(
  * next to one: an empty notation, a notation with a digit ("850.2" sent as a
  * notation) or a prose quote that holds a number beyond the observation's own
  * context ("25 °C", "Sector C-1: 850.2 tCO2e") is inconclusive. Otherwise it
- * follows the text rule, and fails like a number when its quote lacks it.
+ * is checked as whole words, and fails like a number when its quote lacks it.
  */
 function verifyNotation(
   ev: Evidence | undefined,
@@ -707,6 +710,7 @@ function verifyNotation(
     value,
     tm,
     fail("number_not_in_quote"),
+    true,
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
@@ -1394,6 +1398,7 @@ export function verifyObservations(
               value,
               textMatch,
               inconclusive("visual_review_required"),
+              false,
             )
           : verifyValue(ev, page, prose, value, textMatch),
     };

@@ -2923,6 +2923,15 @@ describe("a reported notation instead of a number", () => {
     expect(v.fields.value?.status).toBe("failed");
   });
 
+  it("keeps the whole-word rule: NE is not in NET", () => {
+    const quote = "NET emissions are reported";
+    const [v] = verify(notation("NE", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
   it("matches the notation case-sensitively", () => {
     const quote = "Residential buildings: ne";
     const [v] = verify(notation("NE", quote), onPage(quote));

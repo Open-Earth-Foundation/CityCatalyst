@@ -35,7 +35,7 @@ Notes:
   proven by code (`visual_review_required` on `rowLabel`, kind `processing`).
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
   sign `"positive"`, period `null` (no row prints a year), scope `"1"` (Commercial's is
-  `"unclear"` in the unresolved variant), with a short reason and
+  `"unclear"` in the unresolved variant), unit `"t_CO2e"`, with a short reason and
   `reasonQuote: null`, so the interpretation check flags no row.
 
 To replace these with a real capture, run the OCR and the extraction once with

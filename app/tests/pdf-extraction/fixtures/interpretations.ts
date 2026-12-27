@@ -2,8 +2,8 @@ import type { Interpretation } from "@/backend/pdf-extraction/contracts";
 import { printsMinus } from "@/backend/pdf-extraction/normalize";
 
 /**
- * The model's reading of a plainly stated Scope 1 amount with no printed
- * year: nothing for code to flag.
+ * The model's reading of a plainly stated Scope 1 amount in tonnes CO2e with
+ * no printed year: nothing for code to flag.
  */
 export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
@@ -11,6 +11,7 @@ export const AFFIRMED_AMOUNT: Interpretation = {
   sign: "positive",
   period: null,
   scope: "1",
+  unit: "t_CO2e",
   multiplier: null,
   reason: "The text states the amount.",
   reasonQuote: null,
@@ -25,19 +26,23 @@ export const AFFIRMED_AMOUNT_IN_YEAR: Interpretation = {
   period: "reporting",
 };
 
-/** The same for a text value or a notation, which carry no quantity. */
+/** The same for a text value or a notation, which carry no quantity or unit. */
 export const AFFIRMED_TEXT: Interpretation = {
   ...AFFIRMED_AMOUNT,
   quantity: null,
   sign: null,
+  unit: null,
 };
 
 /**
- * The same reading for an adapter without the scope claim, whose schema has
- * no `interpretation.scope`.
+ * The same reading for an adapter without the scope claim and without a
+ * conversion, whose schema has no `interpretation.scope` and no
+ * `interpretation.unit`.
  */
-export function withoutScope(interpretation: Interpretation): Interpretation {
-  const { scope: _scope, ...rest } = interpretation;
+export function withoutScopeAndUnit(
+  interpretation: Interpretation,
+): Interpretation {
+  const { scope: _scope, unit: _unit, ...rest } = interpretation;
   return rest;
 }
 
@@ -61,4 +66,48 @@ export function scopeReading(
  */
 export function signReading(printedValue: string): Interpretation["sign"] {
   return printsMinus(printedValue) ? "negative" : "positive";
+}
+
+// The unit texts tests print for each unit the GHGI field lists, before the
+// CO2e mark. Symbols keep their case ("Mt" is not "mt"), words do not.
+const TEST_UNIT_SYMBOLS = new Map([
+  ["t", "t_CO2e"],
+  ["kg", "kg_CO2e"],
+  ["kt", "kt_CO2e"],
+  ["Mt", "Mt_CO2e"],
+]);
+const TEST_UNIT_WORDS = new Map([
+  ["tonne", "t_CO2e"],
+  ["tonnes", "t_CO2e"],
+  ["metric tonne", "t_CO2e"],
+  ["metric tonnes", "t_CO2e"],
+  ["metric ton", "t_CO2e"],
+  ["metric tons", "t_CO2e"],
+  ["kilogram", "kg_CO2e"],
+  ["kilograms", "kg_CO2e"],
+  ["kilotonne", "kt_CO2e"],
+  ["kilotonnes", "kt_CO2e"],
+  ["megatonne", "Mt_CO2e"],
+  ["megatonnes", "Mt_CO2e"],
+]);
+
+/**
+ * The GHGI unit a careful reader gives a printed unit in tests: null when none
+ * is printed, `other` for a text that is not in the tables above. A test that
+ * prints a unit in another form passes its own reading. Tests only; the
+ * extractor never reads unit text.
+ */
+export function unitReading(
+  printedUnit: string | null | undefined,
+): Interpretation["unit"] {
+  if (printedUnit == null) return null;
+  const prefix = /^(.*?)\s*CO[2₂][\s-]?eq?$/i
+    .exec(printedUnit.trim())?.[1]
+    .replace(/\s+/g, " ");
+  if (prefix === undefined) return "other";
+  return (
+    TEST_UNIT_SYMBOLS.get(prefix) ??
+    TEST_UNIT_WORDS.get(prefix.toLowerCase()) ??
+    "other"
+  );
 }

@@ -76,9 +76,10 @@ the page and the cited quote. Each case has:
 
 - `id`, `rule`, `lang`, `pageText` and a `candidate` without its
   `interpretation` (the reading is what a run supplies).
-- `expectedInterpretation`: `statement`, `quantity` set, `sign`, `period`, `scope`
-  and `multiplier` a careful reader gives (`scope` is `"1"` for "Scope 1", "Escopo 1" and
-  "Alcance 1").
+- `expectedInterpretation`: `statement`, `quantity` set, `sign`, `period`, `scope`,
+  `unit` and `multiplier` a careful reader gives (`scope` is `"1"` for "Scope 1",
+  "Escopo 1" and "Alcance 1"; `unit` is `"t_CO2e"` for "tCO2e" and "tonnes CO2e",
+  and the `population` cases have neither key).
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
   observation should have given that reading. `expectedValue`, on the `SCALE`
   cases, is the amount it yields (`normalized.value`, else `parsed.value`): a
@@ -189,8 +190,17 @@ Everything domain-specific comes from the field's adapter:
   a conversion, for units printed as one to three letter words or symbols
   and then the mark. The verifier finds units in column headers and right
   after amounts by it, and digits followed by such a unit are an amount, not
-  a year. Without one (or without a conversion) the unit claim stays
-  inconclusive and a dash between two amounts is read as a range.
+  a year. A marked unit in a column header that is not the model's printed
+  unit leaves the unit claim inconclusive. Without a mark (or without a
+  conversion) the unit claim is checked only where it is printed, and a dash
+  between two amounts is read as a range.
+- `UnitConversion.rules`: its keys are the units the model chooses from in
+  `interpretation.unit`, with `other` and `unclear` (`unitReadings`,
+  `buildCandidateSchema`). The key exists only when the adapter declares the
+  unit claim and a field has a conversion. The prompt text that says what each
+  unit is is the adapter's. The only unit text code knows is the model's own
+  `printed.unit`, compared with whitespace removed ("t CO2e" is "tCO2e"); a
+  reading the field does not list raises `unsupported_unit`.
 - `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
   from in `interpretation.scope`, which exists only when the adapter declares
   the scope claim. The prompt text that teaches them is the adapter's.
@@ -211,13 +221,13 @@ Everything domain-specific comes from the field's adapter:
   a scale or a scale printed elsewhere ("5 distritos y 3 millones", "tCO2e
   (millions)") leaves the value inconclusive. A unit verifies after the
   model's own scale, in prose ("1,2 millones tCO2e"), in a cell and in a
-  column header ("million tonnes CO2e"); any other word the unit vocabulary
-  does not know right before a header unit ("thousand tonnes CO2e" without the
+  column header ("million tonnes CO2e"); any other word right before a header
+  unit ("thousand tonnes CO2e" without the
   model's scale) leaves that unit inconclusive. A range repeats its unit text
   after both amounts ("1.2 million tonnes CO2e – 1.5 million tonnes CO2e"),
   compared literally as a whole token ("t" does not repeat in "tonnes"), or
-  prints two units of the field's vocabulary ("1.2 t CO2e – 1.5 tonnes
-  CO2e"). Accepted until the second reading (PR 3): a scale the model leaves
+  prints the model's unit spaced in two ways ("1.2 t CO2e – 1.5 tCO2e"); in two
+  other forms ("1.2 t CO2e – 1.5 tonnes CO2e") it is no range to code. Accepted until the second reading (PR 3): a scale the model leaves
   out goes unnoticed, so "Población: 5 millones." with no scale verifies 5,
   and 1.25 under "Scope 1 tCO2e (thousands)" with no scale verifies 1.25 t.
   The regression examples are in `two-field-adapter.jest.ts` (English,
@@ -230,21 +240,23 @@ The GHGI adapter supplies:
   sector numerals I to VII of GPC references (as row label numerals and the
   reference shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
   `SINGLE_SCOPES` (`1`, `2`, `3`), the field's `acceptedScopes`.
-- `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope`.
-- `adapters/ghgi-inventory/units.ts`: the unit vocabulary, with the kg/t/kt/Mt
-  symbols, the tonne/kilogram/kilotonne/megatonne words and the CO2e mark
-  (`CO2e` or `CO2eq`; "CO2 equivalent" spelled out is not read) as
-  `unitMark`. It holds no scale word: "million tonnes" is the scale "million"
-  and the unit "tonnes".
+- `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope` and
+  `interpretation.unit` (which printed forms are each listed unit).
+- `adapters/ghgi-inventory/units.ts`: the listed units (`t_CO2e`, `kg_CO2e`,
+  `kt_CO2e`, `Mt_CO2e`) with their conversion rules, and the CO2e mark (`CO2e`
+  or `CO2eq`) as `unitMark`. It holds no unit word.
 - `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
   `interpretation.scope`, not the printed text.
 
 `interpretations.ts` holds the interpretations test candidates use when the
 test is not about the interpretation: an affirmed absolute Scope 1 amount with
 no printed year, the same with `period: "reporting"` for an amount that prints
-its year, and the same with quantity and sign `null` for text values and
+its year, and the same with quantity, sign and unit `null` for text values and
 notations. They read the sign `positive`; `signReading` gives test helpers
 `negative` for a value printed with a minus sign.
 None of them reads a scale (`multiplier: null`).
-Adapters without a scope claim set `scope: null`. `scopeReading` gives test
-helpers the scope a careful reader gives a printed scope.
+`withoutScopeAndUnit` drops the keys the schema of an adapter without a scope
+claim and a conversion does not have. `scopeReading` and `unitReading` give test
+helpers the scope and the GHGI unit a careful reader gives the printed text;
+`unitReading` is `other` for a form it does not list, so a test that prints one
+("toneladas de CO2e") passes its own reading.

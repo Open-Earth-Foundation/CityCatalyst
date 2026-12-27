@@ -135,6 +135,20 @@ describe("adapter registration", () => {
     ]);
   });
 
+  it.each(["other", "unclear"])(
+    "reports a conversion unit named %s, which the unit reading reserves",
+    (name: string) => {
+      const [field] = ghgiAdapter.fields;
+      const rules = new Map([[name, { rule: "identity@1", places: 0 }]]);
+      const fields = [
+        { ...field, conversion: { ...field.conversion!, rules } },
+      ];
+      expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+        `${ghgiAdapter.id}: ${field.id}: a conversion unit may not be named "other" or "unclear"`,
+      ]);
+    },
+  );
+
   it("reports claims without value", () => {
     expect(
       checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),

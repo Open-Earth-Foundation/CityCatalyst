@@ -37,6 +37,7 @@
             "sign": "positive",
             "period": null,
             "scope": "1",
+            "unit": "t_CO2e",
             "multiplier": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
@@ -70,6 +71,7 @@
             "sign": "positive",
             "period": null,
             "scope": "unclear",
+            "unit": "t_CO2e",
             "multiplier": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
@@ -103,6 +105,7 @@
             "sign": "positive",
             "period": null,
             "scope": "1",
+            "unit": "t_CO2e",
             "multiplier": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null
@@ -136,6 +139,7 @@
             "sign": "positive",
             "period": null,
             "scope": "1",
+            "unit": "t_CO2e",
             "multiplier": null,
             "reason": "The row reports the emissions amount for this sector.",
             "reasonQuote": null

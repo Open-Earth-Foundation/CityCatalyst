@@ -252,6 +252,9 @@ describe("strict candidate output", () => {
     // This adapter has no scope claim, so its reading has no scope at all.
     ["scope", null],
     ["scope", "1"],
+    // Nor does a field of it convert units, so its reading has no unit.
+    ["unit", null],
+    ["unit", "other"],
   ])("rejects an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };
@@ -288,14 +291,15 @@ describe("the GHGI scope reading", () => {
       .filter(([at]) => at.endsWith(".interpretation"))
       .map(([, node]) => node);
     expect(interpretation.required).toContain("scope");
-    // The model writes the keys in this order, the scope before its reason
-    // and the scale's multiplier between them.
+    // The model writes the keys in this order, the scope and unit before its
+    // reason and the scale's multiplier between them.
     expect(Object.keys(interpretation.properties)).toEqual([
       "statement",
       "quantity",
       "sign",
       "period",
       "scope",
+      "unit",
       "multiplier",
       "reason",
       "reasonQuote",
@@ -309,5 +313,25 @@ describe("the GHGI scope reading", () => {
         expect.objectContaining({ type: "null" }),
       ]),
     );
+  });
+});
+
+describe("the GHGI unit reading", () => {
+  it("offers exactly the units the field converts, other, unclear or null", () => {
+    const [interpretation] = [
+      ...objectNodes(z.toJSONSchema(ghgiAdapter.outputSchema)),
+    ]
+      .filter(([at]) => at.endsWith(".interpretation"))
+      .map(([, node]) => node);
+    expect(interpretation.required).toContain("unit");
+    expect(interpretation.properties.unit).toEqual({
+      anyOf: [
+        {
+          type: "string",
+          enum: ["t_CO2e", "kg_CO2e", "kt_CO2e", "Mt_CO2e", "other", "unclear"],
+        },
+        { type: "null" },
+      ],
+    });
   });
 });

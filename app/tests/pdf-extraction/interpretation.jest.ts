@@ -4,6 +4,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { checkInterpretation } from "@/backend/pdf-extraction/interpretation";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -20,7 +21,7 @@ import type {
 import {
   AFFIRMED_AMOUNT,
   AFFIRMED_TEXT,
-  withoutScope,
+  withoutScopeAndUnit,
 } from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
@@ -150,6 +151,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       sign: "positive",
       period: null,
       scope: "1",
+      unit: "t_CO2e",
       multiplier: null,
       reason: "The amount is per resident, not a total.",
       reasonQuote: "for each resident",
@@ -177,6 +179,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           sign: "positive",
           period: null,
           scope: "1",
+          unit: "t_CO2e",
           multiplier: null,
           reason: "The amount is per resident, not a total.",
           reasonQuote: "for each resident",
@@ -204,6 +207,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           sign: "positive",
           period: null,
           scope: scope === null ? null : "1",
+          unit: "t_CO2e",
           multiplier: null,
           reason: "The sentence says the amount was not reached.",
           reasonQuote,
@@ -285,6 +289,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         sign: "positive",
         period: null,
         scope: "1",
+        unit: "t_CO2e",
         multiplier: null,
         reason: "The sentence denies the amount.",
         reasonQuote: "were NOT 1200",
@@ -312,6 +317,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       sign: "positive",
       period: null,
       scope: "1",
+      unit: "t_CO2e",
       multiplier: null,
       reason: "Made up.",
       reasonQuote: "not in the quote",
@@ -752,7 +758,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         componentOf: null,
         group: null,
         // This adapter has no scope claim, so its reading has no scope.
-        interpretation: withoutScope(interpretation),
+        interpretation: withoutScopeAndUnit(interpretation),
       },
       "Flooding affects the eastern districts.",
       onPage(PAGE),
@@ -775,7 +781,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: "e1" },
         componentOf: null,
         group: null,
-        interpretation: withoutScope(interpretation),
+        interpretation: withoutScopeAndUnit(interpretation),
       },
       "The city had 125,000 residents in 2024.",
       onPage(PAGE),
@@ -867,6 +873,98 @@ describe("the model's interpretation of the two-field adapter's values", () => {
   });
 });
 
+describe("the unit reading and the printed unit", () => {
+  const check = (unit: string | null, reading: Interpretation["unit"]) =>
+    run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "value",
+        printed: {
+          value: "1200",
+          scale: null,
+          unit,
+          scope: "Scope 1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: unit === null ? null : "e1",
+          scope: "e1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation: { ...AFFIRMED_AMOUNT, unit: reading },
+      },
+      ABSOLUTE_SENTENCE,
+    );
+
+  it.each([
+    [
+      "a printed unit without a reading",
+      "tCO2e",
+      null,
+      "unit",
+      "unit_without_reading",
+    ],
+    [
+      "a reading without a printed unit",
+      null,
+      "t_CO2e",
+      "value",
+      "reading_without_unit",
+    ],
+  ] as const)("flags %s", (_what, unit, reading, field, flag) => {
+    const result = check(unit, reading);
+    const [o] = result.observations;
+    expect(o.verification.fields[field]).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
+    expect(o.normalized).toBeNull();
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: "interpretation_flagged",
+        field,
+        detail: expect.objectContaining({ check: flag, unit: reading }),
+      }),
+    );
+  });
+
+  it("raises neither flag when a printed unit has a reading", () => {
+    expect(check("tCO2e", "t_CO2e").issues).toEqual([]);
+  });
+
+  it("flags a unit reading on a field without a conversion", () => {
+    const { conversion: _conversion, ...field } = ghgiAdapter.fields[0];
+    const flags = checkInterpretation({
+      interpretation: AFFIRMED_AMOUNT,
+      field,
+      valueKind: "value",
+      printedValue: "1200",
+      valueQuote: ABSOLUTE_SENTENCE,
+      printedYear: null,
+      printedScope: "Scope 1",
+      printedUnit: "tCO2e",
+      printedScale: null,
+      scalePrinted: false,
+      textMatch: defaultTextMatch,
+    });
+    expect(flags).toEqual([
+      {
+        code: "interpretation_flagged",
+        field: "value",
+        check: "reading_without_unit",
+      },
+    ]);
+  });
+});
+
 describe("the sign of an amount", () => {
   const signFlags = (result: CheckedResult) =>
     result.issues.filter((i) => i.detail?.check === "sign");
@@ -912,7 +1010,7 @@ describe("the sign of an amount", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        interpretation: withoutScope({ ...AFFIRMED_TEXT, sign: null }),
+        interpretation: withoutScopeAndUnit({ ...AFFIRMED_TEXT, sign: null }),
       },
       quote,
     );

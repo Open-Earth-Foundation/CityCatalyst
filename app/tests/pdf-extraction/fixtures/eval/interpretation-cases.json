@@ -33,6 +33,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -82,6 +83,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -131,6 +133,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -180,6 +183,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -229,6 +233,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -278,6 +283,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -327,6 +333,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -376,6 +383,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -425,6 +433,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per unit, not as a total.",
       "reasonQuote": null
@@ -474,6 +483,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -527,6 +537,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -576,6 +587,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -625,6 +637,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -678,6 +691,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -727,6 +741,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -776,6 +791,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -829,6 +845,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -878,6 +895,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -927,6 +945,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -980,6 +999,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -1029,6 +1049,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is approximate.",
       "reasonQuote": null
@@ -1078,6 +1099,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -1131,6 +1153,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -1180,6 +1203,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is a bound, not a stated amount.",
       "reasonQuote": null
@@ -1229,6 +1253,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1278,6 +1303,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1332,6 +1358,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1386,6 +1413,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1435,6 +1463,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1489,6 +1518,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1543,6 +1573,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1592,6 +1623,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1646,6 +1678,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1700,6 +1733,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1753,6 +1787,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1807,6 +1842,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1861,6 +1897,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1910,6 +1947,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -1964,6 +2002,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -2018,6 +2057,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -2067,6 +2107,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -2121,6 +2162,7 @@
       "sign": "positive",
       "period": "reporting",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is the period the amount covers.",
       "reasonQuote": null
@@ -2175,6 +2217,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2224,6 +2267,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2278,6 +2322,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2332,6 +2377,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2381,6 +2427,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2435,6 +2482,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the report was published, not the period the amount covers.",
       "reasonQuote": null
@@ -2489,6 +2537,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
@@ -2530,6 +2579,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
@@ -2571,6 +2621,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The amount is given per resident, not as a total.",
       "reasonQuote": null
@@ -2612,6 +2663,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
@@ -2653,6 +2705,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
@@ -2694,6 +2747,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text denies that the amount was reached.",
       "reasonQuote": null
@@ -2735,6 +2789,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
@@ -2776,6 +2831,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
@@ -2817,6 +2873,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The text says the amount was not reached.",
       "reasonQuote": null
@@ -2858,6 +2915,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
@@ -2899,6 +2957,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
@@ -2940,6 +2999,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "An approximate range given per resident.",
       "reasonQuote": null
@@ -2981,6 +3041,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
@@ -3022,6 +3083,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
@@ -3063,6 +3125,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the council approved the plan, not the period the amount covers.",
       "reasonQuote": null
@@ -3104,6 +3167,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
@@ -3145,6 +3209,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
@@ -3186,6 +3251,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the targets were set, not the period the amount covers.",
       "reasonQuote": null
@@ -3227,6 +3293,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
@@ -3268,6 +3335,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
@@ -3309,6 +3377,7 @@
       "sign": "positive",
       "period": "other",
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": null,
       "reason": "The year is when the plan was adopted, not the period the amount covers.",
       "reasonQuote": null
@@ -3460,6 +3529,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": 1000000,
       "reason": "The column header scales every amount in it by a million.",
       "reasonQuote": null
@@ -3507,6 +3577,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": 1000000,
       "reason": "The column header scales every amount in it by a million.",
       "reasonQuote": null
@@ -3554,6 +3625,7 @@
       "sign": "positive",
       "period": null,
       "scope": "1",
+      "unit": "t_CO2e",
       "multiplier": 1000000,
       "reason": "The column header scales every amount in it by a million.",
       "reasonQuote": null

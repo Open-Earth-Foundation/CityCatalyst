@@ -1,12 +1,11 @@
 /**
  * Checks the model's interpretation of a value. Whether a sentence denies an
  * amount ("were NOT 1200 t"), gives it per resident, prints a publication year,
- * names one scope ("Escopo 1", "Scope 1 and 2"), scales it ("5 millones") or
- * prints it as negative ("(196,407)") is
- * natural language, which the model reads; code only checks that the words it
- * cites come from the value's quote, that the scale it reports is printed with
- * the value, that the reading
- * is consistent with what was printed, and leaves anything other than an
+ * names one scope ("Escopo 1", "Scope 1 and 2"), prints a unit the field lists
+ * ("toneladas de CO2e"), scales it ("5 millones") or prints it as negative
+ * ("(196,407)") is natural language, which the model reads; code only checks
+ * that the words it cites come from the value's quote, that the scale it
+ * reports is printed with the value, that the reading is consistent with what was printed, and leaves anything other than an
  * affirmed amount of accepted kinds for its reporting period inconclusive. It
  * never verifies anything.
  */
@@ -33,7 +32,7 @@ export type InterpretationIssueCode =
  */
 export interface InterpretationFlag {
   code: InterpretationIssueCode;
-  field: "value" | "year" | "scope";
+  field: "value" | "year" | "scope" | "unit";
   check?:
     | "scale_not_in_quote"
     | "scale_without_multiplier"
@@ -44,7 +43,9 @@ export interface InterpretationFlag {
     | "year_without_period"
     | "period_without_year"
     | "scope_without_reading"
-    | "reading_without_scope";
+    | "reading_without_scope"
+    | "unit_without_reading"
+    | "reading_without_unit";
 }
 
 const DEFAULT_QUANTITIES: readonly InterpretationQuantity[] = ["absolute"];
@@ -83,6 +84,8 @@ export function checkInterpretation(input: {
   printedYear: string | null;
   /** The printed scope claim; null when none is printed. */
   printedScope: string | null;
+  /** The printed unit claim; null when none is printed. */
+  printedUnit: string | null;
   /** The printed scale (`printed.scale`); null when none is printed. */
   printedScale: string | null;
   /** Whether the printed scale is printed where it scales the value. */
@@ -205,6 +208,25 @@ export function checkInterpretation(input: {
       code: "interpretation_flagged",
       field: "scope",
       check: "scope_without_reading",
+    });
+  }
+  // The unit reading names the printed unit among the units the field
+  // converts, so it exists exactly when the field has a conversion and a unit
+  // is printed. A reading of "unclear" is checked where the unit claim is
+  // verified, a unit the field does not list where the amount is converted.
+  const unit = interpretation.unit ?? null;
+  if (field.conversion && input.printedUnit !== null) {
+    if (unit === null)
+      flags.push({
+        code: "interpretation_flagged",
+        field: "unit",
+        check: "unit_without_reading",
+      });
+  } else if (unit !== null) {
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "reading_without_unit",
     });
   }
   return flags;

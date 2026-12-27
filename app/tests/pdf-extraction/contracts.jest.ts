@@ -10,7 +10,10 @@ import {
   type FailureCode,
   toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
-import { AFFIRMED_AMOUNT, withoutScope } from "./fixtures/interpretations";
+import {
+  AFFIRMED_AMOUNT,
+  withoutScopeAndUnit,
+} from "./fixtures/interpretations";
 
 const validRequest = {
   contractVersion: "1",
@@ -134,7 +137,8 @@ describe("PDF extraction contracts", () => {
       },
       componentOf: null,
       group: null,
-      interpretation: AFFIRMED_AMOUNT,
+      // No field of this schema has a conversion, so it reads no unit.
+      interpretation: { ...withoutScopeAndUnit(AFFIRMED_AMOUNT), scope: null },
     };
     const output = {
       observations: [observation],
@@ -184,7 +188,7 @@ describe("PDF extraction contracts", () => {
           claimEvidence: { value: "ev_1", year: null },
           componentOf: null,
           group: null,
-          interpretation: withoutScope(AFFIRMED_AMOUNT),
+          interpretation: withoutScopeAndUnit(AFFIRMED_AMOUNT),
         },
       ],
       evidence: [],

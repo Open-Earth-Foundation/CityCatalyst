@@ -3,7 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import createHttpError from "http-errors";
 import * as z from "zod/v4";
-import { ExtractionStageError, type ExtractionAdapter } from "./contracts";
+import {
+  ExtractionStageError,
+  UNIT_READING_OTHER,
+  UNIT_READING_UNCLEAR,
+  type ExtractionAdapter,
+} from "./contracts";
 
 export interface AdapterRegistry {
   /** Throws a 400 with code "no_adapter_for_category" for zero or several matches. */
@@ -140,6 +145,15 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
     if (field.acceptedScopes?.some((s) => !scopes.includes(s))) {
       problems.push(
         `${adapter.id}: ${field.id}: acceptedScopes lists a reading the schema does not offer`,
+      );
+    }
+  }
+  // The unit reading offers both names next to the units of the conversions.
+  for (const field of adapter.fields) {
+    const rules = field.conversion?.rules;
+    if (rules?.has(UNIT_READING_OTHER) || rules?.has(UNIT_READING_UNCLEAR)) {
+      problems.push(
+        `${adapter.id}: ${field.id}: a conversion unit may not be named "${UNIT_READING_OTHER}" or "${UNIT_READING_UNCLEAR}"`,
       );
     }
   }

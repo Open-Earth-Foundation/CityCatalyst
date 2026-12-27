@@ -116,10 +116,10 @@ export const INTERPRETATION_PERIODS = [
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
  * of amount a number is, whether the document prints it as negative, what its
- * printed year is to it and, for an adapter with a scope claim, which scope
- * its printed scope names. Code cannot read
- * natural language reliably, so it only checks the words the model cites and
- * leaves anything unusual inconclusive.
+ * printed year is to it, for an adapter with a scope claim, which scope its
+ * printed scope names and, for a field with a conversion, which of its units
+ * the printed unit is. Code cannot read natural language reliably, so it only
+ * checks the words the model cites and leaves anything unusual inconclusive.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -150,6 +150,15 @@ export interface Interpretation {
    */
   scope?: string | null;
   /**
+   * Only for an adapter that declares the unit claim and has a field with a
+   * conversion: which of the field's units (the keys of
+   * `UnitConversion.rules`) the printed unit is, in whatever language or
+   * abbreviation it is printed. `UNIT_READING_OTHER` is a unit the list does
+   * not have, `UNIT_READING_UNCLEAR` one the model cannot tell. Null when no
+   * unit is printed or the field has no conversion.
+   */
+  unit?: string | null;
+  /**
    * What the scale printed with the value (`printed.scale`) multiplies it by,
    * in whatever language it is printed ("million", "millones", "milhões" are
    * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
@@ -162,6 +171,21 @@ export interface Interpretation {
   reasonQuote: string | null;
 }
 
+/** The unit reading of a printed unit the field's conversion does not list. */
+export const UNIT_READING_OTHER = "other";
+/** The unit reading of a printed unit the model cannot tell. */
+export const UNIT_READING_UNCLEAR = "unclear";
+
+/**
+ * The units the model picks from in `interpretation.unit`: the keys of every
+ * field's `conversion.rules`, in field order, each once.
+ */
+export function unitReadings(fields: readonly AdapterField[]): string[] {
+  return [
+    ...new Set(fields.flatMap((f) => [...(f.conversion?.rules.keys() ?? [])])),
+  ];
+}
+
 /** The multipliers a printed scale may have: 10 to 10^12. */
 export const SCALE_MULTIPLIERS = Array.from(
   { length: 12 },
@@ -169,7 +193,7 @@ export const SCALE_MULTIPLIERS = Array.from(
 );
 
 // The keys of the interpretation in the order the model writes them; a scope
-// reading goes between `period` and `multiplier`.
+// and a unit reading go between `period` and `multiplier`.
 const interpretationHead = {
   statement: z.enum(INTERPRETATION_STATEMENTS),
   // A repeated kind is flagged by checkInterpretation: one slip in the
@@ -218,7 +242,10 @@ export interface CandidateOutput {
  * not give, and the evidence id of such a claim, are null. `valueKind` offers
  * "notation" only when a field accepts one; with several fields, parsing
  * rejects a notation on a field that does not. `interpretation.scope` exists
- * only with the scope claim, and offers the adapter's `scopeReadings`.
+ * only with the scope claim, and offers the adapter's `scopeReadings`;
+ * `interpretation.unit` exists only with the unit claim and a field with a
+ * conversion, and offers the units of the conversions (`unitReadings`), "other"
+ * and "unclear".
  */
 export function buildCandidateSchema(input: {
   fields: readonly AdapterField[];
@@ -228,6 +255,7 @@ export function buildCandidateSchema(input: {
   const scopeReadings = input.scopeReadings ?? [];
   if (input.claims.includes("scope") !== scopeReadings.length > 0)
     throw new Error("scopeReadings go with the scope claim, and only with it");
+  const units = input.claims.includes("unit") ? unitReadings(input.fields) : [];
   const printed: Record<string, z.ZodType> = { scale: z.string().nullable() };
   const claimEvidence: Record<string, z.ZodType> = {};
   for (const claim of input.claims) {
@@ -252,6 +280,13 @@ export function buildCandidateSchema(input: {
       ...(scopeReadings.length > 0
         ? { scope: z.enum(scopeReadings as [string, ...string[]]).nullable() }
         : {}),
+      ...(units.length > 0
+        ? {
+            unit: z
+              .enum([...units, UNIT_READING_OTHER, UNIT_READING_UNCLEAR])
+              .nullable(),
+          }
+        : {}),
       ...interpretationTail,
     }),
   });
@@ -270,7 +305,11 @@ export function buildCandidateSchema(input: {
  */
 export interface UnitConversion {
   target: string;
-  canonicalUnit(printed: string | null): string | null;
+  /**
+   * How each unit the field accepts converts to the target. The keys are the
+   * units the model picks from (`interpretation.unit`), so none may be named
+   * "other" or "unclear"; the adapter's prompt says what each one is.
+   */
   rules: ReadonlyMap<string, { rule: string; places: number }>;
   /**
    * The notation every printed unit of this conversion ends with, such as the
@@ -278,9 +317,9 @@ export interface UnitConversion {
    * letter words or symbols ("t", "metric tonnes") followed by the mark, with
    * no letter or digit right after it: that is how the verifier finds units in
    * column headers and after amounts, and digits followed by such a unit are
-   * an amount, not a year. Without it the verifier cannot tell a scale, a
-   * rate or another unit in a header, nor a unit that repeats around a range:
-   * the unit claim stays inconclusive, as for a field without a conversion,
+   * an amount, not a year. A marked unit in a header that is not the model's
+   * printed unit leaves the unit claim inconclusive. Without the mark the
+   * verifier finds no unit in a header, so it cannot tell another unit there,
    * and a dash between two amounts is read as a range. Matched
    * case-insensitively; the regex's own flags are ignored.
    */

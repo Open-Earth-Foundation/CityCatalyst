@@ -9,14 +9,15 @@
  * B1 to B3 and B6 to B8 are done at `inconclusive`: code cannot prove where
  * their number starts, so the second, independent reading is what decides them.
  *
- * A `known` case is a result accepted for stage 1: either only a reading mistake
- * by the model produces it, which the second reading catches and code does not,
- * or the model's reading is correct. `known` cases have no target, so look at
+ * A `known` case is a result accepted for stage 1 or 2: either only a reading
+ * mistake by the model produces it, which the second reading catches and code
+ * does not, or the model's reading is correct. `known` cases have no target, so look at
  * them again when the guards they depend on leave (stages 2 and 3).
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12, may be one in
- * B8, and is correct in every other case. `stored` is the amount after unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, H1 to H3, H5 and H12 to H14, may be
+ * one in B8, and is correct in every other case. `stored` is the amount after
+ * unit conversion.
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -38,7 +39,8 @@ import {
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
   scopeReading,
-  withoutScope,
+  unitReading,
+  withoutScopeAndUnit,
 } from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
@@ -341,13 +343,13 @@ const CASES: AuditCase[] = [
       year: "2022",
     },
     numberFormat: "de-DE",
+    reading: { unit: "t_CO2e" },
     now: {
       value: V,
       unit: V,
       scope: V,
       year: V,
-      stored: null,
-      issues: ["unsupported_unit"],
+      stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
   },
@@ -363,13 +365,13 @@ const CASES: AuditCase[] = [
       scope: "Scope 1",
       year: "2022",
     },
+    reading: { unit: "t_CO2e" },
     now: {
       value: V,
       unit: V,
       scope: V,
       year: V,
-      stored: null,
-      issues: ["unsupported_unit"],
+      stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
   },
@@ -384,13 +386,13 @@ const CASES: AuditCase[] = [
       scope: "Scope 1",
       year: "2022",
     },
+    reading: { unit: "t_CO2e" },
     now: {
       value: V,
       unit: V,
       scope: V,
       year: V,
-      stored: null,
-      issues: ["unsupported_unit"],
+      stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
   },
@@ -447,7 +449,8 @@ const CASES: AuditCase[] = [
     page: UNIT_GG,
     evidence: cell("Residential", "Emissions (Gg CO2e)"),
     printed: { value: "1,200", unit: "Gg CO2e", rowLabel: "Residential" },
-    now: { value: V, unit: I, rowLabel: V, stored: null },
+    reading: { unit: "kt_CO2e" },
+    now: { value: V, unit: V, rowLabel: V, stored: "1200000 t_CO2e" },
     expected: { stored: "1200000 t_CO2e" },
   },
   {
@@ -457,7 +460,7 @@ const CASES: AuditCase[] = [
     ...population,
     page: "The city had 125,000 residents in 2024.",
     printed: { value: "125,000", unit: "residents", year: "2024" },
-    now: { value: V, unit: I, year: V, stored: null },
+    now: { value: V, unit: V, year: V, stored: null },
     expected: { unit: V },
   },
 
@@ -676,6 +679,25 @@ const CASES: AuditCase[] = [
       issues: ["unsupported_unit"],
     },
   },
+  {
+    id: "H13",
+    title: "the start of a range whose unit is printed in two forms",
+    known:
+      "The range guard knew the second unit only through the removed word lists; a correct reading is a range, which the field does not accept.",
+    page: "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.",
+    printed: { value: "1.2", unit: "t CO2e", scope: "Scope 1" },
+    now: { value: V, unit: I, scope: I, stored: null },
+  },
+  {
+    id: "H14",
+    title: "a unit cut short, on a field without conversion",
+    known:
+      "The placement checks find the claimed text right after the amount; whether it is the whole unit is the model's reading.",
+    ...population,
+    page: "The city emitted 125,000 t CO2e.",
+    printed: { value: "125,000", unit: "t" },
+    now: { value: V, unit: V, stored: null },
+  },
 
   // Controls: a fix must leave these as they are.
   {
@@ -731,8 +753,12 @@ function interpretation(c: AuditCase, textValue: boolean): Interpretation {
       : AFFIRMED_AMOUNT_IN_YEAR;
   const reading =
     c.adapter === undefined
-      ? { ...base, scope: scopeReading(c.printed.scope) }
-      : withoutScope(base);
+      ? {
+          ...base,
+          scope: scopeReading(c.printed.scope),
+          unit: unitReading(c.printed.unit),
+        }
+      : withoutScopeAndUnit(base);
   return { ...reading, ...c.reading };
 }
 

@@ -28,7 +28,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
-  withoutScope,
+  withoutScopeAndUnit,
 } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
@@ -66,7 +66,7 @@ function observation(
     componentOf: null,
     group: null,
     // This adapter has no scope claim, so its reading has no scope.
-    interpretation: withoutScope(
+    interpretation: withoutScopeAndUnit(
       fieldId === "hazard"
         ? AFFIRMED_TEXT
         : claims.year === null
@@ -201,21 +201,26 @@ describe("the two-field test adapter", () => {
     expect(result.qualityStatus).toBe("verified");
   });
 
-  it("leaves the unit claim residents of the unconverted population inconclusive (R50)", () => {
-    const result = run({
-      ...candidates(observation("hazard", "Flooding", "ev_2")),
-      observations: [
-        population({ unit: "residents" }),
-        observation("hazard", "Flooding", "ev_2"),
-      ],
-    });
+  it("verifies the unit claim residents of the unconverted population (R50)", () => {
+    const result = run(
+      {
+        ...candidates(observation("hazard", "Flooding", "ev_2")),
+        observations: [
+          population({ unit: "residents" }),
+          observation("hazard", "Flooding", "ev_2"),
+        ],
+      },
+      onPage(PAGE),
+      "en-US",
+    );
     const pop = result.observations[0];
     expect(pop.verification.fields.value?.status).toBe("verified");
     expect(pop.verification.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
-    expect(pop.verification.status).toBe("inconclusive");
+    expect(pop.verification.status).toBe("verified");
+    expect(pop.parsed?.unit).toBe("residents");
   });
 
   it("does not let a text value decide the number format of population", () => {
@@ -609,7 +614,10 @@ describe("an unconverted population amount", () => {
         observations: [
           {
             ...observation("population", "100", "ev_1"),
-            interpretation: { ...withoutScope(AFFIRMED_AMOUNT), quantity },
+            interpretation: {
+              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              quantity,
+            },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -635,7 +643,7 @@ describe("an unconverted population amount", () => {
     ["1.2", "The city had 1.2 million residents.", "million residents"],
     ["125", "A cidade tinha 125 mil habitantes.", "mil habitantes"],
   ])(
-    "leaves %s in %j inconclusive when the model reports the scale with the unit",
+    "verifies %s in %j when the model reports the scale with the unit (code reads no scale word)",
     (value, quote, unit) => {
       const o = run(
         {
@@ -646,8 +654,11 @@ describe("an unconverted population amount", () => {
         onPage(quote),
         "en-US",
       ).observations[0];
-      expect(o.verification.fields.unit).toEqual(INCONCLUSIVE);
-      expect(o.verification.status).not.toBe("verified");
+      expect(o.verification.fields.unit).toEqual({
+        status: "verified",
+        method: "in_quote",
+      });
+      expect(o.verification.status).toBe("verified");
     },
   );
 
@@ -731,7 +742,10 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
           {
             ...observation("population", "5", "ev_1"),
             printed: { value: "5", unit: null, year: null, scale },
-            interpretation: { ...withoutScope(AFFIRMED_AMOUNT), multiplier },
+            interpretation: {
+              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              multiplier,
+            },
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -801,7 +815,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", "ev_1"),
             printed: { value: "5", unit: null, year: null, scale: "residents" },
             interpretation: {
-              ...withoutScope(AFFIRMED_AMOUNT),
+              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
               multiplier: 1_000_000,
             },
           },
@@ -870,7 +884,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", evidenceId),
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
-              ...withoutScope(AFFIRMED_AMOUNT),
+              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
               multiplier: 1_000_000,
             },
           },
@@ -968,7 +982,7 @@ describe("two-field adapter, digits glued to a label", () => {
             claimEvidence: { value: "ev_1" },
             componentOf: null,
             group: null,
-            interpretation: withoutScope(AFFIRMED_AMOUNT),
+            interpretation: withoutScopeAndUnit(AFFIRMED_AMOUNT),
           },
         ],
         evidence: [textEvidence("ev_1", quote)],

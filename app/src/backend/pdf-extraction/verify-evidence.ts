@@ -10,8 +10,8 @@
  * (`labelNotation`, a conversion's `unitMark`), as listed in
  * tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no word
  * of any language: what the words around a value mean (a bound, a rate, a scale,
- * which date a year is, which scope a printed scope names) is the model's
- * interpretation, checked in interpretation.ts.
+ * which date a year is, which scope a printed scope names, which unit a printed
+ * unit is) is the model's interpretation, checked in interpretation.ts.
  */
 import type {
   AdapterField,
@@ -21,14 +21,15 @@ import type {
   FieldStatus,
   IssueDraft,
   LabelNotation,
+  UnitConversion,
 } from "./contracts";
-import { CLAIM_FIELDS, fieldById } from "./contracts";
+import { CLAIM_FIELDS, fieldById, UNIT_READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import { defaultTextMatch, locateQuote, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "5";
+export const VERIFY_RULE_VERSION = "6";
 
 export interface ObservationVerification {
   observationId: string;
@@ -38,13 +39,32 @@ export interface ObservationVerification {
 }
 
 /**
- * The units of one field: printed unit text to its canonical unit, or null when
- * the field does not know it. Two printed units agree when they map to the
- * same canonical unit. Unit claims are checked only against a conversion's
- * vocabulary. Fields without one read unit text through `plainUnit`, but
- * their range, scale and percent guards do not depend on it.
+ * The units code knows for one observation: a unit text to the unit it is, or
+ * null when code does not know it. For a field with a conversion the only unit
+ * known is the model's own (see `modelUnit`). Fields without one read unit text
+ * through `plainUnit`, but their range, scale and percent guards do not depend
+ * on it.
  */
 type UnitVocabulary = (printed: string | null) => string | null;
+
+/**
+ * The unit vocabulary of a field with a conversion: a text that prints the
+ * model's own unit (`printed.unit`), whitespace aside ("t CO2e" and "tCO2e"),
+ * is the unit the model reads it as, when the field lists that unit. Any other
+ * text is unknown: which unit it is would be a reading.
+ */
+function modelUnit(
+  printedUnit: string | null,
+  unitReading: string | null,
+  conversion: UnitConversion,
+  tm: TextMatch,
+): UnitVocabulary {
+  const bare = (text: string) => tm.normalize(text).replace(/\s+/g, "");
+  const own = printedUnit === null ? "" : bare(printedUnit);
+  if (own === "" || unitReading === null || !conversion.rules.has(unitReading))
+    return () => null;
+  return (text) => (text !== null && bare(text) === own ? unitReading : null);
+}
 
 /** A field's `LabelNotation`, its regexes compiled once with fixed flags. */
 interface LabelPatterns {
@@ -378,8 +398,8 @@ function qualifiedNumber(
   const range = (left: Run, right: Run) => {
     const gap = text.slice(left.end, right.start).replace(/[*\u00ad]/g, "");
     // A unit printed after both amounts: the same text ("1.2 million tonnes
-    // CO2e – 1.5 million tonnes CO2e", whatever the vocabulary knows), or two
-    // units of the field's vocabulary ("1.2 t CO2e – 1.5 tonnes CO2e").
+    // CO2e – 1.5 million tonnes CO2e", whatever the vocabulary knows), or the
+    // model's unit spaced in two ways ("1.2 t CO2e – 1.5 tCO2e").
     const repeated = REPEATED_UNIT_JOIN.exec(gap)?.[1].trim() ?? "";
     return (
       RANGE_JOIN.test(gap) ||
@@ -893,12 +913,12 @@ function verifyTableContext(
     const namesUnit = (header: string) => unit?.inText.test(header) ?? false;
     const compatible = (found: string[]) =>
       claimed !== null && found.length > 0 && found.every((u) => u === claimed);
-    if (ownHeader.qualified || labelHeader.scaled)
+    if (
+      ownHeader.qualified ||
+      labelHeader.scaled ||
+      (namesUnit(own) && !compatible(ownHeader.units))
+    )
       return inconclusive("visual_review_required");
-    if (namesUnit(own) && !compatible(ownHeader.units))
-      return ownHeader.units.length > 0
-        ? fail("context_mismatch")
-        : inconclusive("visual_review_required");
 
     // A row-label unit applies only to an otherwise unqualified data column.
     const plain = BORROWING_HEADER.test(
@@ -979,9 +999,10 @@ const MULTIPLIER =
 /**
  * Recognize units before looking for a multiplier outside them: a symbol
  * inside a known unit belongs to the unit. Units are found by the
- * conversion's `unitMark`; without one no unit is. The model's own printed
- * scale right before a unit ("million" in "million tonnes CO2e") is its
- * reading, so it does not qualify the unit.
+ * conversion's `unitMark`; without one no unit is. A marked unit the vocabulary
+ * does not know may be another unit, so it qualifies the header. The model's
+ * own printed scale right before a unit ("million" in "million tonnes CO2e") is
+ * its reading, so it does not qualify the unit.
  */
 function inspectUnitHeader(
   header: string,
@@ -1002,7 +1023,10 @@ function inspectUnitHeader(
     const full = vocabulary(prefix[0] + m[0]);
     const last = prefix[0].trim().split(/\s+/).at(-1)!;
     const unit = full ?? vocabulary(last + " " + m[0]);
-    if (!unit) continue;
+    if (!unit) {
+      qualifiedUnit = true;
+      continue;
+    }
     units.push(unit);
     const start = prefix.index + (full ? 0 : prefix[0].lastIndexOf(last));
     scaleText =
@@ -1498,11 +1522,11 @@ export function verifyObservations(
     const adapterField = fieldById(fields, obs.fieldId);
     const { valueKind, conversion } = adapterField;
     const notation = obs.valueKind === "notation";
-    // Each field reads units in its own vocabulary, never in another field's.
+    const unitReading = obs.interpretation.unit ?? null;
     // A number field without a conversion knows no unit, so its range, scale
     // and percent guards do not depend on one.
     const units: UnitVocabulary = conversion
-      ? (printed) => conversion.canonicalUnit(printed)
+      ? modelUnit(obs.printed.unit ?? null, unitReading, conversion, textMatch)
       : plainUnit;
     const unconverted = valueKind === "number" && !conversion;
     // A null evidence id cites nothing, like an absent one.
@@ -1546,11 +1570,12 @@ export function verifyObservations(
       if (field === "value") continue;
       const claim = obs.printed[field] ?? null;
       if (claim === null) continue;
-      // Without a conversion and its unit mark the core cannot tell where a
-      // unit ends ("t" of "t CO2e"), whether it is a rate ("MWh/yr") or
-      // whether a header scales it: the unit stays inconclusive. A notation
-      // has no unit at all.
-      if (field === "unit" && (!conversion?.unitMark || notation)) {
+      // A notation has no unit, and a unit the model cannot tell stays
+      // inconclusive. A missing reading is flagged by `checkInterpretation`.
+      if (
+        field === "unit" &&
+        (notation || unitReading === UNIT_READING_UNCLEAR)
+      ) {
         outcomes.unit = inconclusive("visual_review_required");
         continue;
       }
@@ -1614,8 +1639,8 @@ export function verifyObservations(
       }
     }
 
-    // The model's interpretation can only leave the value, the year or the
-    // scope inconclusive: a failed claim stays failed, and every flag is
+    // The model's interpretation can only leave the value, the year, the scope
+    // or the unit inconclusive: a failed claim stays failed, and every flag is
     // reported as an issue.
     const flags = checkInterpretation({
       interpretation: obs.interpretation,
@@ -1625,6 +1650,7 @@ export function verifyObservations(
       valueQuote: ev?.quote,
       printedYear: obs.printed.year ?? null,
       printedScope: scope,
+      printedUnit: obs.printed.unit ?? null,
       printedScale: obs.printed.scale ?? null,
       scalePrinted:
         obs.printed.scale != null &&
@@ -1632,7 +1658,7 @@ export function verifyObservations(
       textMatch,
     });
     if (flags.length > 0) {
-      for (const field of ["value", "year", "scope"] as const) {
+      for (const field of ["value", "year", "scope", "unit"] as const) {
         const first = flags.find((flag) => flag.field === field);
         if (first && outcomes[field]?.status === "verified")
           outcomes[field] = inconclusive(first.code);
@@ -1647,8 +1673,9 @@ export function verifyObservations(
         reason,
         reasonQuote,
       } = obs.interpretation;
-      // Only an adapter with the scope claim has a scope reading to report.
-      const scopeReading = obs.interpretation.scope;
+      // Only an adapter with the scope claim has a scope reading to report, and
+      // only one with a conversion a unit reading.
+      const { scope: scopeReading, unit: reportedUnit } = obs.interpretation;
       for (const { code, field, check } of flags) {
         issueCount += 1;
         issues.push({
@@ -1663,6 +1690,7 @@ export function verifyObservations(
             sign,
             period,
             ...(scopeReading !== undefined ? { scope: scopeReading } : {}),
+            ...(reportedUnit !== undefined ? { unit: reportedUnit } : {}),
             multiplier,
             reason,
             reasonQuote,

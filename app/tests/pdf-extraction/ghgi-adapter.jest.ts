@@ -21,6 +21,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_TEXT,
   scopeReading,
+  unitReading,
 } from "./fixtures/interpretations";
 
 function obs(
@@ -63,7 +64,7 @@ function obs(
           ? scopeReading(scope)
           : opts.scopeReading,
     },
-    verification: { status: "verified", fields: {}, ruleVersion: "5+3" },
+    verification: { status: "verified", fields: {}, ruleVersion: "6+3" },
   };
 }
 
@@ -328,20 +329,15 @@ describe("co2eConversion", () => {
     ["kg CO2e", "kg_CO2e"],
     ["ktCO2e", "kt_CO2e"],
     ["MtCO2e", "Mt_CO2e"],
-  ])("%s -> %s", (p, u) => expect(co2eConversion.canonicalUnit(p)).toBe(u));
-  // Code reads no English word: "equivalent" spelled out is the model's to
-  // report as CO2e, or it stays an unsupported unit.
-  it.each(["t CO2 equivalent", "tonnes CO2 equivalents", "t CO2-equivalent"])(
-    "%s is unsupported (no English word in the CO2e suffix)",
-    (p) => expect(co2eConversion.canonicalUnit(p)).toBeNull(),
-  );
-  it.each([[null], [""], ["MWh"], ["t"], ["tCO2"]])("%s is unsupported", (p) =>
-    expect(co2eConversion.canonicalUnit(p as string | null)).toBeNull(),
-  );
-  it.each(["constructor CO2e", "__proto__ CO2e", "toString CO2e"])(
-    "%s is unsupported (no prototype keys)",
-    (p) => expect(co2eConversion.canonicalUnit(p)).toBeNull(),
-  );
+    ["MWh", "other"],
+    ["t", "other"],
+    ["tCO2", "other"],
+    [null, null],
+  ])("tests read %s as %s, a unit the field lists or none", (p, u) => {
+    expect(unitReading(p)).toBe(u);
+    if (u !== null && u !== "other")
+      expect(co2eConversion.rules.has(u)).toBe(true);
+  });
   it("converts 100000.00 kg to 100 t with kg_to_t@1", () => {
     expect(
       convert(new Decimal("100000.00"), "kg_CO2e", co2eConversion),

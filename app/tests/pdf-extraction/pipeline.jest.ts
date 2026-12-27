@@ -9,6 +9,8 @@ import {
 } from "@/backend/pdf-extraction/pipeline";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
+import { buildCandidateSchema } from "@/backend/pdf-extraction/contracts";
+import { SCOPE_READINGS } from "@/backend/pdf-extraction/adapters/ghgi-inventory/notation";
 import {
   ghgiAdapter,
   pageTextFromOcrResult,
@@ -31,6 +33,7 @@ import {
   AFFIRMED_TEXT,
   scopeReading,
   signReading,
+  unitReading,
 } from "./fixtures/interpretations";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
@@ -112,6 +115,8 @@ describe("checked evidence for a single observation", () => {
     /** The model's scope reading; defaults to the one the printed scope names. */
     scope?: Interpretation["scope"],
     numberFormatHint?: "en-US" | "de-DE",
+    /** The model's unit reading; defaults to the one the printed unit names. */
+    unit?: Interpretation["unit"],
   ) {
     const claims = {
       value: "1.25",
@@ -144,6 +149,7 @@ describe("checked evidence for a single observation", () => {
               sign: signReading(claims.value),
             }),
             scope: scope === undefined ? scopeReading(claims.scope) : scope,
+            unit: unit === undefined ? unitReading(claims.unit) : unit,
           },
         },
       ],
@@ -272,6 +278,100 @@ describe("checked evidence for a single observation", () => {
       expect(observation.normalized).toEqual(
         expect.objectContaining({ value: normalized, unit: "t_CO2e" }),
       );
+    });
+  });
+
+  describe("the unit reading picks the conversion", () => {
+    const [ghgiField] = ghgiAdapter.fields;
+    const TONNES = { rule: "identity@1", places: 0 };
+    const fields = [
+      {
+        ...ghgiField,
+        conversion: {
+          ...ghgiField.conversion!,
+          rules: new Map([["t_CO2e", TONNES]]),
+        },
+      },
+      {
+        id: "test.energy",
+        valueKind: "number" as const,
+        conversion: { target: "MWh", rules: new Map([["MWh", TONNES]]) },
+      },
+    ];
+    const twoConversions: ExtractionAdapter = {
+      ...ghgiAdapter,
+      fields,
+      outputSchema: buildCandidateSchema({
+        fields,
+        claims: ghgiAdapter.claims,
+        scopeReadings: SCOPE_READINGS,
+      }),
+    };
+    const sentence = (
+      reading: Interpretation["unit"],
+      adapter: ExtractionAdapter = ghgiAdapter,
+    ) => {
+      const quote = "Scope 1 emissions were 1,200 tCO2e.";
+      return checkResult(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value: "1,200" },
+        { scope: "sentence", unit: "sentence" },
+        [],
+        adapter,
+        undefined,
+        undefined,
+        "en-US",
+        reading,
+      ).observations[0];
+    };
+
+    it("converts an amount under a header in gigagrams as kilotonnes", () => {
+      const columnHeader = "Emissions (Gg CO2e)";
+      const [observation] = checkResult(
+        `| Sector | ${columnHeader} |\n| --- | --- |\n| Residential | 1,200 |`,
+        {
+          id: "cell",
+          page: 1,
+          kind: "table",
+          quote: "1,200",
+          locator: { rowLabel: "Residential", columnHeader },
+        },
+        { value: "1,200", unit: "Gg CO2e", scope: null },
+        { unit: "cell" },
+        [],
+        ghgiAdapter,
+        undefined,
+        undefined,
+        "en-US",
+        "kt_CO2e",
+      ).observations;
+      expect(observation.normalized).toEqual({
+        value: "1200000",
+        unit: "t_CO2e",
+        rule: "kt_to_t@1",
+      });
+    });
+
+    it.each([
+      ["a unit no field lists", "other", ghgiAdapter],
+      ["a unit only another field lists", "MWh", twoConversions],
+    ])("stores nothing for %s", (_what, reading, adapter) => {
+      const observation = sentence(reading, adapter);
+      expect(observation.verification.fields.unit).toEqual({
+        status: "inconclusive",
+        issue: "unsupported_unit",
+      });
+      expect(observation.parsed).toBeNull();
+      expect(observation.normalized).toBeNull();
+    });
+
+    it("converts by the same adapter's own unit", () => {
+      expect(sentence("t_CO2e", twoConversions).normalized).toEqual({
+        value: "1200",
+        unit: "t_CO2e",
+        rule: "identity@1",
+      });
     });
   });
 
@@ -413,12 +513,26 @@ describe("checked evidence for a single observation", () => {
   it.each([
     ["1.25", "1.25", "1.25"],
     ["1.25 tCO2e", "1.25", "1.25"],
-    ["−1.250,50 tonnes CO₂e", "−1.250,50", "-1250.5"],
   ])("inherits a compatible table unit for %s", (cell, value, normalized) => {
     const observation = table(cell, { value });
     expect(observation.verification.status).toBe("verified");
     expect(observation.claimEvidence.unit).toBe("cell");
     expect(observation.normalized?.value).toBe(normalized);
+  });
+
+  it("leaves a unit the cell and its header print in two forms inconclusive", () => {
+    // Code knows only the model's printed unit, "tonnes CO₂e"; that the
+    // header's tCO2e is the same unit would be a reading.
+    const observation = table("−1.250,50 tonnes CO₂e", {
+      value: "−1.250,50",
+      unit: "tonnes CO₂e",
+    });
+    expect(observation.verification.fields.value?.status).toBe("verified");
+    expect(observation.verification.fields.unit).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+    expect(observation.normalized).toBeNull();
   });
 
   function prose(
@@ -841,7 +955,9 @@ describe("checked evidence for a single observation", () => {
     });
   });
 
-  it("leaves a range of two units of the vocabulary, spelled differently, inconclusive", () => {
+  it("verifies the start of a range whose unit is printed in two forms when the model reads an absolute amount", () => {
+    // Code knows only the model's printed unit, "t CO2e", so "tonnes CO2e" after
+    // the second amount joins no range; that it is one is the model's reading.
     const quote = "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.";
     const observation = check(
       quote,
@@ -850,8 +966,8 @@ describe("checked evidence for a single observation", () => {
       { scope: "sentence", unit: "sentence" },
     );
     expect(observation.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_text",
     });
   });
 
@@ -1154,7 +1270,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("5+3");
+    ).toBe("6+3");
   });
 
   it("verifies a leading inventory year cited in an overlapping fragment", () => {
@@ -1757,10 +1873,14 @@ describe("pipeline", () => {
   it("gives unsupported_unit for a verified unit that is not a CO2e unit, without throwing", () => {
     const saved = clone(sampleResponse);
     const data = saved.envelope.data as {
-      observations: Array<{ printed: { unit: string } }>;
+      observations: Array<{
+        printed: { unit: string };
+        interpretation: Interpretation;
+      }>;
       evidence: Array<{ id: string; quote: string }>;
     };
     data.observations[0].printed.unit = "tCO2";
+    data.observations[0].interpretation.unit = "other";
     data.evidence[0].quote = data.evidence[0].quote.replace("tCO2e", "tCO2");
     const pt = {
       ...pageText,
@@ -1851,6 +1971,7 @@ describe("pipeline", () => {
       value: string,
       unit: string | null,
       quote: string,
+      unitRead = unitReading(unit),
     ): SavedResponse => ({
       ...sampleResponse,
       envelope: {
@@ -1878,7 +1999,7 @@ describe("pipeline", () => {
               },
               componentOf: null,
               group: null,
-              interpretation: AFFIRMED_AMOUNT,
+              interpretation: { ...AFFIRMED_AMOUNT, unit: unitRead },
             },
           ],
           evidence: [
@@ -1960,13 +2081,14 @@ describe("pipeline", () => {
     });
 
     it.each([
-      ["MWh", "Scope 1 emissions: 125,000 MWh"],
-      ["kWh", "Scope 1 emissions: 125,000 MWh"],
-    ])(
-      "keeps the printed unit %s as text and leaves it inconclusive for a field without conversion",
-      (unit, quote) => {
+      ["MWh", { status: "verified", method: "in_quote" }],
+      ["kWh", { status: "inconclusive", issue: "visual_review_required" }],
+    ] as const)(
+      "keeps the unit %s as text and verifies it only as printed for a field without conversion",
+      (unit, outcome) => {
+        const quote = "Scope 1 emissions: 125,000 MWh";
         const result = run(
-          scopeRow("125,000", unit, quote),
+          scopeRow("125,000", unit, quote, null),
           onPage(quote),
           "en-US",
           undefined,
@@ -1974,29 +2096,24 @@ describe("pipeline", () => {
         );
         const o = result.observations[0];
         expect(o.verification.fields.value?.status).toBe("verified");
-        expect(o.verification.fields.unit).toEqual({
-          status: "inconclusive",
-          issue: "visual_review_required",
-        });
-        expect(o.verification.status).toBe("inconclusive");
+        expect(o.verification.fields.unit).toEqual(outcome);
+        expect(o.verification.status).toBe(outcome.status);
         expect(o.parsed).toEqual({
           value: "125000",
           unit,
           numberFormat: "en-US",
         });
         expect(o.normalized).toBeNull();
-        expect(result.qualityStatus).toBe("inconclusive");
+        expect(result.qualityStatus).toBe(outcome.status);
       },
     );
   });
 
   it("is inconclusive, with an issue, when the unit is null", () => {
     const saved = clone(sampleResponse);
-    (
-      saved.envelope.data as {
-        observations: Array<{ printed: { unit: string | null } }>;
-      }
-    ).observations[0].printed.unit = null;
+    const [observation] = (saved.envelope.data as CandidateOutput).observations;
+    observation.printed.unit = null;
+    observation.interpretation.unit = null;
     const result = run(saved);
     const first = result.observations[0];
     expect(first.verification.fields.unit).toEqual({
@@ -2389,6 +2506,7 @@ describe("a reported notation instead of a number", () => {
       interpretation: {
         ...(row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
         scope: scopeReading(row.scope === undefined ? "Scope 1" : row.scope),
+        unit: unitReading(row.unit),
       },
     })),
     evidence: rows.map((row, i) => ({
@@ -2569,10 +2687,11 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
           ),
           componentOf: null,
           group: null,
-          // The scope reading names the printed scope.
+          // The scope and unit readings name what is printed.
           interpretation: {
             ...interpretation,
             scope: scopeReading(full.scope),
+            unit: unitReading(full.unit),
           },
         },
       ],

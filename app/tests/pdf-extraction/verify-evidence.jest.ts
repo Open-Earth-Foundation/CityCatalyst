@@ -24,6 +24,7 @@ import {
   AFFIRMED_TEXT,
   scopeReading,
   signReading,
+  unitReading,
 } from "./fixtures/interpretations";
 
 type Evidence = CandidateOutput["evidence"][number];
@@ -32,6 +33,7 @@ type Observation = CandidateOutput["observations"][number];
 interface ObsInput {
   value?: string;
   valueKind?: Observation["valueKind"];
+  scale?: string | null;
   unit?: string | null;
   scope?: string | null;
   year?: string | null;
@@ -48,6 +50,8 @@ interface ObsInput {
   interpretation?: Interpretation;
   /** The model's scope reading; defaults to the one the printed scope names. */
   scopeReading?: Interpretation["scope"];
+  /** The model's unit reading; defaults to the one the printed unit names. */
+  unitReading?: Interpretation["unit"];
 }
 
 const verify = (
@@ -61,6 +65,7 @@ const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
 function observation(input: ObsInput): Observation {
   const printed = {
     value: input.value ?? "1,200",
+    scale: input.scale ?? null,
     unit: input.unit === undefined ? "tCO2e" : input.unit,
     scope: input.scope === undefined ? "Scope 1" : input.scope,
     year: input.year ?? null,
@@ -98,6 +103,10 @@ function observation(input: ObsInput): Observation {
         input.scopeReading === undefined
           ? scopeReading(printed.scope)
           : input.scopeReading,
+      unit:
+        input.unitReading === undefined
+          ? unitReading(printed.unit)
+          : input.unitReading,
     },
   };
 }
@@ -1512,7 +1521,7 @@ describe("table context", () => {
     });
   });
 
-  it("records context_mismatch for a different unit in the cell's header", () => {
+  it("leaves a different unit in the cell's header inconclusive", () => {
     const kilotonnes = {
       id: "p46_t1",
       headers: ["Sector (tCO2e)", "Scope 1 (kt CO2e)"],
@@ -1523,12 +1532,12 @@ describe("table context", () => {
       pageMap({ page: 46, text: "...", tables: [kilotonnes] }),
     );
     expect(v.fields.unit).toEqual({
-      status: "failed",
-      issue: "context_mismatch",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
   });
 
-  // A word the unit vocabulary does not know before the unit may scale it,
+  // A word before the unit that is not the model's scale may scale it,
   // in any language.
   it.each([
     [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
@@ -1545,7 +1554,8 @@ describe("table context", () => {
         rows: [["I.1 Residential buildings", "196,407"]],
       };
       const [v] = verify(
-        tableObs({ unit }),
+        // The model reads each unit correctly; the header is what stops it.
+        tableObs({ unit, unitReading: "t_CO2e" }),
         pageMap({ page: 46, text: "...", tables: [table] }),
       );
       expect(v.fields.value?.status).toBe("verified");
@@ -1764,9 +1774,10 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
 });
 
 describe("verifyObservations, conversion without a unit mark", () => {
-  // Without the mark the core cannot find units in headers or after amounts,
-  // so it cannot tell a scale, a rate, another unit or a range: the unit claim
-  // stays inconclusive and any dash between two amounts may join a range.
+  // Without the mark the core cannot find units in headers or after amounts:
+  // the unit claim is checked only where it is printed, what is printed around
+  // it is the model's reading, and any dash between two amounts may join a
+  // range.
   const [ghgiField] = ghgiAdapter.fields;
   const { unitMark: _mark, ...conversion } = ghgiField.conversion!;
   const noMark: AdapterField[] = [{ ...ghgiField, conversion }];
@@ -1798,12 +1809,16 @@ describe("verifyObservations, conversion without a unit mark", () => {
       }),
     ] as const;
 
-  it.each([["thousand t CO2e"], ["t CO2e/cap"], ["kt CO2e"]])(
-    "leaves the unit under %j inconclusive",
-    (header) => {
+  it.each([
+    ["thousand t CO2e", { status: "verified", method: "column_header" }],
+    ["t CO2e/cap", { status: "verified", method: "column_header" }],
+    ["kt CO2e", INCONCLUSIVE],
+  ])(
+    "verifies the unit under %j only when the header prints it",
+    (header, unit) => {
       const [v] = verify(...tableCell(header), noMark);
-      expect(v.fields.unit).toEqual(INCONCLUSIVE);
-      // The GHGI field, with its mark, does not verify it either.
+      expect(v.fields.unit).toEqual(unit);
+      // The GHGI field, with its mark, verifies none of them.
       expect(verify(...tableCell(header))[0].fields.unit?.status).not.toBe(
         "verified",
       );
@@ -2004,6 +2019,90 @@ describe("verifyObservations, unit tied to the value (R22)", () => {
       status: "inconclusive",
       issue: "visual_review_required",
     });
+  });
+});
+
+describe("the unit a printed unit is", () => {
+  const unitOutcome = (input: ObsInput, page: PageText) =>
+    verify(obs(input), pageMap(page))[0].fields.unit;
+  const inProse = (quote: string, input: ObsInput) =>
+    unitOutcome({ quote, ...input }, { page: 1, text: quote, tables: [] });
+  /** The Residential cell of a one-column table, cited by row and header. */
+  const inTable = (header: string, cell: string, input: ObsInput) =>
+    unitOutcome(
+      {
+        kind: "table",
+        quote: cell,
+        locator: { rowLabel: "Residential", columnHeader: header },
+        ...input,
+      },
+      buildPageText(
+        [
+          {
+            page: 1,
+            markdown: `| Sector | ${header} |\n| --- | --- |\n| Residential | ${cell} |`,
+          },
+        ],
+        { documentPages: 1, producer: "test" },
+      ).pages.get(1)!,
+    );
+  const INCONCLUSIVE = {
+    status: "inconclusive",
+    issue: "visual_review_required",
+  };
+
+  it.each([["toneladas de CO2e"], ["MT CO2e"]])(
+    "verifies %s in prose, read as tonnes",
+    (unit) => {
+      const quote = `Scope 1 emissions were 1,200 ${unit} in 2022.`;
+      expect(
+        inProse(quote, { unit, year: "2022", unitReading: "t_CO2e" }),
+      ).toEqual({ status: "verified", method: "in_quote" });
+    },
+  );
+
+  it("verifies a header unit in gigagrams, read as kilotonnes", () => {
+    expect(
+      inTable("Emissions (Gg CO2e)", "1,200", {
+        unit: "Gg CO2e",
+        scope: null,
+        unitReading: "kt_CO2e",
+      }),
+    ).toEqual({ status: "verified", method: "column_header" });
+  });
+
+  it("verifies a header unit glued to its mark after the model's own scale", () => {
+    expect(
+      inTable("Scope 1 (thousand tCO2e)", "1,200", {
+        scale: "thousand",
+        interpretation: { ...AFFIRMED_AMOUNT, multiplier: 1000 },
+        unitReading: "t_CO2e",
+      }),
+    ).toEqual({ status: "verified", method: "column_header" });
+  });
+
+  it.each([
+    ["a second unit", "Scope 1 (tCO2e / ktCO2e)", "1,200", "tCO2e"],
+    ["another unit", "Scope 1 (kt CO2e)", "1,200", "t CO2e"],
+    [
+      "the unit in another form than the cell",
+      "Scope 1 (tonnes CO2e)",
+      "1,200 tCO2e",
+      "tCO2e",
+    ],
+  ])(
+    "leaves the unit under a header with %s inconclusive",
+    (_what, header, cell, unit) => {
+      expect(inTable(header, cell, { unit, unitReading: "t_CO2e" })).toEqual(
+        INCONCLUSIVE,
+      );
+    },
+  );
+
+  it("leaves a unit the model cannot tell inconclusive", () => {
+    expect(inProse(PROSE_QUOTE, { unitReading: "unclear" })).toEqual(
+      INCONCLUSIVE,
+    );
   });
 });
 
@@ -2289,10 +2388,10 @@ describe("a column header with its own unit (R31)", () => {
     });
   });
 
-  it("records context_mismatch for a column headed MtCO2e", () => {
+  it("leaves a column headed MtCO2e inconclusive", () => {
     expect(unitFor("Scope 1 MtCO2e").fields.unit).toEqual({
-      status: "failed",
-      issue: "context_mismatch",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
   });
 
@@ -2555,8 +2654,9 @@ describe("columns that may borrow the row-label unit (R35)", () => {
 });
 
 describe("verifyObservations, unit of a field without conversion (R50)", () => {
-  // The GHGI field without its CO2e conversion. The core has no vocabulary to
-  // tell where an unknown unit ends or whether it is a rate.
+  // The GHGI field without its CO2e conversion. Its unit claim is checked where
+  // it is printed; where an unknown unit ends and whether it is a rate is the
+  // model's reading.
   const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
   const plainFields: AdapterField[] = [ghgiField];
   const UNIT_INCONCLUSIVE = {
@@ -2583,40 +2683,42 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
       quote: cell,
       locator: { rowLabel: "Residential", columnHeader: header },
       claimEvidence: { value: "ev_1", unit: "ev_1" },
+      unitReading: null,
     });
+  const IN_HEADER = { status: "verified", method: "column_header" };
 
   // A cell that holds more than the number leaves the unconverted value
   // inconclusive too (R56): code cannot tell whether that text scales it.
   it.each([
-    ["Energy (MWh/yr)", "1,200", "verified"],
-    ["Energy (MWh per capita)", "1,200", "verified"],
-    ["Energy (MWh)", "1,200", "verified"],
-    ["Energy (MWh)", "1,200 MWh", "inconclusive"],
+    ["Energy (MWh/yr)", "1,200", "verified", IN_HEADER],
+    ["Energy (MWh per capita)", "1,200", "verified", IN_HEADER],
+    ["Energy (MWh)", "1,200", "verified", IN_HEADER],
+    ["Energy (MWh)", "1,200 MWh", "inconclusive", UNIT_INCONCLUSIVE],
   ])(
-    "leaves the claim MWh under %s, cell %s, inconclusive",
-    (header, cell, value) => {
+    "checks the claim MWh under %s, cell %s, where it is printed",
+    (header, cell, value, unit) => {
       const [v] = verify(
         energyCell(header, cell),
         energyTable(header, cell),
         plainFields,
       );
       expect(v.fields.value?.status).toBe(value);
-      expect(v.fields.unit).toEqual(UNIT_INCONCLUSIVE);
+      expect(v.fields.unit).toEqual(unit);
       expect(v.status).not.toBe("verified");
     },
   );
 
   const scopeProse = "Scope 1: 125,000 t CO2e";
   const proseObs = (unit: string | null) =>
-    obs({ value: "125,000", unit, quote: scopeProse });
+    obs({ value: "125,000", unit, quote: scopeProse, unitReading: null });
   const prosePage = pageMap({ page: 1, text: scopeProse, tables: [] });
 
-  it("leaves a prose unit that stops before CO2e inconclusive", () => {
+  it("verifies a prose unit that stops before CO2e: where a unit ends is the model's reading", () => {
     const [v] = verify(proseObs("t"), prosePage, plainFields);
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope?.status).toBe("verified");
-    expect(v.fields.unit).toEqual(UNIT_INCONCLUSIVE);
-    expect(v.status).toBe("inconclusive");
+    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.status).toBe("verified");
   });
 
   it("verifies the same amount without a unit claim", () => {

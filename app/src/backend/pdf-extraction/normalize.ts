@@ -153,7 +153,7 @@ export function applyMultiplier(value: Decimal, multiplier: number): Decimal {
   return shift(value, String(multiplier).length - 1);
 }
 
-/** `canonical` is a unit the conversion's `canonicalUnit` returned. */
+/** `canonical` is a key of the conversion's `rules`: the model's unit reading. */
 export function convert(
   value: Decimal,
   canonical: string,

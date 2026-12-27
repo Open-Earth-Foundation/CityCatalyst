@@ -18,7 +18,7 @@ import {
   crvaLikeAdapter,
   displayKey,
 } from "./fixtures/crva-like-adapter";
-import { AFFIRMED_TEXT, withoutScope } from "./fixtures/interpretations";
+import { AFFIRMED_TEXT, withoutScopeAndUnit } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
 type Evidence = CandidateOutput["evidence"][number];
@@ -63,7 +63,7 @@ const observation = (
   componentOf: null,
   group,
   // This adapter has no scope claim, so its reading has no scope.
-  interpretation: withoutScope(AFFIRMED_TEXT),
+  interpretation: withoutScopeAndUnit(AFFIRMED_TEXT),
 });
 
 const MERI_DESCRIPTION =

@@ -12,7 +12,7 @@ const nextConfig = {
   trailingSlash: true,
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: ["sequelize"],
+  serverExternalPackages: ["sequelize", "xlsx"],
   turbopack: {
     rules: {},
   },

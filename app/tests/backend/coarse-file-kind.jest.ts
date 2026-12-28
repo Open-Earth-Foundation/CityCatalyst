@@ -10,6 +10,7 @@ describe("detectCoarseFileKind (CC-959)", () => {
       ["report.pdf", "pdf"],
       ["inventory.xlsx", "xlsx"],
       ["legacy.xls", "xlsx"],
+      ["inventory.xlsb", "xlsx"],
       ["rows.csv", "csv"],
       ["notes.md", "md"],
       ["README.markdown", "md"],

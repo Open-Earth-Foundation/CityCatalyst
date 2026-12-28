@@ -13,6 +13,7 @@ const EXTENSION_TO_KIND: Record<string, Exclude<CoarseFileKind, "unknown">> = {
   pdf: "pdf",
   xlsx: "xlsx",
   xlsm: "xlsx",
+  xlsb: "xlsx",
   xls: "xlsx",
   csv: "csv",
   md: "md",

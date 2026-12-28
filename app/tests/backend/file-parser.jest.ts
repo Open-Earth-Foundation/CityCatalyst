@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import Excel from "exceljs";
+import * as XLSX from "xlsx";
 import FileParserService, {
   normalizeSpreadsheetCellValue,
 } from "@/backend/FileParserService";
@@ -40,6 +41,23 @@ describe("FileParserService.parseXLSX", () => {
       primarySheet: {
         rows: [{ "GPC ref. no.": "I.1.1", Date: null }],
       },
+    });
+  });
+
+  it("parses an .xlsb workbook ExcelJS cannot load natively", async () => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["GPC ref. no.", "Total CO2e"],
+      ["I.1.1", 42],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "eCRF_3");
+    const buffer = Buffer.from(
+      XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer,
+    );
+    const parsed = await FileParserService.parseXLSX(buffer);
+    expect(parsed.primarySheet?.rows[0]).toMatchObject({
+      "GPC ref. no.": "I.1.1",
+      "Total CO2e": 42,
     });
   });
 });

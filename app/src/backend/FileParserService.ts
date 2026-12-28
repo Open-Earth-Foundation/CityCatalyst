@@ -10,9 +10,11 @@ import {
   cirisSheetsToParse,
   filterSpreadsheetToSheets,
   isCirisSheetList,
+  isXlsbWorkbook,
   listSpreadsheetSheetNames,
   preferEcrf3SheetName,
   sheetNameLooksLikeEcrf3,
+  xlsbToXlsxBuffer,
 } from "@/backend/ciris-workbook";
 import {
   isNiccdiesFormSheet,
@@ -125,6 +127,8 @@ export default class FileParserService {
           },
           "[ingest] selective sheet parse",
         );
+      } else if (await isXlsbWorkbook(buffer)) {
+        loadBuffer = xlsbToXlsxBuffer(buffer);
       }
     } catch (error) {
       logger.warn(

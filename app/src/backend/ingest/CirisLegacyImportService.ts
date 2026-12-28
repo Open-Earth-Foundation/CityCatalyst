@@ -52,7 +52,12 @@ type ColKey =
   | "adQuality"
   | "adSource";
 
-type HeaderMap = Partial<Record<ColKey, number>>;
+type HeaderMap = Partial<Record<ColKey, number>> & {
+  co2Cols?: number[];
+  ch4Cols?: number[];
+  n2oCols?: number[];
+  totalCols?: number[];
+};
 
 function cellText(value: unknown): string {
   const normalized = normalizeSpreadsheetCellValue(value);
@@ -60,9 +65,37 @@ function cellText(value: unknown): string {
   return String(normalized).replace(/\s+/g, " ").trim();
 }
 
+function fold(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "");
+}
+
+function looksLikeGpcHeader(text: string): boolean {
+  const t = fold(text);
+  if (/gpc\s*ref/.test(t)) return true;
+  if (/ref(?:erencia)?\b.*\bgpc\b/.test(t)) return true;
+  if (/no\.?\s*de\s*ref.*gpc/.test(t)) return true;
+  return false;
+}
+
+function isGhgGroup(group: string): boolean {
+  const t = fold(group);
+  return /\bghgs?\b/.test(t) || /\bgeis?\b/.test(t);
+}
+
+function isEfGroup(group: string, ghg: boolean): boolean {
+  if (ghg) return false;
+  const t = fold(group);
+  return /emission factor/.test(t) || /factor de emisi/.test(t);
+}
+
 function isBlankOrPlaceholder(text: string): boolean {
   if (!text) return true;
-  if (/^please select$/i.test(text)) return true;
+  const t = fold(text);
+  if (/^please select$/.test(t)) return true;
+  if (/^seleccione$/.test(t)) return true;
   if (text === "-" || text === "–" || text === "—" || /^x$/i.test(text)) {
     return true;
   }
@@ -80,7 +113,7 @@ function findHeaderRow(ws: Excel.Worksheet): { groupRow: number; fieldRow: numbe
     const row = ws.getRow(r);
     let found = false;
     row.eachCell({ includeEmpty: false }, (cell) => {
-      if (/gpc ref/i.test(cellText(cell.value))) found = true;
+      if (looksLikeGpcHeader(cellText(cell.value))) found = true;
     });
     if (found) {
       gpcRow = r;
@@ -92,7 +125,11 @@ function findHeaderRow(ws: Excel.Worksheet): { groupRow: number; fieldRow: numbe
   let nextLooksLikeFields = false;
   next.eachCell({ includeEmpty: false }, (cell) => {
     const t = cellText(cell.value);
-    if (/^(amount|unit|sub-category|activity|notation)/i.test(t)) {
+    if (
+      /^(amount|cantidad|unit|unidad|sub-category|sub-categoria|activity|actividad|notation|notacion|alcance|clave)/i.test(
+        fold(t),
+      )
+    ) {
       nextLooksLikeFields = true;
     }
   });
@@ -103,44 +140,81 @@ function findHeaderRow(ws: Excel.Worksheet): { groupRow: number; fieldRow: numbe
 }
 
 function mapHeaders(ws: Excel.Worksheet, header: { groupRow: number; fieldRow: number }): HeaderMap {
-  const map: HeaderMap = {};
+  const map: HeaderMap = {
+    co2Cols: [],
+    ch4Cols: [],
+    n2oCols: [],
+    totalCols: [],
+  };
   const groupRow = ws.getRow(header.groupRow);
   const fieldRow = ws.getRow(header.fieldRow);
   const maxCol = Math.max(groupRow.cellCount, fieldRow.cellCount, 55);
+  let lastGroup = "";
   for (let c = 1; c <= maxCol; c++) {
-    const group = cellText(groupRow.getCell(c).value).toLowerCase();
-    const field = cellText(fieldRow.getCell(c).value).toLowerCase();
-    if (!group && !field) continue;
-    const ghg = /ghg/.test(group);
-    const efGroup = /emission factor/.test(group) && !ghg;
-    if (/gpc ref/.test(field) || /gpc ref/.test(group)) map.gpc = c;
-    else if (/^scope$/.test(field)) map.scope = c;
-    else if (/sub-category|subcategory/.test(field)) map.subcategory ??= c;
-    else if (/^activity$/.test(field)) map.activity ??= c;
-    else if (/^description$/.test(field)) map.description ??= c;
-    else if (/notation/.test(field) || /notation/.test(group)) map.notation ??= c;
-    else if (/^amount$/.test(field)) map.amount ??= c;
+    // Formatting the tab as an Excel table unmerges the group headers and
+    // names the leftover cells "Column1", "Column2"… They still belong to the
+    // group on their left (San Francisco 2016–2018).
+    const groupCell = cellText(groupRow.getCell(c).value);
+    const groupRaw = /^column\d+$/i.test(groupCell) ? lastGroup : groupCell;
+    lastGroup = groupRaw;
+    const fieldRaw = cellText(fieldRow.getCell(c).value);
+    if (!groupRaw && !fieldRaw) continue;
+    const group = fold(groupRaw);
+    const field = fold(fieldRaw);
+    const ghg = isGhgGroup(groupRaw);
+    const efGroup = isEfGroup(groupRaw, ghg);
+    if (looksLikeGpcHeader(fieldRaw) || looksLikeGpcHeader(groupRaw)) {
+      map.gpc = c;
+    } else if (/^scope$|^alcance$/.test(field)) map.scope = c;
+    else if (/sub-category|subcategory|sub-categoria/.test(field)) {
+      map.subcategory ??= c;
+    } else if (/^activity$|^actividad$/.test(field)) map.activity ??= c;
+    else if (/^description$|^descripcion$/.test(field)) map.description ??= c;
     else if (
-      /^units?$/.test(field) &&
+      /notation|notacion/.test(field) ||
+      /notation|notacion|clave de nota/.test(group)
+    ) {
+      map.notation ??= c;
+    } else if (/^amount$|^cantidad$/.test(field)) map.amount ??= c;
+    else if (
+      /^(units?|unidad(es)?)$/.test(field) &&
       map.amount != null &&
       map.unit == null &&
       !efGroup
     ) {
       map.unit = c;
-    } else if (efGroup && /^emission factor$/.test(field)) map.efName ??= c;
-    else if (efGroup && /^units?$/.test(field)) map.efUnit ??= c;
-    else if (efGroup && /^co2$/.test(field) && !/b/.test(field)) map.efCO2 = c;
+    } else if (efGroup && /^(emission factor|factor de emision)$/.test(field)) {
+      map.efName ??= c;
+    } else if (efGroup && /^(units?|unidad(es)?)$/.test(field)) {
+      map.efUnit ??= c;
+    } else if (efGroup && /^co2$/.test(field) && !/b/.test(field)) map.efCO2 = c;
     else if (efGroup && /^ch4$/.test(field)) map.efCH4 = c;
     else if (efGroup && /^n2o$/.test(field)) map.efN2O = c;
-    else if (efGroup && /source/.test(field)) map.efSource ??= c;
-    else if (ghg && /^co2$/.test(field)) map.co2 = c;
-    else if (ghg && /^ch4$/.test(field)) map.ch4 = c;
-    else if (ghg && /^n2o$/.test(field)) map.n2o = c;
-    else if (ghg && /total/.test(field)) map.total = c;
-    else if (/^ad$/.test(field) && /quality/.test(group)) map.adQuality = c;
-    else if (/description of method/.test(field)) map.methods ??= c;
-    else if (/^source$/.test(field)) map.adSource ??= c;
-    else if (/source/.test(field) && /activity|data/.test(group + " " + field)) {
+    else if (efGroup && /source|fuente/.test(field)) map.efSource ??= c;
+    else if (ghg && /^co2$/.test(field) && !/b/.test(field)) {
+      map.co2Cols!.push(c);
+      map.co2 = c;
+    } else if (ghg && /^ch4$/.test(field)) {
+      map.ch4Cols!.push(c);
+      map.ch4 = c;
+    } else if (ghg && /^n2o$/.test(field)) {
+      map.n2oCols!.push(c);
+      map.n2o = c;
+    } else if (ghg && /total/.test(field)) {
+      map.totalCols!.push(c);
+      map.total = c;
+    } else if (/^ad$|^da$/.test(field) && /quality|calidad/.test(group)) {
+      map.adQuality = c;
+    } else if (
+      /description of method/.test(field) ||
+      /descripcion del metodo/.test(field)
+    ) {
+      map.methods ??= c;
+    } else if (/^source$|^fuente$/.test(field)) map.adSource ??= c;
+    else if (
+      /source|fuente/.test(field) &&
+      /activity|data|dato|actividad/.test(`${group} ${field}`)
+    ) {
       map.adSource ??= c;
     }
   }
@@ -156,6 +230,26 @@ function readNumber(ws: Excel.Worksheet, row: number, col: number | undefined): 
   if (col == null) return null;
   const parsed = parseNumericCell(ws.getRow(row).getCell(col).value);
   return parsed == null ? null : parsed;
+}
+
+/** CIRIS keeps an empty GHG block at cols 30–33 and the live totals at 35–38. */
+function readLastNumber(
+  ws: Excel.Worksheet,
+  row: number,
+  cols: number[] | undefined,
+  fallback?: number,
+): number | null {
+  const list = [...(cols ?? [])].reverse();
+  if (fallback != null && !list.includes(fallback)) list.push(fallback);
+  for (const col of list) {
+    const n = readNumber(ws, row, col);
+    if (n != null && n !== 0) return n;
+  }
+  for (const col of list) {
+    const n = readNumber(ws, row, col);
+    if (n != null) return n;
+  }
+  return null;
 }
 
 function extractSheet(
@@ -175,10 +269,10 @@ function extractSheet(
     const notationRaw = readCell(ws, r, cols.notation);
     const notationKey = toCanonical(notationRaw);
     const amount = readNumber(ws, r, cols.amount);
-    const totalCO2e = readNumber(ws, r, cols.total);
-    const co2 = readNumber(ws, r, cols.co2);
-    const ch4 = readNumber(ws, r, cols.ch4);
-    const n2o = readNumber(ws, r, cols.n2o);
+    const totalCO2e = readLastNumber(ws, r, cols.totalCols, cols.total);
+    const co2 = readLastNumber(ws, r, cols.co2Cols, cols.co2);
+    const ch4 = readLastNumber(ws, r, cols.ch4Cols, cols.ch4);
+    const n2o = readLastNumber(ws, r, cols.n2oCols, cols.n2o);
     const hasActivity = !isBlankOrPlaceholder(activity);
     const hasAmount = amount != null && amount !== 0;
     const hasEmissions =

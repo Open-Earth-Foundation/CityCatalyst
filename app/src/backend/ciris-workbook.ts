@@ -1,4 +1,48 @@
 import JSZip from "jszip";
+import * as XLSX from "xlsx";
+
+/**
+ * True for .xlsb. It is a zip like .xlsx, but its parts are binary
+ * (xl/workbook.bin instead of xl/workbook.xml), which ExcelJS cannot read.
+ */
+export async function isXlsbWorkbook(buffer: Buffer): Promise<boolean> {
+  // Not a zip ("PK"): let the normal loader report the bad file.
+  if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) return false;
+  const zip = await JSZip.loadAsync(buffer);
+  return zip.file("xl/workbook.bin") !== null;
+}
+
+/**
+ * Convert an .xlsb to an xlsx buffer ExcelJS can load.
+ * Pass keepSheetNames to avoid expanding every CIRIS helper tab.
+ */
+export function xlsbToXlsxBuffer(
+  buffer: Buffer,
+  keepSheetNames?: string[],
+): Buffer {
+  const wb = XLSX.read(buffer, {
+    type: "buffer",
+    cellDates: true,
+    sheets: keepSheetNames?.length ? keepSheetNames : undefined,
+  });
+  if (keepSheetNames?.length) {
+    const keep = new Set(keepSheetNames);
+    for (const name of [...wb.SheetNames]) {
+      if (keep.has(name)) continue;
+      delete wb.Sheets[name];
+      wb.SheetNames.splice(wb.SheetNames.indexOf(name), 1);
+    }
+  }
+  if (wb.SheetNames.length === 0) {
+    throw new Error("Requested sheets were not found in the workbook");
+  }
+  const out = XLSX.write(wb, {
+    type: "buffer",
+    bookType: "xlsx",
+    compression: true,
+  });
+  return Buffer.isBuffer(out) ? out : Buffer.from(out as ArrayBuffer);
+}
 
 /** CIRIS eCRF_3 extras that must not show as "needs mapping". */
 export const CIRIS_ECRF3_IGNORE_HEADERS = [
@@ -69,6 +113,9 @@ export function isCirisSheetList(sheetNames: string[]): boolean {
 /** CIRIS 2.0–2.4 activity tabs (eCRF_3 is a later flatten of these). */
 export function isCirisLegacySectorSheet(name: string): boolean {
   const n = name.trim();
+  // CIRIS 0.9/1.9 also ship calculated copies of each tab ("I - Stationary (SI)",
+  // "I - StationaryOut"). Reading those as well double-counts every emission.
+  if (/(\(SI\)|Out)$/i.test(n)) return false;
   return (
     /^I\s*[-–.]\s*Stationary/i.test(n) ||
     /^II\s*[-–.]\s*Transport/i.test(n) ||
@@ -136,10 +183,15 @@ export function isCirisIgnorableHeader(header: string): boolean {
 
 /**
  * Read sheet names from an xlsx/xlsm zip without materializing cell data.
+ * .xlsb has no workbook.xml, so SheetJS reads its names (no cell grids).
  */
 export async function listSpreadsheetSheetNames(
   buffer: Buffer,
 ): Promise<string[]> {
+  if (await isXlsbWorkbook(buffer)) {
+    const wb = XLSX.read(buffer, { type: "buffer", bookSheets: true });
+    return wb.SheetNames.slice();
+  }
   const zip = await JSZip.loadAsync(buffer);
   const workbookXml = await zip.file("xl/workbook.xml")?.async("text");
   if (!workbookXml) return [];
@@ -174,6 +226,9 @@ export async function filterSpreadsheetToSheets(
 ): Promise<Buffer> {
   if (keepSheetNames.length === 0) {
     throw new Error("At least one sheet must be kept");
+  }
+  if (await isXlsbWorkbook(buffer)) {
+    return xlsbToXlsxBuffer(buffer, keepSheetNames);
   }
   const keep = new Set(keepSheetNames);
   const zip = await JSZip.loadAsync(buffer);

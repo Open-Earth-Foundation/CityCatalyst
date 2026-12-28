@@ -57,6 +57,16 @@ describe("CC-1217 CIRIS Path A helpers", () => {
     ).toBe("xlsx");
   });
 
+  it("maps xlsb uploads to xlsx coarse kind and fileType", () => {
+    expect(detectCoarseFileKind("Barcelona.xlsb")).toBe("xlsx");
+    expect(fileTypeOf("Barcelona.xlsb")).toBe("xlsx");
+    expect(
+      FileValidatorService.validateFileType(
+        new File([new Uint8Array([1])], "Barcelona.xlsb"),
+      ),
+    ).toBe("xlsx");
+  });
+
   it("ignores CIRIS-only eCRF_3 headers", () => {
     expect(isCirisIgnorableHeader("EF ID")).toBe(true);
     expect(isCirisIgnorableHeader("AD - Amount")).toBe(true);

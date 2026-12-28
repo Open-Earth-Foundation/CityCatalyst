@@ -62,7 +62,7 @@ export function fileTypeOf(
   filename: string,
 ): "xlsx" | "csv" | "pdf" | "unknown" {
   const ext = extensionOf(filename);
-  if (ext === "xlsm") return "xlsx";
+  if (ext === "xlsm" || ext === "xlsb") return "xlsx";
   if (ext === "xlsx" || ext === "csv" || ext === "pdf") return ext;
   return "unknown";
 }

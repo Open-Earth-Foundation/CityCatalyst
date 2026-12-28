@@ -9,6 +9,8 @@
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts --limit 8
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts --from-json
+ *   npx tsx scripts/cc-1456-c40-library-backtest.ts --resume
+ *   npx tsx scripts/cc-1456-c40-library-backtest.ts --resume --retry "Tokyo|Mumbai"
  */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -67,13 +69,13 @@ const BASELINE = {
 type Cause =
   | ""
   | "missing_file"
-  | "xlsb"
   | "xls"
   | "format_not_supported"
   | "parse_error"
   | "too_large"
   | "multi_city"
   | "empty_file"
+  | "no_emissions"
   | "timeout";
 
 interface ManifestRow {
@@ -192,12 +194,19 @@ function csvEscape(value: unknown): string {
   return s;
 }
 
+/**
+ * Export year for a manifest label. The export files a reporting year that spans
+ * two calendar years ("2019-2020") under the first one; longer ranges
+ * ("2019-2022") are filed under the last.
+ */
 function yearFromLabel(label: string): number | null {
   const years = [...label.matchAll(/\b((?:19|20)\d{2})\b/g)].map((m) =>
     Number(m[1]),
   );
   if (years.length === 0) return null;
-  return years[years.length - 1]!;
+  const first = years[0]!;
+  const last = years[years.length - 1]!;
+  return last === first + 1 ? first : last;
 }
 
 function normCity(name: string): string {
@@ -373,64 +382,6 @@ function completenessFromExtract(
   };
 }
 
-function completenessFromImport(rows: ECRFRowData[]): ReturnType<
-  typeof completenessFromExtract
-> {
-  const kept = rows.filter(
-    (r) =>
-      r.gpcRefNo &&
-      !r.errors?.length &&
-      (hasSignedNumericValue(r.totalCO2e) || r.notationKey),
-  );
-  // eCRF_3 Path A is a 1:1 column copy. Same rule as extract: denominator is
-  // rows that already had the field, not the whole template (NO/NE boxes).
-  const of = (pred: (r: ECRFRowData) => boolean) => {
-    const had = kept.filter(pred);
-    return pct(had.length, had.length);
-  };
-  return {
-    activityPct: of((r) => hasSignedNumericValue(r.activityAmount)),
-    unitPct: of((r) => !!r.activityUnit),
-    gasPct: of(
-      (r) =>
-        hasSignedNumericValue(r.co2) ||
-        hasSignedNumericValue(r.ch4) ||
-        hasSignedNumericValue(r.n2o),
-    ),
-    factorPct: of(
-      (r) =>
-        !!r.emissionFactorDescription ||
-        hasSignedNumericValue(r.emissionFactorCO2),
-    ),
-    sourcePct: of((r) => !!r.activityDataSource),
-    qualityPct: of((r) => !!r.activityDataQuality),
-  };
-}
-
-const ECRF_COMPLETENESS_KEYS = [
-  "activityPct",
-  "unitPct",
-  "gasPct",
-  "factorPct",
-  "sourcePct",
-  "qualityPct",
-] as const;
-
-/** Apply extract-style completeness to already-scored CIRIS 2.5/2.6 eCRF rows. */
-function applyEcrfCompletenessDenom(scores: FileScore[]): FileScore[] {
-  return scores.map((s) => {
-    if (!/^CIRIS-2\.[56]$/.test(s.format) || s.result !== "imported") {
-      return s;
-    }
-    const next = { ...s };
-    for (const key of ECRF_COMPLETENESS_KEYS) {
-      const value = next[key];
-      next[key] = value != null && value > 0 ? 100 : null;
-    }
-    return next;
-  });
-}
-
 async function loadExport(): Promise<Map<string, ExportYear>> {
   const wb = new Excel.Workbook();
   await wb.xlsx.readFile(EXPORT_XLSX);
@@ -557,24 +508,16 @@ async function scoreOne(
     base.ms = Date.now() - started;
     return base;
   }
-  if (/other-format/i.test(row.format)) {
+  if (!isInScopeFormat(row.format) || /other-format/i.test(row.format)) {
     base.result = "rejected";
     base.detectedType = "unknown";
     base.cause = "format_not_supported";
     base.message =
-      "Manifest other-format; not CIRIS/C40/NICCDIES Path A (skip ExcelJS)";
+      "Out of report scope (not CIRIS 0.9–2.6 / C40); skip ExcelJS";
     base.ms = Date.now() - started;
     return base;
   }
   const ext = path.extname(row.file).toLowerCase();
-  if (ext === ".xlsb") {
-    base.result = "rejected";
-    base.detectedType = "xlsb";
-    base.cause = "xlsb";
-    base.message = "Path A does not read .xlsb";
-    base.ms = Date.now() - started;
-    return base;
-  }
   if (ext === ".xls") {
     base.result = "rejected";
     base.detectedType = "xls";
@@ -730,11 +673,11 @@ async function scoreOne(
       ) {
         extracted = (await CirisLegacyImportService.extractRows(buffer)).rows;
       }
-      const complete =
-        extracted.length > 0
-          ? completenessFromExtract(extracted, rows)
-          : completenessFromImport(rows);
-      Object.assign(base, complete);
+      // eCRF_3 files have no separate extract to compare with, so completeness
+      // stays null (not measured) for them.
+      if (extracted.length > 0) {
+        Object.assign(base, completenessFromExtract(extracted, rows));
+      }
 
       const imported = aggregateImport(
         rows.filter((r) => !r.errors?.length || hasSignedNumericValue(r.totalCO2e) || r.notationKey),
@@ -811,12 +754,21 @@ async function scoreOne(
 
       const valueAcc =
         base.refsCompared > 0 ? base.refsWithin1Pct / base.refsCompared : 1;
+      // Clear the "missing_file" default: this file was found and imported.
+      base.cause = "";
       if (base.basicWithin1Pct === false) {
         base.cause = "total_definition";
       } else if (valueAcc < 0.8 && base.refsCompared >= 8) {
         base.cause = "mapping_error";
       }
       base.result = "imported";
+      // Rows came through but every total is empty or zero: nothing usable.
+      // Scores stay on the row so the report can show accuracy with and without.
+      if (![...imported.values()].some((c) => c.value !== 0)) {
+        base.result = "error";
+        base.cause = "no_emissions";
+        base.message = "Rows parsed, but no row has an emissions value";
+      }
       base.ms = Date.now() - started;
       return base;
     });
@@ -892,7 +844,7 @@ function writeReport(allScores: FileScore[]): string {
   lines.push("");
   lines.push(`**Date:** ${new Date().toISOString().slice(0, 10)}`);
   lines.push(
-    "**Scope:** Path A vs C40 export for **CIRIS 0.9–2.6** and **C40 reporting tool** only. Unknown CIRIS, unversioned CIRIS, `other-format`, and other layouts are in `files.csv` but not in these headlines. No Data Store load. No library re-parse.",
+    "**Scope:** Path A vs C40 export for **CIRIS 0.9–2.6** and **C40 reporting tool** only. Unknown CIRIS, unversioned CIRIS, `other-format`, and other layouts are skipped (no ExcelJS). `.xlsb` files are included. No Data Store load.",
   );
   lines.push("");
   lines.push(
@@ -920,12 +872,12 @@ function writeReport(allScores: FileScore[]): string {
   lines.push("| Metric | CC-1434 baseline | This run |");
   lines.push("| --- | ---: | ---: |");
   lines.push(
-    `| Recall (mean per file) | — | ${avg(recalls.map((n) => n * 100))} |`,
+    `| GPC refs present: recall (mean per file) | — | ${avg(recalls.map((n) => n * 100))} |`,
   );
   lines.push(
-    `| Precision (mean per file) | — | ${avg(precisions.map((n) => n * 100))} |`,
+    `| GPC refs present: precision (mean per file) | — | ${avg(precisions.map((n) => n * 100))} |`,
   );
-  lines.push(`| F1 (mean per file) | — | ${avg(f1s.map((n) => n * 100))} |`);
+  lines.push(`| GPC refs present: F1 (mean per file) | — | ${avg(f1s.map((n) => n * 100))} |`);
   lines.push(
     `| Value accuracy (±1%) | ${BASELINE.refsWithin}/${BASELINE.refsCompared} (${(BASELINE.valueAcc * 100).toFixed(1)}%) | ${refsWithin}/${refsCompared} (${refsCompared ? ((100 * refsWithin) / refsCompared).toFixed(1) : "0"}%) |`,
   );
@@ -939,10 +891,19 @@ function writeReport(allScores: FileScore[]): string {
     `| BASIC+ ±1% | — | ${basicPlusWithin}/${basicPlusRows.length} |`,
   );
   lines.push("");
+  const noEmissions = scores.filter((s) => s.cause === "no_emissions");
+  const strictCompared =
+    refsCompared + noEmissions.reduce((n, s) => n + s.refsCompared, 0);
+  const strictWithin =
+    refsWithin + noEmissions.reduce((n, s) => n + s.refsWithin1Pct, 0);
+  lines.push(
+    `"GPC refs present" only checks that a reference exists on both sides, not that its value is right. Value accuracy covers imported files; counting files that parsed with no emissions as well (${noEmissions.length}), it is ${strictWithin}/${strictCompared} (${strictCompared ? ((100 * strictWithin) / strictCompared).toFixed(1) : "0"}%).`,
+  );
+  lines.push("");
   lines.push("## Completeness (rows that had the field in the file)");
   lines.push("");
   lines.push(
-    "Denominator is rows that already had the field in the file. CIRIS 2.0–2.4 / C40: I–VI extract vs import. CIRIS 2.5/2.6: eCRF_3 is a 1:1 Path A copy, so empty notation-only template cells are not in the denominator (they were dragging the old 40–50% fill-rate).",
+    "Denominator is rows that already had the field in the file. CIRIS 2.0–2.4 / C40: I–VI extract vs import. Not measured (—) for files read from eCRF_3 (CIRIS 2.5/2.6): there is no separate extract to compare the import with. The All measured column leaves those files out.",
   );
   lines.push("");
   const completeCols = [
@@ -953,7 +914,7 @@ function writeReport(allScores: FileScore[]): string {
     ["Data source", "sourcePct"],
     ["Data quality", "qualityPct"],
   ] as const;
-  lines.push("| Field | CIRIS 2.5/2.6 | CIRIS 2.0–2.4 | C40 reporting tool | All imported |");
+  lines.push("| Field | CIRIS 2.5/2.6 | CIRIS 2.0–2.4 | C40 reporting tool | All measured |");
   lines.push("| --- | ---: | ---: | ---: | ---: |");
   const slice = (pred: (s: FileScore) => boolean, key: keyof FileScore) =>
     avg(
@@ -1149,9 +1110,9 @@ async function writeOutputs(scores: FileScore[]): Promise<void> {
 async function main(): Promise<void> {
   if (hasFlag("--from-json")) {
     const jsonPath = path.join(OUT_DIR, "files.json");
-    const scores = applyEcrfCompletenessDenom(
-      JSON.parse(await readFile(jsonPath, "utf8")) as FileScore[],
-    );
+    const scores = JSON.parse(
+      await readFile(jsonPath, "utf8"),
+    ) as FileScore[];
     await mkdir(OUT_DIR, { recursive: true });
     await writeOutputs(scores);
     console.log(`Wrote ${path.join(OUT_DIR, "report.md")} from ${jsonPath}`);
@@ -1169,23 +1130,45 @@ async function main(): Promise<void> {
     finalStatus: r.final_status ?? "",
     confidential: r.confidential === "true",
   }));
-  const slice = manifest.slice(0, Number.isFinite(limit) ? limit : manifest.length);
-  console.log(`Scoring ${slice.length} of ${manifest.length} manifest rows`);
+  const inScope = manifest.filter((r) => isInScopeFormat(r.format));
+  const slice = inScope.slice(
+    0,
+    Number.isFinite(limit) ? limit : inScope.length,
+  );
+  console.log(
+    `Scoring ${slice.length} in-scope CIRIS/C40 of ${manifest.length} manifest rows`,
+  );
   const drop = await indexDrop();
   const exports = await loadExport();
-  const scores: FileScore[] = [];
+  const jsonPath = path.join(OUT_DIR, "files.json");
+  let scores: FileScore[] = [];
+  if (hasFlag("--resume") && existsSync(jsonPath)) {
+    // Keep imported files; re-parse the rest, plus any file matching --retry.
+    const retryPattern = argValue("--retry");
+    const retry = retryPattern ? new RegExp(retryPattern, "i") : null;
+    scores = (
+      JSON.parse(await readFile(jsonPath, "utf8")) as FileScore[]
+    ).filter((s) => s.result === "imported" && !retry?.test(s.file));
+    console.log(`Resume: keeping ${scores.length} imported scores`);
+  }
+  const done = new Set(scores.map((s) => s.file));
+  const remaining = slice.filter((r) => !done.has(r.file));
   await mkdir(OUT_DIR, { recursive: true });
-  for (let i = 0; i < slice.length; i++) {
-    const row = slice[i]!;
-    process.stdout.write(`[${i + 1}/${slice.length}] ${row.file} … `);
+  for (let i = 0; i < remaining.length; i++) {
+    const row = remaining[i]!;
+    process.stdout.write(
+      `[${scores.length + 1}/${slice.length}] ${row.file} … `,
+    );
     const score = await scoreOne(row, drop, exports);
     scores.push(score);
     console.log(
       `${score.result} ${score.detectedType || score.cause} rows=${score.dataRows} ${score.ms}ms ${score.message.slice(0, 80)}`,
     );
-    if ((i + 1) % 25 === 0 || i + 1 === slice.length) {
+    if ((i + 1) % 10 === 0 || i + 1 === remaining.length) {
       await writeOutputs(scores);
     }
+    const gc = (globalThis as { gc?: () => void }).gc;
+    if (typeof gc === "function") gc();
   }
   console.log(`Wrote ${path.join(OUT_DIR, "report.md")}`);
   await db.sequelize?.close();

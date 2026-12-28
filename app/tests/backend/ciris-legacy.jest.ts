@@ -3,9 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
 import Excel from "exceljs";
+import * as XLSX from "xlsx";
 import CirisLegacyImportService, {
   cirisLegacyColumnMappings,
 } from "@/backend/ingest/CirisLegacyImportService";
+import { isXlsbWorkbook } from "@/backend/ciris-workbook";
 import FileValidatorService from "@/backend/FileValidatorService";
 import { classifyBulkInventoryFile } from "@/backend/InventoryFileAutoImportService";
 
@@ -170,6 +172,86 @@ describe("CIRIS 2.0–2.4 sector adapter (CC-1456)", () => {
   });
 });
 
+describe("CIRIS sector tab formatted as an Excel table", () => {
+  it("reads gases and factors under auto-named Column1, Column2… headers", async () => {
+    const wb = new Excel.Workbook();
+    await wb.xlsx.load(
+      (await ciris24Fixture()) as unknown as Parameters<typeof wb.xlsx.load>[0],
+    );
+    const ws = wb.getWorksheet("I - Stationary")!;
+    // Excel keeps the first header of each group and renames the rest.
+    [15, 21, 22, 23, 24, 25, 31, 32, 33].forEach((col, i) => {
+      ws.getCell(12, col).value = `Column${i + 1}`;
+    });
+    const { rows } = await CirisLegacyImportService.extractRows(
+      Buffer.from(await wb.xlsx.writeBuffer()),
+    );
+    expect(rows.find((r) => r.activityType === "Diesel oil")).toMatchObject({
+      activityUnit: "l (liter)",
+      totalCO2e: 3468.25,
+      co2: 3447.8,
+      ch4: 13,
+      n2o: 7.4,
+      emissionFactorUnit: "tCO2e/l (liter)",
+      emissionFactorCO2: 0.0026868,
+    });
+  });
+});
+
+describe("Spanish CIRIS 2.4 sector adapter", () => {
+  async function spanishFixture(): Promise<Buffer> {
+    const wb = new Excel.Workbook();
+    wb.addWorksheet("CIRIS");
+    const ws = wb.addWorksheet("I - Stationary");
+    ws.getCell(12, 2).value = "No.de ref del GPC";
+    ws.getCell(12, 13).value = "Clave de notación";
+    ws.getCell(12, 14).value = "Datos de actividad (DA)";
+    ws.getCell(12, 20).value = "Factor de emisión";
+    ws.getCell(12, 30).value = "GEIs (toneladas CO2e)";
+    ws.getCell(12, 33).value = "GEIs (toneladas CO2e)";
+    ws.getCell(12, 38).value = "GEIs (toneladas CO2e)";
+    ws.getCell(13, 2).value = "No.de ref del GPC";
+    ws.getCell(13, 3).value = "Alcance";
+    ws.getCell(13, 7).value = "Actividad";
+    ws.getCell(13, 13).value = "Clave de notación";
+    ws.getCell(13, 14).value = "Cantidad";
+    ws.getCell(13, 15).value = "Unidad";
+    ws.getCell(13, 21).value = "Unidades";
+    ws.getCell(13, 22).value = "CO2";
+    ws.getCell(13, 30).value = "CO2";
+    ws.getCell(13, 33).value = "Total tCO2e";
+    ws.getCell(13, 38).value = "Total tCO2e";
+    ws.getCell(12, 20).value = "Factor de emisión";
+    ws.getCell(13, 20).value = "Factor de emisión";
+    ws.getCell(15, 2).value = "I.1.1";
+    ws.getCell(15, 3).value = 1;
+    ws.getCell(15, 7).value = "Gas natural";
+    ws.getCell(15, 14).value = 1000;
+    ws.getCell(15, 15).value = "m³";
+    ws.getCell(15, 20).value = "FE_Gas";
+    ws.getCell(15, 33).value = null;
+    ws.getCell(15, 38).value = 3324.25;
+    wb.addWorksheet("II - Transport");
+    wb.addWorksheet("III - Waste");
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  it("reads GPC headers and the live GHG block on a Spanish CIRIS tab", async () => {
+    const { rows } = await CirisLegacyImportService.extractRows(
+      await spanishFixture(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      gpcRefNo: "I.1.1",
+      activityType: "Gas natural",
+      activityAmount: 1000,
+      activityUnit: "m³",
+      totalCO2e: 3324.25,
+      emissionFactorDescription: "FE_Gas",
+    });
+  });
+});
+
 describe("CIRIS 2.4 Accra drop (skipped if not on disk)", () => {
   const accra = path.join(
     os.homedir(),
@@ -189,5 +271,91 @@ describe("CIRIS 2.4 Accra drop (skipped if not on disk)", () => {
     );
     expect(diesel?.totalCO2e).toBeGreaterThan(3000);
     expect(diesel?.activityAmount).toBeGreaterThan(1_000_000);
+  }, 120000);
+});
+
+describe("Spanish CIRIS drop (skipped if not on disk)", () => {
+  const lima = path.join(
+    os.homedir(),
+    "Downloads",
+    "drive-download-20261217T100454Z-1-001",
+    "GPC Compliant",
+    "Lima_2015_inventory_CIRIS-2.4.xlsx",
+  );
+
+  it("extracts Lima 2015 activity rows that used to come back empty", async () => {
+    if (!fs.existsSync(lima)) return;
+    const buffer = fs.readFileSync(lima);
+    const { rows, warnings } = await CirisLegacyImportService.extractRows(
+      buffer,
+    );
+    expect(warnings.join(" ")).not.toMatch(/no activity/);
+    expect(rows.length).toBeGreaterThan(10);
+    const gas = rows.find(
+      (r) => r.gpcRefNo === "I.1.1" && r.activityType === "Gas natural",
+    );
+    expect(gas?.totalCO2e).toBeGreaterThan(3000);
+  }, 120000);
+});
+
+describe("CIRIS .xlsb Path A", () => {
+  it("extracts the same Stationary rows after xlsb conversion", async () => {
+    const xlsxBuf = await ciris24Fixture();
+    const wb = XLSX.read(xlsxBuf, { type: "buffer" });
+    const xlsb = Buffer.from(
+      XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer,
+    );
+    expect(await isXlsbWorkbook(xlsb)).toBe(true);
+    expect(await isXlsbWorkbook(xlsxBuf)).toBe(false);
+    const { rows } = await CirisLegacyImportService.extractRows(xlsb);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.activityType === "Diesel oil")?.totalCO2e).toBe(
+      3468.25,
+    );
+  });
+});
+
+describe("CIRIS .xlsb upload validation", () => {
+  it("validates and classifies an .xlsb like the same .xlsx", async () => {
+    const wb = XLSX.read(await ciris24Fixture(), { type: "buffer" });
+    const xlsb = XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer;
+    const file = new File([new Uint8Array(xlsb)], "Heidelberg_2015.xlsb");
+    const validation = await FileValidatorService.validateFileStructure(file);
+    expect(validation.errors).toEqual([]);
+    expect(validation.isValid).toBe(true);
+    expect(classifyBulkInventoryFile(validation).kind).toBe("ciris-legacy");
+  });
+});
+
+describe("CIRIS 0.9/1.9 calculated sector copies", () => {
+  it("skips (SI) and Out tabs so emissions are not counted twice", async () => {
+    const wb = XLSX.read(await ciris24Fixture(), { type: "buffer" });
+    const stationary = wb.Sheets["I - Stationary"]!;
+    XLSX.utils.book_append_sheet(wb, stationary, "I - Stationary (SI)");
+    XLSX.utils.book_append_sheet(wb, stationary, "I - StationaryOut");
+    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const { rows } = await CirisLegacyImportService.extractRows(buffer);
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.source))).toEqual(
+      new Set(["I - Stationary"]),
+    );
+  });
+});
+
+describe("CIRIS 0.9 xlsb drop (skipped if not on disk)", () => {
+  const barcelona = path.join(
+    os.homedir(),
+    "Downloads",
+    "drive-download-20261217T100454Z-1-001",
+    "GPC Compliant",
+    "Barcelona_2013_inventory_CIRIS-0.9.xlsb",
+  );
+
+  it("opens Barcelona 2013 .xlsb without rejecting the container", async () => {
+    if (!fs.existsSync(barcelona)) return;
+    const buffer = fs.readFileSync(barcelona);
+    const { rows } = await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.some((r) => (r.totalCO2e ?? 0) > 0)).toBe(true);
   }, 120000);
 });

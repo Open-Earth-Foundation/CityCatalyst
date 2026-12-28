@@ -23,10 +23,11 @@ export const MAX_FILE_SIZE = INVENTORY_IMPORT_MAX_FILE_SIZE_BYTES;
 
 // Stored/parsed kinds (xlsm uploads normalize to xlsx).
 export const ACCEPTED_FILE_FORMATS = ["xlsx", "csv", "pdf"] as const;
-/** Extensions accepted on upload; .xlsm is treated as xlsx for parse/storage. */
+/** Extensions accepted on upload; .xlsm/.xlsb are treated as xlsx for parse/storage. */
 export const ACCEPTED_UPLOAD_EXTENSIONS = [
   "xlsx",
   "xlsm",
+  "xlsb",
   "csv",
   "pdf",
 ] as const;
@@ -81,7 +82,7 @@ export default class FileValidatorService {
    * @returns true if file type is accepted, throws error otherwise
    */
   public static validateFileType(file: File): AcceptedFileFormat {
-    // GHGI wizard allowlists xlsx/xlsm/csv/pdf. Core ingest uses
+    // GHGI wizard allowlists xlsx/xlsm/xlsb/csv/pdf. Core ingest uses
     // detectCoarseFileKind (CC-959) for pdf|xlsx|csv|md|zip|unknown.
     const fileExtension = file.name.split(".").pop()?.toLowerCase();
 
@@ -100,8 +101,8 @@ export default class FileValidatorService {
       );
     }
 
-    // CIRIS templates ship as .xlsm; macros are ignored, cell data is xlsx.
-    if (fileExtension === "xlsm") return "xlsx";
+    // CIRIS templates ship as .xlsm; older packs as .xlsb. Cell data is xlsx.
+    if (fileExtension === "xlsm" || fileExtension === "xlsb") return "xlsx";
     return fileExtension as AcceptedFileFormat;
   }
 

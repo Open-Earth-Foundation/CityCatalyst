@@ -1,11 +1,18 @@
 # Kiro steering for CityCatalyst
 
-These files are the Kiro equivalent of `.cursor/rules/*.mdc` — same content,
-converted front matter (`alwaysApply` → `inclusion: always`, `globs` →
-`inclusion: fileMatch`). When you change a rule, change it in BOTH places
-until we pick a single source of truth.
+These files are the intended Kiro counterparts of `.cursor/rules/*.mdc`,
+with the same base filenames and Kiro-specific front matter. They are maintained
+separately and can drift; do not assume their content or file patterns are
+identical. Verify guidance against the current implementation when updating it.
+When you change a rule, change it in BOTH places until we pick a single source
+of truth.
 
-Notes:
-- `cmd-windows.md` is `inclusion: manual` (load it with `#cmd-windows` in chat)
-  since it only applies to Windows machines.
-- Kiro docs on steering: https://kiro.dev/docs/steering/
+Front matter conventions used here:
+- Always-on rules use `inclusion: always` (the counterpart of `alwaysApply: true`).
+- File-scoped rules use `inclusion: fileMatch` and `fileMatchPattern` for their
+  paths (the counterpart of Cursor's `globs` with `alwaysApply: false`).
+- `cmd-windows.md` is an explicit exception: it uses `inclusion: manual`
+  (load it with `#cmd-windows` in chat) since it only applies to Windows CMD
+  sessions.
+
+Reference: [Kiro steering documentation](https://kiro.dev/docs/steering/).

@@ -2,6 +2,8 @@
 
 Reference material for the `create-ticket` skill. The agent reads this file when it needs taxonomy details, Linear conventions, or estimation guidance.
 
+These are ticket-writing policies and recommended Linear conventions, not a description of automatically enforced repository behavior. Confirm labels, fields, estimation settings, and reporting integrations in the target Linear team before applying them. Owner names describe suggested roles, not a verified ownership roster.
+
 ## Issue Types
 
 | Type | Purpose | Pointed? | Who Creates |
@@ -19,7 +21,7 @@ Reference material for the `create-ticket` skill. The agent reads this file when
 - **Scale:** Fibonacci — 1, 2, 3, 5, 8, 13
 - **Rule:** Anything estimated above 13 must be split into smaller items.
 - **What it measures:** Effort + complexity + uncertainty (never calendar time).
-- **Time tracking:** Every ticket records actual time spent so the team can compare effort vs elapsed time across same-point items, feed velocity charts, and compute DORA/ROI metrics.
+- **Time tracking:** Record actual time spent on every ticket to compare effort across same-point items. This is a process requirement; this reference does not establish time-logging automation. Points and logged hours alone do not measure deployment performance or financial ROI.
 
 ### ROI & Metrics Guidance
 
@@ -31,16 +33,18 @@ Each Story or Task carries an **Impact** field:
 | Medium | Improves experience for a significant segment or unblocks other high-impact work |
 | Low | Quality-of-life improvement, internal tooling, or minor polish |
 
-This enables: `points-delivered / impact-weighted` analysis per sprint, ROI dashboards, and investment allocation reviews.
+Use points and Impact for sprint investment reviews. Impact-weighted scores need an explicit weighting formula; financial ROI additionally needs measured costs and benefits. This reference does not establish an implemented dashboard.
 
-### DORA Metrics Tracked
+### Proposed Delivery Reporting
 
 | Metric | Source |
 |--------|--------|
-| Lead Time for Changes | Ticket created -> PR merged |
-| Deployment Frequency | Releases per sprint |
+| Ticket-to-merge elapsed time | Ticket created -> PR merged |
+| Releases per sprint | Release records within each sprint |
 | Change Failure Rate | Incidents / total deployments |
-| Mean Time to Recovery | Incident created -> resolved |
+| Incident ticket resolution time | Incident created -> resolved |
+
+These are proposed internal indicators, not verified DORA instrumentation. Ticket and release records are proxies; production deployment and restoration events are needed to measure production delivery performance. Define qualifying incidents and deployments before computing the failure-rate ratio.
 
 ## Linear Mapping
 
@@ -65,7 +69,7 @@ This enables: `points-delivered / impact-weighted` analysis per sprint, ROI dash
 | `incident` | Orange | Production issues |
 | `frontend` | Teal | Touches app/ UI |
 | `backend` | Green | Touches app/ API or services |
-| `ai` | Violet | Touches hiap, hiap-meed, climate-advisor |
+| `ai` | Violet | Touches hiap, hiap-meed, hiap-brazilv3, climate-advisor |
 | `data` | Yellow | Touches global-api or data pipelines |
 | `infra` | Dark gray | k8s, CI/CD, DevOps |
 
@@ -84,7 +88,7 @@ This enables: `points-delivered / impact-weighted` analysis per sprint, ROI dash
 |------|----------|----------------|
 | Core Product | `app/` (frontend + API + DB) | Product + Engineering |
 | Data | `global-api/` | Data team |
-| AI/ML | `hiap/`, `hiap-meed/`, `climate-advisor/` | AI team |
+| AI/ML | `hiap/`, `hiap-meed/`, `hiap-brazilv3/`, `climate-advisor/` | AI team |
 | Infrastructure | `k8s/`, `.github/workflows/`, DevOps | Engineering |
 
 ## Definition of Ready (DoR) Checklist

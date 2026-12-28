@@ -8,10 +8,12 @@ alwaysApply: false
 
 ## Page Structure
 
-Pages live under `src/app/[lng]/` with the locale segment. Always receive `params` as a Promise:
+Paths below are relative to `app/`. Locale-prefixed UI pages live under `src/app/[lng]/`. For pages and layouts that receive route `params`, type them as a Promise; unwrap with React `use` in client components or `await` in async server components:
 
 ```tsx
 // src/app/[lng]/cities/[cityId]/page.tsx
+"use client";
+
 import { use } from "react";
 import { useTranslation } from "@/i18n/client";
 
@@ -24,6 +26,8 @@ export default function MyPage(props: { params: Promise<{ lng: string; cityId: s
 ```
 
 ## Layout Pattern
+
+This is a server-component pattern; existing layouts may be client components when they need client hooks.
 
 ```tsx
 // layout.tsx — server component wrapping child pages
@@ -47,7 +51,7 @@ export default async function Layout({
 
 ## Provider Stack (src/app/providers.tsx)
 
-Providers wrap in this order: `ThemeProvider` → `ChakraProvider` → `OrganizationContextProvider` → `SessionProvider` → `Redux Provider`
+Providers wrap from outermost to innermost in this order: `ThemeProvider` → `ChakraProvider` → `Redux Provider` → `OrganizationContextProvider` → `SessionProvider`. See `app/src/app/providers.tsx`.
 
 ## Route Organization
 
@@ -56,8 +60,8 @@ src/app/
 ├── [lng]/                  # Locale-prefixed UI pages
 │   ├── auth/               # Login, signup, password reset
 │   ├── admin/              # Admin panel
-│   ├── cities/[cityId]/    # City-specific pages
-│   ├── onboarding/         # Onboarding flows
+│   ├── cities/[cityId]/    # City-specific pages (including GHGI onboarding)
+│   ├── cities/onboarding/ # City onboarding flows
 │   ├── organization/       # Org management
 │   └── public/             # Public dashboards
 ├── api/v1/                 # REST API routes

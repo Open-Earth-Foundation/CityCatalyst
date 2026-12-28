@@ -9,6 +9,6 @@ inclusion: always
 - Do not overengineer the solution.
 - Do not use lots of abstraction unless it is really necessary.
 - Always provide enough comments to explain the code (especially doc-strings and README.md).
-- In non-trivial functions, add short `#` comments for logical blocks/steps when it improves readability.
+- In non-trivial functions, add short comments for logical blocks/steps when it improves readability, using the language’s syntax (`//` in TypeScript/JavaScript, `#` in Python).
 - Prefer intent/why comments over obvious line-by-line descriptions.
-- Do not integrate needles backwards compatibility logic.
+- Do not integrate needless backwards compatibility logic.

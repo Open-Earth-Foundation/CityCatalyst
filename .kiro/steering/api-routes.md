@@ -8,7 +8,11 @@ fileMatchPattern: 'app/src/app/api/**/*.ts'
 
 ## Handler Template
 
-Every API route MUST use `apiHandler` from `@/util/api`. It provides auth, rate limiting, org frozen checks, DB init, and error handling.
+Every API route MUST use `apiHandler` from `@/util/api`. This is the required pattern for new routes; it is not a claim that every existing route complies. It provides authentication resolution, rate limiting, organization frozen checks, DB initialization, and error handling.
+
+The wrapper can pass a null session: protected handlers must reject unauthenticated requests and check resource permissions through the appropriate backend service. Authentication alone does not grant resource access. Public endpoints may intentionally accept a null session.
+
+For dedicated authentication, use the optional second argument `{ authenticateRequest }` while retaining the standard lifecycle. `{ oauthScope }` overrides the OAuth scope requirement; the default is `read` for GET/HEAD and `write` for PUT/PATCH/POST/DELETE. See `app/src/util/api.ts` for authentication branches and frozen-check exceptions.
 
 ```typescript
 import { NextResponse } from "next/server";
@@ -45,6 +49,8 @@ type NextHandler = (
   },
 ) => Promise<NextResponse | Response>;
 ```
+
+`apiHandler` awaits Next.js route params before invoking the callback. Query values are collected with `Object.fromEntries(new URL(req.url).searchParams.entries())` unless `props.searchParams` is supplied; repeated keys therefore retain only their last value. Use `req.nextUrl.searchParams.getAll()` when repeated query values are needed.
 
 ## Swagger JSDoc
 
@@ -91,18 +97,18 @@ For validation, use Zod schemas from `@/util/validation.ts` — `ZodError` is au
 ## File Placement
 
 ```
-src/app/api/v1/
+app/src/app/api/v1/
 ├── route.ts                           # GET /api/v1
 ├── inventory/[inventory]/
 │   ├── route.ts                       # GET/PATCH/DELETE /api/v1/inventory/:id
 │   └── activity-value/route.ts        # Nested resources
 ├── city/[city]/route.ts
-└── organization/[organization]/route.ts
+└── organizations/[organization]/route.ts
 ```
 
 ## Service Layer
 
-Keep route handlers thin. Put business logic in `src/backend/`:
+Keep route handlers thin. Put business logic in `app/src/backend/`:
 
 ```typescript
 import UserService from "@/backend/UserService";

@@ -2317,6 +2317,46 @@ describe("the unit a printed unit is", () => {
     },
   );
 
+  // The header gives its unit only to a cell that prints the value alone, not
+  // even a scale. The cell's own unit may follow the model's scale.
+  const EXACT_CELL = { status: "verified", method: "exact_cell" };
+  it.each([
+    ["1.2 thousand", "1.2", "thousand", 1000, INCONCLUSIVE],
+    ["1,200 kg", "1,200", "kg", 1000, INCONCLUSIVE],
+    ["1.2 million tCO2e", "1.2", "million", 1_000_000, EXACT_CELL],
+    ["+1,200", "1,200", null, null, INCONCLUSIVE],
+  ])(
+    "checks tCO2e for the cell %j, value %j and scale %j, under a tCO2e header",
+    (cell, value, scale, multiplier, unit) => {
+      expect(
+        inTable("Scope 1 (tCO2e)", cell, {
+          value,
+          scale,
+          interpretation: { ...AFFIRMED_AMOUNT, multiplier },
+        }),
+      ).toEqual(unit);
+    },
+  );
+
+  it("leaves a unit the cell prints inconclusive when its claim cites only the header", () => {
+    const header = "Scope 1 (tCO2e)";
+    expect(
+      inTable(header, "1,200 tCO2e", {
+        claimEvidence: { value: "ev_1", scope: "ev_1", unit: "ev_2" },
+        extraEvidence: [
+          {
+            id: "ev_2",
+            page: 1,
+            printedPageLabel: null,
+            kind: "table",
+            quote: header,
+            locator: { rowLabel: null, columnHeader: header },
+          },
+        ],
+      }),
+    ).toEqual(INCONCLUSIVE);
+  });
+
   it("leaves a unit the model cannot tell inconclusive", () => {
     expect(inProse(PROSE_QUOTE, { unitReading: "unclear" })).toEqual(
       INCONCLUSIVE,

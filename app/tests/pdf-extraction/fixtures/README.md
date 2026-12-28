@@ -177,11 +177,12 @@ markup and these shapes:
   digit ("CO2e-1.25"), a hyphen-minus or U+2212 is read as part of an exponent,
   so the number after it is not read on its own (audit case B15). In a table, a
   value that fills the cited cell has certain edges.
-- In a table, a unit verifies when the cell prints nothing after the value and
-  the claim is a whole token of the cited header of the value's own column,
-  whatever else that header prints ("tCO2e / ktCO2e", audit case H34), or when
-  the cell prints exactly the claimed unit after the value, whatever its header
-  prints (H44). Any other text after the value ("1,200 kg", "1,200 (tCO2e)")
+- In a table, the header of the value's own column gives the unit only to a cell
+  that prints nothing after the value, not even a scale: the claim then has to
+  be a whole token of that header, whatever else it prints ("tCO2e / ktCO2e",
+  audit case H34). A cell's own unit verifies when the cell prints exactly the
+  claim right after the value and the model's printed scale, whatever its header
+  prints (H44). Any other cell ("1,200 kg", "1,200 (tCO2e)", "1.2 thousand")
   leaves the unit inconclusive (D12), and so does a unit that only the row-label
   column's header prints (D11).
 - In a table, a scope or a year verifies when it is printed in the cited header

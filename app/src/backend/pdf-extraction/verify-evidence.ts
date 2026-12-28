@@ -667,14 +667,16 @@ function verifyTableContext(
   const printedScale = scale === null ? null : tm.normalize(scale);
   if (field === "unit") {
     const cell = tm.normalize(table.rows[row][col]);
-    const after = afterValueInCell(cell, value, tm, printedScale);
-    // A cell that prints nothing after the value leaves its unit to the header
-    // of its own column. Any other text there has to be the claimed unit.
-    if (after === "")
+    // A cell that prints the value alone, not even a scale, takes its unit from
+    // the header of its own column.
+    if (afterValueInCell(cell, value, tm, null) === "")
       return cites(own, col) && inHeader(own)
         ? { status: "verified", method: "column_header" }
         : inconclusive("visual_review_required");
-    return after === tm.normalize(claim) && sharesValueCell
+    // Any other cell has to print the claimed unit itself, right after the
+    // value and the model's printed scale.
+    const unit = afterValueInCell(cell, value, tm, printedScale);
+    return unit !== "" && unit === tm.normalize(claim) && sharesValueCell
       ? { status: "verified", method: "exact_cell" }
       : inconclusive("visual_review_required");
   }
@@ -691,8 +693,8 @@ function verifyTableContext(
 const LABEL_NUMBER = /^(?:\d+(?:\.\d+)*[.)]|\d+(?:\.\d+){2,})\s+/u;
 
 /**
- * The text a cell prints after the value and the model's printed scale, empty
- * when there is none: null when the cell does not start with the value.
+ * The text a cell prints after the value and, when one is given, the scale:
+ * empty when there is none, null when the cell does not start with the value.
  */
 function afterValueInCell(
   cell: string,

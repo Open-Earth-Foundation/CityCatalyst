@@ -12,7 +12,7 @@ There are three properties we should be able to assert about every table in the 
 
 These are not aspirational. They are baseline requirements for any table that enters the `modelled` schema that holds externally-sourced data. See [Reference Tables](#reference-tables) below for the distinction.
 
-This document works alongside the [Naming Conventions](./naming-conventions.md) standard, which governs column names, casing, and related rules. It does not repeat those rules here.
+Column naming requirements are stated in the [Data Architecture Review Checklist](#data-architecture-review-checklist): snake_case, units for measured quantities, `is_` for booleans, and `_at` for timestamps. A separate naming-conventions document is not present in this checkout.
 
 ---
 
@@ -33,7 +33,7 @@ Both must be `TIMESTAMPTZ` (timestamp with time zone), not plain `TIMESTAMP` or 
 
 | Column | Type | Notes |
 |---|---|---|
-| `release_id` | `VARCHAR` | Foreign key to `modelled.dataset_release` — identifies the exact dataset release that produced this row |
+| `release_id` | `UUID` | Foreign key to `modelled.dataset_release` — identifies the exact dataset release that produced this row |
 
 A single `release_id` FK is sufficient. The `dataset_release` table already carries `publisher_id`, `dataset_id`, `version_label`, `retrieved_at`, and `source_url`, so any row with a `release_id` is fully traceable back through the catalog without duplicating those fields inline. See [Data Source & Release Provenance](#data-source--release-provenance) for how this chain works.
 
@@ -51,7 +51,7 @@ CREATE TABLE modelled.emissions (
     reporting_year       INTEGER,
 
     -- provenance
-    release_id           VARCHAR         REFERENCES modelled.dataset_release(release_id),
+    release_id           UUID            REFERENCES modelled.dataset_release(release_id),
 
     -- timestamps
     created_at           TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
@@ -85,15 +85,14 @@ DO UPDATE SET
     emissions_value         = EXCLUDED.emissions_value,
     emissions_units         = EXCLUDED.emissions_units,
     reporting_year          = EXCLUDED.reporting_year,
-    datasource_id           = EXCLUDED.datasource_id,
-    dataset_release_version = EXCLUDED.dataset_release_version,
+    release_id              = EXCLUDED.release_id,
     updated_at              = NOW();
     -- created_at is intentionally omitted here
 ```
 
 ### `updated_at` — updated on every upsert
 
-`updated_at` records the last time the row was written, whether on initial insert or any subsequent update. In the upsert pattern we use (see [Pipeline Design Patterns](./pipeline-design-patterns.md)), `updated_at` should be explicitly set to `NOW()` in the `DO UPDATE SET` clause.
+`updated_at` records the last time the row was written, whether on initial insert or any subsequent update. In the upsert pattern required here (illustrated above), `updated_at` should be explicitly set to `NOW()` in the `DO UPDATE SET` clause.
 
 `updated_at` is not a trigger-managed column. It is the responsibility of the SQL block performing the write to update it. This keeps the behaviour explicit and visible in the pipeline code rather than hidden in database triggers.
 
@@ -112,16 +111,14 @@ Every data-bearing row in the `modelled` schema should be traceable back to a sp
 ```
 modelled table row
   └── release_id → modelled.dataset_release
-        ├── publisher_id → modelled.publisher_datasource
-        ├── dataset_id   → modelled.publisher_datasource
+        ├── (publisher_id, dataset_id) → modelled.publisher_datasource
         ├── version_label (e.g. "2023", "v2")
         ├── retrieved_at
         └── source_url
-              └── catalog release entry (index.yaml)
-                    └── pipeline_name / pipeline_version
+              └── source location recorded for this release
 ```
 
-`modelled.dataset_release` is the database representation of the catalog's release entries. `modelled.publisher_datasource` is the database representation of publishers and their datasets. A single `release_id` FK anchors any row to a specific ingestion event, from which all other provenance details are recoverable.
+`modelled.dataset_release` is the database representation of the catalog's release entries. `modelled.publisher_datasource` is the database representation of publishers and their datasets. A single `release_id` FK anchors any row to a specific dataset release. It does not identify each reprocessing run of that release. Pipeline run metadata must be recorded separately if required.
 
 ### Why `release_id` and not `dataset_id` + `version_label` inline
 
@@ -131,7 +128,7 @@ Some existing tables (e.g. `city_attribute`, `city_polygon`) already carry a `re
 
 ### Population in SQL blocks
 
-The `release_id` should be sourced from a lookup against `modelled.dataset_release`, using the `release_version` pipeline variable (see [Pipeline Design Patterns](./pipeline-design-patterns.md#parameters-over-hardcoding)).
+The `release_id` should be sourced from a lookup against `modelled.dataset_release`, using pipeline parameters rather than hardcoded release values. The illustrative `release_version` parameter below supplies `version_label`; bind `publisher_id` and `dataset_id` as UUIDs as well, because the release uniqueness constraint covers all three fields. A separate pipeline-design-patterns document is not present in this checkout.
 
 ```sql
 INSERT INTO modelled.emissions (
@@ -150,8 +147,9 @@ SELECT
     NOW()
 FROM raw_data.ct_onroad_staging s
 JOIN modelled.dataset_release dr
-    ON dr.dataset_id = 'ct-onroad'
-    AND dr.version_label = '{{ release_version }}'
+    ON dr.publisher_id = CAST(:publisher_id AS UUID)
+    AND dr.dataset_id = CAST(:dataset_id AS UUID)
+    AND dr.version_label = :release_version
 ON CONFLICT (emissions_id)
 DO UPDATE SET
     emissions_value = EXCLUDED.emissions_value,
@@ -208,7 +206,7 @@ ALTER TABLE modelled.emissions
 
 ### Use stable surrogate primary keys
 
-Primary keys should be stable, synthetic identifiers — not derived from business values that could change. A key built from `locode + gpc_reference_number + reporting_year + datasource_id` will break if any component naming convention changes; a UUID or a deterministic hash of those components provides the same uniqueness with more stability.
+Primary keys should be stable, synthetic identifiers — not derived from business values that could change. A key built from `locode + gpc_reference_number + reporting_year + datasource_id` will break if any component naming convention changes; a persisted UUID can remain stable when business values change. A deterministic hash of business values still changes when its inputs change; hashing alone does not provide stability.
 
 Whichever approach is used, the derivation logic for composite primary keys must be documented in the pipeline code at the point of generation, and it must be consistent across all pipeline versions that write to that table.
 
@@ -248,11 +246,11 @@ and Caribbean"), and reserve local administrative naming for subnational fields
 
 Any migration that renames, drops, or changes the type of an existing column is a breaking change. Before executing it:
 
-1. Create a Jia issue describing the change, the tables and columns affected, and the downstream consumers that need updating.
+1. Create a Jira issue describing the change, the tables and columns affected, and the downstream consumers that need updating.
 2. Confirm the GlobalAPI and any dashboard queries that reference the affected columns are updated or compatible before the migration runs in production.
 3. Use `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` and `DROP COLUMN IF EXISTS` in migration scripts to make them re-runnable without error.
 
-There is no dedicated migration tooling mandated at this stage — migrations are SQL scripts run against the database. If the number of migrations grows significantly, adopting a migration framework (e.g. Flyway, Alembic) should be evaluated.
+GlobalAPI uses Alembic migrations in [`migrations/versions`](../migrations/versions), configured by [`alembic.ini`](../alembic.ini). Apply migrations with `alembic upgrade head` from `global-api`, as described in the [README](../README.md). Preserve the staged rollout and repeatability requirements above when authoring migrations.
 
 ---
 
@@ -272,10 +270,10 @@ Use this checklist when reviewing a new table definition — whether in a PR, a 
 ### Recommended (flag if absent)
 
 - [ ] **New nullable columns have a `DEFAULT`** or a clearly documented reason for not having one
-- [ ] **No `TIMESTAMP`, `TIMESTAMPTZ`, or `datetime` columns** — all timestamps use `TIMESTAMPTZ`
+- [ ] **No plain `TIMESTAMP` or timezone-naive `datetime` columns** — all timestamps use `TIMESTAMPTZ`
 - [ ] **No free-form `datasource_name` or `datasource` string** used as the sole provenance identifier
 - [ ] **No `dataset_id` without `release_id`** — a dataset reference without a release version is not a full provenance record
-- [ ] **Column names follow [Naming Conventions](./naming-conventions.md)** — snake_case, units included for measured quantities, `is_` prefix for booleans, `_at` suffix for timestamps
+- [ ] **Column names follow the naming requirements here** — snake_case, units included for measured quantities, `is_` prefix for booleans, `_at` suffix for timestamps
 - [ ] **No business logic encoded in column structure** (e.g. per-gas columns, nullable-as-flag patterns)
 
 ### For breaking changes (migrations to existing tables)
@@ -287,7 +285,9 @@ Use this checklist when reviewing a new table definition — whether in a PR, a 
 
 ---
 
-## Current Schema State
+## Historical Schema Review (April 2026)
+
+This is a historical backlog snapshot, not a complete current-schema inventory. The [generated schema snapshot](../data-model/physical-model/LAST_SYNCED.md) records an April 2026 Alembic revision; consult [migration sources](../migrations/versions) for later changes. In particular, the `dataset_release` migration already defines timezone-aware timestamps, although they are nullable and lack defaults.
 
 As of the schema last reviewed (April 2026), the following gaps are known and accepted as a migration backlog. They do not block current work but should be addressed opportunistically when a pipeline touching that table is next updated.
 
@@ -305,7 +305,7 @@ As of the schema last reviewed (April 2026), the following gaps are known and ac
 | `modelled.ccra_riskassessment` | ✗ | ✗ | — |
 | `modelled.cap_climate_action` | ✗ | ✗ | — |
 | `modelled.publisher_datasource` | ✗ | n/a (is provenance table) | — |
-| `modelled.dataset_release` | `datetime` → needs `TIMESTAMPTZ` | n/a (is provenance table) | — |
+| `modelled.dataset_release` | Timezone-aware timestamps exist; need `NOT NULL` and defaults | n/a (is provenance table) | — |
 | `modelled.city_attribute` | ✗ | Has `release_id` ✓ | `datasource` (redundant, can drop) |
 | `modelled.city_polygon` | ✗ | Has `release_id` ✓ | — |
 

@@ -1,6 +1,8 @@
 # API Design Standards — Global API
 
-This document defines the conventions for the CityCatalyst Global API. It covers URL structure, versioning, query parameters, file naming, and known technical debt. New endpoints must follow these standards. Existing endpoints should be migrated opportunistically when they are being touched as part of other work.
+This document defines the conventions for the CityCatalyst Global API. It covers URL structure, versioning, query parameters, file naming, and implementation gaps. New endpoints must follow these standards. Existing endpoints should be migrated opportunistically when they are being touched as part of other work.
+
+**Scope:** The URL hierarchy and file layout below prescribe a target design, not an inventory of callable endpoints. `global-api/main.py` registers the established v0/v1 surface from `routes/legacy/`. There is no public `/api/v2` surface; its response contract is a separate [draft standard](./api-response-semantics.md). Preserve published contracts when migrating.
 
 ---
 
@@ -28,7 +30,7 @@ This document defines the conventions for the CityCatalyst Global API. It covers
 
 ### Resource hierarchy
 
-The top-level resources in this API are:
+The target top-level resource hierarchy includes:
 
 | Top-level resource | What it represents |
 |---|---|
@@ -127,8 +129,11 @@ GET /cities/{locode}/emissions
 
 ## Response Structure and Provenance
 
-Every endpoint that returns data from a `modelled.*` fact table uses the same
-envelope: a `meta` block and a `data` array.
+Release-backed fact endpoints following this convention should use a `meta`
+block and a `data` array. This is a standard, not universal current behavior:
+legacy emissions use `totals`/`records`, and legal assessments return a bare
+array. The draft v2 standard proposes a separate self-describing contract;
+the example here describes the existing finance convention.
 
 ```jsonc
 {
@@ -147,14 +152,15 @@ envelope: a `meta` block and a `data` array.
 
 ### Provenance comes from the two catalogue tables
 
-Provenance is never hand-typed into a route. It is derived from
+Provenance must not be hand-typed into a route. Derive it from
 `modelled.publisher_datasource` (identity: who/what) and
-`modelled.dataset_release` (version: which pull). Every fact row stores a
-`release_id`, so it points at exactly one release, which points at exactly one
-datasource.
+`modelled.dataset_release` (version: which pull). Release-backed fact rows must store a
+`release_id`, pointing at a release and its datasource. This requirement is not
+yet implemented on every legacy fact table; see the migration checklist in
+[data-model-design.md](./data-model-design.md).
 
-`meta.datasources` lists one flat object per source actually represented in
-`data`:
+`build_datasources` returns one flat object per supplied release (ordered by
+datasource and version). Pass releases actually represented in `data`:
 
 ```jsonc
 {
@@ -171,7 +177,9 @@ datasource.
 
 Each record in `data` carries only `datasource_name` (the stable slug) to map
 back to its entry in `meta.datasources` — cheaper than repeating the block on
-every row, and it works when a response spans several datasources. Other columns
+every row. This is current finance-opportunities behavior. If multiple releases
+of one datasource can appear together, the slug alone is ambiguous; include a
+per-row release identifier in that case. Other columns
 exist on the tables (`source_url`, `released_at`, `retrieved_at`, `dataset_slug`,
 `dataset_name_i18n`, `release_notes_url`, `metadata`) and can be added back to the
 block when a route needs them.
@@ -195,9 +203,8 @@ Use `db/provenance.py` rather than re-implementing the join per route:
 - `build_datasources(session, release_ids)` / `provenance_for_rows(session, rows)` — return the `meta.datasources` block.
 
 `routes/legacy/finance_opportunities.py` demonstrates the current release-resolution and
-provenance helpers, but it does not define the future v2 contract. An optional view,
-`sql/dataset_provenance_view.sql` (`modelled.dataset_provenance`), exposes the same join for
-ad-hoc SQL and can be joined `USING (release_id)`.
+provenance helpers, but it does not define the future v2 contract. The helpers join the catalogue tables directly;
+`sql/dataset_provenance_view.sql` is not present in this checkout.
 
 ---
 
@@ -242,17 +249,28 @@ When a breaking change is introduced:
 3. The old version is marked deprecated in OpenAPI docs with a sunset date.
 4. After the window, the old version is moved to `routes/deprecated/` and removed from the active router.
 
+The [draft v2 response standard](api-response-semantics.md#what-v2-means) proposes keeping
+v0/v1 frozen without forced migration. That is an unresolved alternative to this lifecycle,
+not an approved exception or evidence that a sunset has been scheduled.
+
 **Do not silently change the behaviour of an existing versioned endpoint.** If the contract changes, bump the version.
 
 ### Current state
 
-Most endpoints are on `v0`. A small number (`ghgi_emissions`, `population`) were moved to `v1` without a documented rationale. This is known debt — see the Known Debt section below.
+The established surface includes both `/api/v0` and `/api/v1` URLs. v1 includes
+emissions, population, city search, projects, finance, policy and mitigation
+feasibility scores, action pathways, legal assessments, and Adapta risk data.
+`main.py` labels the combined established surface "v1" in Swagger. No public v2
+routers are registered. Legacy naming and response inconsistencies remain
+migration work; the lifecycle above prescribes future changes.
 
 ---
 
 ## Route File Naming
 
-Route files live in `global-api/routes/`. Each file groups endpoints for one top-level resource or closely related sub-resources.
+New route files should live under `global-api/routes/`, grouped by top-level
+resource or closely related sub-resources. Active established routers currently
+live in `global-api/routes/legacy/`; the layout below is a target example.
 
 | Convention | Rule |
 |---|---|
@@ -296,3 +314,8 @@ FastAPI's default `HTTPException` format matches this — use it consistently. D
 | Invalid parameter value (e.g. unknown GWP) | `400 Bad Request` |
 | Valid request but no data available | `404 Not Found` |
 | Unexpected server error | `500 Internal Server Error` |
+
+These status codes prescribe the design standard. Existing routes are not
+uniformly conformant: FastAPI parameter validation can return `422`, city search
+can return `200` with empty `data`, and legal assessments can return an empty
+array. Preserve published contracts through the versioning rules above.

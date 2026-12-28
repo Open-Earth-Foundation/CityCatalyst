@@ -3045,12 +3045,27 @@ describe("a reported notation instead of a number", () => {
     },
   );
 
-  // Known gap: `numberRuns` reads no whole number in these quotes. The removed
-  // other-number guard, which read any digits, held them back.
   it.each([
     ["Residential 1,**200** t: NE"],
+    ["Residential **1**,200: NE"],
+    ["1\u00ad200 t: NE"],
+  ])(
+    "leaves a notation inconclusive next to a number that OCR marks split in %j",
+    (quote) => {
+      const [v] = verify(notation("NE", quote), onPage(quote));
+      expect(v.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
+
+  // Accepted: a reference numeral glued to a letter ("I.1.1", "A.1") is not
+  // read as an amount, and ".5" is a tail that the number grammar skips.
+  it.each([
     ["Residential .5 t: NE"],
     ["I.1.1 Residential: NE"],
+    ["A.1 Residential: NE"],
   ])(
     "verifies a notation next to digits that are no number run in %j",
     (quote) => {

@@ -651,7 +651,7 @@ function verifyNotation(
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
-    numberRuns(ev.quote).length > 0
+    numberRuns(tm.normalize(ev.quote)).length > 0
     ? inconclusive("visual_review_required")
     : outcome;
 }

@@ -124,7 +124,7 @@ The service loads `.env` at startup (see `app/main.py`). The variables below com
   - **`LOG_PARALLELISM`**: Enables extra logging around parallel execution (value `1` = on).
 
 - **Logging**
-  - **`LOG_LEVEL`**: Logging level (e.g. `INFO`, `DEBUG`).
+  - **`LOG_LEVEL`**: Logging level (e.g. `INFO`, `DEBUG`). Successful `GET /` health checks are silent at `INFO`. The handler logs at `DEBUG`, and Uvicorn still logs failures and other request paths.
 
 ### 2) Install dependencies
 

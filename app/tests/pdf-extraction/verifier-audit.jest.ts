@@ -23,8 +23,8 @@
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, D12, H1 to H3, H5,
  * H12 to H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H35 to H41, H43,
  * H46, H48 and H51 to H53, may be one in B8, B14, H21, H25, H29, H34 and H44,
- * and is correct in every other case. `stored` is the amount after unit
- * conversion.
+ * and is correct in every other case, H54 and H55 included: there a correct year
+ * ends `failed`. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
@@ -777,7 +777,7 @@ const CASES: AuditCase[] = [
   // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
   // number is left next to a unit in running text. H34 to H36 and H44 to H51: no
   // rule reads the units or the place of a scale in a column header. H6: a
-  // reference is its whole label cell. H52 and H53: no rule reads the shape of
+  // reference is its whole label cell. H52 to H55: no rule reads the shape of
   // a year.
   {
     id: "H1",
@@ -1366,19 +1366,65 @@ const CASES: AuditCase[] = [
     known:
       "The four-digit rule is removed, so the mismatch rule for another column reaches this year as it reaches a four-digit one (H30). Taking the year from another column is the model's mistake.",
     page: [
-      "| Sector | FY2022 | FY2021 |",
+      "| Sector | FY2022 (tCO2e) | FY2021 (tCO2e) |",
       "| --- | --- | --- |",
       "| Bus | 1,200 | 800 |",
     ].join("\n"),
-    evidence: cell("Bus", "FY2022"),
-    printed: { value: "1,200", year: "FY2021" },
-    // No unit is printed, so the amount is not converted.
-    now: {
-      value: V,
-      year: "failed",
-      stored: null,
-      issues: ["unsupported_unit"],
-    },
+    evidence: cell("Bus", "FY2022 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "FY2021" },
+    now: { value: V, unit: V, year: "failed", stored: STORED_1200 },
+  },
+  {
+    id: "H54",
+    title: "a table year that is the header of the row-label column",
+    known:
+      "The four-digit rule is removed, so the mismatch rule for another column reaches this year. The reading is correct: the year is printed over the row labels. A four-digit year gives the same result.",
+    page: [
+      "| FY2022 | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "FY2022" },
+    claimEvidence: { year: "ev_2" },
+    extraEvidence: [
+      {
+        id: "ev_2",
+        page: 1,
+        printedPageLabel: null,
+        kind: "table",
+        quote: "FY2022",
+        locator: { rowLabel: null, columnHeader: "FY2022" },
+      },
+    ],
+    now: { value: V, unit: V, year: "failed", stored: STORED_1200 },
+  },
+  {
+    id: "H55",
+    title:
+      "a table year printed in two column headers and quoted without the rest of the header",
+    known:
+      "The four-digit rule is removed, so the mismatch rule for another column reaches this year. The reading is correct: the value's own column prints the year too, but the quote is not the whole header. A four-digit year gives the same result.",
+    page: [
+      "| Sector | FY2022 Scope 1 | FY2022 Scope 2 |",
+      "| --- | --- | --- |",
+      "| Residential buildings | 1,200 | 800 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "FY2022 Scope 1"),
+    printed: { value: "1,200", unit: T, year: "FY2022" },
+    claimEvidence: { year: "ev_2" },
+    extraEvidence: [
+      {
+        id: "ev_2",
+        page: 1,
+        printedPageLabel: null,
+        kind: "table",
+        quote: "FY2022",
+        locator: { rowLabel: null, columnHeader: "FY2022 Scope 1" },
+      },
+    ],
+    // No header prints the unit, so it is inconclusive and nothing is stored.
+    now: { value: V, unit: I, year: "failed", stored: null },
   },
 
   // Controls: a fix must leave these as they are.

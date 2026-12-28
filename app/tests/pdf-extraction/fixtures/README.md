@@ -185,9 +185,11 @@ and markup, by these rules:
   column's header prints (D11).
 - In a table, a scope or a year verifies when it is printed in the cited header
   of the value's own column, whatever else that header prints ("Scope 1 + 2",
-  audit case H33) and whatever the shape of the year ("FY2022", C8). In running
-  text a scope or a year is always inconclusive: code cannot tell which amount
-  it belongs to.
+  audit case H33) and whatever the shape of the year ("FY2022", C8). Otherwise a
+  claim that is printed in another column's header is `failed`
+  (`context_mismatch`), again for a year of any shape (H53), even when the
+  reading is correct (H54, H55). In running text a scope or a year is always
+  inconclusive: code cannot tell which amount it belongs to.
 - In a table, a row label or a reference verifies only when it equals the whole
   label cell of the value's row. "Residential buildings" or "I.1.1" on the row
   "I.1.1 Residential buildings", and "Residential" on the row "1. Residential",

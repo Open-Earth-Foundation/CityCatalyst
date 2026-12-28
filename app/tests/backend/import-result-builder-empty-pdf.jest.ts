@@ -11,6 +11,7 @@ const resolveImportedFileBuffer =
 
 jest.unstable_mockModule("@/backend/FileParserService", () => ({
   default: { parseFile },
+  normalizeSpreadsheetCellValue: jest.fn(),
 }));
 jest.unstable_mockModule("@/backend/InventoryFileStorageService", () => ({
   default: { resolveImportedFileBuffer },

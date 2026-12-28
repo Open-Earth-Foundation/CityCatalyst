@@ -10,7 +10,7 @@
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts --limit 8
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts --from-json
  *   npx tsx scripts/cc-1456-c40-library-backtest.ts --resume
- *   npx tsx scripts/cc-1456-c40-library-backtest.ts --resume --retry "Tokyo|Mumbai"
+ *   npx tsx scripts/cc-1456-c40-library-backtest.ts --resume --retry "Tokyo,Mumbai"
  */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -1143,12 +1143,20 @@ async function main(): Promise<void> {
   const jsonPath = path.join(OUT_DIR, "files.json");
   let scores: FileScore[] = [];
   if (hasFlag("--resume") && existsSync(jsonPath)) {
-    // Keep imported files; re-parse the rest, plus any file matching --retry.
-    const retryPattern = argValue("--retry");
-    const retry = retryPattern ? new RegExp(retryPattern, "i") : null;
+    // Keep imported files; re-parse the rest, plus any file whose name contains
+    // one of the comma-separated --retry texts.
+    const retry = (argValue("--retry") ?? "")
+      .toLowerCase()
+      .split(",")
+      .map((text) => text.trim())
+      .filter(Boolean);
     scores = (
       JSON.parse(await readFile(jsonPath, "utf8")) as FileScore[]
-    ).filter((s) => s.result === "imported" && !retry?.test(s.file));
+    ).filter(
+      (s) =>
+        s.result === "imported" &&
+        !retry.some((text) => s.file.toLowerCase().includes(text)),
+    );
     console.log(`Resume: keeping ${scores.length} imported scores`);
   }
   const done = new Set(scores.map((s) => s.file));

@@ -22,8 +22,9 @@
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, D12, H1 to H3, H5,
  * H12 to H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H35 to H41, H43,
- * H46, H48, H51 and H52, may be one in B8, B14, H21, H25, H29, H34 and H44, and is
- * correct in every other case. `stored` is the amount after unit conversion.
+ * H46, H48 and H51 to H53, may be one in B8, B14, H21, H25, H29, H34 and H44,
+ * and is correct in every other case. `stored` is the amount after unit
+ * conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
@@ -776,7 +777,8 @@ const CASES: AuditCase[] = [
   // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
   // number is left next to a unit in running text. H34 to H36 and H44 to H51: no
   // rule reads the units or the place of a scale in a column header. H6: a
-  // reference is its whole label cell. H52: no rule reads the shape of a year.
+  // reference is its whole label cell. H52 and H53: no rule reads the shape of
+  // a year.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -1357,6 +1359,26 @@ const CASES: AuditCase[] = [
     evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
     printed: { value: "1,200", unit: T, year: "Scope 1" },
     now: { value: V, unit: V, year: V, stored: STORED_1200 },
+  },
+  {
+    id: "H53",
+    title: "a table year that is not four digits, taken from another column",
+    known:
+      "The four-digit rule is removed, so the mismatch rule for another column reaches this year as it reaches a four-digit one (H30). Taking the year from another column is the model's mistake.",
+    page: [
+      "| Sector | FY2022 | FY2021 |",
+      "| --- | --- | --- |",
+      "| Bus | 1,200 | 800 |",
+    ].join("\n"),
+    evidence: cell("Bus", "FY2022"),
+    printed: { value: "1,200", year: "FY2021" },
+    // No unit is printed, so the amount is not converted.
+    now: {
+      value: V,
+      year: "failed",
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
   },
 
   // Controls: a fix must leave these as they are.

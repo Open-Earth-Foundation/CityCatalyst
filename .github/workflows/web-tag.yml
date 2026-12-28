@@ -357,10 +357,10 @@ jobs:
             "NEXT_PUBLIC_CC_CCRA_REPLIT_URL=https://citycatalyst-ccra.replit.app" \
             "OPENCLIMATE_API_URL=https://app.openclimate.network" \
             "NEXT_PUBLIC_FEATURE_FLAGS=ENTERPRISE_MODE,ACCOUNT_SETTINGS_ENABLED,IDENTITY_SERVICE_LOGIN,ANALYTICS_ENABLED,JN_ENABLED,CA_SERVICE_INTEGRATION,STATIONARY_ENERGY_AGENTIC" \
-            "IDENTITY_ISSUER=https://identity.openearth.io" \
+            "IDENTITY_ISSUER=https://identity.citycatalyst.io" \
             "IDENTITY_CLIENT_ID=${{secrets.IDENTITY_CLIENT_ID_PROD}}" \
             "IDENTITY_CLIENT_SECRET=${{secrets.IDENTITY_CLIENT_SECRET_PROD}}" \
-            "NEXT_PUBLIC_IDENTITY_ISSUER=https://identity.openearth.io" \
+            "NEXT_PUBLIC_IDENTITY_ISSUER=https://identity.citycatalyst.io" \
             "NEXT_PUBLIC_IDENTITY_CLIENT_ID=${{secrets.IDENTITY_CLIENT_ID_PROD}}" \
             "IDENTITY_SERVICE_API_KEY=${{secrets.IDENTITY_SERVICE_API_KEY_PROD}}" \
             "NEXT_PUBLIC_POSTHOG_KEY=${{secrets.NEXT_PUBLIC_POSTHOG_KEY}}" \

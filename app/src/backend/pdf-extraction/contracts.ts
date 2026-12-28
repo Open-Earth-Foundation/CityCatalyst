@@ -313,26 +313,6 @@ export interface UnitConversion {
   rules: ReadonlyMap<string, { rule: string; places: number }>;
 }
 
-/**
- * How the documents of a field number their row labels, which only its adapter
- * knows, such as a standard's section numerals. The verifier matches row label
- * and reference claims with it, never the number of a value. Regex flags are
- * ignored: each is matched case-sensitively.
- */
-export interface LabelNotation {
-  /**
-   * A reference numeral printed at the start of a row label ("I.1" of
-   * "I.1 Residential"), which a row label claim may leave out. Plain list
-   * numbers ("3.", "2)", "1.1.1") are the core's.
-   */
-  rowLabelNumber?: RegExp;
-  /**
-   * The shape of a reference wherever it is printed. A row label that prints
-   * another one after the cited reference covers more than that reference.
-   */
-  reference?: RegExp;
-}
-
 /** One value an adapter extracts. */
 export interface AdapterField {
   id: string;
@@ -359,8 +339,6 @@ export interface AdapterField {
    * the adapter's.
    */
   acceptedScopes?: readonly string[];
-  /** How the field's documents number their row labels; see `LabelNotation`. */
-  labelNotation?: LabelNotation;
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core

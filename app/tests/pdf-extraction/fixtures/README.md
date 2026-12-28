@@ -159,11 +159,9 @@ have no code check either.
 Regex in the verifier reads no word of any language: what words mean is the
 model's interpretation, and so is what the symbols around a number mean (a
 limit, a range, a share, a rate, a scale, a negative in brackets). The shared
-core knows no domain. On its own it reads only digits, punctuation, whitespace,
-markup and these shapes:
+core knows no domain. On its own it reads only digits, punctuation, whitespace
+and markup, by these rules:
 
-- `verify-evidence.ts`: `LABEL_NUMBER` (a plain list number before a row label:
-  "3.", "2)", "1.1.1").
 - A value verifies only when the edges of its number are certain from
   characters alone. It is inconclusive next to whitespace on the same line that
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),
@@ -187,15 +185,16 @@ markup and these shapes:
   column's header prints (D11).
 - In a table, a scope or a year verifies when it is printed in the cited header
   of the value's own column, whatever else that header prints ("Scope 1 + 2",
-  audit case H33). In running text a scope or a year is always inconclusive:
-  code cannot tell which amount it belongs to.
+  audit case H33) and whatever the shape of the year ("FY2022", C8). In running
+  text a scope or a year is always inconclusive: code cannot tell which amount
+  it belongs to.
+- In a table, a row label or a reference verifies only when it equals the whole
+  label cell of the value's row. "Residential buildings" or "I.1.1" on the row
+  "I.1.1 Residential buildings", and "Residential" on the row "1. Residential",
+  are inconclusive (F4). In running text both are always inconclusive.
 
 Everything domain-specific comes from the field's adapter:
 
-- `AdapterField.labelNotation` (`LabelNotation` in `contracts.ts`):
-  `rowLabelNumber` (a reference numeral a row label claim may leave out) and
-  `reference` (the shape of a reference, so a row label that prints another one
-  covers more).
 - `UnitConversion.rules`: its keys are the units the model chooses from in
   `interpretation.unit`, with `other` and `unclear` (`unitReadings`,
   `buildCandidateSchema`). The key exists only when the adapter declares the
@@ -233,10 +232,9 @@ Everything domain-specific comes from the field's adapter:
 
 The GHGI adapter supplies:
 
-- `adapters/ghgi-inventory/notation.ts`: `ghgiLabelNotation`, with the roman
-  sector numerals I to VII of GPC references (as row label numerals and the
-  reference shape); `SCOPE_READINGS` (`1`, `2`, `3`, `combined`, `unclear`) and
-  `SINGLE_SCOPES` (`1`, `2`, `3`), the field's `acceptedScopes`.
+- `adapters/ghgi-inventory/notation.ts`: `SCOPE_READINGS` (`1`, `2`, `3`,
+  `combined`, `unclear`) and `SINGLE_SCOPES` (`1`, `2`, `3`), the field's
+  `acceptedScopes`.
 - `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope` and
   `interpretation.unit` (which printed forms are each listed unit).
 - `adapters/ghgi-inventory/units.ts`: the listed units (`t_CO2e`, `kg_CO2e`,

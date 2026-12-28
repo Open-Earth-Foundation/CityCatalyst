@@ -2020,7 +2020,7 @@ describe("verifyObservations, what is printed around a unit or an amount", () =>
   });
 });
 
-describe("verifyObservations, scope notation of the field", () => {
+describe("verifyObservations, scope readings of the field", () => {
   // The GHGI field supplies which scope readings verify; the core knows none.
   const [ghgiField] = ghgiAdapter.fields;
   const INCONCLUSIVE = {
@@ -2062,29 +2062,22 @@ describe("verifyObservations, scope notation of the field", () => {
     );
   });
 
-  // The label notation does not change how a value or a scope is checked.
-  it("leaves a scope inconclusive next to another digit without the field's label notation", () => {
+  it("leaves a scope inconclusive in a sentence that names another", () => {
     const text = "Scope1 excludes the 1,200 tCO2e reported for Scope2.";
-    const { labelNotation: _notation, ...plain } = ghgiField;
-    for (const fields of [ghgiAdapter.fields, [plain]]) {
-      const [v] = verify(
-        obs({ value: "1,200", scope: "Scope1", unit: null, quote: text }),
-        pageMap({ page: 1, text, tables: [] }),
-        fields,
-      );
-      expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.scope).toEqual(INCONCLUSIVE);
-    }
+    const [v] = verify(
+      obs({ value: "1,200", scope: "Scope1", unit: null, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.scope).toEqual(INCONCLUSIVE);
   });
 
-  it("leaves the amount after the printed scope inconclusive without the field's label notation", () => {
+  it("leaves the amount after the printed scope inconclusive", () => {
     const text = "Commercial Scope 1 850.2 tCO2e";
-    const { labelNotation: _notation, ...plain } = ghgiField;
     const value = (claim: string) =>
       verify(
         obs({ value: claim, scope: "Scope 1", unit: null, quote: text }),
         pageMap({ page: 1, text, tables: [] }),
-        [plain],
       )[0].fields.value?.status;
     expect(value("850.2")).toBe("inconclusive");
     expect(value("1 850.2")).toBe("inconclusive");
@@ -2455,55 +2448,57 @@ describe("a quote that names a second scope", () => {
 });
 
 describe("the shape of a year claim", () => {
+  // In running text no year verifies, whatever its shape.
   it.each([
+    ["2022", "In 2022, Scope 1 emissions were 1.25 tCO2e."],
     ["12", "Over 12 months, Scope 1 emissions were 1.25 tCO2e."],
     ["Scope 1", "Scope 1 emissions were 1.25 tCO2e."],
     ["tCO2e", "Scope 1 emissions were 1.25 tCO2e."],
     ["emissions", "Scope 1 emissions were 1.25 tCO2e."],
-  ])(
-    "leaves the year claim %j, which is not four digits, inconclusive",
-    (year, text) => {
-      const [v] = verify(
-        obs({ value: "1.25", year, quote: text }),
-        pageMap({ page: 1, text, tables: [] }),
-      );
-      expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.year).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
-      });
-    },
-  );
+  ])("leaves the year claim %j inconclusive in running text", (year, text) => {
+    const [v] = verify(
+      obs({ value: "1.25", year, quote: text }),
+      pageMap({ page: 1, text, tables: [] }),
+    );
+    expect(v.fields.value?.status).toBe("verified");
+    expect(v.fields.year).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+  });
 });
 
 describe("the shape of a table year claim", () => {
-  it.each([
-    ["2022", "verified"],
-    ["FY2022", "inconclusive"],
-  ])("checks the year claim %j in a column header", (year, status) => {
-    const header = `${year} Scope 1 (tCO2e)`;
-    const [v] = verify(
-      obs({
-        value: "1,200",
-        year,
-        quote: "1,200",
-        kind: "table",
-        locator: { rowLabel: "Residential", columnHeader: header },
-      }),
-      pageMap({
-        page: 1,
-        text: "...",
-        tables: [
-          {
-            id: "t1",
-            headers: ["Sector", header],
-            rows: [["Residential", "1,200"]],
-          },
-        ],
-      }),
-    );
-    expect(v.fields.year?.status).toBe(status);
-  });
+  it.each([["2022"], ["FY2022"]])(
+    "verifies the year claim %j in its column header",
+    (year) => {
+      const header = `${year} Scope 1 (tCO2e)`;
+      const [v] = verify(
+        obs({
+          value: "1,200",
+          year,
+          quote: "1,200",
+          kind: "table",
+          locator: { rowLabel: "Residential", columnHeader: header },
+        }),
+        pageMap({
+          page: 1,
+          text: "...",
+          tables: [
+            {
+              id: "t1",
+              headers: ["Sector", header],
+              rows: [["Residential", "1,200"]],
+            },
+          ],
+        }),
+      );
+      expect(v.fields.year).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
 });
 
 describe("page text after the quote (R30, R32)", () => {
@@ -3263,6 +3258,7 @@ describe("a table row label is the whole label of its row", () => {
           ["Total Stationary Energy", "2050.1"],
           ["I.1 Residential buildings", "1200.5"],
           ["2. Waste", "410.8"],
+          ["1. Residential", "850.2"],
           ["2022 Total", "9999.9"],
         ],
       },
@@ -3292,6 +3288,10 @@ describe("a table row label is the whole label of its row", () => {
     ["Stationary Energy", "2050.1", "Total Stationary Energy"],
     ["Total", "9999.9", "2022 Total"],
     ["buildings", "1200.5", "I.1 Residential buildings"],
+    // A list number or a reference before the label is part of its cell.
+    ["Residential", "850.2", "1. Residential"],
+    ["Residential buildings", "1200.5", "I.1 Residential buildings"],
+    ["Waste", "410.8", "2. Waste"],
   ])(
     "leaves the label %j inconclusive for the amount %s",
     (rowLabel, value, locatorRow) => {
@@ -3309,9 +3309,7 @@ describe("a table row label is the whole label of its row", () => {
     ["On-Road Transportation", "3400.2", null],
     ["Transportation", "5000.5", "Transportation"],
     ["I.1 Residential buildings", "1200.5", "I.1 Residential buildings"],
-    // Only the reference or list number printed before the label is left out.
-    ["Residential buildings", "1200.5", "I.1 Residential buildings"],
-    ["Waste", "410.8", "2. Waste"],
+    ["1. Residential", "850.2", "1. Residential"],
   ])(
     "verifies the label %j for the amount %s",
     (rowLabel, value, locatorRow) => {
@@ -3595,7 +3593,7 @@ describe("a quote cut out of a longer sentence or list", () => {
   );
 });
 
-describe("a table reference opens the label of its row", () => {
+describe("a table reference is the whole label of its row", () => {
   const header = "Scope 1 (tCO2e)";
   const referenced = (reference: string, label: string) =>
     verify(
@@ -3615,8 +3613,13 @@ describe("a table reference opens the label of its row", () => {
       }),
     )[0];
 
-  // A reference named inside the label is not the row's own reference.
   it.each([
+    // The label cell prints more than the reference.
+    ["I.1.1", "I.1.1 Residential buildings"],
+    ["I.1.1", "I.1.1: Residential buildings"],
+    ["I.1.1", "**I.1.1** Residential buildings"],
+    ["I.1.1", "I.1.1 \u2013 Residential buildings (Scope 1)"],
+    // A reference named inside the label is not the row's own reference.
     ["I.1.1", "Excluding I.1.1 Residential"],
     ["I.1.1", "Total without I.1.1"],
     ["I.1.2", "I.1.1 and I.1.2 buildings"],
@@ -3637,8 +3640,6 @@ describe("a table reference opens the label of its row", () => {
     ["I.4.1", "I.4.1 / 2 / 3"],
     ["I.1.1", "I.1.1 and 2"],
     ["I.1.1", "I.1.1 to 3 buildings"],
-    // The digit of the observation's own scope is a number like any other.
-    ["I.1.1", "I.1.1 \u2013 Residential buildings (Scope 1)"],
   ])(
     "leaves the reference %j inconclusive for the row %j",
     (reference, label) => {
@@ -3653,10 +3654,8 @@ describe("a table reference opens the label of its row", () => {
   );
 
   it.each([
-    ["I.1.1", "I.1.1 Residential buildings"],
     ["I.1.1", "I.1.1"],
-    ["I.1.1", "I.1.1: Residential buildings"],
-    ["I.1.1", "**I.1.1** Residential buildings"],
+    ["I.1.1", "**I.1.1**"],
     // The whole cell is the claim, whatever it combines.
     ["I.4.1/2/3", "I.4.1/2/3"],
   ])("verifies the reference %j for the row %j", (reference, label) => {

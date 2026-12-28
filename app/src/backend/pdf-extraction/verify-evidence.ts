@@ -2,24 +2,25 @@
  * Decides whether each printed value is on the cited page and whether its
  * context (unit, scope, year, row label, reference) is tied to it. In running
  * text only a unit can be, when it is printed right after the value; a scope, a
- * year, a row label or a reference there is always inconclusive. A wrong
- * "verified" sends a false number to users as checked, so every unclear case
- * resolves to inconclusive or failed, never to verified. A value verifies only
- * when the edges of its printed number are certain from characters alone (see
- * `valueMatches`), and nothing the model returns changes the text its value is
- * read from. Code does mechanical checks on digits, punctuation and whitespace
- * and on the notation the field's adapter supplies (`labelNotation`), as listed
- * in tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no
- * word of any language, nor the symbols around a number: whether they make it a
- * bound ("< 50"), a range ("1,200 – 1,500"), an approximation, a share, a rate,
- * a scaled amount ("'000") or a negative in brackets, which date a year is,
- * which scope a printed scope names and which unit a printed unit is are the
- * model's interpretation (`interpretation.quantity`, `sign`, `multiplier` with
- * `printed.scale`, `period`, `scope`, `unit`), checked in interpretation.ts.
- * Those checks find only a reading that does not fit what is printed, such as a
- * scale that is neither right after the value nor in its column header, or a
- * `positive` sign on a printed minus. Until a second reading exists, a wrong
- * reading that fits the print is not caught.
+ * year, a row label or a reference there is always inconclusive. In a table a
+ * row label or a reference has to equal the label cell of the value's row. A
+ * wrong "verified" sends a false number to users as checked, so every unclear
+ * case resolves to inconclusive or failed, never to verified. A value verifies
+ * only when the edges of its printed number are certain from characters alone
+ * (see `valueMatches`), and nothing the model returns changes the text its
+ * value is read from. Code does mechanical checks on digits, punctuation and
+ * whitespace, as listed in tests/pdf-extraction/fixtures/README.md. It knows no
+ * domain and reads no word of any language, nor the symbols around a number:
+ * whether they make it a bound ("< 50"), a range ("1,200 – 1,500"), an
+ * approximation, a share, a rate, a scaled amount ("'000") or a negative in
+ * brackets, which date a year is, which scope a printed scope names and which
+ * unit a printed unit is are the model's interpretation
+ * (`interpretation.quantity`, `sign`, `multiplier` with `printed.scale`,
+ * `period`, `scope`, `unit`), checked in interpretation.ts. Those checks find
+ * only a reading that does not fit what is printed, such as a scale that is
+ * neither right after the value nor in its column header, or a `positive` sign
+ * on a printed minus. Until a second reading exists, a wrong reading that fits
+ * the print is not caught.
  */
 import type {
   AdapterField,
@@ -28,7 +29,6 @@ import type {
   FieldOutcome,
   FieldStatus,
   IssueDraft,
-  LabelNotation,
 } from "./contracts";
 import { CLAIM_FIELDS, fieldById, UNIT_READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
@@ -52,45 +52,12 @@ export interface ObservationVerification {
   issues: IssueDraft[];
 }
 
-/** A field's `LabelNotation`, its regexes compiled once with fixed flags. */
-interface LabelPatterns {
-  /** The reference numeral at the start of a row label, with its spaces. */
-  rowLabelNumber: RegExp | null;
-  reference: RegExp | null;
-}
-/** What one field's adapter supplies: its label notation. */
-interface FieldReading {
-  label: LabelPatterns;
-}
-
-function labelPatterns(notation: LabelNotation): LabelPatterns {
-  const { rowLabelNumber, reference } = notation;
-  return {
-    rowLabelNumber: rowLabelNumber
-      ? new RegExp(`^(?:${rowLabelNumber.source})\\s+`, "u")
-      : null,
-    reference: reference ? new RegExp(reference.source, "u") : null,
-  };
-}
-
-// Each field's patterns are compiled once, on its first observation.
-const FIELD_PATTERNS = new WeakMap<AdapterField, FieldReading>();
-function fieldPatterns(field: AdapterField): FieldReading {
-  let patterns = FIELD_PATTERNS.get(field);
-  if (!patterns) {
-    patterns = { label: labelPatterns(field.labelNotation ?? {}) };
-    FIELD_PATTERNS.set(field, patterns);
-  }
-  return patterns;
-}
-
 type Evidence = CandidateOutput["evidence"][number];
 type ContextField = Exclude<ClaimField, "value">;
 interface Claim {
   field: ContextField;
   claim: string;
   evidence: Evidence | undefined;
-  reading: FieldReading;
   value: string;
   /** The printed scale (`printed.scale`), or null. */
   scale: string | null;
@@ -602,7 +569,7 @@ function verifyNotation(
 }
 
 function verifyTableContext(
-  { field, claim, evidence, value, reading, scale }: Claim,
+  { field, claim, evidence, value, scale }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -632,33 +599,13 @@ function verifyTableContext(
       matchesLocator(evidence, { table, row, col: column }, tm));
 
   if (field === "rowLabel" || field === "reference") {
+    // Only the whole label cell of the value's row: "Transportation" is another
+    // row than "On-Road Transportation", and "I.4.1/2/3" covers more than
+    // "I.4.1". What a part of the cell stands for ("1. Residential", "I.1.1
+    // Residential buildings") is a reading.
     const label = table.rows[row][0];
-    const text = tm.normalize(label);
     const target = tm.normalize(claim);
-    // A row label is the whole label of its row: "Transportation" is another
-    // row than "On-Road Transportation". Only the number printed before it
-    // may be left out: a list number, or a reference numeral of the field's
-    // label notation. A reference is the row's own only when it is the whole
-    // label, or opens it before a space or a colon and no other reference
-    // (in the field's notation) or number follows: "Excluding I.1.1
-    // Residential" names another row's reference, and "I.4.1/2/3",
-    // "I.4.1 / 2 / 3" or "I.1.1 and I.1.2 buildings" cover more than "I.4.1"
-    // or "I.1.1".
-    const rest = text.slice(target.length);
-    const { rowLabelNumber, reference } = reading.label;
-    const matches =
-      target !== "" &&
-      (field === "rowLabel"
-        ? text === target ||
-          text.replace(LABEL_NUMBER, "") === target ||
-          (rowLabelNumber !== null &&
-            text.replace(rowLabelNumber, "") === target)
-        : text.startsWith(target) &&
-          (rest === "" ||
-            (/^[:\s]/u.test(rest) &&
-              !reference?.test(rest) &&
-              numberRuns(rest).length === 0)));
-    return cites(label, 0) && matches
+    return cites(label, 0) && target !== "" && tm.normalize(label) === target
       ? { status: "verified", method: "row_label" }
       : inconclusive("visual_review_required");
   }
@@ -687,10 +634,6 @@ function verifyTableContext(
     return fail("context_mismatch");
   return inconclusive("visual_review_required");
 }
-
-// The list number printed before a row label: "3.", "2)", "1.1.1". A plain
-// or decimal number is not one: "2022" may be a year and "1.5" an amount.
-const LABEL_NUMBER = /^(?:\d+(?:\.\d+)*[.)]|\d+(?:\.\d+){2,})\s+/u;
 
 /**
  * The text a cell prints after the value and, when one is given, the scale:
@@ -875,7 +818,6 @@ export function verifyObservations(
     const prose = ev ? prosePages.get(ev.page) : undefined;
     const value = obs.printed.value;
     const scope = obs.printed.scope ?? null;
-    const reading = fieldPatterns(adapterField);
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
       value: notation
         ? verifyNotation(ev, page, prose, value, textMatch)
@@ -906,12 +848,6 @@ export function verifyObservations(
         outcomes.unit = inconclusive("visual_review_required");
         continue;
       }
-      // A year claim is four digits. Anything else ("FY2022", "12", a word)
-      // may not be a year at all: it stays inconclusive.
-      if (field === "year" && !/^\d{4}$/.test(textMatch.normalize(claim))) {
-        outcomes.year = inconclusive("visual_review_required");
-        continue;
-      }
       // A scope claim verifies only under a reading its field accepts. Which
       // scope a printed scope names, in any language, is the model's reading;
       // which readings name one scope the adapter says. A missing reading is
@@ -934,7 +870,6 @@ export function verifyObservations(
                 field,
                 claim,
                 evidence: evidence.get(obs.claimEvidence[field] ?? ""),
-                reading,
                 value: obs.printed.value,
                 scale: obs.printed.scale ?? null,
               },

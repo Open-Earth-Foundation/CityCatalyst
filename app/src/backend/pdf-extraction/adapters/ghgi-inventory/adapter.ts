@@ -10,7 +10,7 @@ import {
   checkScopeResolved,
   createGpcReferenceCheck,
 } from "./checks";
-import { ghgiLabelNotation, SCOPE_READINGS, SINGLE_SCOPES } from "./notation";
+import { SCOPE_READINGS, SINGLE_SCOPES } from "./notation";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
 import { co2eConversion } from "./units";
 
@@ -35,7 +35,6 @@ const FIELDS: readonly AdapterField[] = [
     notations: ["NE", "NO", "IE", "NA", "C"],
     acceptedQuantities: ["absolute"],
     acceptedScopes: SINGLE_SCOPES,
-    labelNotation: ghgiLabelNotation,
   },
 ];
 

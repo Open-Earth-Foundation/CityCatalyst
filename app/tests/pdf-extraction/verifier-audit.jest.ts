@@ -22,7 +22,7 @@
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, D12, H1 to H3, H5,
  * H12 to H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H35 to H41, H43,
- * H46, H48 and H51, may be one in B8, B14, H21, H25, H29, H34 and H44, and is
+ * H46, H48, H51 and H52, may be one in B8, B14, H21, H25, H29, H34 and H44, and is
  * correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
@@ -445,6 +445,20 @@ const CASES: AuditCase[] = [
     now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
     expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
+  {
+    id: "C8",
+    todo: "T7",
+    title: "a table year that is not four digits",
+    page: [
+      "| Sector | FY2022 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "FY2022 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "FY2022" },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
+    expected: { year: V },
+  },
 
   // 4. Unit.
   {
@@ -712,6 +726,33 @@ const CASES: AuditCase[] = [
     now: { value: I, unit: I, rowLabel: I, stored: null },
     expected: { value: V, unit: V, rowLabel: V },
   },
+  {
+    id: "F4",
+    todo: "T12",
+    title: "a reference and a label in one cell",
+    page: [
+      "| Sector | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| I.1.1 Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("I.1.1 Residential buildings", "Scope 1 (tCO2e)"),
+    printed: {
+      value: "1,200",
+      unit: T,
+      scope: "Scope 1",
+      rowLabel: "Residential buildings",
+      reference: "I.1.1",
+    },
+    now: {
+      value: V,
+      unit: V,
+      scope: V,
+      rowLabel: I,
+      reference: I,
+      stored: STORED_1200,
+    },
+    expected: { rowLabel: V, reference: V },
+  },
 
   // 7. Text values.
   {
@@ -734,7 +775,8 @@ const CASES: AuditCase[] = [
   // value is checked by presence. H31 and H32: a number is read without a hyphen
   // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
   // number is left next to a unit in running text. H34 to H36 and H44 to H51: no
-  // rule reads the units or the place of a scale in a column header.
+  // rule reads the units or the place of a scale in a column header. H6: a
+  // reference is its whole label cell. H52: no rule reads the shape of a year.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -789,11 +831,11 @@ const CASES: AuditCase[] = [
     id: "H6",
     title: "a reference on a row that also prints a gas formula and a number",
     known:
-      "The check for a number after the reference no longer sees 200, and I.1.1 is the correct reading.",
+      "I.1.1 is the correct reading, but a reference verifies only when it is the whole label cell.",
     page: LABEL_DIGIT_IN_ROW,
     evidence: cell("I.1.1 CH4 200", "Scope 1 (tCO2e)"),
     printed: { value: "1,200", unit: T, scope: "Scope 1", reference: "I.1.1" },
-    now: { value: V, unit: V, scope: V, reference: V, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, reference: I, stored: STORED_1200 },
   },
   {
     id: "H7",
@@ -1305,6 +1347,16 @@ const CASES: AuditCase[] = [
     ),
     printed: { value: "1,200", unit: T },
     now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H52",
+    title: "a table year that is no year",
+    known:
+      "The four-digit rule for a year claim is removed; a careful model does not take a scope for a year.",
+    page: LABEL_FIRST,
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "Scope 1" },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
   },
 
   // Controls: a fix must leave these as they are.

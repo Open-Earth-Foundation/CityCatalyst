@@ -2,6 +2,32 @@
 
 The selected candidate used **416 context tokens** and scored **10/10** on five isolated navigation questions with GPT-5.6 Sol (high reasoning). The five calls cost **USD 0.022756** including upstream caching effects. This is a small API experiment, not a deployed end-to-end result.
 
+## Historical scope and current status (10 December 2026)
+
+The payload, scores, costs, answers, and test counts below are historical
+September 2026 evidence, not a fresh validation of the current checkout. The
+recorded 25-critical-gap export blocker is no longer the current contract:
+unresolved gaps require explicit acknowledgement before export rather than
+mandatory resolution. See
+`app/src/components/ConceptNoteWorkspace/concept-note-export.ts` and
+`app/src/components/ConceptNoteWorkspace/use-guided-review.ts`.
+
+The current help tool still authorizes each invocation and loads workspace state
+on demand. Its localized guide is rendered through
+`climate-advisor/service/app/tools/concept_note_ui_labels.py`. Current
+`ui_state.draft` separates `total_sections` from `sections_with_content`;
+critical gaps are reported as `export.critical_gap_count` and
+`requires_acknowledgement`, separately from hard blockers. With a generated
+draft, browser export availability remains unknown. The response also includes
+open-gap counts by chapter and ready-upload metadata. See
+`climate-advisor/service/app/tools/concept_note_help_tools.py` and
+`climate-advisor/service/app/services/cnb/ui_context.py`.
+
+The historical evaluation command below is not currently verified as runnable:
+its fixture chapters lack `position` and `title`, which the current
+`build_ui_state` needs for open-gap summaries. No model calls, browser tests, or
+replacement benchmark runs were performed for this documentation audit.
+
 ## Selected evaluation payload
 
 ```text
@@ -51,7 +77,7 @@ review:
   failure_blocks_export: unknown
 ```
 
-## Runtime implementation
+## Runtime implementation at evaluation time
 
 The CNB agent exposes the read-only `concept_note_help` tool when its authorized
 context bundle is available. Its description and a short prompt policy request

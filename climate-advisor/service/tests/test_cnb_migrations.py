@@ -979,7 +979,6 @@ def test_upload_roles_upgrade_current_develop_and_preserve_existing_uploads() ->
     engine = create_engine(CNB_DATABASE_URL)
     run_id, existing_id, plan_id = uuid4(), uuid4(), uuid4()
     try:
-        # Seed an upload on the current develop schema, before roles exist.
         _run_alembic(
             config="alembic.ini",
             database_env="CA_DATABASE_URL",

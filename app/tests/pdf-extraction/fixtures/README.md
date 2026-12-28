@@ -143,8 +143,10 @@ The dash range ("10-15 tCO2e") is `not_verified` under any reading, because the
 unit does not follow its first amount. The slash rate has no code check. Nor
 has the "did not reach" bound: it stays
 `not_verified` under the `NEGATION` wrong reading only because that patch keeps
-the careful reading's quantity `["bound"]`; read as `affirmed` with
-`["absolute"]`, "Scope 1 emissions did not reach 1200 tCO2e." verifies.
+the careful reading's quantity `["bound"]`. Read as `affirmed` with
+`["absolute"]`, the value and the unit of "Scope 1 emissions did not reach 1200
+tCO2e." verify; the observation is `inconclusive` only through its scope, which
+the scoring helper does not count.
 
 How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
@@ -162,6 +164,11 @@ limit, a range, a share, a rate, a scale, a negative in brackets). The shared
 core knows no domain. On its own it reads only digits, punctuation, whitespace
 and markup, by these rules:
 
+- A prose quote is on the page when the normalized page text includes the
+  normalized quote (`normalizeForQuoteMatch`: whitespace, OCR `*` marks, soft
+  hyphens, ligatures and composed accents). A quote with another apostrophe,
+  quote mark, dash or bullet character, or without a space the page prints, is
+  `failed` (`quote_not_on_page`).
 - A value verifies only when the edges of its number are certain from
   characters alone. It is inconclusive next to whitespace on the same line that
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),

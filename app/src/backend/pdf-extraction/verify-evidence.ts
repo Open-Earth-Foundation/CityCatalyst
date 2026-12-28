@@ -1,26 +1,28 @@
 /**
  * Decides whether each printed value is on the cited page and whether its
- * context (unit, scope, year, row label, reference) is tied to it. In running
- * text only a unit can be, when it is printed right after the value; a scope, a
- * year, a row label or a reference there is always inconclusive. In a table a
- * row label or a reference has to equal the label cell of the value's row. A
- * wrong "verified" sends a false number to users as checked, so every unclear
- * case resolves to inconclusive or failed, never to verified. A value verifies
- * only when the edges of its printed number are certain from characters alone
- * (see `valueMatches`), and nothing the model returns changes the text its
- * value is read from. Code does mechanical checks on digits, punctuation and
- * whitespace, as listed in tests/pdf-extraction/fixtures/README.md. It knows no
- * domain and reads no word of any language, nor the symbols around a number:
- * whether they make it a bound ("< 50"), a range ("1,200 – 1,500"), an
- * approximation, a share, a rate, a scaled amount ("'000") or a negative in
- * brackets, which date a year is, which scope a printed scope names and which
- * unit a printed unit is are the model's interpretation
- * (`interpretation.quantity`, `sign`, `multiplier` with `printed.scale`,
- * `period`, `scope`, `unit`), checked in interpretation.ts. Those checks find
- * only a reading that does not fit what is printed, such as a scale that is
- * neither right after the value nor in its column header, or a `positive` sign
- * on a printed minus. Until a second reading exists, a wrong reading that fits
- * the print is not caught.
+ * context (unit, scope, year, row label, reference) is tied to it. A prose quote
+ * is on the page when the normalized page text includes the normalized quote. In
+ * running text only a unit can be tied to a value, when it is printed right
+ * after it; a scope, a year, a row label or a reference there is always
+ * inconclusive. In a table the header of the value's own column ties a scope or
+ * a year, that header or the value's cell ties a unit, and a row label or a
+ * reference has to equal the label cell of the value's row. A wrong "verified"
+ * sends a false number to users as checked, so every unclear case resolves to
+ * inconclusive or failed, never to verified. A value verifies only when the
+ * edges of its printed number are certain from characters alone (see
+ * `valueMatches`), and nothing the model returns changes the text its value is
+ * read from. Code does mechanical checks on digits, punctuation and whitespace,
+ * as listed in tests/pdf-extraction/fixtures/README.md. It knows no domain and
+ * reads no word of any language, nor the symbols around a number: whether they
+ * make it a bound ("< 50"), a range ("1,200 – 1,500"), an approximation, a
+ * share, a rate, a scaled amount ("'000") or a negative in brackets, which date
+ * a year is, which scope a printed scope names and which unit a printed unit is
+ * are the model's interpretation (`interpretation.quantity`, `sign`,
+ * `multiplier` with `printed.scale`, `period`, `scope`, `unit`), checked in
+ * interpretation.ts. Those checks find only a reading that does not fit what is
+ * printed, such as a scale that is neither right after the value nor in its
+ * column header, or a `positive` sign on a printed minus. Until a second
+ * reading exists, a wrong reading that fits the print is not caught.
  */
 import type {
   AdapterField,

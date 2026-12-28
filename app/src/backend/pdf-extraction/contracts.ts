@@ -138,7 +138,8 @@ export interface Interpretation {
   /**
    * What the printed year is to the value: the period it covers, another date
    * (publication, baseline, target year) or unclear. Null when no year is
-   * printed. The year claim verifies only as the reporting period.
+   * printed. The year claim verifies only as the reporting period, and only in a
+   * table: a year in running text is always inconclusive.
    */
   period: (typeof INTERPRETATION_PERIODS)[number] | null;
   /**
@@ -146,7 +147,8 @@ export interface Interpretation {
    * readings (`buildCandidateSchema`'s `scopeReadings`) the printed scope
    * names, in whatever language it is printed. Null when no scope is printed.
    * The scope claim verifies only under a reading its field accepts
-   * (`AdapterField.acceptedScopes`).
+   * (`AdapterField.acceptedScopes`), and only in a table: a scope in running
+   * text is always inconclusive.
    */
   scope?: string | null;
   /**

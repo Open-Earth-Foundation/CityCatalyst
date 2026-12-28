@@ -177,13 +177,10 @@ markup and these shapes:
   digit ("CO2e-1.25"), a hyphen-minus or U+2212 is read as part of an exponent,
   so the number after it is not read on its own (audit case B15). In a table, a
   value that fills the cited cell has certain edges.
-- The scope claim, for an adapter that declares it, is a numbered label: the
-  scope stays inconclusive when its cited column header prints the
-  same label with another digit ("Scope1 ... Scope2"). `printsOtherLabel`
-  compares the model's own label, so it reads no word. This is a property of
-  the claim, not a setting, so a field cannot verify a scope without it. In
-  running text a scope or a year is always inconclusive: code cannot tell which
-  amount it belongs to.
+- In a table, a scope or a year verifies when it is printed in the cited header
+  of the value's own column, whatever else that header prints ("Scope 1 + 2",
+  audit case H33). In running text a scope or a year is always inconclusive:
+  code cannot tell which amount it belongs to.
 
 Everything domain-specific comes from the field's adapter:
 

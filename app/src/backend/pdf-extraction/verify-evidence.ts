@@ -147,8 +147,6 @@ interface Claim {
   field: ContextField;
   claim: string;
   evidence: Evidence | undefined;
-  /** Every non-null printed context text of the observation. */
-  contextTexts: string[];
   reading: FieldReading;
   value: string;
   /** The printed scale (`printed.scale`), or null. */
@@ -401,49 +399,6 @@ function numberOutcome(
     : fail("number_not_in_quote");
 }
 
-function contextStarts(text: string, target: string): number[] {
-  if (!/^\d+$/.test(target)) return occurrences(text, target);
-  // A year such as 2022 does not occur in the measured amount "2022.5".
-  return numberRuns(text)
-    .filter((r) => r.text === target && standalone(text, r.start, r.end))
-    .map((r) => r.start);
-}
-
-/**
- * Whether a number other than `allowedValue` is left once the observation's
- * printed context texts are blanked out. Such a number may be the one the
- * context belongs to, as in "Zone 1: 1,200; Zone 2: 800", or the digit of
- * another category in a "Zone 1 + 2" header. Only a letter or digit before
- * the digits makes them part of a name ("A1", "H2"): OCR glues an amount to
- * the unit after it ("900tCO2e").
- */
-function hasOtherNumber(
-  haystack: string,
-  contextTexts: string[],
-  allowedValue: string | null,
-  tm: TextMatch,
-): boolean {
-  let text = tm.normalize(haystack);
-  const targets = contextTexts.map((t) => tm.normalize(t));
-  for (const target of targets.sort((a, b) => b.length - a.length)) {
-    let kept = "";
-    let end = 0;
-    for (const i of contextStarts(text, target)) {
-      if (i < end) continue; // overlaps the previous occurrence
-      kept += `${text.slice(end, i)} `;
-      end = i + target.length;
-    }
-    text = kept + text.slice(end);
-  }
-  const allowed =
-    allowedValue === null ? null : foldSign(tm.normalize(allowedValue));
-  return [...text.matchAll(NUMBER_RUN)].some(
-    (m) =>
-      foldSign(m[0]) !== allowed &&
-      !/[\p{L}\p{N}]/u.test(text.charAt(m.index - 1)),
-  );
-}
-
 const fail = (issue: FieldOutcome["issue"]): FieldOutcome => ({
   status: "failed",
   issue,
@@ -672,16 +627,15 @@ function verifyTextValue(
 /**
  * A notation replaces an amount, so it never prints one and is never printed
  * next to one: an empty notation, a notation with a digit ("850.2" sent as a
- * notation) or a prose quote that holds a number beyond the observation's own
- * context ("25 °C", "Sector C-1: 850.2 tCO2e") is inconclusive. Otherwise it
- * is checked as whole words, and fails like a number when its quote lacks it.
+ * notation) or a prose quote that holds any number (see `numberRuns`; "25 °C",
+ * "Scope 1: NE") is inconclusive. Otherwise it is checked as whole words, and
+ * fails like a number when its quote lacks it.
  */
 function verifyNotation(
   ev: Evidence | undefined,
   page: PageText | undefined,
   prose: string | undefined,
   value: string,
-  contextTexts: string[],
   tm: TextMatch,
 ): FieldOutcome {
   if (tm.normalize(value) === "" || /\p{N}/u.test(value))
@@ -697,13 +651,13 @@ function verifyNotation(
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
-    hasOtherNumber(ev.quote, contextTexts, null, tm)
+    numberRuns(ev.quote).length > 0
     ? inconclusive("visual_review_required")
     : outcome;
 }
 
 function verifyTableContext(
-  { field, claim, contextTexts, evidence, value, reading, scale }: Claim,
+  { field, claim, evidence, value, reading, scale }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -814,30 +768,19 @@ function verifyTableContext(
       compatibleLabel &&
       cites(table.headers[0], 0) &&
       inHeader(table.headers[0]);
-    if (
-      (ownCitesUnit && !hasOtherNumber(own, contextTexts, null, tm)) ||
-      (labelCitesUnit &&
-        !hasOtherNumber(table.headers[0], contextTexts, null, tm))
-    )
+    if (ownCitesUnit || labelCitesUnit)
       return { status: "verified", method: "column_header" };
 
-    const compatibleOwn =
-      compatible(ownHeader.units) &&
-      !hasOtherNumber(own, contextTexts, null, tm);
     if (
       inlineUnit === tm.normalize(claim) &&
       sharesValueCell &&
-      (compatibleOwn || (plain && compatibleLabel))
+      (compatible(ownHeader.units) || (plain && compatibleLabel))
     )
       return { status: "verified", method: "exact_cell" };
     return inconclusive("visual_review_required");
   }
-  if (cites(own, col) && inHeader(own)) {
-    return !hasOtherNumber(own, contextTexts, null, tm) &&
-      !(field === "scope" && printsOtherLabel(tm.normalize(own), claim, tm))
-      ? { status: "verified", method: "column_header" }
-      : inconclusive("visual_review_required");
-  }
+  if (cites(own, col) && inHeader(own))
+    return { status: "verified", method: "column_header" };
   // The claim names another column of this table: the value belongs to it.
   if (table.headers.some((h, i) => i !== col && inHeader(h)))
     return fail("context_mismatch");
@@ -1101,41 +1044,6 @@ function verifyContext(
     : inconclusive("visual_review_required");
 }
 
-/**
- * Whether the text prints the claimed scope label with another digit: the
- * label's text before its digit ("Scope", "Escopo") followed by a different
- * single digit, not glued to a letter before it or to a letter or digit after
- * it ("Scope1 excludes ... Scope2"). Such a text may give the amount to the
- * other scope. Only the model's own label is compared, so no word of any
- * language is read; a label without text before its digit is not checked.
- */
-function printsOtherLabel(text: string, claim: string, tm: TextMatch): boolean {
-  const label = tm.normalize(claim);
-  let digitsAt = label.length;
-  while (digitsAt > 0 && /\d/.test(label[digitsAt - 1])) digitsAt -= 1;
-  const digit = label.slice(digitsAt);
-  const prefix = label.slice(0, digitsAt).trimEnd().toLowerCase();
-  if (digit === "" || prefix === "") return false;
-  const lower = text.toLowerCase();
-  for (
-    let i = lower.indexOf(prefix);
-    i !== -1;
-    i = lower.indexOf(prefix, i + 1)
-  ) {
-    if (/\p{L}/u.test(lower.charAt(i - 1))) continue;
-    let at = i + prefix.length;
-    while (/\s/.test(lower.charAt(at))) at += 1;
-    const other = lower.charAt(at);
-    if (
-      /\d/.test(other) &&
-      other !== digit &&
-      !/[\p{L}\p{N}]/u.test(lower.charAt(at + 1))
-    )
-      return true;
-  }
-  return false;
-}
-
 export function verifyObservations(
   output: CandidateOutput,
   pages: Map<number, PageText>,
@@ -1165,15 +1073,12 @@ export function verifyObservations(
     if (ev?.kind === "text" && page && !prosePages.has(ev.page))
       prosePages.set(ev.page, proseFromPage(page));
     const prose = ev ? prosePages.get(ev.page) : undefined;
-    const contextTexts = CLAIM_FIELDS.filter((f) => f !== "value")
-      .map((f) => obs.printed[f] ?? null)
-      .filter((t): t is string => t !== null);
     const value = obs.printed.value;
     const scope = obs.printed.scope ?? null;
     const reading = fieldPatterns(adapterField);
     const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
       value: notation
-        ? verifyNotation(ev, page, prose, value, contextTexts, textMatch)
+        ? verifyNotation(ev, page, prose, value, textMatch)
         : valueKind === "text"
           ? verifyTextValue(
               ev,
@@ -1229,7 +1134,6 @@ export function verifyObservations(
                 field,
                 claim,
                 evidence: evidence.get(obs.claimEvidence[field] ?? ""),
-                contextTexts,
                 reading,
                 value: obs.printed.value,
                 scale: obs.printed.scale ?? null,

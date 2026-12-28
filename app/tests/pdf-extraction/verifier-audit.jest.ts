@@ -10,8 +10,8 @@
  * where their number starts, so the second, independent reading is what
  * decides them.
  *
- * C1 to C7 are done with the scope and the year at `inconclusive`: code cannot
- * prove an association in running text, so the second reading decides it.
+ * B4 and C1 to C7 are done with the scope and the year at `inconclusive`: code
+ * cannot prove an association in running text, so the second reading decides it.
  *
  * A `known` case is a result accepted for stage 1, 2 or 2b: either only a reading
  * mistake by the model produces it, which the second reading catches and code
@@ -21,7 +21,7 @@
  *
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, H1 to H3, H5, H12 to
- * H14, H16 to H20, H22, H23, H26 to H28, H30 to H32 and H37 to H39, may be one in B8, B14,
+ * H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H37 to H41 and H43, may be one in B8, B14,
  * H21, H25 and H29, and is correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
@@ -263,7 +263,7 @@ const CASES: AuditCase[] = [
     page: "2022 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, year: "2022" },
     now: { value: V, unit: V, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, year: V },
+    expected: { value: V, unit: V, year: I },
   },
   {
     id: "B5",
@@ -1006,6 +1006,20 @@ const CASES: AuditCase[] = [
     now: { value: V, unit: I, stored: null },
   },
   {
+    id: "H33",
+    title: "a column header that names two scopes",
+    page: [
+      "| Sector | Scope 1 + 2 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 + 2 (tCO2e)"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+    known:
+      "The other-number guard is removed. A careful model reads a combined scope, which the field does not accept.",
+  },
+  {
     id: "H37",
     title: "the digit of a combined scope claimed as the amount",
     known:
@@ -1033,6 +1047,62 @@ const CASES: AuditCase[] = [
     scale: "million",
     reading: { multiplier: 1_000_000 },
     now: { value: V, unit: V, stored: "1200000 t_CO2e" },
+  },
+  {
+    id: "H40",
+    title: "a header scale in digits that the model leaves out",
+    known:
+      "The other-number guard saw the 000 of the scale in the header and is gone; a careful model returns the scale.",
+    page: [
+      "| Sector | Scope 1 ('000 tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 ('000 tCO2e)"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+  },
+  {
+    id: "H41",
+    title: "a header rate with a negative exponent read as an absolute amount",
+    known:
+      "The other-number guard saw the 1 of the exponent in the header and is gone; a careful model reads the amount as `per_unit`, which the field does not accept.",
+    page: [
+      "| Sector | Scope 1 (tCO2e person^-1) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e person^-1)"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+  },
+  {
+    id: "H42",
+    title: "a column header that names the claimed scope and excludes another",
+    known:
+      "The other-label guard (`printsOtherLabel`) is gone; the scope is in the header of the value's column, and the model's reading is correct.",
+    page: [
+      "| Sector | Scope1 excluding Scope2 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope1 excluding Scope2 (tCO2e)"),
+    printed: { value: "1,200", unit: T, scope: "Scope1" },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+  },
+  {
+    id: "H43",
+    title: "a column header that names two years",
+    known:
+      "The other-number guard saw the other year in the header and is gone; a careful model does not read one year as the period of a column that covers two.",
+    page: [
+      "| Sector | 2021 and 2022 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "2021 and 2022 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "2022" },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
   },
 
   // Controls: a fix must leave these as they are.

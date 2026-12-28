@@ -731,13 +731,9 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  // The digits of "10^3" are another number in the header.
-  it.each([
-    ["Scope 1 (tCO2e) / person", "verified", "1.25"],
-    ["Scope 1 (tCO2e) (x 10^3)", "inconclusive", undefined],
-  ])(
-    "checks the unit under %s when the model reads an absolute amount",
-    (columnHeader, unit, stored) => {
+  it.each(["Scope 1 (tCO2e) / person", "Scope 1 (tCO2e) (x 10^3)"])(
+    "stores the amount under %s when the model reads it as absolute, without a scale",
+    (columnHeader) => {
       const observation = table(
         "1.25",
         {},
@@ -745,8 +741,8 @@ describe("checked evidence for a single observation", () => {
         [],
         columnHeader,
       );
-      expect(observation.verification.fields.unit?.status).toBe(unit);
-      expect(observation.normalized?.value).toBe(stored);
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
     },
   );
 
@@ -1261,14 +1257,9 @@ describe("checked evidence for a single observation", () => {
     expect(interval.normalized).toBeNull();
   });
 
-  // In a header, the digits of "^-1" and "−1" are another number.
-  it.each([
-    ["person⁻¹", "1.25"],
-    ["person^-1", undefined],
-    ["person−1", undefined],
-  ])(
+  it.each(["person⁻¹", "person^-1", "person−1"])(
     "stores an amount per %s when the model reads it as absolute",
-    (suffix, inHeader) => {
+    (suffix) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
       const observation = check(
         quote + " " + suffix,
@@ -1286,7 +1277,7 @@ describe("checked evidence for a single observation", () => {
           [],
           "Scope 1 (tCO2e " + suffix + ")",
         ).normalized?.value,
-      ).toBe(inHeader);
+      ).toBe("1.25");
     },
   );
 
@@ -1525,12 +1516,9 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe("2");
   });
 
-  it.each([
-    ["·capita⁻¹", "1.25"],
-    ["⋅person^-1", undefined],
-  ])(
+  it.each(["·capita⁻¹", "⋅person^-1"])(
     "stores an amount before the joined denominator %s when the model reads it as absolute",
-    (suffix, inHeader) => {
+    (suffix) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e";
       const observation = check(
         quote + suffix,
@@ -1547,7 +1535,7 @@ describe("checked evidence for a single observation", () => {
           [],
           "Scope 1 (tCO2e" + suffix + ")",
         ).normalized?.value,
-      ).toBe(inHeader);
+      ).toBe("1.25");
     },
   );
 

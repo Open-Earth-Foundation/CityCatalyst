@@ -1411,7 +1411,7 @@ describe("table context", () => {
   });
 
   it.each(["Scope1 excluding Scope2", "Escopo 1 sem escopo 3"])(
-    "does not verify a scope from the header %j, which names another",
+    "verifies the scope in the header %j, which names another too",
     (header) => {
       const rowLabel = table.rows[0][0];
       const [v] = verify(
@@ -1426,8 +1426,8 @@ describe("table context", () => {
         }),
       );
       expect(v.fields.scope).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "column_header",
       });
     },
   );
@@ -1537,9 +1537,16 @@ describe("table context", () => {
     });
   });
 
-  it.each(["Scope 1", "Scope 1 + 2"])(
-    "does not verify the scope %j from a combined Scope 1 + 2 header",
-    (scope) => {
+  // The model reads "Scope 1 + 2" as combined, which the field does not accept.
+  it.each([
+    ["Scope 1", { status: "verified", method: "column_header" }],
+    [
+      "Scope 1 + 2",
+      { status: "inconclusive", issue: "visual_review_required" },
+    ],
+  ])(
+    "checks the scope %j under a combined Scope 1 + 2 header",
+    (scope, outcome) => {
       const combined = {
         id: "p46_t1",
         headers: ["Sector", "Scope 1 + 2", "Scope 3"],
@@ -1550,10 +1557,7 @@ describe("table context", () => {
         pageMap({ page: 46, text: "...", tables: [combined] }),
       );
       expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.scope).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
-      });
+      expect(v.fields.scope).toEqual(outcome);
     },
   );
 
@@ -1688,7 +1692,6 @@ describe("table context", () => {
     [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
     [["Sector", "Escopo 1 (mil toneladas CO2e)"], "toneladas CO2e"],
     [["Sector (tCO2e)", "Scope 1 (Gg CO2e)"], "tCO2e"],
-    [["Sector", "Scope 1 ('000 tCO2e)"], "tCO2e"],
     [["Sector (thousand tonnes CO2e)", ""], "tonnes CO2e"],
   ])(
     "does not verify a unit from the unreadable header in %j",
@@ -1725,7 +1728,6 @@ describe("table context", () => {
   };
 
   it.each([
-    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
     [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
     [["Sector", "Scope 1 (000s tCO2e)"]],
     [["Sector", "Scope 1 (1000s tCO2e)"]],
@@ -1733,7 +1735,7 @@ describe("table context", () => {
     [["Sector (tCO2e)", "Scope 1 (x1000)"]],
     [["Sector (tCO2e)", "Scope 1 [\u00d710\u00b3]"]],
   ])(
-    "does not verify tCO2e next to another number or away from the column in %j",
+    "does not verify tCO2e after unknown letters or away from the column in %j",
     (headers) => {
       const v = unitUnder(headers);
       expect(v.fields.value?.status).toBe("verified");
@@ -1746,6 +1748,8 @@ describe("table context", () => {
 
   it.each([
     [["Sector", "Scope 1 (x1000 tCO2e)"]],
+    [["Sector", "Scope 1 ('000 tCO2e)"]],
+    [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
     [["Sector ('000)", "Scope 1 (tCO2e)"]],
   ])(
     "verifies tCO2e under a multiplier the model left out in %j",
@@ -2620,21 +2624,13 @@ describe("a multiplier right after the unit (R32)", () => {
     },
   );
 
-  const INCONCLUSIVE = {
-    status: "inconclusive",
-    issue: "visual_review_required",
-  };
-  // Bare digits in the header are another number, whatever they scale.
   it.each([
-    [
-      ["Sector", "Scope 1 (tCO2e) (x1000)"],
-      { status: "verified", method: "column_header" },
-    ],
-    [["Sector", "Scope 1 tCO2e ('000)"], INCONCLUSIVE],
-    [["Sector (tCO2e) (000s)", ""], INCONCLUSIVE],
+    [["Sector", "Scope 1 (tCO2e) (x1000)"]],
+    [["Sector", "Scope 1 tCO2e ('000)"]],
+    [["Sector (tCO2e) (000s)", ""]],
   ])(
-    "checks the unit before a header multiplier the model left out: %j",
-    (headers, unit) => {
+    "verifies the unit before a header multiplier the model left out: %j",
+    (headers) => {
       const [v] = verify(
         obs({
           value: "1,200",
@@ -2651,7 +2647,10 @@ describe("a multiplier right after the unit (R32)", () => {
         }),
       );
       expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.unit).toEqual(unit);
+      expect(v.fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
     },
   );
 });
@@ -3025,13 +3024,54 @@ describe("a reported notation instead of a number", () => {
     },
   );
 
-  it("does not count the observation's own context as another number", () => {
+  it.each<[string, string | null]>([
+    ["Residential buildings 2022: NE", null],
+    ["Scope 1: NE", "Scope 1"],
+  ])(
+    "leaves the notation of %j inconclusive next to a number",
+    (text, scope) => {
+      expect(
+        verify(
+          obs({
+            valueKind: "notation",
+            value: "NE",
+            unit: null,
+            scope,
+            quote: text,
+          }),
+          pageMap({ page: 1, text, tables: [] }),
+        )[0].fields.value,
+      ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
+    },
+  );
+
+  // Known gap: `numberRuns` reads no whole number in these quotes. The removed
+  // other-number guard, which read any digits, held them back.
+  it.each([
+    ["Residential 1,**200** t: NE"],
+    ["Residential .5 t: NE"],
+    ["I.1.1 Residential: NE"],
+  ])(
+    "verifies a notation next to digits that are no number run in %j",
+    (quote) => {
+      const [v] = verify(notation("NE", quote), onPage(quote));
+      expect(v.fields.value).toEqual({
+        status: "verified",
+        method: "in_quote",
+      });
+    },
+  );
+
+  it("counts a number in the observation's own context", () => {
     const quote = "Residential buildings, Scope 1: NE";
     const [v] = verify(
       notation("NE", quote, { scope: "Scope 1" }),
       onPage(quote),
     );
-    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
   });
 
   it.each([

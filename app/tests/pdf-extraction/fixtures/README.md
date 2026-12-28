@@ -186,10 +186,10 @@ and markup, by these rules:
   that prints nothing after the value, not even a scale: the claim then has to
   be a whole token of that header, whatever else it prints ("tCO2e / ktCO2e",
   audit case H34). A cell's own unit verifies when the cell prints exactly the
-  claim right after the value and the model's printed scale, whatever its header
-  prints (H44). Any other cell ("1,200 kg", "1,200 (tCO2e)", "1.2 thousand")
-  leaves the unit inconclusive (D12), and so does a unit that only the row-label
-  column's header prints (D11).
+  claim right after the value and the model's printed scale and the unit claim
+  cites the value's own cell, whatever its header prints (H44). Any other cell
+  ("1,200 kg", "1,200 (tCO2e)", "1.2 thousand") leaves the unit inconclusive
+  (D12), and so does a unit that only the row-label column's header prints (D11).
 - In a table, a scope or a year verifies when it is printed in the cited header
   of the value's own column, whatever else that header prints ("Scope 1 + 2",
   audit case H33) and whatever the shape of the year ("FY2022", C8). Otherwise it

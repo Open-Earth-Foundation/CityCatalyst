@@ -608,7 +608,6 @@ function verifyTableContext(
   }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
-  const printedScale = scale === null ? null : tm.normalize(scale);
   if (field === "unit") {
     const cell = tm.normalize(table.rows[row][col]);
     // A cell that prints the value alone, not even a scale, takes its unit from
@@ -619,6 +618,7 @@ function verifyTableContext(
         : inconclusive("visual_review_required");
     // Any other cell has to print the claimed unit itself, right after the
     // value and the model's printed scale.
+    const printedScale = scale === null ? null : tm.normalize(scale);
     const unit = afterValueInCell(cell, value, tm, printedScale);
     return unit !== "" && unit === tm.normalize(claim) && sharesValueCell
       ? { status: "verified", method: "exact_cell" }

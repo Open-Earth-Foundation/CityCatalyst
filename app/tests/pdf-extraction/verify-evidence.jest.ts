@@ -3140,11 +3140,13 @@ describe("a reported notation instead of a number", () => {
   );
 
   // Accepted: a reference numeral glued to a letter ("I.1.1", "A.1") is not
-  // read as an amount, and ".5" is a tail that the number grammar skips.
+  // read as an amount, and ".5" is a tail that the number grammar skips. An
+  // amount that a space may join to a label's digit ("CO2 850") is glued too.
   it.each([
     ["Residential .5 t: NE"],
     ["I.1.1 Residential: NE"],
     ["A.1 Residential: NE"],
+    ["CO2 850 t, CH4: NE"],
   ])(
     "verifies a notation next to digits that are no number run in %j",
     (quote) => {

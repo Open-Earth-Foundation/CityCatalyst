@@ -134,7 +134,7 @@ const interpretationIssues = (result: CheckedResult) =>
   flagged(result).map((i) => [i.code, i.field]);
 
 describe("the model's interpretation of a GHGI amount in prose", () => {
-  it("keeps an affirmed absolute amount verified", () => {
+  it("keeps the value and the unit of an affirmed absolute amount verified", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT);
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({

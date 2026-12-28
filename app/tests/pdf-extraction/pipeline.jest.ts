@@ -2152,6 +2152,9 @@ describe("pipeline", () => {
         const o = result.observations[0];
         expect(o.verification.fields.value?.status).toBe("verified");
         expect(o.verification.fields.unit).toEqual(outcome);
+        // The scope is open, as any scope in running text.
+        expect(o.verification.status).toBe("inconclusive");
+        expect(result.qualityStatus).toBe("inconclusive");
         expect(o.parsed).toEqual({
           value: "125000",
           unit,

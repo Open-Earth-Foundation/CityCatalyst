@@ -166,9 +166,9 @@ and markup, by these rules:
 
 - A prose quote is on the page when the normalized page text includes the
   normalized quote (`normalizeForQuoteMatch`: whitespace, OCR `*` marks, soft
-  hyphens, ligatures and composed accents). A quote with another apostrophe,
-  quote mark, dash or bullet character, or without a space the page prints, is
-  `failed` (`quote_not_on_page`).
+  hyphens, ligatures and composed accents; a `*` between two digits is kept). A
+  quote with another apostrophe, quote mark, dash or bullet character, or
+  without a space the page prints, is `failed` (`quote_not_on_page`).
 - A value verifies only when the edges of its number are certain from
   characters alone. It is inconclusive next to whitespace on the same line that
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),

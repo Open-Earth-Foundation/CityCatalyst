@@ -73,7 +73,7 @@ Per claim:
 - `not_checked`: the check has not been performed.
 - `not_applicable`: the check does not apply to this observation (for example `unit` on a notation such as "NO").
 
-A prose quote is on the page when the page text includes it, once both are normalized: accents composed, ligatures folded, OCR `*` marks and soft hyphens removed, and any run of whitespace, a line break included, read as one space. Any other difference, such as a curly apostrophe for a straight one, another dash character or a dropped space, leaves the value `failed` (`quote_not_on_page`).
+A prose quote is on the page when the page text includes it, once both are normalized: accents composed, ligatures folded, OCR `*` marks (except a `*` between two digits, which is kept) and soft hyphens removed, and any run of whitespace, a line break included, read as one space. Any other difference, such as a curly apostrophe for a straight one, another dash character or a dropped space, leaves the value `failed` (`quote_not_on_page`).
 
 How code checks the `value` claim:
 

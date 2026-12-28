@@ -269,8 +269,9 @@ const CASES: AuditCase[] = [
   },
   {
     id: "B5",
-    // The value was T4. The unit is T5: the label's digit no longer counts as
-    // another number next to it.
+    // The value is T4: the dash is no part of the number. The unit is T5: it
+    // verifies right after the value, whatever other number the sentence prints,
+    // here the label's digit.
     todo: "T5",
     title: "a dash between a numbered label and the amount",
     page: "Zone 3 - 1,200 tCO2e",
@@ -331,8 +332,9 @@ const CASES: AuditCase[] = [
 
   {
     id: "B11",
-    // The value was T4. The unit is T5: the scope's digit no longer counts as
-    // another number next to it.
+    // The value is T4: the number is read without the dash. The unit is T5: it
+    // verifies right after the value, whatever other number the sentence prints,
+    // here the scope's digit.
     todo: "T5",
     title: "a dash after the scope's digit, the amount read without it",
     page: "Scope 1–850 tCO2e",
@@ -767,18 +769,19 @@ const CASES: AuditCase[] = [
     expected: { value: V },
   },
 
-  // 8. Known results of stages 1, 2 and 2b. Stage 1 (H1 to H12): digits glued to a
-  // label are no number to the guards, nor is a dash after a scope's digit a
-  // sign to them, the scope's text no longer cuts a longer number, and the
-  // scope's own digit is a number like any other. Stage 2 (H13, H14, H16 to
-  // H23, H26 to H28 and H30): the unit word lists and the symbol guards are gone, so the
-  // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
-  // value is checked by presence. H31 and H32: a number is read without a hyphen
-  // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
-  // number is left next to a unit in running text. H34 to H36 and H44 to H51: no
-  // rule reads the units or the place of a scale in a column header. H6: a
-  // reference is its whole label cell. H52 to H55: no rule reads the shape of
-  // a year.
+  // 8. Known results of stages 1, 2 and 2b. Stage 1 (H1 to H12): a dash after a
+  // scope's digit is no sign, a number is read whole even where the scope's text
+  // overlaps it, and the scope's own digit is a number like any other. Stage 2
+  // (H13, H14, H16 to H23, H26 to H28 and H30): the model's unit, quantity, scale
+  // and sign readings decide; code reads no unit word and no symbol around a
+  // number. H25 and H29: a text value is checked by presence. H31 and H32: a
+  // number is read without a hyphen glued after a letter or digit. Stage 2b (H37
+  // to H39): a unit in running text verifies right after the value, whatever
+  // other number the sentence prints. H33 and H40 to H43: a claim verifies in the
+  // header of the value's column, whatever else the header prints. H34 to H36 and
+  // H44 to H51: code does not read the units of a column header, nor the place of
+  // a scale in it. H6: a reference is its whole label cell. H52 to H55: code does
+  // not read the shape of a year.
   {
     id: "H1",
     title: "the end of a range after a gas formula",

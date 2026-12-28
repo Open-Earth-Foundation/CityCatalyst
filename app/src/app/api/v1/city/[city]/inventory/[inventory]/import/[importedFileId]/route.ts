@@ -197,6 +197,9 @@ import { previewImportRows } from "@/backend/ImportRowPreviewService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import FileParserService from "@/backend/FileParserService";
 import { isCirisIgnorableHeader } from "@/backend/ciris-workbook";
+import CirisLegacyImportService, {
+  cirisLegacyColumnMappings,
+} from "@/backend/ingest/CirisLegacyImportService";
 import { niccdiesGpcChoices } from "@/backend/ingest/niccdies-mapping";
 import {
   extractNiccdiesInventory,
@@ -325,6 +328,13 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
   const isNICCDIES =
     (importedFile.validationResults as { isNICCDIES?: boolean } | null)
       ?.isNICCDIES === true;
+  const isCIRISLegacy =
+    (importedFile.validationResults as { isCIRISLegacy?: boolean } | null)
+      ?.isCIRISLegacy === true;
+  const isC40ReportingTool =
+    (importedFile.validationResults as { isC40ReportingTool?: boolean } | null)
+      ?.isC40ReportingTool === true;
+  const isSectorTabPathA = isCIRISLegacy || isC40ReportingTool;
 
   // Determine current step based on import status
   let currentStep: 1 | 2 | 3 | 4 = 1;
@@ -527,6 +537,22 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
         errors: importedFile.validationResults?.errors || [],
         warnings: importedFile.validationResults?.warnings || [],
       };
+    } else if (isSectorTabPathA) {
+      const fileBuffer =
+        await InventoryFileStorageService.resolveImportedFileBuffer(
+          importedFile,
+        );
+      const extracted = fileBuffer
+        ? await CirisLegacyImportService.extractRows(fileBuffer)
+        : { rows: [] };
+      const columns = cirisLegacyColumnMappings(extracted.rows);
+      validationStepData = {
+        totalColumnsDetected: columns.length,
+        columns,
+        requiredMappings,
+        errors: importedFile.validationResults?.errors || [],
+        warnings: importedFile.validationResults?.warnings || [],
+      };
     }
   }
 
@@ -542,6 +568,8 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
     ) {
       columnMappingStepData = validationStepData;
     } else if (importedFile.validationResults?.detectedColumns) {
+      columnMappingStepData = validationStepData;
+    } else if (isSectorTabPathA) {
       columnMappingStepData = validationStepData;
     }
   }
@@ -579,7 +607,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
 
   if (
     importedFile.importStatus === "waiting_for_approval" &&
-    (currentStep === 4 || isNICCDIES)
+    (currentStep === 4 || isNICCDIES || isSectorTabPathA)
   ) {
     try {
       const keyValueShapedReview =
@@ -699,6 +727,31 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
           })),
           mappingPreview: null,
         };
+      } else if (isSectorTabPathA) {
+        const columns = validationStepData?.columns ?? [];
+        const processing = (
+          importedFile.validationResults as {
+            processingResults?: { validRowCount?: number; rowCount?: number };
+          } | null
+        )?.processingResults;
+        reviewStepData = {
+          importSummary: {
+            sourceFile: importedFile.originalFileName,
+            formatDetected: isC40ReportingTool
+              ? "C40 reporting tool"
+              : "CIRIS 2.0–2.4",
+            rowsFound: processing?.rowCount ?? importedFile.rowCount ?? 0,
+            fieldsMapped: columns.filter((col) => col.interpretedAs).length,
+          },
+          fieldMappings: columns
+            .filter((col) => col.interpretedAs)
+            .map((col) => ({
+              sourceColumn: col.columnName,
+              mappedField: col.interpretedAs ?? "",
+              sampleValue: col.exampleValue ?? null,
+            })),
+          mappingPreview: null,
+        };
       }
     } catch (error) {
       console.error("Failed to generate review step data:", error);
@@ -805,6 +858,8 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
       id: importedFile.id,
       importStatus: importedFile.importStatus,
       isNICCDIES: isNICCDIES || undefined,
+      isCIRISLegacy: isCIRISLegacy || undefined,
+      isC40ReportingTool: isC40ReportingTool || undefined,
       niccdiesMappings: isNICCDIES ? niccdiesMappings : undefined,
       niccdiesGpcChoices: isNICCDIES ? niccdiesGpcChoices() : undefined,
       ...(pdfOcr ? { pdfOcr } : {}),

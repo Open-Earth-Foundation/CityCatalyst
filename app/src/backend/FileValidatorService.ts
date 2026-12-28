@@ -1,7 +1,9 @@
 import createHttpError from "http-errors";
 
+import { isC40ReportingToolWorkbook } from "@/backend/c40-workbook";
 import {
   cirisMissingEcrf3,
+  isCirisLegacyWorkbook,
   isCirisSheetList,
 } from "@/backend/ciris-workbook";
 import { isNiccdiesSheetList } from "@/backend/ingest/niccdies-workbook";
@@ -43,8 +45,12 @@ export interface ValidationResult {
    * Path A; the flag still drives selective parse, Report reconcile, and column ignore.
    */
   isCIRIS?: boolean;
-  /** CIRIS-like workbook with no eCRF_3 tab (e.g. older packs) — reject clearly. */
+  /** CIRIS-like workbook with no eCRF_3 tab (e.g. older packs). */
   cirisWithoutEcrf?: boolean;
+  /** CIRIS 2.0–2.4: no eCRF_3, but I–VI sector activity tabs are present. */
+  isCIRISLegacy?: boolean;
+  /** C40 GPC reporting tool: Table A/B + I–VI activity tabs. */
+  isC40ReportingTool?: boolean;
   /** True when file is BIOMATEC format (Spanish multi-sector Excel). */
   isBIOMATEC?: boolean;
   /** True when file is a NICCDIES GHG Local workbook. Path A, not AI. */
@@ -191,6 +197,8 @@ export default class FileValidatorService {
     const detectedColumns: Record<string, number> = {};
     let isCIRIS = false;
     let cirisWithoutEcrf = false;
+    let isCIRISLegacy = false;
+    let isC40ReportingTool = false;
     let isBIOMATEC = false;
     let isNICCDIES = false;
     let adapterType: AdapterType | undefined;
@@ -215,24 +223,44 @@ export default class FileValidatorService {
           parsedData.isNICCDIES === true ||
           this.isNICCDIESFormat(parsedData) ||
           isNiccdiesSheetList(sourceNames);
-        cirisWithoutEcrf = !isNICCDIES && cirisMissingEcrf3(sourceNames);
+        isC40ReportingTool =
+          !isNICCDIES &&
+          (parsedData.isC40ReportingTool === true ||
+            isC40ReportingToolWorkbook(sourceNames));
+        cirisWithoutEcrf =
+          !isNICCDIES && !isC40ReportingTool && cirisMissingEcrf3(sourceNames);
+        isCIRISLegacy = cirisWithoutEcrf && isCirisLegacyWorkbook(sourceNames);
         isCIRIS =
           !isNICCDIES &&
+          !isC40ReportingTool &&
+          !cirisWithoutEcrf &&
           (parsedData.isCIRIS === true ||
             this.isCIRISFormat(parsedData) ||
             isCirisSheetList(sourceNames));
-        if (cirisWithoutEcrf) {
+        if (cirisWithoutEcrf && !isCIRISLegacy) {
           isCIRIS = false;
           errors.push(
             "This CIRIS workbook does not contain an eCRF_3 sheet. Only CIRIS files with eCRF_3 are supported for deterministic import.",
           );
-        } else if (!isCIRIS && !isNICCDIES) {
+        } else if (
+          !isCIRIS &&
+          !isCIRISLegacy &&
+          !isC40ReportingTool &&
+          !isNICCDIES
+        ) {
           isBIOMATEC = this.isBIOMATECFormat(parsedData);
         }
       }
 
       // Format adapter detection (runs for non-CIRIS, non-BIOMATEC files only)
-      if (!isCIRIS && !cirisWithoutEcrf && !isBIOMATEC && !isNICCDIES) {
+      if (
+        !isCIRIS &&
+        !cirisWithoutEcrf &&
+        !isCIRISLegacy &&
+        !isC40ReportingTool &&
+        !isBIOMATEC &&
+        !isNICCDIES
+      ) {
         const adapterDetection = FormatAdapterService.detect(parsedData);
         if (adapterDetection.adapterType) {
           adapterType = adapterDetection.adapterType;
@@ -244,7 +272,13 @@ export default class FileValidatorService {
       }
 
       // Validate structure based on file type (skip eCRF checks when CIRIS has no eCRF_3)
-      if (parsedData.fileType === "xlsx" && !cirisWithoutEcrf && !isNICCDIES) {
+      if (
+        parsedData.fileType === "xlsx" &&
+        !cirisWithoutEcrf &&
+        !isCIRISLegacy &&
+        !isC40ReportingTool &&
+        !isNICCDIES
+      ) {
         const structureValidation = this.validateECRFStructure(parsedData);
         errors.push(...structureValidation.errors);
         warnings.push(...structureValidation.warnings);
@@ -262,7 +296,13 @@ export default class FileValidatorService {
       }
 
       // Detect and map required columns
-      if (parsedData.primarySheet && !cirisWithoutEcrf && !isNICCDIES) {
+      if (
+        parsedData.primarySheet &&
+        !cirisWithoutEcrf &&
+        !isCIRISLegacy &&
+        !isC40ReportingTool &&
+        !isNICCDIES
+      ) {
         const columnMapping = this.detectRequiredColumns(
           parsedData.primarySheet.headers,
         );
@@ -284,6 +324,8 @@ export default class FileValidatorService {
         Object.keys(detectedColumns).length > 0 ? detectedColumns : undefined,
       isCIRIS: isCIRIS || undefined,
       cirisWithoutEcrf: cirisWithoutEcrf || undefined,
+      isCIRISLegacy: isCIRISLegacy || undefined,
+      isC40ReportingTool: isC40ReportingTool || undefined,
       isBIOMATEC: isBIOMATEC || undefined,
       isNICCDIES: isNICCDIES || undefined,
       adapterType,

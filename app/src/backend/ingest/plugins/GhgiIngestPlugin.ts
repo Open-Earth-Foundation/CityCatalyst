@@ -190,7 +190,9 @@ export class GhgiIngestPlugin implements IngestPlugin {
     if (
       payload.kind === "ecrf" ||
       payload.kind === "near-ecrf" ||
-      payload.kind === "niccdies"
+      payload.kind === "niccdies" ||
+      payload.kind === "ciris-legacy" ||
+      payload.kind === "c40-reporting-tool"
     ) {
       return "auto";
     }

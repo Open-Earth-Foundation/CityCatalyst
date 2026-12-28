@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import Excel from "exceljs";
-import FileParserService from "@/backend/FileParserService";
+import FileParserService, {
+  normalizeSpreadsheetCellValue,
+} from "@/backend/FileParserService";
 
 describe("FileParserService.parseXLSX", () => {
   it("keeps blank data rows so file row counts match the sheet", async () => {
@@ -23,5 +25,36 @@ describe("FileParserService.parseXLSX", () => {
       "GPC ref. no.": null,
       "Total CO2e": null,
     });
+  });
+
+  it("does not throw when a cell is an invalid Excel Date (CIRIS 2.5)", async () => {
+    const workbook = new Excel.Workbook();
+    const sheet = workbook.addWorksheet("eCRF_3");
+    sheet.getCell("A1").value = "GPC ref. no.";
+    sheet.getCell("B1").value = "Date";
+    sheet.getCell("A2").value = "I.1.1";
+    sheet.getCell("B2").value = new Date(NaN);
+
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    await expect(FileParserService.parseXLSX(buffer)).resolves.toMatchObject({
+      primarySheet: {
+        rows: [{ "GPC ref. no.": "I.1.1", Date: null }],
+      },
+    });
+  });
+});
+
+describe("normalizeSpreadsheetCellValue", () => {
+  it("returns null for Invalid Date instead of throwing RangeError", () => {
+    expect(normalizeSpreadsheetCellValue(new Date(NaN))).toBeNull();
+    expect(
+      normalizeSpreadsheetCellValue({ result: new Date(NaN) }),
+    ).toBeNull();
+  });
+
+  it("serializes valid Dates", () => {
+    expect(normalizeSpreadsheetCellValue(new Date("2026-01-15T00:00:00.000Z"))).toBe(
+      "2026-01-15T00:00:00.000Z",
+    );
   });
 });

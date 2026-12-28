@@ -2,6 +2,10 @@ import Excel from "exceljs";
 import { parse } from "csv-parse";
 import { Readable } from "stream";
 import {
+  c40SheetsToParse,
+  isC40ReportingToolWorkbook,
+} from "@/backend/c40-workbook";
+import {
   cirisMissingEcrf3,
   cirisSheetsToParse,
   filterSpreadsheetToSheets,
@@ -37,12 +41,45 @@ export interface ParsedFileData {
   isCIRIS?: boolean;
   /** NICCDIES GHG Local community workbook (Philippines LGU template). */
   isNICCDIES?: boolean;
+  /** C40 GPC reporting tool (Table A/B + I–VI). */
+  isC40ReportingTool?: boolean;
 }
 
 /**
- * File Parser Service for inventory import files
- * Parses XLSX and CSV files and extracts structured data
+ * Flatten an ExcelJS cell to a scalar. Invalid Excel dates (CIRIS 2.5 packs
+ * with a bad serial) must not throw — toISOString() on Invalid Date is
+ * RangeError: Invalid time value and aborted the whole workbook (CC-1456).
  */
+export function normalizeSpreadsheetCellValue(
+  value: unknown,
+): string | number | null {
+  if (value == null) return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? value.toISOString() : null;
+  }
+  if (typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if (typeof o.error === "string" && o.error)
+      return `#${o.error.toUpperCase()}!`;
+    if (typeof o.result !== "undefined")
+      return normalizeSpreadsheetCellValue(o.result);
+    if (typeof o.richText === "string") return o.richText;
+    if (Array.isArray(o.richText)) {
+      const text = (o.richText as { text?: string }[])
+        .map((t) => t.text)
+        .filter(Boolean)
+        .join("");
+      if (text) return text;
+    }
+  }
+  return null;
+}
+
+/** Parses XLSX/CSV inventory import files into structured sheets. */
 export default class FileParserService {
   /**
    * Parse an XLSX/XLSM file from a buffer.
@@ -54,19 +91,25 @@ export default class FileParserService {
     let sourceSheetNames: string[] | undefined;
     let isCIRIS = false;
     let isNICCDIES = false;
+    let isC40ReportingTool = false;
 
     try {
       sourceSheetNames = await listSpreadsheetSheetNames(buffer);
       isNICCDIES = isNiccdiesSheetList(sourceSheetNames);
+      isC40ReportingTool =
+        !isNICCDIES && isC40ReportingToolWorkbook(sourceSheetNames);
       isCIRIS =
         !isNICCDIES &&
+        !isC40ReportingTool &&
         (isCirisSheetList(sourceSheetNames) ||
           cirisMissingEcrf3(sourceSheetNames));
       const keep = isNICCDIES
         ? niccdiesSheetsToParse(sourceSheetNames)
-        : isCIRIS
-          ? cirisSheetsToParse(sourceSheetNames)
-          : [];
+        : isC40ReportingTool
+          ? c40SheetsToParse(sourceSheetNames)
+          : isCIRIS
+            ? cirisSheetsToParse(sourceSheetNames)
+            : [];
       if (keep.length > 0) {
         loadBuffer = await filterSpreadsheetToSheets(buffer, keep);
         logger.info(
@@ -74,7 +117,11 @@ export default class FileParserService {
             ingest: true,
             sheetCount: sourceSheetNames.length,
             keptSheets: keep,
-            format: isNICCDIES ? "niccdies" : "ciris",
+            format: isNICCDIES
+              ? "niccdies"
+              : isC40ReportingTool
+                ? "c40-reporting-tool"
+                : "ciris",
           },
           "[ingest] selective sheet parse",
         );
@@ -161,14 +208,14 @@ export default class FileParserService {
           for (let colNumber = 1; colNumber <= maxCol; colNumber++) {
             const header = headers[colNumber];
             if (!header) continue;
-            rowData[header] = this.normalizeCellValue(
+            rowData[header] = normalizeSpreadsheetCellValue(
               row.getCell(colNumber).value,
             );
           }
         } else {
           headers.forEach((header, colNumber) => {
             if (header) {
-              rowData[header] = this.normalizeCellValue(
+              rowData[header] = normalizeSpreadsheetCellValue(
                 row.getCell(colNumber).value,
               );
             }
@@ -210,35 +257,8 @@ export default class FileParserService {
       sourceSheetNames,
       isCIRIS: isCIRIS || undefined,
       isNICCDIES: isNICCDIES || undefined,
+      isC40ReportingTool: isC40ReportingTool || undefined,
     };
-  }
-
-  /**
-   * Normalize cell value to string, number, or null so we never store objects (avoids [object Object]
-   * when cells contain formula errors like #REF! or rich text objects).
-   */
-  private static normalizeCellValue(value: unknown): string | number | null {
-    if (value == null) return null;
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "string") return value;
-    if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === "object") {
-      const o = value as Record<string, unknown>;
-      if (typeof o.error === "string" && o.error)
-        return `#${o.error.toUpperCase()}!`;
-      if (typeof o.result !== "undefined")
-        return this.normalizeCellValue(o.result) ?? null;
-      if (typeof o.richText === "string") return o.richText;
-      if (Array.isArray(o.richText)) {
-        const text = (o.richText as { text?: string }[])
-          .map((t) => t.text)
-          .filter(Boolean)
-          .join("");
-        if (text) return text;
-      }
-    }
-    return null;
   }
 
   /**

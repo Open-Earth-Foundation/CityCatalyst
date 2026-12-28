@@ -5,6 +5,7 @@ import { describe, expect, it } from "@jest/globals";
 import {
   cirisMissingEcrf3,
   cirisSheetsToParse,
+  isCirisLegacyWorkbook,
   extractCirisCityContext,
   extractCirisDifferingSectors,
   extractCirisInventorySourceMetadata,
@@ -155,6 +156,46 @@ describe("CC-1217 CIRIS Path A helpers", () => {
   it("rejects CIRIS-like packs without eCRF_3", () => {
     expect(cirisMissingEcrf3(["CIRIS", "CDP", "I - Stationary"])).toBe(true);
     expect(cirisMissingEcrf3(["eCRF_3", "Report", "CIRIS"])).toBe(false);
+  });
+
+  it("treats I–VI sector tabs as a CIRIS 2.0–2.4 workbook", () => {
+    const names = [
+      "CIRIS",
+      "I - Stationary",
+      "II - Transport",
+      "III - Waste",
+      "IV - IPPU",
+      "V - AFOLU",
+      "VI - Other scope 3",
+      "Results_Overview",
+    ];
+    expect(cirisMissingEcrf3(names)).toBe(true);
+    expect(isCirisLegacyWorkbook(names)).toBe(true);
+    expect(cirisSheetsToParse(names)).toEqual(
+      expect.arrayContaining([
+        "I - Stationary",
+        "II - Transport",
+        "III - Waste",
+        "Results_Overview",
+      ]),
+    );
+    expect(cirisSheetsToParse(names)).not.toContain("CIRIS");
+    expect(
+      classifyBulkInventoryFile({
+        isValid: true,
+        errors: [],
+        warnings: [],
+        fileType: "xlsx",
+        cirisWithoutEcrf: true,
+        isCIRISLegacy: true,
+      }),
+    ).toEqual({ kind: "ciris-legacy", detectedType: "ciris_without_ecrf" });
+    expect(
+      shouldCommitViaGhgiRunner({
+        fileType: "xlsx",
+        validationResults: { isCIRISLegacy: true, cirisWithoutEcrf: true },
+      }),
+    ).toBe(true);
   });
 
   it("selectively parses Boston CIRIS slim to eCRF_3", async () => {

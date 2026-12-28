@@ -85,6 +85,7 @@ import UserService from "@/backend/UserService";
 import FileValidatorService from "@/backend/FileValidatorService";
 import FileParserService from "@/backend/FileParserService";
 import ECRFImportService from "@/backend/ECRFImportService";
+import CirisLegacyImportService from "@/backend/ingest/CirisLegacyImportService";
 import NiccdiesImportService, {
   extractNiccdiesInventory,
   niccdiesMappingPreview,
@@ -251,7 +252,11 @@ async function runUploadProcessingInBackground(
     }
 
     // CIRIS without eCRF_3 must not fall through to AI Path B.
-    if (validationResult.cirisWithoutEcrf) {
+    if (
+      validationResult.cirisWithoutEcrf &&
+      !validationResult.isCIRISLegacy &&
+      !validationResult.isC40ReportingTool
+    ) {
       await setFailed(
         validationResult.errors?.length
           ? validationResult.errors.join("; ")
@@ -264,6 +269,8 @@ async function runUploadProcessingInBackground(
     // CIRIS with valid eCRF_3 stays on Path A (isCIRIS is a format flag only).
     const usePathB =
       !validationResult.isNICCDIES &&
+      !validationResult.isCIRISLegacy &&
+      !validationResult.isC40ReportingTool &&
       (!!validationResult.isBIOMATEC ||
         (!!validationResult.adapterType && !validationResult.isCIRIS) ||
         (!validationResult.isCIRIS &&
@@ -313,12 +320,16 @@ async function runUploadProcessingInBackground(
     const parsedData = await FileParserService.parseFile(buffer, fileType);
     const isNICCDIES =
       validationResult.isNICCDIES === true || parsedData.isNICCDIES === true;
+    const isCIRISLegacy = validationResult.isCIRISLegacy === true;
+    const isC40ReportingTool = validationResult.isC40ReportingTool === true;
     const importResult = isNICCDIES
       ? await NiccdiesImportService.process(parsedData)
-      : await ECRFImportService.processECRFFile(
-          parsedData,
-          validationResult.detectedColumns || {},
-        );
+      : isCIRISLegacy || isC40ReportingTool
+        ? await CirisLegacyImportService.process(buffer)
+        : await ECRFImportService.processECRFFile(
+            parsedData,
+            validationResult.detectedColumns || {},
+          );
 
     const isCIRIS =
       validationResult.isCIRIS === true || parsedData.isCIRIS === true;
@@ -432,6 +443,8 @@ async function runUploadProcessingInBackground(
         detectedColumns: validationResult.detectedColumns,
         inferredYearFromFile: importResult.inferredYearFromFile,
         isCIRIS: isCIRIS || undefined,
+        isCIRISLegacy: isCIRISLegacy || undefined,
+        isC40ReportingTool: isC40ReportingTool || undefined,
         isNICCDIES: isNICCDIES || undefined,
         processingResults: {
           rowCount: importResult.rowCount,

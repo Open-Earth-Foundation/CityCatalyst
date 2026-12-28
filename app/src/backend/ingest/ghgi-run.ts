@@ -62,6 +62,8 @@ export function shouldCommitViaGhgiRunner(file: {
   if (file.fileType === "pdf") return false;
   const validation = (file.validationResults ?? {}) as Record<string, unknown>;
   if (validation.isBIOMATEC) return false;
+  if (validation.isCIRISLegacy) return true;
+  if (validation.isC40ReportingTool) return true;
   if (validation.cirisWithoutEcrf) return false;
   if (validation.adapterType === "near-ecrf") return true;
   if (validation.processingResults) return true;

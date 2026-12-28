@@ -66,18 +66,52 @@ export function isCirisSheetList(sheetNames: string[]): boolean {
   return sheetNames.length > 5 || hasCirisSheets;
 }
 
+/** CIRIS 2.0–2.4 activity tabs (eCRF_3 is a later flatten of these). */
+export function isCirisLegacySectorSheet(name: string): boolean {
+  const n = name.trim();
+  return (
+    /^I\s*[-–.]\s*Stationary/i.test(n) ||
+    /^II\s*[-–.]\s*Transport/i.test(n) ||
+    /^III\s*[-–.]\s*Waste/i.test(n) ||
+    /^IV\s*[-–.]\s*IPPU/i.test(n) ||
+    /^V\s*[-–.]\s*AFOLU/i.test(n) ||
+    /^VI\s*[-–.]\s*/i.test(n)
+  );
+}
+
+export function cirisLegacySectorSheetNames(sheetNames: string[]): string[] {
+  return sheetNames.filter(isCirisLegacySectorSheet);
+}
+
+export function cirisHasLegacySectorSheets(sheetNames: string[]): boolean {
+  return cirisLegacySectorSheetNames(sheetNames).length >= 3;
+}
+
 /** CIRIS-like workbook with no usable eCRF_3 (e.g. older packs without the tab). */
 export function cirisMissingEcrf3(sheetNames: string[]): boolean {
   const looksCiris =
     sheetNames.some((name) => /^ciris$/i.test(name.trim())) ||
-    sheetNames.some((name) => /cdp|disclosure|questionnaire/i.test(name));
+    sheetNames.some((name) => /cdp|disclosure|questionnaire/i.test(name)) ||
+    cirisHasLegacySectorSheets(sheetNames);
   return looksCiris && !sheetNames.some(sheetNameLooksLikeEcrf3);
+}
+
+/** Older CIRIS that Path A can read from sector activity tabs. */
+export function isCirisLegacyWorkbook(sheetNames: string[]): boolean {
+  return cirisMissingEcrf3(sheetNames) && cirisHasLegacySectorSheets(sheetNames);
 }
 
 export function cirisSheetsToParse(sheetNames: string[]): string[] {
   const ecrf3 = preferEcrf3SheetName(sheetNames);
   const keep = new Set<string>();
-  if (ecrf3) keep.add(ecrf3);
+  if (ecrf3) {
+    keep.add(ecrf3);
+  } else {
+    // CIRIS 2.0–2.4: activity lives on I–VI, not a flattened eCRF_3 tab.
+    for (const name of cirisLegacySectorSheetNames(sheetNames)) {
+      keep.add(name);
+    }
+  }
   for (const name of sheetNames) {
     if (
       /^ecrf_1$/i.test(name) ||

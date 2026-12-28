@@ -174,7 +174,6 @@ class TestPrioritizerAPI:
             "/prioritizer/v1/start_prioritization", json=sample_city_data_request
         )
 
-        # Should still start the task, but it will fail in background
         assert response.status_code == 202
         data = response.json()
         assert "taskId" in data

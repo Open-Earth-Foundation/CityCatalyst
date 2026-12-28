@@ -1,4 +1,3 @@
-# plan_creator_legacy/utils/get_vectorstore_from_s3.py
 
 """
 This module provides functionality to download a vector store from S3 and check if it is valid.

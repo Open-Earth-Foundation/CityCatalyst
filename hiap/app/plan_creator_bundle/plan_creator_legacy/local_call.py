@@ -1,3 +1,14 @@
+# TODO: this script and scripts/testing/ do not run as written.
+# - This file and scripts/testing/test_download_vector_store.py import
+#   plan_creator_bundle.scripts.download_vectorstore_from_s3, which does not
+#   exist (ImportError), and pass local_path= to get_vectorstore. The shared
+#   app/scripts/download_vectorstore_from_s3.py get_vectorstore accepts only
+#   collection_name and writes to app/runtime_data/vector_stores/.
+# - scripts/testing/test_async_endpoint.py reads the obsolete fixture path
+#   plan_creator_legacy/data/input/; the fixtures are in data/input_local_testing/.
+# - scripts/testing/test_vectorstore.py reads a module-local vector_stores/
+#   directory instead of app/runtime_data/vector_stores/.
+
 """
 This module provides functionality to create a climate action plan.
 

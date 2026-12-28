@@ -971,7 +971,7 @@ describe("the edges of a printed number", () => {
     });
   });
 
-  it("leaves a sign the page prints as a dash inconclusive when quoted as a hyphen", () => {
+  it("does not find a quote that writes the page's dash as a hyphen", () => {
     const [v] = verify(
       obs({
         value: "-850",
@@ -982,8 +982,8 @@ describe("the edges of a printed number", () => {
       pageMap({ page: 1, text: "Scope 1\u2013850 tCO2e", tables: [] }),
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "failed",
+      issue: "quote_not_on_page",
     });
   });
 
@@ -4156,18 +4156,74 @@ describe("the sign character of a negative copied by the model", () => {
   );
 });
 
-// A model often copies a quote with other typography than the OCR printed
-// (CRVA eval runs: curly apostrophes, typographic dashes, a hyphen left at a
-// line end). The quote is then located on the page, and every check reads the
-// page's own text from there.
+// A quote is on the page when the normalized page text includes the normalized
+// quote. Whitespace and OCR `*` marks are normalized; other typography (quote
+// marks, dashes, a space the model dropped) is not, so such a quote is not found.
 describe("a quote copied with other typography", () => {
   const onPage = (text: string) => pageMap({ page: 1, text, tables: [] });
+  const NOT_ON_PAGE = { status: "failed", issue: "quote_not_on_page" };
+  const UNSURE = { status: "inconclusive", issue: "visual_review_required" };
 
-  it("verifies the amount and its unit when the page prints a curly apostrophe", () => {
-    const [v] = verify(
-      obs({ quote: "Seattle's buildings: 1,200 tCO2e in Scope 1" }),
-      onPage("Seattle\u2019s buildings: 1,200 tCO2e in Scope 1"),
-    );
+  it.each([
+    [
+      "a curly apostrophe",
+      "Seattle\u2019s buildings: 1,200 tCO2e in Scope 1",
+      "Seattle's buildings: 1,200 tCO2e in Scope 1",
+    ],
+    [
+      "curly double quote marks",
+      "\u201cBuildings\u201d: 1,200 tCO2e in Scope 1",
+      '"Buildings": 1,200 tCO2e in Scope 1',
+    ],
+    [
+      "a dash character",
+      "Buildings \u2013 1,200 tCO2e in Scope 1",
+      "Buildings - 1,200 tCO2e in Scope 1",
+    ],
+    [
+      "a line break after a hyphen that the quote dropped",
+      "Climate-\nresilient buildings: 1,200 tCO2e in Scope 1",
+      "Climate-resilient buildings: 1,200 tCO2e in Scope 1",
+    ],
+    [
+      "a space after punctuation that the quote dropped",
+      "Seattle buildings: 1,200 tCO2e in Scope 1",
+      "Seattle buildings:1,200 tCO2e in Scope 1",
+    ],
+    [
+      "a space between two words that the quote dropped",
+      "Seattle buildings: 1,200 tCO2e in Scope 1",
+      "Seattle buildings: 1,200 tCO2e inScope 1",
+    ],
+    [
+      "a changed digit",
+      "Seattle's buildings: 1,280 tCO2e in Scope 1",
+      "Seattle's buildings: 1,200 tCO2e in Scope 1",
+    ],
+  ])("does not find a quote that differs in %s", (_case, text, quote) => {
+    const [v] = verify(obs({ quote }), onPage(text));
+    expect(v.fields.value).toEqual(NOT_ON_PAGE);
+    expect(v.fields.unit).toEqual(UNSURE);
+  });
+
+  it.each([
+    [
+      "a line break",
+      "Seattle's buildings:\n1,200 tCO2e in Scope 1",
+      "Seattle's buildings: 1,200 tCO2e in Scope 1",
+    ],
+    [
+      "repeated spaces",
+      "Seattle's  buildings:   1,200 tCO2e in Scope 1",
+      "Seattle's buildings: 1,200 tCO2e in Scope 1",
+    ],
+    [
+      "OCR emphasis marks",
+      "**Seattle's buildings:** 1,200 tCO2e in Scope 1",
+      "Seattle's buildings: 1,200 tCO2e in Scope 1",
+    ],
+  ])("verifies a quote that differs only in %s", (_case, text, quote) => {
+    const [v] = verify(obs({ quote }), onPage(text));
     expect(v.fields.value).toEqual({
       status: "verified",
       method: "normalized_text",
@@ -4175,127 +4231,66 @@ describe("a quote copied with other typography", () => {
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
   });
 
-  it("verifies a quote the page broke after a hyphen at a line end", () => {
-    const [v] = verify(
-      obs({ quote: "Climate-resilient buildings: 1,200 tCO2e in Scope 1" }),
-      onPage("Climate-\nresilient buildings: 1,200 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "verified",
-      method: "normalized_text",
-    });
-  });
-
-  it("verifies a quote that dropped the page's space after punctuation", () => {
-    const [v] = verify(
-      obs({ quote: "Seattle buildings:1,200 tCO2e in Scope 1" }),
-      onPage("Seattle buildings: 1,200 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "verified",
-      method: "normalized_text",
-    });
-    expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
-  });
-
-  // Joined words can change the meaning, so the quote is not found and a
-  // second reading looks at the page.
-  it("does not find a quote that joined two of the page's words", () => {
-    const [v] = verify(
-      obs({ quote: "Seattle buildings: 1,200 tCO2e inScope 1" }),
-      onPage("Seattle buildings: 1,200 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
-  });
-
-  it("keeps a page's space between a dash and a number", () => {
-    const [v] = verify(
-      obs({ value: "-1,200", quote: "Net change -1,200 tCO2e in Scope 1" }),
-      onPage("Net change \u2013 1,200 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
-  });
-
-  it("reads the sign from the page, not from the quote", () => {
-    // The page prints a minus sign; the model copied a plain hyphen and
-    // claimed a positive amount. The located span keeps the minus sign.
-    const [v] = verify(
-      obs({ value: "1,200", quote: "Net change: -1,200 tCO2e in Scope 1" }),
-      onPage("Net change: \u22121,200 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value?.status).toBe("failed");
-    expect(v.fields.value).not.toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
-  });
-
-  it("still fails a quote with a changed digit", () => {
-    const [v] = verify(
-      obs({ quote: "Seattle's buildings: 1,200 tCO2e in Scope 1" }),
-      onPage("Seattle\u2019s buildings: 1,280 tCO2e in Scope 1"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
-  });
-
-  it("leaves an amount inconclusive when its quote is only in a table", () => {
-    const page = {
-      page: 1,
-      text: "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s buildings | 1,200 |",
-      tables: [],
-    };
-    const [v] = verify(
-      obs({ quote: "Seattle's buildings | 1,200" }),
-      pageMap(page),
-    );
-    expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
+  it.each([
+    [
+      "a dash and a space as a minus sign",
+      "-1,200",
+      "Net change \u2013 1,200 tCO2e in Scope 1",
+      "Net change -1,200 tCO2e in Scope 1",
+    ],
+    [
+      "a minus sign as a hyphen",
+      "1,200",
+      "Net change: \u22121,200 tCO2e in Scope 1",
+      "Net change: -1,200 tCO2e in Scope 1",
+    ],
+  ])("does not find a quote that writes %s", (_case, value, text, quote) => {
+    const [v] = verify(obs({ value, quote }), onPage(text));
+    expect(v.fields.value).toEqual(NOT_ON_PAGE);
   });
 
   const notation = (value: string, quote: string) =>
     obs({ value, valueKind: "notation", unit: null, scope: null, quote });
 
-  it("verifies a notation whose quote and value use a typographic dash", () => {
-    const [v] = verify(
-      notation("not-estimated", "Seattle's waste sector: not-estimated"),
-      onPage("Seattle\u2019s waste sector: not\u2010estimated"),
-    );
-    expect(v.fields.value).toEqual({ status: "verified", method: "in_quote" });
-  });
+  it.each([
+    [
+      "an amount",
+      "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s buildings | 1,200 |",
+      obs({ quote: "Seattle\u2019s buildings  | 1,200" }),
+      obs({ quote: "Seattle's buildings | 1,200" }),
+    ],
+    [
+      "a notation",
+      "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s waste | NE |",
+      notation("NE", "Seattle\u2019s waste  | NE"),
+      notation("NE", "Seattle's waste | NE"),
+    ],
+  ])(
+    "leaves %s inconclusive when its quote is only in a table, and fails it when the quote differs in typography",
+    (_case, text, sameQuote, otherQuote) => {
+      expect(verify(sameQuote, onPage(text))[0].fields.value).toEqual(UNSURE);
+      expect(verify(otherQuote, onPage(text))[0].fields.value).toEqual(
+        NOT_ON_PAGE,
+      );
+    },
+  );
 
-  it("leaves a notation inconclusive when its quote is only in a table", () => {
-    const page = {
-      page: 1,
-      text: "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s waste | NE |",
-      tables: [],
-    };
-    const [v] = verify(notation("NE", "Seattle's waste | NE"), pageMap(page));
-    expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
-
-  it("still fails a notation whose quote is not on the page", () => {
-    const [v] = verify(
-      notation("NE", "Seattle's waste sector: NE"),
-      onPage("Lagos waste sector: NE"),
-    );
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
+  it.each([
+    [
+      "differs in typography",
+      "not-estimated",
+      "Seattle's waste sector: not-estimated",
+      "Seattle\u2019s waste sector: not\u2010estimated",
+    ],
+    [
+      "is not on the page",
+      "NE",
+      "Seattle's waste sector: NE",
+      "Lagos waste sector: NE",
+    ],
+  ])("fails a notation whose quote %s", (_case, value, quote, text) => {
+    const [v] = verify(notation(value, quote), onPage(text));
+    expect(v.fields.value).toEqual(NOT_ON_PAGE);
   });
 });
 

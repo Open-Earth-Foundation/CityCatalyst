@@ -564,43 +564,43 @@ describe("verifyQuotes", () => {
     expect(verifyQuotes([value], pages).verified).toEqual([value]);
   });
 
-  it("matches a quote copied with other quote marks, dashes and a joined line break", () => {
+  it("matches a quote that differs from the page only in a line break", () => {
     const pages = new Map([
-      [
-        1,
-        "Seg\u00fan O\u2019Neill \u2013 2015, el plan clim\u00e1tico- resiliente",
-      ],
+      [1, "The city's flood risk is rising.\nHeat waves are longer."],
     ]);
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: {
-        file: "f",
-        page: 1,
-        quote: "O'Neill - 2015, el plan climático-resiliente",
-      },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+    const value = quoteValue(
+      "The city's flood risk is rising. Heat waves are longer.",
+    );
 
     expect(verifyQuotes([value], pages).verified).toEqual([value]);
   });
 
-  it("matches a quote that dropped the space after punctuation", () => {
-    const value = {
-      fieldId: "A1.1",
-      value: "Madrid",
-      source: { file: "f", page: 1, quote: "periodo 1970-2015(Gobierno" },
-      origin: "ai_draft",
-      confirmed: false,
-    } as const;
+  it.each([
+    [
+      "a curly apostrophe",
+      "The city's flood risk is rising.\nHeat waves are longer.",
+      "The city\u2019s flood risk is rising.",
+    ],
+    [
+      "quote marks, dashes and a joined line break",
+      "Seg\u00fan O\u2019Neill \u2013 2015, el plan clim\u00e1tico- resiliente",
+      "O'Neill - 2015, el plan clim\u00e1tico-resiliente",
+    ],
+    [
+      "a dropped space after punctuation",
+      "En el periodo 1970-2015 (Gobierno de la Ciudad)",
+      "periodo 1970-2015(Gobierno",
+    ],
+  ])("drops a quote that differs in %s", (_case, page, quote) => {
+    const { verified, dropped } = verifyQuotes(
+      [quoteValue(quote)],
+      new Map([[1, page]]),
+    );
 
-    expect(
-      verifyQuotes(
-        [value],
-        new Map([[1, "En el periodo 1970-2015 (Gobierno de la Ciudad)"]]),
-      ).verified,
-    ).toEqual([value]);
+    expect(verified).toEqual([]);
+    expect(dropped).toEqual([
+      { fieldId: "A1.1", page: 1, quote, reason: "quote_not_on_page" },
+    ]);
   });
 
   it("does not match a quote that joined two words", () => {
@@ -630,7 +630,7 @@ describe("verifyQuotes", () => {
     } as const;
 
     expect(
-      verifyQuotes([value], new Map([[1, "O\u2019Neill \u2013 2016, el plan"]]))
+      verifyQuotes([value], new Map([[1, "O'Neill - 2016, el plan"]]))
         .dropped[0]?.reason,
     ).toBe("quote_not_on_page");
   });

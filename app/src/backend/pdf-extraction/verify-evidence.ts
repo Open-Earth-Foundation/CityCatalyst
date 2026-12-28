@@ -35,7 +35,6 @@ import { checkInterpretation } from "./interpretation";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import {
   defaultTextMatch,
-  locateQuote,
   occurrences,
   occurs,
   quoteStarts,
@@ -425,10 +424,9 @@ function verifyValue(
   const source = prose ?? page.text;
   const raw = source.includes(ev.quote);
   const text = raw ? source : tm.normalize(source);
-  const quote = raw ? ev.quote : locateQuote(text, tm.normalize(ev.quote));
-  if (quote === null)
-    return source !== page.text &&
-      locateQuote(tm.normalize(page.text), tm.normalize(ev.quote)) !== null
+  const quote = raw ? ev.quote : tm.normalize(ev.quote);
+  if (!text.includes(quote))
+    return source !== page.text && tm.normalize(page.text).includes(quote)
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
   const starts = quoteStarts(text, quote);
@@ -508,16 +506,12 @@ function verifyTextValue(
   }
   const source = prose ?? page.text;
   const text = tm.normalize(source);
-  // The page's own text of the quote and of the value from here on.
-  const located = locateQuote(text, quote) ?? "";
-  const starts = quoteStarts(text, located);
+  const starts = quoteStarts(text, quote);
   if (starts.length === 0)
-    return source !== page.text &&
-      locateQuote(tm.normalize(page.text), quote) !== null
+    return source !== page.text && tm.normalize(page.text).includes(quote)
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
-  const printed = locateQuote(located, claim) ?? claim;
-  const found = (wholeWords ? occurrences : quoteStarts)(located, printed);
+  const found = (wholeWords ? occurrences : quoteStarts)(quote, claim);
   if (found.length === 0) return absent;
   if (!wholeWords) return { status: "verified", method: "in_quote" };
   // Whole words also on the page, at every place the quote is printed, so a
@@ -529,7 +523,7 @@ function verifyTextValue(
     !LINE_BREAK_HYPHEN_AFTER.test(text.slice(to)) &&
     !LINE_BREAK_HYPHEN_BEFORE.test(text.slice(0, from));
   return found.length === 1 &&
-    starts.every((q) => wholeWord(q + found[0], q + found[0] + printed.length))
+    starts.every((q) => wholeWord(q + found[0], q + found[0] + claim.length))
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
@@ -756,14 +750,11 @@ function verifyContext(
   const cited = c.evidence;
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return inconclusive("visual_review_required");
-  const copied = tm.normalize(ev.quote);
+  const quote = tm.normalize(ev.quote);
   const text = tm.normalize(prose ?? page.text);
-  // The page's own text of the quote, so positions below line up with it.
-  const quote = locateQuote(text, copied) ?? "";
   const starts = quoteStarts(text, quote);
   if (starts.length === 0) return inconclusive("visual_review_required");
-  // The claim's own quote, as the page prints it when it is the value's quote.
-  const fragment = cited === ev ? quote : tm.normalize(cited.quote);
+  const fragment = tm.normalize(cited.quote);
   let offset = 0;
   if (cited !== ev) {
     // Independent citations must identify one overlapping occurrence on the page.

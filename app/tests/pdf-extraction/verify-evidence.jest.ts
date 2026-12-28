@@ -2998,8 +2998,8 @@ describe("a reported notation instead of a number", () => {
     expect(v.status).toBe("failed");
   });
 
-  // The quote matches the page exactly. The model's own value text differs from
-  // it in a dash character, which nothing folds any more.
+  // The quote matches the page exactly. Dash characters are not normalized, so
+  // the value, written with another one, is not in the quote.
   it("fails a notation whose value text differs from its quote in a dash", () => {
     const quote = "Waste sector: not\u2010estimated";
     const [v] = verify(notation("not-estimated", quote), onPage(quote));
@@ -4210,6 +4210,11 @@ describe("a quote copied with other typography", () => {
       "Buildings - 1,200 tCO2e in Scope 1",
     ],
     [
+      "a bullet character",
+      "\u2022 Buildings: 1,200 tCO2e in Scope 1",
+      "- Buildings: 1,200 tCO2e in Scope 1",
+    ],
+    [
       "a line break after a hyphen that the quote dropped",
       "Climate-\nresilient buildings: 1,200 tCO2e in Scope 1",
       "Climate-resilient buildings: 1,200 tCO2e in Scope 1",
@@ -4281,26 +4286,41 @@ describe("a quote copied with other typography", () => {
   const notation = (value: string, quote: string) =>
     obs({ value, valueKind: "notation", unit: null, scope: null, quote });
 
+  const AMOUNT_ROW =
+    "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s buildings | 1,200 |";
+  const NOTATION_ROW =
+    "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s waste | NE |";
+
   it.each([
     [
-      "an amount",
-      "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s buildings | 1,200 |",
+      "an amount quoted as in the table",
+      AMOUNT_ROW,
       obs({ quote: "Seattle\u2019s buildings  | 1,200" }),
-      obs({ quote: "Seattle's buildings | 1,200" }),
+      UNSURE,
     ],
     [
-      "a notation",
-      "| Sector | tCO2e |\n| --- | --- |\n| Seattle\u2019s waste | NE |",
+      "an amount quoted with another apostrophe",
+      AMOUNT_ROW,
+      obs({ quote: "Seattle's buildings | 1,200" }),
+      NOT_ON_PAGE,
+    ],
+    [
+      "a notation quoted as in the table",
+      NOTATION_ROW,
       notation("NE", "Seattle\u2019s waste  | NE"),
+      UNSURE,
+    ],
+    [
+      "a notation quoted with another apostrophe",
+      NOTATION_ROW,
       notation("NE", "Seattle's waste | NE"),
+      NOT_ON_PAGE,
     ],
   ])(
-    "leaves %s inconclusive when its quote is only in a table, and fails it when the quote differs in typography",
-    (_case, text, sameQuote, otherQuote) => {
-      expect(verify(sameQuote, onPage(text))[0].fields.value).toEqual(UNSURE);
-      expect(verify(otherQuote, onPage(text))[0].fields.value).toEqual(
-        NOT_ON_PAGE,
-      );
+    "checks a prose quote that only a table prints: %s",
+    (_case, text, output, expected) => {
+      const [v] = verify(output, onPage(text));
+      expect(v.fields.value).toEqual(expected);
     },
   );
 

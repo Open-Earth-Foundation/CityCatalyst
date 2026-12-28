@@ -26,6 +26,7 @@ import {
   signReading,
   unitReading,
 } from "./fixtures/interpretations";
+import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 type Evidence = CandidateOutput["evidence"][number];
 type Observation = CandidateOutput["observations"][number];
@@ -2995,6 +2996,34 @@ describe("a reported notation instead of a number", () => {
       issue: "number_not_in_quote",
     });
     expect(v.status).toBe("failed");
+  });
+
+  // The quote matches the page exactly. The model's own value text differs from
+  // it in a dash character, which nothing folds any more.
+  it("fails a notation whose value text differs from its quote in a dash", () => {
+    const quote = "Waste sector: not\u2010estimated";
+    const [v] = verify(notation("not-estimated", quote), onPage(quote));
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+  });
+
+  it("leaves a text value that differs from its quote in a dash inconclusive", () => {
+    const quote = "Hazards: heat\u2010waves";
+    const output = obs({
+      value: "heat-waves",
+      unit: null,
+      scope: null,
+      quote,
+      interpretation: AFFIRMED_TEXT,
+    });
+    output.observations[0].fieldId = "hazard";
+    const [v] = verify(output, onPage(quote), twoFieldAdapter.fields);
+    expect(v.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
   });
 
   it("fails a notation that only occurs inside a longer word", () => {

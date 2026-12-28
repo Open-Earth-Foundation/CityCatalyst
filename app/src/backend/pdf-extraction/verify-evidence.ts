@@ -627,9 +627,11 @@ function verifyTextValue(
 /**
  * A notation replaces an amount, so it never prints one and is never printed
  * next to one: an empty notation, a notation with a digit ("850.2" sent as a
- * notation) or a prose quote that holds any number (see `numberRuns`; "25 °C",
- * "Scope 1: NE") is inconclusive. Otherwise it is checked as whole words, and
- * fails like a number when its quote lacks it.
+ * notation) or a prose quote that holds any number ("25 °C", "Scope 1: NE") is
+ * inconclusive. The quote's numbers are read without its OCR marks (see
+ * `withoutMarks` and `rawRuns`), so "1**200**" is one too. Otherwise the
+ * notation is checked as whole words, and fails like a number when its quote
+ * lacks it.
  */
 function verifyNotation(
   ev: Evidence | undefined,
@@ -651,7 +653,7 @@ function verifyNotation(
   );
   return outcome.status === "verified" &&
     ev?.kind === "text" &&
-    numberRuns(tm.normalize(ev.quote)).length > 0
+    rawRuns(withoutMarks(ev.quote).stripped).length > 0
     ? inconclusive("visual_review_required")
     : outcome;
 }

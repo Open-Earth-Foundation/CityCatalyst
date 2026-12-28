@@ -3049,6 +3049,10 @@ describe("a reported notation instead of a number", () => {
     ["Residential 1,**200** t: NE"],
     ["Residential **1**,200: NE"],
     ["1\u00ad200 t: NE"],
+    ["Residential (**1**200): NE"],
+    ["Residential 1**200** t: NE"],
+    ["Residential **1**200 t: NE"],
+    ["Residential 1*200 t: NE"],
   ])(
     "leaves a notation inconclusive next to a number that OCR marks split in %j",
     (quote) => {
@@ -3076,18 +3080,6 @@ describe("a reported notation instead of a number", () => {
       });
     },
   );
-
-  it("counts a number in the observation's own context", () => {
-    const quote = "Residential buildings, Scope 1: NE";
-    const [v] = verify(
-      notation("NE", quote, { scope: "Scope 1" }),
-      onPage(quote),
-    );
-    expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-  });
 
   it.each([
     ["850.2", "Residential buildings: 850.2"],

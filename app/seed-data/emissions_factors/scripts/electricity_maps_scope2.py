@@ -206,7 +206,6 @@ if __name__ == "__main__":
 
     df_final.to_csv(
         f"{output_dir}/EmissionsFactor.csv", index=False
-        #f"{output_dir}/EmissionsFactor_Stationary_Energy_Scope2.csv", index=False
     )
 
     # =================================================================

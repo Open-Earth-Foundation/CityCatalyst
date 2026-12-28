@@ -1,3 +1,14 @@
+CIRIS template sheet reference
+
+Source: app/templates/CIRIS_template.xlsm, xl/workbook.xml.
+Each entry below is a sheet name followed by its XML sheetId, in workbook order.
+These IDs are template metadata, not worksheet positions or import configuration.
+The list describes the bundled template, not every supported CIRIS workbook.
+The importer selects eCRF_3 by name and includes eCRF_1, Report and
+Results_Overview when present. Light_eCRF_3 alone does not identify a CIRIS
+workbook. See cirisSheetsToParse and isCirisSheetList in
+app/src/backend/ciris-workbook.ts.
+
 Lists 5
 CIRIS 64
 TranslateTable 112

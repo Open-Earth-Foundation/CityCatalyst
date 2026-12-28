@@ -59,10 +59,6 @@ export class FormulaInput
   declare createdAt?: Date;
   declare updatedAt?: Date;
 
-  /**
-   * Define associations here if you have related models.
-   * Uncomment and adjust according to your actual models.
-   */
   // FormulaInput belongsTo Methodology via methodologyId
   declare methodology: Methodology;
   declare getMethodology: Sequelize.BelongsToGetAssociationMixin<Methodology>;

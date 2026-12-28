@@ -1,5 +1,9 @@
 "use client";
 
+// These typography components use CityCatalyst's custom Chakra tokens
+// (e.g. body.lg, display.md, content.tertiary) from appTheme, provided in
+// src/app/providers.tsx. A default Chakra system does not render them correctly.
+
 export {
   BodyXLarge,
   BodyLarge,

@@ -111,7 +111,7 @@ const SUBSECTOR_DICTIONARY_TEXT = Object.entries(SUBSECTOR_VARIANT_TO_CANONICAL)
   .map(([term, canonical]) => `"${term}" → ${canonical}`)
   .join("; ");
 
-// Structured prompt per prompt-schema-authoring: <role>, <task>, <input>, <output>, <example_output>
+// Structured prompt with <role>, <task>, <input>, <output> and <example_output> blocks.
 export const SYSTEM_PROMPT = `<role>
 You are an extractor of GHG inventory line items from city emissions reports. You output only valid JSON with no commentary.
 </role>

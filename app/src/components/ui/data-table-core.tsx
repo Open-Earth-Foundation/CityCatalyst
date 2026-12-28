@@ -1,4 +1,3 @@
-// DataTableCore.tsx
 import React from "react";
 import { Box, Table, Text } from "@chakra-ui/react";
 import { Checkbox } from "@/components/ui/checkbox";

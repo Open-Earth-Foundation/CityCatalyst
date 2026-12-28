@@ -157,7 +157,6 @@ describe("Admin API", () => {
     const res = await bulkConnectDataSources(req, emptyParams);
     await expectStatusCode(res, 200);
     const body = await res.json();
-    // expect(body.errors.length).toBe(0);
     console.error(body.errors.slice(0, 10));
   }, 60000);
 

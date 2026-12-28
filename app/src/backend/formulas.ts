@@ -120,7 +120,6 @@ function convertDataToDefaultUnit(
 
   let activity = methododology.activities?.[0];
 
-  // if methodologyId is !direct measure, and number of activities === 1 use the Oth activity
   if ((methododology.activities?.length as number) > 1) {
     const selectedActivityOption =
       activityValue.metadata?.[

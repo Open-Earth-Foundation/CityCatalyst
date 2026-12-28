@@ -327,7 +327,7 @@ function mapMethodologyToSchema(
     const methodologyId = methodology.id.toLowerCase();
 
     // Check for common patterns
-    // "Fuel Consumption" -> "fuel-combustion-*-methodology" or "fuel-*-methodology"
+    // "Fuel Consumption" -> "fuel-combustion-*-methodology" or a fuel-sales methodology
     if (
       normalizedName.includes("fuel") &&
       (methodologyId.includes("fuel-combustion") ||

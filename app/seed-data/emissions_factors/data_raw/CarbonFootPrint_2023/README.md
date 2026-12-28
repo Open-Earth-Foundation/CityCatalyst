@@ -1,21 +1,25 @@
-# Carbon Foot Print
+# Carbon Footprint 2023 raw data
 
-The international country level grid electricity factors are suitable for organisations reporting their carbon emissions. These emissions factors have been collated from numerous sources by [Carbon Footprint Ltd](https://www.carbonfootprint.com/) to make it easier for organisations and individuals to measure and report their emissions from international electricity sources.
+This directory retains the July 2023 release 11 workbook of international grid electricity factors published by Carbon Footprint Ltd. It includes country factors and subdivision factors for Canada, the US and Australia, expressed as kgCO2e per kWh. This is a historical source snapshot; factor years vary and the release year does not imply that every factor represents 2023.
 
-**Date accessed**: 2024-05-10
+**Date accessed (recorded provenance)**: 2024-05-10
 
 **Publisher**: [Carbon Footprint Ltd](https://www.carbonfootprint.com/)
 
-**Data source**: [Carbon Footprint Ltd](https://www.carbonfootprint.com/international_electricity_factors.html)
+**Data source (recorded URL)**: [International electricity factors](https://www.carbonfootprint.com/international_electricity_factors.html)
 
-**Copyright**: [copyright](https://www.carbonfootprint.com/international_electricity_factors.html)
->The emissions factors published by Carbon Footprint Ltd are open source and can be referenced for your company reporting.
+**Copyright / reuse (historical provenance)**: The original README recorded the publisher's statement that its factors were open source and could be referenced for company reporting. Current reuse terms have not been independently verified in this repository audit; consult the publisher's data-source page for applicable terms.
 
-## How to access the data?
-1. Click [here](https://www.carbonfootprint.com/docs/2023_07_international_factors_release_11.xlsx)
-2. Download the data as an Excel file.
+## Source workbook
 
-Notes: [how to search the database](https://www.ipcc-nggip.iges.or.jp/EFDB/help.php)
+The retained file is [`2023_07_international_factors_release_11.xlsx`](./2023_07_international_factors_release_11.xlsx). Its recorded download URL is [July 2023 release 11](https://www.carbonfootprint.com/docs/2023_07_international_factors_release_11.xlsx); availability has not been rechecked.
 
-## Description
-The emissions factors provided here can be used in calculating GHG emissions from electrity usage. Many of the factors are provided for leading international sources, where factors are not readily and freely available Carbon Footprint Ltd has calculated the factors from the fuel mix used to generate the electricity in that country. The carbon emissions per kWh of electricity vary from country to country. They depend on the specific fuels used to make the energy. Countries that use a high percentage of fossil fuels for electricity production will, in general, have a higher level of carbon emissions per unit of electricity produced than those that use more renewable and nuclear energy. The factors are built into the carbon calculator tools on the [website](https://www.carbonfootprint.com/calculator1.html)
+The workbook describes factors collated from other sources and factors calculated from electricity fuel mixes where other factors were unavailable. Its `Info` sheet contains source context; individual factor years and references should be considered when choosing data for an inventory.
+
+## Repository processing
+
+[`CarbonFootprint_2023_scope2.py`](../../scripts/CarbonFootprint_2023_scope2.py) reads the country, Canadian province, US state and Australian state sheets. It processes grid-supply factors as scope 2 and transmission-and-distribution factors as scope 3; it does not process every sheet or the country residual-mix column. Its relative input/output paths assume execution from `app/seed-data/emissions_factors/scripts/`.
+
+The script derives gas-specific factors using assumed CO2e contributions of CO2 80%, CH4 15% and N2O 5%, divided by hard-coded GWP values 1, 29.8 and 273 respectively. These gas splits are processing assumptions, not publisher-supplied gas measurements. See the [processed-data README](../../data_processed/CarbonFootPrint_2023/README.md) for mappings and limitations.
+
+These retained files do not establish deployment or database contents. The legacy [emissions-factors seeder](../../../../seeders/20231114094254-emissions-factors.cjs) returns before importing data and has this dataset commented out in its folder list.

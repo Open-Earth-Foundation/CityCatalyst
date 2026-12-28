@@ -6,8 +6,8 @@
  *       - user
  *       - invites
  *     operationId: patchUserInvitesAccept
- *     summary: Accept invites to join cities
- *     description: Accepts one or more city invitations using a verification token. Validates the token and email, creates CityUser relationships for each accepted invite, and updates invite statuses to ACCEPTED. If the user has no default inventory, sets the first available inventory from the accepted cities as the default. Requires authentication and valid verification tokens.
+ *     summary: Accept city or project-admin invitations
+ *     description: Accepts invitations using a verification token. Validates the token and email, creates city memberships for city-member invites or project administrator access for admin invites, and updates invite statuses to ACCEPTED. If the user has no default inventory, sets the first available inventory from the accepted cities as the default. Requires authentication and valid verification tokens.
  *     requestBody:
  *       required: true
  *       content:

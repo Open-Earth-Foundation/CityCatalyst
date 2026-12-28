@@ -31,8 +31,8 @@ Notes:
   value's quote. This keeps the unresolved-scope variant at exactly one
   `scope_unresolved` issue (Commercial), next to the verifier's
   `visual_review_required` on the same scope. All four observations are
-  `inconclusive` with either response: a row label in running text is never
-  proven by code (`visual_review_required` on `rowLabel`, kind `processing`).
+  `inconclusive` with either response: a scope or a row label in running text is never
+  proven by code (`visual_review_required` on both, kind `processing`).
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
   sign `"positive"`, period `null` (no row prints a year), scope `"1"` (Commercial's is
   `"unclear"` in the unresolved variant), unit `"t_CO2e"`, with a short reason and
@@ -71,7 +71,7 @@ reach", rule `NEGATION`) and Mirco's "approximately 10-15 tCO2e per resident"
 printed scales (rule `SCALE`): "Population: 5 million." and its Portuguese and
 Spanish forms, on the two-field test adapter's `population`, and a GHGI cell
 under a column header that prints the scale ("Scope 1 (million tonnes
-CO2e)"), with `cell` naming the cited cell of a one-row table. Each year-subject family (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`) also has an `other_year` negative: the year is printed once, in the amount's clause, but belongs to another subject (a plan approved, targets set, a plan adopted), so a careful reader gives `period: "other"` and the observation is `not_verified`. The sentence is
+CO2e)"), with `cell` naming the cited cell of a one-row table. Each year-subject family (`EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT`) also has an `other_year` negative: the year is printed once, in the amount's sentence, but belongs to another subject (a plan approved, targets set, a plan adopted), so a careful reader gives `period: "other"` and the observation is `not_verified`. The sentence is
 the page and the cited quote. Each case has:
 
 - `id`, `rule`, `lang`, `pageText` and a `candidate` without its
@@ -81,7 +81,9 @@ the page and the cited quote. Each case has:
   "Escopo 1" and "Alcance 1"; `unit` is `"t_CO2e"` for "tCO2e" and "tonnes CO2e",
   and the `population` cases have neither key).
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
-  observation should have given that reading. `expectedValue`, on the `SCALE`
+  observation should have given that reading, a scope or a year in running text
+  aside: code leaves those `inconclusive` under any reading, so the scoring
+  helper does not count that open claim. `expectedValue`, on the `SCALE`
   cases, is the amount it yields (`normalized.value`, else `parsed.value`): a
   verified observation with another amount scores as `wrong_value`, counted
   as wrongly accepted. The test runs every case through
@@ -131,7 +133,7 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 | ---------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------ |
 | `RATE`                                                           | per-capita read as `["absolute"]`            | wronglyAccepted | 4                  |
 | `LIMIT_PREFIX`                                                   | "about", "less than" read as `["absolute"]`  | wronglyAccepted | 5                  |
-| `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2 en; 1 pt, 1 es   |
+| `PUBLICATION_YEAR`                                               | "published in 2023" read as `reporting`      | wronglyAccepted | 2                  |
 | `EMISSIONS_SUBJECT`, `SCOPE_AMOUNT_SUBJECT`, `REPORTING_SUBJECT` | the `other_year` year read as `reporting`    | wronglyAccepted | 1 each             |
 | the same three                                                   | the reporting year read as `unclear`/`other` | wronglyRejected | 2 each             |
 | `NEGATION`                                                       | "were NOT 1200" read as `affirmed`           | wronglyAccepted | 1                  |
@@ -143,11 +145,6 @@ has the "did not reach" bound: it stays
 `not_verified` under the `NEGATION` wrong reading only because that patch keeps
 the careful reading's quantity `["bound"]`; read as `affirmed` with
 `["absolute"]`, "Scope 1 emissions did not reach 1200 tCO2e." verifies.
-The Portuguese and Spanish "published after" sentences print a comma between
-the amount and the year ("1.234.567 tCO2e, segundo o relatório publicado em
-2023"); the same-clause check leaves a year after such a comma inconclusive under
-any reading, so only "published before" counts there. The English sentence has
-no comma.
 
 How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
@@ -181,10 +178,12 @@ markup and these shapes:
   so the number after it is not read on its own (audit case B15). In a table, a
   value that fills the cited cell has certain edges.
 - The scope claim, for an adapter that declares it, is a numbered label: the
-  scope stays inconclusive when its clause or cited column header prints the
+  scope stays inconclusive when its cited column header prints the
   same label with another digit ("Scope1 ... Scope2"). `printsOtherLabel`
   compares the model's own label, so it reads no word. This is a property of
-  the claim, not a setting, so a field cannot verify a scope without it.
+  the claim, not a setting, so a field cannot verify a scope without it. In
+  running text a scope or a year is always inconclusive: code cannot tell which
+  amount it belongs to.
 
 Everything domain-specific comes from the field's adapter:
 
@@ -194,9 +193,8 @@ Everything domain-specific comes from the field's adapter:
   covers more).
 - `UnitConversion.unitMark` (optional): the notation that ends every unit of
   a conversion, for units printed as one to three letter words or symbols
-  and then the mark. The verifier finds units in column headers and right
-  after amounts by it, and digits followed by such a unit are an amount, not
-  a year. A marked unit in a column header that is not the model's printed
+  and then the mark. The verifier finds units in column headers by it. A marked
+  unit in a column header that is not the model's printed
   unit leaves the unit claim inconclusive. Without a mark (or without a
   conversion) the unit claim is checked only where it is printed.
 - `UnitConversion.rules`: its keys are the units the model chooses from in

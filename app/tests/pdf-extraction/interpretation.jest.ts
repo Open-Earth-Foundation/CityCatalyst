@@ -127,10 +127,11 @@ function ghgiProse(
 
 const ABSOLUTE_SENTENCE = "Residential Scope 1 emissions were 1200 tCO2e.";
 
+/** The issues the model's reading raises, without what the page cannot prove. */
+const flagged = (result: CheckedResult) =>
+  result.issues.filter((i) => i.code.startsWith("interpretation_"));
 const interpretationIssues = (result: CheckedResult) =>
-  result.issues
-    .filter((i) => i.code.startsWith("interpretation_"))
-    .map((i) => [i.code, i.field]);
+  flagged(result).map((i) => [i.code, i.field]);
 
 describe("the model's interpretation of a GHGI amount in prose", () => {
   it("keeps an affirmed absolute amount verified", () => {
@@ -140,7 +141,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       status: "verified",
       method: "exact_text",
     });
-    expect(o.verification.status).toBe("verified");
+    expect(o.verification.fields.unit?.status).toBe("verified");
     expect(o.normalized?.value).toBe("1200");
     expect(interpretationIssues(result)).toEqual([]);
   });
@@ -422,7 +423,7 @@ describe("a repeated quantity kind", () => {
       issue: "interpretation_flagged",
     });
     expect(o.verification.status).toBe("inconclusive");
-    expect(result.issues).toEqual([
+    expect(flagged(result)).toEqual([
       expect.objectContaining({
         code: "interpretation_flagged",
         field: "value",
@@ -484,15 +485,15 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       quote,
     );
 
-  it("verifies a printed year the model reads as the reporting period", () => {
+  it("does not flag a printed year the model reads as the reporting period, which running text leaves inconclusive", () => {
     const result = withYear({ ...AFFIRMED_AMOUNT, period: "reporting" });
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
-      status: "verified",
-      method: "in_quote",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
-    expect(o.verification.status).toBe("verified");
-    expect(result.issues).toEqual([]);
+    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(interpretationIssues(result)).toEqual([]);
   });
 
   it.each(["other", "unclear"] as const)(
@@ -502,12 +503,12 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       const [o] = result.observations;
       expect(o.verification.fields.year).toEqual({
         status: "inconclusive",
-        issue: "interpretation_flagged",
+        issue: "visual_review_required",
       });
       expect(o.verification.fields.value?.status).toBe("verified");
       expect(o.verification.status).toBe("inconclusive");
       expect(o.normalized?.value).toBe("1200");
-      expect(result.issues).toEqual([
+      expect(flagged(result)).toEqual([
         expect.objectContaining({
           code: "interpretation_flagged",
           observationId: "obs_1",
@@ -529,6 +530,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       issue: "visual_review_required",
     });
     expect(result.issues.map((i) => [i.code, i.field])).toEqual([
+      ["visual_review_required", "scope"],
       ["visual_review_required", "year"],
       ["interpretation_flagged", "year"],
     ]);
@@ -539,10 +541,10 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
       status: "inconclusive",
-      issue: "interpretation_flagged",
+      issue: "visual_review_required",
     });
     expect(o.verification.fields.value?.status).toBe("verified");
-    expect(result.issues).toEqual([
+    expect(flagged(result)).toEqual([
       expect.objectContaining({
         field: "year",
         detail: expect.objectContaining({
@@ -565,7 +567,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
-    expect(result.issues).toEqual([
+    expect(flagged(result)).toEqual([
       expect.objectContaining({
         field: "value",
         detail: expect.objectContaining({
@@ -577,8 +579,6 @@ describe("the model's reading of a GHGI amount's printed year", () => {
   });
 
   it("does not ask the model to claim a year it left out of printed", () => {
-    // The year stays a number the scope and unit claims cannot rule out, as
-    // before; it raises no interpretation issue.
     const result = withYear(AFFIRMED_AMOUNT, YEAR_SENTENCE, null);
     expect(result.observations[0].verification.fields.value?.status).toBe(
       "verified",
@@ -593,7 +593,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
     ["Alcance 2", "Residencial Alcance 2: 1200 tCO2e.", "2"],
     ["Scope 3", "Residential Scope 3: 1200 tCO2e.", "3"],
   ] as const)(
-    "verifies %s read as one scope, whatever its language",
+    "raises no scope_unresolved for %s read as one scope, whatever its language",
     (scope, sentence, reading) => {
       const result = ghgiProse(
         "1200",
@@ -603,11 +603,13 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       );
       const [o] = result.observations;
       expect(o.verification.fields.scope).toEqual({
-        status: "verified",
-        method: "in_quote",
+        status: "inconclusive",
+        issue: "visual_review_required",
       });
-      expect(o.verification.status).toBe("verified");
-      expect(result.issues).toEqual([]);
+      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(result.issues.map((i) => i.code)).toEqual([
+        "visual_review_required",
+      ]);
     },
   );
 
@@ -943,7 +945,7 @@ describe("the unit reading and the printed unit", () => {
   });
 
   it("raises neither flag when a printed unit has a reading", () => {
-    expect(check("tCO2e", "t_CO2e").issues).toEqual([]);
+    expect(interpretationIssues(check("tCO2e", "t_CO2e"))).toEqual([]);
   });
 
   it("flags a unit reading on a field without a conversion", () => {

@@ -175,10 +175,10 @@ describe("the two-field test adapter", () => {
       "population",
       "hazard",
     ]);
-    expect(pop.verification.status).toBe("verified");
+    expect(pop.verification.fields.value?.status).toBe("verified");
     expect(pop.verification.fields.year).toEqual({
-      status: "verified",
-      method: "in_quote",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
     expect(pop.parsed).toEqual({
       value: "125000",
@@ -197,8 +197,11 @@ describe("the two-field test adapter", () => {
       { fieldId: "population", state: "found", pagesSearched: [1] },
       { fieldId: "hazard", state: "found", pagesSearched: [1] },
     ]);
-    expect(result.issues).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    // Only the year is open, as any year in running text.
+    expect(result.issues.map((i) => [i.observationId, i.field])).toEqual([
+      ["obs_1", "year"],
+    ]);
+    expect(result.qualityStatus).toBe("inconclusive");
   });
 
   it("verifies the unit claim residents of the unconverted population (R50)", () => {
@@ -219,7 +222,6 @@ describe("the two-field test adapter", () => {
       status: "verified",
       method: "in_quote",
     });
-    expect(pop.verification.status).toBe("verified");
     expect(pop.parsed?.unit).toBe("residents");
   });
 

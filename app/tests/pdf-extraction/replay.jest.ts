@@ -234,11 +234,14 @@ describe("saved fixtures", () => {
       const statuses = ["verified", "inconclusive", "verified", "inconclusive"];
       expect(results.map((r) => r.fields.value?.status)).toEqual(statuses);
       if (name === "base") {
-        // Prose row labels are always inconclusive; the other claims
-        // follow the value.
+        // Prose scopes and row labels are always inconclusive; the unit
+        // follows the value.
         for (const [i, r] of results.entries()) {
           expect(r.fields.unit?.status).toBe(statuses[i]);
-          expect(r.fields.scope?.status).toBe(statuses[i]);
+          expect(r.fields.scope).toEqual({
+            status: "inconclusive",
+            issue: "visual_review_required",
+          });
           expect(r.fields.rowLabel).toEqual({
             status: "inconclusive",
             issue: "visual_review_required",

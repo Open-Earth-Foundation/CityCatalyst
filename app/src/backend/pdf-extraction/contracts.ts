@@ -316,8 +316,7 @@ export interface UnitConversion {
    * CO2e of "t CO2e". It assumes units printed as a prefix of one to three
    * letter words or symbols ("t", "metric tonnes") followed by the mark, with
    * no letter or digit right after it: that is how the verifier finds units in
-   * column headers and after amounts, and digits followed by such a unit are
-   * an amount, not a year. A marked unit in a header that is not the model's
+   * column headers. A marked unit in a header that is not the model's
    * printed unit leaves the unit claim inconclusive. Without the mark the
    * verifier finds no unit in a header, so it cannot tell another unit there.
    * Matched case-insensitively; the regex's own flags are ignored.

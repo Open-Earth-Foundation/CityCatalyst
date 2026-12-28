@@ -1,6 +1,8 @@
 /**
  * Decides whether each printed value is on the cited page and whether its
- * context (unit, scope, year, row label, reference) is tied to it. A wrong
+ * context (unit, scope, year, row label, reference) is tied to it. In running
+ * text only a unit can be, when it is printed right after the value; a scope, a
+ * year, a row label or a reference there is always inconclusive. A wrong
  * "verified" sends a false number to users as checked, so every unclear case
  * resolves to inconclusive or failed, never to verified. A value verifies only
  * when the edges of its printed number are certain from characters alone (see
@@ -44,7 +46,7 @@ import {
   type TextMatch,
 } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "6";
+export const VERIFY_RULE_VERSION = "7";
 
 export interface ObservationVerification {
   observationId: string;
@@ -92,8 +94,6 @@ interface UnitPatterns {
   inHeader: RegExp;
   /** Whether a header prints the mark. */
   inText: RegExp;
-  /** A unit right after digits, which makes them an amount, not a year. */
-  afterDigits: RegExp;
   /** The unit right after an amount: up to three letter words, then the mark. */
   afterAmount: RegExp;
 }
@@ -119,7 +119,6 @@ function unitPatterns(mark: RegExp): UnitPatterns {
   return {
     inHeader: new RegExp(m, "giu"),
     inText: new RegExp(m, "iu"),
-    afterDigits: new RegExp(`^\\s*[([]?[\\p{L}\\s]*${m}`, "iu"),
     afterAmount: new RegExp(
       `^\\s*([\\p{L}]+(?:\\s+[\\p{L}]+){0,2}\\s*${m})(?![\\p{L}\\p{N}])`,
       "iu",
@@ -152,7 +151,6 @@ interface Claim {
   contextTexts: string[];
   reading: FieldReading;
   value: string;
-  year: string | null;
   /** The printed scale (`printed.scale`), or null. */
   scale: string | null;
 }
@@ -924,105 +922,6 @@ function absoluteUnitTail(after: string): boolean {
   return !/^[\p{L}\p{N}]/u.test(after);
 }
 
-// A line break also ends a clause: a list or a flattened table prints each
-// label and amount on its own line.
-const CLAUSE_BREAK = /[.!?;](?:["'”’)\]]*)\s+|\n/u;
-
-/**
- * Where the claimed year (four digits) is printed in the quote: exactly once
- * as a whole number run, at the same place on the page wherever the quote is
- * printed, and not an amount: no unit of the conversion follows ("2022
- * tCO2e"). Digits printed twice may be a
- * second quantity ("in 2022 ... 2022 t"), so neither occurrence counts and
- * neither is masked from the other-number guard. Whether the year is the
- * period the value covers is the model's reading (`interpretation.period`),
- * checked by `checkInterpretation`; code only checks that it is printed.
- */
-function yearOccurrences(
-  quote: string,
-  pageText: string,
-  year: string | null,
-  tm: TextMatch,
-  reading: FieldReading,
-): Run[] {
-  const target = year === null ? "" : tm.normalize(year);
-  if (target === "") return [];
-  const pageStarts = new Set(contextStarts(pageText, target));
-  const quotes = quoteStarts(pageText, quote);
-  const inQuote = contextStarts(quote, target);
-  if (quotes.length === 0 || inQuote.length !== 1) return [];
-  const start = inQuote[0];
-  const end = start + target.length;
-  const unit = reading.unit?.afterDigits;
-  return quotes.every(
-    (q) =>
-      pageStarts.has(q + start) &&
-      !(unit?.test(pageText.slice(q + end)) ?? false),
-  )
-    ? [{ text: target, start, end }]
-    : [];
-}
-
-/**
- * The normalized text with every line break of the raw text kept as "\n" at
- * the same offset: normalizing folds the break into one space. Null when the
- * two do not line up, so the lines cannot be told apart.
- */
-function withLineBreaks(
-  source: string,
-  text: string,
-  tm: TextMatch,
-): string | null {
-  const lined = source
-    .split("\n")
-    .map((line) => tm.normalize(line))
-    .filter((line) => line !== "")
-    .join("\n");
-  return lined.replace(/\n/g, " ") === text ? lined : null;
-}
-
-/**
- * Whether no clause boundary lies between the claim and the amount. `text`
- * keeps the page's line breaks (see `withLineBreaks`). A comma between the
- * amount and a claim printed after it is a boundary too: in a list
- * ("Scope 1: 1,200 tCO2e, Scope 2: 800 tCO2e") the label after the comma
- * names the next amount. A claim before the comma stays tied ("In 2022,
- * emissions were 900 tCO2e").
- */
-function sameProseClause(
-  text: string,
-  start: number,
-  claim: Pick<Run, "start" | "end">,
-  amount: Run,
-) {
-  if (claim.end <= amount.start)
-    return !CLAUSE_BREAK.test(
-      text.slice(start + claim.end, start + amount.start),
-    );
-  const between = text.slice(start + amount.end, start + claim.start);
-  return !CLAUSE_BREAK.test(between) && !between.includes(",");
-}
-
-/**
- * The page clause that holds the stretch `from`..`to` of `text`, which keeps
- * the page's line breaks (see `withLineBreaks`). Null when a clause break
- * falls inside the stretch, so it lies in no single clause.
- */
-function pageClause(
-  text: string,
-  from: number,
-  to: number,
-): { start: number; end: number } | null {
-  let start = 0;
-  for (const m of text.matchAll(new RegExp(CLAUSE_BREAK.source, "gu"))) {
-    const breakEnd = m.index + m[0].length;
-    if (breakEnd <= from) start = breakEnd;
-    else if (breakEnd <= to) return null;
-    else return { start, end: Math.max(to, m.index) };
-  }
-  return { start, end: text.length };
-}
-
 /**
  * Whether the unit is printed in the quote right after the value, with only
  * whitespace and the model's own printed scale between.
@@ -1160,23 +1059,20 @@ function verifyContext(
   units: UnitVocabulary,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm, units);
-  // In running text, code cannot tell which amount a row label or reference
-  // belongs to ("Bus and Train: 17 t", a quote that starts at the label, a
-  // label on the next line). Tables tie them by row and column instead.
-  if (c.field === "rowLabel" || c.field === "reference")
-    return inconclusive("visual_review_required");
+  // In running text, code cannot tell which amount a scope, a year, a row label
+  // or a reference belongs to ("2021: 1,200 tCO2e, 2022: 800 tCO2e", "Bus and
+  // Train: 17 t"). Tables tie them by row and column instead. A unit is tied to
+  // the value it is printed right after.
+  if (c.field !== "unit") return inconclusive("visual_review_required");
   const cited = c.evidence;
   if (cited?.kind !== "text" || cited.page !== ev.page)
     return inconclusive("visual_review_required");
   const copied = tm.normalize(ev.quote);
-  const source = prose ?? page.text;
-  const text = tm.normalize(source);
+  const text = tm.normalize(prose ?? page.text);
   // The page's own text of the quote, so positions below line up with it.
   const quote = locateQuote(text, copied) ?? "";
   const starts = quoteStarts(text, quote);
   if (starts.length === 0) return inconclusive("visual_review_required");
-  const lined = withLineBreaks(source, text, tm);
-  if (lined === null) return inconclusive("visual_review_required");
   // The claim's own quote, as the page prints it when it is the value's quote.
   const fragment = cited === ev ? quote : tm.normalize(cited.quote);
   let offset = 0;
@@ -1191,113 +1087,16 @@ function verifyContext(
   }
   const cites = (start: number, end: number) =>
     offset <= start && end <= offset + fragment.length;
-  const dateOffset = Math.min(0, offset);
-  const dateQuote =
-    cited === ev
-      ? quote
-      : text.slice(
-          starts[0] + dateOffset,
-          starts[0] + Math.max(quote.length, offset + fragment.length),
-        );
-  const dates = yearOccurrences(dateQuote, text, c.year, tm, c.reading).map(
-    (date) => ({
-      ...date,
-      start: date.start + dateOffset,
-      end: date.end + dateOffset,
-    }),
-  );
-  const amounts = valueRuns(quote, c.value, tm).filter((run) =>
-    dates.every((date) => run.end <= date.start || run.start >= date.end),
-  );
-  // The year is printed in the amount's own clause.
-  const yearInClause = dates.some(
-    (date) =>
-      cites(date.start, date.end) &&
-      amounts.some((amount) =>
-        starts.every((start) => sameProseClause(lined, start, date, amount)),
-      ),
-  );
-  const claim = tm.normalize(c.claim);
-  const inQuote =
-    c.field === "unit"
-      ? unitFollowsValue(
-          text,
-          starts,
-          amounts,
-          claim,
-          c.scale === null ? null : tm.normalize(c.scale),
-          cites,
-        )
-      : c.field === "year"
-        ? yearInClause && amounts.length === 1
-        : occurrences(quote, claim).some(
-            (start) =>
-              cites(start, start + claim.length) &&
-              starts.every((q) => {
-                const from = q + start;
-                const to = from + claim.length;
-                return (
-                  standalone(text, from, to) &&
-                  amounts.every((amount) =>
-                    sameProseClause(
-                      lined,
-                      q,
-                      { start, end: start + claim.length },
-                      amount,
-                    ),
-                  )
-                );
-              }),
-          );
-  // Mask only the printed year, not every run with its digits: another
-  // measurement can match them ("2022 kg CO2e").
-  let guardText = c.field === "unit" ? fragment : quote;
-  const guardOffset = c.field === "unit" ? offset : 0;
-  for (const date of dates) {
-    const start = date.start - guardOffset;
-    const end = date.end - guardOffset;
-    if (0 <= start && end <= guardText.length)
-      guardText =
-        guardText.slice(0, start) +
-        " ".repeat(end - start) +
-        guardText.slice(end);
-  }
-  const contextTexts = c.contextTexts.filter((t) => t !== c.year);
-  // A quote can be cut so that the amount a scope or year belongs to falls
-  // outside it ("1,200 tCO2e Scope 2" out of "Scope 1: 1,200 tCO2e Scope 2:
-  // 800 tCO2e"). So the page clause around the quote, wherever the quote is
-  // printed, has to hold no other amount, and no other scope written with the
-  // claimed label (see `printsOtherLabel`). The claimed year is the
-  // observation's own when the clause prints it once.
-  const aloneInClause =
-    c.field === "unit" ||
-    starts.every((q) => {
-      const clause = pageClause(
-        lined,
-        q + dateOffset,
-        q + Math.max(quote.length, offset + fragment.length),
-      );
-      if (clause === null) return false;
-      let clauseText = text.slice(clause.start, clause.end);
-      if (c.field === "scope" && printsOtherLabel(clauseText, c.claim, tm))
-        return false;
-      for (const date of yearOccurrences(
-        clauseText,
-        text,
-        c.year,
-        tm,
-        c.reading,
-      ))
-        clauseText =
-          clauseText.slice(0, date.start) +
-          " ".repeat(date.end - date.start) +
-          clauseText.slice(date.end);
-      return !hasOtherNumber(clauseText, contextTexts, c.value, tm);
-    });
-  return inQuote &&
-    amounts.length > 0 &&
-    aloneInClause &&
-    !hasOtherNumber(guardText, contextTexts, c.value, tm)
+  const amounts = valueRuns(quote, c.value, tm);
+  return amounts.length > 0 &&
+    unitFollowsValue(
+      text,
+      starts,
+      amounts,
+      tm.normalize(c.claim),
+      c.scale === null ? null : tm.normalize(c.scale),
+      cites,
+    )
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
@@ -1433,7 +1232,6 @@ export function verifyObservations(
                 contextTexts,
                 reading,
                 value: obs.printed.value,
-                year: obs.printed.year ?? null,
                 scale: obs.printed.scale ?? null,
               },
               ev,

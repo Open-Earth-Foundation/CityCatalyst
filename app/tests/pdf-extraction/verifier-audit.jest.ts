@@ -10,15 +10,18 @@
  * where their number starts, so the second, independent reading is what
  * decides them.
  *
- * A `known` case is a result accepted for stage 1 or 2: either only a reading
+ * C1 to C7 are done with the scope and the year at `inconclusive`: code cannot
+ * prove an association in running text, so the second reading decides it.
+ *
+ * A `known` case is a result accepted for stage 1, 2 or 2b: either only a reading
  * mistake by the model produces it, which the second reading catches and code
  * does not, or the model's reading is correct. `known` cases have no target,
- * so look at them again when the guards they depend on leave (stage 3). H15
+ * so look at them again when the guards they depend on leave (stages 2b and 3). H15
  * and H24 are retired ids: a rule now covers them, as cases D10 and B14.
  *
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, H1 to H3, H5, H12 to
- * H14, H16 to H20, H22, H23, H26 to H28 and H30 to H32, may be one in B8, B14,
+ * H14, H16 to H20, H22, H23, H26 to H28, H30 to H32 and H37 to H39, may be one in B8, B14,
  * H21, H25 and H29, and is correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
@@ -220,7 +223,7 @@ const CASES: AuditCase[] = [
       year: "2021",
       rowLabel: "1,200 tCO2e, 2022",
     },
-    now: { value: V, unit: V, year: V, rowLabel: I, stored: "800 t_CO2e" },
+    now: { value: V, unit: V, year: I, rowLabel: I, stored: "800 t_CO2e" },
     expected: { year: "not_verified" },
   },
 
@@ -259,18 +262,18 @@ const CASES: AuditCase[] = [
     title: "a dash between a year and the amount",
     page: "2022 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, year: "2022" },
-    now: { value: V, unit: V, year: V, stored: STORED_1200 },
+    now: { value: V, unit: V, year: I, stored: STORED_1200 },
     expected: { value: V, unit: V, year: V },
   },
   {
     id: "B5",
-    // The value was T4. The unit waits for T5: the label's digit counts as
+    // The value was T4. The unit is T5: the label's digit no longer counts as
     // another number next to it.
     todo: "T5",
     title: "a dash between a numbered label and the amount",
     page: "Zone 3 - 1,200 tCO2e",
     printed: { value: "1,200", unit: T },
-    now: { value: V, unit: I, stored: null },
+    now: { value: V, unit: V, stored: STORED_1200 },
     expected: { value: V, unit: V },
   },
   {
@@ -306,8 +309,10 @@ const CASES: AuditCase[] = [
     todo: "T3",
     title: "a piece of an amount grouped by an apostrophe",
     page: "Total: 1'850 tCO2e",
+    // The unit verifies since stage 2b (no guard for another number next to it
+    // is left), so this piece of the amount is stored until B9 is closed.
     printed: { value: "850", unit: T },
-    now: { value: V, unit: I, stored: null },
+    now: { value: V, unit: V, stored: "850 t_CO2e" },
     expected: { value: I },
   },
 
@@ -324,13 +329,13 @@ const CASES: AuditCase[] = [
 
   {
     id: "B11",
-    // The value was T4. The unit and the scope wait for T5: the scope's digit
-    // counts as another number next to them.
+    // The value was T4. The unit is T5: the scope's digit no longer counts as
+    // another number next to it.
     todo: "T5",
     title: "a dash after the scope's digit, the amount read without it",
     page: "Scope 1–850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
     expected: { value: V, stored: "850 t_CO2e" },
   },
   {
@@ -346,12 +351,12 @@ const CASES: AuditCase[] = [
 
   {
     id: "B13",
-    // Like B11: the unit and the scope wait for T5.
+    // Like B11.
     todo: "T5",
     title: "a hyphen after the scope's digit, the amount read without it",
     page: "Scope 1-850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
     expected: { value: V, stored: "850 t_CO2e" },
   },
   {
@@ -381,8 +386,8 @@ const CASES: AuditCase[] = [
     title: "a second amount in the sentence",
     page: "In 2022, Scope 1 emissions were 1,200 tCO2e, up from 1,100 tCO2e in 2021.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
-    now: { value: V, unit: I, scope: I, year: I, stored: null },
-    expected: { unit: V, scope: V, year: V, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
   {
     id: "C2",
@@ -390,8 +395,8 @@ const CASES: AuditCase[] = [
     title: "a percentage in the sentence",
     page: "Scope 1 emissions fell 12% to 1,200 tCO2e in 2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
-    now: { value: V, unit: I, scope: I, year: I, stored: null },
-    expected: { unit: V, scope: V, year: V, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
   {
     id: "C3",
@@ -400,7 +405,7 @@ const CASES: AuditCase[] = [
     page: "Total Scope 1 emissions for the City of St. Louis were 1,200 tCO2e.",
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
     now: { value: V, unit: V, scope: I, stored: STORED_1200 },
-    expected: { scope: V },
+    expected: { value: V, unit: V, scope: I, stored: STORED_1200 },
   },
   {
     id: "C4",
@@ -409,7 +414,7 @@ const CASES: AuditCase[] = [
     page: "Scope 1 emissions were approx. 1,200 tCO2e in 2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
     now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { scope: V, year: V },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
   {
     id: "C5",
@@ -417,8 +422,8 @@ const CASES: AuditCase[] = [
     title: "a fiscal year",
     page: "Scope 1 emissions were 1,200 tCO2e in FY2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "FY2022" },
-    now: { value: V, unit: V, scope: V, year: I, stored: STORED_1200 },
-    expected: { year: V },
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
   {
     id: "C6",
@@ -426,8 +431,18 @@ const CASES: AuditCase[] = [
     title: "a year that spans two",
     page: "Scope 1 emissions were 1,200 tCO2e in 2022/23.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022/23" },
-    now: { value: V, unit: V, scope: V, year: I, stored: STORED_1200 },
-    expected: { year: V },
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+  },
+  {
+    id: "C7",
+    todo: "T5",
+    title: "a sentence with one amount, one scope and one year",
+    page: "Em 2022, as emissões de Escopo 1 foram de 1.200 tCO2e.",
+    printed: { value: "1.200", unit: T, scope: "Escopo 1", year: "2022" },
+    numberFormat: "de-DE",
+    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
 
   // 4. Unit.
@@ -447,8 +462,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: V,
-      year: V,
+      scope: I,
+      year: I,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -469,8 +484,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: V,
-      year: V,
+      scope: I,
+      year: I,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -490,8 +505,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: V,
-      year: V,
+      scope: I,
+      year: I,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -502,7 +517,7 @@ const CASES: AuditCase[] = [
     title: "a unit printed before the amount",
     page: "Total Scope 1 emissions (tCO2e): 1,200",
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: I, scope: V, stored: null },
+    now: { value: V, unit: I, scope: I, stored: null },
     expected: { unit: V, stored: STORED_1200 },
   },
   {
@@ -560,7 +575,7 @@ const CASES: AuditCase[] = [
     ...population,
     page: "The city had 125,000 residents in 2024.",
     printed: { value: "125,000", unit: "residents", year: "2024" },
-    now: { value: V, unit: V, year: V, stored: null },
+    now: { value: V, unit: V, year: I, stored: null },
     expected: { unit: V },
   },
   {
@@ -681,14 +696,15 @@ const CASES: AuditCase[] = [
     expected: { value: V },
   },
 
-  // 8. Known results of stages 1 and 2. Stage 1 (H1 to H12): digits glued to a
+  // 8. Known results of stages 1, 2 and 2b. Stage 1 (H1 to H12): digits glued to a
   // label are no number to the guards, nor is a dash after a scope's digit a
   // sign to them, the scope's text no longer cuts a longer number, and the
   // scope's own digit is a number like any other. Stage 2 (H13, H14, H16 to
   // H23, H26 to H28 and H30): the unit word lists and the symbol guards are gone, so the
   // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
   // value is checked by presence. H31 and H32: a number is read without a hyphen
-  // glued after a letter or digit.
+  // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
+  // number is left next to a unit in running text.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -702,28 +718,28 @@ const CASES: AuditCase[] = [
     id: "H2",
     title: "the end of a range after a reference",
     known:
-      "No range guard is left (it already missed 200, glued to a label's digit); a careful model reads this as a range.",
+      "No range guard is left (it already missed 200, glued to a label's digit); a careful model reads this as a range. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Row I.1 200 - 850.2 tCO2e",
     printed: { value: "850.2", unit: T },
-    now: { value: V, unit: I, stored: null },
+    now: { value: V, unit: V, stored: "850.2 t_CO2e" },
   },
   {
     id: "H3",
     title: "the end of a range after a glued scope",
     known:
-      "No range guard is left (it already missed 850, glued to a label's digit); a careful model reads this as a range.",
+      "No range guard is left (it already missed 850, glued to a label's digit); a careful model reads this as a range. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Residential Scope1 850 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
   },
   {
     id: "H4",
     title: "an amount joined to its scope by a dash",
     known:
-      "The dash after the scope's digit is no longer read as a sign, and 1,200 is the correct reading.",
+      "The dash after the scope's digit is no longer read as a sign, and 1,200 is the correct reading. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Scope1–1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
   },
   {
     id: "H5",
@@ -779,19 +795,19 @@ const CASES: AuditCase[] = [
     id: "H10",
     title: "a year next to an amount repeated after a gas formula",
     known:
-      "The check that the amount is printed once no longer sees the second 850; which one the year covers is the model's reading.",
+      "The amount is printed twice, the second time after a gas formula. The unit follows the one code sees as a number, and the year is inconclusive, as any year in running text.",
     page: "Total 850 tCO2e with CH4 850 in 2022",
     printed: { value: "850", unit: T, year: "2022" },
-    now: { value: V, unit: V, year: V, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, year: I, stored: "850 t_CO2e" },
   },
   {
     id: "H11",
     title: "an amount printed alone and also in a range after a gas formula",
     known:
-      "No range guard is left (it already missed the 850 of the range), and the total of 850 is a correct reading.",
+      "No range guard is left (it already missed the 850 of the range), and the total of 850 is a correct reading. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Emissions CO2 850 – 1,200 tCO2e. Total: 850 tCO2e",
     printed: { value: "850", unit: T },
-    now: { value: V, unit: I, stored: null },
+    now: { value: V, unit: V, stored: "850 t_CO2e" },
   },
   {
     id: "H12",
@@ -811,10 +827,10 @@ const CASES: AuditCase[] = [
     id: "H13",
     title: "the start of a range whose unit is printed in two forms",
     known:
-      "No range guard is left (it knew the second unit only through the removed word lists); a correct reading is a range, which the field does not accept.",
+      "No range guard is left (it knew the second unit only through the removed word lists); a correct reading is a range, which the field does not accept. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.",
     printed: { value: "1.2", unit: "t CO2e", scope: "Scope 1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: "1.2 t_CO2e" },
   },
   {
     id: "H14",
@@ -880,11 +896,11 @@ const CASES: AuditCase[] = [
     id: "H21",
     title: "a minus applied to a value printed without one",
     known:
-      "The range guard (`RANGE_JOIN`) is removed and code applies the model's sign; whether the dash is a minus is the model's reading.",
+      "The range guard (`RANGE_JOIN`) is removed and code applies the model's sign; whether the dash is a minus is the model's reading. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Scope 1–850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
   },
   {
     id: "H22",
@@ -989,6 +1005,35 @@ const CASES: AuditCase[] = [
     printed: { value: "1", unit: T },
     now: { value: V, unit: I, stored: null },
   },
+  {
+    id: "H37",
+    title: "the digit of a combined scope claimed as the amount",
+    known:
+      "The guard for another number next to a unit in running text is gone, and tCO2e is printed right after the 2; a careful model does not take a scope's digit for the amount, as in H12.",
+    page: "Emissions for Scope 1+2 tCO2e.",
+    printed: { value: "2", unit: T },
+    now: { value: V, unit: V, stored: "2 t_CO2e" },
+  },
+  {
+    id: "H38",
+    title: "a scale in digits after the unit that the model leaves out",
+    known:
+      "The guard for another number next to a unit in running text saw the 000 of the scale and is gone; a careful model returns the scale, which code then cannot place.",
+    page: "Residential 1,200 tCO2e ('000)",
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H39",
+    title: "the start of a range that repeats its scale and unit",
+    known:
+      "The guard for another number next to a unit in running text saw the end of the range and is gone; a careful model reads this as a range, which the field does not accept.",
+    page: "Scope 1 emissions were 1.2 million tonnes CO2e – 1.5 million tonnes CO2e.",
+    printed: { value: "1.2", unit: "tonnes CO2e" },
+    scale: "million",
+    reading: { multiplier: 1_000_000 },
+    now: { value: V, unit: V, stored: "1200000 t_CO2e" },
+  },
 
   // Controls: a fix must leave these as they are.
   {
@@ -1003,14 +1048,6 @@ const CASES: AuditCase[] = [
       rowLabel: "Residential buildings",
     },
     now: { value: V, unit: V, scope: V, rowLabel: V, stored: "1850 t_CO2e" },
-  },
-  {
-    id: "OK2",
-    title: "a Portuguese sentence with one amount",
-    page: "Em 2022, as emissões de Escopo 1 foram de 1.200 tCO2e.",
-    printed: { value: "1.200", unit: T, scope: "Escopo 1", year: "2022" },
-    numberFormat: "de-DE",
-    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "OK3",

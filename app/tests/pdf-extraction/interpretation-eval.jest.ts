@@ -5,7 +5,6 @@ import {
   observationVerdict,
   scoreInterpretations,
   type EvalCase,
-  type Lang,
 } from "./interpretation-scoring";
 import { WRONG_READINGS } from "./fixtures/eval/wrong-readings";
 
@@ -32,13 +31,10 @@ const REMOVED_RULES = [
 // range ("10-15 tCO2e") stays inconclusive under any reading because the unit
 // does not follow its first amount; the "did not reach" bound
 // stays inconclusive only because the NEGATION patch keeps its quantity ["bound"].
-// The Portuguese and Spanish "published after" sentences print a comma between
-// the amount and the year ("1.234.567 tCO2e, segundo ... 2023"), which the
-// same-clause check leaves inconclusive under any reading; the English one has none.
-const WRONG_OUTCOMES: Record<string, number | Record<Lang, number>> = {
+const WRONG_OUTCOMES: Record<string, number> = {
   "RATE wronglyAccepted": 4,
   "LIMIT_PREFIX wronglyAccepted": 5,
-  "PUBLICATION_YEAR wronglyAccepted": { en: 2, pt: 1, es: 1 },
+  "PUBLICATION_YEAR wronglyAccepted": 2,
   "EMISSIONS_SUBJECT wronglyAccepted": 1,
   "EMISSIONS_SUBJECT wronglyRejected": 2,
   "SCOPE_AMOUNT_SUBJECT wronglyAccepted": 1,
@@ -165,10 +161,7 @@ describe("scoring helper", () => {
             (observationVerdict(c, readings[c.id]) === "verified") !==
             (c.expectedObservation === "verified"),
         ).length;
-        const expected = WRONG_OUTCOMES[key];
-        expect(counted).toBe(
-          typeof expected === "number" ? expected : expected[lang],
-        );
+        expect(counted).toBe(WRONG_OUTCOMES[key]);
         expect(score[lang][effect]).toBe(counted);
         expect(score[lang][other]).toBe(0);
       }

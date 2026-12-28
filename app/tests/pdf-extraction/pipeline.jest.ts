@@ -1458,12 +1458,12 @@ describe("checked evidence for a single observation", () => {
   });
 
   it("never improves a field the verifier failed when a check flags it", () => {
-    const flagScope = (observations: CheckedObservation[]): IssueDraft[] =>
+    const flagValue = (observations: CheckedObservation[]): IssueDraft[] =>
       observations.map((o, i) => ({
         id: `i${i + 1}`,
-        code: "scope_unresolved",
+        code: "visual_review_required",
         observationId: o.observationId,
-        field: "scope",
+        field: "value",
       }));
     const text = [
       "| Sector | Scope 1 (tCO2e) | Scope 2 (tCO2e) |",
@@ -1479,13 +1479,16 @@ describe("checked evidence for a single observation", () => {
         quote: "1.25",
         locator: { rowLabel, columnHeader: "Scope 1 (tCO2e)" },
       },
-      { scope: "Scope 2" },
+      { value: "9.99" },
       { scope: "cell", unit: "cell" },
       [],
-      { ...ghgiAdapter, checks: [flagScope] },
+      { ...ghgiAdapter, checks: [flagValue] },
     );
     const [observation] = result.observations;
-    expect(observation.verification.fields.scope?.status).toBe("failed");
+    expect(observation.verification.fields.value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
     expect(observation.verification.status).toBe("failed");
   });
 
@@ -2964,21 +2967,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         ["visual_review_required", "obs_4", "processing"],
       ]);
     });
-
-    it("gives a scope the table gives to another column the kind processing", () => {
-      const result = scope2Cell({ scope: "Scope 1" });
-      expect(result.observations[0].verification.fields.scope?.status).toBe(
-        "failed",
-      );
-      expect(kinds(result)).toContainEqual([
-        "context_mismatch",
-        "scope",
-        "processing",
-      ]);
-      expect(new Set(result.issues.map((i) => i.kind))).toEqual(
-        new Set(["processing"]),
-      );
-    });
   });
 
   describe("an interpretation the field does not accept is excluded", () => {
@@ -3236,11 +3224,11 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("gives a missing unit the kind processing when another claim failed too", () => {
+    it("gives a missing unit the kind processing when another claim is open too", () => {
       const result = scope2Cell({ scope: "Scope 1", unit: null });
       expect(kinds(result)).toEqual(
         expect.arrayContaining([
-          ["context_mismatch", "scope", "processing"],
+          ["visual_review_required", "scope", "processing"],
           ["unsupported_unit", "unit", "processing"],
         ]),
       );
@@ -3252,6 +3240,14 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
   });
 
   describe("every other unproven claim needs more processing", () => {
+    it("gives a scope that only another column's header prints the kind processing", () => {
+      const result = scope2Cell({ scope: "Scope 1" });
+      expect(result.observations[0].verification.fields.scope?.status).toBe(
+        "inconclusive",
+      );
+      expect(kinds(result)).toEqual([OPEN_SCOPE]);
+    });
+
     it("gives the scope and the row label in running text the kind processing", () => {
       const result = run(sampleResponse);
       // The second and fourth amounts follow "Scope1 " and may be the end of a

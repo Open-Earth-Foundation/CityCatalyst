@@ -1,13 +1,14 @@
 /**
  * Decides whether each printed value is on the cited page and whether its
- * context (unit, scope, year, row label, reference) is tied to it. A prose quote
- * is on the page when the normalized page text includes the normalized quote. In
- * running text only a unit can be tied to a value, when it is printed right
- * after it; a scope, a year, a row label or a reference there is always
+ * context (unit, scope, year, row label, reference) is tied to it. A prose
+ * quote is on the page when the normalized page text includes the normalized
+ * quote. In running text only a unit can be tied to a value, when it is printed
+ * right after it; a scope, a year, a row label or a reference there is always
  * inconclusive. In a table the header of the value's own column ties a scope or
  * a year, that header or the value's cell ties a unit, and a row label or a
- * reference has to equal the label cell of the value's row. A wrong "verified"
- * sends a false number to users as checked, so every unclear case resolves to
+ * reference has to equal the label cell of the value's row; a claim with no
+ * such tie is inconclusive. Only a value ends failed. A wrong "verified" sends
+ * a false number to users as checked, so every unclear case resolves to
  * inconclusive or failed, never to verified. A value verifies only when the
  * edges of its printed number are certain from characters alone (see
  * `valueMatches`), and nothing the model returns changes the text its value is
@@ -623,12 +624,11 @@ function verifyTableContext(
       ? { status: "verified", method: "exact_cell" }
       : inconclusive("visual_review_required");
   }
-  if (cites(own, col) && inHeader(own))
-    return { status: "verified", method: "column_header" };
-  // The claim names another column of this table: the value belongs to it.
-  if (table.headers.some((h, i) => i !== col && inHeader(h)))
-    return fail("context_mismatch");
-  return inconclusive("visual_review_required");
+  // A scope or a year that the header of the value's column does not print may
+  // still be right: a header over the row labels can cover the whole table.
+  return cites(own, col) && inHeader(own)
+    ? { status: "verified", method: "column_header" }
+    : inconclusive("visual_review_required");
 }
 
 /**

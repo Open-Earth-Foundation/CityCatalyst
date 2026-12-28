@@ -1475,7 +1475,7 @@ describe("table context", () => {
     expect(v.status).toBe("verified");
   });
 
-  it("records context_mismatch when a Scope 1 claim cites the Scope 2 cell", () => {
+  it("leaves a Scope 1 claim that cites the Scope 2 cell inconclusive", () => {
     const [v] = verify(
       tableObs({
         locator: {
@@ -1487,10 +1487,10 @@ describe("table context", () => {
     );
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
-      status: "failed",
-      issue: "context_mismatch",
+      status: "inconclusive",
+      issue: "visual_review_required",
     });
-    expect(v.status).toBe("failed");
+    expect(v.status).toBe("inconclusive");
   });
 
   it("is inconclusive when two cells match and the locator is missing", () => {
@@ -1614,42 +1614,45 @@ describe("table context", () => {
     });
   });
 
-  // The value verifies whatever symbols its cell prints, so a scope the model
-  // took from another column is a mismatch, as it is for a plain cell.
+  // The value verifies whatever symbols its cell prints. A scope that only
+  // another column's header prints is not tied to it.
   it.each([
     ["(196,407)", "196,407"],
     ["< 50", "50"],
     ["1,200\u20131,500", "1,200"],
-  ])("fails the scope of another column for the cell %j", (cell, value) => {
-    const table = {
-      id: "p46_t1",
-      headers: ["Sector", "Scope 1 (tCO2e)", "Scope 2 (tCO2e)"],
-      rows: [["I.1 Residential buildings", cell, "800"]],
-    };
-    const [v] = verify(
-      obs({
-        value,
-        unit: null,
-        scope: "Scope 2",
-        quote: cell,
-        page: 46,
-        kind: "table",
-        locator: {
-          rowLabel: "I.1 Residential buildings",
-          columnHeader: "Scope 1 (tCO2e)",
-        },
-      }),
-      pageMap({ page: 46, text: "...", tables: [table] }),
-    );
-    expect(v.fields.value).toEqual({
-      status: "verified",
-      method: "exact_cell",
-    });
-    expect(v.fields.scope).toEqual({
-      status: "failed",
-      issue: "context_mismatch",
-    });
-  });
+  ])(
+    "leaves the scope of another column inconclusive for the cell %j",
+    (cell, value) => {
+      const table = {
+        id: "p46_t1",
+        headers: ["Sector", "Scope 1 (tCO2e)", "Scope 2 (tCO2e)"],
+        rows: [["I.1 Residential buildings", cell, "800"]],
+      };
+      const [v] = verify(
+        obs({
+          value,
+          unit: null,
+          scope: "Scope 2",
+          quote: cell,
+          page: 46,
+          kind: "table",
+          locator: {
+            rowLabel: "I.1 Residential buildings",
+            columnHeader: "Scope 1 (tCO2e)",
+          },
+        }),
+        pageMap({ page: 46, text: "...", tables: [table] }),
+      );
+      expect(v.fields.value).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+      expect(v.fields.scope).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
+      });
+    },
+  );
 
   it("does not verify a unit from another data column's header", () => {
     const share = {

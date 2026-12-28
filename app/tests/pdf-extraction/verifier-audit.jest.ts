@@ -12,19 +12,21 @@
  *
  * B4 and C1 to C7 are done with the scope and the year at `inconclusive`: code
  * cannot prove an association in running text, so the second reading decides it.
+ * C9 to C11 are the same in a table: the scope or the year is printed over the
+ * row labels, or its quote is not the whole header of the value's column.
  *
  * A `known` case is a result accepted for stage 1, 2 or 2b: either only a reading
  * mistake by the model produces it, which the second reading catches and code
  * does not, or the model's reading is correct. `known` cases have no target,
- * so look at them again when the guards they depend on leave (stages 2b and 3). H15
- * and H24 are retired ids: a rule now covers them, as cases D10 and B14.
+ * so look at them again when the rules they depend on leave (stage 3). H15, H24,
+ * H54 and H55 are retired ids, now the cases D10, B14, C9 and C10.
  *
  * Every input is written by hand, not captured from a model. The model's answer
  * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, D12, H1 to H3, H5,
  * H12 to H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H35 to H41, H43,
  * H46, H48 and H51 to H53, may be one in B8, B14, H21, H25, H29, H34 and H44,
- * and is correct in every other case, H54 and H55 included: there a correct year
- * ends `failed`. `stored` is the amount after unit conversion.
+ * and is correct in every other case. `stored` is the amount after unit
+ * conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
@@ -462,6 +464,73 @@ const CASES: AuditCase[] = [
     now: { value: V, unit: V, year: V, stored: STORED_1200 },
     expected: { year: V },
   },
+  {
+    id: "C9",
+    todo: "T7",
+    title: "a table year that is the header of the row-label column",
+    page: [
+      "| FY2022 | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: { value: "1,200", unit: T, year: "FY2022" },
+    claimEvidence: { year: "ev_2" },
+    extraEvidence: [
+      {
+        id: "ev_2",
+        page: 1,
+        printedPageLabel: null,
+        kind: "table",
+        quote: "FY2022",
+        locator: { rowLabel: null, columnHeader: "FY2022" },
+      },
+    ],
+    now: { value: V, unit: V, year: I, stored: STORED_1200 },
+    expected: { value: V, unit: V, year: I, stored: STORED_1200 },
+  },
+  {
+    id: "C10",
+    todo: "T7",
+    title:
+      "a table year printed in two column headers and quoted without the rest of the header",
+    page: [
+      "| Sector | FY2022 Scope 1 | FY2022 Scope 2 |",
+      "| --- | --- | --- |",
+      "| Residential buildings | 1,200 | 800 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "FY2022 Scope 1"),
+    printed: { value: "1,200", unit: T, year: "FY2022" },
+    claimEvidence: { year: "ev_2" },
+    extraEvidence: [
+      {
+        id: "ev_2",
+        page: 1,
+        printedPageLabel: null,
+        kind: "table",
+        quote: "FY2022",
+        locator: { rowLabel: null, columnHeader: "FY2022 Scope 1" },
+      },
+    ],
+    // No header prints the unit, so it is inconclusive and nothing is stored.
+    now: { value: V, unit: I, year: I, stored: null },
+    expected: { value: V, year: I },
+  },
+  {
+    id: "C11",
+    todo: "T5",
+    title: "a scope printed over the row labels, next to columns for the years",
+    page: [
+      "| Scope 1 emissions (tCO2e) | 2021 | 2022 |",
+      "| --- | --- | --- |",
+      "| Residential | 1,200 | 1,100 |",
+    ].join("\n"),
+    evidence: cell("Residential", "2021"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2021" },
+    // The unit is open like D11: only the row-label column's header prints it.
+    now: { value: V, unit: I, scope: I, year: V, stored: null },
+    expected: { value: V, scope: I, year: V },
+  },
 
   // 4. Unit.
   {
@@ -780,8 +849,9 @@ const CASES: AuditCase[] = [
   // other number the sentence prints. H33 and H40 to H43: a claim verifies in the
   // header of the value's column, whatever else the header prints. H34 to H36 and
   // H44 to H51: code does not read the units of a column header, nor the place of
-  // a scale in it. H6: a reference is its whole label cell. H52 to H55: code does
-  // not read the shape of a year.
+  // a scale in it. H6: a reference is its whole label cell. H52 and H53: code
+  // does not read the shape of a year. H23, H30, H31 and H53: a scope or a year
+  // that the header of the value's column does not print is inconclusive.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -995,12 +1065,12 @@ const CASES: AuditCase[] = [
     id: "H23",
     title: "a scope from another column than the bracketed amount",
     known:
-      "The bracket rule no longer holds the value back, so the scope from another column reaches the existing table mismatch rule, as a plain cell always did; the model's scope is the mistake.",
+      "The mismatch rule for another column is removed, so a scope taken from another column is inconclusive. The model's scope is the mistake.",
     page: BRACKETED_CELL,
     evidence: cell("Land use", "Scope 1 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, scope: "Scope 2" },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, scope: "failed", stored: null },
+    now: { value: V, unit: I, scope: I, stored: null },
   },
 
   {
@@ -1056,22 +1126,22 @@ const CASES: AuditCase[] = [
     id: "H30",
     title: "a year from another column than the bracketed amount",
     known:
-      "The bracket rule no longer holds the value back, so the year from another column reaches the same existing table mismatch rule as the scope of H23; the model's year is the mistake.",
+      "The mismatch rule for another column is removed, so a year taken from another column is inconclusive, like the scope of H23. The model's year is the mistake.",
     page: BRACKETED_CELL_BY_YEAR,
     evidence: cell("Land use", "2021 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, year: "2022" },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, year: "failed", stored: null },
+    now: { value: V, unit: I, year: I, stored: null },
   },
   {
     id: "H31",
     title: "a scope from another column than the end of a hyphen range",
     known:
-      "The number is now read without the glued hyphen, so the value verifies and the scope from another column reaches the existing table mismatch rule, as in H23.",
+      "The number is read without the glued hyphen, so the value verifies. The mismatch rule for another column is removed, so a scope taken from another column is inconclusive, as in H23. The model's scope is the mistake.",
     page: RANGE_CELL,
     evidence: cell("Residential", "Scope 1 (tCO2e)", "1,100-1,200"),
     printed: { value: "1,200", unit: T, scope: "Scope 2" },
-    now: { value: V, unit: I, scope: "failed", stored: null },
+    now: { value: V, unit: I, scope: I, stored: null },
   },
   {
     id: "H32",
@@ -1367,7 +1437,7 @@ const CASES: AuditCase[] = [
     id: "H53",
     title: "a table year that is not four digits, taken from another column",
     known:
-      "The four-digit rule is removed, so the mismatch rule for another column reaches this year as it reaches a four-digit one (H30). Taking the year from another column is the model's mistake.",
+      "The mismatch rule for another column is removed, so a year of any shape taken from another column is inconclusive, as in H30. The model's year is the mistake.",
     page: [
       "| Sector | FY2022 (tCO2e) | FY2021 (tCO2e) |",
       "| --- | --- | --- |",
@@ -1375,59 +1445,7 @@ const CASES: AuditCase[] = [
     ].join("\n"),
     evidence: cell("Bus", "FY2022 (tCO2e)"),
     printed: { value: "1,200", unit: T, year: "FY2021" },
-    now: { value: V, unit: V, year: "failed", stored: STORED_1200 },
-  },
-  {
-    id: "H54",
-    title: "a table year that is the header of the row-label column",
-    known:
-      "The four-digit rule is removed, so the mismatch rule for another column reaches this year. The reading is correct: the year is printed over the row labels. A four-digit year gives the same result.",
-    page: [
-      "| FY2022 | Scope 1 (tCO2e) |",
-      "| --- | --- |",
-      "| Residential buildings | 1,200 |",
-    ].join("\n"),
-    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
-    printed: { value: "1,200", unit: T, year: "FY2022" },
-    claimEvidence: { year: "ev_2" },
-    extraEvidence: [
-      {
-        id: "ev_2",
-        page: 1,
-        printedPageLabel: null,
-        kind: "table",
-        quote: "FY2022",
-        locator: { rowLabel: null, columnHeader: "FY2022" },
-      },
-    ],
-    now: { value: V, unit: V, year: "failed", stored: STORED_1200 },
-  },
-  {
-    id: "H55",
-    title:
-      "a table year printed in two column headers and quoted without the rest of the header",
-    known:
-      "The four-digit rule is removed, so the mismatch rule for another column reaches this year. The reading is correct: the value's own column prints the year too, but the quote is not the whole header. A four-digit year gives the same result.",
-    page: [
-      "| Sector | FY2022 Scope 1 | FY2022 Scope 2 |",
-      "| --- | --- | --- |",
-      "| Residential buildings | 1,200 | 800 |",
-    ].join("\n"),
-    evidence: cell("Residential buildings", "FY2022 Scope 1"),
-    printed: { value: "1,200", unit: T, year: "FY2022" },
-    claimEvidence: { year: "ev_2" },
-    extraEvidence: [
-      {
-        id: "ev_2",
-        page: 1,
-        printedPageLabel: null,
-        kind: "table",
-        quote: "FY2022",
-        locator: { rowLabel: null, columnHeader: "FY2022 Scope 1" },
-      },
-    ],
-    // No header prints the unit, so it is inconclusive and nothing is stored.
-    now: { value: V, unit: I, year: "failed", stored: null },
+    now: { value: V, unit: V, year: I, stored: STORED_1200 },
   },
 
   // Controls: a fix must leave these as they are.

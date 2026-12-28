@@ -21,7 +21,6 @@ export type FieldStatus = "verified" | "inconclusive" | "failed";
 export type IssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
-  | "context_mismatch"
   | "ambiguous_number_format"
   | "unsupported_unit"
   | "scope_unresolved"

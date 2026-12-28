@@ -854,7 +854,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     },
   );
 
-  it("does not take a unit in brackets in a population header as its scale", () => {
+  it("takes a unit in brackets in a population header as the scale the model says it is", () => {
     const header = "Population 2020 (residents)";
     const result = run(
       {
@@ -884,15 +884,11 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
         { id: "t1", headers: ["City", header], rows: [["Springfield", "5"]] },
       ]),
     );
-    expect(result.observations[0].parsed).toBeNull();
-    expect(result.issues).toContainEqual(
-      expect.objectContaining({
-        detail: expect.objectContaining({ check: "scale_not_in_quote" }),
-      }),
-    );
+    expect(result.observations[0].parsed?.value).toBe("5000000");
+    expect(result.issues).toEqual([]);
   });
 
-  it("leaves a scale in a population header, which code cannot place, inconclusive", () => {
+  it("verifies a scale in a population header", () => {
     const header = "Population ('000)";
     const result = run(
       {
@@ -924,15 +920,11 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "interpretation_unsupported",
+      status: "verified",
+      method: "exact_cell",
     });
-    expect(o.parsed).toBeNull();
-    expect(result.issues).toContainEqual(
-      expect.objectContaining({
-        detail: expect.objectContaining({ check: "scale_not_in_quote" }),
-      }),
-    );
+    expect(o.parsed?.value).toBe("125000");
+    expect(result.issues).toEqual([]);
   });
 
   it("verifies a scale printed right after the amount: 5 mil is 5000", () => {

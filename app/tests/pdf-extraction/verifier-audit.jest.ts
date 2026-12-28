@@ -20,9 +20,10 @@
  * and H24 are retired ids: a rule now covers them, as cases D10 and B14.
  *
  * Every input is written by hand, not captured from a model. The model's answer
- * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, H1 to H3, H5, H12 to
- * H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H37 to H41 and H43, may be one in B8, B14,
- * H21, H25 and H29, and is correct in every other case. `stored` is the amount after unit conversion.
+ * is a reading mistake in A1 to A3, B7, B9, B10, B15, D10, D12, H1 to H3, H5,
+ * H12 to H14, H16 to H20, H22, H23, H26 to H28, H30 to H33, H35 to H41, H43,
+ * H46, H48 and H51, may be one in B8, B14, H21, H25, H29, H34 and H44, and is
+ * correct in every other case. `stored` is the amount after unit conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
  * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
@@ -586,7 +587,7 @@ const CASES: AuditCase[] = [
     evidence: cell("Residential", "Emisiones (toneladas métricas de CO2e)"),
     printed: { value: "1,200", unit: "toneladas métricas de CO2e" },
     reading: { unit: "t_CO2e" },
-    now: { value: V, unit: I, stored: null },
+    now: { value: V, unit: V, stored: STORED_1200 },
     expected: { unit: V },
   },
 
@@ -601,6 +602,34 @@ const CASES: AuditCase[] = [
     reading: { unit: "kt_CO2e", multiplier: 1000 },
     now: { value: I, unit: V, stored: null },
     expected: { value: "not_verified", stored: null },
+  },
+  {
+    id: "D11",
+    todo: "T9",
+    title: "a unit that only the row-label column's header prints",
+    page: [
+      "| Sector (tCO2e) | 2021 | 2022 |",
+      "| --- | --- | --- |",
+      "| Residential buildings | 1,200 | 1,100 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "2021"),
+    printed: { value: "1,200", unit: T, year: "2021" },
+    now: { value: V, unit: I, year: V, stored: null },
+    expected: { unit: V },
+  },
+  {
+    id: "D12",
+    todo: "T9",
+    title: "a cell that prints another unit than its header",
+    page: [
+      "| Sector | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 kg |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)", "1,200 kg"),
+    printed: { value: "1,200", unit: T, scope: "Scope 1" },
+    now: { value: V, unit: I, scope: V, stored: null },
+    expected: { unit: "not_verified", stored: null },
   },
 
   // 5. Symbol guards.
@@ -704,7 +733,8 @@ const CASES: AuditCase[] = [
   // model's unit, quantity, scale and sign readings decide. H25 and H29: a text
   // value is checked by presence. H31 and H32: a number is read without a hyphen
   // glued after a letter or digit. Stage 2b (H37 to H39): no guard for another
-  // number is left next to a unit in running text.
+  // number is left next to a unit in running text. H34 to H36 and H44 to H51: no
+  // rule reads the units or the place of a scale in a column header.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -906,7 +936,7 @@ const CASES: AuditCase[] = [
     id: "H22",
     title: "a header scale the model leaves out",
     known:
-      "The scale guard for a field without conversion (`scaleSignal` in the cell's headers) is removed; a careful model returns the scale, which code then cannot place.",
+      "The scale guard for a field without conversion (`scaleSignal` in the cell's headers) is removed; a careful model returns the scale, as in H47.",
     ...population,
     page: POPULATION_IN_THOUSANDS,
     evidence: cell("Springfield", "Population ('000)", "125"),
@@ -1020,6 +1050,50 @@ const CASES: AuditCase[] = [
       "The other-number guard is removed. A careful model reads a combined scope, which the field does not accept.",
   },
   {
+    id: "H34",
+    title: "a column header that prints two units",
+    known:
+      "The header unit rule is removed. Which of the two units the column uses is the model's reading.",
+    page: [
+      "| Sector | Emissions (tCO2e / ktCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Emissions (tCO2e / ktCO2e)"),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H35",
+    title: "a scale word in the header that the model leaves out",
+    known:
+      "The header unit rule is removed. Leaving out the scale is the model's mistake.",
+    page: UNIT_WITH_SCALE,
+    evidence: cell("Residential", "Emissions (thousand tonnes CO2e)"),
+    printed: { value: "1,200", unit: "tonnes CO2e" },
+    reading: { unit: "t_CO2e" },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H36",
+    title: "a scale word that is elsewhere in the header",
+    known:
+      "The header scale rule is removed. A careful model reads an amount per thousand residents, not a scaled amount.",
+    page: [
+      "| Sector | Emissions per thousand residents (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell(
+      "Residential buildings",
+      "Emissions per thousand residents (tCO2e)",
+    ),
+    printed: { value: "1,200", unit: T },
+    scale: "thousand",
+    reading: { multiplier: 1000 },
+    now: { value: V, unit: V, stored: "1200000 t_CO2e" },
+  },
+  {
     id: "H37",
     title: "the digit of a combined scope claimed as the amount",
     known:
@@ -1103,6 +1177,134 @@ const CASES: AuditCase[] = [
     evidence: cell("Residential buildings", "2021 and 2022 (tCO2e)"),
     printed: { value: "1,200", unit: T, year: "2022" },
     now: { value: V, unit: V, year: V, stored: STORED_1200 },
+  },
+  {
+    id: "H44",
+    title:
+      "a cell that prints another unit than its header, claimed from the cell",
+    known:
+      "The header unit rule is removed. The cell prints the claimed unit right after the value; which of the two units is right is the model's reading.",
+    page: [
+      "| Sector | Scope 1 (kt CO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 tCO2e |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (kt CO2e)", "1,200 tCO2e"),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H45",
+    title: "a cell that prints its own unit under a header without one",
+    known:
+      "The header unit rule and the borrowing rule are removed, and the model's reading is correct.",
+    page: [
+      "| Sector | Scope 1 |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 tCO2e |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1", "1,200 tCO2e"),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H46",
+    title: "the scope's digit in the header claimed as the scale",
+    known:
+      "The header scale rule is removed, so any whole token of the column header counts; a careful model does not take a scope's digit for a scale.",
+    page: [
+      "| Sector | Scope 1 (tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (tCO2e)"),
+    printed: { value: "1,200", unit: T },
+    scale: "1",
+    reading: { multiplier: 1000 },
+    now: { value: V, unit: V, stored: "1200000 t_CO2e" },
+  },
+  {
+    id: "H47",
+    title: "a scale in the header of a field without conversion",
+    known:
+      "The header scale rule, which needed a unit mark, is removed, and the model's reading is correct.",
+    ...population,
+    page: POPULATION_IN_THOUSANDS,
+    evidence: cell("Springfield", "Population ('000)", "125"),
+    printed: { value: "125" },
+    scale: "'000",
+    reading: { multiplier: 1000 },
+    now: { value: V, stored: null },
+  },
+  {
+    id: "H48",
+    title: "a header scale glued to letters that the model leaves out",
+    known:
+      "The header unit rule is removed; a careful model returns the scale.",
+    page: [
+      "| Sector | Scope 1 (000s tCO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Scope 1 (000s tCO2e)"),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H49",
+    title: "a unit in the cell that the field does not list",
+    known:
+      "`modelUnit` is removed, so the unit verifies where it is printed. The model's reading is correct, and the amount is reported as `unsupported_unit`, as in running text.",
+    page: [
+      "| Sector | Energy (MWh) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 MWh |",
+    ].join("\n"),
+    evidence: cell("Residential buildings", "Energy (MWh)", "1,200 MWh"),
+    printed: { value: "1,200", unit: "MWh" },
+    reading: { unit: "other" },
+    now: {
+      value: V,
+      unit: V,
+      stored: null,
+      issues: ["unsupported_unit"],
+    },
+  },
+  {
+    id: "H50",
+    title: "a unit that the cell and its header print in two forms",
+    known:
+      "The header unit rule is removed, and the model's reading is correct.",
+    page: [
+      "| Sector | Scope 1 (tonnes CO2e) |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 tCO2e |",
+    ].join("\n"),
+    evidence: cell(
+      "Residential buildings",
+      "Scope 1 (tonnes CO2e)",
+      "1,200 tCO2e",
+    ),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
+  },
+  {
+    id: "H51",
+    title: "a cell with its own unit under a per capita header",
+    known:
+      "The header unit rule and the borrowing rule are removed; a careful model reads the amount as `per_unit`, which the field does not accept.",
+    page: [
+      "| Sector | Scope 1 per capita |",
+      "| --- | --- |",
+      "| Residential buildings | 1,200 tCO2e |",
+    ].join("\n"),
+    evidence: cell(
+      "Residential buildings",
+      "Scope 1 per capita",
+      "1,200 tCO2e",
+    ),
+    printed: { value: "1,200", unit: T },
+    now: { value: V, unit: V, stored: STORED_1200 },
   },
 
   // Controls: a fix must leave these as they are.

@@ -163,7 +163,7 @@ core knows no domain. On its own it reads only digits, punctuation, whitespace,
 markup and these shapes:
 
 - `verify-evidence.ts`: `LABEL_NUMBER` (a plain list number before a row label:
-  "3.", "2)", "1.1.1"); `BORROWING_HEADER` (an empty or year header).
+  "3.", "2)", "1.1.1").
 - A value verifies only when the edges of its number are certain from
   characters alone. It is inconclusive next to whitespace on the same line that
   may group three digits ("1 850", "Scope 1 850.2", also two spaces or a tab),
@@ -177,6 +177,13 @@ markup and these shapes:
   digit ("CO2e-1.25"), a hyphen-minus or U+2212 is read as part of an exponent,
   so the number after it is not read on its own (audit case B15). In a table, a
   value that fills the cited cell has certain edges.
+- In a table, a unit verifies when the cell prints nothing after the value and
+  the claim is a whole token of the cited header of the value's own column,
+  whatever else that header prints ("tCO2e / ktCO2e", audit case H34), or when
+  the cell prints exactly the claimed unit after the value, whatever its header
+  prints (H44). Any other text after the value ("1,200 kg", "1,200 (tCO2e)")
+  leaves the unit inconclusive (D12), and so does a unit that only the row-label
+  column's header prints (D11).
 - In a table, a scope or a year verifies when it is printed in the cited header
   of the value's own column, whatever else that header prints ("Scope 1 + 2",
   audit case H33). In running text a scope or a year is always inconclusive:
@@ -188,22 +195,13 @@ Everything domain-specific comes from the field's adapter:
   `rowLabelNumber` (a reference numeral a row label claim may leave out) and
   `reference` (the shape of a reference, so a row label that prints another one
   covers more).
-- `UnitConversion.unitMark` (optional): the notation that ends every unit of
-  a conversion, for units printed as one to three letter words or symbols
-  and then the mark. The verifier finds units in column headers by it. A marked
-  unit in a column header that is not the model's printed
-  unit leaves the unit claim inconclusive. Without a mark (or without a
-  conversion) the unit claim is checked only where it is printed.
 - `UnitConversion.rules`: its keys are the units the model chooses from in
   `interpretation.unit`, with `other` and `unclear` (`unitReadings`,
   `buildCandidateSchema`). The key exists only when the adapter declares the
   unit claim and a field has a conversion. The prompt text that says what each
-  unit is is the adapter's. The only unit text code knows is the model's own
-  `printed.unit`, compared with whitespace removed ("t CO2e" is "tCO2e"). A
-  reading the field does not list raises `unsupported_unit` once the value and
-  unit claims are both verified. Under a column header with the unit mark, or
-  for a unit printed in the value's cell, such a reading maps to nothing and
-  the claim ends `inconclusive` instead.
+  unit is is the adapter's. A reading the field does not list raises
+  `unsupported_unit` once the value and unit claims are both verified, in a
+  table too (audit case H49).
 - `buildCandidateSchema`'s `scopeReadings`: the readings the model chooses
   from in `interpretation.scope`, which exists only when the adapter declares
   the scope claim. The prompt text that teaches them is the adapter's.
@@ -214,25 +212,20 @@ Everything domain-specific comes from the field's adapter:
   is worth in `interpretation.multiplier` (a power of ten from 10 to 10^12,
   which the schema enforces), the others in `quantity`, whose kinds the field
   accepts or not (`acceptedQuantities`). Code checks only that the model's
-  scale string is printed right after the amount in the quote, with
-  only whitespace between and no letter or digit glued after it, or, for a
-  table cell, in the cited column header where it can scale the column: right
-  before a unit ("million tonnes CO2e"), right after one ("tCO2e
-  (thousands)") or as the whole of a bracket group ("(thousands)"), by
-  position and punctuation only, and only for a field whose conversion has a
-  unit mark (a population header's "(residents)" could be a unit). Then it
+  scale string is printed right after the amount in the quote, with only
+  whitespace between and no letter or digit glued after it, or, for a table
+  cell, as a whole token anywhere in the cited column header. Whether a header
+  text is a scale of the column is the model's reading (H36, H46). Then it
   multiplies the parsed value exactly. A scale without a multiplier, a
   multiplier without a scale, a scale printed elsewhere ("5 distritos y 3
   millones", "tCO2e (millions)") or a scale that is also a whole token inside
   the model's own unit text ("thousand" with "thousand tonnes CO2e") leaves the
-  value inconclusive. A unit
-  verifies after the model's own scale, in prose ("1,2 millones tCO2e"), in a
-  cell and in a column header ("million tonnes CO2e"); any other word right
-  before a header unit ("thousand tonnes CO2e" without the model's scale)
-  leaves that unit inconclusive. Accepted until the second reading (PR 3): a
-  range, limit, share or rate the model reads as absolute verifies, and a
-  scale it leaves out goes unnoticed, so "Población: 5 millones." with no
-  scale verifies 5, and 1.25 under "Scope 1 tCO2e (thousands)" with no scale
+  value inconclusive. A unit verifies after the model's own scale, in prose
+  ("1,2 millones tCO2e"), in a cell and in a column header ("million tonnes
+  CO2e"). Accepted until the second reading (PR 3): a range, limit, share or
+  rate the model reads as absolute verifies, and a scale it leaves out goes
+  unnoticed, so "Población: 5 millones." with no scale verifies 5, and 1.25
+  under "Scope 1 tCO2e (thousands)" or "Scope 1 (thousand tCO2e)" with no scale
   verifies 1.25 t. The regression examples are in `two-field-adapter.jest.ts`
   (English, Spanish, Portuguese), `pipeline.jest.ts` (emissions) and the
   `SCALE` evaluation cases.
@@ -246,8 +239,7 @@ The GHGI adapter supplies:
 - `adapters/ghgi-inventory/prompt.md`: how to read `interpretation.scope` and
   `interpretation.unit` (which printed forms are each listed unit).
 - `adapters/ghgi-inventory/units.ts`: the listed units (`t_CO2e`, `kg_CO2e`,
-  `kt_CO2e`, `Mt_CO2e`) with their conversion rules, and the CO2e mark (`CO2e`
-  or `CO2eq`) as `unitMark`. It holds no unit word.
+  `kt_CO2e`, `Mt_CO2e`) with their conversion rules. It holds no unit word.
 - `adapters/ghgi-inventory/checks.ts`: `checkScopeResolved` reads
   `interpretation.scope`, not the printed text.
 

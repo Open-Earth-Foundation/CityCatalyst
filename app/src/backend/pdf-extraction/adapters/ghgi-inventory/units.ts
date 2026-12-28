@@ -3,9 +3,6 @@
 // each one is.
 import type { UnitConversion } from "../../contracts";
 
-// The CO2e basis a unit prints: the notation CO2e or CO2eq, never a word.
-const CO2E_MARK = /CO[2₂][\s-]?e(?:q)?/i;
-
 export const co2eConversion: UnitConversion = {
   target: "t_CO2e",
   // A Map, not an object literal: the unit comes from model output, and a
@@ -18,5 +15,4 @@ export const co2eConversion: UnitConversion = {
       Mt_CO2e: { rule: "Mt_to_t@1", places: 6 },
     }),
   ),
-  unitMark: CO2E_MARK,
 };

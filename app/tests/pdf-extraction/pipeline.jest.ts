@@ -573,19 +573,19 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized?.value).toBe(normalized);
   });
 
-  it("leaves a unit the cell and its header print in two forms inconclusive", () => {
-    // Code knows only the model's printed unit, "tonnes CO₂e"; that the
-    // header's tCO2e is the same unit would be a reading.
+  it("verifies a unit the cell and its header print in two forms", () => {
+    // The cell prints the claimed unit right after the value; the header is not
+    // read for it.
     const observation = table("−1.250,50 tonnes CO₂e", {
       value: "−1.250,50",
       unit: "tonnes CO₂e",
     });
     expect(observation.verification.fields.value?.status).toBe("verified");
     expect(observation.verification.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "exact_cell",
     });
-    expect(observation.normalized).toBeNull();
+    expect(observation.normalized?.value).toBe("-1250.5");
   });
 
   function prose(
@@ -907,10 +907,8 @@ describe("checked evidence for a single observation", () => {
     });
   });
 
-  // Without the model's scale the header unit stays unread; "million tonnes"
-  // is no unit: code reads no scale word.
+  // "million tonnes" is no unit the field lists, and "thousand" is not printed.
   it.each([
-    [{ unit: "tonnes CO2e" }, null],
     [{ unit: "million tonnes CO2e" }, null],
     [{ unit: "tonnes CO2e", scale: "thousand" }, 1000],
   ])(
@@ -927,9 +925,8 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  // A header scale counts only where it can scale the column: right before
-  // the unit, right after it, or as the whole of a bracket group. Code finds
-  // it by position and punctuation only.
+  // The model's scale counts anywhere in the cited column header, as a whole
+  // token. Whether it scales the column is the model's reading.
   it.each([
     ["Scope 1 tCO2e (thousands)", "thousands"],
     ["Scope 1 (thousands) (tCO2e)", "thousands"],
@@ -946,50 +943,46 @@ describe("checked evidence for a single observation", () => {
   });
 
   it.each(["Scope", "1"])(
-    "does not take %j from Scope 1 (tCO2e) as the header's scale",
+    "takes %j from Scope 1 (tCO2e) as the scale the model says it is",
     (scale) => {
-      const result = checkResult(
-        [
-          "| Sector | Scope 1 (tCO2e) |",
-          "| --- | --- |",
-          "| " + rowLabel + " | 1.25 |",
-        ].join("\n"),
-        {
-          id: "cell",
-          page: 1,
-          kind: "table",
-          quote: "1.25",
-          locator: { rowLabel, columnHeader: "Scope 1 (tCO2e)" },
-        },
+      const observation = scaledCell(
+        "Scope 1 (tCO2e)",
+        "1.25",
         { unit: "tCO2e", scale },
-        { scope: "cell", unit: "cell" },
-        [],
-        ghgiAdapter,
-        { ...AFFIRMED_AMOUNT, multiplier: 1000 },
+        1000,
       );
-      const [observation] = result.observations;
-      expect(observation.verification.status).not.toBe("verified");
-      expect(observation.normalized).toBeNull();
-      expect(result.issues).toContainEqual(
-        expect.objectContaining({
-          detail: expect.objectContaining({ check: "scale_not_in_quote" }),
-        }),
-      );
+      expect(observation.verification.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1250");
     },
   );
 
-  it("accepts a header scale the model leaves out until the second reading (PR 3)", () => {
-    // Accepted until PR 3: code reads no scale word, so 1.25 under
-    // "Scope 1 tCO2e (thousands)" with no scale from the model is 1.25 t.
+  it("does not take a part of a header word as the scale", () => {
     const observation = scaledCell(
-      "Scope 1 tCO2e (thousands)",
+      "Scope 1 (tCO2e, thousands)",
       "1.25",
-      { unit: "tCO2e" },
-      null,
+      { unit: "tCO2e", scale: "thousand" },
+      1000,
     );
-    expect(observation.verification.status).toBe("verified");
-    expect(observation.normalized?.value).toBe("1.25");
+    expect(observation.verification.fields.value).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_unsupported",
+    });
+    expect(observation.normalized).toBeNull();
   });
+
+  // Accepted until PR 3: code reads no scale word, so 1.25 under
+  // "Scope 1 tCO2e (thousands)" with no scale from the model is 1.25 t.
+  it.each([
+    ["Scope 1 tCO2e (thousands)", "tCO2e"],
+    [MILLION_HEADER, "tonnes CO2e"],
+  ])(
+    "accepts a scale in %j that the model leaves out until the second reading (PR 3)",
+    (header, unit) => {
+      const observation = scaledCell(header, "1.25", { unit }, null);
+      expect(observation.verification.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
 
   it.each([
     ["1,200", "t", "1,200 t – 1,500 tonnes CO2e"],
@@ -1056,7 +1049,8 @@ describe("checked evidence for a single observation", () => {
     ["Scope 1 per capita", "1.25 tCO2e"],
     ["Scope 1 (thousand tonnes CO2e)", "1.25 tCO2e"],
     ["Scope 1 (million tonnes CO2e)", "1.25 tCO2e"],
-  ])("blocks a cell unit contradicted by %s", (columnHeader, cell) => {
+    ["Scope 1", "1.25 tCO2e"],
+  ])("verifies a cell's own unit under %s", (columnHeader, cell) => {
     const observation = table(
       cell,
       {},
@@ -1064,21 +1058,11 @@ describe("checked evidence for a single observation", () => {
       [],
       columnHeader,
     );
-    expect(observation.verification.fields.unit?.status).not.toBe("verified");
-    expect(observation.normalized).toBeNull();
-  });
-
-  it("leaves a cell's own unit under a worded header inconclusive (code reads no header word)", () => {
-    // "Scope 1 per capita" would make "1.25 tCO2e" a rate.
-    const observation = table(
-      "1.25 tCO2e",
-      { unit: "tCO2e" },
-      { scope: "cell", unit: "cell" },
-      [],
-      "Scope 1",
-    );
-    expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-    expect(observation.normalized).toBeNull();
+    expect(observation.verification.fields.unit).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+    expect(observation.normalized?.value).toBe("1.25");
   });
 
   it("requires the printed unit in its own cell citation when the header has no unit", () => {

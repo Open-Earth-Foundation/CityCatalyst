@@ -1517,7 +1517,7 @@ describe("table context", () => {
     });
   });
 
-  it("does not lend a unit printed in another header to a worded column (code reads no header word)", () => {
+  it("does not lend a unit printed in another header to the value's column", () => {
     const withUnit = {
       id: "p46_t1",
       headers: ["Sector (tCO2e)", "Scope 1", "Scope 2"],
@@ -1686,27 +1686,46 @@ describe("table context", () => {
     });
   });
 
-  // A word before the unit that is not the model's scale may scale it,
-  // in any language.
+  // The reading fits each claimed unit, but in the Gg row the claim itself is a
+  // mistake: it comes from another column.
+  const unitClaimedUnder = (headers: string[], unit: string) =>
+    verify(
+      tableObs({ unit, unitReading: "t_CO2e" }),
+      pageMap({
+        page: 46,
+        text: "...",
+        tables: [
+          {
+            id: "p46_t1",
+            headers,
+            rows: [["I.1 Residential buildings", "196,407"]],
+          },
+        ],
+      }),
+    )[0];
+
   it.each([
-    [["Sector", "Scope 1 (thousand tonnes CO2e)"], "tonnes CO2e"],
-    [["Sector", "Escopo 1 (mil toneladas CO2e)"], "toneladas CO2e"],
+    ["Scope 1 (thousand tonnes CO2e)", "tonnes CO2e"],
+    ["Escopo 1 (mil toneladas CO2e)", "toneladas CO2e"],
+  ])(
+    "verifies the unit in the header %j after a word the model left out",
+    (header, unit) => {
+      const v = unitClaimedUnder(["Sector", header], unit);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+    },
+  );
+
+  it.each([
     [["Sector (tCO2e)", "Scope 1 (Gg CO2e)"], "tCO2e"],
     [["Sector (thousand tonnes CO2e)", ""], "tonnes CO2e"],
   ])(
-    "does not verify a unit from the unreadable header in %j",
+    "does not verify a unit that the value's own header does not print in %j",
     (headers, unit) => {
-      const table = {
-        id: "p46_t1",
-        headers,
-        rows: [["I.1 Residential buildings", "196,407"]],
-      };
-      const [v] = verify(
-        // The reading fits each claimed unit, but in the Gg row the claim itself
-        // is a mistake: it comes from another column. The header stops them all.
-        tableObs({ unit, unitReading: "t_CO2e" }),
-        pageMap({ page: 46, text: "...", tables: [table] }),
-      );
+      const v = unitClaimedUnder(headers, unit);
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual({
         status: "inconclusive",
@@ -1728,14 +1747,12 @@ describe("table context", () => {
   };
 
   it.each([
-    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
-    [["Sector", "Scope 1 (000s tCO2e)"]],
-    [["Sector", "Scope 1 (1000s tCO2e)"]],
     [["Sector (tCO2e)", "Scope 1 ('000)"]],
     [["Sector (tCO2e)", "Scope 1 (x1000)"]],
     [["Sector (tCO2e)", "Scope 1 [\u00d710\u00b3]"]],
+    [["Sector (tCO2e) (000s)", ""]],
   ])(
-    "does not verify tCO2e after unknown letters or away from the column in %j",
+    "does not verify tCO2e that only the row-label column's header prints in %j",
     (headers) => {
       const v = unitUnder(headers);
       expect(v.fields.value?.status).toBe("verified");
@@ -1750,6 +1767,9 @@ describe("table context", () => {
     [["Sector", "Scope 1 (x1000 tCO2e)"]],
     [["Sector", "Scope 1 ('000 tCO2e)"]],
     [["Sector", "Scope 1 (\u2019000 tCO2e)"]],
+    [["Sector", "Scope 1 (\u2019000s tCO2e)"]],
+    [["Sector", "Scope 1 (000s tCO2e)"]],
+    [["Sector", "Scope 1 (1000s tCO2e)"]],
     [["Sector ('000)", "Scope 1 (tCO2e)"]],
   ])(
     "verifies tCO2e under a multiplier the model left out in %j",
@@ -1943,13 +1963,9 @@ describe("verifyObservations, spaced scope label and marks (R23)", () => {
   });
 });
 
-describe("verifyObservations, conversion without a unit mark", () => {
-  // Without the mark the core cannot find units in headers or after amounts:
-  // the unit claim is checked only where it is printed, and what is printed
-  // around it is the model's reading.
-  const [ghgiField] = ghgiAdapter.fields;
-  const { unitMark: _mark, ...conversion } = ghgiField.conversion!;
-  const noMark: AdapterField[] = [{ ...ghgiField, conversion }];
+describe("verifyObservations, what is printed around a unit or an amount", () => {
+  // The unit claim is checked only where it is printed. What is printed around
+  // it, or around the amount, is the model's reading.
   const INCONCLUSIVE = {
     status: "inconclusive",
     issue: "visual_review_required",
@@ -1980,16 +1996,14 @@ describe("verifyObservations, conversion without a unit mark", () => {
     ] as const;
 
   it.each([
-    ["thousand t CO2e", IN_HEADER, INCONCLUSIVE],
-    ["t CO2e/cap", IN_HEADER, IN_HEADER],
-    ["kt CO2e", INCONCLUSIVE, INCONCLUSIVE],
+    ["thousand t CO2e", IN_HEADER],
+    ["t CO2e/cap", IN_HEADER],
+    ["kt CO2e", INCONCLUSIVE],
   ])(
     "verifies the unit under %j only when the header prints it",
-    (header, unit, withMark) => {
-      const [v] = verify(...tableCell(header), noMark);
+    (header, unit) => {
+      const [v] = verify(...tableCell(header));
       expect(v.fields.unit).toEqual(unit);
-      // The GHGI field, with its mark, also reads the word before the unit.
-      expect(verify(...tableCell(header))[0].fields.unit).toEqual(withMark);
     },
   );
 
@@ -1998,7 +2012,6 @@ describe("verifyObservations, conversion without a unit mark", () => {
     const [v] = verify(
       obs({ value: "1,200", unit: null, scope: null, quote: text }),
       pageMap({ page: 1, text, tables: [] }),
-      noMark,
     );
     expect(v.fields.value).toEqual({
       status: "verified",
@@ -2260,7 +2273,7 @@ describe("the unit a printed unit is", () => {
     ).toEqual({ status: "verified", method: "column_header" });
   });
 
-  it("verifies a header unit glued to its mark after the model's own scale", () => {
+  it("verifies a header unit after the model's own scale", () => {
     expect(
       inTable("Scope 1 (thousand tCO2e)", "1,200", {
         scale: "thousand",
@@ -2270,21 +2283,37 @@ describe("the unit a printed unit is", () => {
     ).toEqual({ status: "verified", method: "column_header" });
   });
 
+  it("verifies a unit in a header that prints a second one", () => {
+    expect(inTable("Scope 1 (tCO2e / ktCO2e)", "1,200", {})).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("verifies a unit in the cell that its header prints in another form", () => {
+    expect(inTable("Scope 1 (tonnes CO2e)", "1,200 tCO2e", {})).toEqual({
+      status: "verified",
+      method: "exact_cell",
+    });
+  });
+
+  it("leaves a unit under a header that prints another one inconclusive", () => {
+    expect(inTable("Scope 1 (kt CO2e)", "1,200", { unit: "t CO2e" })).toEqual(
+      INCONCLUSIVE,
+    );
+  });
+
+  // A bracket around the unit is not unwrapped, and a cell that prints anything
+  // but the claim after its value does not take the header's unit.
   it.each([
-    ["a second unit", "Scope 1 (tCO2e / ktCO2e)", "1,200", "tCO2e"],
-    ["another unit", "Scope 1 (kt CO2e)", "1,200", "t CO2e"],
-    [
-      "the unit in another form than the cell",
-      "Scope 1 (tonnes CO2e)",
-      "1,200 tCO2e",
-      "tCO2e",
-    ],
+    ["1,200 (tCO2e)"],
+    ["1,200 tCO2e/cap"],
+    ["1,200 kg"],
+    ["1,200 *a*"],
   ])(
-    "leaves the unit under a header with %s inconclusive",
-    (_what, header, cell, unit) => {
-      expect(inTable(header, cell, { unit, unitReading: "t_CO2e" })).toEqual(
-        INCONCLUSIVE,
-      );
+    "leaves tCO2e inconclusive for the cell %j under a tCO2e header",
+    (cell) => {
+      expect(inTable("Scope 1 (tCO2e)", cell, {})).toEqual(INCONCLUSIVE);
     },
   );
 
@@ -2563,6 +2592,7 @@ describe("a column header with its own unit (R31)", () => {
     ["Scope 1 kWh"],
     ["Scope 1 MWh"],
     ["Scope 1 GJ"],
+    ["2022"],
   ])("does not lend the row-label header's unit to %j", (header) => {
     const v = unitFor(header);
     expect(v.fields.value?.status).toBe("verified");
@@ -2576,13 +2606,6 @@ describe("a column header with its own unit (R31)", () => {
     expect(unitFor("Scope 1 MtCO2e").fields.unit).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
-    });
-  });
-
-  it("still lends tCO2e to a plain year column", () => {
-    expect(unitFor("2022").fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
     });
   });
 });
@@ -2627,7 +2650,6 @@ describe("a multiplier right after the unit (R32)", () => {
   it.each([
     [["Sector", "Scope 1 (tCO2e) (x1000)"]],
     [["Sector", "Scope 1 tCO2e ('000)"]],
-    [["Sector (tCO2e) (000s)", ""]],
   ])(
     "verifies the unit before a header multiplier the model left out: %j",
     (headers) => {
@@ -2686,6 +2708,7 @@ describe("a table cell that prints its own unit (R33)", () => {
     ["Scope 1", "12.5 kt", "12.5"],
     ["Scope 1", "12.5 MWh", "12.5"],
     ["Scope 1", "1,200 t", "1,200"],
+    ["2022", "1,200", "1,200"],
   ])(
     "does not lend the row-label header's unit to %j cell %j",
     (header, cell, value) => {
@@ -2697,13 +2720,6 @@ describe("a table cell that prints its own unit (R33)", () => {
       });
     },
   );
-
-  it("still lends tCO2e to a plain numeric cell", () => {
-    expect(unitForCell("2022", "1,200", "1,200").fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
-    });
-  });
 });
 
 describe("a ratio column (R34)", () => {
@@ -2742,6 +2758,7 @@ describe("a ratio column (R34)", () => {
     ["Scope 1 growth rate"],
     ["Scope 1 intensity"],
     ["Scope 1 index"],
+    ["2022"],
   ])("does not lend the row-label header's unit to %j", (header) => {
     const v = unitFor(header);
     expect(v.fields.value?.status).toBe("verified");
@@ -2750,16 +2767,9 @@ describe("a ratio column (R34)", () => {
       issue: "visual_review_required",
     });
   });
-
-  it("still lends tCO2e to a plain year column", () => {
-    expect(unitFor("2022").fields.unit).toEqual({
-      status: "verified",
-      method: "column_header",
-    });
-  });
 });
 
-describe("columns that may borrow the row-label unit (R35)", () => {
+describe("no column borrows the row-label unit (R35)", () => {
   const unitFor = (header: string, cell = "12.5") =>
     verify(
       obs({
@@ -2800,13 +2810,16 @@ describe("columns that may borrow the row-label unit (R35)", () => {
     ["HFCs"],
     ["Scope 1 total"],
     ["Notes"],
-    // Code reads no header word, so a scope or total column borrows nothing.
     ["Scope 1"],
     ["scope3"],
     ["Total"],
     ["**Scope 1**"],
     ["Escopo 1"],
     ["Alcance 2"],
+    ["2022"],
+    ["**2022**"],
+    ["_2022_"],
+    [""],
   ])("does not lend the row-label unit to a column headed %j", (header) => {
     const v = unitFor(header);
     expect(v.fields.value?.status).toBe("verified");
@@ -2816,22 +2829,14 @@ describe("columns that may borrow the row-label unit (R35)", () => {
     });
   });
 
-  it.each([["2022"], ["**2022**"], ["_2022_"], [""]])(
-    "lends the row-label unit to a column headed %j",
-    (header) => {
-      expect(unitFor(header).fields.unit).toEqual({
-        status: "verified",
-        method: "column_header",
-      });
-    },
-  );
-
   it.each([["**12.5**"], ["-12.5"]])(
-    "lends the row-label unit to the bare cell %j",
+    "does not lend the row-label unit to the bare cell %j",
     (cell) => {
-      expect(unitFor("2022", cell).fields.unit).toEqual({
-        status: "verified",
-        method: "column_header",
+      const v = unitFor("2022", cell);
+      expect(v.fields.value?.status).toBe("verified");
+      expect(v.fields.unit).toEqual({
+        status: "inconclusive",
+        issue: "visual_review_required",
       });
     },
   );
@@ -2875,7 +2880,7 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
     ["Energy (MWh/yr)", "1,200", IN_HEADER],
     ["Energy (MWh per capita)", "1,200", IN_HEADER],
     ["Energy (MWh)", "1,200", IN_HEADER],
-    ["Energy (MWh)", "1,200 MWh", IN_HEADER],
+    ["Energy (MWh)", "1,200 MWh", { status: "verified", method: "exact_cell" }],
   ])(
     "checks the claim MWh under %s, cell %s, where it is printed",
     (header, cell, unit) => {
@@ -2908,12 +2913,15 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
     expect(v.fields.value?.status).toBe("verified");
   });
 
-  it("does not verify a unit the GHGI field cannot convert", () => {
+  it("does not verify a unit without a reading on the GHGI field", () => {
     const [v] = verify(
       energyCell("Energy (MWh)", "1,200 MWh"),
       energyTable("Energy (MWh)", "1,200 MWh"),
     );
-    expect(v.fields.unit).toEqual(INCONCLUSIVE);
+    expect(v.fields.unit).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
   });
 
   it("throws for an observation whose field the adapter does not declare", () => {

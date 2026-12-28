@@ -8,19 +8,18 @@
  * when the edges of its printed number are certain from characters alone (see
  * `valueMatches`), and nothing the model returns changes the text its value is
  * read from. Code does mechanical checks on digits, punctuation and whitespace
- * and on the notation the field's adapter supplies (`labelNotation`, a
- * conversion's `unitMark`), as listed in tests/pdf-extraction/fixtures/README.md.
- * It knows no domain and reads no word of any language, nor the symbols around
- * a number: whether they make it a bound ("< 50"), a range ("1,200 – 1,500"),
- * an approximation, a share, a rate, a scaled amount ("'000") or a negative in
- * brackets, which date a year is, which scope a printed scope names and which
- * unit a printed unit is are the model's interpretation
- * (`interpretation.quantity`, `sign`, `multiplier` with `printed.scale`,
- * `period`, `scope`, `unit`), checked in interpretation.ts. Those checks find
- * only a reading that does not fit what is printed, such as a scale that is
- * not printed where it can scale the value or a `positive` sign on a printed
- * minus. Until a second reading exists, a wrong reading that fits the print
- * is not caught.
+ * and on the notation the field's adapter supplies (`labelNotation`), as listed
+ * in tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no
+ * word of any language, nor the symbols around a number: whether they make it a
+ * bound ("< 50"), a range ("1,200 – 1,500"), an approximation, a share, a rate,
+ * a scaled amount ("'000") or a negative in brackets, which date a year is,
+ * which scope a printed scope names and which unit a printed unit is are the
+ * model's interpretation (`interpretation.quantity`, `sign`, `multiplier` with
+ * `printed.scale`, `period`, `scope`, `unit`), checked in interpretation.ts.
+ * Those checks find only a reading that does not fit what is printed, such as a
+ * scale that is neither right after the value nor in its column header, or a
+ * `positive` sign on a printed minus. Until a second reading exists, a wrong
+ * reading that fits the print is not caught.
  */
 import type {
   AdapterField,
@@ -30,11 +29,9 @@ import type {
   FieldStatus,
   IssueDraft,
   LabelNotation,
-  UnitConversion,
 } from "./contracts";
 import { CLAIM_FIELDS, fieldById, UNIT_READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
-import { plainUnit } from "./normalize";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import {
   defaultTextMatch,
@@ -55,53 +52,15 @@ export interface ObservationVerification {
   issues: IssueDraft[];
 }
 
-/**
- * The units code knows for one observation: a unit text to the unit it is, or
- * null when code does not know it. For a field with a conversion the only unit
- * known is the model's own (see `modelUnit`). Fields without one read unit text
- * through `plainUnit`.
- */
-type UnitVocabulary = (printed: string | null) => string | null;
-
-/**
- * The unit vocabulary of a field with a conversion: a text that prints the
- * model's own unit (`printed.unit`), whitespace aside ("t CO2e" and "tCO2e"),
- * is the unit the model reads it as, when the field lists that unit. Any other
- * text is unknown: which unit it is would be a reading.
- */
-function modelUnit(
-  printedUnit: string | null,
-  unitReading: string | null,
-  conversion: UnitConversion,
-  tm: TextMatch,
-): UnitVocabulary {
-  const bare = (text: string) => tm.normalize(text).replace(/\s+/g, "");
-  const own = printedUnit === null ? "" : bare(printedUnit);
-  if (own === "" || unitReading === null || !conversion.rules.has(unitReading))
-    return () => null;
-  return (text) => (text !== null && bare(text) === own ? unitReading : null);
-}
-
 /** A field's `LabelNotation`, its regexes compiled once with fixed flags. */
 interface LabelPatterns {
   /** The reference numeral at the start of a row label, with its spaces. */
   rowLabelNumber: RegExp | null;
   reference: RegExp | null;
 }
-/** The regexes built from a conversion's `unitMark`, compiled once. */
-interface UnitPatterns {
-  /** Every mark in a header, for `matchAll`. */
-  inHeader: RegExp;
-  /** Whether a header prints the mark. */
-  inText: RegExp;
-  /** The unit right after an amount: up to three letter words, then the mark. */
-  afterAmount: RegExp;
-}
-/** What one field's adapter supplies: its label notation and its unit mark. */
+/** What one field's adapter supplies: its label notation. */
 interface FieldReading {
   label: LabelPatterns;
-  /** Null without a conversion or a mark. */
-  unit: UnitPatterns | null;
 }
 
 function labelPatterns(notation: LabelNotation): LabelPatterns {
@@ -114,28 +73,12 @@ function labelPatterns(notation: LabelNotation): LabelPatterns {
   };
 }
 
-function unitPatterns(mark: RegExp): UnitPatterns {
-  const m = `(?:${mark.source})`;
-  return {
-    inHeader: new RegExp(m, "giu"),
-    inText: new RegExp(m, "iu"),
-    afterAmount: new RegExp(
-      `^\\s*([\\p{L}]+(?:\\s+[\\p{L}]+){0,2}\\s*${m})(?![\\p{L}\\p{N}])`,
-      "iu",
-    ),
-  };
-}
-
 // Each field's patterns are compiled once, on its first observation.
 const FIELD_PATTERNS = new WeakMap<AdapterField, FieldReading>();
 function fieldPatterns(field: AdapterField): FieldReading {
   let patterns = FIELD_PATTERNS.get(field);
   if (!patterns) {
-    const mark = field.conversion?.unitMark;
-    patterns = {
-      label: labelPatterns(field.labelNotation ?? {}),
-      unit: mark ? unitPatterns(mark) : null,
-    };
+    patterns = { label: labelPatterns(field.labelNotation ?? {}) };
     FIELD_PATTERNS.set(field, patterns);
   }
   return patterns;
@@ -663,7 +606,6 @@ function verifyTableContext(
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
-  units: UnitVocabulary,
 ): FieldOutcome {
   if (evidence?.kind !== "table" || evidence.page !== ev.page)
     return inconclusive("visual_review_required");
@@ -724,62 +666,17 @@ function verifyTableContext(
   const own = table.headers[col];
   const printedScale = scale === null ? null : tm.normalize(scale);
   if (field === "unit") {
-    const claimed = units(claim);
-    const cellText = tm.normalize(table.rows[row][col]);
-    const bare = BARE_NUMBER.test(cellText);
-    const inlineUnit = bare
-      ? null
-      : printedCellUnit(cellText, value, tm, printedScale);
-    if (!bare && (!claimed || units(inlineUnit) !== claimed))
-      return inconclusive("visual_review_required");
-
-    const { unit } = reading;
-    const ownHeader = inspectUnitHeader(
-      tm.normalize(own),
-      units,
-      unit,
-      printedScale,
-    );
-    const labelHeader = inspectUnitHeader(
-      tm.normalize(table.headers[0]),
-      units,
-      unit,
-      printedScale,
-    );
-    // A header that prints the conversion's unit mark names a unit.
-    const namesUnit = (header: string) => unit?.inText.test(header) ?? false;
-    const compatible = (found: string[]) =>
-      claimed !== null && found.length > 0 && found.every((u) => u === claimed);
-    if (ownHeader.qualified || (namesUnit(own) && !compatible(ownHeader.units)))
-      return inconclusive("visual_review_required");
-
-    // A row-label unit applies only to an otherwise unqualified data column.
-    const plain = BORROWING_HEADER.test(
-      tm
-        .normalize(own)
-        .replace(/[_[\]]/g, "")
-        .trim(),
-    );
-    const compatibleLabel =
-      !namesUnit(table.headers[0]) ||
-      (!labelHeader.qualified && compatible(labelHeader.units));
-    const ownCitesUnit = cites(own, col) && inHeader(own);
-    const labelCitesUnit =
-      plain &&
-      bare &&
-      compatibleLabel &&
-      cites(table.headers[0], 0) &&
-      inHeader(table.headers[0]);
-    if (ownCitesUnit || labelCitesUnit)
-      return { status: "verified", method: "column_header" };
-
-    if (
-      inlineUnit === tm.normalize(claim) &&
-      sharesValueCell &&
-      (compatible(ownHeader.units) || (plain && compatibleLabel))
-    )
-      return { status: "verified", method: "exact_cell" };
-    return inconclusive("visual_review_required");
+    const cell = tm.normalize(table.rows[row][col]);
+    const after = afterValueInCell(cell, value, tm, printedScale);
+    // A cell that prints nothing after the value leaves its unit to the header
+    // of its own column. Any other text there has to be the claimed unit.
+    if (after === "")
+      return cites(own, col) && inHeader(own)
+        ? { status: "verified", method: "column_header" }
+        : inconclusive("visual_review_required");
+    return after === tm.normalize(claim) && sharesValueCell
+      ? { status: "verified", method: "exact_cell" }
+      : inconclusive("visual_review_required");
   }
   if (cites(own, col) && inHeader(own))
     return { status: "verified", method: "column_header" };
@@ -792,68 +689,20 @@ function verifyTableContext(
 // The list number printed before a row label: "3.", "2)", "1.1.1". A plain
 // or decimal number is not one: "2022" may be a year and "1.5" an amount.
 const LABEL_NUMBER = /^(?:\d+(?:\.\d+)*[.)]|\d+(?:\.\d+){2,})\s+/u;
-// A data column that names nothing but a year, or nothing at all, borrows the
-// unit of the row-label column. What a worded header names is not read.
-const BORROWING_HEADER = /^(?:(?:19|20)\d{2})?$/;
-// Digits with an optional sign, grouping and decimal mark: "-1,200.5", "1 200".
-const BARE_NUMBER =
-  /^[-+\u2010-\u2015\u2212]?\d(?:[\d.,\s\u00a0\u2009\u202f]*\d)?$/u;
 
-function printedCellUnit(
+/**
+ * The text a cell prints after the value and the model's printed scale, empty
+ * when there is none: null when the cell does not start with the value.
+ */
+function afterValueInCell(
   cell: string,
   value: string,
   tm: TextMatch,
   scale: string | null,
 ): string | null {
   const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
-  if (!amount) return null;
-  const suffix = cell.slice(afterScale(cell, amount.end, scale)).trim();
-  const wrapped = /^(?:\((.*)\)|\[(.*)\])$/.exec(suffix);
-  return (wrapped?.[1] ?? wrapped?.[2] ?? suffix).trim();
+  return amount ? cell.slice(afterScale(cell, amount.end, scale)).trim() : null;
 }
-
-/**
- * The units a header prints, found by the conversion's `unitMark`; without one
- * no unit is. `qualified` when a marked unit is not the plain unit the
- * vocabulary knows: a unit it does not know may be another one, and a word it
- * does not know right before a unit ("thousand tonnes CO2e") may scale it. The
- * model's own printed scale there ("million" in "million tonnes CO2e") is its
- * reading, so it does not qualify the unit. What the symbols around a unit mean
- * ("('000)", "/person") is the model's reading too.
- */
-function inspectUnitHeader(
-  header: string,
-  vocabulary: UnitVocabulary,
-  unit: UnitPatterns | null,
-  scale: string | null,
-) {
-  const units: string[] = [];
-  let qualified = false;
-  for (const m of unit === null ? [] : header.matchAll(unit.inHeader)) {
-    const prefix = /[\p{L}]+(?:\s+[\p{L}]+)?\s*$/u.exec(
-      header.slice(0, m.index),
-    );
-    if (!prefix) continue;
-    const end = m.index + m[0].length;
-    if (/^[\p{L}\p{N}]/u.test(header.slice(end))) continue;
-    const full = vocabulary(prefix[0] + m[0]);
-    const last = prefix[0].trim().split(/\s+/).at(-1)!;
-    const unit = full ?? vocabulary(last + " " + m[0]);
-    if (!unit) {
-      qualified = true;
-      continue;
-    }
-    units.push(unit);
-    // A word the vocabulary does not know right before the unit ("thousand
-    // tonnes CO2e", "mil toneladas CO2e") may scale or qualify it, and code
-    // reads no such word, unless it is the model's printed scale.
-    const before = prefix[0].slice(0, prefix[0].lastIndexOf(last)).trim();
-    qualified ||= full === null && before !== scale;
-  }
-  return { units, qualified };
-}
-
-const UNIT_PUNCTUATION = /^\s*(?:[()[\],:\u2010-\u2015-]\s*)*/u;
 
 function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
   const tail = quote.slice(amountEnd).trimStart();
@@ -921,64 +770,17 @@ function afterScale(text: string, at: number, scale: string | null): number {
 }
 
 /**
- * Whether the text, past leading whitespace, starts with `token` and no letter
- * or digit is glued after it: "tonnes CO2e" does not start with the token "t".
- */
-function startsWithToken(text: string, token: string): boolean {
-  const rest = text.trimStart();
-  return (
-    rest.startsWith(token) && !/[\p{L}\p{N}]/u.test(rest.charAt(token.length))
-  );
-}
-
-/**
- * Whether the scale stands in the column header where it can scale the
- * column, found by position and punctuation only: right before a unit
- * ("million tonnes CO2e"), right after one ("tCO2e (thousands)") or as the
- * whole of a bracket group ("(thousands)"). Only a field whose conversion has
- * a unit mark tells where its units are; without one, a bracket group may as
- * well hold a unit ("(residents)"), so no header scale counts.
- */
-function headerScale(
-  header: string,
-  scale: string,
-  unit: UnitPatterns | null,
-): boolean {
-  if (unit === null) return false;
-  for (const i of occurrences(header, scale)) {
-    const before = header.slice(0, i).trimEnd().slice(-1);
-    const after = header
-      .slice(i + scale.length)
-      .trimStart()
-      .charAt(0);
-    if (
-      (before === "(" && after === ")") ||
-      (before === "[" && after === "]") ||
-      unit.afterAmount.test(header.slice(i + scale.length))
-    )
-      return true;
-  }
-  return [...header.matchAll(unit.inHeader)].some((m) =>
-    startsWithToken(
-      header.slice(m.index + m[0].length).replace(UNIT_PUNCTUATION, ""),
-      scale,
-    ),
-  );
-}
-
-/**
  * Whether the model's printed scale scales the amount: printed right after
  * every run of the amount in the quote (see `afterScale`) or, for a table
- * cell, in the cited column header where it can scale the column (see
- * `headerScale`), which the locator ties to the cell. Code reads no scale
- * word: it only finds the model's own text where it has to stand.
+ * cell, as a whole token anywhere in the cited column header, which the locator
+ * ties to the cell. Code reads no scale word: it only finds the model's own
+ * text there.
  */
 function scalePrinted(
   ev: Evidence | undefined,
   value: string,
   scale: string,
   tm: TextMatch,
-  reading: FieldReading,
 ): boolean {
   const target = tm.normalize(scale);
   if (!ev || target === "") return false;
@@ -990,9 +792,7 @@ function scalePrinted(
   )
     return true;
   const header = ev.kind === "table" ? ev.locator?.columnHeader : null;
-  return (
-    header != null && headerScale(tm.normalize(header), target, reading.unit)
-  );
+  return header != null && occurs(header, scale, tm);
 }
 
 function verifyContext(
@@ -1001,9 +801,8 @@ function verifyContext(
   page: PageText,
   prose: string | undefined,
   tm: TextMatch,
-  units: UnitVocabulary,
 ): FieldOutcome {
-  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm, units);
+  if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
   // In running text, code cannot tell which amount a scope, a year, a row label
   // or a reference belongs to ("2021: 1,200 tCO2e, 2022: 800 tCO2e", "Bus and
   // Train: 17 t"). Tables tie them by row and column instead. A unit is tied to
@@ -1063,12 +862,9 @@ export function verifyObservations(
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
     const adapterField = fieldById(fields, obs.fieldId);
-    const { valueKind, conversion } = adapterField;
+    const { valueKind } = adapterField;
     const notation = obs.valueKind === "notation";
     const unitReading = obs.interpretation.unit ?? null;
-    const units: UnitVocabulary = conversion
-      ? modelUnit(obs.printed.unit ?? null, unitReading, conversion, textMatch)
-      : plainUnit;
     // A null evidence id cites nothing, like an absent one.
     const ev = evidence.get(obs.claimEvidence.value ?? "");
     const page = ev ? pages.get(ev.page) : undefined;
@@ -1144,7 +940,6 @@ export function verifyObservations(
               page,
               prose,
               textMatch,
-              units,
             )
           : inconclusive("visual_review_required");
     }
@@ -1181,7 +976,7 @@ export function verifyObservations(
       printedScale: obs.printed.scale ?? null,
       scalePrinted:
         obs.printed.scale != null &&
-        scalePrinted(ev, value, obs.printed.scale, textMatch, reading),
+        scalePrinted(ev, value, obs.printed.scale, textMatch),
       textMatch,
     });
     if (flags.length > 0) {

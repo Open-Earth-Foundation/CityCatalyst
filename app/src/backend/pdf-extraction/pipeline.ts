@@ -12,10 +12,8 @@ import {
   type FieldCoverage,
   type FieldCoverageState,
   type FieldStatus,
-  type IssueCode,
   type IssueDraft,
   type IssueKind,
-  type NumberFormat,
   type RunStatus,
   type SourceRef,
   toSourceRef,
@@ -23,12 +21,11 @@ import {
 import {
   applyMultiplier,
   convert,
-  inferNumberFormat,
   NORMALIZE_RULE_VERSION,
-  parsePrintedNumber,
   plainUnit,
+  readNumber,
 } from "./normalize";
-import { INTERPRETATION_ISSUE_CODES, rejectsReading } from "./interpretation";
+import { rejectsReading } from "./interpretation";
 import { normalizeForQuoteMatch } from "./text-match";
 import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
@@ -52,10 +49,6 @@ const SEVERITY: Record<FieldStatus, number> = {
   inconclusive: 1,
   failed: 2,
 };
-
-const INTERPRETATION_ISSUES: ReadonlySet<string | undefined> = new Set(
-  INTERPRETATION_ISSUE_CODES,
-);
 
 export function parseCandidates(
   adapter: ExtractionAdapter,
@@ -96,31 +89,7 @@ export function convertObservations(
   parsed: ParsedStage,
   verification: ObservationVerification[],
   adapter: ExtractionAdapter,
-  numberFormatHint?: NumberFormat,
 ): ConversionRecord[] {
-  const fields = parsed.output.observations.map((obs) =>
-    fieldById(adapter.fields, obs.fieldId),
-  );
-
-  // Only printed amounts that were found on the page say which number format
-  // the document uses. Section numbers and versions ("2.1", "v7.0") in the page
-  // text are not quantities and must not decide it, nor are text and
-  // notations. An amount the model's interpretation left inconclusive still shows
-  // the format: the verifier gives a value an interpretation issue only in
-  // place of a verified outcome.
-  const foundValues = parsed.output.observations
-    .filter((obs, i) => {
-      const outcome = verification[i]?.fields.value;
-      return (
-        fields[i].valueKind === "number" &&
-        obs.valueKind === "value" &&
-        (outcome?.status === "verified" ||
-          INTERPRETATION_ISSUES.has(outcome?.issue))
-      );
-    })
-    .map((obs) => obs.printed.value);
-  const { format } = inferNumberFormat(foundValues, numberFormatHint);
-
   return parsed.output.observations.map((obs, index) => {
     const observationId = parsed.observationIds[index];
     const record: ConversionRecord = {
@@ -129,10 +98,15 @@ export function convertObservations(
       normalized: null,
       issues: [],
     };
-    const issue = (code: IssueCode, field: "value" | "unit") =>
-      record.issues.push({ id: "", code, observationId, field });
+    const unsupportedUnit = () =>
+      record.issues.push({
+        id: "",
+        code: "unsupported_unit",
+        observationId,
+        field: "unit",
+      });
 
-    const { valueKind, conversion } = fields[index];
+    const { valueKind, conversion } = fieldById(adapter.fields, obs.fieldId);
     // Text and notations are no amounts: nothing to parse or convert.
     if (valueKind === "text" || obs.valueKind === "notation") return record;
     const printedUnit = obs.printed.unit ?? null;
@@ -143,7 +117,7 @@ export function convertObservations(
       // Verification skips a null unit without an outcome; a converted amount
       // with no unit is not an amount anyone can use.
       if (printedUnit === null && valueVerified) {
-        issue("unsupported_unit", "unit");
+        unsupportedUnit();
         return record;
       }
       if (!valueVerified || outcomes.unit?.status !== "verified") return record;
@@ -164,33 +138,23 @@ export function convertObservations(
           ? unitReading
           : null;
     if (conversion && unit === null) {
-      issue("unsupported_unit", "unit");
+      unsupportedUnit();
       return record;
     }
-    const number = parsePrintedNumber(obs.printed.value, format);
-    if (!number.ok) {
-      issue(number.issue, "value");
-      return record;
-    }
-    // A verified value has a multiplier exactly when its scale is in the quote
-    // (see `checkInterpretation`): "5 millones" is 5000000.
-    const { multiplier, sign } = obs.interpretation;
-    // An amount the model reads as negative is negative, printed with a minus
-    // sign (already parsed) or without one, as in accounting brackets.
-    const signed =
-      sign === "negative" && !number.value.isNegative()
-        ? number.value.neg()
-        : number.value;
+    const { multiplier, number, sign } = obs.interpretation;
+    // A verified value has a reading with its digits, and a multiplier exactly
+    // when its citation prints the scale (see `checkInterpretation`): "5
+    // millones" is 5000000.
+    const read = readNumber(number, obs.printed.value);
+    if (read === null) return record;
+    // The reading has no sign, printed with a minus sign or in brackets.
+    const signed = sign === "negative" ? read.neg() : read;
     const amount =
       multiplier == null ? signed : applyMultiplier(signed, multiplier);
     // `unit !== null` narrows the type; the check above already returned.
     if (conversion && unit !== null)
       record.normalized = convert(amount, unit, conversion);
-    record.parsed = {
-      value: amount.toFixed(),
-      unit,
-      numberFormat: number.numberFormat,
-    };
+    record.parsed = { value: amount.toFixed(), unit };
     return record;
   });
 }
@@ -332,7 +296,7 @@ function checkGroups(
  * Who resolves an issue. `issues` are all the issues of the result.
  * 1. `excluded` for every issue of an observation whose reading the field
  *    does not accept (see `rejectsReading`), unless code found that reading
- *    unsupported (`interpretation_unsupported`, a misplaced scale aside) or
+ *    unsupported (`interpretation_unsupported`, a missing scale aside) or
  *    the observation ended `failed`: the model read the value clearly, the
  *    field has no use for it, and code has no reason to doubt the reading.
  *    Nobody looks again, except at an issue under point 2.
@@ -365,8 +329,8 @@ export function issueKind(
       field,
       observation.notation === null ? "value" : "notation",
     ) &&
-    // A scale missing where it scales the value casts no doubt on the
-    // statement or kind of amount that the field rejects.
+    // A scale the citation does not print casts no doubt on the statement or
+    // kind of amount that the field rejects.
     !issues.some(
       (other) =>
         other.observationId === observation.observationId &&
@@ -411,13 +375,10 @@ export function buildCheckedResult(input: {
         };
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
     }
-    // A conversion issue never leaves the observation verified. A unit problem
-    // also downgrades the unit field; an unreadable number format does not
-    // touch the value field, which is still verified on the page.
+    // A conversion issue is about the unit, and never leaves the observation
+    // verified.
     for (const issue of conv.issues) {
-      if (issue.field === "unit") {
-        fields.unit = { status: "inconclusive", issue: issue.code };
-      }
+      fields.unit = { status: "inconclusive", issue: issue.code };
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
     }
     return {

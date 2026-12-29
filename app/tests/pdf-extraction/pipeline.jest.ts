@@ -24,13 +24,13 @@ import type {
   ExtractionAdapter,
   Interpretation,
   IssueDraft,
-  NumberFormat,
   SourceRef,
 } from "@/backend/pdf-extraction/contracts";
 import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  numberReading,
   scopeReading,
   signReading,
   unitReading,
@@ -64,7 +64,6 @@ const lineage = {
 function run(
   saved: SavedResponse,
   pt: PageTextResult = pageText,
-  hint?: "en-US" | "de-DE",
   source: SourceRef = { documentId: "doc-1", version: 1 },
   adapter: ExtractionAdapter = ghgiAdapter,
 ) {
@@ -75,7 +74,7 @@ function run(
     defaultTextMatch,
     adapter,
   );
-  const conversion = convertObservations(parsed, verification, adapter, hint);
+  const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
     runId: "run-1",
     source,
@@ -114,7 +113,6 @@ describe("checked evidence for a single observation", () => {
     interpretation?: Interpretation,
     /** The model's scope reading; defaults to the one the printed scope names. */
     scope?: string | null,
-    numberFormatHint?: "en-US" | "de-DE",
     /** The model's unit reading; defaults to the one the printed unit names. */
     unit?: Interpretation["unit"],
   ) {
@@ -147,6 +145,7 @@ describe("checked evidence for a single observation", () => {
           componentOf: null,
           group: null,
           interpretation: {
+            number: numberReading(claims.value),
             ...reading,
             readings: {
               ...reading.readings,
@@ -170,7 +169,6 @@ describe("checked evidence for a single observation", () => {
     return run(
       { ...sampleResponse, envelope: { data } },
       pages,
-      numberFormatHint,
       undefined,
       adapter,
     );
@@ -235,6 +233,7 @@ describe("checked evidence for a single observation", () => {
     },
     otherEvidence: Evidence[] = [],
     columnHeader = header,
+    interpretation?: Interpretation,
   ) {
     const text = [
       "| Sector | " + columnHeader + " | Scope 2 (tCO2e) |",
@@ -254,8 +253,155 @@ describe("checked evidence for a single observation", () => {
       printed,
       claimEvidence,
       otherEvidence,
+      interpretation,
     );
   }
+
+  // The four checks: the quote is on the page, the value is in it, the reading
+  // has the value's digits, and the unit is in the quote; then code does the
+  // math.
+  describe("the four checks on a number", () => {
+    /** One prose amount, its unit read as tonnes and its sign as printed. */
+    const amount = (quote: string, value: string, number: string | null) =>
+      checkResult(
+        quote,
+        { id: "sentence", page: 1, kind: "text", quote },
+        { value, scope: null },
+        { unit: "sentence" },
+        [],
+        ghgiAdapter,
+        { ...AFFIRMED_AMOUNT, sign: signReading(value), number },
+        undefined,
+        "t_CO2e",
+      ).observations[0];
+    const FLAGGED = { status: "inconclusive", issue: "interpretation_flagged" };
+    const NOT_IN_QUOTE = { status: "failed", issue: "number_not_in_quote" };
+
+    it.each([
+      ["Emissions were 1,200 tCO2e.", "1,200", "1200", "1200"],
+      ["Emissions were 100\n000 tCO2e.", "100\n000", "100000", "100000"],
+      ["As emissões foram de 1.200,50 tCO2e.", "1.200,50", "1200.50", "1200.5"],
+      ["Emissions (tCO2e) were 1,200.", "1,200", "1200", "1200"],
+      ["Emissions were 1,200tCO2e.", "1,200", "1200", "1200"],
+      ["Removals were −1,200 tCO2e.", "-1,200", "1200", "-1200"],
+    ])("stores %j printed as %j", (quote, value, number, stored) => {
+      const { verification, normalized } = amount(quote, value, number);
+      expect(verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_text",
+      });
+      expect(verification.fields.unit).toEqual({
+        status: "verified",
+        method: "in_quote",
+      });
+      expect(normalized?.value).toBe(stored);
+    });
+
+    it.each([
+      ["Emissions were 1,200 tCO2e.", "1,800", "1800", NOT_IN_QUOTE, false],
+      ["Emissions were 1,200 tCO2e.", "", null, NOT_IN_QUOTE, false],
+      ["Emissions were 1,200 tCO2e.", "1,200", "1300", FLAGGED, true],
+      ["Emissions were 1,200 tCO2e.", "1,200", null, FLAGGED, true],
+      ["Emissions were NE tCO2e.", "NE", null, FLAGGED, true],
+      [
+        "Emissions were 1,200 MtCO2e.",
+        "1,200",
+        "1200",
+        { status: "verified", method: "exact_text" },
+        false,
+      ],
+    ])(
+      "stores nothing for %j printed as %j and read as %j",
+      (quote, value, number, outcome, unitVerified) => {
+        const observation = amount(quote, value, number);
+        expect(observation.verification.fields.value).toEqual(outcome);
+        expect(observation.verification.fields.unit?.status).toBe(
+          unitVerified ? "verified" : "inconclusive",
+        );
+        expect(observation.parsed).toBeNull();
+        expect(observation.normalized).toBeNull();
+      },
+    );
+
+    // Accepted until an evaluation on real reports measures such an error (spec
+    // of CC-1413, "Accepted results"): code has no rule about how a number is
+    // written, so each of these wrong amounts verifies and is stored.
+    describe("accepted results: a wrong number that verifies", () => {
+      const expectStored = (
+        quote: string,
+        value: string,
+        number: string,
+        stored: string,
+      ) => {
+        const { verification, normalized } = amount(quote, value, number);
+        expect(verification.fields.value?.status).toBe("verified");
+        expect(verification.fields.unit?.status).toBe("verified");
+        expect(normalized?.value).toBe(stored);
+      };
+
+      it("the start of a space-grouped number", () => {
+        expectStored("Emissions were 100 000 tCO2e.", "100", "100", "100");
+      });
+
+      it("the end of a space-grouped number", () => {
+        expectStored("Emissions were 100 000 tCO2e.", "000", "000", "0");
+      });
+
+      it("a number without its minus sign", () => {
+        expectStored("Emissions were -1,200 tCO2e.", "1,200", "1200", "1200");
+      });
+
+      it("a thousands mark read as a decimal mark", () => {
+        expectStored(
+          "As emissões foram de 1.200 tCO2e.",
+          "1.200",
+          "1.200",
+          "1.2",
+        );
+      });
+
+      it("a scale the model leaves out", () => {
+        expectStored("Emissions were 1.2 million tCO2e.", "1.2", "1.2", "1.2");
+      });
+
+      it("a unit that belongs to another amount of the quote", () => {
+        expectStored(
+          "Waste was 1,200 kg and emitted 5 tCO2e.",
+          "1,200",
+          "1200",
+          "1200",
+        );
+      });
+
+      it.each([
+        ["the header's unit, when the cell prints another one", "1,200"],
+        ["the same, with the whole cell copied as the value", "1,200 kg"],
+      ])("%s", (_name, value) => {
+        const { verification, normalized } = table(
+          "1,200 kg",
+          { value, scope: null },
+          { unit: "header" },
+          [
+            {
+              id: "header",
+              page: 1,
+              kind: "table",
+              quote: header,
+              locator: { rowLabel: null, columnHeader: header },
+            },
+          ],
+          header,
+          { ...AFFIRMED_AMOUNT, number: "1200" },
+        );
+        expect(verification.fields.value?.status).toBe("verified");
+        expect(verification.fields.unit).toEqual({
+          status: "verified",
+          method: "column_header",
+        });
+        expect(normalized).toMatchObject({ value: "1200", unit: "t_CO2e" });
+      });
+    });
+  });
 
   describe("the sign reading is applied once", () => {
     it.each<[string, string, Partial<Interpretation>, string | null, string]>([
@@ -270,7 +416,6 @@ describe("checked evidence for a single observation", () => {
       ],
       ["Emissions: 1,200 tCO2e", "1,200", { sign: "positive" }, null, "1200"],
     ])("%s", (quote, value, patch, scale, normalized) => {
-      // The caller's format hint: "1,200" alone does not decide one.
       const [observation] = checkResult(
         quote,
         { id: "sentence", page: 1, kind: "text", quote },
@@ -279,8 +424,6 @@ describe("checked evidence for a single observation", () => {
         [],
         ghgiAdapter,
         { ...AFFIRMED_AMOUNT, ...patch },
-        undefined,
-        "en-US",
       ).observations;
       expect(observation.normalized).toEqual(
         expect.objectContaining({ value: normalized, unit: "t_CO2e" }),
@@ -309,8 +452,6 @@ describe("checked evidence for a single observation", () => {
         [],
         ghgiAdapter,
         { ...AFFIRMED_AMOUNT, ...patch },
-        undefined,
-        "en-US",
       ).observations[0];
 
     it("multiplies by the model's scale symbol in the header", () => {
@@ -327,7 +468,7 @@ describe("checked evidence for a single observation", () => {
       );
     });
 
-    it("verifies an amount in accounting brackets but stores nothing", () => {
+    it("stores an amount in accounting brackets with its header's unit", () => {
       const observation = inTable(
         "Scope 1 (tCO2e)",
         "(196,407)",
@@ -335,8 +476,8 @@ describe("checked evidence for a single observation", () => {
         { sign: "negative" },
       );
       expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-      expect(observation.normalized).toBeNull();
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("-196407");
     });
   });
 
@@ -379,7 +520,6 @@ describe("checked evidence for a single observation", () => {
         adapter,
         undefined,
         undefined,
-        "en-US",
         reading,
       ).observations[0];
     };
@@ -401,7 +541,6 @@ describe("checked evidence for a single observation", () => {
         ghgiAdapter,
         undefined,
         undefined,
-        "en-US",
         "kt_CO2e",
       ).observations;
       expect(observation.normalized).toEqual({
@@ -431,27 +570,6 @@ describe("checked evidence for a single observation", () => {
         rule: "identity@1",
       });
     });
-  });
-
-  it.each(["1.25E-03", "1.25e+03", "1.25e−03"])(
-    "does not verify a mantissa quoted from %s",
-    (cell) => {
-      const observation = table(cell);
-      expect(observation.verification.fields.value).toEqual({
-        status: "failed",
-        issue: "number_not_in_quote",
-      });
-      expect(observation.normalized).toBeNull();
-    },
-  );
-
-  it("leaves a fully quoted scientific-notation amount inconclusive", () => {
-    const observation = table("1.25E-03", { value: "1.25E-03" });
-    expect(observation.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "ambiguous_number_format",
-    });
-    expect(observation.normalized).toBeNull();
   });
 
   it.each([
@@ -557,16 +675,31 @@ describe("checked evidence for a single observation", () => {
     });
   });
 
-  it.each([
-    "1.25 kt CO2e",
-    "1.25 tCO2e per capita",
-    "1.25 tCO2e x1000",
-    "1.25 MWh",
-  ])("does not inherit tCO2e from the header for %s", (cell) => {
-    const observation = table(cell);
-    expect(observation.verification.fields.unit?.status).not.toBe("verified");
-    expect(observation.normalized).toBeNull();
-  });
+  // Accepted: which of two printed units applies is the model's reading.
+  it.each(["1.25 kt CO2e", "1.25 MWh"])(
+    "takes tCO2e from the header for %s when the model reads that one",
+    (cell) => {
+      const observation = table(cell);
+      expect(observation.verification.fields.unit).toEqual({
+        status: "verified",
+        method: "column_header",
+      });
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
+
+  // Whether the amount is a rate or scaled is the model's reading.
+  it.each(["1.25 tCO2e per capita", "1.25 tCO2e x1000"])(
+    "takes tCO2e from the cell %s, which prints it",
+    (cell) => {
+      const observation = table(cell);
+      expect(observation.verification.fields.unit).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+      expect(observation.normalized?.value).toBe("1.25");
+    },
+  );
 
   it.each([
     ["1.25", "1.25", "1.25"],
@@ -579,12 +712,15 @@ describe("checked evidence for a single observation", () => {
   });
 
   it("verifies a unit the cell and its header print in two forms", () => {
-    // The cell prints the claimed unit right after the value; the header is not
-    // read for it.
-    const observation = table("−1.250,50 tonnes CO₂e", {
-      value: "−1.250,50",
-      unit: "tonnes CO₂e",
-    });
+    // The cell prints the claimed unit; the header is not read for it.
+    const observation = table(
+      "−1.250,50 tonnes CO₂e",
+      { value: "−1.250,50", unit: "tonnes CO₂e" },
+      undefined,
+      undefined,
+      undefined,
+      { ...AFFIRMED_AMOUNT, sign: "negative", number: "1250.50" },
+    );
     expect(observation.verification.fields.value?.status).toBe("verified");
     expect(observation.verification.fields.unit).toEqual({
       status: "verified",
@@ -629,12 +765,10 @@ describe("checked evidence for a single observation", () => {
   ])(
     "leaves the year inconclusive when the amount prints the same digits in %s",
     (quote) => {
-      // Digits printed twice may be two quantities, and the unit follows only
-      // one of them, so it cannot be tied to a single amount either.
       const observation = prose(quote);
       expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-      expect(observation.normalized).toBeNull();
+      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("2022");
     },
   );
 
@@ -752,12 +886,12 @@ describe("checked evidence for a single observation", () => {
   );
 
   it.each(["", "different page", "repeated quote"])(
-    "verifies a unit with its own evidence ID only for one shared prose occurrence (%s)",
-    (ambiguity) => {
+    "verifies a unit with its own evidence ID only on the value's page (%s)",
+    (variant) => {
       const quote = "Scope 1 emissions were 1.25 tCO2e in 2022.";
       const citation = { page: 1, kind: "text", quote } as const;
       const observation = check(
-        ambiguity === "repeated quote" ? quote + "\n" + quote : quote,
+        variant === "repeated quote" ? quote + "\n" + quote : quote,
         { ...citation, id: "sentence" },
         { year: "2022" },
         { scope: "scope", unit: "unit", year: "year" },
@@ -766,12 +900,12 @@ describe("checked evidence for a single observation", () => {
           {
             ...citation,
             id: "unit",
-            page: ambiguity === "different page" ? 2 : 1,
+            page: variant === "different page" ? 2 : 1,
           },
           { ...citation, id: "year" },
         ],
       );
-      if (ambiguity) {
+      if (variant === "different page") {
         expect(observation.verification.fields.unit?.status).toBe(
           "inconclusive",
         );
@@ -785,7 +919,7 @@ describe("checked evidence for a single observation", () => {
   );
 
   // The model reads the scale and what it is worth, in any language; code
-  // checks the scale is printed right after the amount, and multiplies.
+  // checks that the quote prints the scale, and multiplies.
   it.each([
     ["Scope 1 emissions were 1.2 million tCO2e.", "1.2", "million", "tCO2e"],
     [
@@ -816,7 +950,7 @@ describe("checked evidence for a single observation", () => {
         { value, scale, unit, scope },
         { scope: "sentence", unit: "sentence" },
         [],
-        { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
+        { ...AFFIRMED_AMOUNT, number: "1.2", multiplier: 1_000_000 },
       );
       expect(observation.verification.fields.value?.status).toBe("verified");
       expect(observation.verification.fields.unit).toEqual({
@@ -831,35 +965,6 @@ describe("checked evidence for a single observation", () => {
       });
     },
   );
-
-  it("does not take a scale printed after the unit: it must follow the amount", () => {
-    const quote = "Scope 1 emissions were 1.2 tCO2e (millions).";
-    const observation = check(
-      quote,
-      { id: "sentence", page: 1, kind: "text", quote },
-      { value: "1.2", unit: "tCO2e", scale: "millions" },
-      { scope: "sentence", unit: "sentence" },
-      [],
-      { ...AFFIRMED_AMOUNT, multiplier: 1_000_000 },
-    );
-    expect(observation.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "interpretation_unsupported",
-    });
-    expect(observation.normalized).toBeNull();
-  });
-
-  it("does not verify a unit printed after a scale the model left out", () => {
-    const quote = "Scope 1 emissions were 1.2 million tCO2e.";
-    const observation = check(
-      quote,
-      { id: "sentence", page: 1, kind: "text", quote },
-      { value: "1.2", unit: "tCO2e" },
-      { scope: "sentence", unit: "sentence" },
-    );
-    expect(observation.verification.fields.unit?.status).toBe("inconclusive");
-    expect(observation.normalized).toBeNull();
-  });
 
   /** 1.25 in the Scope 1 column of a one-row table under `header`. */
   const scaledCell = (
@@ -1089,24 +1194,26 @@ describe("checked evidence for a single observation", () => {
       "",
       "verified",
     ],
+    // Only the unit's own citation prints it, not the value's quote.
     [
       "Scope 1 emissions were 1.25",
       "1.25 tCO2e",
       " tCO2e in 2022.",
-      "verified",
+      "inconclusive",
     ],
     [
       "Scope 1 emissions were 1.25 tCO2e in 2022.",
       "Removals were 1.25 tCO2e.",
       " Removals were 1.25 tCO2e.",
-      "inconclusive",
+      "verified",
     ],
     [
       "Scope 1 emissions were 1.25 tCO2e in 2022.",
       "1.25 tCO2e",
       " Removals were 1.25 tCO2e.",
-      "inconclusive",
+      "verified",
     ],
+    // The unit's own citation is not on the page, or does not print the unit.
     [
       "Scope 1 emissions were 1.25 tCO2e in 2022.",
       "Scope 1 emissions were 1.25 kt CO2e",
@@ -1115,12 +1222,19 @@ describe("checked evidence for a single observation", () => {
     ],
     [
       "Scope 1 emissions were 1.25 tCO2e in 2022.",
+      "Removals were 1.25 tCO2e.",
+      "",
+      "inconclusive",
+    ],
+    ["Scope 1 emissions were 1.25 tCO2e in 2022.", "", "", "inconclusive"],
+    [
+      "Scope 1 emissions were 1.25 tCO2e in 2022.",
       "Scope 1 emissions were 1.25",
       "",
       "inconclusive",
     ],
   ])(
-    "checks the location and support of an independent unit quote %s / %s",
+    "looks for the unit in the value's quote and in the one its claim cites: %s / %s",
     (valueQuote, unitQuote, after, status) => {
       const observation = check(
         valueQuote + after,
@@ -1235,15 +1349,14 @@ describe("checked evidence for a single observation", () => {
     },
   );
 
-  it("stores an upper bound the model reads as absolute, but no range endpoint in a table", () => {
+  it("stores an upper bound and a range endpoint the model reads as absolute", () => {
     const bound = prose("Scope 1 emissions were <1.25 tCO2e in 2022.", "1.25");
     expect(bound.verification.fields.value?.status).toBe("verified");
     expect(bound.normalized?.value).toBe("1.25");
-    // The cell holds more than the amount, so it prints no unit of its own.
     const interval = table("1.25–1.50");
     expect(interval.verification.fields.value?.status).toBe("verified");
-    expect(interval.verification.fields.unit?.status).toBe("inconclusive");
-    expect(interval.normalized).toBeNull();
+    expect(interval.verification.fields.unit?.status).toBe("verified");
+    expect(interval.normalized?.value).toBe("1.25");
   });
 
   it.each(["person⁻¹", "person^-1", "person−1"])(
@@ -1325,7 +1438,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("8+3");
+    ).toBe("9+4");
   });
 
   it("stores the amount and leaves a leading inventory year cited in an overlapping fragment inconclusive", () => {
@@ -1687,7 +1800,7 @@ describe("pipeline", () => {
       version: 1,
       url: "https://bucket.s3.amazonaws.com/inventory.pdf?X-Amz-Signature=abc",
     };
-    const result = run(sampleResponse, pageText, undefined, requestSource);
+    const result = run(sampleResponse, pageText, requestSource);
     expect(result.source).toEqual({ documentId: "doc-1", version: 1 });
     expect(JSON.stringify(result)).not.toContain("X-Amz-Signature");
   });
@@ -1713,7 +1826,7 @@ describe("pipeline", () => {
     });
   });
 
-  it("keeps the printed amount, stores none and reports ghgi.scope_unresolved for the unresolved-scope variant", () => {
+  it("stores the printed amount and reports ghgi.scope_unresolved for the unresolved-scope variant", () => {
     const result = run(unresolvedScopeResponse);
     const commercial = result.observations.find((o) =>
       o.printed.rowLabel?.includes("Commercial"),
@@ -1722,9 +1835,7 @@ describe("pipeline", () => {
       status: "inconclusive",
       issue: "ghgi.scope_unresolved",
     });
-    // "Scope1 850.2" may hold one space-grouped number: nothing is stored.
-    expect(commercial.printed.value).toBe("850.2");
-    expect(commercial.normalized).toBeNull();
+    expect(commercial.normalized?.value).toBe("850.2");
     expect(result.issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1965,74 +2076,13 @@ describe("pipeline", () => {
       ]),
     );
   });
-
-  it("does not let a section number in the page text flip a de-DE value to en-US", () => {
-    const text = "Residential buildings Scope1 1.200,5 tCO2e\n## 2.1 Overview";
-    const saved: SavedResponse = {
-      ...sampleResponse,
-      envelope: {
-        data: {
-          observations: [
-            {
-              fieldId: "ghgi.emissions_cell",
-              valueKind: "value",
-              printed: {
-                value: "1.200,5",
-                scale: null,
-                unit: "tCO2e",
-                scope: "Scope1",
-                year: null,
-                rowLabel: "Residential buildings",
-                reference: null,
-              },
-              claimEvidence: {
-                value: "e1",
-                unit: "e1",
-                scope: "e1",
-                year: null,
-                rowLabel: "e1",
-                reference: null,
-              },
-              componentOf: null,
-              group: null,
-              interpretation: AFFIRMED_AMOUNT,
-            },
-          ],
-          evidence: [
-            {
-              id: "e1",
-              page: 1,
-              printedPageLabel: null,
-              kind: "text",
-              quote: "Residential buildings Scope1 1.200,5 tCO2e",
-              locator: null,
-            },
-          ],
-          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
-        },
-      },
-    };
-    const pt: PageTextResult = {
-      pages: new Map([[1, { page: 1, text, tables: [] }]]),
-      documentPages: 1,
-      producer: "test",
-    };
-    const result = run(saved, pt);
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
-    );
-    expect(result.observations[0].parsed).toMatchObject({
-      value: "1200.5",
-      numberFormat: "de-DE",
-    });
-    expect(result.observations[0].normalized?.value).toBe("1200.5");
-  });
   describe("conversion chosen by the field", () => {
     const scopeRow = (
       value: string,
       unit: string | null,
       quote: string,
       unitRead = unitReading(unit),
+      number = numberReading(value),
     ): SavedResponse => ({
       ...sampleResponse,
       envelope: {
@@ -2060,7 +2110,11 @@ describe("pipeline", () => {
               },
               componentOf: null,
               group: null,
-              interpretation: { ...AFFIRMED_AMOUNT, unit: unitRead },
+              interpretation: {
+                ...AFFIRMED_AMOUNT,
+                number,
+                unit: unitRead,
+              },
             },
           ],
           evidence: [
@@ -2093,7 +2147,7 @@ describe("pipeline", () => {
     it("converts 100.000,00 kg CO2e to 100 t_CO2e through the GHGI field", () => {
       const quote = "Scope 1 emissions: 100.000,00 kg CO2e";
       const result = run(
-        scopeRow("100.000,00", "kg CO2e", quote),
+        scopeRow("100.000,00", "kg CO2e", quote, undefined, "100000.00"),
         onPage(quote),
       );
       const o = result.observations[0];
@@ -2101,7 +2155,6 @@ describe("pipeline", () => {
       expect(o.parsed).toEqual({
         value: "100000",
         unit: "kg_CO2e",
-        numberFormat: "de-DE",
       });
       expect(o.normalized).toEqual({
         value: "100",
@@ -2115,7 +2168,6 @@ describe("pipeline", () => {
       const result = run(
         scopeRow("125,000", null, quote),
         onPage(quote),
-        "en-US",
         undefined,
         unconverted,
       );
@@ -2123,7 +2175,6 @@ describe("pipeline", () => {
       expect(o.parsed).toEqual({
         value: "125000",
         unit: null,
-        numberFormat: "en-US",
       });
       expect(o.normalized).toBeNull();
       expect(o.verification.fields.value?.status).toBe("verified");
@@ -2133,7 +2184,7 @@ describe("pipeline", () => {
 
     it("leaves the same unitless amount inconclusive for the GHGI field", () => {
       const quote = "Scope 1 emissions: 125,000";
-      const o = run(scopeRow("125,000", null, quote), onPage(quote), "en-US")
+      const o = run(scopeRow("125,000", null, quote), onPage(quote))
         .observations[0];
       expect(o.verification.fields.unit).toEqual({
         status: "inconclusive",
@@ -2152,7 +2203,6 @@ describe("pipeline", () => {
         const result = run(
           scopeRow("125,000", unit, quote, null),
           onPage(quote),
-          "en-US",
           undefined,
           unconverted,
         );
@@ -2165,7 +2215,6 @@ describe("pipeline", () => {
         expect(o.parsed).toEqual({
           value: "125000",
           unit,
-          numberFormat: "en-US",
         });
         expect(o.normalized).toBeNull();
       },
@@ -2203,11 +2252,7 @@ describe("pipeline", () => {
     });
   });
 
-  describe("with a printed amount that has no deciding number format", () => {
-    const ambiguousRun = (unit: string, quote: string) => {
-      const saved = singleRow("1,200", unit, quote);
-      return run(saved, textPage(quote));
-    };
+  describe("with a verified value whose unit is inconclusive", () => {
     const singleRow = (
       value: string,
       unit: string,
@@ -2239,7 +2284,7 @@ describe("pipeline", () => {
               },
               componentOf: null,
               group: null,
-              interpretation: AFFIRMED_AMOUNT,
+              interpretation: { ...AFFIRMED_AMOUNT, number: value },
             },
           ],
           evidence: [
@@ -2262,30 +2307,7 @@ describe("pipeline", () => {
       producer: "test",
     });
 
-    it("keeps the value verified, is inconclusive, and counts the page", () => {
-      const result = ambiguousRun(
-        "tCO2e",
-        "Residential buildings Scope1 1,200 tCO2e",
-      );
-      const o = result.observations[0];
-      expect(o.verification.fields.value?.status).toBe("verified");
-      expect(o.verification.status).toBe("inconclusive");
-      expect(o.normalized).toBeNull();
-      expect(o.parsed).toBeNull();
-      expect(result.issues).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            code: "ambiguous_number_format",
-            observationId: "obs_1",
-            field: "value",
-          }),
-        ]),
-      );
-      expect(result.coverage.pagesWithVerifiedEvidence).toBe(1);
-      expect(result.qualityStatus).toBe("inconclusive");
-    });
-
-    it("does not convert when the value is verified but the unit is inconclusive, and adds no issue", () => {
+    it("does not convert and adds no issue", () => {
       const parsed = parseCandidates(
         ghgiAdapter,
         singleRow("1200.5", "tCO2e", "Residential buildings 1200.5 tCO2e")
@@ -2308,146 +2330,6 @@ describe("pipeline", () => {
       });
     });
   });
-});
-
-describe("number format of a document whose amount the interpretation leaves inconclusive", () => {
-  // The model reads "12,5 ... for each resident" as a per-resident amount, so
-  // that value is inconclusive; it is still printed on the page and still shows
-  // that the document writes a decimal comma.
-  const PER_RESIDENT = {
-    ...AFFIRMED_AMOUNT,
-    quantity: ["per_unit"],
-    reasonQuote: "for each resident",
-  } as const;
-  const PER_RESIDENT_SENTENCE =
-    "Scope 1 emissions were 12,5 tCO2e for each resident.";
-  const amount = (
-    value: string,
-    evidenceId: string,
-    interpretation: CandidateOutput["observations"][number]["interpretation"],
-  ) => ({
-    fieldId: "ghgi.emissions_cell",
-    valueKind: "value" as const,
-    printed: {
-      value,
-      scale: null,
-      unit: "tCO2e",
-      scope: "Scope 1",
-      year: null,
-      rowLabel: null,
-      reference: null,
-    },
-    claimEvidence: {
-      value: evidenceId,
-      unit: evidenceId,
-      scope: evidenceId,
-      year: null,
-      rowLabel: null,
-      reference: null,
-    },
-    componentOf: null,
-    group: null,
-    interpretation,
-  });
-  const evidence = (id: string, quote: string) => ({
-    id,
-    page: 1,
-    printedPageLabel: null,
-    kind: "text" as const,
-    quote,
-    locator: null,
-  });
-  /** A total and a neighbour amount, both on page 1. */
-  const runWith = (
-    total: { value: string; sentence: string },
-    reading: CandidateOutput["observations"][number]["interpretation"],
-    neighbour = { value: "12,5", sentence: PER_RESIDENT_SENTENCE },
-    hint: NumberFormat = "en-US",
-  ) => {
-    const saved: SavedResponse = {
-      ...sampleResponse,
-      envelope: {
-        data: {
-          observations: [
-            amount(total.value, "e1", AFFIRMED_AMOUNT),
-            amount(neighbour.value, "e2", reading),
-          ],
-          evidence: [
-            evidence("e1", total.sentence),
-            evidence("e2", neighbour.sentence),
-          ],
-          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
-        },
-      },
-    };
-    const text = `${total.sentence} ${neighbour.sentence}`;
-    return run(
-      saved,
-      {
-        pages: new Map([[1, { page: 1, text, tables: [] }]]),
-        documentPages: 1,
-        producer: "test",
-      },
-      hint,
-    );
-  };
-
-  it("reads 1.200 as 1200 like an affirmed reading does, not as 1.2 from the caller's hint", () => {
-    const total = {
-      value: "1.200",
-      sentence: "Residential Scope 1 emissions were 1.200 tCO2e.",
-    };
-    const flagged = runWith(total, PER_RESIDENT);
-    expect(flagged.observations[1].verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "interpretation_flagged",
-    });
-    const [o] = flagged.observations;
-    expect(o.parsed).toMatchObject({ value: "1200", numberFormat: "de-DE" });
-    expect(o.normalized?.value).toBe("1200");
-    expect(o.parsed).toEqual(
-      runWith(total, AFFIRMED_AMOUNT).observations[0].parsed,
-    );
-  });
-
-  it("still leaves the amounts inconclusive when the flagged amount's format conflicts with the others", () => {
-    const total = {
-      value: "1,200.5",
-      sentence: "Residential Scope 1 emissions were 1,200.5 tCO2e.",
-    };
-    for (const perResident of [PER_RESIDENT, AFFIRMED_AMOUNT]) {
-      const [o] = runWith(total, perResident).observations;
-      expect(o.verification.status).toBe("inconclusive");
-      expect(o.parsed).toBeNull();
-      expect(o.normalized).toBeNull();
-    }
-  });
-
-  // A limit symbol no longer holds 12.5 back, so it shows a decimal point,
-  // which wins over the caller's de-DE (that would store 1.2 for 1,200).
-  it.each([
-    ["bound", "inconclusive"],
-    ["absolute", "verified"],
-  ] as const)(
-    "counts a value proven printed as number-format evidence: < 12.5 read as %s (%s) makes 1,200 store 1200",
-    (quantity, status) => {
-      const [total, neighbour] = runWith(
-        {
-          value: "1,200",
-          sentence: "Residential Scope 1 emissions were 1,200 tCO2e.",
-        },
-        { ...AFFIRMED_AMOUNT, quantity: [quantity] },
-        {
-          value: "12.5",
-          sentence: "Transport Scope 1 emissions were < 12.5 tCO2e.",
-        },
-        "de-DE",
-      ).observations;
-      expect(neighbour.verification.fields.value?.status).toBe(status);
-      expect(total.parsed).toMatchObject({ numberFormat: "en-US" });
-      expect(total.normalized?.value).toBe("1200");
-    },
-  );
 });
 
 describe("adapter check issues reach the status (R26)", () => {
@@ -2489,7 +2371,7 @@ describe("adapter check issues reach the status (R26)", () => {
           },
           componentOf,
           group: null,
-          interpretation: AFFIRMED_AMOUNT,
+          interpretation: { ...AFFIRMED_AMOUNT, number: value },
         })),
         evidence: quotes.map((quote, i) => ({
           id: `e${i}`,
@@ -2527,7 +2409,7 @@ describe("adapter check issues reach the status (R26)", () => {
     });
     expect(unknown.verification.status).toBe("inconclusive");
     // A prose reference is always inconclusive, but only the unknown code is
-    // flagged unknown_reference.
+    // flagged ghgi.unknown_reference.
     expect(known.verification.fields.reference).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
@@ -2595,7 +2477,9 @@ describe("a reported notation instead of a number", () => {
       componentOf: null,
       group: null,
       interpretation: {
-        ...(row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
+        ...(row.valueKind === "notation"
+          ? AFFIRMED_TEXT
+          : { ...AFFIRMED_AMOUNT, number: numberReading(row.value) }),
         readings: {
           scope: scopeReading(row.scope === undefined ? "Scope 1" : row.scope),
           year: null,
@@ -2624,7 +2508,6 @@ describe("a reported notation instead of a number", () => {
     run(
       { ...sampleResponse, envelope: { data: candidates(rows) } },
       pt,
-      undefined,
       undefined,
       adapter,
     );
@@ -2676,41 +2559,6 @@ describe("a reported notation instead of a number", () => {
     expect(result.coverage.fields).toEqual([
       { fieldId: FIELD, state: "found", pagesSearched: [1] },
     ]);
-  });
-
-  it("does not let a notation decide the number format", () => {
-    // "1,5" would prove de-DE and read the amount as 1234; a notation that
-    // prints a number never verifies either.
-    const notationQuote = "Residential buildings: 1,5";
-    const amountQuote = "Commercial buildings: 1.234 tCO2e";
-    const result = runRows(
-      [
-        { value: "1,5", valueKind: "notation", quote: notationQuote },
-        {
-          value: "1.234",
-          valueKind: "value",
-          quote: amountQuote,
-          unit: "tCO2e",
-          scope: null,
-        },
-      ],
-      prosePage(`${notationQuote}\n${amountQuote}`),
-    );
-    const [notation, amount] = result.observations;
-    expect(notation.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-    expect(amount.verification.fields.value?.status).toBe("verified");
-    expect(amount.parsed).toBeNull();
-    expect(result.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: "ambiguous_number_format",
-          observationId: "obs_2",
-        }),
-      ]),
-    );
   });
 
   it("never verifies an amount labelled as a notation", () => {
@@ -2783,6 +2631,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
           group: null,
           // The scope and unit readings name what is printed.
           interpretation: {
+            number: numberReading(full.value),
             ...interpretation,
             readings: {
               ...interpretation.readings,
@@ -2977,9 +2826,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         ["visual_review_required", "obs_2", "processing"],
         ["visual_review_required", "obs_2", "processing"],
         ["visual_review_required", "obs_3", "processing"],
-        // "Scope1 410.8" may hold one space-grouped number.
-        ["visual_review_required", "obs_4", "processing"],
-        ["visual_review_required", "obs_4", "processing"],
         ["visual_review_required", "obs_4", "processing"],
       ]);
     });
@@ -3266,17 +3112,9 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
 
     it("gives the scope and the row label in running text the kind processing", () => {
       const result = run(sampleResponse);
-      // The second and fourth amounts follow "Scope1 " and may be the end of a
-      // space-grouped number, so their other claims stay unproven too.
-      const unproven = [
-        ["scope", "rowLabel"],
-        ["value", "unit", "scope", "rowLabel"],
-        ["scope", "rowLabel"],
-        ["value", "unit", "scope", "rowLabel"],
-      ];
       expect(kinds(result)).toEqual(
-        unproven
-          .flat()
+        result.observations
+          .flatMap(() => ["scope", "rowLabel"])
           .map((claim) => ["visual_review_required", claim, "processing"]),
       );
       expect(result.observations).toHaveLength(4);
@@ -3316,13 +3154,15 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       );
     });
 
-    it("gives an unreadable number format the kind processing", () => {
-      const result = sentence("Scope 1 emissions were 1,200 tCO2e.", {
-        value: "1,200",
-      });
+    it("gives a number the model cannot read the kind processing", () => {
+      const result = sentence(
+        "Scope 1 emissions were 1,200 tCO2e.",
+        { value: "1,200" },
+        { ...AFFIRMED_AMOUNT, number: null },
+      );
       expect(kinds(result)).toEqual([
         OPEN_SCOPE,
-        ["ambiguous_number_format", "value", "processing"],
+        ["interpretation_flagged", "value", "processing"],
       ]);
     });
 

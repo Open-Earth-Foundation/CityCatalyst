@@ -6,22 +6,24 @@ type WrongReading = {
 };
 
 /**
- * The slips a model makes on each rule's sentences, that the removed
- * word-based rules used to catch (or, for the year rules, to wave through).
+ * The slips a model makes on each rule's sentences, that removed code rules
+ * used to catch (or, for the year rules, to wave through).
  * `patch` is applied over the careful reading of every case of the rule, its
  * `readings` over the careful ones.
  * `effect` is how the scoring helper must count it where no code check also
  * catches the sentence: a wrong reading that verifies is "wronglyAccepted",
- * one that leaves a verifiable row inconclusive is "wronglyRejected". QUANTITY_SET
- * (a dash range) has none: the unit does not follow the first amount, so the
- * unit claim is inconclusive under any reading.
- * The slash rate and the "did not reach" bound have no code check.
+ * one that leaves a verifiable row inconclusive is "wronglyRejected". The slash
+ * rate, the dash range and the "did not reach" bound have no code check.
  */
 export const WRONG_READINGS: Record<string, WrongReading[]> = {
   // "1.2 tCO2e per capita" read as a plain amount.
   RATE: [{ patch: { quantity: ["absolute"] }, effect: "wronglyAccepted" }],
   // "less than", "about", "up to" read as a stated amount.
   LIMIT_PREFIX: [
+    { patch: { quantity: ["absolute"] }, effect: "wronglyAccepted" },
+  ],
+  // "approximately 10-15 tCO2e per resident" read as a stated amount of 10.
+  QUANTITY_SET: [
     { patch: { quantity: ["absolute"] }, effect: "wronglyAccepted" },
   ],
   // "published in 2023" read as the reporting year.

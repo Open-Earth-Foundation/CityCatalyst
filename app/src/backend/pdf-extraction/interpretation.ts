@@ -2,13 +2,13 @@
  * Checks the model's interpretation of a value. Whether a sentence denies an
  * amount ("were NOT 1200 t"), gives it per resident, prints a unit the field
  * lists ("toneladas de CO2e"), scales it ("5 millones") or prints it as negative
- * ("(196,407)"), and which of the adapter's options a printed attribute is, is
- * natural language, which the model reads; code only checks that the words it
- * cites come from the value's quote, that the scale it reports is printed with
- * the value and that the reading is consistent with what was printed, and leaves
- * anything other than an affirmed amount of accepted kinds, or an attribute read
- * as an option the adapter does not accept, inconclusive. It never verifies
- * anything.
+ * ("(196,407)"), which number its digits stand for ("1.200"), and which of the
+ * adapter's options a printed attribute is, the model reads; code only checks
+ * that the words it cites come from the value's quote, that the citation prints
+ * the scale it reports, that its number has the printed digits and that the
+ * reading is consistent with what was printed, and leaves anything other than an
+ * affirmed amount of accepted kinds, or an attribute read as an option the
+ * adapter does not accept, inconclusive. It never verifies anything.
  */
 import type {
   AdapterAttribute,
@@ -18,15 +18,11 @@ import type {
   InterpretationQuantity,
   ObservationValueKind,
 } from "./contracts";
-import { printsMinus } from "./normalize";
+import { printsMinus, readNumber } from "./normalize";
 import { occurs, type TextMatch } from "./text-match";
 
-export const INTERPRETATION_ISSUE_CODES = [
-  "interpretation_unsupported",
-  "interpretation_flagged",
-] as const;
 export type InterpretationIssueCode =
-  (typeof INTERPRETATION_ISSUE_CODES)[number];
+  "interpretation_unsupported" | "interpretation_flagged";
 
 /**
  * One interpretation issue and the claim it leaves inconclusive. `check` names a
@@ -44,6 +40,7 @@ export interface InterpretationFlag {
     | "scale_in_unit"
     | "duplicate_quantity"
     | "sign"
+    | "number"
     | "attribute_without_reading"
     | "reading_without_attribute"
     | "reading_not_accepted"
@@ -83,7 +80,7 @@ export function checkInterpretation(input: {
   printed: CandidateOutput["observations"][number]["printed"];
   /** The quote `claimEvidence.value` cites; undefined when it cites none. */
   valueQuote: string | undefined;
-  /** Whether the printed scale is printed where it scales the value. */
+  /** Whether the citation prints the scale (see `scalePrinted` in the verifier). */
   scalePrinted: boolean;
   textMatch: TextMatch;
 }): InterpretationFlag[] {
@@ -101,9 +98,9 @@ export function checkInterpretation(input: {
   ) {
     flags.push({ code: "interpretation_unsupported", field: "value" });
   }
-  // A scale is printed with the value (`scalePrinted`, checked by the
-  // verifier). What it multiplies the value by is the model's reading, which
-  // exists exactly when a scale is printed.
+  // The citation prints the scale (`scalePrinted`, checked by the verifier).
+  // What it multiplies the value by is the model's reading, which exists exactly
+  // when a scale is printed.
   const scale = input.printed.scale ?? null;
   const printedUnit = input.printed.unit ?? null;
   const multiplier = interpretation.multiplier ?? null;
@@ -175,6 +172,14 @@ export function checkInterpretation(input: {
       code: "interpretation_flagged",
       field: "value",
       check: "sign",
+    });
+  // Only amounts have a number. A missing or malformed one, or one with other
+  // digits than the printed value, is no reading of it.
+  if (amount && readNumber(interpretation.number, input.printed.value) === null)
+    flags.push({
+      code: "interpretation_flagged",
+      field: "value",
+      check: "number",
     });
   // A reading says which option a printed attribute is, so it exists exactly
   // when the attribute is printed. A reading of an attribute that is not printed

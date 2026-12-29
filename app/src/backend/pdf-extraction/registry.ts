@@ -150,6 +150,11 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
   }
   // The unit reading offers both names next to the units of the conversions.
   for (const field of adapter.fields) {
+    if (field.conversion && field.valueKind !== "number") {
+      problems.push(
+        `${adapter.id}: ${field.id}: conversion applies only to a number field`,
+      );
+    }
     const rules = field.conversion?.rules;
     if (rules?.has(UNIT_READING_OTHER) || rules?.has(READING_UNCLEAR)) {
       problems.push(

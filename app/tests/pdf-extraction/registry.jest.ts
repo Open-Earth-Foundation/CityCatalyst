@@ -118,6 +118,14 @@ describe("adapter registration", () => {
     ]);
   });
 
+  it("reports a conversion on a text field", () => {
+    const { conversion } = ghgiAdapter.fields[0];
+    const fields = [{ id: "hazard", valueKind: "text" as const, conversion }];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      `${ghgiAdapter.id}: hazard: conversion applies only to a number field`,
+    ]);
+  });
+
   it("reports an empty accepted quantities list", () => {
     const fields = [
       {

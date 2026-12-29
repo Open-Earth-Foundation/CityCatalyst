@@ -12,14 +12,12 @@ export type FieldStatus = "verified" | "inconclusive" | "failed";
 type CoreIssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
-  | "ambiguous_number_format"
   | "unsupported_unit"
   | "visual_review_required"
   | "interpretation_flagged"
   | "interpretation_unsupported";
 /** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
 export type IssueCode = CoreIssueCode | `${string}.${string}`;
-export type NumberFormat = "en-US" | "de-DE";
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type FailureCode =
   | "no_saved_response"
@@ -100,11 +98,12 @@ export const INTERPRETATION_SIGNS = [
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
  * of amount a number is, whether the document prints it as negative, which
- * option each printed attribute is and, for a field with a conversion, which of
- * its units the printed unit is. Code cannot read natural language reliably, so
- * it only checks the words the model cites and leaves anything unusual
- * inconclusive. The schema of an adapter without a number field has no
- * `quantity`, `sign` or `multiplier`.
+ * number its digits stand for, which option each printed attribute is and, for a
+ * field with a conversion, which of its units the printed unit is. Code cannot
+ * read natural language reliably, so it only checks the words the model cites
+ * and the digits it reads, and leaves anything unusual inconclusive. The schema
+ * of an adapter without a number field has no `quantity`, `sign`, `number` or
+ * `multiplier`.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -120,6 +119,14 @@ export interface Interpretation {
    * the model cannot tell. Null for text values and notations.
    */
   sign?: (typeof INTERPRETATION_SIGNS)[number] | null;
+  /**
+   * Number values only: the number `printed.value` stands for, with a point as
+   * the decimal mark, every printed digit and nothing else ("1200.50" for
+   * "1.200,50"): no sign, scale or unit. Code compares its digits with the
+   * printed ones (`readNumber`). Null when the model cannot tell, and for text
+   * values and notations.
+   */
+  number?: string | null;
   /**
    * Only for an adapter with an attribute that has `options`: for each such
    * attribute, which option the printed text is, in whatever language it is
@@ -140,7 +147,7 @@ export interface Interpretation {
    * What the scale printed with the value (`printed.scale`) multiplies it by,
    * in whatever language it is printed ("million", "millones", "milhões" are
    * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
-   * printed. Code checks the scale is printed with the value and multiplies.
+   * printed. Code checks that the citation prints the scale and multiplies.
    */
   multiplier?: number | null;
   /** One short sentence. */
@@ -177,7 +184,8 @@ export interface CandidateOutput {
     /**
      * `scale` is not a claim: it is the scale word or symbol printed with the
      * value ("million", "millones"), exactly as printed, or null. It must be
-     * in the value's quote; `interpretation.multiplier` says what it is worth.
+     * in the value's quote or, for a table cell, in the header of its column;
+     * `interpretation.multiplier` says what it is worth.
      * Every other key is an attribute the adapter declares. All are optional in
      * this type; the output schema requires those the adapter has.
      */
@@ -207,8 +215,8 @@ export interface CandidateOutput {
  * `valueKind` offers "notation" only when a field accepts one; with several
  * fields, parsing rejects a notation on a field that does not. The keys about
  * amounts (`unit` and `scale` in `printed`, `unit` in `claimEvidence`,
- * `quantity`, `sign` and `multiplier` in `interpretation`) exist only with a
- * number field; `interpretation.readings` only with an attribute that has
+ * `quantity`, `sign`, `number` and `multiplier` in `interpretation`) exist only
+ * with a number field; `interpretation.readings` only with an attribute that has
  * `options`; `interpretation.unit` only with a field that has a conversion, and
  * it offers the units of the conversions (`unitReadings`), "other" and "unclear".
  */
@@ -257,6 +265,8 @@ export function buildCandidateSchema(input: {
             // the model's reading must not fail the whole run.
             quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
             sign: z.enum(INTERPRETATION_SIGNS).nullable(),
+            // A malformed number is flagged by checkInterpretation too.
+            number: text,
           }
         : {}),
       ...(Object.keys(readings).length > 0
@@ -437,21 +447,19 @@ export interface CheckedObservation {
   notation: string | null;
   parsed: {
     /**
-     * The printed number, negated when `interpretation.sign` reads a number
-     * printed without a minus sign as negative, times
-     * `interpretation.multiplier` when one is read.
+     * `interpretation.number`, negated when `interpretation.sign` is
+     * `negative`, times `interpretation.multiplier` when one is read.
      */
     value: string;
     /** The model's unit reading, or the printed unit when the field has no conversion. */
     unit: string | null;
-    numberFormat: NumberFormat | "none";
   } | null;
   normalized: { value: string; unit: string; rule: string } | null;
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
    * code only checks that it fits what is printed and leaves anything other
    * than an affirmed amount of accepted kinds inconclusive (see
-   * `checkInterpretation`). The number itself is code-verified on the page.
+   * `checkInterpretation`).
    */
   interpretation: Interpretation;
   verification: {

@@ -16,9 +16,7 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
-  ExtractionAdapter,
   Interpretation,
-  NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
 import type {
   PageTextResult,
@@ -30,6 +28,7 @@ import {
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
   forTwoFields,
+  numberReading,
 } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
@@ -69,9 +68,12 @@ function observation(
     interpretation: forTwoFields(
       fieldId === "hazard"
         ? AFFIRMED_TEXT
-        : claims.year === null
-          ? AFFIRMED_AMOUNT
-          : AFFIRMED_AMOUNT_IN_YEAR,
+        : {
+            ...(claims.year === null
+              ? AFFIRMED_AMOUNT
+              : AFFIRMED_AMOUNT_IN_YEAR),
+            number: numberReading(value),
+          },
     ),
   };
 }
@@ -91,11 +93,7 @@ const BOTH_ON_PAGE_1 = [
   { fieldId: "hazard", pages: [1] },
 ];
 
-function run(
-  candidates: unknown,
-  pageText: PageTextResult = onPage(PAGE),
-  hint?: NumberFormat,
-) {
+function run(candidates: unknown, pageText: PageTextResult = onPage(PAGE)) {
   const adapter = twoFieldAdapter;
   const parsed = parseCandidates(adapter, candidates);
   const verification = verifyObservations(
@@ -104,7 +102,7 @@ function run(
     defaultTextMatch,
     adapter,
   );
-  const conversion = convertObservations(parsed, verification, adapter, hint);
+  const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
     runId: "run-1",
     source: { documentId: "doc-1", version: 1 },
@@ -168,7 +166,6 @@ describe("the two-field test adapter", () => {
     const result = run(
       candidates(observation("hazard", "Flooding", "ev_2")),
       onPage(PAGE),
-      "en-US",
     );
     const [pop, hazard] = result.observations;
     expect(result.observations.map((o) => o.fieldId)).toEqual([
@@ -183,7 +180,6 @@ describe("the two-field test adapter", () => {
     expect(pop.parsed).toEqual({
       value: "125000",
       unit: null,
-      numberFormat: "en-US",
     });
     expect(pop.normalized).toBeNull();
     expect(hazard.verification.status).toBe("verified");
@@ -214,7 +210,6 @@ describe("the two-field test adapter", () => {
         ],
       },
       onPage(PAGE),
-      "en-US",
     );
     const pop = result.observations[0];
     expect(pop.verification.fields.value?.status).toBe("verified");
@@ -225,25 +220,23 @@ describe("the two-field test adapter", () => {
     expect(pop.parsed?.unit).toBe("residents");
   });
 
-  it("does not let a text value decide the number format of population", () => {
-    // "1.000,5" proves de-DE on its own. Read as a number it would turn the
-    // en-US 125,000 into 125.
-    const page = "The city had 125,000 residents in 2024. Hazard code 1.000,5.";
-    const result = run(
-      candidates(
-        observation("hazard", "1.000,5", "ev_2"),
-        "Hazard code 1.000,5.",
-      ),
-      onPage(page),
-      "en-US",
+  it("verifies a currency symbol printed before the amount as its unit", () => {
+    const quote = "The award was $1,200,000.";
+    const { observations } = run(
+      {
+        observations: [
+          observation("population", "1,200,000", "ev_1", { unit: "$" }),
+        ],
+        evidence: [textEvidence("ev_1", quote)],
+        pagesReviewed: BOTH_ON_PAGE_1,
+      },
+      onPage(quote),
     );
-    const [pop, hazard] = result.observations;
-    expect(hazard.verification.fields.value?.status).toBe("verified");
-    expect(pop.parsed).toEqual({
-      value: "125000",
-      unit: null,
-      numberFormat: "en-US",
+    expect(observations[0].verification.fields).toEqual({
+      value: { status: "verified", method: "exact_text" },
+      unit: { status: "verified", method: "in_quote" },
     });
+    expect(observations[0].parsed).toEqual({ value: "1200000", unit: "$" });
   });
 
   it("rejects an observation with a GHGI field ID", () => {
@@ -609,7 +602,6 @@ describe("an unconverted population amount", () => {
         pagesReviewed: [{ fieldId: "population", pages: [1] }],
       },
       onPage(page, tables),
-      "en-US",
     ).observations[0];
 
   // Each is a reading mistake: the model leaves the scale, share or range out.
@@ -645,6 +637,7 @@ describe("an unconverted population amount", () => {
             ...observation("population", "100", "ev_1"),
             interpretation: {
               ...forTwoFields(AFFIRMED_AMOUNT),
+              number: "100",
               quantity,
             },
           },
@@ -653,7 +646,6 @@ describe("an unconverted population amount", () => {
         pagesReviewed: [{ fieldId: "population", pages: [1] }],
       },
       onPage(quote),
-      "en-US",
     ).observations[0];
 
   it.each([
@@ -682,7 +674,6 @@ describe("an unconverted population amount", () => {
           pagesReviewed: [{ fieldId: "population", pages: [1] }],
         },
         onPage(quote),
-        "en-US",
       ).observations[0];
       expect(o.verification.fields.unit).toEqual({
         status: "verified",
@@ -792,6 +783,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
               ...forTwoFields(AFFIRMED_AMOUNT),
+              number: "5",
               multiplier,
             },
           },
@@ -822,7 +814,6 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
       expect(o.parsed).toEqual({
         value: "5000000",
         unit: null,
-        numberFormat: "none",
       });
       expect(result.issues).toEqual([]);
     },
@@ -864,6 +855,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             printed: { value: "5", unit: null, year: null, scale: "residents" },
             interpretation: {
               ...forTwoFields(AFFIRMED_AMOUNT),
+              number: "5",
               multiplier: 1_000_000,
             },
           },
@@ -898,6 +890,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             printed: { value: "125", unit: null, year: null, scale: "'000" },
             interpretation: {
               ...forTwoFields(AFFIRMED_AMOUNT),
+              number: "125",
               multiplier: 1000,
             },
           },
@@ -927,34 +920,11 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     expect(result.issues).toEqual([]);
   });
 
-  it("verifies a scale printed right after the amount: 5 mil is 5000", () => {
+  it("verifies a scale the quote prints: 5 mil is 5000", () => {
     const [o] = scaled("Población: 5 mil.", "mil", 1000).observations;
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5000");
   });
-
-  // The scale has to scale this amount: it must follow the amount, with only
-  // whitespace between.
-  it.each([
-    ["Población: 5 distritos y 3 millones de turistas.", "millones"],
-    ["Población: 5 millones.", "Población"],
-  ])(
-    "does not take a scale that does not follow the amount: %j, %j",
-    (quote, scale) => {
-      const result = scaled(quote, scale, 1_000_000);
-      const [o] = result.observations;
-      expect(o.verification.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "interpretation_unsupported",
-      });
-      expect(o.parsed).toBeNull();
-      expect(result.issues).toEqual([
-        expect.objectContaining({
-          detail: expect.objectContaining({ check: "scale_not_in_quote" }),
-        }),
-      ]);
-    },
-  );
 
   it.each([
     ["an empty scale", "", "ev_1"],
@@ -968,6 +938,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
               ...forTwoFields(AFFIRMED_AMOUNT),
+              number: "5",
               multiplier: 1_000_000,
             },
           },
@@ -1044,59 +1015,17 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     expect(o.verification.status).toBe("verified");
     expect(o.parsed?.value).toBe("5");
   });
-});
 
-describe("two-field adapter, digits glued to a label", () => {
-  // "CO2" is a gas formula and "I.1" a GPC reference to a GHGI reader, but the
-  // digits glued to the letters may also start a space-grouped number
-  // ("2 125,000", "1 125,000"). Code does not decide which, for any adapter.
-  const valueIn = (
-    adapter: ExtractionAdapter,
-    fieldId: string,
-    quote: string,
-  ) =>
-    verifyObservations(
-      {
-        observations: [
-          {
-            fieldId,
-            valueKind: "value",
-            printed: { value: "125,000" },
-            claimEvidence: { value: "ev_1" },
-            componentOf: null,
-            group: null,
-            interpretation: forTwoFields(AFFIRMED_AMOUNT),
-          },
-        ],
-        evidence: [textEvidence("ev_1", quote)],
-        pagesReviewed: [],
-      },
-      onPage(quote).pages,
-      defaultTextMatch,
-      adapter,
-    )[0].fields.value;
-
-  it.each([
-    ["Sensor CO2 125,000 readings"],
-    ["District I.1 125,000 residents"],
-  ])(
-    "leaves the amount in %j inconclusive for the population field",
-    (quote) => {
-      expect(valueIn(twoFieldAdapter, "population", quote)).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
-      });
-    },
-  );
-
-  it.each([
-    ["Sensor CO2 125,000 readings"],
-    ["District I.1 125,000 residents"],
-  ])("leaves the amount in %j inconclusive for the GHGI field", (quote) => {
-    expect(valueIn(ghgiAdapter, "ghgi.emissions_cell", quote)).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
+  it("accepts a scale that belongs to another amount of the quote: 5 distritos y 3 millones verifies 5000000", () => {
+    // Accepted like the wrong numbers of "accepted results" in
+    // pipeline.jest.ts: code checks only that the quote prints the scale.
+    const [o] = scaled(
+      "5 distritos y 3 millones",
+      "millones",
+      1_000_000,
+    ).observations;
+    expect(o.verification.status).toBe("verified");
+    expect(o.parsed?.value).toBe("5000000");
   });
 });
 

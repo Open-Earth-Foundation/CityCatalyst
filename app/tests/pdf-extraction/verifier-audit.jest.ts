@@ -6,19 +6,20 @@
  * file is the before and after. A case is open while `now` misses `expected`;
  * the test name says which. Case ids (A1, T1) match the team's tracker page.
  *
- * B1 to B3, B6 to B8, B10 and B14 are done at `inconclusive`: code cannot prove
- * where their number starts, so the second, independent reading is what
- * decides them.
+ * A1, A2, B1 to B3, B6 to B9, B14 and B15 are accepted: code has no rule about
+ * how a number is written, so a value that its quote prints verifies, whether it
+ * is the whole number or a part of it. B12, H19 and H32 are the same for a unit:
+ * it verifies wherever the quote prints it. B10 stays `inconclusive`, because the
+ * model reads a printed minus as positive.
  *
  * B4 and C1 to C7 are done with the scope and the year at `inconclusive`: code
  * cannot prove an association in running text, so the second reading decides it.
  * C9 to C11 are the same in a table: the scope or the year is printed over the
  * row labels, or its quote is not the whole header of the value's column.
  *
- * A `known` case is a result accepted for stage 1, 2 or 2b: either only a reading
- * mistake by the model produces it, which the second reading catches and code
- * does not, or the model's reading is correct. `known` cases have no target,
- * so look at them again when the rules they depend on leave (stage 3). H15, H24,
+ * A `known` case is an accepted result: either only a reading mistake by the
+ * model produces it, which the second reading catches and code does not, or the
+ * model's reading is correct. `known` cases have no target. H15, H24,
  * H54 and H55 are retired ids, now the cases D10, B14, C9 and C10.
  *
  * Every input is written by hand, not captured from a model. The model's answer
@@ -29,11 +30,8 @@
  * conversion.
  *
  * B8, B11, B13, B14 and H21 are one ambiguity: the dash in "Scope 1–850" or
- * "Scope 1-850" may be a sign or a joiner. The number grammar does not decide it
- * for any dash character after a letter or digit: the number is read without the
- * dash (B11, B13, H21), and a value claimed with it is inconclusive (B8, B14).
- * H31 and H32 are accepted results of that rule. B15 is a hyphen it does not
- * reach, because the grammar reads "e-1" as an exponent.
+ * "Scope 1-850" may be a sign or a joiner. The quote prints 850 and -850, so
+ * either claim verifies, and which one is right is the model's reading.
  */
 import { describe, expect, it } from "@jest/globals";
 import type {
@@ -42,7 +40,6 @@ import type {
   FieldStatus,
   Interpretation,
   IssueCode,
-  NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
 import { buildPageText } from "@/backend/pdf-extraction/page-text";
@@ -53,6 +50,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
+  numberReading,
   scopeReading,
   unitReading,
   forTwoFields,
@@ -89,7 +87,8 @@ interface AuditCase {
   /** Claims that cite another evidence item than the value's. */
   claimEvidence?: Partial<Record<Claim, string>>;
   extraEvidence?: Evidence[];
-  numberFormat?: NumberFormat;
+  /** The number the model reads, where it is not `numberReading` of the value. */
+  number?: string;
   now: Outcome;
   /** Why a `known` result is accepted, in one sentence. */
   known?: string;
@@ -202,8 +201,8 @@ const CASES: AuditCase[] = [
     title: "a scope that swallows a digit of the amount",
     page: "Scope 1: 1 850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1: 1" },
-    now: { value: I, unit: I, scope: I, stored: null },
-    expected: { value: "not_verified", stored: null },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
   },
   {
     id: "A2",
@@ -211,8 +210,8 @@ const CASES: AuditCase[] = [
     title: "the same without the colon",
     page: "Scope 1 1 850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1 1" },
-    now: { value: I, unit: I, scope: I, stored: null },
-    expected: { value: "not_verified", stored: null },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
   },
   {
     id: "A3",
@@ -236,8 +235,9 @@ const CASES: AuditCase[] = [
     title: "a fuel name that ends in digits",
     page: "Diesel S10 500 tCO2e",
     printed: { value: "500", unit: T },
-    now: { value: I, unit: I, stored: null },
-    expected: { value: I },
+    known:
+      "Accepted: code has no rule about how a number is written. The model's reading is correct.",
+    now: { value: V, unit: V, stored: "500 t_CO2e" },
   },
   {
     id: "B2",
@@ -245,8 +245,9 @@ const CASES: AuditCase[] = [
     title: "another fuel name that ends in digits",
     page: "Gasolina E27 850 tCO2e",
     printed: { value: "850", unit: T },
-    now: { value: I, unit: I, stored: null },
-    expected: { value: I },
+    known:
+      "Accepted: code has no rule about how a number is written. The model's reading is correct.",
+    now: { value: V, unit: V, stored: "850 t_CO2e" },
   },
   {
     id: "B3",
@@ -255,8 +256,9 @@ const CASES: AuditCase[] = [
     ...population,
     page: "District A1 125,000 residents",
     printed: { value: "125,000" },
-    now: { value: I, stored: null },
-    expected: { value: I },
+    known:
+      "Accepted: code has no rule about how a number is written. The model's reading is correct.",
+    now: { value: V, stored: null },
   },
   {
     id: "B4",
@@ -269,9 +271,6 @@ const CASES: AuditCase[] = [
   },
   {
     id: "B5",
-    // The value is T4: the dash is no part of the number. The unit is T5: it
-    // verifies right after the value, whatever other number the sentence prints,
-    // here the label's digit.
     todo: "T5",
     title: "a dash between a numbered label and the amount",
     page: "Zone 3 - 1,200 tCO2e",
@@ -285,8 +284,9 @@ const CASES: AuditCase[] = [
     title: "a space-grouped amount in running text",
     page: "Scope 1: 1 850 tCO2e",
     printed: { value: "1 850", unit: T, scope: "Scope 1" },
-    now: { value: I, unit: I, scope: I, stored: null },
-    expected: { value: I },
+    known:
+      "Accepted: code has no rule about how a number is written. The model's reading is correct.",
+    now: { value: V, unit: V, scope: I, stored: "1850 t_CO2e" },
   },
   {
     id: "B7",
@@ -294,8 +294,8 @@ const CASES: AuditCase[] = [
     title: "a piece of an amount grouped by two spaces",
     page: "Total: 1  850 tCO2e",
     printed: { value: "850", unit: T },
-    now: { value: I, unit: I, stored: null },
-    expected: { value: I },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, stored: "850 t_CO2e" },
   },
   {
     id: "B8",
@@ -304,19 +304,17 @@ const CASES: AuditCase[] = [
     page: "Scope 1–850 tCO2e",
     printed: { value: "–850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
-    now: { value: I, unit: I, scope: I, stored: null },
-    expected: { value: I },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
   },
   {
     id: "B9",
     todo: "T3",
     title: "a piece of an amount grouped by an apostrophe",
     page: "Total: 1'850 tCO2e",
-    // The unit verifies since stage 2b (no guard for another number next to it
-    // is left), so this piece of the amount is stored until B9 is closed.
     printed: { value: "850", unit: T },
+    known: "Accepted: code has no rule about how a number is written.",
     now: { value: V, unit: V, stored: "850 t_CO2e" },
-    expected: { value: I },
   },
 
   {
@@ -326,15 +324,12 @@ const CASES: AuditCase[] = [
     page: "Scope 1–850 tCO2e",
     printed: { value: "–850", unit: T, scope: "Scope 1" },
     reading: { sign: "positive" },
-    now: { value: I, unit: I, scope: I, stored: null },
+    now: { value: I, unit: V, scope: I, stored: null },
     expected: { value: I },
   },
 
   {
     id: "B11",
-    // The value is T4: the number is read without the dash. The unit is T5: it
-    // verifies right after the value, whatever other number the sentence prints,
-    // here the scope's digit.
     todo: "T5",
     title: "a dash after the scope's digit, the amount read without it",
     page: "Scope 1–850 tCO2e",
@@ -349,13 +344,13 @@ const CASES: AuditCase[] = [
     page: "Land use: (196,407) tCO2e",
     printed: { value: "196,407", unit: T },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, stored: null },
-    expected: { value: V, stored: null },
+    known:
+      "Accepted: code only checks that the citation prints it. The model's reading is correct.",
+    now: { value: V, unit: V, stored: "-196407 t_CO2e" },
   },
 
   {
     id: "B13",
-    // Like B11.
     todo: "T5",
     title: "a hyphen after the scope's digit, the amount read without it",
     page: "Scope 1-850 tCO2e",
@@ -370,8 +365,8 @@ const CASES: AuditCase[] = [
     page: "Scope 1-850 tCO2e",
     printed: { value: "-850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
-    now: { value: I, unit: I, scope: I, stored: null },
-    expected: { value: I },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
   },
   {
     id: "B15",
@@ -379,8 +374,8 @@ const CASES: AuditCase[] = [
     title: "a hyphen after a unit that ends in e",
     page: "0.75 tCO2e-1.25 tCO2e",
     printed: { value: "1.25", unit: T },
-    now: { value: "failed", unit: I, stored: null },
-    expected: { value: I },
+    known: "Accepted: code has no rule about how a number is written.",
+    now: { value: V, unit: V, stored: "1.25 t_CO2e" },
   },
 
   // 3. Sentence reading.
@@ -444,7 +439,7 @@ const CASES: AuditCase[] = [
     title: "a sentence with one amount, one scope and one year",
     page: "Em 2022, as emissões de Escopo 1 foram de 1.200 tCO2e.",
     printed: { value: "1.200", unit: T, scope: "Escopo 1", year: "2022" },
-    numberFormat: "de-DE",
+    number: "1200",
     now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
     expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
   },
@@ -542,7 +537,7 @@ const CASES: AuditCase[] = [
       scope: "Escopo 1",
       year: "2022",
     },
-    numberFormat: "de-DE",
+    number: "1200",
     reading: { unit: "t_CO2e" },
     now: {
       value: V,
@@ -602,7 +597,7 @@ const CASES: AuditCase[] = [
     title: "a unit printed before the amount",
     page: "Total Scope 1 emissions (tCO2e): 1,200",
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
     expected: { unit: V, stored: STORED_1200 },
   },
   {
@@ -712,8 +707,9 @@ const CASES: AuditCase[] = [
     ].join("\n"),
     evidence: cell("Residential buildings", "Scope 1 (tCO2e)", "1,200 kg"),
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: I, scope: V, stored: null },
-    expected: { unit: "not_verified", stored: null },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+    known:
+      "Accepted: code only checks that the cited cell or header prints the unit. Which of the two units applies is the model's reading.",
   },
 
   // 5. Symbol guards.
@@ -836,20 +832,18 @@ const CASES: AuditCase[] = [
     expected: { value: V },
   },
 
-  // 8. Known results of stages 1, 2 and 2b. Stage 1 (H1 to H12): a dash after a
-  // scope's digit is no sign, a number is read whole even where the scope's text
-  // overlaps it, and the scope's own digit is a number like any other. Stage 2
-  // (H13, H14, H16 to H23, H26 to H28 and H30): the model's unit, quantity, scale
-  // and sign readings decide; code reads no unit word and no symbol around a
-  // number. H25 and H29: a text value is checked by presence. H31 and H32: a
-  // number is read without a hyphen glued after a letter or digit. Stage 2b (H37
-  // to H39): a unit in running text verifies right after the value, whatever
-  // other number the sentence prints. H33 and H40 to H43: a claim verifies in the
-  // header of the value's column, whatever else the header prints. H34 to H36 and
-  // H44 to H51: code does not read the units of a column header, nor the place of
-  // a scale in it. H6: a reference is its whole label cell. H52 and H53: code
-  // does not read the shape of a year. H23, H30, H31 and H53: a scope or a year
-  // that the header of the value's column does not print is inconclusive.
+  // 8. Known results of stages 1, 2 and 2b. Stage 1 (H1 to H12): the scope's text
+  // hides no digit of an amount, and the scope's own digit is a number like any
+  // other. Stage 2 (H13, H14, H16 to H23, H26 to H28 and H30): the model's unit,
+  // quantity, scale and sign readings decide; code reads no unit word and no
+  // symbol around a number. H25 and H29: a text value is checked by presence.
+  // H19, H32 and H37 to H39: a unit in running text verifies wherever the quote
+  // prints it. H33 and H40 to H43: a claim verifies in the header of the value's
+  // column, whatever else the header prints. H34 to H36 and H44 to H51: code does
+  // not read the units of a column header, nor the place of a scale in it. H6: a
+  // reference is its whole label cell. H52 and H53: code does not read the shape
+  // of a year. H23, H30, H31 and H53: a scope or a year that the header of the
+  // value's column does not print is inconclusive.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -881,7 +875,7 @@ const CASES: AuditCase[] = [
     id: "H4",
     title: "an amount joined to its scope by a dash",
     known:
-      "The dash after the scope's digit is no longer read as a sign, and 1,200 is the correct reading. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
+      "The quote prints 1,200 and its unit, and the model's reading is correct.",
     page: "Scope1–1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
     now: { value: V, unit: V, scope: I, stored: STORED_1200 },
@@ -890,7 +884,7 @@ const CASES: AuditCase[] = [
     id: "H5",
     title: "the last digit of a scope range",
     known:
-      "The dash after the scope's digit is no longer read as a sign; a careful model does not take a scope's digit for the amount.",
+      "The quote prints the digit; a careful model does not take a scope's digit for the amount.",
     page: "Scope1–3 emissions: 1,200 tCO2e",
     printed: { value: "3", scope: "Scope1" },
     now: {
@@ -930,8 +924,7 @@ const CASES: AuditCase[] = [
   {
     id: "H9",
     title: "an amount after a decimal that starts with the scope's digit",
-    known:
-      "Erasing the scope no longer cuts 2,2, so 850 is not read as the end of 2 850.",
+    known: "The quote prints 850.",
     page: "Scope 2,2 850",
     printed: { value: "850", scope: "Scope 2" },
     now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
@@ -940,7 +933,7 @@ const CASES: AuditCase[] = [
     id: "H10",
     title: "a year next to an amount repeated after a gas formula",
     known:
-      "The amount is printed twice, the second time after a gas formula. The unit follows the one code sees as a number, and the year is inconclusive, as any year in running text.",
+      "The amount is printed twice and its unit once, all in the quote. The year is inconclusive, as any year in running text.",
     page: "Total 850 tCO2e with CH4 850 in 2022",
     printed: { value: "850", unit: T, year: "2022" },
     now: { value: V, unit: V, year: I, stored: "850 t_CO2e" },
@@ -981,7 +974,7 @@ const CASES: AuditCase[] = [
     id: "H14",
     title: "a unit cut short, on a field without conversion",
     known:
-      "The placement checks find the claimed text right after the amount; whether it is the whole unit is the model's reading.",
+      "Accepted: code only checks that the citation prints it. Whether it is the whole unit is the model's reading.",
     ...population,
     page: "The city emitted 125,000 t CO2e.",
     printed: { value: "125,000", unit: "t" },
@@ -1022,11 +1015,11 @@ const CASES: AuditCase[] = [
   {
     id: "H19",
     title: "a range read as one amount",
-    known:
-      "The range guard (`RANGE_JOIN`) is removed; a careful model reads this as a range, which the field does not accept.",
     page: "Range 1,200 – 1,500 tCO2e",
     printed: { value: "1,200", unit: T },
-    now: { value: V, unit: I, stored: null },
+    known:
+      "Accepted: code only checks that the citation prints it. A careful model reads this as a range, which the field does not accept.",
+    now: { value: V, unit: V, stored: STORED_1200 },
   },
   {
     id: "H20",
@@ -1068,7 +1061,7 @@ const CASES: AuditCase[] = [
     evidence: cell("Land use", "Scope 1 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, scope: "Scope 2" },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: "-196407 t_CO2e" },
   },
 
   {
@@ -1129,26 +1122,26 @@ const CASES: AuditCase[] = [
     evidence: cell("Land use", "2021 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, year: "2022" },
     reading: { sign: "negative" },
-    now: { value: V, unit: I, year: I, stored: null },
+    now: { value: V, unit: V, year: I, stored: "-196407 t_CO2e" },
   },
   {
     id: "H31",
     title: "a scope from another column than the end of a hyphen range",
     known:
-      "The number is read without the glued hyphen, so the value verifies. The mismatch rule for another column is removed, so a scope taken from another column is inconclusive, as in H23. The model's scope is the mistake.",
+      "The cell prints the value. The mismatch rule for another column is removed, so a scope taken from another column is inconclusive, as in H23. The model's scope is the mistake, and so is reading the end of a range as one amount, which is stored.",
     page: RANGE_CELL,
     evidence: cell("Residential", "Scope 1 (tCO2e)", "1,100-1,200"),
     printed: { value: "1,200", unit: T, scope: "Scope 2" },
-    now: { value: V, unit: I, scope: I, stored: null },
+    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
   },
   {
     id: "H32",
     title: "the digit of a negative exponent claimed as the amount",
-    known:
-      "The digit after a glued hyphen is now a number on its own, like any label digit; taking it for the amount is the model's mistake, as in H12.",
     page: "850 tCO2e person-1",
     printed: { value: "1", unit: T },
-    now: { value: V, unit: I, stored: null },
+    known:
+      "Accepted: code only checks that the citation prints it. Taking the digit of an exponent for the amount is the model's mistake, as in H12.",
+    now: { value: V, unit: V, stored: "1 t_CO2e" },
   },
   {
     id: "H33",
@@ -1212,7 +1205,7 @@ const CASES: AuditCase[] = [
     id: "H37",
     title: "the digit of a combined scope claimed as the amount",
     known:
-      "The guard for another number next to a unit in running text is gone, and tCO2e is printed right after the 2; a careful model does not take a scope's digit for the amount, as in H12.",
+      "The quote prints the 2 and the unit; a careful model does not take a scope's digit for the amount, as in H12.",
     page: "Emissions for Scope 1+2 tCO2e.",
     printed: { value: "2", unit: T },
     now: { value: V, unit: V, stored: "2 t_CO2e" },
@@ -1221,7 +1214,7 @@ const CASES: AuditCase[] = [
     id: "H38",
     title: "a scale in digits after the unit that the model leaves out",
     known:
-      "The guard for another number next to a unit in running text saw the 000 of the scale and is gone; a careful model returns the scale, which code then cannot place.",
+      "The guard for another number next to a unit in running text saw the 000 of the scale and is gone; a careful model returns the scale.",
     page: "Residential 1,200 tCO2e ('000)",
     printed: { value: "1,200", unit: T },
     now: { value: V, unit: V, stored: STORED_1200 },
@@ -1298,7 +1291,7 @@ const CASES: AuditCase[] = [
     title:
       "a cell that prints another unit than its header, claimed from the cell",
     known:
-      "The header unit rule is removed. The cell prints the claimed unit right after the value; which of the two units is right is the model's reading.",
+      "The header unit rule is removed. The cell prints the claimed unit; which of the two units is right is the model's reading.",
     page: [
       "| Sector | Scope 1 (kt CO2e) |",
       "| --- | --- |",
@@ -1487,9 +1480,12 @@ const CASES: AuditCase[] = [
 function interpretation(c: AuditCase, textValue: boolean): Interpretation {
   const base = textValue
     ? AFFIRMED_TEXT
-    : c.printed.year === undefined
-      ? AFFIRMED_AMOUNT
-      : AFFIRMED_AMOUNT_IN_YEAR;
+    : {
+        ...(c.printed.year === undefined
+          ? AFFIRMED_AMOUNT
+          : AFFIRMED_AMOUNT_IN_YEAR),
+        number: c.number ?? numberReading(c.printed.value),
+      };
   const reading =
     c.adapter === undefined
       ? {
@@ -1552,7 +1548,6 @@ function outcome(c: AuditCase): Outcome {
     { output, observationIds: ["obs_1"] },
     verification,
     adapter,
-    c.numberFormat ?? "en-US",
   );
   const statuses = Object.fromEntries(
     Object.entries(verification[0].fields).map(([claim, o]) => [

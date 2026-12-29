@@ -1,29 +1,28 @@
 /**
- * Decides whether each printed value is on the cited page and whether its
- * context (its unit and the attributes the adapter declares) is tied to it. A
- * prose quote is on the page when the normalized page text includes the
- * normalized quote. In running text only a unit can be tied to a value, when it
- * is printed right after it; an attribute there is always inconclusive. In a
- * table an attribute is tied by the label cell of the value's row, when it is
- * that whole cell, or by the header of the value's own column, when that prints
- * it; that header or the value's cell ties a unit. A claim with no such tie is
- * inconclusive. Only a value ends failed. A wrong "verified" sends a false
- * number to users as checked, so every unclear case resolves to inconclusive or
- * failed, never to verified. A value verifies only when the edges of its printed
- * number are certain from characters alone (see
- * `valueMatches`), and nothing the model returns changes the text its value is
- * read from. Code does mechanical checks on digits, punctuation and whitespace,
- * as listed in tests/pdf-extraction/fixtures/README.md. It knows no domain and
- * reads no word of any language, nor the symbols around a number: whether they
- * make it a bound ("< 50"), a range ("1,200 – 1,500"), an approximation, a
- * share, a rate, a scaled amount ("'000") or a negative in brackets, which of
- * its options a printed attribute is and which unit a printed unit is are the
- * model's interpretation (`interpretation.quantity`, `sign`, `multiplier` with
- * `printed.scale`, `readings`, `unit`), checked in interpretation.ts. Those
- * checks find only a reading that does not fit what is printed, such as a scale
- * that is neither right after the value nor in its column header, or a
- * `positive` sign on a printed minus. Until a second reading exists, a wrong
- * reading that fits the print is not caught.
+ * Checks what the model returns against the page it cites. It says that the text
+ * is where the model says, not that the number is right: which number the digits
+ * stand for, and what the words and symbols around them make of it, are the
+ * model's reading (`interpretation`), checked in interpretation.ts only for a
+ * fit with what is printed.
+ *
+ * - A quote is on the page when the normalized page text includes the normalized
+ *   quote; for a table it is the cited cell.
+ * - A value verifies when that quote or cell prints it (`printsValue`). Code has
+ *   no rule about how a number is written, so a part of a longer number verifies
+ *   too.
+ * - A unit or a scale is confirmed by a whole token of the citation
+ *   (`printsToken`): the value's quote or cell, or the header of its column. Which
+ *   of two printed units applies is the model's reading. A unit in running text
+ *   that cites another quote needs it on the page too.
+ * - In running text an attribute is always inconclusive: code cannot tell which
+ *   value it belongs to. In a table it is tied by the label cell of the value's
+ *   row, when it is that whole cell, or by the header of the value's own column,
+ *   when that prints it.
+ *
+ * A claim with no such tie is inconclusive; only a value ends failed. Code does
+ * mechanical checks on digits, punctuation and whitespace, as listed in
+ * tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no word
+ * of any language.
  */
 import type {
   CandidateOutput,
@@ -36,7 +35,6 @@ import { fieldById, READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import {
-  defaultTextMatch,
   occurrences,
   occurs,
   quoteStarts,
@@ -44,7 +42,7 @@ import {
   type TextMatch,
 } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "8";
+export const VERIFY_RULE_VERSION = "9";
 
 export interface ObservationVerification {
   observationId: string;
@@ -60,27 +58,6 @@ interface Claim {
   field: string;
   claim: string;
   evidence: Evidence | undefined;
-  value: string;
-  /** The printed scale (`printed.scale`), or null. */
-  scale: string | null;
-}
-interface Run {
-  text: string;
-  start: number;
-  end: number;
-}
-/** A match of `NUMBER_RUN`. */
-interface NumberMatch extends Run {
-  /** A letter stands right before it, directly or through one `.` or `,`. */
-  glued: boolean;
-}
-/** A whole number run of the text that no space groups. */
-interface Token extends Run {
-  /**
-   * It is no whole number once every run of horizontal whitespace is one
-   * space ("1  850"), so its edges are uncertain.
-   */
-  joined: boolean;
 }
 interface Cell {
   table: ParsedTable;
@@ -94,221 +71,37 @@ const SEVERITY: Record<FieldStatus, number> = {
   failed: 2,
 };
 
-// A sign (a `SIGN` with no letter or digit right before it), digits, groups
-// joined by a space before exactly three digits (so "2022 1200" stays two
-// numbers) when the digits before the first space are one to three ("2022 850"
-// is two numbers), then groups joined by `.` or `,`. A space after a `.` or `,`
-// ends the run, so "196,407 196,407" is two numbers. Line breaks never join
-// groups. Whether a joining space groups digits or separates two things
-// ("Scope 1 850") cannot be told from characters, so a value next to one is
-// uncertain. Other horizontal whitespace (two spaces, a tab) does not join
-// groups here, but makes a value as uncertain (see `valueMatches`). Keep a
-// scientific exponent attached even though normalization does not support
-// scientific notation. A dash right after a letter or digit may join a range or
-// a label ("850-900", "Scope 1-850"), so the number is read without it, and a
-// value claimed with it as its sign is uncertain (see `readings`). Exception:
-// after an "e" that follows a digit ("CO2e-1.25"), a hyphen-minus or U+2212
-// belongs to an exponent ("2e-1"), so the number after it is not read on its own.
-const NUMBER_RUN =
-  /(?:(?<![\p{L}\p{N}])[-\u2010-\u2015\u2212])?(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*(?:[eE][-+\u2212]?\d+)?/gu;
-const EXPONENT = /[eE][-+\u2212]?\d+$/;
+/** Every dash as "-": the model may copy a printed minus with another character. */
+const foldDashes = (text: string) =>
+  text.replace(/[\u2010-\u2015\u2212]/gu, "-");
 
-const GROUP_SPACE = /[ \u00a0\u2009\u202f]/u;
-const HORIZONTAL_SPACE = /[\p{Zs}\t]/u;
-// Every dash character a sign may be printed with: the hyphen-minus, the minus
-// sign and the typographic dashes. `NUMBER_RUN` takes the same ones.
-const SIGN = /[-\u2010-\u2015\u2212]/u;
+/** Whether the text prints the value, both normalized and their dashes folded; false for an empty value. */
+function printsValue(text: string, value: string, tm: TextMatch): boolean {
+  const target = foldDashes(tm.normalize(value));
+  return target !== "" && foldDashes(tm.normalize(text)).includes(target);
+}
+
+// Two characters of which the second starts, or the first ends, a token that is
+// not whole. A digit before a letter is no glue at the start: "1,200tCO2e".
+const GLUED_START = /\p{L}[\p{L}\p{N}]|\p{N}{2}/u;
+const GLUED_END = /[\p{L}\p{N}]{2}/u;
 
 /**
- * Every number match of a text. A match right after `.` or `,` is the tail of
- * something else (".5"), not a number, unless a letter stands before the mark.
+ * Whether the text prints the unit or scale as a whole token at one place at
+ * least, both normalized; false for an empty one. No letter or digit may touch
+ * its first or last character when that one is a letter or a digit itself,
+ * except a digit before a letter ("1,200tCO2e").
  */
-function numberMatches(text: string): NumberMatch[] {
-  const matches: NumberMatch[] = [];
-  for (const m of text.matchAll(NUMBER_RUN)) {
-    const before = text.slice(Math.max(0, m.index - 2), m.index);
-    const glued = /\p{L}[.,]?$/u.test(before);
-    if (!glued && /[.,]$/.test(before)) continue;
-    const end = m.index + m[0].length;
-    matches.push({ text: m[0], start: m.index, end, glued });
-  }
-  return matches;
-}
-
-/**
- * The matches that can be read as numbers. A run glued to a preceding letter
- * ("Total1 200", "A1") is dropped whole. A following letter is allowed: OCR
- * prints "1,200tCO2e".
- */
-function rawRuns(text: string): Run[] {
-  return numberMatches(text).filter((m) => !m.glued);
-}
-
-/**
- * The text without OCR `*` markers and soft hyphens, and for each character
- * left its index in the text.
- */
-function withoutMarks(text: string): { stripped: string; rawIndex: number[] } {
-  let stripped = "";
-  const rawIndex: number[] = [];
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "*" || text[i] === "\u00ad") continue;
-    stripped += text[i];
-    rawIndex.push(i);
-  }
-  return { stripped, rawIndex };
-}
-
-/**
- * The text without OCR marks and with every run of horizontal whitespace as
- * one space, and for each character left its index in the text. Line breaks
- * stay.
- */
-function withPlainSpaces(text: string): { plain: string; rawIndex: number[] } {
-  const { stripped, rawIndex: strippedIndex } = withoutMarks(text);
-  let plain = "";
-  const rawIndex: number[] = [];
-  for (let i = 0; i < stripped.length; i++) {
-    const space = HORIZONTAL_SPACE.test(stripped[i]);
-    if (space && i > 0 && HORIZONTAL_SPACE.test(stripped[i - 1])) continue;
-    plain += space ? " " : stripped[i];
-    rawIndex.push(strippedIndex[i]);
-  }
-  return { plain, rawIndex };
-}
-
-/**
- * Whole-number runs of a text. OCR marks split a number in the raw text
- * ("-**1,200**", "1\u00ad200") but vanish when the text is normalized, so a run
- * counts only if it is also a whole run, at the same place, once they are
- * removed. Whitespace is kept: a line break still splits.
- */
-function numberRuns(text: string): Run[] {
-  const { stripped, rawIndex } = withoutMarks(text);
-  const whole = new Set(
-    rawRuns(stripped).map((r) => `${rawIndex[r.start]}:${r.text}`),
-  );
-  return rawRuns(text).filter((r) => whole.has(`${r.start}:${r.text}`));
-}
-
-/**
- * Whether the printed value, sign included, is one whole number with certain
- * edges in the quote. "1 200 300" in "1 200 300 t" is not: spaces group it.
- */
-export function containsWholeNumber(
-  quote: string,
-  printedValue: string,
-): boolean {
-  return valueMatches(quote, printedValue, defaultTextMatch).tokens.some(
-    (token) => !token.joined,
-  );
-}
-
-// The document and the model may write the minus sign of the same negative
-// with different characters ("–1,313" and "-1,313").
-const foldSign = (number: string) =>
-  number.replace(/^[\u2010-\u2015\u2212]/u, "-");
-
-/** Runs equal to the value, space kinds and the sign character aside. */
-function valueRuns(text: string, value: string, tm: TextMatch): Run[] {
-  const target = foldSign(tm.normalize(value));
-  return numberRuns(text).filter(
-    (r) => foldSign(tm.normalize(r.text)) === target,
-  );
-}
-
-/** A match and, when spaces group it, every run of its neighbouring groups. */
-function pieces(match: Run): Run[] {
-  const groups: Run[] = [];
-  let start = match.start;
-  for (const text of match.text.split(GROUP_SPACE)) {
-    groups.push({ text, start, end: start + text.length });
-    start += text.length + 1;
-  }
-  return groups.flatMap((first, i) =>
-    groups.slice(i).map((last) => ({
-      text: match.text.slice(first.start - match.start, last.end - match.start),
-      start: first.start,
-      end: last.end,
-    })),
-  );
-}
-
-/**
- * Every way to read a match: its pieces and, when a dash stands right before
- * its digits, its pieces with that dash as a sign. The grammar left the dash
- * out because a letter or digit comes before it ("Scope 1-850", "land-850"),
- * but whether it is a sign or a joiner is a reading.
- */
-function readings(text: string, match: Run): Run[] {
-  const dash = text.charAt(match.start - 1);
-  if (!SIGN.test(dash)) return pieces(match);
-  const signed = { ...match, text: dash + match.text, start: match.start - 1 };
-  return [...pieces(match), ...pieces(signed)];
-}
-
-/**
- * Where the value is printed in the text, split by whether it is a whole
- * number there. The text is read as given, without its OCR marks, and without
- * them and with plain spaces (see `withPlainSpaces`). A token is the same whole
- * number in the first two readings, grouped by no space; its edges are certain
- * from characters alone unless the third reading joins it to its neighbours
- * (`joined`). The value is uncertain when any reading prints it otherwise:
- * - next to a group space, which may as well separate two things ("Scope 1
- *   850"), or glued to a letter, as part of a name ("S10 500"). The value may
- *   be the whole match or a piece of it: which one is meant is a reading;
- * - as a number that the marks cut out of a longer one ("1,**200**");
- * - with a sign that may be a joiner (see `readings`).
- * A value that no reading prints is in neither list. The `text` of an uncertain
- * run has no marks and plain spaces; `start` and `end` are places in the given
- * text.
- */
-function valueMatches(
-  text: string,
-  value: string,
-  tm: TextMatch,
-): { tokens: Token[]; uncertain: Run[] } {
-  const target = foldSign(tm.normalize(value));
-  const { stripped, rawIndex } = withoutMarks(text);
-  const { plain, rawIndex: plainIndex } = withPlainSpaces(text);
-  const whole = new Set(
-    rawRuns(plain).map((r) => `${plainIndex[r.start]}:${r.text}`),
-  );
-  const tokens = valueRuns(text, value, tm)
-    .filter((r) => !GROUP_SPACE.test(r.text))
-    .map((r) => ({ ...r, joined: !whole.has(`${r.start}:${r.text}`) }));
-  const printed = (reading: string, index: (i: number) => number) =>
-    numberMatches(reading)
-      .flatMap((match) => readings(reading, match))
-      .filter((r) => foldSign(tm.normalize(r.text)) === target)
-      .map((r) => ({
-        text: withPlainSpaces(r.text).plain,
-        start: index(r.start),
-        end: index(r.end - 1) + 1,
-      }));
-  const uncertain = [
-    ...printed(text, (i) => i),
-    ...printed(stripped, (i) => rawIndex[i]),
-    ...printed(plain, (i) => plainIndex[i]),
-  ].filter((r) => !tokens.some((token) => token.start === r.start));
-  return { tokens, uncertain };
-}
-
-/**
- * Verified only by a token with certain edges: a `joined` one verifies nothing.
- * What kind of amount the number is, whatever is printed around it, is the
- * model's reading.
- */
-function numberOutcome(
-  runs: (Run & Partial<Token>)[],
-  method: FieldOutcome["method"],
-): FieldOutcome {
-  if (runs.some((r) => EXPONENT.test(r.text)))
-    return inconclusive("ambiguous_number_format");
-  if (runs.some((r) => !r.joined)) return { status: "verified", method };
-  return runs.length > 0
-    ? inconclusive("visual_review_required")
-    : fail("number_not_in_quote");
+function printsToken(text: string, token: string, tm: TextMatch): boolean {
+  const source = tm.normalize(text);
+  const target = tm.normalize(token);
+  return quoteStarts(source, target).some((start) => {
+    const end = start + target.length;
+    return (
+      !GLUED_START.test(source.slice(Math.max(0, start - 1), start + 1)) &&
+      !GLUED_END.test(source.slice(end - 1, end + 1))
+    );
+  });
 }
 
 const fail = (issue: FieldOutcome["issue"]): FieldOutcome => ({
@@ -387,12 +180,10 @@ function verifyValue(
   if (ev.kind === "table") {
     // The number is on the page but in no parsed cell (the table may have
     // been dropped): code cannot tell which cell it belongs to.
-    if (tableCells(page, ev.quote, tm).length === 0) {
-      const { tokens, uncertain } = valueMatches(page.text, value, tm);
-      return tokens.length + uncertain.length > 0
+    if (tableCells(page, ev.quote, tm).length === 0)
+      return printsValue(page.text, value, tm)
         ? inconclusive("visual_review_required")
         : fail("quote_not_on_page");
-    }
     // The value is read from the cell the cited row and column locate, not
     // from any cell equal to the quote: a quote taken from another row would
     // otherwise verify the amount for the wrong row. Without a full locator,
@@ -404,64 +195,21 @@ function verifyValue(
         : locatedCells(page, ev, tm).filter((cell) => cell.col !== 0);
     if (cells.length !== 1) return inconclusive("visual_review_required");
     const { table, row, col } = cells[0];
-    const cell = tm.normalize(table.rows[row][col]);
-    const { tokens, uncertain } = valueMatches(cell, value, tm);
-    // Normalizing removed the marks, so the cell as printed is read too.
-    const printed = valueMatches(table.rows[row][col], value, tm);
-    // The borders of the cell make the edges of a value that fills it certain.
-    const whole = [...tokens, ...uncertain].filter((r) => r.text === cell);
-    // A value that does not fill the cell counts only when the cell as printed
-    // holds it as a token too.
-    const readWhole = whole.length > 0 || printed.tokens.length === 0;
-    const matches = readWhole ? whole : tokens;
-    if (
-      matches.length === 0 &&
-      tokens.length + uncertain.length + printed.uncertain.length > 0
-    )
-      return inconclusive("visual_review_required");
-    const outcome = numberOutcome(matches, "exact_cell");
-    return outcome.status === "verified" && cell !== tm.normalize(ev.quote)
-      ? inconclusive("visual_review_required")
-      : outcome;
+    const cell = table.rows[row][col];
+    if (!printsValue(cell, value, tm)) return fail("number_not_in_quote");
+    return tm.normalize(cell) === tm.normalize(ev.quote)
+      ? { status: "verified", method: "exact_cell" }
+      : inconclusive("visual_review_required");
   }
   const source = prose ?? page.text;
   const raw = source.includes(ev.quote);
-  const text = raw ? source : tm.normalize(source);
-  const quote = raw ? ev.quote : tm.normalize(ev.quote);
-  if (!text.includes(quote))
+  const quote = tm.normalize(ev.quote);
+  if (!raw && !tm.normalize(source).includes(quote))
     return source !== page.text && tm.normalize(page.text).includes(quote)
       ? inconclusive("visual_review_required")
       : fail("quote_not_on_page");
-  const starts = quoteStarts(text, quote);
-  // Runs are read from the raw page, where line breaks and soft hyphens still
-  // split numbers, and must lie inside a quote occurrence, so a quote that cuts
-  // into a number ("1,200" out of "-1,200" or "1,200.75") does not count. On
-  // the normalized path each run is mapped through its first and last
-  // characters: normalize keeps them, and what it does to the marks before a
-  // digit depends on that digit.
-  const at = (i: number) =>
-    raw ? i : tm.normalize(source.slice(0, i + 1)).length - 1;
-  const inQuote = <R extends Run>(
-    runs: R[],
-    printed = (slice: string) => slice,
-  ) =>
-    runs
-      .map((r) => ({ ...r, start: at(r.start), end: at(r.end - 1) + 1 }))
-      .filter(
-        (r) =>
-          printed(text.slice(r.start, r.end)) ===
-            (raw ? r.text : tm.normalize(r.text)) &&
-          starts.some((i) => r.start >= i && r.end <= i + quote.length),
-      );
-  const matches = valueMatches(source, value, tm);
-  const tokens = inQuote(matches.tokens);
-  const uncertain = inQuote(
-    matches.uncertain,
-    (slice) => withPlainSpaces(slice).plain,
-  );
-  if (tokens.length === 0 && uncertain.length > 0)
-    return inconclusive("visual_review_required");
-  return numberOutcome(tokens, raw ? "exact_text" : "normalized_text");
+  if (!printsValue(ev.quote, value, tm)) return fail("number_not_in_quote");
+  return { status: "verified", method: raw ? "exact_text" : "normalized_text" };
 }
 
 const LINE_BREAK_HYPHEN_AFTER = /^[-‐‑]\s/u;
@@ -532,13 +280,9 @@ function verifyTextValue(
 }
 
 /**
- * A notation replaces an amount, so it never prints one and is never printed
- * next to one: an empty notation, a notation with a digit ("850.2" sent as a
- * notation) or a prose quote that holds any number ("25 °C", "Scope 1: NE") is
- * inconclusive. The quote's numbers are read without its OCR marks (see
- * `withoutMarks` and `rawRuns`), so "1**200**" is one too. Otherwise the
- * notation is checked as whole words, and fails like a number when its quote
- * lacks it.
+ * A notation replaces an amount, so it never prints one: an empty notation or
+ * one with a digit ("850.2" sent as a notation) is inconclusive. Otherwise it is
+ * checked as whole words, and fails like a number when its quote lacks it.
  */
 function verifyNotation(
   ev: Evidence | undefined,
@@ -549,7 +293,7 @@ function verifyNotation(
 ): FieldOutcome {
   if (tm.normalize(value) === "" || /\p{N}/u.test(value))
     return inconclusive("visual_review_required");
-  const outcome = verifyTextValue(
+  return verifyTextValue(
     ev,
     page,
     prose,
@@ -558,15 +302,10 @@ function verifyNotation(
     fail("number_not_in_quote"),
     true,
   );
-  return outcome.status === "verified" &&
-    ev?.kind === "text" &&
-    rawRuns(withoutMarks(ev.quote).stripped).length > 0
-    ? inconclusive("visual_review_required")
-    : outcome;
 }
 
 function verifyTableContext(
-  { field, claim, evidence, value, scale }: Claim,
+  { field, claim, evidence }: Claim,
   ev: Evidence,
   page: PageText,
   tm: TextMatch,
@@ -595,22 +334,15 @@ function verifyTableContext(
       quote === tm.normalize(fragment) &&
       matchesLocator(evidence, { table, row, col: column }, tm));
 
-  const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
   if (field === "unit") {
-    const cell = tm.normalize(table.rows[row][col]);
-    // A cell that prints the value alone, not even a scale, takes its unit from
-    // the header of its own column.
-    if (afterValueInCell(cell, value, tm, null) === "")
-      return cites(own, col) && inHeader(own)
-        ? { status: "verified", method: "column_header" }
-        : inconclusive("visual_review_required");
-    // Any other cell has to print the claimed unit itself, right after the
-    // value and the model's printed scale.
-    const printedScale = scale === null ? null : tm.normalize(scale);
-    const unit = afterValueInCell(cell, value, tm, printedScale);
-    return unit !== "" && unit === tm.normalize(claim) && sharesValueCell
-      ? { status: "verified", method: "exact_cell" }
+    const cell = table.rows[row][col];
+    if (sharesValueCell && printsToken(cell, claim, tm))
+      return { status: "verified", method: "exact_cell" };
+    // Which unit applies when the cell and the header print two ("1,200 kg"
+    // under "Scope 1 (tCO2e)") is the model's reading of the table.
+    return cites(own, col) && printsToken(own, claim, tm)
+      ? { status: "verified", method: "column_header" }
       : inconclusive("visual_review_required");
   }
   // Only the whole label cell of the value's row: "Transportation" is another
@@ -620,7 +352,7 @@ function verifyTableContext(
   const target = tm.normalize(claim);
   if (target !== "" && cites(label, 0) && tm.normalize(label) === target)
     return { status: "verified", method: "row_label" };
-  if (cites(own, col) && inHeader(own))
+  if (cites(own, col) && occurs(own, claim, tm))
     return { status: "verified", method: "column_header" };
   // An attribute printed elsewhere may still be right: a header over the row
   // labels can cover the whole table.
@@ -628,108 +360,21 @@ function verifyTableContext(
 }
 
 /**
- * The text a cell prints after the value and, when one is given, the scale:
- * empty when there is none, null when the cell does not start with the value.
- */
-function afterValueInCell(
-  cell: string,
-  value: string,
-  tm: TextMatch,
-  scale: string | null,
-): string | null {
-  const amount = valueRuns(cell, value, tm).find((run) => run.start === 0);
-  return amount ? cell.slice(afterScale(cell, amount.end, scale)).trim() : null;
-}
-
-function inlineUnitEnd(quote: string, amountEnd: number, unit: string) {
-  const tail = quote.slice(amountEnd).trimStart();
-  return tail.startsWith(unit)
-    ? quote.length - tail.length + unit.length
-    : undefined;
-}
-
-/** Whether no letter or digit is glued after the unit. */
-function absoluteUnitTail(after: string): boolean {
-  return !/^[\p{L}\p{N}]/u.test(after);
-}
-
-/**
- * Whether the unit is printed in the quote right after the value, with only
- * whitespace and the model's own printed scale between.
- * Anything else between them may scale the value: "1.2 million tonnes CO2e"
- * is not 1.2 tonnes CO2e, unless the model reports the scale "million" (see
- * `printed.scale`), which the value is then multiplied by. What follows the
- * unit is read from the page, past the end of the quote, at every place the
- * quote is printed: a quote that stops at "1.2 t" may cut "tonnes". A scale
- * printed after the unit ("tCO2e (millions)") does not follow the amount, so
- * the model's scale leaves the value inconclusive (see `scalePrinted`).
- */
-function unitFollowsValue(
-  page: string,
-  valueQuoteStarts: number[],
-  amounts: Run[],
-  unit: string,
-  scale: string | null,
-  cites: (start: number, end: number) => boolean,
-): boolean {
-  return (
-    unit !== "" &&
-    valueQuoteStarts.every((start) =>
-      amounts.every((run) => {
-        const end = inlineUnitEnd(
-          page,
-          afterScale(page, start + run.end, scale),
-          unit,
-        );
-        return (
-          end !== undefined &&
-          cites(end - start - unit.length, end - start) &&
-          absoluteUnitTail(page.slice(end))
-        );
-      }),
-    )
-  );
-}
-
-/**
- * Where the text continues after the scale when it is printed right after
- * `at`, with only whitespace between and no letter or digit glued after it
- * ("mil" is not in "5 milhões"): else `at` itself.
- */
-function afterScale(text: string, at: number, scale: string | null): number {
-  if (scale === null) return at;
-  const gap = text.slice(at);
-  const lead = gap.length - gap.trimStart().length;
-  const end = lead + scale.length;
-  return gap.startsWith(scale, lead) && !/[\p{L}\p{N}]/u.test(gap.charAt(end))
-    ? at + end
-    : at;
-}
-
-/**
- * Whether the model's printed scale scales the amount: printed right after
- * every run of the amount in the quote (see `afterScale`) or, for a table
- * cell, as a whole token anywhere in the cited column header, which the locator
- * ties to the cell. Code reads no scale word: it only finds the model's own
- * text there.
+ * Whether the citation prints the model's scale: the value's quote or, for a
+ * table cell, the header of its column. Whether that text scales the value is
+ * the model's reading.
  */
 function scalePrinted(
   ev: Evidence | undefined,
-  value: string,
   scale: string,
   tm: TextMatch,
 ): boolean {
-  const target = tm.normalize(scale);
-  if (!ev || target === "") return false;
-  const quote = tm.normalize(ev.quote);
-  const runs = valueRuns(quote, value, tm);
-  if (
-    runs.length > 0 &&
-    runs.every((r) => afterScale(quote, r.end, target) !== r.end)
-  )
-    return true;
+  if (!ev) return false;
   const header = ev.kind === "table" ? ev.locator?.columnHeader : null;
-  return header != null && occurs(header, scale, tm);
+  return (
+    printsToken(ev.quote, scale, tm) ||
+    (header != null && printsToken(header, scale, tm))
+  );
 }
 
 function verifyContext(
@@ -742,38 +387,16 @@ function verifyContext(
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
   // In running text, code cannot tell which value an attribute belongs to
   // ("2021: 1,200 t, 2022: 800 t", "Bus and Train: 17 t"). Tables tie it by row
-  // or column instead. A unit is tied to the value it is printed right after.
-  if (c.field !== "unit") return inconclusive("visual_review_required");
+  // or column instead.
   const cited = c.evidence;
-  if (cited?.kind !== "text" || cited.page !== ev.page)
+  if (c.field !== "unit" || cited?.kind !== "text" || cited.page !== ev.page)
     return inconclusive("visual_review_required");
-  const quote = tm.normalize(ev.quote);
+  // The value's quote has to print the unit, and so does the quote the unit
+  // cites, which may be another one of the page.
   const text = tm.normalize(prose ?? page.text);
-  const starts = quoteStarts(text, quote);
-  if (starts.length === 0) return inconclusive("visual_review_required");
-  const fragment = tm.normalize(cited.quote);
-  let offset = 0;
-  if (cited !== ev) {
-    // Independent citations must identify one overlapping occurrence on the page.
-    const citedStarts = quoteStarts(text, fragment);
-    if (starts.length !== 1 || citedStarts.length !== 1)
-      return inconclusive("visual_review_required");
-    offset = citedStarts[0] - starts[0];
-    if (offset >= quote.length || offset + fragment.length <= 0)
-      return inconclusive("visual_review_required");
-  }
-  const cites = (start: number, end: number) =>
-    offset <= start && end <= offset + fragment.length;
-  const amounts = valueRuns(quote, c.value, tm);
-  return amounts.length > 0 &&
-    unitFollowsValue(
-      text,
-      starts,
-      amounts,
-      tm.normalize(c.claim),
-      c.scale === null ? null : tm.normalize(c.scale),
-      cites,
-    )
+  return printsToken(ev.quote, c.claim, tm) &&
+    printsToken(cited.quote, c.claim, tm) &&
+    text.includes(tm.normalize(cited.quote))
     ? { status: "verified", method: "in_quote" }
     : inconclusive("visual_review_required");
 }
@@ -842,8 +465,6 @@ export function verifyObservations(
                 field,
                 claim,
                 evidence: evidence.get(obs.claimEvidence[field] ?? ""),
-                value: obs.printed.value,
-                scale: obs.printed.scale ?? null,
               },
               ev,
               page,
@@ -881,7 +502,7 @@ export function verifyObservations(
       valueQuote: ev?.quote,
       scalePrinted:
         obs.printed.scale != null &&
-        scalePrinted(ev, value, obs.printed.scale, textMatch),
+        scalePrinted(ev, obs.printed.scale, textMatch),
       textMatch,
     });
     if (flags.length > 0) {

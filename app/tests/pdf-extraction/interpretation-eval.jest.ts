@@ -28,13 +28,13 @@ const REMOVED_RULES = [
   "REPORTING_SUBJECT",
   "PUBLICATION_YEAR",
 ];
-// Cases per language the wrong reading turns into a wrong outcome. The dash
-// range ("10-15 tCO2e") stays inconclusive under any reading because the unit
-// does not follow its first amount; the "did not reach" bound
-// stays inconclusive only because the NEGATION patch keeps its quantity ["bound"].
+// Cases per language the wrong reading turns into a wrong outcome. The "did not
+// reach" bound stays inconclusive only because the NEGATION patch keeps its
+// quantity ["bound"].
 const WRONG_OUTCOMES: Record<string, number> = {
   "RATE wronglyAccepted": 4,
   "LIMIT_PREFIX wronglyAccepted": 5,
+  "QUANTITY_SET wronglyAccepted": 1,
   "PUBLICATION_YEAR wronglyAccepted": 2,
   "EMISSIONS_SUBJECT wronglyAccepted": 1,
   "EMISSIONS_SUBJECT wronglyRejected": 2,
@@ -99,7 +99,7 @@ describe("careful readings", () => {
         cases.filter((c) => c.id.startsWith(example + ".")).map((c) => c.lang),
       ).toEqual([...LANGS]);
     expect(Object.keys(WRONG_READINGS).sort()).toEqual(
-      [...REMOVED_RULES, "NEGATION", "SCALE"].sort(),
+      [...REMOVED_RULES, "NEGATION", "QUANTITY_SET", "SCALE"].sort(),
     );
     expect(new Set(cases.map((c) => c.rule))).toEqual(
       new Set([...REMOVED_RULES, "NEGATION", "QUANTITY_SET", "SCALE"]),

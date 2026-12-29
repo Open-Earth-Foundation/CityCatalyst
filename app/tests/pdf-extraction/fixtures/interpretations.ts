@@ -3,7 +3,8 @@ import { printsMinus } from "@/backend/pdf-extraction/normalize";
 
 /**
  * The model's reading of a plainly stated Scope 1 amount in tonnes CO2e with
- * no printed year: nothing for code to flag.
+ * no printed year: nothing for code to flag. It leaves out `number`, which
+ * depends on the printed value: see `numberReading`.
  */
 export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
@@ -30,6 +31,7 @@ export const AFFIRMED_TEXT: Interpretation = {
   ...AFFIRMED_AMOUNT,
   quantity: null,
   sign: null,
+  number: null,
   unit: null,
 };
 
@@ -76,6 +78,21 @@ export function scopeReading(
  */
 export function signReading(printedValue: string): Interpretation["sign"] {
   return printsMinus(printedValue) ? "negative" : "positive";
+}
+
+/**
+ * The number a careful reader gives a printed amount in tests: its digits, with
+ * its decimal mark written as a point; null without a digit. Tests only.
+ */
+export function numberReading(
+  printed: string | null | undefined,
+  decimalMark: "." | "," = ".",
+): string | null {
+  const kept = (printed ?? "").replace(/[^0-9.,]/g, "");
+  if (!/[0-9]/.test(kept)) return null;
+  return decimalMark === "."
+    ? kept.replaceAll(",", "")
+    : kept.replaceAll(".", "").replace(",", ".");
 }
 
 // The unit texts tests print for each unit the GHGI field lists, before the

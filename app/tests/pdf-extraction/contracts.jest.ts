@@ -137,6 +137,7 @@ describe("PDF extraction contracts", () => {
       // No field of this schema has a conversion, so it reads no unit.
       interpretation: {
         ...forTwoFields(AFFIRMED_AMOUNT),
+        number: "1200",
         readings: { scope: null, year: "reporting" },
       },
     };
@@ -180,8 +181,10 @@ describe("PDF extraction contracts", () => {
       attributes: [{ id: "year" }],
     });
     // The attribute has no options, so there is nothing to read.
-    const { readings: _readings, ...withoutReadings } =
-      forTwoFields(AFFIRMED_AMOUNT);
+    const { readings: _readings, ...withoutReadings } = forTwoFields({
+      ...AFFIRMED_AMOUNT,
+      number: "1",
+    });
     const observation = (printed: object) => ({
       observations: [
         {

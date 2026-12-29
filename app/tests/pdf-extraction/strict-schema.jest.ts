@@ -172,6 +172,7 @@ describe("strict candidate output", () => {
           statement: "affirmed",
           quantity: ["absolute"],
           sign: "positive",
+          number: "125000",
           readings: { year: "reporting" },
           multiplier: null,
           reason: "The sentence states the number of residents.",
@@ -230,6 +231,7 @@ describe("strict candidate output", () => {
     "statement",
     "quantity",
     "sign",
+    "number",
     "readings",
     "reason",
     "reasonQuote",
@@ -265,6 +267,9 @@ describe("strict candidate output", () => {
     ["sign", "negative"],
     ["sign", "unclear"],
     ["sign", null],
+    // A malformed number is flagged by checkInterpretation too.
+    ["number", "1,200"],
+    ["number", null],
     ["readings", { year: "other" }],
     ["readings", { year: "unclear" }],
     ["readings", { year: null }],
@@ -282,6 +287,7 @@ describe("strict candidate output", () => {
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
     ["sign", "minus"],
+    ["number", 125000],
     ["readings", null],
     ["readings", {}],
     ["readings", { year: "baseline" }],
@@ -320,11 +326,27 @@ describe("strict candidate output", () => {
 describe("the GHGI attribute readings", () => {
   const nodes = objectNodes(z.toJSONSchema(ghgiAdapter.outputSchema));
 
+  it("has exactly the core's keys and the four attributes in printed and claimEvidence", () => {
+    const attributes = ["scope", "year", "rowLabel", "reference"];
+    expect(properties(nodes, ".printed")).toEqual([
+      "value",
+      "unit",
+      "scale",
+      ...attributes,
+    ]);
+    expect(properties(nodes, ".claimEvidence")).toEqual([
+      "value",
+      "unit",
+      ...attributes,
+    ]);
+  });
+
   it("writes the interpretation keys in order, the readings before the reason", () => {
     expect(properties(nodes, ".interpretation")).toEqual([
       "statement",
       "quantity",
       "sign",
+      "number",
       "readings",
       "unit",
       "multiplier",

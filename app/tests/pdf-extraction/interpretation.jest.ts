@@ -13,7 +13,6 @@ import type {
   CheckedResult,
   ExtractionAdapter,
   Interpretation,
-  NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
 import type {
   PageTextResult,
@@ -23,6 +22,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_TEXT,
   forTwoFields,
+  numberReading,
 } from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
@@ -34,6 +34,10 @@ const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult => ({
   producer: "test",
 });
 
+/**
+ * One observation through the pipeline. An amount whose interpretation gives no
+ * `number` is read as printed.
+ */
 function run(
   adapter: ExtractionAdapter,
   observation: Observation,
@@ -41,10 +45,17 @@ function run(
   page: PageTextResult = onPage(quote),
   kind: "text" | "table" = "text",
   columnHeader = "Scope 1 (tCO2e)",
-  numberFormat?: NumberFormat,
 ): CheckedResult {
   const candidates: CandidateOutput = {
-    observations: [observation],
+    observations: [
+      {
+        ...observation,
+        interpretation: {
+          number: numberReading(observation.printed.value),
+          ...observation.interpretation,
+        },
+      },
+    ],
     evidence: [
       {
         id: "e1",
@@ -65,12 +76,7 @@ function run(
     defaultTextMatch,
     adapter,
   );
-  const conversion = convertObservations(
-    parsed,
-    verification,
-    adapter,
-    numberFormat,
-  );
+  const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
     runId: "run-1",
     source: { documentId: "doc-1", version: 1 },
@@ -94,6 +100,7 @@ function ghgiProse(
   interpretation: Interpretation,
   scope: string | null = "Scope 1",
   valueEvidence = "e1",
+  page?: PageTextResult,
 ): CheckedResult {
   return run(
     ghgiAdapter,
@@ -122,6 +129,7 @@ function ghgiProse(
       interpretation,
     },
     quote,
+    page,
   );
 }
 
@@ -150,7 +158,10 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
 
   it("copies the interpretation into the checked observation", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT);
-    expect(result.observations[0].interpretation).toEqual(AFFIRMED_AMOUNT);
+    expect(result.observations[0].interpretation).toEqual({
+      ...AFFIRMED_AMOUNT,
+      number: "1200",
+    });
   });
 
   it("leaves an amount per resident inconclusive", () => {
@@ -185,6 +196,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           statement: "affirmed",
           quantity: ["per_unit"],
           sign: "positive",
+          number: "12",
           readings: { scope: "1", year: null },
           unit: "t_CO2e",
           multiplier: null,
@@ -377,15 +389,19 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   });
 
   it("keeps the issue of a value already left inconclusive", () => {
+    // Only a table prints the quote, so its value needs a visual check.
     const result = ghgiProse(
-      "1.25E-03",
-      "Residential Scope 1 emissions were 1.25E-03 tCO2e.",
+      "1200",
+      ABSOLUTE_SENTENCE,
       { ...AFFIRMED_AMOUNT, statement: "negated" },
+      "Scope 1",
+      "e1",
+      onPage(`| Note |\n| --- |\n| ${ABSOLUTE_SENTENCE} |`),
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
       status: "inconclusive",
-      issue: "ambiguous_number_format",
+      issue: "visual_review_required",
     });
     expect(o.verification.status).toBe("inconclusive");
     expect(interpretationIssues(result)).toEqual([
@@ -600,7 +616,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
     ["Alcance 2", "Residencial Alcance 2: 1200 tCO2e.", "2"],
     ["Scope 3", "Residential Scope 3: 1200 tCO2e.", "3"],
   ] as const)(
-    "raises no scope_unresolved for %s read as one scope, whatever its language",
+    "raises no ghgi.scope_unresolved for %s read as one scope, whatever its language",
     (scope, sentence, reading) => {
       const result = ghgiProse(
         "1200",
@@ -699,7 +715,7 @@ describe("readings of attributes", () => {
     readings: Interpretation["readings"],
   ) =>
     checkInterpretation({
-      interpretation: { ...AFFIRMED_AMOUNT, readings },
+      interpretation: { ...AFFIRMED_AMOUNT, number: "1200", readings },
       field: ghgiAdapter.fields[0],
       valueKind: "value",
       attributes,
@@ -786,6 +802,7 @@ describe("readings of attributes", () => {
         detail: {
           check: "reading_without_attribute",
           ...AFFIRMED_AMOUNT,
+          number: "1200",
           readings,
         },
       }),
@@ -1055,7 +1072,7 @@ describe("the unit reading and the printed unit", () => {
   it("flags a unit reading on a field without a conversion", () => {
     const { conversion: _conversion, ...field } = ghgiAdapter.fields[0];
     const flags = checkInterpretation({
-      interpretation: AFFIRMED_AMOUNT,
+      interpretation: { ...AFFIRMED_AMOUNT, number: "1200" },
       field,
       valueKind: "value",
       attributes: ghgiAdapter.attributes,
@@ -1130,7 +1147,6 @@ describe("a scale also left inside the unit", () => {
       ]),
       "table",
       columnHeader,
-      "en-US",
     );
 
   it.each([
@@ -1266,7 +1282,6 @@ describe("the sign of an amount", () => {
     }
   });
 
-  // 1200 needs no number format, so only the sign can hold it back.
   it.each<[string, Interpretation["sign"], string | null]>([
     ["1200", "positive", "1200"],
     ["1200", "unclear", null],
@@ -1307,6 +1322,63 @@ describe("the sign of an amount", () => {
       sign: null,
     });
     expect(signFlags(result)).toEqual([]);
+  });
+});
+
+describe("the number reading", () => {
+  const numberFlags = (result: CheckedResult) =>
+    result.issues.filter((i) => i.detail?.check === "number");
+
+  it.each([null, "1300", "1,200"])(
+    "leaves the amount 1,200 read as %j inconclusive and shows the reading",
+    (number) => {
+      const result = ghgiProse(
+        "1,200",
+        "Residential Scope 1 emissions were 1,200 tCO2e.",
+        { ...AFFIRMED_AMOUNT, number },
+      );
+      expect(result.observations[0].verification.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "interpretation_flagged",
+      });
+      expect(numberFlags(result)).toEqual([
+        expect.objectContaining({
+          code: "interpretation_flagged",
+          field: "value",
+          detail: expect.objectContaining({ check: "number", number }),
+        }),
+      ]);
+    },
+  );
+
+  it("is ignored on a notation", () => {
+    const result = ghgiNotation({
+      ...AFFIRMED_TEXT,
+      readings: NO_READINGS,
+      number: "1200",
+    });
+    expect(result.observations[0].verification.fields.value?.status).toBe(
+      "verified",
+    );
+    expect(numberFlags(result)).toEqual([]);
+  });
+
+  it("is ignored on a text value", () => {
+    const result = run(
+      twoFieldAdapter,
+      {
+        fieldId: "hazard",
+        valueKind: "value",
+        printed: { value: "Flooding", scale: null, unit: null, year: null },
+        claimEvidence: { value: "e1", unit: null, year: null },
+        componentOf: null,
+        group: null,
+        interpretation: forTwoFields({ ...AFFIRMED_TEXT, number: "1200" }),
+      },
+      "Flooding affects the eastern districts.",
+    );
+    expect(result.observations[0].verification.status).toBe("verified");
+    expect(numberFlags(result)).toEqual([]);
   });
 });
 

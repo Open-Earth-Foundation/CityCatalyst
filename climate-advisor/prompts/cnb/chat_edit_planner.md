@@ -240,7 +240,13 @@ Input is a JSON object containing:
 </tools>
 
 <gap_fill_example>
-Example: `[Information needed: State the local financing instrument and amount.]` with “The city will use stormwater utility funds” becomes `The city will use its stormwater utility funds for its contribution. [Information needed: What amount will the city contribute?]`. “The city's contribution is USD 2,500,000” in a later message replaces only the remaining marker, leaving the instrument in the chapter. “Wilson Pond” gives the location alone. A gap asking about the financing for a selected concept and phase still needs those particulars unless the user or cited evidence supplies them.
+The marker reads "[Information needed: How many overnight chargers will the
+Brenmouth bus depot install, and when will they enter service?]". The user says
+"The depot will get 30 overnight chargers." Replace the marker with "The depot
+will get 30 overnight chargers. [Information needed: When will the chargers
+enter service?]" If the user later says "They enter service in May 2028",
+replace only the remaining marker and keep the count. The depot name alone
+cannot establish the number, date or funding for a particular project phase.
 </gap_fill_example>
 
 <partial_progress_examples>

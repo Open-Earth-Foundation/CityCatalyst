@@ -80,7 +80,7 @@ Do not return commentary, the full chapter, or workflow status.
 </output>
 
 <example_output>
-{"revisions":[{"before":"All outputs, including the 18 cooling centres, will be reported annually.","after":"The annual progress report will cover tree canopy cover and flooded intersections. [Information needed: Confirm whether the Riverside annual progress report will also track the number of cooling centres.]","reason":"The plan names only canopy cover and flooded intersections as annual report indicators."}],"gaps":[{"field_key":"cooling_centre_reporting","question":"Confirm whether the Riverside annual progress report will also track the number of cooling centres.","why_asking":"The monitoring table lists the cooling centres as an output, which needs a stated means of verification.","severity":"noncritical","suggestions":[]}]}
+{"revisions":[{"before":"All outputs, including the 14 new substations, will be reported quarterly.","after":"The quarterly metering summary will cover heat delivered per building and network losses. [Information needed: Confirm whether the Tarnmoor quarterly metering summary will also track the number of new substations.]","reason":"The plan names only heat delivered per building and network losses as quarterly summary indicators."}],"gaps":[{"field_key":"substation_reporting","question":"Confirm whether the Tarnmoor quarterly metering summary will also track the number of new substations.","why_asking":"The monitoring table lists the new substations as an output, which needs a stated means of verification.","severity":"noncritical","suggestions":[]}]}
 </example_output>
 
 <example_output>

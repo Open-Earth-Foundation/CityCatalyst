@@ -100,7 +100,6 @@ function ghgiProse(
   interpretation: Interpretation,
   scope: string | null = "Scope 1",
   valueEvidence = "e1",
-  page?: PageTextResult,
 ): CheckedResult {
   return run(
     ghgiAdapter,
@@ -129,7 +128,6 @@ function ghgiProse(
       interpretation,
     },
     quote,
-    page,
   );
 }
 
@@ -389,14 +387,41 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   });
 
   it("keeps the issue of a value already left inconclusive", () => {
-    // Only a table prints the quote, so its value needs a visual check.
-    const result = ghgiProse(
+    // The cited cell is in no parsed table, so its value needs a visual check.
+    const result = run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "value",
+        printed: {
+          value: "1200",
+          scale: null,
+          unit: null,
+          scope: null,
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: null,
+          scope: null,
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation: {
+          ...AFFIRMED_AMOUNT,
+          statement: "negated",
+          readings: NO_READINGS,
+          unit: null,
+        },
+      },
       "1200",
-      ABSOLUTE_SENTENCE,
-      { ...AFFIRMED_AMOUNT, statement: "negated" },
-      "Scope 1",
-      "e1",
-      onPage(`| Note |\n| --- |\n| ${ABSOLUTE_SENTENCE} |`),
+      onPage("| Residential | 1200 |"),
+      "table",
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
@@ -498,18 +523,18 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       quote,
     );
 
-  it("does not flag a printed year the model reads as the reporting period, which running text leaves inconclusive", () => {
+  it("verifies a printed year the model reads as the reporting period", () => {
     const result = withYear({
       ...AFFIRMED_AMOUNT,
       readings: { scope: "1", year: "reporting" },
     });
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
     expect(o.verification.fields.value?.status).toBe("verified");
-    expect(interpretationIssues(result)).toEqual([]);
+    expect(result.issues).toEqual([]);
   });
 
   it.each(["other", "unclear"] as const)(
@@ -520,7 +545,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       const [o] = result.observations;
       expect(o.verification.fields.year).toEqual({
         status: "inconclusive",
-        issue: "visual_review_required",
+        issue: "interpretation_flagged",
       });
       expect(o.verification.fields.value?.status).toBe("verified");
       expect(o.verification.status).toBe("inconclusive");
@@ -550,7 +575,6 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       issue: "visual_review_required",
     });
     expect(result.issues.map((i) => [i.code, i.field])).toEqual([
-      ["visual_review_required", "scope"],
       ["visual_review_required", "year"],
       ["interpretation_flagged", "year"],
     ]);
@@ -561,7 +585,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
       status: "inconclusive",
-      issue: "visual_review_required",
+      issue: "interpretation_flagged",
     });
     expect(o.verification.fields.value?.status).toBe("verified");
     expect(flagged(result)).toEqual([
@@ -616,7 +640,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
     ["Alcance 2", "Residencial Alcance 2: 1200 tCO2e.", "2"],
     ["Scope 3", "Residential Scope 3: 1200 tCO2e.", "3"],
   ] as const)(
-    "raises no ghgi.scope_unresolved for %s read as one scope, whatever its language",
+    "verifies the scope %s read as one scope, whatever its language",
     (scope, sentence, reading) => {
       const result = ghgiProse(
         "1200",
@@ -626,13 +650,11 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       );
       const [o] = result.observations;
       expect(o.verification.fields.scope).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "verified",
+        method: "in_quote",
       });
       expect(o.verification.fields.value?.status).toBe("verified");
-      expect(result.issues.map((i) => i.code)).toEqual([
-        "visual_review_required",
-      ]);
+      expect(result.issues).toEqual([]);
     },
   );
 
@@ -653,7 +675,6 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       expect(o.verification.fields.value?.status).toBe("verified");
       expect(o.normalized?.value).toBe("1200");
       expect(result.issues.map((i) => [i.code, i.field])).toEqual([
-        ["visual_review_required", "scope"],
         ["interpretation_flagged", "scope"],
         ["ghgi.scope_unresolved", "scope"],
       ]);
@@ -1088,132 +1109,6 @@ describe("the unit reading and the printed unit", () => {
         check: "reading_without_unit",
       },
     ]);
-  });
-});
-
-describe("a scale also left inside the unit", () => {
-  const FLAG = expect.objectContaining({
-    code: "interpretation_flagged",
-    field: "value",
-    detail: expect.objectContaining({ check: "scale_in_unit" }),
-  });
-
-  /** The amount 1,200 in the cell under the header; its unit is the header's. */
-  const cell = (
-    columnHeader: string,
-    unit: string,
-    scale: string,
-    unitReading: Interpretation["unit"],
-    scope: string | null = null,
-  ) =>
-    run(
-      ghgiAdapter,
-      {
-        fieldId: "ghgi.emissions_cell",
-        valueKind: "value",
-        printed: {
-          value: "1,200",
-          scale,
-          unit,
-          scope,
-          year: null,
-          rowLabel: null,
-          reference: null,
-        },
-        claimEvidence: {
-          value: "e1",
-          unit: "e1",
-          scope: scope === null ? null : "e1",
-          year: null,
-          rowLabel: null,
-          reference: null,
-        },
-        componentOf: null,
-        group: null,
-        interpretation: {
-          ...AFFIRMED_AMOUNT,
-          readings: { scope: scope === null ? null : "1", year: null },
-          unit: unitReading,
-          multiplier: 1000,
-        },
-      },
-      "1,200",
-      onPage("...", [
-        {
-          id: "t1",
-          headers: ["Sector", columnHeader],
-          rows: [["Residential", "1,200"]],
-        },
-      ]),
-      "table",
-      columnHeader,
-    );
-
-  it.each([
-    ["Emissions (thousand tonnes CO2e)", "thousand tonnes CO2e", "thousand"],
-    ["Emissions (mil toneladas CO2e)", "mil toneladas CO2e", "mil"],
-  ])("flags the value under %j", (columnHeader, unit, scale) => {
-    const result = cell(columnHeader, unit, scale, "kt_CO2e");
-    const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "interpretation_flagged",
-    });
-    expect(o.normalized).toBeNull();
-    expect(result.issues).toContainEqual(FLAG);
-  });
-
-  it("stores the amount when the unit leaves the scale out", () => {
-    const result = cell(
-      "Scope 1 (thousand tCO2e)",
-      "tCO2e",
-      "thousand",
-      "t_CO2e",
-      "Scope 1",
-    );
-    const [o] = result.observations;
-    expect(o.verification.fields.value?.status).toBe("verified");
-    expect(o.normalized).toMatchObject({ value: "1200000", unit: "t_CO2e" });
-    expect(result.issues).toEqual([]);
-  });
-
-  it("raises no flag for a scale glued inside a word of the unit", () => {
-    const result = cell("Emissions (kt CO2e) (k)", "kt CO2e", "k", "kt_CO2e");
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
-    );
-    expect(interpretationIssues(result)).toEqual([]);
-  });
-
-  it("flags the value of a field without a conversion", () => {
-    const result = run(
-      twoFieldAdapter,
-      {
-        fieldId: "population",
-        valueKind: "value",
-        printed: {
-          value: "125",
-          scale: "thousand",
-          unit: "thousand residents",
-          year: null,
-        },
-        claimEvidence: { value: "e1", unit: "e1", year: null },
-        componentOf: null,
-        group: null,
-        interpretation: forTwoFields({
-          ...AFFIRMED_AMOUNT,
-          multiplier: 1000,
-        }),
-      },
-      "Population: 125 thousand residents",
-    );
-    const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "interpretation_flagged",
-    });
-    expect(o.parsed).toBeNull();
-    expect(result.issues).toContainEqual(FLAG);
   });
 });
 

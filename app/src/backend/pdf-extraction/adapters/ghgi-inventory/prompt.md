@@ -15,6 +15,4 @@ For each one return an observation:
 - `interpretation.readings.year`: what the printed `year` is to the value: `reporting` when it is the period the value covers; `other` when it is another date, such as a publication, baseline or target year; `unclear` when you cannot tell. Use `null` when `printed.year` is null.
 - `interpretation.unit`: which of these units the printed `unit` is, in whatever language or wording it is printed: `t_CO2e` tonnes CO2e ("tCO2e", "metric tons CO2e", "toneladas de CO2e"; metric tons written "MT CO2e" are tonnes, not megatonnes); `kg_CO2e` kilograms CO2e; `kt_CO2e` kilotonnes CO2e (a gigagram, "Gg CO2e", is the same); `Mt_CO2e` megatonnes CO2e. The unit must state the CO2e basis, in any wording or language ("CO2 equivalent", "CO2eq"): a unit of another gas ("t CH4", "tCO2") or without that basis ("t") is `other`. Read the unit as printed in `printed.unit`: a scale that you return in `printed.scale` is not part of it ("tCO2e" with the scale "thousand" is `t_CO2e`). `unclear` when you cannot tell. Use `null` when `printed.unit` is null.
 
-When you quote prose for a value, include its unit.
-
 Do not infer scope, year or reference from context. Do not report values that are not emissions, such as population or area.

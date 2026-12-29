@@ -233,26 +233,21 @@ describe("saved fixtures", () => {
         results.map(() => "verified"),
       );
       if (name === "base") {
-        // Prose scopes and row labels are always inconclusive; the quote prints
-        // the unit.
-        for (const r of results) {
-          expect(r.fields.unit?.status).toBe("verified");
-          expect(r.fields.scope).toEqual({
-            status: "inconclusive",
-            issue: "visual_review_required",
+        // Each row prints its unit, scope and row label in the quote they cite.
+        const inQuote = { status: "verified", method: "in_quote" };
+        for (const r of results)
+          expect(r.fields).toMatchObject({
+            unit: inQuote,
+            scope: inQuote,
+            rowLabel: inQuote,
           });
-          expect(r.fields.rowLabel).toEqual({
-            status: "inconclusive",
-            issue: "visual_review_required",
-          });
-        }
       } else {
         // The model cannot tell which scope Commercial's "Scope1" names: the
         // verifier leaves it inconclusive and the GHGI scope check flags it
         // (pipeline.jest.ts).
         expect(results[1].fields.scope).toEqual({
           status: "inconclusive",
-          issue: "visual_review_required",
+          issue: "interpretation_flagged",
         });
       }
       expect(variants[name].synthetic).toBe(true);

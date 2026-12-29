@@ -82,11 +82,11 @@ const PART_OF_FIELD: Record<string, WaterBodyPart> = {
 };
 
 /**
- * Rebuilds the A2.1b items by group index, as a CRVA adapter would. The
- * pairing rests on shared evidence: the core verifies an item's parts only
- * when they all cite the same evidence item. An observation without a group
- * index cannot be placed; the core already left it inconclusive. A part given
- * twice for one item keeps its first value and is never left verified.
+ * Rebuilds the A2.1b items by group index, as a CRVA adapter would. The index is
+ * the model's reading of which parts belong together; the core does not check it.
+ * An observation without a group index cannot be placed; the core already left it
+ * inconclusive. A part given twice for one item keeps its first value and is
+ * never left verified.
  */
 export function assembleGroups(result: CheckedResult): WaterBody[] {
   const items = new Map<number, WaterBody>();

@@ -25,11 +25,7 @@ import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 export const LANGS = ["en", "pt", "es"] as const;
 export type Lang = (typeof LANGS)[number];
-/**
- * `verified`: nothing is left open but a scope or a year in running text, which
- * code leaves inconclusive under any reading (see `observationVerdict`).
- * `wrong_value`: verified, but not as the amount a careful reading yields.
- */
+/** `wrong_value`: verified, but not as the amount a careful reading yields. */
 export type Verdict = "verified" | "not_verified" | "wrong_value";
 
 export type EvalCase = {
@@ -92,12 +88,7 @@ export function loadCases(): EvalCase[] {
 const adapterFor = (c: EvalCase) =>
   c.candidate.fieldId === "population" ? twoFieldAdapter : ghgiAdapter;
 
-/**
- * Runs the case as a saved response and reports the observation's verdict. Code
- * cannot tie a scope or a year in running text to its amount, whatever the
- * model reads, so that open claim says nothing about the reading and is left
- * out. An issue the reading itself raises on the claim still counts.
- */
+/** Runs the case as a saved response and reports the observation's verdict. */
 export function observationVerdict(
   c: EvalCase,
   interpretation: Interpretation,
@@ -155,13 +146,7 @@ export function observationVerdict(
     },
   });
   const [o] = result.observations;
-  const open = result.issues.filter(
-    (i) =>
-      c.cell !== undefined ||
-      i.code !== "visual_review_required" ||
-      (i.field !== "scope" && i.field !== "year"),
-  );
-  if (open.length > 0) return "not_verified";
+  if (o.verification.status !== "verified") return "not_verified";
   const value = o.normalized?.value ?? o.parsed?.value;
   return c.expectedValue === undefined || value === c.expectedValue
     ? "verified"

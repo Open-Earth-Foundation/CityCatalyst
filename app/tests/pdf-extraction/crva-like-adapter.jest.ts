@@ -158,23 +158,6 @@ const statuses = (result: ReturnType<typeof run>) =>
     displayKey(o.fieldId, o.group),
     o.verification.status,
   ]);
-// A pairing the evidence does not prove is for a second reading to settle.
-const unprovenPairing = (observationId: string, group: number) => ({
-  id: expect.any(String),
-  code: "visual_review_required",
-  kind: "processing",
-  observationId,
-  field: "value",
-  detail: { check: "unproven_pairing", fieldGroup: "A2.1b", group },
-});
-const sharedEvidence = (observationId: string, evidenceId: string) => ({
-  id: expect.any(String),
-  code: "visual_review_required",
-  kind: "processing",
-  observationId,
-  field: "value",
-  detail: { check: "shared_evidence", fieldGroup: "A2.1b", evidenceId },
-});
 
 describe("the CRVA-like test adapter", () => {
   it("is not registered in the production registry", () => {
@@ -224,7 +207,7 @@ describe("the CRVA-like test adapter", () => {
     ]);
   });
 
-  it("fails the description whose quote is not on its page and leaves nothing of that item verified", () => {
+  it("fails the description whose quote is not on its page and keeps the name of that item verified", () => {
     // The Lowmoor description cites the River Meri sentence on page 15,
     // where that sentence is not printed.
     const result = run(
@@ -252,9 +235,6 @@ describe("the CRVA-like test adapter", () => {
         observationId: "obs_1",
         field: "value",
       },
-      // Every issue of the failed description is for a second reading too.
-      { ...unprovenPairing("obs_1", 1), id: "i2" },
-      { ...unprovenPairing("obs_4", 1), id: "i3" },
     ]);
     expect(assembleGroups(result)).toEqual([
       expect.objectContaining({
@@ -263,16 +243,15 @@ describe("the CRVA-like test adapter", () => {
       }),
       expect.objectContaining({
         index: 1,
-        statuses: { name: "inconclusive", description: "failed" },
+        statuses: { name: "verified", description: "failed" },
       }),
     ]);
     expect(result.qualityStatus).toBe("failed");
   });
 
-  it("leaves a description that cites the other body's sentence inconclusive, with both items", () => {
+  it("leaves only the description that cites the other body's sentence inconclusive", () => {
     // The River Meri sentence is printed on page 14 but does not hold the
-    // Lowmoor description. Both items now cite it, so it no longer shows
-    // which name goes with which description.
+    // Lowmoor description.
     const result = run(
       candidates([
         lowmoorDescription(1, "ev_meri"),
@@ -286,149 +265,41 @@ describe("the CRVA-like test adapter", () => {
       INCONCLUSIVE,
     );
     expect(assembleGroups(result).map((item) => item.statuses)).toEqual([
-      { name: "inconclusive", description: "inconclusive" },
-      { name: "inconclusive", description: "inconclusive" },
+      { name: "verified", description: "verified" },
+      { name: "verified", description: "inconclusive" },
     ]);
     expect(result.observations[2].verification.status).toBe("verified");
   });
 
-  it("leaves all four parts inconclusive when the group indexes pair a name with the other body's description", () => {
+  // Accepted (spec of CC-1413, part 3): which parts belong together is the
+  // model's reading, and code does not check it.
+  it("verifies a name and a description of two water bodies under one index", () => {
     const result = run(
       candidates([
         meriName(0),
         lowmoorDescription(0),
-        boundary(),
         lowmoorName(1),
         meriDescription(1),
       ]),
     );
-    expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "inconclusive"],
-      ["A2.1b[0].description", "inconclusive"],
-      ["A1.1", "verified"],
-      ["A2.1b[1].name", "inconclusive"],
-      ["A2.1b[1].description", "inconclusive"],
-    ]);
-    for (const i of [0, 1, 3, 4])
-      expect(result.observations[i].verification.fields.value).toEqual(
-        INCONCLUSIVE,
-      );
-    expect(result.issues).toEqual([
-      unprovenPairing("obs_1", 0),
-      unprovenPairing("obs_2", 0),
-      unprovenPairing("obs_4", 1),
-      unprovenPairing("obs_5", 1),
-      sharedEvidence("obs_1", "ev_meri"),
-      sharedEvidence("obs_5", "ev_meri"),
-      sharedEvidence("obs_2", "ev_lowmoor"),
-      sharedEvidence("obs_4", "ev_lowmoor"),
-    ]);
-    expect(result.qualityStatus).toBe("inconclusive");
-  });
-
-  it("leaves all four parts inconclusive when one broad sentence holds both items and their indexes swap the descriptions", () => {
-    // Each item's parts cite the same evidence item, as the pairing rule
-    // asks, but that sentence holds both bodies: it cannot show which name
-    // goes with which description.
-    const broad =
-      "The River Meri moderates summer heat, while the Lowmoor channel floods often.";
-    const result = run(
-      candidates(
-        [
-          observation("A2.1b.name", "River Meri", "ev_broad", 0),
-          observation("A2.1b.description", "floods often", "ev_broad", 0),
-          observation("A2.1b.name", "Lowmoor channel", "ev_broad", 1),
-          observation(
-            "A2.1b.description",
-            "moderates summer heat",
-            "ev_broad",
-            1,
-          ),
-        ],
-        [evidence("ev_broad", 16, broad)],
-      ),
+    expect(result.issues).toEqual([]);
+    expect(assembleGroups(result)).toEqual([
       {
-        pages: new Map([[16, { page: 16, text: broad, tables: [] }]]),
-        documentPages: 16,
-        producer: "test",
+        index: 0,
+        name: "River Meri",
+        description: LOWMOOR_DESCRIPTION,
+        statuses: { name: "verified", description: "verified" },
       },
-    );
-    for (const o of result.observations)
-      expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
-    expect(result.issues).toEqual(
-      ["obs_1", "obs_2", "obs_3", "obs_4"].map((id) =>
-        sharedEvidence(id, "ev_broad"),
-      ),
-    );
-    expect(result.qualityStatus).toBe("inconclusive");
-  });
-
-  it("detects two group indexes backed by aliases for the same passage", () => {
-    const result = run(
-      candidates(
-        [
-          meriName(0),
-          meriDescription(0),
-          meriName(1, "copy"),
-          meriDescription(1, "copy"),
-        ],
-        [evidence("copy", 14, MERI)],
-      ),
-    );
-    expect(result.issues).toEqual([
-      sharedEvidence("obs_1", "ev_meri"),
-      sharedEvidence("obs_2", "ev_meri"),
-      sharedEvidence("obs_3", "copy"),
-      sharedEvidence("obs_4", "copy"),
-    ]);
-    expect(result.qualityStatus).toBe("inconclusive");
-  });
-
-  it("leaves one item's name and description inconclusive when they sit under two indexes citing one sentence", () => {
-    const result = run(
-      candidates([
-        meriName(0),
-        observation(
-          "A2.1b.description",
-          "autumn storms push water into low-lying districts",
-          "ev_meri",
-          1,
-        ),
-      ]),
-    );
-    expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "inconclusive"],
-      ["A2.1b[1].description", "inconclusive"],
-    ]);
-    expect(result.issues).toEqual([
-      sharedEvidence("obs_1", "ev_meri"),
-      sharedEvidence("obs_2", "ev_meri"),
-    ]);
-  });
-
-  it("does not prove a pairing when the parts of one item cite different evidence items", () => {
-    const result = run(
-      candidates(
-        [
-          meriName(0),
-          meriDescription(0, "ev_meri_again"),
-          lowmoorName(),
-          lowmoorDescription(),
-        ],
-        [evidence("ev_meri_again", 14, MERI)],
-      ),
-    );
-    expect(statuses(result)).toEqual([
-      ["A2.1b[0].name", "inconclusive"],
-      ["A2.1b[0].description", "inconclusive"],
-      ["A2.1b[1].name", "verified"],
-      ["A2.1b[1].description", "verified"],
+      {
+        index: 1,
+        name: "Lowmoor channel",
+        description: MERI_DESCRIPTION,
+        statuses: { name: "verified", description: "verified" },
+      },
     ]);
   });
 
   it("leaves a part given twice for one item inconclusive", () => {
-    // Both names come from the River Meri sentence, so only the duplicate
-    // is wrong, not the pairing.
     const result = run(
       candidates([
         meriName(0),
@@ -467,7 +338,7 @@ describe("the CRVA-like test adapter", () => {
     expect(result.observations.map((o) => o.verification.status)).toEqual([
       "inconclusive",
       "inconclusive",
-      "inconclusive",
+      "verified",
     ]);
     const [item] = assembleGroups(result);
     expect(item.name).toBe("River Meri");
@@ -548,6 +419,50 @@ describe("the CRVA-like test adapter", () => {
       issue: "quote_not_on_page",
     });
     expect(o.verification.status).toBe("failed");
+  });
+
+  it("verifies a name and a description in two cells of one table row and rebuilds the item", () => {
+    const table = {
+      id: "t1",
+      headers: ["No.", "Water body", "Role"],
+      rows: [["1", "River Meri (west)", "Floods often in autumn"]],
+    };
+    const cell = (id: string, quote: string, columnHeader: string) => ({
+      ...evidence(id, 21, quote),
+      kind: "table" as const,
+      locator: { rowLabel: "1", columnHeader },
+    });
+    const result = run(
+      candidates(
+        [
+          observation("A2.1b.name", "River Meri", "ev_name", 0),
+          observation("A2.1b.description", "Floods often", "ev_role", 0),
+        ],
+        [
+          cell("ev_name", "River Meri (west)", "Water body"),
+          cell("ev_role", "Floods often in autumn", "Role"),
+        ],
+      ),
+      {
+        pages: new Map([[21, { page: 21, text: "...", tables: [table] }]]),
+        documentPages: 21,
+        producer: "test",
+      },
+    );
+    for (const o of result.observations)
+      expect(o.verification.fields.value).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+    expect(result.issues).toEqual([]);
+    expect(assembleGroups(result)).toEqual([
+      {
+        index: 0,
+        name: "River Meri",
+        description: "Floods often",
+        statuses: { name: "verified", description: "verified" },
+      },
+    ]);
   });
 
   it("verifies a factor and its category, the label of its row", () => {

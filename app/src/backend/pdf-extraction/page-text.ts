@@ -40,8 +40,6 @@ function isSeparator(cells: string[]): boolean {
 }
 
 interface TableBlock {
-  start: number;
-  end: number;
   headers: string[];
   separatorColumns: number;
   rows: string[][];
@@ -62,7 +60,6 @@ function findTableBlocks(lines: string[]): TableBlock[] {
       i += 1;
       continue;
     }
-    const start = i;
     const headers = splitRow(lines[i]);
     const rows: string[][] = [];
     i += 2;
@@ -80,8 +77,6 @@ function findTableBlocks(lines: string[]): TableBlock[] {
       i += 1;
     }
     blocks.push({
-      start,
-      end: i,
       headers,
       separatorColumns: columns.length,
       rows,
@@ -109,14 +104,6 @@ export function parseMarkdownTables(
       headers,
       rows,
     }));
-}
-
-/** Leave a boundary where a recognized table interrupts the page's prose. */
-export function proseFromPage(page: PageText): string {
-  const lines = page.text.split("\n");
-  for (const { start, end } of findTableBlocks(lines))
-    lines.fill("\uFFFC", start, end);
-  return lines.join("\n");
 }
 
 export function buildPageText(

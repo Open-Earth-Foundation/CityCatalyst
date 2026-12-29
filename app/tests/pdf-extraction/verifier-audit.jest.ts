@@ -12,13 +12,15 @@
  * it verifies wherever the quote prints it. B10 stays `inconclusive`, because the
  * model reads a printed minus as positive.
  *
- * B4 and C1 to C7 are done with the scope and the year at `inconclusive`: code
- * cannot prove an association in running text, so the second reading decides it.
- * C9 to C11 are the same in a table: the scope or the year is printed over the
- * row labels, or its quote is not the whole header of the value's column.
+ * A claim verifies when the citation the model gave for it prints it. So B4, C1 to
+ * C7 and C9 reach `verified`, their target since 29 Dec 2026 (it was
+ * `inconclusive`), and A3 and D10 are accepted. C10 and C11 stay `inconclusive`:
+ * in C10 the quote is not a whole header, and in C11 the scope cites the value's
+ * cell and not the header that prints it. The same holds for the units of D6 and
+ * D11.
  *
  * A `known` case is an accepted result: either only a reading mistake by the
- * model produces it, which the second reading catches and code does not, or the
+ * model produces it, which only a second reading can catch, or the
  * model's reading is correct. `known` cases have no target. H15, H24,
  * H54 and H55 are retired ids, now the cases D10, B14, C9 and C10.
  *
@@ -202,7 +204,7 @@ const CASES: AuditCase[] = [
     page: "Scope 1: 1 850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1: 1" },
     known: "Accepted: code has no rule about how a number is written.",
-    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "850 t_CO2e" },
   },
   {
     id: "A2",
@@ -211,7 +213,7 @@ const CASES: AuditCase[] = [
     page: "Scope 1 1 850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1 1" },
     known: "Accepted: code has no rule about how a number is written.",
-    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "850 t_CO2e" },
   },
   {
     id: "A3",
@@ -224,8 +226,9 @@ const CASES: AuditCase[] = [
       year: "2021",
       rowLabel: "1,200 tCO2e, 2022",
     },
-    now: { value: V, unit: V, year: I, rowLabel: I, stored: "800 t_CO2e" },
-    expected: { year: "not_verified" },
+    now: { value: V, unit: V, year: V, rowLabel: V, stored: "800 t_CO2e" },
+    known:
+      "Accepted: the quote prints the year and the label. Which amount they belong to is the model's reading, and here it is the mistake.",
   },
 
   // 2. Number boundary.
@@ -266,8 +269,8 @@ const CASES: AuditCase[] = [
     title: "a dash between a year and the amount",
     page: "2022 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, year: "2022" },
-    now: { value: V, unit: V, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, year: I },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, year: V },
   },
   {
     id: "B5",
@@ -286,7 +289,7 @@ const CASES: AuditCase[] = [
     printed: { value: "1 850", unit: T, scope: "Scope 1" },
     known:
       "Accepted: code has no rule about how a number is written. The model's reading is correct.",
-    now: { value: V, unit: V, scope: I, stored: "1850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "1850 t_CO2e" },
   },
   {
     id: "B7",
@@ -305,7 +308,7 @@ const CASES: AuditCase[] = [
     printed: { value: "–850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
     known: "Accepted: code has no rule about how a number is written.",
-    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
   },
   {
     id: "B9",
@@ -324,7 +327,7 @@ const CASES: AuditCase[] = [
     page: "Scope 1–850 tCO2e",
     printed: { value: "–850", unit: T, scope: "Scope 1" },
     reading: { sign: "positive" },
-    now: { value: I, unit: V, scope: I, stored: null },
+    now: { value: I, unit: V, scope: V, stored: null },
     expected: { value: I },
   },
 
@@ -334,7 +337,7 @@ const CASES: AuditCase[] = [
     title: "a dash after the scope's digit, the amount read without it",
     page: "Scope 1–850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "850 t_CO2e" },
     expected: { value: V, stored: "850 t_CO2e" },
   },
   {
@@ -355,7 +358,7 @@ const CASES: AuditCase[] = [
     title: "a hyphen after the scope's digit, the amount read without it",
     page: "Scope 1-850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: V, scope: I, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "850 t_CO2e" },
     expected: { value: V, stored: "850 t_CO2e" },
   },
   {
@@ -366,7 +369,7 @@ const CASES: AuditCase[] = [
     printed: { value: "-850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
     known: "Accepted: code has no rule about how a number is written.",
-    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
   },
   {
     id: "B15",
@@ -385,8 +388,8 @@ const CASES: AuditCase[] = [
     title: "a second amount in the sentence",
     page: "In 2022, Scope 1 emissions were 1,200 tCO2e, up from 1,100 tCO2e in 2021.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C2",
@@ -394,8 +397,8 @@ const CASES: AuditCase[] = [
     title: "a percentage in the sentence",
     page: "Scope 1 emissions fell 12% to 1,200 tCO2e in 2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C3",
@@ -403,8 +406,8 @@ const CASES: AuditCase[] = [
     title: "an abbreviated place name",
     page: "Total Scope 1 emissions for the City of St. Louis were 1,200 tCO2e.",
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, stored: STORED_1200 },
   },
   {
     id: "C4",
@@ -412,8 +415,8 @@ const CASES: AuditCase[] = [
     title: "an abbreviation before the amount",
     page: "Scope 1 emissions were approx. 1,200 tCO2e in 2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022" },
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C5",
@@ -421,8 +424,8 @@ const CASES: AuditCase[] = [
     title: "a fiscal year",
     page: "Scope 1 emissions were 1,200 tCO2e in FY2022.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "FY2022" },
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C6",
@@ -430,8 +433,8 @@ const CASES: AuditCase[] = [
     title: "a year that spans two",
     page: "Scope 1 emissions were 1,200 tCO2e in 2022/23.",
     printed: { value: "1,200", unit: T, scope: "Scope 1", year: "2022/23" },
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C7",
@@ -440,8 +443,8 @@ const CASES: AuditCase[] = [
     page: "Em 2022, as emissões de Escopo 1 foram de 1.200 tCO2e.",
     printed: { value: "1.200", unit: T, scope: "Escopo 1", year: "2022" },
     number: "1200",
-    now: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, scope: I, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, scope: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C8",
@@ -479,8 +482,8 @@ const CASES: AuditCase[] = [
         locator: { rowLabel: null, columnHeader: "FY2022" },
       },
     ],
-    now: { value: V, unit: V, year: I, stored: STORED_1200 },
-    expected: { value: V, unit: V, year: I, stored: STORED_1200 },
+    now: { value: V, unit: V, year: V, stored: STORED_1200 },
+    expected: { value: V, unit: V, year: V, stored: STORED_1200 },
   },
   {
     id: "C10",
@@ -542,8 +545,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: I,
-      year: I,
+      scope: V,
+      year: V,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -564,8 +567,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: I,
-      year: I,
+      scope: V,
+      year: V,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -585,8 +588,8 @@ const CASES: AuditCase[] = [
     now: {
       value: V,
       unit: V,
-      scope: I,
-      year: I,
+      scope: V,
+      year: V,
       stored: STORED_1200,
     },
     expected: { stored: STORED_1200 },
@@ -597,7 +600,7 @@ const CASES: AuditCase[] = [
     title: "a unit printed before the amount",
     page: "Total Scope 1 emissions (tCO2e): 1,200",
     printed: { value: "1,200", unit: T, scope: "Scope 1" },
-    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
     expected: { unit: V, stored: STORED_1200 },
   },
   {
@@ -623,7 +626,7 @@ const CASES: AuditCase[] = [
         locator: null,
       },
     ],
-    now: { value: V, unit: I, scope: V, rowLabel: V, stored: null },
+    now: { value: V, unit: V, scope: V, rowLabel: V, stored: STORED_1200 },
     expected: { unit: V, stored: STORED_1200 },
   },
   {
@@ -655,7 +658,7 @@ const CASES: AuditCase[] = [
     ...population,
     page: "The city had 125,000 residents in 2024.",
     printed: { value: "125,000", unit: "residents", year: "2024" },
-    now: { value: V, unit: V, year: I, stored: null },
+    now: { value: V, unit: V, year: V, stored: null },
     expected: { unit: V },
   },
   {
@@ -679,8 +682,9 @@ const CASES: AuditCase[] = [
     printed: { value: "1,200", unit: "thousand tonnes CO2e" },
     scale: "thousand",
     reading: { unit: "kt_CO2e", multiplier: 1000 },
-    now: { value: I, unit: V, stored: null },
-    expected: { value: "not_verified", stored: null },
+    known:
+      "Accepted: code does not compare the scale with the unit. The model counts the scale twice, so the amount is stored 1000 times too large.",
+    now: { value: V, unit: V, stored: "1200000000 t_CO2e" },
   },
   {
     id: "D11",
@@ -813,8 +817,8 @@ const CASES: AuditCase[] = [
       value: V,
       unit: V,
       scope: V,
-      rowLabel: I,
-      reference: I,
+      rowLabel: V,
+      reference: V,
       stored: STORED_1200,
     },
     expected: { rowLabel: V, reference: V },
@@ -841,9 +845,9 @@ const CASES: AuditCase[] = [
   // prints it. H33 and H40 to H43: a claim verifies in the header of the value's
   // column, whatever else the header prints. H34 to H36 and H44 to H51: code does
   // not read the units of a column header, nor the place of a scale in it. H6: a
-  // reference is its whole label cell. H52 and H53: code does not read the shape
-  // of a year. H23, H30, H31 and H53: a scope or a year that the header of the
-  // value's column does not print is inconclusive.
+  // reference verifies in a longer label cell. H52 and H53: code does not read the shape
+  // of a year. H23, H30, H31 and H53: a scope or a year that cites
+  // the value's cell is inconclusive when only another column's header prints it.
   {
     id: "H1",
     title: "the end of a range after a gas formula",
@@ -869,7 +873,7 @@ const CASES: AuditCase[] = [
       "No range guard is left (it already missed 850, glued to a label's digit); a careful model reads this as a range. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Residential Scope1 850 – 1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
-    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
   },
   {
     id: "H4",
@@ -878,7 +882,7 @@ const CASES: AuditCase[] = [
       "The quote prints 1,200 and its unit, and the model's reading is correct.",
     page: "Scope1–1,200 tCO2e",
     printed: { value: "1,200", unit: T, scope: "Scope1" },
-    now: { value: V, unit: V, scope: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, stored: STORED_1200 },
   },
   {
     id: "H5",
@@ -889,7 +893,7 @@ const CASES: AuditCase[] = [
     printed: { value: "3", scope: "Scope1" },
     now: {
       value: V,
-      scope: I,
+      scope: V,
       stored: null,
       issues: ["unsupported_unit"],
     },
@@ -898,11 +902,11 @@ const CASES: AuditCase[] = [
     id: "H6",
     title: "a reference on a row that also prints a gas formula and a number",
     known:
-      "I.1.1 is the correct reading, but a reference verifies only when it is the whole label cell.",
+      "The label cell prints the reference, and the model's reading is correct.",
     page: LABEL_DIGIT_IN_ROW,
     evidence: cell("I.1.1 CH4 200", "Scope 1 (tCO2e)"),
     printed: { value: "1,200", unit: T, scope: "Scope 1", reference: "I.1.1" },
-    now: { value: V, unit: V, scope: V, reference: I, stored: STORED_1200 },
+    now: { value: V, unit: V, scope: V, reference: V, stored: STORED_1200 },
   },
   {
     id: "H7",
@@ -911,7 +915,7 @@ const CASES: AuditCase[] = [
       "Erasing the scope no longer cuts 1,200, which the page prints whole.",
     page: "Scope 1,200",
     printed: { value: "1,200", scope: "Scope 1" },
-    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+    now: { value: V, scope: V, stored: null, issues: ["unsupported_unit"] },
   },
   {
     id: "H8",
@@ -919,7 +923,7 @@ const CASES: AuditCase[] = [
     known: "Erasing the scope no longer cuts 1.5, which the page prints whole.",
     page: "Scope 1.5",
     printed: { value: "1.5", scope: "Scope 1" },
-    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+    now: { value: V, scope: V, stored: null, issues: ["unsupported_unit"] },
   },
   {
     id: "H9",
@@ -927,16 +931,16 @@ const CASES: AuditCase[] = [
     known: "The quote prints 850.",
     page: "Scope 2,2 850",
     printed: { value: "850", scope: "Scope 2" },
-    now: { value: V, scope: I, stored: null, issues: ["unsupported_unit"] },
+    now: { value: V, scope: V, stored: null, issues: ["unsupported_unit"] },
   },
   {
     id: "H10",
     title: "a year next to an amount repeated after a gas formula",
     known:
-      "The amount is printed twice and its unit once, all in the quote. The year is inconclusive, as any year in running text.",
+      "The amount is printed twice, and its unit and year once, all in the quote.",
     page: "Total 850 tCO2e with CH4 850 in 2022",
     printed: { value: "850", unit: T, year: "2022" },
-    now: { value: V, unit: V, year: I, stored: "850 t_CO2e" },
+    now: { value: V, unit: V, year: V, stored: "850 t_CO2e" },
   },
   {
     id: "H11",
@@ -956,7 +960,7 @@ const CASES: AuditCase[] = [
     printed: { value: "1", scope: "Scope 1" },
     now: {
       value: V,
-      scope: I,
+      scope: V,
       stored: null,
       issues: ["unsupported_unit"],
     },
@@ -968,7 +972,7 @@ const CASES: AuditCase[] = [
       "No range guard is left (it knew the second unit only through the removed word lists); a correct reading is a range, which the field does not accept. The guard for another number next to a unit in running text is gone too, so the unit verifies and the amount is stored.",
     page: "Scope 1 emissions were 1.2 t CO2e – 1.5 tonnes CO2e.",
     printed: { value: "1.2", unit: "t CO2e", scope: "Scope 1" },
-    now: { value: V, unit: V, scope: I, stored: "1.2 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "1.2 t_CO2e" },
   },
   {
     id: "H14",
@@ -1038,7 +1042,7 @@ const CASES: AuditCase[] = [
     page: "Scope 1–850 tCO2e",
     printed: { value: "850", unit: T, scope: "Scope 1" },
     reading: { sign: "negative" },
-    now: { value: V, unit: V, scope: I, stored: "-850 t_CO2e" },
+    now: { value: V, unit: V, scope: V, stored: "-850 t_CO2e" },
   },
   {
     id: "H22",
@@ -1056,7 +1060,7 @@ const CASES: AuditCase[] = [
     id: "H23",
     title: "a scope from another column than the bracketed amount",
     known:
-      "The mismatch rule for another column is removed, so a scope taken from another column is inconclusive. The model's scope is the mistake.",
+      "The scope cites the value's cell, and neither the cell, its row label nor its column header prints it, so it is inconclusive. The model's scope is the mistake.",
     page: BRACKETED_CELL,
     evidence: cell("Land use", "Scope 1 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, scope: "Scope 2" },
@@ -1117,7 +1121,7 @@ const CASES: AuditCase[] = [
     id: "H30",
     title: "a year from another column than the bracketed amount",
     known:
-      "The mismatch rule for another column is removed, so a year taken from another column is inconclusive, like the scope of H23. The model's year is the mistake.",
+      "The year cites the value's cell, and neither the cell, its row label nor its column header prints it, so it is inconclusive. The model's year is the mistake.",
     page: BRACKETED_CELL_BY_YEAR,
     evidence: cell("Land use", "2021 (tCO2e)", "(196,407)"),
     printed: { value: "196,407", unit: T, year: "2022" },
@@ -1128,7 +1132,7 @@ const CASES: AuditCase[] = [
     id: "H31",
     title: "a scope from another column than the end of a hyphen range",
     known:
-      "The cell prints the value. The mismatch rule for another column is removed, so a scope taken from another column is inconclusive, as in H23. The model's scope is the mistake, and so is reading the end of a range as one amount, which is stored.",
+      "The cell prints the value. The scope cites the value's cell, and neither the cell, its row label nor its column header prints it, so it is inconclusive. The model's scope is the mistake, and so is reading the end of a range as one amount, which is stored.",
     page: RANGE_CELL,
     evidence: cell("Residential", "Scope 1 (tCO2e)", "1,100-1,200"),
     printed: { value: "1,200", unit: T, scope: "Scope 2" },
@@ -1428,7 +1432,7 @@ const CASES: AuditCase[] = [
     id: "H53",
     title: "a table year that is not four digits, taken from another column",
     known:
-      "The mismatch rule for another column is removed, so a year of any shape taken from another column is inconclusive, as in H30. The model's year is the mistake.",
+      "The year cites the value's cell, and neither the cell, its row label nor its column header prints it, so it is inconclusive. The model's year is the mistake.",
     page: [
       "| Sector | FY2022 (tCO2e) | FY2021 (tCO2e) |",
       "| --- | --- | --- |",

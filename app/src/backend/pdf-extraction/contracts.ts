@@ -338,11 +338,9 @@ export interface AdapterField {
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core
    * keeps one string per value: each part has its own outcome, and the adapter
-   * rebuilds the items from the observations' group index. The pairing of the
-   * parts of one item is proven only when they all cite the same evidence
-   * item for their value; otherwise, or when an item has a part twice, every
-   * part of it is inconclusive. An evidence item cited by parts of several
-   * items proves no pairing: every part citing it is inconclusive.
+   * rebuilds the items from the observations' group index. Which parts belong
+   * together is the model's reading: code checks only that each part has a
+   * usable index and that no item has a part twice.
    */
   group?: string;
 }
@@ -418,8 +416,8 @@ export interface Issue {
   /**
    * Context for whoever resolves the issue: the second reading or, for
    * `human_judgment`, a person. Interpretation issues carry the model's
-   * reading; group issues carry `check` and the field or group they concern
-   * (see `checkGroups` in pipeline.ts).
+   * reading; group issues carry `check`, the index and the field or field group
+   * it concerns (see `checkGroups` in pipeline.ts).
    */
   detail?: Record<
     string,

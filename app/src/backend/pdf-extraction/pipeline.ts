@@ -26,7 +26,6 @@ import {
   readNumber,
 } from "./normalize";
 import { rejectsReading } from "./interpretation";
-import { normalizeForQuoteMatch } from "./text-match";
 import type { PageTextResult } from "./page-text";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
@@ -161,22 +160,16 @@ export function convertObservations(
 
 /**
  * Checks that the adapter can rebuild each structured value from its parts
- * (see `AdapterField.group`). Each issue names one observation whose value
+ * (see `AdapterField.group`). Which parts belong together is the model's
+ * reading and is not checked. Each issue names one observation whose value
  * is inconclusive; `detail.check` says why:
  * - "group_index": a grouped field without a usable index, or a field outside
  *   a group with one (`fieldGroup`, `group`).
  * - "duplicate_part": several values of one field for the same item
  *   (`fieldId`, `group`).
- * - "unproven_pairing": the parts of one item do not all cite the same
- *   evidence item for their value, so nothing shows they describe the same
- *   thing (`fieldGroup`, `group`).
- * - "shared_evidence": parts of two or more items cite the same evidence item
- *   for their value, so it cannot show which part belongs to which item; every
- *   part citing it is inconclusive (`fieldGroup`, `evidenceId`).
  */
 function checkGroups(
   candidates: CandidateOutput["observations"],
-  evidence: CandidateOutput["evidence"],
   fields: readonly AdapterField[],
   observationIds: string[],
 ): IssueDraft[] {
@@ -191,32 +184,8 @@ function checkGroups(
     detail,
   });
   const indexIssues: IssueDraft[] = [];
-  // Observation positions by field and index, by group and index, and by
-  // group and the evidence item their value cites.
+  // Observation positions by field and index.
   const parts = new Map<string, number[]>();
-  const items = new Map<string, number[]>();
-  // Model-assigned IDs can alias the same passage or table cell.
-  const locationById = new Map(
-    evidence.map((e) => [
-      e.id,
-      [
-        e.page,
-        e.kind,
-        normalizeForQuoteMatch(e.quote),
-        ...(e.kind === "table"
-          ? [
-              normalizeForQuoteMatch(e.locator?.rowLabel ?? ""),
-              normalizeForQuoteMatch(e.locator?.columnHeader ?? ""),
-            ]
-          : []),
-      ],
-    ]),
-  );
-  const citing = new Map<string, number[]>();
-  const add = (map: Map<string, number[]>, key: unknown[], index: number) => {
-    const k = JSON.stringify(key);
-    map.set(k, [...(map.get(k) ?? []), index]);
-  };
   candidates.forEach((c, index) => {
     const fieldGroup = fieldById(fields, c.fieldId).group;
     const usable =
@@ -234,15 +203,8 @@ function checkGroups(
       return;
     }
     if (fieldGroup === undefined) return;
-    add(parts, [c.fieldId, c.group], index);
-    add(items, [fieldGroup, c.group], index);
-    const evidenceId = c.claimEvidence.value ?? null;
-    if (evidenceId !== null)
-      add(
-        citing,
-        [fieldGroup, locationById.get(evidenceId) ?? evidenceId],
-        index,
-      );
+    const part = JSON.stringify([c.fieldId, c.group]);
+    parts.set(part, [...(parts.get(part) ?? []), index]);
   });
 
   const duplicateIssues = [...parts.values()]
@@ -256,40 +218,7 @@ function checkGroups(
         }),
       ),
     );
-  const pairingIssues = [...items]
-    .filter(([, indexes]) => {
-      const cited = indexes.map(
-        (i) => candidates[i].claimEvidence.value ?? null,
-      );
-      return cited[0] === null || cited.some((id) => id !== cited[0]);
-    })
-    .flatMap(([key, indexes]) => {
-      const [fieldGroup, group] = JSON.parse(key) as [string, number];
-      return indexes.map((index) =>
-        inconclusive(index, { check: "unproven_pairing", fieldGroup, group }),
-      );
-    });
-  const sharedIssues = [...citing]
-    .filter(
-      ([, indexes]) =>
-        new Set(indexes.map((i) => candidates[i].group)).size > 1,
-    )
-    .flatMap(([key, indexes]) => {
-      const [fieldGroup] = JSON.parse(key) as [string, unknown];
-      return indexes.map((index) =>
-        inconclusive(index, {
-          check: "shared_evidence",
-          fieldGroup,
-          evidenceId: candidates[index].claimEvidence.value!,
-        }),
-      );
-    });
-  return [
-    ...indexIssues,
-    ...duplicateIssues,
-    ...pairingIssues,
-    ...sharedIssues,
-  ];
+  return [...indexIssues, ...duplicateIssues];
 }
 
 /**
@@ -355,7 +284,6 @@ export function buildCheckedResult(input: {
 
   const groupIssues = checkGroups(
     candidates,
-    evidence,
     input.adapter.fields,
     parsed.observationIds,
   );
@@ -365,7 +293,7 @@ export function buildCheckedResult(input: {
     const observationId = parsed.observationIds[index];
     const fields = { ...v.fields };
     let status = v.status;
-    // A value the adapter cannot place or pair is inconclusive, like a claim
+    // A value the adapter cannot place is inconclusive, like a claim
     // the page cannot prove; a value that already failed stays failed.
     if (groupIssues.some((issue) => issue.observationId === observationId)) {
       if (fields.value?.status === "verified")

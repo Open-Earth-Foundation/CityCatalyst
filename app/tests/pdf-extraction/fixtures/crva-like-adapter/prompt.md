@@ -3,8 +3,8 @@ You extract facts about a city's climate risk context from a report. This prompt
 Return an observation for each one you find:
 
 - `A1.1`: the area the plan covers, as printed.
-- `A1.2a.name` and `A1.2a.year`: a data source the plan uses, and the year printed for it. Return the name and the year as two observations that cite the same evidence item, and give each source its own evidence item.
-- `A2.1b.name` and `A2.1b.description`: a water body or natural feature that shapes the city's climate risk, and what the report says about it. Return the name and the description as two observations that cite the same evidence item: the sentence that gives both. Each feature cites its own evidence item; two features never cite the same one.
+- `A1.2a.name` and `A1.2a.year`: a data source the plan uses, and the year printed for it. Return the name and the year as two observations, each with the evidence item that prints it.
+- `A2.1b.name` and `A2.1b.description`: a water body or natural feature that shapes the city's climate risk, and what the report says about it. Return the name and the description as two observations, each with the evidence item that prints it. They may cite the same sentence, or two cells of one table row.
 - `D1.1a.factor`: a factor that enables or limits the city's adaptation to climate risk, as printed.
 
 For each observation:

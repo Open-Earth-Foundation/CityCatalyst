@@ -576,32 +576,6 @@ describe("checked evidence for a single observation", () => {
     ["missing", undefined, []],
     ["unknown", "unit", []],
     [
-      "different column",
-      "unit",
-      [
-        {
-          id: "unit",
-          page: 1,
-          kind: "table",
-          quote: "8.75",
-          locator: { rowLabel, columnHeader: "Scope 2 (tCO2e)" },
-        },
-      ],
-    ],
-    [
-      "different row",
-      "unit",
-      [
-        {
-          id: "unit",
-          page: 1,
-          kind: "table",
-          quote: "33.5",
-          locator: { rowLabel: "Commercial buildings", columnHeader: header },
-        },
-      ],
-    ],
-    [
       "different page",
       "unit",
       [
@@ -614,7 +588,6 @@ describe("checked evidence for a single observation", () => {
         },
       ],
     ],
-    ["text", "unit", [{ id: "unit", page: 1, kind: "text", quote: header }]],
     [
       "duplicated ID",
       "unit",
@@ -637,6 +610,45 @@ describe("checked evidence for a single observation", () => {
       expect(observation.normalized).toBeNull();
     },
   );
+
+  it.each<[string, Evidence, string]>([
+    [
+      "a cell of another column",
+      {
+        id: "unit",
+        page: 1,
+        kind: "table",
+        quote: "8.75",
+        locator: { rowLabel, columnHeader: "Scope 2 (tCO2e)" },
+      },
+      "column_header",
+    ],
+    [
+      "a cell of another row",
+      {
+        id: "unit",
+        page: 1,
+        kind: "table",
+        quote: "33.5",
+        locator: { rowLabel: "Commercial buildings", columnHeader: header },
+      },
+      "column_header",
+    ],
+    [
+      "the header as text",
+      { id: "unit", page: 1, kind: "text", quote: header },
+      "in_quote",
+    ],
+  ])("verifies a table unit that cites %s", (_case, unit, method) => {
+    const observation = table("1.25", {}, { scope: "cell", unit: "unit" }, [
+      unit,
+    ]);
+    expect(observation.verification.fields.unit).toEqual({
+      status: "verified",
+      method,
+    });
+    expect(observation.normalized?.value).toBe("1.25");
+  });
 
   it("keeps the evidence IDs for a verified table header and row label", () => {
     const observation = table(
@@ -747,71 +759,32 @@ describe("checked evidence for a single observation", () => {
     );
   }
 
-  it.each(["2022", "-2022", "2022.5"])(
-    "does not use the emission amount %s to verify the reporting year",
-    (value) => {
-      const observation = prose(
-        "Scope 1 emissions were " + value + " tCO2e",
-        value,
-      );
-      expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.normalized?.value).toBe(value);
-    },
-  );
-
+  // Accepted: the quote prints the year. Whether those digits are a year, an
+  // amount or a count, and whose year it is, is the model's reading.
   it.each([
-    "In 2022, Scope 1 emissions were 2022 tCO2e.",
-    "Scope 1 emissions were 2022 tCO2e in 2022.",
-  ])(
-    "leaves the year inconclusive when the amount prints the same digits in %s",
-    (quote) => {
-      const observation = prose(quote);
-      expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.verification.fields.unit?.status).toBe("verified");
-      expect(observation.normalized?.value).toBe("2022");
-    },
-  );
-
-  it.each([
-    "Scope 1 emissions were 2022 tCO2e, and removals were 2022 tCO2e.",
-    "Scope 1 emissions were 2022 tCO2e, and removals were 2022 kg CO2e.",
-  ])("does not assign a reporting year to a second amount in %s", (quote) => {
-    expect(prose(quote).verification.fields.year?.status).toBe("inconclusive");
+    ["In 2022, Scope 1 emissions were 2022 tCO2e.", "2022"],
+    ["Scope 1 emissions were 2022 tCO2e", "2022"],
+    ["Scope 1 emissions were 2022.5 tCO2e", "2022.5"],
+    ["Scope 1 emissions were 2022.5 tCO2e in 2022.", "2022.5"],
+    ["In 2022 total Scope 1 emissions were 1.25 tCO2e.", "1.25"],
+    [
+      "Scope 1 emissions were 1.25 tCO2e and removals were 2022 kg CO2e.",
+      "1.25",
+    ],
+    ["Scope 1 emissions were 1.25 tCO2e for 2022 households.", "1.25"],
+    [
+      "In 2022 Scope 1 energy use was 2022 MWh and 1.25 tCO2e were emitted.",
+      "1.25",
+    ],
+  ])("verifies the year 2022 that %j prints and stores %s", (quote, value) => {
+    const observation = prose(quote, value);
+    expect(observation.verification.fields.year).toEqual({
+      status: "verified",
+      method: "in_quote",
+    });
+    expect(observation.verification.status).toBe("verified");
+    expect(observation.normalized?.value).toBe(value);
   });
-
-  it("stores a decimal amount whose digits hold the reporting year, and leaves the year inconclusive", () => {
-    const observation = prose(
-      "Scope 1 emissions were 2022.5 tCO2e in 2022.",
-      "2022.5",
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.normalized?.value).toBe("2022.5");
-  });
-
-  it.each([
-    "In 2022 total Scope 1 emissions were 1.25 tCO2e.",
-    "2022 Scope 1 emissions totaled 1.25 tCO2e.",
-  ])(
-    "stores the amount and leaves an introductory reporting year inconclusive in %s",
-    (quote) => {
-      const observation = prose(quote, "1.25");
-      expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.normalized?.value).toBe("1.25");
-    },
-  );
-
-  it.each([
-    "Scope 1 emissions were 1.25 tCO2e and removals were 2022 kg CO2e.",
-    "Scope 1 emissions were 1.25 tCO2e in 2022 kg CO2e.",
-    "Scope 1 emissions were 1.25 tCO2e in 2022 and removals were 2022 kg CO2e.",
-  ])(
-    "stores the amount next to a second quantity that spells the claimed year in %s",
-    (quote) => {
-      const observation = prose(quote, "1.25");
-      expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.normalized?.value).toBe("1.25");
-    },
-  );
 
   it.each([
     "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
@@ -825,15 +798,6 @@ describe("checked evidence for a single observation", () => {
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
-
-  it("leaves digits the model wrongly claims as the reporting year inconclusive", () => {
-    const observation = prose(
-      "Scope 1 emissions were 1.25 tCO2e for 2022 households.",
-      "1.25",
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.normalized?.value).toBe("1.25");
-  });
 
   it.each(["(per capita)", "– per capita", ")/person", "person⁻¹"])(
     "leaves the per-unit amount the model reads past the quote in %s inconclusive",
@@ -1199,7 +1163,7 @@ describe("checked evidence for a single observation", () => {
       "Scope 1 emissions were 1.25",
       "1.25 tCO2e",
       " tCO2e in 2022.",
-      "inconclusive",
+      "verified",
     ],
     [
       "Scope 1 emissions were 1.25 tCO2e in 2022.",
@@ -1234,7 +1198,7 @@ describe("checked evidence for a single observation", () => {
       "inconclusive",
     ],
   ])(
-    "looks for the unit in the value's quote and in the one its claim cites: %s / %s",
+    "looks for the unit in the quote its claim cites: %s / %s",
     (valueQuote, unitQuote, after, status) => {
       const observation = check(
         valueQuote + after,
@@ -1264,7 +1228,7 @@ describe("checked evidence for a single observation", () => {
     expect(observation.normalized).toBeNull();
   });
 
-  it("preserves an independently proven amount when the claimed year is unverified", () => {
+  it("verifies a unit and a year that cite two overlapping quotes", () => {
     const unitQuote = "Scope 1 emissions were 1.25 tCO2e";
     const quote = unitQuote + " and removals were 2022 kg CO2e.";
     const observation = check(
@@ -1274,12 +1238,12 @@ describe("checked evidence for a single observation", () => {
       { unit: "unit", scope: "sentence", year: "sentence" },
       [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
     );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
+    expect(observation.verification.fields.year?.status).toBe("verified");
     expect(observation.verification.fields.unit?.status).toBe("verified");
     expect(observation.normalized?.value).toBe("1.25");
   });
 
-  it("keeps the citations of a scope and a year from independent fragments and leaves both inconclusive", () => {
+  it("verifies a scope and a year from independent fragments and keeps their citations", () => {
     const quote = "Scope 1 emissions were 1.25 tCO2e in 2022.";
     const observation = check(
       quote,
@@ -1296,8 +1260,8 @@ describe("checked evidence for a single observation", () => {
         { id: "year", page: 1, kind: "text", quote: "1.25 tCO2e in 2022." },
       ],
     );
-    expect(observation.verification.fields.scope?.status).toBe("inconclusive");
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
+    expect(observation.verification.fields.scope?.status).toBe("verified");
+    expect(observation.verification.fields.year?.status).toBe("verified");
     expect(observation.claimEvidence).toMatchObject({
       scope: "scope",
       year: "year",
@@ -1395,87 +1359,26 @@ describe("checked evidence for a single observation", () => {
       );
       expect(observation.verification.fields.year).toEqual({
         status: "inconclusive",
-        issue: "visual_review_required",
+        issue: "interpretation_flagged",
       });
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
 
-  it("leaves a publication year the model wrongly reads as the reporting period inconclusive", () => {
+  // Accepted: which date a printed year is, is the model's reading.
+  it("verifies a publication year the model wrongly reads as the reporting period", () => {
     const observation = prose(
       "Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
       "1.25",
     );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
+    expect(observation.verification.fields.year?.status).toBe("verified");
   });
-
-  it("leaves a year printed twice inconclusive even when both are the same date", () => {
-    const observation = prose(
-      "In 2022, Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
-      "1.25",
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.verification.status).toBe("inconclusive");
-  });
-
-  it.each([
-    "Scope 1 emissions in 2022 were 2022 t and the city total 1.25 tCO2e.",
-    "In 2022 Scope 1 emissions were 2022 t, with 1.25 tCO2e from transport.",
-    "In 2022 Scope 1 energy use was 2022 MWh and 1.25 tCO2e were emitted.",
-  ])(
-    "leaves the scope and the year inconclusive next to a second quantity with the year's digits in %s",
-    (quote) => {
-      const observation = prose(quote, "1.25");
-      expect(observation.verification.fields.year?.status).toBe("inconclusive");
-      expect(observation.verification.fields.scope?.status).toBe(
-        "inconclusive",
-      );
-      expect(observation.verification.status).toBe("inconclusive");
-    },
-  );
 
   it("records the verification rule version", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("9+4");
-  });
-
-  it("stores the amount and leaves a leading inventory year cited in an overlapping fragment inconclusive", () => {
-    const emissions = "Scope 1 emissions were 1.25 tCO2e.";
-    const sentence = "In 2022, " + emissions;
-    const observation = check(
-      sentence,
-      { id: "measurement", page: 1, kind: "text", quote: emissions },
-      { year: "2022" },
-      { scope: "measurement", unit: "measurement", year: "year" },
-      [{ id: "year", page: 1, kind: "text", quote: sentence }],
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.normalized?.value).toBe("1.25");
-  });
-
-  it("stores the amount and leaves a period introducing a city emissions statement inconclusive", () => {
-    const observation = prose(
-      "In 2022 the city reported Scope 1 emissions of 1.25 tCO2e.",
-      "1.25",
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.normalized?.value).toBe("1.25");
-  });
-
-  it("does not take a year from another sentence of an overlapping quote", () => {
-    const emissions = "Scope 1 emissions were 1.25 tCO2e.";
-    const sentence = "The council voted in 2022. " + emissions;
-    const observation = check(
-      sentence,
-      { id: "measurement", page: 1, kind: "text", quote: emissions },
-      { year: "2022" },
-      { scope: "measurement", unit: "measurement", year: "year" },
-      [{ id: "year", page: 1, kind: "text", quote: sentence }],
-    );
-    expect(observation.verification.fields.year?.status).toBe("inconclusive");
-    expect(observation.normalized?.value).toBe("1.25");
+    ).toBe("10+4");
   });
 
   // The model reads the whole printed label as combined, in any language.
@@ -1497,7 +1400,9 @@ describe("checked evidence for a single observation", () => {
     expect(checked.normalized?.value).toBe("1.25");
   });
 
-  it("does not verify a single scope when the citation clips a compound label", () => {
+  // Accepted: the quote prints the scope, and a careful model reads the label as
+  // combined.
+  it("verifies a single scope when the citation clips a compound label", () => {
     const quote = "Emissions were 1.25 tCO2e across Scope 1";
     const observation = check(
       quote + "+2.",
@@ -1505,7 +1410,7 @@ describe("checked evidence for a single observation", () => {
       {},
       { scope: "sentence", unit: "sentence" },
     );
-    expect(observation.verification.fields.scope?.status).toBe("inconclusive");
+    expect(observation.verification.fields.scope?.status).toBe("verified");
     expect(observation.normalized?.value).toBe("1.25");
   });
 
@@ -1702,15 +1607,13 @@ describe("checked evidence for a single observation", () => {
   });
 
   it.each([
-    { outerPipes: true, shortRow: false, hasProse: false },
-    { outerPipes: true, shortRow: false, hasProse: true },
-    { outerPipes: true, shortRow: true, hasProse: false },
-    { outerPipes: false, shortRow: false, hasProse: false },
-    { outerPipes: false, shortRow: true, hasProse: false },
-    { outerPipes: false, shortRow: true, hasProse: true },
+    { outerPipes: true, shortRow: false },
+    { outerPipes: true, shortRow: true },
+    { outerPipes: false, shortRow: false },
+    { outerPipes: false, shortRow: true },
   ])(
-    "requires a prose occurrence for text evidence (outer pipes $outerPipes, short row $shortRow, prose $hasProse)",
-    ({ outerPipes, shortRow, hasProse }) => {
+    "verifies text evidence that a table prints (outer pipes $outerPipes, short row $shortRow)",
+    ({ outerPipes, shortRow }) => {
       const quote = "1.25 tCO2e | Scope 1 reported separately";
       const tableLines = [
         "Category | Scope 2 (kt CO2e) | Notes",
@@ -1718,25 +1621,14 @@ describe("checked evidence for a single observation", () => {
         "Buildings | " + quote,
         ...(shortRow ? ["Waste | 2.50"] : []),
       ].map((line) => (outerPipes ? "| " + line + " |" : line));
-      const lines = [
-        ...tableLines,
-        ...(hasProse ? ["", "The narrative said " + quote + "."] : []),
-      ];
       const observation = check(
-        lines.join("\n"),
-        {
-          id: "sentence",
-          page: 1,
-          kind: "text",
-          quote: hasProse ? quote.replace(" | ", "   | ") : quote,
-        },
+        tableLines.join("\n"),
+        { id: "sentence", page: 1, kind: "text", quote },
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.unit?.status).toBe(
-        hasProse ? "verified" : "inconclusive",
-      );
-      expect(observation.normalized?.value).toBe(hasProse ? "1.25" : undefined);
+      expect(observation.verification.status).toBe("verified");
+      expect(observation.normalized?.value).toBe("1.25");
     },
   );
 
@@ -1767,28 +1659,6 @@ describe("checked evidence for a single observation", () => {
       expect(observation.normalized?.value).toBe(shortRow ? undefined : "1.25");
     },
   );
-
-  const PUBLISHED_BEFORE =
-    "In 2022, the city published its inventory, which put Scope 1 emissions at 1.25 tCO2e.";
-
-  it("keeps an introductory publication date the model reads as another date separate from its inventory's measurements", () => {
-    const observation = prose(
-      PUBLISHED_BEFORE,
-      "1.25",
-      reading(["absolute"], "other"),
-    );
-    expect(observation.verification.fields.year).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-    expect(observation.normalized?.value).toBe("1.25");
-  });
-
-  it("leaves an introductory publication date the model wrongly reads as the reporting period inconclusive", () => {
-    expect(
-      prose(PUBLISHED_BEFORE, "1.25").verification.fields.year?.status,
-    ).toBe("inconclusive");
-  });
 });
 
 describe("pipeline", () => {
@@ -1971,12 +1841,11 @@ describe("pipeline", () => {
   });
 
   it("summarizes counts", () =>
-    // Row labels in running text and one unresolved scope: all for more
-    // processing, none for a person.
+    // One unresolved scope: for more processing, not for a person.
     expect(summarize(run(unresolvedScopeResponse))).toMatchObject({
       reviewRequired: false,
       processingRequired: true,
-      counts: { candidates: 4, verified: 0, inconclusive: 4 },
+      counts: { candidates: 4, verified: 3, inconclusive: 1 },
     }));
 
   it("counts distinct pages cited by a verified value", () => {
@@ -2178,8 +2047,7 @@ describe("pipeline", () => {
       });
       expect(o.normalized).toBeNull();
       expect(o.verification.fields.value?.status).toBe("verified");
-      // Only the scope is open, as any scope in running text.
-      expect(result.issues.map((i) => i.field)).toEqual(["scope"]);
+      expect(result.issues).toEqual([]);
     });
 
     it("leaves the same unitless amount inconclusive for the GHGI field", () => {
@@ -2209,9 +2077,7 @@ describe("pipeline", () => {
         const o = result.observations[0];
         expect(o.verification.fields.value?.status).toBe("verified");
         expect(o.verification.fields.unit).toEqual(outcome);
-        // The scope is open, as any scope in running text.
-        expect(o.verification.status).toBe("inconclusive");
-        expect(result.qualityStatus).toBe("inconclusive");
+        expect(o.verification.status).toBe(outcome.status);
         expect(o.parsed).toEqual({
           value: "125000",
           unit,
@@ -2408,17 +2274,15 @@ describe("adapter check issues reach the status (R26)", () => {
       issue: "ghgi.unknown_reference",
     });
     expect(unknown.verification.status).toBe("inconclusive");
-    // A prose reference is always inconclusive, but only the unknown code is
-    // flagged ghgi.unknown_reference.
     expect(known.verification.fields.reference).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
     expect(result.qualityStatus).toBe("inconclusive");
     expect(summarize(result)).toMatchObject({
       reviewRequired: false,
       processingRequired: true,
-      counts: { verified: 0, inconclusive: 3 },
+      counts: { verified: 1, inconclusive: 2 },
     });
   });
 });
@@ -2695,9 +2559,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     return { reviewRequired, processingRequired };
   };
   const PLAIN = "Scope 1 emissions were 1200 tCO2e.";
-  // Every sentence below claims a scope, which running text never proves.
-  const OPEN_SCOPE = ["visual_review_required", "scope", "processing"];
-  const EXCLUDED_SCOPE = ["visual_review_required", "scope", "excluded"];
 
   // The first reading was wrong about the value; the document may still hold
   // it, so a second reading looks again.
@@ -2813,20 +2674,17 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     it("gives one wrong page the kind processing when no other observation failed", () => {
       const result = sampleRows(4, (index) => index === 1);
       expect(result.observations.map((o) => o.verification.status)).toEqual([
-        "inconclusive",
+        "verified",
         "failed",
-        "inconclusive",
-        "inconclusive",
+        "verified",
+        "verified",
       ]);
       expect(
         result.issues.map((i) => [i.code, i.observationId, i.kind]),
       ).toEqual([
-        ["visual_review_required", "obs_1", "processing"],
         ["quote_not_on_page", "obs_2", "processing"],
         ["visual_review_required", "obs_2", "processing"],
         ["visual_review_required", "obs_2", "processing"],
-        ["visual_review_required", "obs_3", "processing"],
-        ["visual_review_required", "obs_4", "processing"],
       ]);
     });
   });
@@ -2879,7 +2737,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         "inconclusive",
       );
       expect(kinds(result)).toEqual([
-        EXCLUDED_SCOPE,
         ["interpretation_flagged", "value", "excluded"],
       ]);
       expect(flags(result)).toEqual({
@@ -2896,7 +2753,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       { ...AFFIRMED_AMOUNT, quantity: ["per_unit"], multiplier: 1_000_000 },
     );
     expect(kinds(result)).toEqual([
-      EXCLUDED_SCOPE,
       ["interpretation_unsupported", "value", "excluded"],
       ["interpretation_flagged", "value", "excluded"],
     ]);
@@ -2932,7 +2788,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { ...AFFIRMED_AMOUNT, statement: "negated", reasonQuote: "were NOT" },
       );
       expect(kinds(result)).toEqual([
-        EXCLUDED_SCOPE,
         ["interpretation_flagged", "value", "excluded"],
       ]);
       expect(flags(result)).toEqual({
@@ -2950,7 +2805,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { ...AFFIRMED_AMOUNT, statement: "negated", reasonQuote: "were NOT" },
       );
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["interpretation_unsupported", "value", "processing"],
         ["interpretation_flagged", "value", "processing"],
       ]);
@@ -3014,7 +2868,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     ])("gives %s the kind processing", (_case, reading) => {
       const result = sentence(PLAIN, {}, { ...AFFIRMED_AMOUNT, ...reading });
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["interpretation_flagged", "value", "processing"],
       ]);
       expect(flags(result)).toEqual({
@@ -3033,8 +2886,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { ...AFFIRMED_AMOUNT, readings: { scope: "1", year } },
       );
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
-        ["visual_review_required", "year", "processing"],
         ["interpretation_flagged", "year", "processing"],
       ]);
     });
@@ -3049,7 +2900,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         },
       );
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["interpretation_unsupported", "value", "processing"],
       ]);
     });
@@ -3063,7 +2913,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         unit: null,
       });
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["unsupported_unit", "unit", "processing"],
       ]);
       expect(flags(result)).toEqual({
@@ -3077,12 +2926,11 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         unit: "tCO2",
       });
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["unsupported_unit", "unit", "human_judgment"],
       ]);
       expect(flags(result)).toEqual({
         reviewRequired: true,
-        processingRequired: true,
+        processingRequired: false,
       });
     });
 
@@ -3102,36 +2950,10 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
   });
 
   describe("every other unproven claim needs more processing", () => {
-    it("gives a scope that only another column's header prints the kind processing", () => {
+    it("gives a scope that its citation does not print the kind processing", () => {
       const result = scope2Cell({ scope: "Scope 1" });
       expect(result.observations[0].verification.fields.scope?.status).toBe(
         "inconclusive",
-      );
-      expect(kinds(result)).toEqual([OPEN_SCOPE]);
-    });
-
-    it("gives the scope and the row label in running text the kind processing", () => {
-      const result = run(sampleResponse);
-      expect(kinds(result)).toEqual(
-        result.observations
-          .flatMap(() => ["scope", "rowLabel"])
-          .map((claim) => ["visual_review_required", claim, "processing"]),
-      );
-      expect(result.observations).toHaveLength(4);
-      // Four inconclusive observations and nothing for a person to judge.
-      expect(summarize(result)).toEqual({
-        counts: { candidates: 4, verified: 0, inconclusive: 4, failed: 0 },
-        reviewRequired: false,
-        processingRequired: true,
-      });
-    });
-
-    it("gives the scope of a sentence with two scopes and two amounts the kind processing", () => {
-      const result = sentence(
-        "Scope 1 emissions were 900 tCO2e and Scope 2 emissions were 500 tCO2e.",
-        { value: "900" },
-        AFFIRMED_AMOUNT,
-        "Scope 1 emissions were 900 tCO2e",
       );
       expect(kinds(result)).toEqual([
         ["visual_review_required", "scope", "processing"],
@@ -3139,6 +2961,16 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       expect(flags(result)).toEqual({
         reviewRequired: false,
         processingRequired: true,
+      });
+    });
+
+    it("leaves nothing to process when each row prints its claims in the quote they cite", () => {
+      const result = run(sampleResponse);
+      expect(result.issues).toEqual([]);
+      expect(summarize(result)).toEqual({
+        counts: { candidates: 4, verified: 4, inconclusive: 0, failed: 0 },
+        reviewRequired: false,
+        processingRequired: false,
       });
     });
 
@@ -3161,7 +2993,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { ...AFFIRMED_AMOUNT, number: null },
       );
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
         ["interpretation_flagged", "value", "processing"],
       ]);
     });
@@ -3171,8 +3002,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         reference: "Z.9.9",
       });
       expect(kinds(result)).toEqual([
-        OPEN_SCOPE,
-        ["visual_review_required", "reference", "processing"],
         ["ghgi.unknown_reference", "reference", "processing"],
       ]);
     });

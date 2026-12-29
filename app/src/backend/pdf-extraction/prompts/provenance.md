@@ -1,9 +1,9 @@
 Every claim you return must be backed by evidence from the page text.
 
 - `claimEvidence` maps each claim to the id of the evidence item that supports it, or to `null` when the claim is `null` or no evidence item supports it.
-- Back every claim with one evidence item. Several claims may cite the same item: in prose, a value and its unit usually do.
+- Back every claim with one evidence item, whose quote prints it: code confirms a claim only in the item it cites. The item of a table cell also prints its row label and its column header. Several claims may cite the same item: in prose, a value and its unit usually do.
 - `page` is the physical PDF page, first page is 1, not the printed page label. `printedPageLabel` is the label printed on the page, or `null` when you do not know it.
-- For prose, `kind` is `text` and `locator` is `null`. Quote enough of the sentence to show what the value measures. When the output schema has `printed.unit` and `printed.scale`, the quote that `claimEvidence.value` cites must include the unit and the scale printed with the value: code confirms both there.
+- For prose, `kind` is `text` and `locator` is `null`. Quote enough of the sentence to show what the value measures. When the output schema has `printed.scale`, the quote that `claimEvidence.value` cites must include the scale printed with the value: code confirms it there.
 - For a table, `kind` is `table`. Quote the cell exactly and set `locator.rowLabel` and `locator.columnHeader`.
 - Quotes must be copied verbatim from the page text.
 - Return `pagesReviewed`: one entry per field you searched for, with the physical pages you searched for it. Leave out a field you did not search for.

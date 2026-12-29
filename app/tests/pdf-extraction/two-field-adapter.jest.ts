@@ -174,8 +174,8 @@ describe("the two-field test adapter", () => {
     ]);
     expect(pop.verification.fields.value?.status).toBe("verified");
     expect(pop.verification.fields.year).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
     expect(pop.parsed).toEqual({
       value: "125000",
@@ -193,11 +193,8 @@ describe("the two-field test adapter", () => {
       { fieldId: "population", state: "found", pagesSearched: [1] },
       { fieldId: "hazard", state: "found", pagesSearched: [1] },
     ]);
-    // Only the year is open, as any year in running text.
-    expect(result.issues.map((i) => [i.observationId, i.field])).toEqual([
-      ["obs_1", "year"],
-    ]);
-    expect(result.qualityStatus).toBe("inconclusive");
+    expect(result.issues).toEqual([]);
+    expect(result.qualityStatus).toBe("verified");
   });
 
   it("verifies the unit claim residents of the unconverted population (R50)", () => {
@@ -433,7 +430,7 @@ describe("text values in prose", () => {
     });
   });
 
-  it("leaves a prose quote found only inside a table cell inconclusive", () => {
+  it("verifies a prose quote found only inside a table cell", () => {
     const page =
       "Hazards by district.\n\n| District | Main hazard |\n| --- | --- |\n| East | Flooding |";
     const o = run(
@@ -451,8 +448,8 @@ describe("text values in prose", () => {
       ]),
     ).observations[0];
     expect(o.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "verified",
+      method: "in_quote",
     });
   });
 
@@ -501,7 +498,7 @@ describe("text values in a table", () => {
       pageText,
     ).observations[0].verification.fields.value;
 
-  it("verifies the one cell a full locator points to when it equals the value", () => {
+  it("verifies the one cell a full locator points to", () => {
     expect(
       hazardCell("Flooding", "Flooding", {
         rowLabel: "East",
@@ -510,30 +507,28 @@ describe("text values in a table", () => {
     ).toEqual({ status: "verified", method: "exact_cell" });
   });
 
-  it("leaves a quote without a full locator inconclusive", () => {
+  it("verifies a quote without a full locator that equals one cell", () => {
     expect(
       hazardCell("Flooding", "Flooding", {
         rowLabel: "East",
         columnHeader: null,
       }),
-    ).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
+    ).toEqual({ status: "verified", method: "exact_cell" });
   });
 
-  it("does not verify a value that is only part of the located cell", () => {
+  // Presence in the cell, as in a prose quote: a name may be part of a word.
+  it.each([
+    ["Flooding", "Flooding risk", "West"],
+    ["Flood", "Flooding", "East"],
+  ])("verifies %j in the located cell %j", (value, quote, rowLabel) => {
     expect(
-      hazardCell("Flooding", "Flooding risk", {
-        rowLabel: "West",
-        columnHeader: "Main hazard",
-      }),
-    ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
+      hazardCell(value, quote, { rowLabel, columnHeader: "Main hazard" }),
+    ).toEqual({ status: "verified", method: "exact_cell" });
   });
 
-  it("does not verify Flood in a cell that holds Flooding", () => {
+  it("leaves a value that the located cell does not print inconclusive", () => {
     expect(
-      hazardCell("Flood", "Flooding", {
+      hazardCell("Drought", "Flooding", {
         rowLabel: "East",
         columnHeader: "Main hazard",
       }),

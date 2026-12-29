@@ -24,13 +24,11 @@ Notes:
   `Scope1 850.2` (no punctuation between the label and the number). All four
   values verify with their units.
 - `printed.year` is `null` on every row: the year is only in the "Inventory
-  Year 2022" heading, not in any row. An attribute in running text is always
-  `inconclusive`, so a printed year would only add an open claim to each row.
-  The unresolved-scope variant has exactly one `ghgi.scope_unresolved` issue
-  (Commercial), next to the verifier's `visual_review_required` and
-  `interpretation_flagged` on the same scope. All four observations are
-  `inconclusive` with either response: a scope or a row label in running text is
-  never proven by code (`visual_review_required` on both, kind `processing`).
+  Year 2022" heading, not in any row. All four observations are `verified` with
+  the saved response and raise no issue: each row prints its scope and its row
+  label. The unresolved-scope variant has exactly one `ghgi.scope_unresolved`
+  issue (Commercial), next to the verifier's `interpretation_flagged` on the same
+  scope, and only that observation is `inconclusive`.
 - Every observation's `interpretation` is `affirmed`, quantity `["absolute"]`,
   sign `"positive"`, its printed value as `number`, `readings` with year `null`
   (no row prints a year) and scope `"1"` (Commercial's is `"unclear"` in the
@@ -58,9 +56,8 @@ adapter splits the structured CRVA value `A2.1b` (`{ name, description }`) into
 the text fields `A2.1b.name` and `A2.1b.description` of the group `A2.1b`. Its
 file also exports `assembleGroups`, which rebuilds the items by each
 observation's `group` index as a CRVA adapter would.
-The core verifies an item's parts only when they cite the same evidence item
-and no other item cites it, so the name and the description of one water body
-cite the same sentence, which holds only that body.
+Which parts belong to one item is the model's reading: the core verifies each
+part by its own citation and does not check the pairing.
 Its page sentences are the Riverton ones of the CRVA mock.
 
 ## Evaluation cases for the model (`eval/`)
@@ -91,9 +88,7 @@ adopted), so a careful reader reads the year as `other` and the observation is
   "Scope 1", "Escopo 1" and "Alcance 1"; `unit` is `"t_CO2e"` for "tCO2e" and
   "tonnes CO2e"; the `population` cases read only the year and have no `unit`).
 - `expectedObservation`: `verified` or `not_verified`, the outcome the
-  observation should have given that reading, a scope or a year in running text
-  aside: code leaves those `inconclusive` under any reading, so the scoring
-  helper does not count that open claim. `expectedValue`, on the `SCALE`
+  observation should have given that reading. `expectedValue`, on the `SCALE`
   cases, is the amount it yields (`normalized.value`, else `parsed.value`): a
   verified observation with another amount scores as `wrong_value`, counted
   as wrongly accepted. The test runs every case through
@@ -153,9 +148,8 @@ wrongly accepted/rejected; and the recorded wrong readings per rule
 The dash range ("10-15 tCO2e"), the slash rate and the "did not reach" bound
 have no code check. The bound stays `not_verified` under the `NEGATION` wrong
 reading only because that patch keeps the careful reading's quantity
-`["bound"]`. Read as `affirmed` with `["absolute"]`, the value and the unit of
-"Scope 1 emissions did not reach 1200 tCO2e." verify; the observation is
-`inconclusive` only through its scope, which the scoring helper does not count.
+`["bound"]`. Read as `affirmed` with `["absolute"]`, "Scope 1 emissions did not
+reach 1200 tCO2e." verifies and 1200 t is stored.
 
 How the interpretation replaces the removed rules: a careful reading includes
 `per_unit`, `range`, `approximate` or `bound` where the rule saw "per" or a
@@ -187,31 +181,31 @@ only digits, punctuation, whitespace and markup, by these rules:
 - The number the model reads (`interpretation.number`) has to have the digits of
   the printed value, in the same order (`readNumber`). Which mark is the decimal
   mark is the model's reading.
-- A unit or a scale is confirmed when the citation prints it as a whole token
-  (`printsToken`): no letter or digit glued to it, except a digit before a letter
-  ("1,200tCO2e"). In running text the citation is the value's quote; a unit that
-  cites another quote needs that one on the same page, printing the unit too. In
-  a table a unit is looked for in the value's cell, when its claim cites that
-  cell (H44), then in the header of the value's own column. What else the cell or
-  the header prints does not matter: which of two printed units applies is the
-  model's reading ("tCO2e / ktCO2e", H34; "1,200 kg" under "Scope 1 (tCO2e)" read
-  as tCO2e, D12, an accepted result). A unit that only the row-label column's
-  header prints is inconclusive (D11).
-- A notation has to be printed as a whole word, and one with a digit in it is
-  inconclusive.
-- In a table, an attribute, whichever it is, verifies in one of two cells: the
-  label cell of the value's row, when it equals the whole cell, or the header of
-  the value's own column, when that prints it as a whole token, whatever else it
-  prints ("Scope 1 + 2", audit case H33) and whatever the shape of a year
-  ("FY2022", C8). Its evidence has to cite that cell, or the value's own cell,
-  whose row and column locate both. "Residential buildings" or "I.1.1"
-  on the row "I.1.1 Residential buildings", and "Residential" on the row "1.
-  Residential", are inconclusive (F4). So is an attribute that another column's
-  header prints: the model may have taken it from the wrong column (H23, H53), or
-  it may be right, as a year or a scope printed over the row labels (C9, C11). In
-  running text an attribute is always inconclusive: code cannot tell which value
-  it belongs to. An attribute with `options` also needs a reading in its
-  `accepted` list.
+- A claim about a value, its unit or an attribute, verifies when the citation the
+  model gave for it is on its page and prints it as a whole token (`printsToken`,
+  `verifyClaim`): no letter or digit glued to it, except a digit before a letter
+  ("1,200tCO2e"). The citation may be another one than the value's, also on
+  another page. Code does not judge whether the claim belongs to the value: the
+  block "accepted results of the claim rule" in `verify-evidence.jest.ts` has one
+  test for each kind of wrong result, and `crva-like-adapter.jest.ts` has the
+  wrongly paired parts.
+- What a table citation points to is found by comparing texts (`citedTexts`). The
+  quote is compared with every header, row label and other cell of the page's
+  tables, and the locator parts it gives have to agree. A header or a row label
+  points to itself; another cell points to itself, its row label and its column
+  header, so one item for the value can also support its unit, scope, year and
+  label. "I.1.1" verifies on the row "I.1.1 Residential buildings" (F4), a unit in
+  the table's caption when the model cites the caption (D5), and a year over the
+  row labels when the model cites that header (C9). A claim that cites the
+  value's cell is inconclusive when only another column prints it (H23, H53, D6,
+  D11). Which of two printed units applies is the model's reading ("tCO2e /
+  ktCO2e", H34; "1,200 kg" under "Scope 1 (tCO2e)" read as tCO2e, D12).
+- A scale has no citation of its own: the value's quote or, for a table cell, the
+  header of its column has to print it as a whole token.
+- A text value or a notation is looked for where a number is: in its quote or in
+  the cited cell. A text value may be part of a longer word; a notation has to be
+  a whole word, and one with a digit in it is inconclusive.
+- An attribute with `options` also needs a reading in its `accepted` list.
 
 Everything domain-specific comes from the adapter. `boundary.jest.ts` fails when
 a GHGI name appears in the core's code or in the shared prompt.
@@ -234,13 +228,13 @@ a GHGI name appears in the core's code or in the shared prompt.
   prints the model's scale string: the value's quote or, for a table cell, the
   cited column header. Whether that text scales the value is the model's reading
   (H36, H46). Then it multiplies the number exactly. A scale without a
-  multiplier, a multiplier without a scale, a scale printed elsewhere or a scale
-  that is also a whole token inside the model's own unit text ("thousand" with
-  "thousand tonnes CO2e") leaves the value inconclusive. Accepted until the
-  second reading (PR 3): a range, limit, share or rate the model reads as
-  absolute verifies, and a scale it leaves out goes unnoticed, so "Población: 5
-  millones." with no scale verifies 5, and 1.25 under "Scope 1 tCO2e
-  (thousands)" or "Scope 1 (thousand tCO2e)" with no scale verifies 1.25 t. The
+  multiplier, a multiplier without a scale or a scale printed elsewhere leaves
+  the value inconclusive. Accepted until the second reading (PR 3): a scale
+  counted twice, as a multiplier and in the unit reading, verifies (D10); a
+  range, limit, share or rate the model reads as absolute verifies; and a scale
+  it leaves out goes unnoticed, so "Población: 5 millones." with no scale
+  verifies 5, and 1.25 under "Scope 1 tCO2e (thousands)" or "Scope 1 (thousand
+  tCO2e)" with no scale verifies 1.25 t. The
   regression examples are in `two-field-adapter.jest.ts` (English, Spanish,
   Portuguese), `pipeline.jest.ts` (emissions) and the `SCALE` evaluation cases.
 

@@ -10,6 +10,14 @@ import time
 from pathlib import Path
 
 
+def _keep_access_log(record: logging.LogRecord) -> bool:
+    """Skip only Uvicorn's INFO access record for a successful GET /health."""
+    match record.args:
+        case (_, "GET", "/health", _, 200):
+            return record.levelno != logging.INFO
+    return True
+
+
 def setup_logger() -> None:
     """Configure HIAP-MEED application logging based on environment.
 
@@ -31,8 +39,9 @@ def setup_logger() -> None:
     # Always log timestamps in UTC to keep host + container logs comparable.
     formatter.converter = time.gmtime
 
-    # Important: do NOT configure the root logger here. Uvicorn configures its
-    # own console logging; we keep server logs separate and only handle app logs.
+    # Uvicorn owns its console handlers, so filter the access logger directly.
+    logging.getLogger("uvicorn.access").addFilter(_keep_access_log)
+
     app_logger = logging.getLogger("app")
     app_logger.setLevel(level)
     app_logger.propagate = False

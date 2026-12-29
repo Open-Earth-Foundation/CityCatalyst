@@ -53,6 +53,8 @@ See `.env.example`: `API_HOST`, `API_PORT`, `LOG_LEVEL`, `LOG_FILE_ENABLED`, `LO
 
 `LOG_LEVEL` is capped at `WARNING` (so `ERROR`/`CRITICAL` behave like `WARNING`) while the methodology is a scaffold, because the scaffold warnings must stay visible.
 
+At `INFO`, a `GET /health` request that returns `200` is silent. Uvicorn still logs failures, query strings and other paths. Set `LOG_LEVEL=DEBUG` to see the health handler message.
+
 ## Test
 
 ```bash

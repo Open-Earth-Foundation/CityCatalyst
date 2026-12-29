@@ -806,6 +806,8 @@ Note: city, action, policy-score, mitigation-feasibility, and financial-feasibil
 
 ### 7. Logging and artifacts
 
+At `INFO`, a `GET /health` request that returns `200` is silent. Uvicorn still logs failures, query strings and other paths. Set `LOG_LEVEL=DEBUG` to see the health handler message.
+
 The service writes:
 
 - Console logs (stdout/stderr)

@@ -1,4 +1,54 @@
 import JSZip from "jszip";
+import * as XLSX from "xlsx";
+
+/** First bytes of an OLE file, the container of Excel 97–2003 .xls. */
+const OLE_SIGNATURE = Buffer.from("d0cf11e0a1b11ae1", "hex");
+
+/**
+ * True for the binary formats ExcelJS cannot read: .xls (an OLE file) and
+ * .xlsb (a zip like .xlsx, but with xl/workbook.bin instead of workbook.xml).
+ */
+export async function isBinaryExcelWorkbook(buffer: Buffer): Promise<boolean> {
+  if (buffer.subarray(0, OLE_SIGNATURE.length).equals(OLE_SIGNATURE)) {
+    return true;
+  }
+  // Not a zip ("PK"): let the normal loader report the bad file.
+  if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) return false;
+  const zip = await JSZip.loadAsync(buffer);
+  return zip.file("xl/workbook.bin") !== null;
+}
+
+/**
+ * Convert an .xls or .xlsb to an xlsx buffer ExcelJS can load.
+ * Pass keepSheetNames to avoid expanding every CIRIS helper tab.
+ */
+export function binaryExcelToXlsxBuffer(
+  buffer: Buffer,
+  keepSheetNames?: string[],
+): Buffer {
+  const wb = XLSX.read(buffer, {
+    type: "buffer",
+    cellDates: true,
+    sheets: keepSheetNames?.length ? keepSheetNames : undefined,
+  });
+  if (keepSheetNames?.length) {
+    const keep = new Set(keepSheetNames);
+    for (const name of [...wb.SheetNames]) {
+      if (keep.has(name)) continue;
+      delete wb.Sheets[name];
+      wb.SheetNames.splice(wb.SheetNames.indexOf(name), 1);
+    }
+  }
+  if (wb.SheetNames.length === 0) {
+    throw new Error("Requested sheets were not found in the workbook");
+  }
+  const out = XLSX.write(wb, {
+    type: "buffer",
+    bookType: "xlsx",
+    compression: true,
+  });
+  return Buffer.isBuffer(out) ? out : Buffer.from(out as ArrayBuffer);
+}
 
 /** CIRIS eCRF_3 extras that must not show as "needs mapping". */
 export const CIRIS_ECRF3_IGNORE_HEADERS = [
@@ -66,18 +116,107 @@ export function isCirisSheetList(sheetNames: string[]): boolean {
   return sheetNames.length > 5 || hasCirisSheets;
 }
 
+/** CIRIS 2.0–2.4 activity tabs (eCRF_3 is a later flatten of these). */
+export function isCirisLegacySectorSheet(name: string): boolean {
+  const n = name.trim();
+  // CIRIS 0.9/1.9 also ship calculated copies of each tab ("I - Stationary (SI)",
+  // "I - StationaryOut"). Reading those as well double-counts every emission.
+  if (/(\(SI\)|Out)$/i.test(n)) return false;
+  return (
+    /^I\s*[-–.]\s*Stationary/i.test(n) ||
+    /^II\s*[-–.]\s*Transport/i.test(n) ||
+    /^III\s*[-–.]\s*Waste/i.test(n) ||
+    /^IV\s*[-–.]\s*IPPU/i.test(n) ||
+    /^V\s*[-–.]\s*AFOLU/i.test(n) ||
+    /^VI\s*[-–.]\s*/i.test(n)
+  );
+}
+
+export function cirisLegacySectorSheetNames(sheetNames: string[]): string[] {
+  return sheetNames.filter(isCirisLegacySectorSheet);
+}
+
+export function cirisHasLegacySectorSheets(sheetNames: string[]): boolean {
+  return cirisLegacySectorSheetNames(sheetNames).length >= 3;
+}
+
+/** The "IV - IPPU" tab, which holds the full industrial totals. */
+export function cirisIppuSheetName(sheetNames: string[]): string | undefined {
+  return sheetNames.find(
+    (name) => isCirisLegacySectorSheet(name) && /^IV\b/i.test(name.trim()),
+  );
+}
+
+/** True for a "Total tCO2e" column title ("tCO2e total" in the French template). */
+const isTotalCo2eTitle = (value: unknown): boolean =>
+  /^(total\s*t?\s*co2\s*e|t?\s*co2\s*e\s*total)$/i.test(
+    String(value ?? "").trim(),
+  );
+
+/**
+ * Take the industrial (IV) totals of eCRF_3 from the "IV - IPPU" tab.
+ *
+ * The CIRIS 2.5 template points eCRF_3 "Total CO2e" for IV rows at the wrong
+ * column (usually empty, sometimes a stray number), and eCRF_3 has no columns
+ * for PFC, HFC, SF6 or NF3. Without this, those rows import with only CO2, CH4
+ * and N2O, or not at all (CC-1456).
+ * The eCRF_3 helper column "Row" says which tab row each line came from.
+ *
+ * @param ecrf3Rows - parsed eCRF_3 rows; changed in place
+ * @param ippuRows - tab cells by 1-based row and column, already flattened
+ */
+export function fillCirisIppuTotals(
+  ecrf3Headers: string[],
+  ecrf3Rows: Record<string, string | number | null>[],
+  ippuRows: (string | number | null)[][],
+): void {
+  const gpcHeader = ecrf3Headers.find((h) => /^gpc ref/i.test(h.trim()));
+  const totalHeader = ecrf3Headers.find((h) =>
+    /^ghgs.*- total co2e$/i.test(h.trim()),
+  );
+  const titleRow = ippuRows.find((row) => row?.some(isTotalCo2eTitle));
+  if (!gpcHeader || !totalHeader || !titleRow) return;
+  // The last total is the calculated one that the Report adds up.
+  const totalCol = titleRow.findLastIndex(isTotalCo2eTitle);
+
+  for (const row of ecrf3Rows) {
+    const gpcRef = String(row[gpcHeader] ?? "").trim();
+    if (!/^IV\./i.test(gpcRef)) continue;
+    const source = ippuRows[Number(row["Row"])];
+    // Column B is the GPC reference: never copy from a row it does not match.
+    if (String(source?.[2] ?? "").trim() !== gpcRef) continue;
+    // Without a tab total, null lets the import add up the gases instead.
+    row[totalHeader] = numericCell(source[totalCol]) || null;
+  }
+}
+
 /** CIRIS-like workbook with no usable eCRF_3 (e.g. older packs without the tab). */
 export function cirisMissingEcrf3(sheetNames: string[]): boolean {
   const looksCiris =
     sheetNames.some((name) => /^ciris$/i.test(name.trim())) ||
-    sheetNames.some((name) => /cdp|disclosure|questionnaire/i.test(name));
+    sheetNames.some((name) => /cdp|disclosure|questionnaire/i.test(name)) ||
+    cirisHasLegacySectorSheets(sheetNames);
   return looksCiris && !sheetNames.some(sheetNameLooksLikeEcrf3);
+}
+
+/** Older CIRIS that Path A can read from sector activity tabs. */
+export function isCirisLegacyWorkbook(sheetNames: string[]): boolean {
+  return cirisMissingEcrf3(sheetNames) && cirisHasLegacySectorSheets(sheetNames);
 }
 
 export function cirisSheetsToParse(sheetNames: string[]): string[] {
   const ecrf3 = preferEcrf3SheetName(sheetNames);
   const keep = new Set<string>();
-  if (ecrf3) keep.add(ecrf3);
+  if (ecrf3) {
+    keep.add(ecrf3);
+    const ippu = cirisIppuSheetName(sheetNames);
+    if (ippu) keep.add(ippu);
+  } else {
+    // CIRIS 2.0–2.4: activity lives on I–VI, not a flattened eCRF_3 tab.
+    for (const name of cirisLegacySectorSheetNames(sheetNames)) {
+      keep.add(name);
+    }
+  }
   for (const name of sheetNames) {
     if (
       /^ecrf_1$/i.test(name) ||
@@ -102,10 +241,15 @@ export function isCirisIgnorableHeader(header: string): boolean {
 
 /**
  * Read sheet names from an xlsx/xlsm zip without materializing cell data.
+ * .xls and .xlsb have no workbook.xml, so SheetJS reads their names.
  */
 export async function listSpreadsheetSheetNames(
   buffer: Buffer,
 ): Promise<string[]> {
+  if (await isBinaryExcelWorkbook(buffer)) {
+    const wb = XLSX.read(buffer, { type: "buffer", bookSheets: true });
+    return wb.SheetNames.slice();
+  }
   const zip = await JSZip.loadAsync(buffer);
   const workbookXml = await zip.file("xl/workbook.xml")?.async("text");
   if (!workbookXml) return [];
@@ -140,6 +284,9 @@ export async function filterSpreadsheetToSheets(
 ): Promise<Buffer> {
   if (keepSheetNames.length === 0) {
     throw new Error("At least one sheet must be kept");
+  }
+  if (await isBinaryExcelWorkbook(buffer)) {
+    return binaryExcelToXlsxBuffer(buffer, keepSheetNames);
   }
   const keep = new Set(keepSheetNames);
   const zip = await JSZip.loadAsync(buffer);

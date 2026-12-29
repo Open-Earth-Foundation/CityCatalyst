@@ -8,6 +8,7 @@ import FormatAdapterService from "@/backend/FormatAdapterService";
 import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
+import CirisLegacyImportService from "@/backend/ingest/CirisLegacyImportService";
 import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryImportService from "@/backend/InventoryImportService";
 import InventoryReplaceService, {
@@ -45,7 +46,12 @@ export function ensureBulkRowsNeedNoReview(result: ECRFImportResult): void {
   }
 }
 
-export type BulkInventoryAcceptedKind = "ecrf" | "near-ecrf" | "niccdies";
+export type BulkInventoryAcceptedKind =
+  | "ecrf"
+  | "near-ecrf"
+  | "niccdies"
+  | "ciris-legacy"
+  | "c40-reporting-tool";
 
 function extensionOf(filename: string): string {
   const i = filename.lastIndexOf(".");
@@ -56,7 +62,7 @@ export function fileTypeOf(
   filename: string,
 ): "xlsx" | "csv" | "pdf" | "unknown" {
   const ext = extensionOf(filename);
-  if (ext === "xlsm") return "xlsx";
+  if (ext === "xlsm" || ext === "xlsb" || ext === "xls") return "xlsx";
   if (ext === "xlsx" || ext === "csv" || ext === "pdf") return ext;
   return "unknown";
 }
@@ -71,6 +77,12 @@ export function classifyBulkInventoryFile(validation: ValidationResult): {
 } {
   if (validation.fileType === "pdf") {
     return { kind: "not_ecrf", detectedType: "pdf" };
+  }
+  if (validation.isC40ReportingTool) {
+    return { kind: "c40-reporting-tool", detectedType: "c40-reporting-tool" };
+  }
+  if (validation.isCIRISLegacy) {
+    return { kind: "ciris-legacy", detectedType: "ciris_without_ecrf" };
   }
   if (validation.cirisWithoutEcrf) {
     return { kind: "not_ecrf", detectedType: "ciris_without_ecrf" };
@@ -111,6 +123,9 @@ export async function buildBulkInventoryImportResult(args: {
   inventoryYear?: number | null;
 }): Promise<ECRFImportResult> {
   const parsed = await FileParserService.parseFile(args.buffer, args.fileType);
+  if (args.kind === "ciris-legacy" || args.kind === "c40-reporting-tool") {
+    return CirisLegacyImportService.process(args.buffer);
+  }
   if (args.kind === "niccdies") {
     return NiccdiesImportService.process(parsed);
   }
@@ -387,6 +402,10 @@ export class InventoryFileAutoImportService {
                 classified.kind === "near-ecrf" ? "near-ecrf" : undefined,
               isNICCDIES:
                 classified.kind === "niccdies" ? true : undefined,
+              isCIRISLegacy:
+                classified.kind === "ciris-legacy" ? true : undefined,
+              isC40ReportingTool:
+                classified.kind === "c40-reporting-tool" ? true : undefined,
               inferredYearFromFile: importResult.inferredYearFromFile,
             },
             rowCount: importResult.rowCount,

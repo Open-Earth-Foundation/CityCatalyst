@@ -4,6 +4,7 @@ import ECRFImportService, {
   type ECRFImportResult,
 } from "@/backend/ECRFImportService";
 import FileParserService from "@/backend/FileParserService";
+import CirisLegacyImportService from "@/backend/ingest/CirisLegacyImportService";
 import NiccdiesImportService from "@/backend/ingest/NiccdiesImportService";
 import InventoryFileStorageService from "@/backend/InventoryFileStorageService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
@@ -25,6 +26,8 @@ export interface ImportValidationResults {
   headerKey?: string;
   isNICCDIES?: boolean;
   isCIRIS?: boolean;
+  isCIRISLegacy?: boolean;
+  isC40ReportingTool?: boolean;
 }
 
 export interface BuiltImportResult {
@@ -435,9 +438,12 @@ export async function buildImportResult(
     }
   }
 
-  const importResult = validationResults.isNICCDIES
-    ? await NiccdiesImportService.process(parsedData, niccdiesRefOverrides)
-    : await ECRFImportService.processECRFFile(parsedData, detectedColumns);
+  const importResult =
+    validationResults.isCIRISLegacy || validationResults.isC40ReportingTool
+      ? await CirisLegacyImportService.process(fileBuffer)
+      : validationResults.isNICCDIES
+        ? await NiccdiesImportService.process(parsedData, niccdiesRefOverrides)
+        : await ECRFImportService.processECRFFile(parsedData, detectedColumns);
   const source = createHash("sha256")
     .update(fileBuffer)
     .update(JSON.stringify(detectedColumns))

@@ -59,7 +59,7 @@ function toFile(buffer: Buffer, originalFileName: string): File {
  */
 export class GhgiIngestPlugin implements IngestPlugin {
   readonly moduleId = "ghgi" as const;
-  readonly allowedExtensions = ["xlsx", "xlsm", "csv"] as const;
+  readonly allowedExtensions = ["xlsx", "xlsm", "xlsb", "xls", "csv"] as const;
   private readonly detections = new Map<string, GhgiDetectedFormat>();
   private readonly deps: GhgiIngestPluginDeps;
 
@@ -190,7 +190,9 @@ export class GhgiIngestPlugin implements IngestPlugin {
     if (
       payload.kind === "ecrf" ||
       payload.kind === "near-ecrf" ||
-      payload.kind === "niccdies"
+      payload.kind === "niccdies" ||
+      payload.kind === "ciris-legacy" ||
+      payload.kind === "c40-reporting-tool"
     ) {
       return "auto";
     }

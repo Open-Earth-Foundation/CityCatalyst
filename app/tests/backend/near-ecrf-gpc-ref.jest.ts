@@ -22,6 +22,7 @@ function sheet(row: Record<string, string | number | null>): ParsedFileData {
     "Activity data - Amount",
     "Activity data - Description",
     "Activity data - Source",
+    "Activity data - Data Quality",
     "Emission factor - CO2",
     EF_TOTAL,
     GHGS_TOTAL,
@@ -37,6 +38,7 @@ function sheet(row: Record<string, string | number | null>): ParsedFileData {
     "Activity data - Amount": 100,
     "Activity data - Description": "Fuel consumption from utility bills",
     "Activity data - Source": "SEEG",
+    "Activity data - Data Quality": "H",
     "Emission factor - CO2": 0.42,
     [EF_TOTAL]: 0.5,
     [GHGS_TOTAL]: 4961667,
@@ -67,6 +69,7 @@ describe("near-eCRF missing GPC ref", () => {
     expect(rows[0].emissionFactorTotalCO2e).toBe(0.5);
     expect(rows[0].totalCO2e).toBe(4961667);
     expect(rows[0].activityDataSource).toBe("SEEG");
+    expect(rows[0].activityDataQuality).toBe("H");
   });
 
   it("cites the Chile MEED 'Data source name' column on the row (CC-1136)", () => {

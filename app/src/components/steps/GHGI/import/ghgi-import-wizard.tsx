@@ -400,6 +400,14 @@ export default function GhgiImportWizard({
 
   const canContinueMapping = useMemo(() => {
     if (
+      mappingStepData?.isCIRISLegacy === true ||
+      lastImportStatus?.isCIRISLegacy === true ||
+      mappingStepData?.isC40ReportingTool === true ||
+      lastImportStatus?.isC40ReportingTool === true
+    ) {
+      return true;
+    }
+    if (
       mappingStepData?.isNICCDIES === true ||
       lastImportStatus?.isNICCDIES === true
     ) {

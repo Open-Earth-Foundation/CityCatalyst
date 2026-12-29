@@ -248,6 +248,10 @@ export default class FormatAdapterService {
       "data source id",
       "data source",
     ]);
+    const qualityIdx = this.col(h, [
+      "activity data - data quality",
+      "activity data quality",
+    ]);
     const efUnitIdx = this.col(h, [
       "emission factor - unit",
       "emission factor unit",
@@ -362,6 +366,7 @@ export default class FormatAdapterService {
         source: dataSource,
         // The import cites activityDataSource; `source` is only shown on review
         activityDataSource: dataSource,
+        activityDataQuality: this.strVal(get(qualityIdx)),
         activityAmount: this.numVal(get(actValIdx)),
         activityUnit: this.strVal(get(actUnitIdx)),
         activityType,

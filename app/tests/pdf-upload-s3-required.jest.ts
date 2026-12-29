@@ -21,6 +21,7 @@ jest.unstable_mockModule("@/backend/FileValidatorService", () => ({
 }));
 jest.unstable_mockModule("@/backend/FileParserService", () => ({
   default: {},
+  normalizeSpreadsheetCellValue: jest.fn(),
 }));
 jest.unstable_mockModule("@/backend/ECRFImportService", () => ({
   default: {},

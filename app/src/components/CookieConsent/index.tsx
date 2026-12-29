@@ -29,7 +29,6 @@ export function CookieConsent({ lng }: CookieConsentProps) {
   const { t } = useTranslation(lng, "cookie-consent");
   const pathname = usePathname();
 
-  // Use hasServerFeatureFlag which uses process.env directly (no caching issues)
   const analyticsEnabled = hasFeatureFlag(FeatureFlags.ANALYTICS_ENABLED);
 
   // Check consent when component mounts

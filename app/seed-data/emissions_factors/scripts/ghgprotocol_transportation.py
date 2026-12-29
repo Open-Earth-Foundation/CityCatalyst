@@ -688,10 +688,6 @@ if __name__ == "__main__":
     df1['transport_id'] = df1['transport_type'].map(transport_type_to_transport_ids_mapping)
 
     # create a 'metadata' column
-    # df1["metadata"] = df1.apply(
-    #     lambda row: f"fuel_type:{row['fuel_id']}, transport_type:{row['transport_id']}, subcategory_type:{row['subcategory_type']}, 'enginee_type':{row['enginee_type']}, 'calculation_type':{row['calculation_type']}",
-    #     axis=1,
-    # )
 
     df1["metadata"] = df1.apply(
         lambda row: {
@@ -902,10 +898,6 @@ if __name__ == "__main__":
     df2['transport_id'] = df2['transport_type'].map(transport_type_to_transport_ids_mapping)
 
     # create a 'metadata' column
-    # df2["metadata"] = df2.apply(
-    #     lambda row: f"fuel_type:{row['fuel_id']}, transport_type:{row['transport_id']}, subcategory_type:{row['subcategory_type']}, 'weight':{row['weight']}, 'calculation_type':{row['calculation_type']}",
-    #     axis=1,
-    # )
 
     df2["metadata"] = df2.apply(
         lambda row: {
@@ -1109,10 +1101,6 @@ if __name__ == "__main__":
     df3['transport_id'] = df3['transport_type'].map(transport_type_to_transport_ids_mapping)
 
     # create a 'metadata' column
-    # df3["metadata"] = df3.apply(
-    #     lambda row: f"fuel_type:{row['fuel_type']}, transport_type:{row['transport_id']}, subcategory_type:{row['subcategory_type']}, 'weight':{row['weight']}, 'calculation_type':{row['calculation_type']}",
-    #     axis=1,
-    # )
 
     df3["metadata"] = df3.apply(
         lambda row: {

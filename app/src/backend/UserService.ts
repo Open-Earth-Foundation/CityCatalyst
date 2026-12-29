@@ -827,7 +827,6 @@ export default class UserService {
       ...dedupedOrgAdmin,
     );
 
-    // city collaborators level users -invites only.
     const cities = await db.models.City.findAll({
       where: { projectId },
       include: [

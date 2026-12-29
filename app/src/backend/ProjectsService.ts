@@ -256,7 +256,6 @@ export class ProjectService {
 
     const projectList = dataList.concat(Object.values(cityUserDataList));
 
-    // Remove duplicates based on projectId
     return uniqBy(projectList, "projectId");
   }
 }

@@ -149,9 +149,7 @@ export function legalFunnel(
 }
 
 export interface MeedPolicyBacking {
-  /** Alignment score above 0.75. */
   strong: number;
-  /** Alignment score from 0.50 up to 0.75. */
   moderate: number;
   /** Mean alignment score across every ranked action, 0..1. */
   average: number | null;

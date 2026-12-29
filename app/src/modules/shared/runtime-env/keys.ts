@@ -1,4 +1,9 @@
-/** NEXT_PUBLIC_* keys exposed to the browser at runtime via window.__ENV */
+/**
+ * NEXT_PUBLIC_* keys exposed to the browser at runtime via window.__ENV.
+ * A new key must also be set in the deploy config (k8s manifests, workflows):
+ * this list only allowlists it. A key left off this list reads undefined in
+ * the browser even when the pod has it set. Every value here is public.
+ */
 export const PUBLIC_RUNTIME_ENV_KEYS = [
   "NEXT_PUBLIC_FEATURE_FLAGS",
   "NEXT_PUBLIC_OPENCLIMATE_API_URL",

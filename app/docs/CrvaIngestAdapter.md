@@ -1,17 +1,17 @@
 # CRVA ingest adapter v0 (CC-1156)
 
-`CcraIngestPlugin` runs on the shared ingestion pipeline. It reads the text of a CRVA PDF and produces a review draft of CRVA module fields. A person must confirm the draft. No CRVA system of record exists, so the plugin stops at `awaiting_review` and `commit` always throws.
+`CcraIngestPlugin` implements the shared ingestion plugin contract and is run directly by the eval harness. The production plugin registry (`app/src/backend/ingest/registry.ts`) does not return it, so module upload jobs cannot yet select `ccra`. It reads the text of a CRVA PDF and produces a review draft of CRVA module fields. A person must confirm the draft. No CRVA system of record exists, so the plugin stops at `awaiting_review` and `commit` always throws.
 
 ## Flow
 
 1. `detect` accepts PDF only, up to 20 MiB (`CCRA_MAX_PDF_BYTES`). This limit is separate from the inventory limit. The file must start with `%PDF-`, and missing bytes fail the item.
 2. `parse` sends the item bytes to `convertPdfUrlToMarkdown` as a `data:` URL. An optional `resolveDocumentUrl` replaces that URL.
 3. `adapt` splits the OCR output by page and heading, without running headers and footers, then calls the LLM once per field group and chunk. The model is the `crva_extraction` role of `app/llm_config.yaml`, and `LLM_CHUNK_CONCURRENCY` caps parallel calls.
-4. `adapt` drops each value whose quote is not in the body of its cited page, and reports it in `bundle.dropped`.
+4. `adapt` validates candidate shapes, then drops quotes shorter than 10 normalized characters or absent from the body of their cited page, reporting drops in `bundle.dropped`. Quote matching normalizes whitespace, accents, ligatures and OCR emphasis markup. It then deduplicates verified values by field and case-folded serialized value.
 5. `validate` warns about uncovered fields, source data over 10 years old (X.1), sources with no year, and years that are in the future or not in the quote.
-6. `approvalPolicy` always returns `review`. `reviewSummary` returns the bundle, coverage counts and warnings. `serializeReviewDraft` and `hydrateReviewDraft` return a JSON clone of the bundle. The bundle stays in `reviewSummary` until #3370 gives it another home.
+6. `approvalPolicy` always returns `review`. `reviewSummary` returns the bundle, coverage counts and warnings. `serializeReviewDraft` and `hydrateReviewDraft` return a JSON clone of the bundle. For a non-dry run, the runner also stores the serialized bundle in the versioned `reviewDraft.payload` envelope; `IngestStoreService` persists that envelope to `IngestItem`. A dry run skips review persistence and marks the item `skipped`.
 
-These fail the item: OCR output with no text or with more page markers than pages, any LLM `finish_reason` other than `stop`, invalid JSON, and an OCR failure. The check reads `result.finishReason`. Provider failures keep the core code `validation_failed`, and their `errorLog` starts with `ocr_failed:` or `llm_failed:`.
+These fail the item: OCR output with no text or with more page markers than pages, any defined LLM `finish_reason` other than `stop` (an omitted finish reason is accepted), invalid JSON, and an OCR failure. The check reads `result.finishReason`. Provider failures keep the core code `validation_failed`, and their `errorLog` starts with `ocr_failed:` or `llm_failed:`.
 
 ## Covers
 
@@ -41,8 +41,8 @@ The adapter's `A2.4a` corresponds to field `A2.4` in the CC-1227 answer keys. Th
 - Maps to GeoJSON, and reading values from images, colours or icons.
 - Ratings: probability, frequency, intensity, magnitude and degree. The scale is pending C40.
 - `OEF` and `Manual` fields, B2, C2, E2, and every other field not listed above.
-- Saving to a database, an upload route, a review UI and durable drafts (CC-956).
-- PDFs over 20 MiB. The plugin rejects them in v0. The eval harness splits them by page range (parts of at most 15 MiB, pages mapped back to the original); see [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md).
+- Committing CRVA fields to a system of record, a registered CRVA upload flow and a CRVA-specific review UI. The shared runner supports durable review drafts, but this plugin is not registered for module upload jobs.
+- PDFs over 20 MiB. The plugin rejects them in v0. The eval harness splits them by page range (parts of at most 15 MiB by default, configurable with `--max-part-mib`, pages mapped back to the original); see [`../scripts/crva-eval/README.md`](../scripts/crva-eval/README.md).
 
 Code does not enforce the ratings and figures scope. The prompt excludes them and a stray `probability` key is removed, but free text can still hold a rating, and a value can quote a figure caption. Runs 4 and 5 had neither. The reviewer checks this.
 

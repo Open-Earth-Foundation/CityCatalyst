@@ -271,7 +271,6 @@ export const POST = apiHandler(async (req, { session }) => {
     }
 
     await city.addUser(session.user.id);
-    // we need to add an email notification here for all the admins of the organization
     const admins = await db.models.OrganizationAdmin.findAll({
       where: {
         organizationId: project.organizationId,

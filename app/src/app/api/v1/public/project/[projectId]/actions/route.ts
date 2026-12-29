@@ -58,7 +58,6 @@ export const GET = apiHandler(async (_req, { params }) => {
     );
   }
 
-  // First check if city has any public inventories before fetching city data
   const publicInventories = await db.models.Inventory.findAll({
     where: {
       isPublic: true,

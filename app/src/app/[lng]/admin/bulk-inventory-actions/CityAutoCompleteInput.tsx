@@ -33,10 +33,6 @@ const CityAutocompleteInput: React.FC<CityAutocompleteInputProps> = ({
   const [showDropdown, setShowDropdown] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Hide dropdown when clicking outside
-  //   useOutsideClick(containerRef, () => setShowDropdown(false));
-
-  // Trigger city search if input length > 2
   const { data: citiesData, isLoading: isCityLoading } = useGetOCCityQuery(
     inputValue,
     {
@@ -45,7 +41,6 @@ const CityAutocompleteInput: React.FC<CityAutocompleteInputProps> = ({
   );
 
   const handleSelectCity = (city: City) => {
-    // Prevent duplicate entries
     if (!selectedCities.some((c) => c.actor_id === city.actor_id)) {
       const newSelected = [...selectedCities, city];
       setSelectedCities(newSelected);

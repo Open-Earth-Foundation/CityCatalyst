@@ -222,7 +222,6 @@ const AdminOrganizationTeamPage = (props: {
     );
   }, [selectedCity, selectedProject, projectsData]);
 
-  // Flatten projects and cities for fuzzy search
   const flattenedCities = useMemo(() => {
     if (!projectsData) return [];
     return projectsData.flatMap((project) =>
@@ -234,7 +233,6 @@ const AdminOrganizationTeamPage = (props: {
     );
   }, [projectsData]);
 
-  // Use fuzzy search hook for filtering cities
   const filteredFlatCities = useFuzzySearch({
     data: flattenedCities,
     keys: ["name", "projectName"],

@@ -1,5 +1,5 @@
 // Server-only interface of the `shared` package. Client Components import
-// "@/modules/shared" instead. Ownership and rules: app/docs/ModularMonolith.md.
+// "@/modules/shared" instead.
 
 export * from "./llm";
 export * from "./mail";

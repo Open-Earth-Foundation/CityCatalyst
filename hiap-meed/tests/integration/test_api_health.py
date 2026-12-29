@@ -2,19 +2,51 @@
 Integration tests for API health and basic endpoints.
 """
 
+import logging
+
 import pytest
+from fastapi.testclient import TestClient
 
 
 @pytest.mark.integration
 class TestAPIHealth:
     """Test cases for API health and basic functionality."""
 
-    def test_health_endpoint(self, client):
-        """Test the dedicated health endpoint."""
-        response = client.get("/health")
+    def test_health_endpoint(
+        self, client: TestClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Check the health response and the debug-only handler message."""
+        with caplog.at_level(logging.DEBUG, logger="app"):
+            response = client.get("/health")
 
         assert response.status_code == 200
         assert response.json() == {"status": "healthy"}
+        message = ("app.main", logging.DEBUG, "Health check endpoint called")
+        assert message in caplog.record_tuples
+
+    def test_health_access_logging(self, caplog: pytest.LogCaptureFixture) -> None:
+        """Only a successful GET /health should be silent in Uvicorn's INFO logs."""
+        caplog.set_level(logging.INFO, logger="uvicorn.access")
+        access = logging.getLogger("uvicorn.access")
+
+        # TestClient bypasses Uvicorn, so emit its access records directly.
+        message = '%s - "%s %s HTTP/%s" %d'
+        access.info(message, "client", "GET", "/health", "1.1", 200)
+        assert not [r for r in caplog.records if r.name == "uvicorn.access"]
+
+        visible = [
+            ("client", "GET", "/health", "1.1", 429),
+            ("client", "GET", "/health", "1.1", 503),
+            ("client", "GET", "/health?q=1", "1.1", 200),
+            ("client", "GET", "/", "1.1", 200),
+            ("client", "POST", "/health", "1.1", 200),
+        ]
+        for args in visible:
+            access.info(message, *args)
+        assert [r.args for r in caplog.records if r.name == "uvicorn.access"] == visible
+
+        access.warning(message, "client", "GET", "/health", "1.1", 200)
+        assert caplog.records[-1].levelno == logging.WARNING
 
     def test_docs_endpoint_accessible(self, client):
         """Test that the documentation endpoint is accessible."""

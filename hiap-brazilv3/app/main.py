@@ -80,7 +80,7 @@ async def root() -> dict[str, str]:
 )
 async def health() -> dict[str, str]:
     """Health endpoint used for probes."""
-    logger.info("Health check endpoint called")
+    logger.debug("Health check endpoint called")
     return {"status": "healthy"}
 
 

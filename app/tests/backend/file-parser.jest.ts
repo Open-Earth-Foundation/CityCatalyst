@@ -44,35 +44,49 @@ describe("FileParserService.parseXLSX", () => {
     });
   });
 
-  it("parses an .xlsb workbook ExcelJS cannot load natively", async () => {
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["GPC ref. no.", "Total CO2e"],
-      ["I.1.1", 42],
-    ]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "eCRF_3");
-    const buffer = Buffer.from(
-      XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer,
+  it.each(["xlsb", "biff8"] as const)(
+    "parses a %s workbook ExcelJS cannot load",
+    async (bookType) => {
+      const ws = XLSX.utils.aoa_to_sheet([
+        ["GPC ref. no.", "Total CO2e"],
+        ["I.1.1", 42],
+      ]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "eCRF_3");
+      const buffer = Buffer.from(
+        XLSX.write(wb, { type: "buffer", bookType }) as Buffer,
+      );
+      const parsed = await FileParserService.parseXLSX(buffer);
+      expect(parsed.primarySheet?.rows[0]).toMatchObject({
+        "GPC ref. no.": "I.1.1",
+        "Total CO2e": 42,
+      });
+    },
+  );
+
+  it("says so when the workbook is password-protected", async () => {
+    // Excel stores an encrypted .xlsx in the same OLE container as an .xls.
+    const cfb = XLSX.CFB.utils.cfb_new();
+    XLSX.CFB.utils.cfb_add(cfb, "/EncryptionInfo", Buffer.alloc(8));
+    XLSX.CFB.utils.cfb_add(cfb, "/EncryptedPackage", Buffer.alloc(8));
+    const locked = Buffer.from(
+      XLSX.CFB.write(cfb, { type: "buffer" }) as Buffer,
     );
-    const parsed = await FileParserService.parseXLSX(buffer);
-    expect(parsed.primarySheet?.rows[0]).toMatchObject({
-      "GPC ref. no.": "I.1.1",
-      "Total CO2e": 42,
-    });
+    await expect(FileParserService.parseXLSX(locked)).rejects.toThrow(
+      /password-protected|encrypt/i,
+    );
   });
 });
 
 describe("normalizeSpreadsheetCellValue", () => {
   it("returns null for Invalid Date instead of throwing RangeError", () => {
     expect(normalizeSpreadsheetCellValue(new Date(NaN))).toBeNull();
-    expect(
-      normalizeSpreadsheetCellValue({ result: new Date(NaN) }),
-    ).toBeNull();
+    expect(normalizeSpreadsheetCellValue({ result: new Date(NaN) })).toBeNull();
   });
 
   it("serializes valid Dates", () => {
-    expect(normalizeSpreadsheetCellValue(new Date("2026-01-15T00:00:00.000Z"))).toBe(
-      "2026-01-15T00:00:00.000Z",
-    );
+    expect(
+      normalizeSpreadsheetCellValue(new Date("2026-01-15T00:00:00.000Z")),
+    ).toBe("2026-01-15T00:00:00.000Z");
   });
 });

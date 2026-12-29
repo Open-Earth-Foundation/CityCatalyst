@@ -204,7 +204,7 @@ export default function UploadFileStep({
             <Input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xlsx,.xlsm,.xlsb,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/pdf"
+              accept=".csv,.xlsx,.xlsm,.xlsb,.xls,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/vnd.ms-excel,application/pdf"
               onChange={handleFileSelect}
               display="none"
               disabled={isUploading}

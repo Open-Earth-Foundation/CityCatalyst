@@ -6,15 +6,17 @@ import {
   isC40ReportingToolWorkbook,
 } from "@/backend/c40-workbook";
 import {
+  binaryExcelToXlsxBuffer,
+  cirisIppuSheetName,
   cirisMissingEcrf3,
   cirisSheetsToParse,
+  fillCirisIppuTotals,
   filterSpreadsheetToSheets,
   isCirisSheetList,
-  isXlsbWorkbook,
+  isBinaryExcelWorkbook,
   listSpreadsheetSheetNames,
   preferEcrf3SheetName,
   sheetNameLooksLikeEcrf3,
-  xlsbToXlsxBuffer,
 } from "@/backend/ciris-workbook";
 import {
   isNiccdiesFormSheet,
@@ -94,6 +96,7 @@ export default class FileParserService {
     let isCIRIS = false;
     let isNICCDIES = false;
     let isC40ReportingTool = false;
+    const isBinaryExcel = await isBinaryExcelWorkbook(buffer);
 
     try {
       sourceSheetNames = await listSpreadsheetSheetNames(buffer);
@@ -127,10 +130,13 @@ export default class FileParserService {
           },
           "[ingest] selective sheet parse",
         );
-      } else if (await isXlsbWorkbook(buffer)) {
-        loadBuffer = xlsbToXlsxBuffer(buffer);
+      } else if (isBinaryExcel) {
+        loadBuffer = binaryExcelToXlsxBuffer(buffer);
       }
     } catch (error) {
+      // ExcelJS cannot open .xls/.xlsb, so there is no full load to fall back
+      // to. Keep the real cause (e.g. the file is password-protected).
+      if (isBinaryExcel) throw error;
       logger.warn(
         { err: error },
         "[ingest] selective sheet filter failed; loading full workbook",
@@ -145,8 +151,15 @@ export default class FileParserService {
     );
 
     const sheets: ParsedSheet[] = [];
+    const names = workbook.worksheets.map((worksheet) => worksheet.name);
+    // Only used to complete eCRF_3 below, so it is not returned as a sheet.
+    const ippuName =
+      isCIRIS && preferEcrf3SheetName(names)
+        ? cirisIppuSheetName(names)
+        : undefined;
 
     workbook.worksheets.forEach((worksheet) => {
+      if (worksheet.name === ippuName) return;
       const headers: string[] = [];
       const rows: Record<string, string | number | null>[] = [];
       const rowNumbers: number[] = [];
@@ -253,6 +266,19 @@ export default class FileParserService {
       sheets.find((s) => sheetNameLooksLikeEcrf3(s.name)) ||
       sheets.find((s) => s.rows.length > 0) ||
       sheets[0];
+
+    if (ippuName && primarySheet) {
+      // Indexed by 1-based row and column, like the sheet itself.
+      const ippuRows: (string | number | null)[][] = [];
+      workbook.getWorksheet(ippuName)?.eachRow((row, rowNumber) => {
+        const cells: (string | number | null)[] = [];
+        row.eachCell((cell, col) => {
+          cells[col] = normalizeSpreadsheetCellValue(cell.value);
+        });
+        ippuRows[rowNumber] = cells;
+      });
+      fillCirisIppuTotals(primarySheet.headers, primarySheet.rows, ippuRows);
+    }
 
     return {
       sheets,

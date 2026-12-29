@@ -7,7 +7,7 @@ import * as XLSX from "xlsx";
 import CirisLegacyImportService, {
   cirisLegacyColumnMappings,
 } from "@/backend/ingest/CirisLegacyImportService";
-import { isXlsbWorkbook } from "@/backend/ciris-workbook";
+import { isBinaryExcelWorkbook } from "@/backend/ciris-workbook";
 import FileValidatorService from "@/backend/FileValidatorService";
 import { classifyBulkInventoryFile } from "@/backend/InventoryFileAutoImportService";
 
@@ -198,6 +198,122 @@ describe("CIRIS sector tab formatted as an Excel table", () => {
   });
 });
 
+describe("CIRIS sector rows the workbook's own results do not count", () => {
+  /** The 2.4 fixture plus the calculated GHG block that "Report" adds up. */
+  async function withCalculatedBlock(
+    change: (wb: Excel.Workbook, ws: Excel.Worksheet) => void,
+  ): Promise<Buffer> {
+    const wb = new Excel.Workbook();
+    await wb.xlsx.load(
+      (await ciris24Fixture()) as unknown as Parameters<typeof wb.xlsx.load>[0],
+    );
+    const ws = wb.getWorksheet("I - Stationary")!;
+    ["CO2", "CH4", "N2O", "Total tCO2e"].forEach((title, i) => {
+      ws.getCell(12, 35 + i).value = "GHGs (metric tonnes CO2e)";
+      ws.getCell(13, 35 + i).value = title;
+    });
+    // Row 15 (diesel) is counted: marked "T" with a calculated total.
+    ws.getCell(15, 1).value = "T";
+    ws.getCell(15, 38).value = 3468.25;
+    change(wb, ws);
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  function addRow(
+    ws: Excel.Worksheet,
+    row: number,
+    cells: Record<number, string | number>,
+  ): void {
+    ws.getCell(row, 2).value = "I.8.1";
+    ws.getCell(row, 7).value = "Natural gas";
+    for (const [col, value] of Object.entries(cells)) {
+      ws.getCell(row, Number(col)).value = value;
+    }
+  }
+
+  it("leaves out unmarked rows and typed-only totals, with a warning", async () => {
+    const buffer = await withCalculatedBlock((_wb, ws) => {
+      addRow(ws, 17, { 38: 500 }); // calculated, but no "T"
+      addRow(ws, 18, { 1: "T", 33: 700 }); // "T", but only typed
+      addRow(ws, 19, { 1: "T", 33: 999, 38: 900 }); // calculated wins
+    });
+    const { rows, warnings } =
+      await CirisLegacyImportService.extractRows(buffer);
+    const totals = rows
+      .filter((r) => r.gpcRefNo === "I.8.1")
+      .map((r) => r.totalCO2e);
+    expect(totals).toEqual([900]);
+    expect(rows.find((r) => r.gpcRefNo === "I.1.1")?.totalCO2e).toBe(3468.25);
+    expect(warnings).toEqual([
+      expect.stringMatching(/^Row 17 \(I - Stationary\): I\.8\.1 = 500 t left out/),
+      expect.stringMatching(/^Row 18 \(I - Stationary\): I\.8\.1 = 700 t left out/),
+    ]);
+  });
+
+  it("counts a lowercase mark, and a ticked typed total with no calculation", async () => {
+    const buffer = await withCalculatedBlock((_wb, ws) => {
+      addRow(ws, 17, { 1: "t", 38: 500 });
+      addRow(ws, 18, { 1: "T", 29: "✓", 33: 700, 38: "-" });
+      addRow(ws, 19, { 29: "✓", 33: 800 }); // ticked, but not marked
+    });
+    const { rows, warnings } =
+      await CirisLegacyImportService.extractRows(buffer);
+    expect(
+      rows.filter((r) => r.gpcRefNo === "I.8.1").map((r) => r.totalCO2e),
+    ).toEqual([500, 700]);
+    expect(warnings).toEqual([expect.stringMatching(/^Row 19 /)]);
+  });
+
+  it("applies the rule to a tab where nothing is counted", async () => {
+    const buffer = await withCalculatedBlock((wb, ws) => {
+      const waste = wb.getWorksheet("III - Waste")!;
+      for (const r of [12, 13]) {
+        ws.getRow(r).eachCell((cell, col) => {
+          waste.getCell(r, col).value = cell.value;
+        });
+      }
+      addRow(waste, 15, { 33: 1942 });
+    });
+    const { rows, warnings } =
+      await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.some((r) => r.source === "III - Waste")).toBe(false);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("keeps typed totals when the workbook has no calculated values", async () => {
+    const buffer = await withCalculatedBlock((_wb, ws) => {
+      ws.getCell(15, 38).value = null;
+    });
+    const { rows, warnings } =
+      await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.find((r) => r.gpcRefNo === "I.1.1")?.totalCO2e).toBe(3468.25);
+    expect(warnings).toEqual([]);
+  });
+
+  it("counts unmarked rows in the C40 tool, but not typed subtotals", async () => {
+    const buffer = await withCalculatedBlock((wb, ws) => {
+      wb.removeWorksheet("CIRIS");
+      wb.addWorksheet("Table A. Report");
+      wb.addWorksheet("Data sources");
+      ws.getCell(15, 1).value = null;
+      addRow(ws, 17, { 33: 3468.25 }); // heading row repeating the subtotal
+    });
+    const { rows, warnings } =
+      await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.find((r) => r.gpcRefNo === "I.1.1")?.totalCO2e).toBe(3468.25);
+    expect(rows.some((r) => r.gpcRefNo === "I.8.1")).toBe(false);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("reads gas columns whose group header cells are blank", async () => {
+    const buffer = await withCalculatedBlock((_wb, ws) => {
+      for (const col of [36, 37, 38]) ws.getCell(12, col).value = null;
+    });
+    const { rows } = await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.find((r) => r.gpcRefNo === "I.1.1")?.totalCO2e).toBe(3468.25);
+  });
+});
+
 describe("Spanish CIRIS 2.4 sector adapter", () => {
   async function spanishFixture(): Promise<Buffer> {
     const wb = new Excel.Workbook();
@@ -298,16 +414,16 @@ describe("Spanish CIRIS drop (skipped if not on disk)", () => {
   }, 120000);
 });
 
-describe("CIRIS .xlsb Path A", () => {
-  it("extracts the same Stationary rows after xlsb conversion", async () => {
+describe("CIRIS binary Excel Path A", () => {
+  it.each(["xlsb", "biff8"] as const)("extracts the same Stationary rows from %s", async (bookType) => {
     const xlsxBuf = await ciris24Fixture();
     const wb = XLSX.read(xlsxBuf, { type: "buffer" });
-    const xlsb = Buffer.from(
-      XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer,
+    const binary = Buffer.from(
+      XLSX.write(wb, { type: "buffer", bookType }) as Buffer,
     );
-    expect(await isXlsbWorkbook(xlsb)).toBe(true);
-    expect(await isXlsbWorkbook(xlsxBuf)).toBe(false);
-    const { rows } = await CirisLegacyImportService.extractRows(xlsb);
+    expect(await isBinaryExcelWorkbook(binary)).toBe(true);
+    expect(await isBinaryExcelWorkbook(xlsxBuf)).toBe(false);
+    const { rows } = await CirisLegacyImportService.extractRows(binary);
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.activityType === "Diesel oil")?.totalCO2e).toBe(
       3468.25,
@@ -315,11 +431,14 @@ describe("CIRIS .xlsb Path A", () => {
   });
 });
 
-describe("CIRIS .xlsb upload validation", () => {
-  it("validates and classifies an .xlsb like the same .xlsx", async () => {
+describe("CIRIS binary Excel upload validation", () => {
+  it.each([
+    ["xlsb", "Heidelberg_2015.xlsb"],
+    ["biff8", "Rome_2015.xls"],
+  ] as const)("validates and classifies %s like the same .xlsx", async (bookType, name) => {
     const wb = XLSX.read(await ciris24Fixture(), { type: "buffer" });
-    const xlsb = XLSX.write(wb, { type: "buffer", bookType: "xlsb" }) as Buffer;
-    const file = new File([new Uint8Array(xlsb)], "Heidelberg_2015.xlsb");
+    const binary = XLSX.write(wb, { type: "buffer", bookType }) as Buffer;
+    const file = new File([new Uint8Array(binary)], name);
     const validation = await FileValidatorService.validateFileStructure(file);
     expect(validation.errors).toEqual([]);
     expect(validation.isValid).toBe(true);

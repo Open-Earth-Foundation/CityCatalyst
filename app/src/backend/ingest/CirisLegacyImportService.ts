@@ -155,9 +155,14 @@ function mapHeaders(ws: Excel.Worksheet, header: { groupRow: number; fieldRow: n
     // names the leftover cells "Column1", "Column2"… They still belong to the
     // group on their left (San Francisco 2016–2018).
     const groupCell = cellText(groupRow.getCell(c).value);
-    const groupRaw = /^column\d+$/i.test(groupCell) ? lastGroup : groupCell;
-    lastGroup = groupRaw;
     const fieldRaw = cellText(fieldRow.getCell(c).value);
+    // Same when the unmerged cells are left blank over a gas title (Nice 2018).
+    const isGasTitle = /^(co2(\(b\))?|ch4|n2o|total t?co2e)$/i.test(fieldRaw);
+    const groupRaw =
+      /^column\d+$/i.test(groupCell) || (!groupCell && isGasTitle)
+        ? lastGroup
+        : groupCell;
+    lastGroup = groupRaw;
     if (!groupRaw && !fieldRaw) continue;
     const group = fold(groupRaw);
     const field = fold(fieldRaw);
@@ -252,15 +257,57 @@ function readLastNumber(
   return null;
 }
 
+/**
+ * Whether the workbook's own results count a row. CIRIS "Report" adds up only
+ * rows marked "T" left of the GPC reference (in either case, like SUMIFS);
+ * C40 "Table A" adds up every row.
+ */
+function isCountedRow(
+  ws: Excel.Worksheet,
+  row: number,
+  gpcCol: number,
+  isC40: boolean,
+): boolean {
+  return isC40 || readCell(ws, row, gpcCol - 1).toUpperCase() === "T";
+}
+
+/**
+ * Sector tabs have a typed and a calculated GHG block, and the workbook's own
+ * results add up only the calculated one. True when this tab has calculated
+ * values; false for files saved without them, where typed values are all we have.
+ */
+function hasCalculatedResults(ws: Excel.Worksheet, isC40: boolean): boolean {
+  const header = findHeaderRow(ws);
+  const cols = header ? mapHeaders(ws, header) : {};
+  if (!header || !cols.gpc || (cols.totalCols?.length ?? 0) < 2) return false;
+  for (let r = header.fieldRow + 1; r <= ws.rowCount; r++) {
+    if (
+      readNumber(ws, r, cols.total) &&
+      isCountedRow(ws, r, cols.gpc, isC40)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function extractSheet(
   ws: Excel.Worksheet,
   year: number | null,
+  options: {
+    isC40: boolean;
+    /** Import only what the workbook's own results count. */
+    calculatedOnly: boolean;
+    warnings: string[];
+  },
 ): ExtractedRow[] {
   const header = findHeaderRow(ws);
   const cols = header ? mapHeaders(ws, header) : {};
   if (!header || !cols.gpc) return [];
   const rows: ExtractedRow[] = [];
   const last = ws.rowCount || header.fieldRow + 1;
+  const calculatedOnly =
+    options.calculatedOnly && (cols.totalCols?.length ?? 0) >= 2;
   for (let r = header.fieldRow + 1; r <= last; r++) {
     const gpcRaw = readCell(ws, r, cols.gpc);
     if (!GPC_REF.test(gpcRaw)) continue;
@@ -269,10 +316,32 @@ function extractSheet(
     const notationRaw = readCell(ws, r, cols.notation);
     const notationKey = toCanonical(notationRaw);
     const amount = readNumber(ws, r, cols.amount);
-    const totalCO2e = readLastNumber(ws, r, cols.totalCols, cols.total);
-    const co2 = readLastNumber(ws, r, cols.co2Cols, cols.co2);
-    const ch4 = readLastNumber(ws, r, cols.ch4Cols, cols.ch4);
-    const n2o = readLastNumber(ws, r, cols.n2oCols, cols.n2o);
+    let totalCO2e = readLastNumber(ws, r, cols.totalCols, cols.total);
+    let co2 = readLastNumber(ws, r, cols.co2Cols, cols.co2);
+    let ch4 = readLastNumber(ws, r, cols.ch4Cols, cols.ch4);
+    let n2o = readLastNumber(ws, r, cols.n2oCols, cols.n2o);
+    if (calculatedOnly) {
+      // cols.total, cols.co2… are the last block, the calculated one.
+      const counted = isCountedRow(ws, r, cols.gpc, options.isC40);
+      const typedTotal = totalCO2e;
+      // The ✓ left of the typed block means "use my number". Keep it when the
+      // calculated cells are blank or "-" (Salvador 2018, aviation fuel).
+      const ticked = /^[✓✔√]$/.test(
+        readCell(ws, r, (cols.co2Cols?.[0] ?? 1) - 1),
+      );
+      const useTyped = counted && ticked && !readNumber(ws, r, cols.total);
+      if (!useTyped) {
+        totalCO2e = counted ? readNumber(ws, r, cols.total) : null;
+        co2 = counted ? readNumber(ws, r, cols.co2) : null;
+        ch4 = counted ? readNumber(ws, r, cols.ch4) : null;
+        n2o = counted ? readNumber(ws, r, cols.n2o) : null;
+      }
+      if (typedTotal && !totalCO2e && !co2 && !ch4 && !n2o) {
+        options.warnings.push(
+          `Row ${r} (${ws.name}): ${gpcRefNo} = ${typedTotal} t left out because the row is not marked as counted, or its number is typed in and not calculated`,
+        );
+      }
+    }
     const hasActivity = !isBlankOrPlaceholder(activity);
     const hasAmount = amount != null && amount !== 0;
     const hasEmissions =
@@ -489,10 +558,16 @@ export default class CirisLegacyImportService {
       overviewSheet(workbook, sourceSheetNames),
     );
     const rows: ExtractedRow[] = [];
-    for (const name of sectorNames) {
-      const ws = workbook.worksheets.find((s) => s.name === name);
-      if (!ws) continue;
-      rows.push(...extractSheet(ws, year));
+    const sectorSheets = workbook.worksheets.filter((s) =>
+      sectorNames.includes(s.name),
+    );
+    // Decided for the whole workbook: a tab where nothing is counted has no
+    // calculated values of its own, and its typed numbers must stay out too.
+    const calculatedOnly = sectorSheets.some((ws) =>
+      hasCalculatedResults(ws, isC40),
+    );
+    for (const ws of sectorSheets) {
+      rows.push(...extractSheet(ws, year, { isC40, calculatedOnly, warnings }));
     }
     if (rows.length === 0) {
       warnings.push(

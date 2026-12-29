@@ -257,6 +257,69 @@ describe("checked evidence for a single observation", () => {
     );
   }
 
+  describe("a scale printed only in the caption of a table", () => {
+    const caption = "Tabela 3: Emissões, em milhares de tCO2e";
+    const page = [
+      caption,
+      "",
+      "| Setor | 2022 |",
+      "| --- | --- |",
+      "| Edifícios residenciais | 1.200 |",
+      "| Transporte | 800 |",
+    ].join("\n");
+    const printed = {
+      value: "1.200",
+      scale: "milhares",
+      scope: null,
+      year: "2022",
+      rowLabel: "Edifícios residenciais",
+    };
+    const thousands: Interpretation = {
+      ...AFFIRMED_AMOUNT_IN_YEAR,
+      number: "1200",
+      multiplier: 1000,
+    };
+
+    it("verifies when the value cites the passage from the caption to the value", () => {
+      const quote = page.slice(0, page.indexOf("1.200") + "1.200".length);
+      const { verification, normalized } = check(
+        page,
+        { id: "passage", page: 1, kind: "text", quote },
+        printed,
+        { unit: "passage", year: "passage", rowLabel: "passage" },
+        [],
+        thousands,
+      );
+      expect(verification.fields).toMatchObject({
+        value: { status: "verified", method: "exact_text" },
+        unit: { status: "verified", method: "in_quote" },
+        year: { status: "verified", method: "in_quote" },
+        rowLabel: { status: "verified", method: "in_quote" },
+      });
+      expect(normalized).toMatchObject({ value: "1200000", unit: "t_CO2e" });
+    });
+
+    it("stays inconclusive when the value cites only its cell", () => {
+      const locator = {
+        rowLabel: "Edifícios residenciais",
+        columnHeader: "2022",
+      };
+      const { verification, normalized } = check(
+        page,
+        { id: "cell", page: 1, kind: "table", quote: "1.200", locator },
+        printed,
+        { unit: "caption", year: "cell", rowLabel: "cell" },
+        [{ id: "caption", page: 1, kind: "text", quote: caption }],
+        thousands,
+      );
+      expect(verification.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "interpretation_unsupported",
+      });
+      expect(normalized).toBeNull();
+    });
+  });
+
   // The four checks: the quote is on the page, the value is in it, the reading
   // has the value's digits, and the unit is in the quote; then code does the
   // math.

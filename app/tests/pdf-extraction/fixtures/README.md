@@ -201,7 +201,9 @@ only digits, punctuation, whitespace and markup, by these rules:
   D11). Which of two printed units applies is the model's reading ("tCO2e /
   ktCO2e", H34; "1,200 kg" under "Scope 1 (tCO2e)" read as tCO2e, D12).
 - A scale has no citation of its own: the value's quote or, for a table cell, the
-  header of its column has to print it as a whole token.
+  header of its column has to print it as a whole token. For a scale in a caption
+  the prompt asks the value to cite, as text, the passage from the caption to the
+  value.
 - A text value or a notation is looked for where a number is: in its quote or in
   the cited cell. A text value may be part of a longer word; a notation has to be
   a whole word, and one with a digit in it is inconclusive.

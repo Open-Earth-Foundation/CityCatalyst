@@ -251,7 +251,8 @@ The GHGI adapter supplies:
   `combined`) and `SINGLE_SCOPES` (`1`, `2`, `3`), the accepted ones.
 - `adapters/ghgi-inventory/prompt.md`: how to read the scope and the year
   (`interpretation.readings`) and `interpretation.unit` (which printed forms are
-  each listed unit).
+  each listed unit), and to quote the shortest passage that stands on its own, one
+  per amount.
 - `adapters/ghgi-inventory/units.ts`: the listed units (`t_CO2e`, `kg_CO2e`,
   `kt_CO2e`, `Mt_CO2e`) with their conversion rules. It holds no unit word.
 - `adapters/ghgi-inventory/checks.ts`: its checks raise `ghgi.scope_unresolved`,

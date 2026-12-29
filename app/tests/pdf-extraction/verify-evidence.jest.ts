@@ -3530,6 +3530,66 @@ describe("a claim follows its citation", () => {
   });
 });
 
+// Mirco's examples (review of PR 3527). The GHGI prompt asks for the shortest
+// quote that stands on its own, so that a swapped scope shows.
+describe("the quote of one amount in a sentence with two", () => {
+  const TWO = "In 2022, Scope 1 was 1,200 tCO2e and Scope 2 was 800 tCO2e.";
+  const FIRST = "Scope 1 was 1,200 tCO2e";
+  const SECOND = "Scope 2 was 800 tCO2e";
+
+  it("verifies each amount with its own short quote and the year with another", () => {
+    for (const [value, scope, quote, stored] of [
+      ["1,200", "Scope 1", FIRST, "1200"],
+      ["800", "Scope 2", SECOND, "800"],
+    ]) {
+      const result = checked(
+        obs({
+          value,
+          scope,
+          quote,
+          year: "2022",
+          claimEvidence: {
+            value: "ev_1",
+            unit: "ev_1",
+            scope: "ev_1",
+            year: "ev_2",
+          },
+          extraEvidence: [citation("In 2022", "text")],
+        }),
+        [TWO],
+      );
+      expect(result.status).toEqual(["verified"]);
+      expect(result.stored).toEqual([stored]);
+    }
+  });
+
+  it("fails 800 as Scope 1 when it cites the passage of Scope 1", () => {
+    const { fields, stored, processingRequired } = checked(
+      obs({ value: "800", scope: "Scope 1", quote: FIRST }),
+      [TWO],
+    );
+    expect(fields[0].value).toEqual({
+      status: "failed",
+      issue: "number_not_in_quote",
+    });
+    expect(stored).toEqual([null]);
+    expect(processingRequired).toBe(true);
+  });
+
+  it("leaves Scope 1 open when 800 cites the passage of Scope 2", () => {
+    const { fields, stored, processingRequired } = checked(
+      obs({ value: "800", scope: "Scope 1", quote: SECOND }),
+      [TWO],
+    );
+    expect(fields[0].scope).toEqual({
+      status: "inconclusive",
+      issue: "visual_review_required",
+    });
+    expect(stored).toEqual(["800"]);
+    expect(processingRequired).toBe(true);
+  });
+});
+
 // Accepted until an evaluation on real reports measures such an error (spec of
 // CC-1413, part 3): code does not judge whether the model tied a claim to the
 // right value. Wrongly paired parts are in crva-like-adapter.jest.ts.
@@ -3546,6 +3606,17 @@ describe("accepted results of the claim rule", () => {
     expect(stored).toEqual(["1200", "800"]);
     expect(issues).toEqual([]);
     expect(processingRequired).toBe(false);
+  });
+
+  it("a swap in a sentence that only its last word pairs", () => {
+    const text =
+      "Scope 1 and Scope 2 emissions were 1,200 and 800 tCO2e, respectively.";
+    const { status, stored } = checked(
+      obs({ quote: text, value: "800", scope: "Scope 1" }),
+      [text],
+    );
+    expect(status).toEqual(["verified"]);
+    expect(stored).toEqual(["800"]);
   });
 
   it.each<[string, ObsInput, string]>([

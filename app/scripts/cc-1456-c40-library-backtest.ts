@@ -35,6 +35,7 @@ import {
 } from "@/backend/InventoryFileAutoImportService";
 import type { ECRFRowData } from "@/backend/ECRFImportService";
 import type { ExtractedRow } from "@/backend/InventoryExtractionService";
+import { resolveImportedTotalCO2e } from "@/backend/InventoryImportService";
 import { INVENTORY_IMPORT_MAX_FILE_SIZE_BYTES } from "@/backend/inventory-import-file-limits";
 import { hasSignedNumericValue } from "@/util/parse-numeric-cell";
 import { toShort } from "@/util/notation-keys";
@@ -69,7 +70,6 @@ const BASELINE = {
 type Cause =
   | ""
   | "missing_file"
-  | "xls"
   | "format_not_supported"
   | "parse_error"
   | "too_large"
@@ -93,7 +93,7 @@ interface ExportCell {
   notation: string | null;
 }
 
-interface ExportYear {
+export interface ExportYear {
   city: string;
   year: number;
   cells: Map<string, ExportCell>;
@@ -137,13 +137,13 @@ interface FileScore {
   ms: number;
 }
 
-function argValue(flag: string): string | undefined {
+export function argValue(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
   if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1];
   return undefined;
 }
 
-function hasFlag(flag: string): boolean {
+export function hasFlag(flag: string): boolean {
   return process.argv.includes(flag);
 }
 
@@ -188,7 +188,7 @@ function parseCsv(text: string): Record<string, string>[] {
   });
 }
 
-function csvEscape(value: unknown): string {
+export function csvEscape(value: unknown): string {
   const s = value == null ? "" : String(value);
   if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
@@ -219,11 +219,11 @@ function normCity(name: string): string {
     .trim();
 }
 
-function exportKey(city: string, year: number): string {
+export function exportKey(city: string, year: number): string {
   return `${normCity(city)}|${year}`;
 }
 
-function isNotationToken(text: string): string | null {
+export function isNotationToken(text: string): string | null {
   const t = text.trim().toUpperCase();
   if (/^(NE|NO|IE|NA|C|X)$/.test(t)) return t;
   return null;
@@ -245,17 +245,17 @@ function parseExportCell(value: unknown): ExportCell {
   return { kind: "empty", value: null, notation: null };
 }
 
-function withinTol(actual: number, expected: number): boolean {
+export function withinTol(actual: number, expected: number): boolean {
   const denom = Math.max(Math.abs(actual), Math.abs(expected));
   if (denom === 0) return true;
   return Math.abs(actual - expected) / denom <= VALUE_TOL;
 }
 
-function isBasicRef(ref: string): boolean {
+export function isBasicRef(ref: string): boolean {
   return /^(I|II|III)\.\d+\.[12]$/i.test(ref);
 }
 
-function gpcNorm(ref: string): string {
+export function gpcNorm(ref: string): string {
   return ref.trim().toUpperCase().replace(/\s/g, "");
 }
 
@@ -265,7 +265,7 @@ function importNotationShort(row: ECRFRowData): string | null {
   return short ?? row.notationKey.toUpperCase();
 }
 
-function aggregateImport(rows: ECRFRowData[]): Map<
+export function aggregateImport(rows: ECRFRowData[]): Map<
   string,
   { value: number; notation: string | null }
 > {
@@ -275,7 +275,9 @@ function aggregateImport(rows: ECRFRowData[]): Map<
     const ref = gpcNorm(row.gpcRefNo);
     if (!/^(I|II|III|IV|V|VI)/.test(ref)) continue;
     const prev = map.get(ref) ?? { value: 0, notation: null };
-    if (hasSignedNumericValue(row.totalCO2e)) prev.value += row.totalCO2e!;
+    // Same rule as the real import: the gases stand in for a blank total.
+    const total = resolveImportedTotalCO2e(row);
+    if (hasSignedNumericValue(total)) prev.value += total!;
     const n = importNotationShort(row);
     if (n && !prev.notation) prev.notation = n;
     map.set(ref, prev);
@@ -288,7 +290,7 @@ function pct(kept: number, had: number): number | null {
   return Math.round((1000 * kept) / had) / 10;
 }
 
-function completenessFromExtract(
+export function completenessFromExtract(
   extracted: ExtractedRow[],
   imported: ECRFRowData[],
 ): {
@@ -382,7 +384,7 @@ function completenessFromExtract(
   };
 }
 
-async function loadExport(): Promise<Map<string, ExportYear>> {
+export async function loadExport(): Promise<Map<string, ExportYear>> {
   const wb = new Excel.Workbook();
   await wb.xlsx.readFile(EXPORT_XLSX);
   const ws = wb.worksheets[0]!;
@@ -518,14 +520,6 @@ async function scoreOne(
     return base;
   }
   const ext = path.extname(row.file).toLowerCase();
-  if (ext === ".xls") {
-    base.result = "rejected";
-    base.detectedType = "xls";
-    base.cause = "xls";
-    base.message = "Path A does not read .xls";
-    base.ms = Date.now() - started;
-    return base;
-  }
   const fileType = fileTypeOf(row.file);
   if (fileType !== "xlsx") {
     base.result = "rejected";
@@ -844,7 +838,7 @@ function writeReport(allScores: FileScore[]): string {
   lines.push("");
   lines.push(`**Date:** ${new Date().toISOString().slice(0, 10)}`);
   lines.push(
-    "**Scope:** Path A vs C40 export for **CIRIS 0.9–2.6** and **C40 reporting tool** only. Unknown CIRIS, unversioned CIRIS, `other-format`, and other layouts are skipped (no ExcelJS). `.xlsb` files are included. No Data Store load.",
+    "**Scope:** Path A vs C40 export for **CIRIS 0.9–2.6** and **C40 reporting tool** only. Unknown CIRIS, unversioned CIRIS, `other-format`, and other layouts are skipped (no ExcelJS). `.xlsb` and `.xls` files are included. No Data Store load.",
   );
   lines.push("");
   lines.push(
@@ -1143,8 +1137,8 @@ async function main(): Promise<void> {
   const jsonPath = path.join(OUT_DIR, "files.json");
   let scores: FileScore[] = [];
   if (hasFlag("--resume") && existsSync(jsonPath)) {
-    // Keep imported files; re-parse the rest, plus any file whose name contains
-    // one of the comma-separated --retry texts.
+    // Keep imported files; re-parse the rest, plus any file whose name or format
+    // contains one of the comma-separated --retry texts.
     const retry = (argValue("--retry") ?? "")
       .toLowerCase()
       .split(",")
@@ -1155,7 +1149,9 @@ async function main(): Promise<void> {
     ).filter(
       (s) =>
         s.result === "imported" &&
-        !retry.some((text) => s.file.toLowerCase().includes(text)),
+        !retry.some((text) =>
+          `${s.file} ${s.format}`.toLowerCase().includes(text),
+        ),
     );
     console.log(`Resume: keeping ${scores.length} imported scores`);
   }
@@ -1182,8 +1178,11 @@ async function main(): Promise<void> {
   await db.sequelize?.close();
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  await db.sequelize?.close();
-  process.exit(1);
-});
+// The GCoM backtest imports the helpers above; only run when called directly.
+if (path.basename(process.argv[1] ?? "").startsWith("cc-1456-c40-library")) {
+  main().catch(async (err) => {
+    console.error(err);
+    await db.sequelize?.close();
+    process.exit(1);
+  });
+}

@@ -4,8 +4,10 @@ Base rules: follow [`../hiap-meed/AGENTS.md`](../hiap-meed/AGENTS.md) (absolute 
 
 Differences in this service:
 
-- Layout is `app/api/`, `app/shared/`, `app/methodologies/<name>/<version>/`, `app/regions/<REGION>/`, plus `app/registry.py` (see `hiap-meed/docs/modular-hiap-architecture-rfc.md`). Region code lives in `regions/`, methodology code in `methodologies/`; neither imports the other except through `registry.py`.
+- `app/api/` dispatches through `app/registry.py`. Only the registry connects a region to a methodology version. Neither side imports the other.
+- `app/regions/<REGION>/` supplies data and configuration. To reuse a methodology in a new region, add the region and register it.
+- `app/methodologies/<name>/<version>/` defines the expected inputs, formulas and step order. Changes to formulas or step order require a new version.
+- Limit `app/shared/` to weight validation, weighted sum and deterministic ranking. Keep this copy of MEED's scoring code local until both services can use a shared package with common contracts.
 - The methodology is a **scaffold**. Do not invent methodology, formulas, weights or data sources. Stubs return fictitious mock data, and `/v1/prioritize` responses must keep `meta.mock: true` and `meta.methodologyStatus: "scaffold"` until a methodology is approved.
-- `app/shared/` is intentionally duplicated from the MEED kernel until the RFC phase 2 extraction. Keep it minimal (weight validation, weighted sum, deterministic ranking).
 - No LLM, MLflow or report code here.
 - Public API fields are camelCase (`methodologyVersion`, `requestId`), like HIAP-MEED.

@@ -4,10 +4,9 @@ import { logger } from "@/modules/shared";
 /**
  * Server-side reader for the Global API endpoints the MEED+ module consumes.
  *
- * The prototype called these endpoints directly from the browser (16 call
- * sites — see docs/MeedModuleMigration-Inventory.md §1); routing them through
- * here gives the module one API boundary and keeps filtering consistent with
- * what `hiap-meed` reads server-side.
+ * The legacy MEED proxies and population lookup use this client. The
+ * canonical reference routes use MeedApiService and return different
+ * payloads. See docs/MeedEndpoints.md for the field mappings.
  *
  * All methods return `null` on upstream errors or missing data — screens
  * render precondition/empty states rather than failing.

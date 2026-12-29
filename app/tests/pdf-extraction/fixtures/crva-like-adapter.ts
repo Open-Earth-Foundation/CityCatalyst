@@ -1,10 +1,10 @@
 import path from "node:path";
 import * as z from "zod/v4";
 import {
+  type AdapterAttribute,
   type AdapterField,
   buildCandidateSchema,
   type CheckedResult,
-  type ClaimField,
   type ExtractionAdapter,
   type FieldStatus,
 } from "@/backend/pdf-extraction/contracts";
@@ -13,14 +13,29 @@ import {
  * A test adapter shaped like the CRVA module, never registered. CRVA returns
  * structured values such as A2.1b, a list of `{ name, description }` items.
  * The core keeps one string per value, so each part is a text field of the
- * group "A2.1b"; an observation's `group` says which item it belongs to.
+ * group "A2.1b"; an observation's `group` says which item it belongs to. A
+ * data source (A1.2a) is a group of two texts, its year included. A factor
+ * (D1.1a) has a `category`, an attribute only this adapter knows. No field is a
+ * number, so the output schema has no key about amounts.
  */
-const CLAIMS: readonly ClaimField[] = ["value"];
+const CATEGORIES = [
+  "physical_environmental",
+  "socio_economic",
+  "governmental",
+  "service",
+];
+const ATTRIBUTES: readonly AdapterAttribute[] = [
+  { id: "category", options: CATEGORIES, accepted: CATEGORIES },
+];
+const DATA_SOURCES = "A1.2a";
 const WATER_BODIES = "A2.1b";
 const FIELDS: readonly AdapterField[] = [
   { id: "A1.1", valueKind: "text" },
+  { id: "A1.2a.name", valueKind: "text", group: DATA_SOURCES },
+  { id: "A1.2a.year", valueKind: "text", group: DATA_SOURCES },
   { id: "A2.1b.name", valueKind: "text", group: WATER_BODIES },
   { id: "A2.1b.description", valueKind: "text", group: WATER_BODIES },
+  { id: "D1.1a.factor", valueKind: "text" },
 ];
 
 export const crvaLikeAdapter: ExtractionAdapter = {
@@ -32,11 +47,14 @@ export const crvaLikeAdapter: ExtractionAdapter = {
   ),
   matches: [{ module: "test", category: "crva_like" }],
   contextSchema: z.unknown(),
-  outputSchema: buildCandidateSchema({ fields: FIELDS, claims: CLAIMS }),
+  outputSchema: buildCandidateSchema({
+    fields: FIELDS,
+    attributes: ATTRIBUTES,
+  }),
   prompt: "prompt.md",
   additionalPrompts: [],
   fields: FIELDS,
-  claims: CLAIMS,
+  attributes: ATTRIBUTES,
   checks: [],
 };
 

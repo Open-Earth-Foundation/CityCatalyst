@@ -1,17 +1,19 @@
 /**
  * Checks the model's interpretation of a value. Whether a sentence denies an
- * amount ("were NOT 1200 t"), gives it per resident, prints a publication year,
- * names one scope ("Escopo 1", "Scope 1 and 2"), prints a unit the field lists
- * ("toneladas de CO2e"), scales it ("5 millones") or prints it as negative
- * ("(196,407)") is natural language, which the model reads; code only checks
- * that the words it cites come from the value's quote, that the scale it
- * reports is printed with the value and that the reading is consistent with
- * what was printed, and leaves anything other than an affirmed amount of
- * accepted kinds for its reporting period inconclusive. It never verifies
+ * amount ("were NOT 1200 t"), gives it per resident, prints a unit the field
+ * lists ("toneladas de CO2e"), scales it ("5 millones") or prints it as negative
+ * ("(196,407)"), and which of the adapter's options a printed attribute is, is
+ * natural language, which the model reads; code only checks that the words it
+ * cites come from the value's quote, that the scale it reports is printed with
+ * the value and that the reading is consistent with what was printed, and leaves
+ * anything other than an affirmed amount of accepted kinds, or an attribute read
+ * as an option the adapter does not accept, inconclusive. It never verifies
  * anything.
  */
 import type {
+  AdapterAttribute,
   AdapterField,
+  CandidateOutput,
   Interpretation,
   InterpretationQuantity,
   ObservationValueKind,
@@ -33,7 +35,8 @@ export type InterpretationIssueCode =
  */
 export interface InterpretationFlag {
   code: InterpretationIssueCode;
-  field: "value" | "year" | "scope" | "unit";
+  /** `value`, `unit` or an attribute. */
+  field: string;
   check?:
     | "scale_not_in_quote"
     | "scale_without_multiplier"
@@ -41,11 +44,9 @@ export interface InterpretationFlag {
     | "scale_in_unit"
     | "duplicate_quantity"
     | "sign"
-    | "period"
-    | "year_without_period"
-    | "period_without_year"
-    | "scope_without_reading"
-    | "reading_without_scope"
+    | "attribute_without_reading"
+    | "reading_without_attribute"
+    | "reading_not_accepted"
     | "unit_without_reading"
     | "reading_without_unit";
 }
@@ -78,18 +79,10 @@ export function checkInterpretation(input: {
   interpretation: Interpretation;
   field: AdapterField;
   valueKind: ObservationValueKind;
-  /** The printed value claim (`printed.value`). */
-  printedValue: string;
+  attributes: readonly AdapterAttribute[];
+  printed: CandidateOutput["observations"][number]["printed"];
   /** The quote `claimEvidence.value` cites; undefined when it cites none. */
   valueQuote: string | undefined;
-  /** The printed year claim; null when none is printed. */
-  printedYear: string | null;
-  /** The printed scope claim; null when none is printed. */
-  printedScope: string | null;
-  /** The printed unit claim; null when none is printed. */
-  printedUnit: string | null;
-  /** The printed scale (`printed.scale`); null when none is printed. */
-  printedScale: string | null;
   /** Whether the printed scale is printed where it scales the value. */
   scalePrinted: boolean;
   textMatch: TextMatch;
@@ -111,8 +104,9 @@ export function checkInterpretation(input: {
   // A scale is printed with the value (`scalePrinted`, checked by the
   // verifier). What it multiplies the value by is the model's reading, which
   // exists exactly when a scale is printed.
-  const scale = input.printedScale;
-  const { multiplier } = interpretation;
+  const scale = input.printed.scale ?? null;
+  const printedUnit = input.printed.unit ?? null;
+  const multiplier = interpretation.multiplier ?? null;
   if (scale !== null && !input.scalePrinted)
     flags.push({
       code: "interpretation_unsupported",
@@ -136,8 +130,8 @@ export function checkInterpretation(input: {
   // Both texts are the model's own.
   if (
     scale !== null &&
-    input.printedUnit !== null &&
-    occurs(input.printedUnit, scale, textMatch)
+    printedUnit !== null &&
+    occurs(printedUnit, scale, textMatch)
   )
     flags.push({
       code: "interpretation_flagged",
@@ -148,7 +142,7 @@ export function checkInterpretation(input: {
   // empty set means the model could not tell what kind of amount it is.
   const amount = field.valueKind === "number" && input.valueKind === "value";
   const accepted = field.acceptedQuantities ?? DEFAULT_QUANTITIES;
-  const { quantity } = interpretation;
+  const quantity = interpretation.quantity ?? null;
   if (
     interpretation.statement !== "affirmed" ||
     (amount &&
@@ -170,67 +164,51 @@ export function checkInterpretation(input: {
     });
   // Only amounts have a sign. The model reads it; a reading of "positive"
   // contradicts a printed minus sign.
-  const { sign } = interpretation;
+  const sign = interpretation.sign ?? null;
   if (
     amount &&
     (sign === null ||
       sign === "unclear" ||
-      (sign === "positive" && printsMinus(input.printedValue)))
+      (sign === "positive" && printsMinus(input.printed.value)))
   )
     flags.push({
       code: "interpretation_flagged",
       field: "value",
       check: "sign",
     });
-  // The period is what the printed year is to the value, so it exists exactly
-  // when a year is printed. Without a year, a period has nothing to describe
-  // and the value is inconclusive.
-  const { period } = interpretation;
-  if (input.printedYear === null) {
-    if (period !== null)
+  // A reading says which option a printed attribute is, so it exists exactly
+  // when the attribute is printed. A reading of an attribute that is not printed
+  // has nothing to describe, so it leaves the value inconclusive.
+  for (const { id, options, accepted } of input.attributes) {
+    if (!options) continue;
+    const reading = interpretation.readings?.[id] ?? null;
+    if ((input.printed[id] ?? null) === null) {
+      if (reading !== null)
+        flags.push({
+          code: "interpretation_flagged",
+          field: "value",
+          check: "reading_without_attribute",
+        });
+    } else if (reading === null) {
       flags.push({
         code: "interpretation_flagged",
-        field: "value",
-        check: "period_without_year",
+        field: id,
+        check: "attribute_without_reading",
       });
-  } else if (period === null) {
-    flags.push({
-      code: "interpretation_flagged",
-      field: "year",
-      check: "year_without_period",
-    });
-  } else if (period !== "reporting") {
-    flags.push({
-      code: "interpretation_flagged",
-      field: "year",
-      check: "period",
-    });
-  }
-  // The scope reading names the printed scope, so it exists exactly when a
-  // scope is printed. Whether the field accepts the reading is checked where
-  // the scope claim is verified (`AdapterField.acceptedScopes`). An adapter
-  // without the scope claim has neither.
-  const scope = interpretation.scope ?? null;
-  if (input.printedScope === null) {
-    if (scope !== null)
+    } else if (!accepted?.includes(reading)) {
       flags.push({
         code: "interpretation_flagged",
-        field: "value",
-        check: "reading_without_scope",
+        field: id,
+        check: "reading_not_accepted",
       });
-  } else if (scope === null) {
-    flags.push({
-      code: "interpretation_flagged",
-      field: "scope",
-      check: "scope_without_reading",
-    });
+    }
   }
   // The unit reading names the printed unit among the units the field
   // converts, so it exists exactly when the field has a conversion and a unit
   // is printed. A reading of "unclear" is checked where the unit claim is
   // verified, a unit the field does not list where the amount is converted.
   const unit = interpretation.unit ?? null;
-  if (field.conversion && input.printedUnit !== null) {
+  if (field.conversion && printedUnit !== null) {
     if (unit === null)
       flags.push({
         code: "interpretation_flagged",

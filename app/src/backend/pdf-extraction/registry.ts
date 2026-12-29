@@ -5,8 +5,8 @@ import createHttpError from "http-errors";
 import * as z from "zod/v4";
 import {
   ExtractionStageError,
+  READING_UNCLEAR,
   UNIT_READING_OTHER,
-  UNIT_READING_UNCLEAR,
   type ExtractionAdapter,
 } from "./contracts";
 
@@ -64,21 +64,8 @@ function promptFiles(adapter: ExtractionAdapter): string[] {
   return [adapter.prompt, ...adapter.additionalPrompts];
 }
 
-// Just enough of a JSON Schema node to read the scope readings it offers.
-interface JsonSchemaNode {
-  properties?: Record<string, JsonSchemaNode>;
-  items?: JsonSchemaNode;
-  anyOf?: JsonSchemaNode[];
-  enum?: unknown[];
-}
-
-/** The `interpretation.scope` readings the schema offers; empty without the scope claim. */
-function offeredScopes(schema: JsonSchemaNode): unknown[] {
-  const scope =
-    schema.properties?.observations?.items?.properties?.interpretation
-      ?.properties?.scope;
-  return (scope?.anyOf ?? []).flatMap((branch) => branch.enum ?? []);
-}
+/** The keys of `printed` that the core reads itself. */
+const CORE_NAMES: readonly string[] = ["value", "unit", "scale"];
 
 /** Problems that would make the adapter fail at run time; empty when sound. */
 export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
@@ -93,11 +80,8 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
       problems.push(`${adapter.id}: prompt file ${file} not found`);
     }
   }
-  let scopes: unknown[] = [];
   try {
-    scopes = offeredScopes(
-      z.toJSONSchema(adapter.outputSchema) as JsonSchemaNode,
-    );
+    z.toJSONSchema(adapter.outputSchema);
   } catch (error) {
     problems.push(
       `${adapter.id}: output schema cannot be converted to JSON Schema (${(error as Error).message})`,
@@ -140,25 +124,38 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
       problems.push(`${adapter.id}: ${field.id}: acceptedQuantities is empty`);
     }
   }
-  // A scope reading the model is never offered can never be accepted.
-  for (const field of adapter.fields) {
-    if (field.acceptedScopes?.some((s) => !scopes.includes(s))) {
+  const attributeIds = adapter.attributes.map((a) => a.id);
+  if (new Set(attributeIds).size !== attributeIds.length) {
+    problems.push(`${adapter.id}: duplicate attribute IDs`);
+  }
+  for (const { id, options, accepted } of adapter.attributes) {
+    if (CORE_NAMES.includes(id)) {
+      problems.push(`${adapter.id}: attribute "${id}" uses a name of the core`);
+    }
+    // Neither is given, or both list something.
+    if ((options || accepted) && !(options?.length && accepted?.length)) {
+      problems.push(`${adapter.id}: ${id}: options and accepted go together`);
+    }
+    // A reading the model is never offered can never be accepted.
+    if (options && accepted?.some((reading) => !options.includes(reading))) {
       problems.push(
-        `${adapter.id}: ${field.id}: acceptedScopes lists a reading the schema does not offer`,
+        `${adapter.id}: ${id}: accepted lists a reading that options does not`,
+      );
+    }
+    if (options?.includes(READING_UNCLEAR)) {
+      problems.push(
+        `${adapter.id}: ${id}: options may not list "${READING_UNCLEAR}"`,
       );
     }
   }
   // The unit reading offers both names next to the units of the conversions.
   for (const field of adapter.fields) {
     const rules = field.conversion?.rules;
-    if (rules?.has(UNIT_READING_OTHER) || rules?.has(UNIT_READING_UNCLEAR)) {
+    if (rules?.has(UNIT_READING_OTHER) || rules?.has(READING_UNCLEAR)) {
       problems.push(
-        `${adapter.id}: ${field.id}: a conversion unit may not be named "${UNIT_READING_OTHER}" or "${UNIT_READING_UNCLEAR}"`,
+        `${adapter.id}: ${field.id}: a conversion unit may not be named "${UNIT_READING_OTHER}" or "${READING_UNCLEAR}"`,
       );
     }
-  }
-  if (!adapter.claims.includes("value")) {
-    problems.push(`${adapter.id}: claims must include "value"`);
   }
   return problems;
 }

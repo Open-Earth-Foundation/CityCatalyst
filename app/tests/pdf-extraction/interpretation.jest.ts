@@ -22,7 +22,7 @@ import type {
 import {
   AFFIRMED_AMOUNT,
   AFFIRMED_TEXT,
-  withoutScopeAndUnit,
+  forTwoFields,
 } from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
@@ -63,7 +63,7 @@ function run(
     parsed.output,
     page.pages,
     defaultTextMatch,
-    adapter.fields,
+    adapter,
   );
   const conversion = convertObservations(
     parsed,
@@ -125,6 +125,8 @@ function ghgiProse(
   );
 }
 
+/** The attribute readings of an amount with no printed scope or year. */
+const NO_READINGS = { scope: null, year: null };
 const ABSOLUTE_SENTENCE = "Residential Scope 1 emissions were 1200 tCO2e.";
 
 /** The issues the model's reading raises, without what the page cannot prove. */
@@ -156,8 +158,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       statement: "affirmed",
       quantity: ["per_unit"],
       sign: "positive",
-      period: null,
-      scope: "1",
+      readings: { scope: "1", year: null },
       unit: "t_CO2e",
       multiplier: null,
       reason: "The amount is per resident, not a total.",
@@ -184,8 +185,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           statement: "affirmed",
           quantity: ["per_unit"],
           sign: "positive",
-          period: null,
-          scope: "1",
+          readings: { scope: "1", year: null },
           unit: "t_CO2e",
           multiplier: null,
           reason: "The amount is per resident, not a total.",
@@ -212,8 +212,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
           statement: "negated",
           quantity: ["absolute"],
           sign: "positive",
-          period: null,
-          scope: scope === null ? null : "1",
+          readings: { scope: scope === null ? null : "1", year: null },
           unit: "t_CO2e",
           multiplier: null,
           reason: "The sentence says the amount was not reached.",
@@ -294,8 +293,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         statement: "negated",
         quantity: ["absolute"],
         sign: "positive",
-        period: null,
-        scope: "1",
+        readings: { scope: "1", year: null },
         unit: "t_CO2e",
         multiplier: null,
         reason: "The sentence denies the amount.",
@@ -322,8 +320,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       statement: "negated",
       quantity: ["per_unit"],
       sign: "positive",
-      period: null,
-      scope: "1",
+      readings: { scope: "1", year: null },
       unit: "t_CO2e",
       multiplier: null,
       reason: "Made up.",
@@ -486,7 +483,10 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     );
 
   it("does not flag a printed year the model reads as the reporting period, which running text leaves inconclusive", () => {
-    const result = withYear({ ...AFFIRMED_AMOUNT, period: "reporting" });
+    const result = withYear({
+      ...AFFIRMED_AMOUNT,
+      readings: { scope: "1", year: "reporting" },
+    });
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
       status: "inconclusive",
@@ -497,9 +497,10 @@ describe("the model's reading of a GHGI amount's printed year", () => {
   });
 
   it.each(["other", "unclear"] as const)(
-    "leaves a printed year whose period is %s inconclusive and keeps the amount",
-    (period) => {
-      const result = withYear({ ...AFFIRMED_AMOUNT, period });
+    "leaves a printed year read as %s inconclusive and keeps the amount",
+    (year) => {
+      const readings = { scope: "1", year };
+      const result = withYear({ ...AFFIRMED_AMOUNT, readings });
       const [o] = result.observations;
       expect(o.verification.fields.year).toEqual({
         status: "inconclusive",
@@ -513,15 +514,18 @@ describe("the model's reading of a GHGI amount's printed year", () => {
           code: "interpretation_flagged",
           observationId: "obs_1",
           field: "year",
-          detail: expect.objectContaining({ check: "period", period }),
+          detail: expect.objectContaining({
+            check: "reading_not_accepted",
+            readings,
+          }),
         }),
       ]);
     },
   );
 
-  it("keeps the presence issue of a year missing from its quote and reports the period", () => {
+  it("keeps the presence issue of a year missing from its quote and reports its reading", () => {
     const result = withYear(
-      { ...AFFIRMED_AMOUNT, period: "other" },
+      { ...AFFIRMED_AMOUNT, readings: { scope: "1", year: "other" } },
       ABSOLUTE_SENTENCE,
     );
     const [o] = result.observations;
@@ -536,7 +540,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
     ]);
   });
 
-  it("leaves a printed year without a period inconclusive", () => {
+  it("leaves a printed year without a reading inconclusive", () => {
     const result = withYear(AFFIRMED_AMOUNT);
     const [o] = result.observations;
     expect(o.verification.fields.year).toEqual({
@@ -548,16 +552,19 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       expect.objectContaining({
         field: "year",
         detail: expect.objectContaining({
-          check: "year_without_period",
-          period: null,
+          check: "attribute_without_reading",
+          readings: { scope: "1", year: null },
         }),
       }),
     ]);
   });
 
-  it("leaves the amount inconclusive when the model gives a period but no year", () => {
+  it("leaves the amount inconclusive when the model reads a year that is not printed", () => {
     const result = withYear(
-      { ...AFFIRMED_AMOUNT, period: "reporting" },
+      {
+        ...AFFIRMED_AMOUNT,
+        readings: { scope: "1", year: "reporting" },
+      },
       ABSOLUTE_SENTENCE,
       null,
     );
@@ -571,8 +578,8 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       expect.objectContaining({
         field: "value",
         detail: expect.objectContaining({
-          check: "period_without_year",
-          period: "reporting",
+          check: "reading_without_attribute",
+          readings: { scope: "1", year: "reporting" },
         }),
       }),
     ]);
@@ -598,7 +605,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       const result = ghgiProse(
         "1200",
         sentence,
-        { ...AFFIRMED_AMOUNT, scope: reading },
+        { ...AFFIRMED_AMOUNT, readings: { scope: reading, year: null } },
         scope,
       );
       const [o] = result.observations;
@@ -619,19 +626,20 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       const result = ghgiProse(
         "1200",
         "Residencial Escopo 1+2: 1200 tCO2e.",
-        { ...AFFIRMED_AMOUNT, scope: reading },
+        { ...AFFIRMED_AMOUNT, readings: { scope: reading, year: null } },
         "Escopo 1+2",
       );
       const [o] = result.observations;
       expect(o.verification.fields.scope).toEqual({
         status: "inconclusive",
-        issue: "scope_unresolved",
+        issue: "ghgi.scope_unresolved",
       });
       expect(o.verification.fields.value?.status).toBe("verified");
       expect(o.normalized?.value).toBe("1200");
       expect(result.issues.map((i) => [i.code, i.field])).toEqual([
         ["visual_review_required", "scope"],
-        ["scope_unresolved", "scope"],
+        ["interpretation_flagged", "scope"],
+        ["ghgi.scope_unresolved", "scope"],
       ]);
     },
   );
@@ -639,7 +647,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
   it("leaves a printed scope without a reading inconclusive", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, {
       ...AFFIRMED_AMOUNT,
-      scope: null,
+      readings: { scope: null, year: null },
     });
     const [o] = result.observations;
     expect(o.verification.fields.value?.status).toBe("verified");
@@ -653,8 +661,8 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
           code: "interpretation_flagged",
           field: "scope",
           detail: expect.objectContaining({
-            check: "scope_without_reading",
-            scope: null,
+            check: "attribute_without_reading",
+            readings: { scope: null, year: null },
           }),
         }),
       ]),
@@ -662,12 +670,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
   });
 
   it("leaves the amount inconclusive when the model reads a scope that is not printed", () => {
-    const result = ghgiProse(
-      "1200",
-      ABSOLUTE_SENTENCE,
-      { ...AFFIRMED_AMOUNT, scope: "1" },
-      null,
-    );
+    const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT, null);
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
       status: "inconclusive",
@@ -679,12 +682,114 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
           code: "interpretation_flagged",
           field: "value",
           detail: expect.objectContaining({
-            check: "reading_without_scope",
-            scope: "1",
+            check: "reading_without_attribute",
+            readings: { scope: "1", year: null },
           }),
         }),
       ]),
     );
+  });
+});
+
+describe("readings of attributes", () => {
+  const { attributes } = ghgiAdapter;
+  type Printed = Observation["printed"];
+  const flagsOf = (
+    printed: Partial<Printed>,
+    readings: Interpretation["readings"],
+  ) =>
+    checkInterpretation({
+      interpretation: { ...AFFIRMED_AMOUNT, readings },
+      field: ghgiAdapter.fields[0],
+      valueKind: "value",
+      attributes,
+      printed: { value: "1200", unit: "tCO2e", ...printed },
+      valueQuote: ABSOLUTE_SENTENCE,
+      scalePrinted: false,
+      textMatch: defaultTextMatch,
+    });
+  const flag = (field: string, check: string) => ({
+    code: "interpretation_flagged",
+    field,
+    check,
+  });
+
+  it.each([
+    ["scope", "Scope 1", "combined"],
+    ["scope", "Scope 1", "unclear"],
+    ["year", "2022", "other"],
+    ["year", "2022", "unclear"],
+  ])("flags a printed %s %j read as %s", (id, text, reading) => {
+    expect(flagsOf({ [id]: text }, { [id]: reading })).toEqual([
+      flag(id, "reading_not_accepted"),
+    ]);
+  });
+
+  it.each([
+    ["scope", "Scope 1"],
+    ["year", "2022"],
+  ])("flags a printed %s without a reading", (id, text) => {
+    expect(flagsOf({ [id]: text }, { [id]: null })).toEqual([
+      flag(id, "attribute_without_reading"),
+    ]);
+  });
+
+  it.each([
+    ["scope", "1"],
+    ["year", "reporting"],
+  ])("flags the value for a %s reading with nothing printed", (id, reading) => {
+    expect(flagsOf({ [id]: null }, { [id]: reading })).toEqual([
+      flag("value", "reading_without_attribute"),
+    ]);
+  });
+
+  it.each([
+    ["scope", "Scope 1", "1"],
+    ["year", "2022", "reporting"],
+  ])("does not flag a printed %s %j read as %s", (id, text, reading) => {
+    expect(flagsOf({ [id]: text }, { [id]: reading })).toEqual([]);
+  });
+
+  it("raises one flag per attribute", () => {
+    expect(
+      flagsOf(
+        { scope: "Scope 1+2", year: "2022" },
+        { scope: "combined", year: null },
+      ),
+    ).toEqual([
+      flag("scope", "reading_not_accepted"),
+      flag("year", "attribute_without_reading"),
+    ]);
+  });
+
+  it("never flags an attribute without options", () => {
+    expect(
+      flagsOf(
+        { rowLabel: "Residential", reference: "I.1.1" },
+        { scope: null, year: null },
+      ),
+    ).toEqual([]);
+  });
+
+  it("shows which attribute a reading without a printed text belongs to", () => {
+    const readings = { scope: null, year: "other" };
+    const result = ghgiProse(
+      "1200",
+      ABSOLUTE_SENTENCE,
+      { ...AFFIRMED_AMOUNT, readings },
+      null,
+    );
+    expect(flagged(result)).toEqual([
+      expect.objectContaining({
+        code: "interpretation_flagged",
+        field: "value",
+        detail: {
+          check: "reading_without_attribute",
+          ...AFFIRMED_AMOUNT,
+          readings,
+        },
+      }),
+    ]);
   });
 });
 
@@ -765,8 +870,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        // This adapter has no scope claim, so its reading has no scope.
-        interpretation: withoutScopeAndUnit(interpretation),
+        interpretation: forTwoFields(interpretation),
       },
       "Flooding affects the eastern districts.",
       onPage(PAGE),
@@ -774,7 +878,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
   // The population's printed year is the period it covers.
   const POPULATION: Interpretation = {
     ...AFFIRMED_AMOUNT,
-    period: "reporting",
+    readings: { year: "reporting" },
   };
   const population = (
     interpretation: Interpretation,
@@ -789,7 +893,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
         claimEvidence: { value: "e1", unit: null, year: "e1" },
         componentOf: null,
         group: null,
-        interpretation: withoutScopeAndUnit(interpretation),
+        interpretation: forTwoFields(interpretation),
       },
       "The city had 125,000 residents in 2024.",
       onPage(PAGE),
@@ -954,12 +1058,9 @@ describe("the unit reading and the printed unit", () => {
       interpretation: AFFIRMED_AMOUNT,
       field,
       valueKind: "value",
-      printedValue: "1200",
+      attributes: ghgiAdapter.attributes,
+      printed: { value: "1200", unit: "tCO2e", scope: "Scope 1" },
       valueQuote: ABSOLUTE_SENTENCE,
-      printedYear: null,
-      printedScope: "Scope 1",
-      printedUnit: "tCO2e",
-      printedScale: null,
       scalePrinted: false,
       textMatch: defaultTextMatch,
     });
@@ -1014,7 +1115,7 @@ describe("a scale also left inside the unit", () => {
         group: null,
         interpretation: {
           ...AFFIRMED_AMOUNT,
-          scope: scope === null ? null : "1",
+          readings: { scope: scope === null ? null : "1", year: null },
           unit: unitReading,
           multiplier: 1000,
         },
@@ -1083,7 +1184,7 @@ describe("a scale also left inside the unit", () => {
         claimEvidence: { value: "e1", unit: "e1", year: null },
         componentOf: null,
         group: null,
-        interpretation: withoutScopeAndUnit({
+        interpretation: forTwoFields({
           ...AFFIRMED_AMOUNT,
           multiplier: 1000,
         }),
@@ -1147,7 +1248,7 @@ describe("the sign of an amount", () => {
     const result = ghgiProse(
       value,
       `Removals: ${value} tCO2e`,
-      { ...AFFIRMED_AMOUNT, scope: null, sign },
+      { ...AFFIRMED_AMOUNT, readings: NO_READINGS, sign },
       null,
     );
     const status = result.observations[0].verification.fields.value?.status;
@@ -1174,7 +1275,7 @@ describe("the sign of an amount", () => {
     const result = ghgiProse(
       value,
       `Removals: ${value} tCO2e`,
-      { ...AFFIRMED_AMOUNT, scope: null, sign },
+      { ...AFFIRMED_AMOUNT, readings: NO_READINGS, sign },
       null,
     );
     expect(result.observations[0].normalized?.value ?? null).toBe(stored);
@@ -1191,7 +1292,7 @@ describe("the sign of an amount", () => {
         claimEvidence: { value: "e1", unit: null, year: null },
         componentOf: null,
         group: null,
-        interpretation: withoutScopeAndUnit({ ...AFFIRMED_TEXT, sign: null }),
+        interpretation: forTwoFields({ ...AFFIRMED_TEXT, sign: null }),
       },
       quote,
     );
@@ -1200,7 +1301,11 @@ describe("the sign of an amount", () => {
   });
 
   it("raises no sign flag for a notation without a sign", () => {
-    const result = ghgiNotation({ ...AFFIRMED_TEXT, scope: null, sign: null });
+    const result = ghgiNotation({
+      ...AFFIRMED_TEXT,
+      readings: NO_READINGS,
+      sign: null,
+    });
     expect(signFlags(result)).toEqual([]);
   });
 });
@@ -1209,7 +1314,7 @@ describe("the unit reading of a notation", () => {
   it("leaves a notation with a unit reading inconclusive", () => {
     const result = ghgiNotation({
       ...AFFIRMED_TEXT,
-      scope: null,
+      readings: NO_READINGS,
       unit: "t_CO2e",
     });
     expect(result.observations[0].verification.fields.value?.status).toBe(
@@ -1225,7 +1330,11 @@ describe("the unit reading of a notation", () => {
   });
 
   it("verifies the same notation without a unit reading", () => {
-    const result = ghgiNotation({ ...AFFIRMED_TEXT, scope: null, unit: null });
+    const result = ghgiNotation({
+      ...AFFIRMED_TEXT,
+      readings: NO_READINGS,
+      unit: null,
+    });
     expect(result.observations[0].verification.fields.value?.status).toBe(
       "verified",
     );

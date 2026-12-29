@@ -1,39 +1,38 @@
 /**
  * Decides whether each printed value is on the cited page and whether its
- * context (unit, scope, year, row label, reference) is tied to it. A prose
- * quote is on the page when the normalized page text includes the normalized
- * quote. In running text only a unit can be tied to a value, when it is printed
- * right after it; a scope, a year, a row label or a reference there is always
- * inconclusive. In a table the header of the value's own column ties a scope or
- * a year, that header or the value's cell ties a unit, and a row label or a
- * reference has to equal the label cell of the value's row; a claim with no
- * such tie is inconclusive. Only a value ends failed. A wrong "verified" sends
- * a false number to users as checked, so every unclear case resolves to
- * inconclusive or failed, never to verified. A value verifies only when the
- * edges of its printed number are certain from characters alone (see
+ * context (its unit and the attributes the adapter declares) is tied to it. A
+ * prose quote is on the page when the normalized page text includes the
+ * normalized quote. In running text only a unit can be tied to a value, when it
+ * is printed right after it; an attribute there is always inconclusive. In a
+ * table an attribute is tied by the label cell of the value's row, when it is
+ * that whole cell, or by the header of the value's own column, when that prints
+ * it; that header or the value's cell ties a unit. A claim with no such tie is
+ * inconclusive. Only a value ends failed. A wrong "verified" sends a false
+ * number to users as checked, so every unclear case resolves to inconclusive or
+ * failed, never to verified. A value verifies only when the edges of its printed
+ * number are certain from characters alone (see
  * `valueMatches`), and nothing the model returns changes the text its value is
  * read from. Code does mechanical checks on digits, punctuation and whitespace,
  * as listed in tests/pdf-extraction/fixtures/README.md. It knows no domain and
  * reads no word of any language, nor the symbols around a number: whether they
  * make it a bound ("< 50"), a range ("1,200 – 1,500"), an approximation, a
- * share, a rate, a scaled amount ("'000") or a negative in brackets, which date
- * a year is, which scope a printed scope names and which unit a printed unit is
- * are the model's interpretation (`interpretation.quantity`, `sign`,
- * `multiplier` with `printed.scale`, `period`, `scope`, `unit`), checked in
- * interpretation.ts. Those checks find only a reading that does not fit what is
- * printed, such as a scale that is neither right after the value nor in its
- * column header, or a `positive` sign on a printed minus. Until a second
- * reading exists, a wrong reading that fits the print is not caught.
+ * share, a rate, a scaled amount ("'000") or a negative in brackets, which of
+ * its options a printed attribute is and which unit a printed unit is are the
+ * model's interpretation (`interpretation.quantity`, `sign`, `multiplier` with
+ * `printed.scale`, `readings`, `unit`), checked in interpretation.ts. Those
+ * checks find only a reading that does not fit what is printed, such as a scale
+ * that is neither right after the value nor in its column header, or a
+ * `positive` sign on a printed minus. Until a second reading exists, a wrong
+ * reading that fits the print is not caught.
  */
 import type {
-  AdapterField,
   CandidateOutput,
-  ClaimField,
+  ExtractionAdapter,
   FieldOutcome,
   FieldStatus,
   IssueDraft,
 } from "./contracts";
-import { CLAIM_FIELDS, fieldById, UNIT_READING_UNCLEAR } from "./contracts";
+import { fieldById, READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import { proseFromPage, type PageText, type ParsedTable } from "./page-text";
 import {
@@ -45,19 +44,20 @@ import {
   type TextMatch,
 } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "7";
+export const VERIFY_RULE_VERSION = "8";
 
 export interface ObservationVerification {
   observationId: string;
   status: FieldStatus;
-  fields: Partial<Record<ClaimField, FieldOutcome>>;
+  /** By claim: `value`, `unit` and each printed attribute. */
+  fields: Partial<Record<string, FieldOutcome>>;
   issues: IssueDraft[];
 }
 
 type Evidence = CandidateOutput["evidence"][number];
-type ContextField = Exclude<ClaimField, "value">;
 interface Claim {
-  field: ContextField;
+  /** `unit` or an attribute. */
+  field: string;
   claim: string;
   evidence: Evidence | undefined;
   value: string;
@@ -595,17 +595,6 @@ function verifyTableContext(
       quote === tm.normalize(fragment) &&
       matchesLocator(evidence, { table, row, col: column }, tm));
 
-  if (field === "rowLabel" || field === "reference") {
-    // Only the whole label cell of the value's row: "Transportation" is another
-    // row than "On-Road Transportation", and "I.4.1/2/3" covers more than
-    // "I.4.1". What a part of the cell stands for ("1. Residential", "I.1.1
-    // Residential buildings") is a reading.
-    const label = table.rows[row][0];
-    const target = tm.normalize(claim);
-    return cites(label, 0) && target !== "" && tm.normalize(label) === target
-      ? { status: "verified", method: "row_label" }
-      : inconclusive("visual_review_required");
-  }
   const inHeader = (h: string) => occurs(h, claim, tm);
   const own = table.headers[col];
   if (field === "unit") {
@@ -624,11 +613,18 @@ function verifyTableContext(
       ? { status: "verified", method: "exact_cell" }
       : inconclusive("visual_review_required");
   }
-  // A scope or a year that the header of the value's column does not print may
-  // still be right: a header over the row labels can cover the whole table.
-  return cites(own, col) && inHeader(own)
-    ? { status: "verified", method: "column_header" }
-    : inconclusive("visual_review_required");
+  // Only the whole label cell of the value's row: "Transportation" is another
+  // row than "On-Road Transportation". What a part of the cell stands for ("1.
+  // Residential") is a reading.
+  const label = table.rows[row][0];
+  const target = tm.normalize(claim);
+  if (target !== "" && cites(label, 0) && tm.normalize(label) === target)
+    return { status: "verified", method: "row_label" };
+  if (cites(own, col) && inHeader(own))
+    return { status: "verified", method: "column_header" };
+  // An attribute printed elsewhere may still be right: a header over the row
+  // labels can cover the whole table.
+  return inconclusive("visual_review_required");
 }
 
 /**
@@ -744,10 +740,9 @@ function verifyContext(
   tm: TextMatch,
 ): FieldOutcome {
   if (ev.kind === "table") return verifyTableContext(c, ev, page, tm);
-  // In running text, code cannot tell which amount a scope, a year, a row label
-  // or a reference belongs to ("2021: 1,200 tCO2e, 2022: 800 tCO2e", "Bus and
-  // Train: 17 t"). Tables tie them by row and column instead. A unit is tied to
-  // the value it is printed right after.
+  // In running text, code cannot tell which value an attribute belongs to
+  // ("2021: 1,200 t, 2022: 800 t", "Bus and Train: 17 t"). Tables tie it by row
+  // or column instead. A unit is tied to the value it is printed right after.
   if (c.field !== "unit") return inconclusive("visual_review_required");
   const cited = c.evidence;
   if (cited?.kind !== "text" || cited.page !== ev.page)
@@ -787,8 +782,10 @@ export function verifyObservations(
   output: CandidateOutput,
   pages: Map<number, PageText>,
   textMatch: TextMatch,
-  fields: readonly AdapterField[],
+  adapter: Pick<ExtractionAdapter, "fields" | "attributes">,
 ): ObservationVerification[] {
+  // The claims about a value's context, in the order they are checked.
+  const context = ["unit", ...adapter.attributes.map(({ id }) => id)];
   const evidence = new Map<string, Evidence | undefined>();
   const prosePages = new Map<number, string>();
   for (const ev of output.evidence) {
@@ -799,7 +796,7 @@ export function verifyObservations(
 
   return output.observations.map((obs, index) => {
     const observationId = `obs_${index + 1}`;
-    const adapterField = fieldById(fields, obs.fieldId);
+    const adapterField = fieldById(adapter.fields, obs.fieldId);
     const { valueKind } = adapterField;
     const notation = obs.valueKind === "notation";
     const unitReading = obs.interpretation.unit ?? null;
@@ -810,8 +807,7 @@ export function verifyObservations(
       prosePages.set(ev.page, proseFromPage(page));
     const prose = ev ? prosePages.get(ev.page) : undefined;
     const value = obs.printed.value;
-    const scope = obs.printed.scope ?? null;
-    const outcomes: Partial<Record<ClaimField, FieldOutcome>> = {
+    const outcomes: ObservationVerification["fields"] = {
       value: notation
         ? verifyNotation(ev, page, prose, value, textMatch)
         : valueKind === "text"
@@ -828,30 +824,13 @@ export function verifyObservations(
     };
     const valueVerified = outcomes.value?.status === "verified";
 
-    for (const field of CLAIM_FIELDS) {
-      if (field === "value") continue;
+    for (const field of context) {
       const claim = obs.printed[field] ?? null;
       if (claim === null) continue;
       // A notation has no unit, and a unit the model cannot tell stays
       // inconclusive. A missing reading is flagged by `checkInterpretation`.
-      if (
-        field === "unit" &&
-        (notation || unitReading === UNIT_READING_UNCLEAR)
-      ) {
+      if (field === "unit" && (notation || unitReading === READING_UNCLEAR)) {
         outcomes.unit = inconclusive("visual_review_required");
-        continue;
-      }
-      // A scope claim verifies only under a reading its field accepts. Which
-      // scope a printed scope names, in any language, is the model's reading;
-      // which readings name one scope the adapter says. A missing reading is
-      // flagged by `checkInterpretation`.
-      const scopeReading = obs.interpretation.scope ?? null;
-      if (
-        field === "scope" &&
-        scopeReading !== null &&
-        !(adapterField.acceptedScopes ?? []).includes(scopeReading)
-      ) {
-        outcomes.scope = inconclusive("visual_review_required");
         continue;
       }
       // Context is only tied to a value that is on the page; without one,
@@ -876,7 +855,7 @@ export function verifyObservations(
 
     const issues: IssueDraft[] = [];
     let status: FieldStatus = "verified";
-    for (const field of CLAIM_FIELDS) {
+    for (const field of ["value", ...context]) {
       const outcome = outcomes[field];
       if (!outcome) continue;
       if (SEVERITY[outcome.status] > SEVERITY[status]) status = outcome.status;
@@ -891,62 +870,32 @@ export function verifyObservations(
       }
     }
 
-    // The model's interpretation can only leave the value, the year, the scope
-    // or the unit inconclusive: a failed claim stays failed, and every flag is
-    // reported as an issue.
+    // The model's interpretation can only leave a verified claim inconclusive: a
+    // failed claim stays failed, and every flag is reported as an issue.
     const flags = checkInterpretation({
       interpretation: obs.interpretation,
       field: adapterField,
       valueKind: obs.valueKind,
-      printedValue: obs.printed.value,
+      attributes: adapter.attributes,
+      printed: obs.printed,
       valueQuote: ev?.quote,
-      printedYear: obs.printed.year ?? null,
-      printedScope: scope,
-      printedUnit: obs.printed.unit ?? null,
-      printedScale: obs.printed.scale ?? null,
       scalePrinted:
         obs.printed.scale != null &&
         scalePrinted(ev, value, obs.printed.scale, textMatch),
       textMatch,
     });
     if (flags.length > 0) {
-      for (const field of ["value", "year", "scope", "unit"] as const) {
-        const first = flags.find((flag) => flag.field === field);
-        if (first && outcomes[field]?.status === "verified")
-          outcomes[field] = inconclusive(first.code);
-      }
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
-      const {
-        statement,
-        quantity,
-        sign,
-        period,
-        multiplier,
-        reason,
-        reasonQuote,
-      } = obs.interpretation;
-      // Only an adapter with the scope claim has a scope reading to report, and
-      // only one with a conversion a unit reading.
-      const { scope: scopeReading, unit: reportedUnit } = obs.interpretation;
       for (const { code, field, check } of flags) {
+        if (outcomes[field]?.status === "verified")
+          outcomes[field] = inconclusive(code);
         issueCount += 1;
         issues.push({
           id: `i${issueCount}`,
           code,
           observationId,
           field,
-          detail: {
-            ...(check ? { check } : {}),
-            statement,
-            quantity,
-            sign,
-            period,
-            ...(scopeReading !== undefined ? { scope: scopeReading } : {}),
-            ...(reportedUnit !== undefined ? { unit: reportedUnit } : {}),
-            multiplier,
-            reason,
-            reasonQuote,
-          },
+          detail: { ...(check ? { check } : {}), ...obs.interpretation },
         });
       }
     }

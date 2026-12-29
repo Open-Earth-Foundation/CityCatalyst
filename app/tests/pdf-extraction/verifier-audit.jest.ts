@@ -38,7 +38,6 @@
 import { describe, expect, it } from "@jest/globals";
 import type {
   CandidateOutput,
-  ClaimField,
   ExtractionAdapter,
   FieldStatus,
   Interpretation,
@@ -56,21 +55,20 @@ import {
   AFFIRMED_TEXT,
   scopeReading,
   unitReading,
-  withoutScopeAndUnit,
+  forTwoFields,
 } from "./fixtures/interpretations";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 type Evidence = CandidateOutput["evidence"][number];
-type Printed = { value: string } & Partial<
-  Record<Exclude<ClaimField, "value">, string>
->;
-type Outcome = Partial<Record<ClaimField, FieldStatus>> & {
+type Claim = "value" | "unit" | "scope" | "year" | "rowLabel" | "reference";
+type Printed = { value: string } & Partial<Record<Claim, string>>;
+type Outcome = Partial<Record<Claim, FieldStatus>> & {
   stored: string | null;
   issues?: IssueCode[];
 };
 /** The target for a claim: a status, or anything but `verified`. */
 type Want = FieldStatus | "not_verified";
-type Expected = Partial<Record<ClaimField, Want>> & { stored?: string | null };
+type Expected = Partial<Record<Claim, Want>> & { stored?: string | null };
 
 interface AuditCase {
   id: string;
@@ -89,7 +87,7 @@ interface AuditCase {
   /** Where the case's reading differs from the careful one. */
   reading?: Partial<Interpretation>;
   /** Claims that cite another evidence item than the value's. */
-  claimEvidence?: Partial<Record<ClaimField, string>>;
+  claimEvidence?: Partial<Record<Claim, string>>;
   extraEvidence?: Evidence[];
   numberFormat?: NumberFormat;
   now: Outcome;
@@ -1496,10 +1494,13 @@ function interpretation(c: AuditCase, textValue: boolean): Interpretation {
     c.adapter === undefined
       ? {
           ...base,
-          scope: scopeReading(c.printed.scope),
+          readings: {
+            ...base.readings,
+            scope: scopeReading(c.printed.scope),
+          },
           unit: unitReading(c.printed.unit),
         }
-      : withoutScopeAndUnit(base);
+      : forTwoFields(base);
   return { ...reading, ...c.reading };
 }
 
@@ -1508,7 +1509,7 @@ function outcome(c: AuditCase): Outcome {
   const adapter = c.adapter ?? ghgiAdapter;
   const fieldId = c.fieldId ?? adapter.fields[0].id;
   const field = adapter.fields.find((f) => f.id === fieldId)!;
-  const claims = Object.keys(c.printed) as ClaimField[];
+  const claims = Object.keys(c.printed) as Claim[];
   const output: CandidateOutput = {
     observations: [
       {
@@ -1545,7 +1546,7 @@ function outcome(c: AuditCase): Outcome {
     output,
     pages,
     defaultTextMatch,
-    adapter.fields,
+    adapter,
   );
   const [conversion] = convertObservations(
     { output, observationIds: ["obs_1"] },
@@ -1556,9 +1557,9 @@ function outcome(c: AuditCase): Outcome {
   const statuses = Object.fromEntries(
     Object.entries(verification[0].fields).map(([claim, o]) => [
       claim,
-      o.status,
+      o?.status,
     ]),
-  ) as Partial<Record<ClaimField, FieldStatus>>;
+  ) as Partial<Record<Claim, FieldStatus>>;
   const { normalized, issues } = conversion;
   return {
     ...statuses,

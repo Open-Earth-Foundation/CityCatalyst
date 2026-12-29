@@ -5,11 +5,15 @@ import {
   createRegistry,
   loadAdapterPrompt,
 } from "@/backend/pdf-extraction/registry";
-import { ExtractionStageError } from "@/backend/pdf-extraction/contracts";
+import {
+  type AdapterAttribute,
+  ExtractionStageError,
+} from "@/backend/pdf-extraction/contracts";
 import {
   ghgiAdapter,
   registry,
 } from "@/backend/pdf-extraction/host/citycatalyst";
+import { crvaLikeAdapter } from "./fixtures/crva-like-adapter";
 
 describe("registry", () => {
   it("resolves the GHGI adapter", () => {
@@ -127,12 +131,27 @@ describe("adapter registration", () => {
     ]);
   });
 
-  it("reports accepted scopes the model is not offered", () => {
-    const [field] = ghgiAdapter.fields;
-    const fields = [{ ...field, acceptedScopes: ["1", "4"] }];
-    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
-      expect.stringContaining(`${field.id}: acceptedScopes`),
-    ]);
+  it.each<[AdapterAttribute[], string]>([
+    [[{ id: "unit" }], 'attribute "unit" uses a name of the core'],
+    [[{ id: "a" }, { id: "a" }], "duplicate attribute IDs"],
+    [[{ id: "a", options: ["x"] }], "a: options and accepted go together"],
+    [[{ id: "a", accepted: ["x"] }], "a: options and accepted go together"],
+    [
+      [{ id: "a", options: ["x"], accepted: [] }],
+      "a: options and accepted go together",
+    ],
+    [
+      [{ id: "a", options: ["x"], accepted: ["y"] }],
+      "a: accepted lists a reading that options does not",
+    ],
+    [
+      [{ id: "a", options: ["unclear"], accepted: ["unclear"] }],
+      'a: options may not list "unclear"',
+    ],
+  ])("reports the attributes %j", (attributes, problem) => {
+    expect(
+      checkAdapterRegistration({ ...crvaLikeAdapter, attributes }),
+    ).toEqual([`test.crva_like: ${problem}`]);
   });
 
   it.each(["other", "unclear"])(
@@ -148,12 +167,6 @@ describe("adapter registration", () => {
       ]);
     },
   );
-
-  it("reports claims without value", () => {
-    expect(
-      checkAdapterRegistration({ ...ghgiAdapter, claims: ["unit"] }),
-    ).toEqual([expect.stringContaining("claims")]);
-  });
 
   it("puts the shared citation prompt before the adapter prompt", () => {
     const provenance = readFileSync(

@@ -7,12 +7,10 @@ import {
   type CandidateOutput,
   type CheckedObservation,
   type CheckedResult,
-  type ClaimField,
   type ExtractionAdapter,
   fieldById,
   type FieldCoverage,
   type FieldCoverageState,
-  type FieldOutcome,
   type FieldStatus,
   type IssueCode,
   type IssueDraft,
@@ -184,7 +182,7 @@ export function convertObservations(
         ? number.value.neg()
         : number.value;
     const amount =
-      multiplier === null ? signed : applyMultiplier(signed, multiplier);
+      multiplier == null ? signed : applyMultiplier(signed, multiplier);
     // `unit !== null` narrows the type; the check above already returned.
     if (conversion && unit !== null)
       record.normalized = convert(amount, unit, conversion);
@@ -401,7 +399,7 @@ export function buildCheckedResult(input: {
     const v = verification[index];
     const conv = conversion[index];
     const observationId = parsed.observationIds[index];
-    const fields: Partial<Record<ClaimField, FieldOutcome>> = { ...v.fields };
+    const fields = { ...v.fields };
     let status = v.status;
     // A value the adapter cannot place or pair is inconclusive, like a claim
     // the page cannot prove; a value that already failed stays failed.

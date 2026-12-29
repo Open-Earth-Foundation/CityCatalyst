@@ -10,10 +10,8 @@ import {
   type FailureCode,
   toSourceRef,
 } from "@/backend/pdf-extraction/contracts";
-import {
-  AFFIRMED_AMOUNT,
-  withoutScopeAndUnit,
-} from "./fixtures/interpretations";
+import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
+import { AFFIRMED_AMOUNT, forTwoFields } from "./fixtures/interpretations";
 
 const validRequest = {
   contractVersion: "1",
@@ -110,8 +108,7 @@ describe("PDF extraction contracts", () => {
 
   const candidateOutputSchema = buildCandidateSchema({
     fields: [{ id: "stationary_energy.total", valueKind: "number" }],
-    claims: ["value", "unit", "scope", "year", "rowLabel", "reference"],
-    scopeReadings: ["1", "2", "3", "combined", "unclear"],
+    attributes: ghgiAdapter.attributes,
   });
 
   it("accepts a candidate output and rejects one missing printed fields", () => {
@@ -138,7 +135,10 @@ describe("PDF extraction contracts", () => {
       componentOf: null,
       group: null,
       // No field of this schema has a conversion, so it reads no unit.
-      interpretation: { ...withoutScopeAndUnit(AFFIRMED_AMOUNT), scope: null },
+      interpretation: {
+        ...forTwoFields(AFFIRMED_AMOUNT),
+        readings: { scope: null, year: "reporting" },
+      },
     };
     const output = {
       observations: [observation],
@@ -161,7 +161,7 @@ describe("PDF extraction contracts", () => {
     expect(observation.additionalProperties).toBe(false);
     expect(observation.properties.printed.additionalProperties).toBe(false);
     expect(observation.properties.printed.required.sort()).toEqual(
-      // `scale` is no claim: every adapter's printed has it.
+      // `scale` is no claim: printed has it with every number field.
       [
         "rowLabel",
         "reference",
@@ -174,55 +174,38 @@ describe("PDF extraction contracts", () => {
     );
   });
 
-  it("builds printed from the declared claims only", () => {
+  it("builds printed from the declared attributes only", () => {
     const schema = buildCandidateSchema({
       fields: [{ id: "a", valueKind: "number" }],
-      claims: ["value", "year"],
+      attributes: [{ id: "year" }],
     });
+    // The attribute has no options, so there is nothing to read.
+    const { readings: _readings, ...withoutReadings } =
+      forTwoFields(AFFIRMED_AMOUNT);
     const observation = (printed: object) => ({
       observations: [
         {
           fieldId: "a",
           valueKind: "value",
           printed,
-          claimEvidence: { value: "ev_1", year: null },
+          claimEvidence: { value: "ev_1", unit: null, year: null },
           componentOf: null,
           group: null,
-          interpretation: withoutScopeAndUnit(AFFIRMED_AMOUNT),
+          interpretation: withoutReadings,
         },
       ],
       evidence: [],
       pagesReviewed: [],
     });
-    expect(
-      schema.safeParse(observation({ value: "1", scale: null, year: null }))
-        .success,
-    ).toBe(true);
-    expect(
-      schema.safeParse(observation({ value: "1", scale: null })).success,
-    ).toBe(false);
-    expect(
-      schema.safeParse(observation({ value: "1", year: null })).success,
-    ).toBe(false);
-    expect(
-      schema.safeParse(
-        observation({ value: "1", scale: null, year: null, unit: "t" }),
-      ).success,
-    ).toBe(false);
-  });
-
-  it("asks for scope readings with the scope claim, and only with it", () => {
-    const fields = [{ id: "a", valueKind: "number" }] as const;
-    expect(() =>
-      buildCandidateSchema({ fields, claims: ["value", "scope"] }),
-    ).toThrow("scopeReadings");
-    expect(() =>
-      buildCandidateSchema({
-        fields,
-        claims: ["value"],
-        scopeReadings: ["1"],
-      }),
-    ).toThrow("scopeReadings");
+    const printed = { value: "1", unit: null, scale: null, year: null };
+    const accepts = (value: object) =>
+      schema.safeParse(observation(value)).success;
+    expect(accepts(printed)).toBe(true);
+    const { year: _year, ...withoutYear } = printed;
+    expect(accepts(withoutYear)).toBe(false);
+    const { scale: _scale, ...withoutScale } = printed;
+    expect(accepts(withoutScale)).toBe(false);
+    expect(accepts({ ...printed, scope: "Scope 1" })).toBe(false);
   });
 
   it("exposes the failure code on ExtractionStageError", () => {

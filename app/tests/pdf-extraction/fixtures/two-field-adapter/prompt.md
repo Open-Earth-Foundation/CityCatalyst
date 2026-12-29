@@ -8,6 +8,7 @@ Return an observation for each one you find:
 For each observation:
 
 - `printed.unit` and `printed.year` only when the report prints them next to the value. Use `null` when it does not.
+- `interpretation.readings.year`: what the printed `year` is to the value: `reporting` when it is the period the value covers; `other` when it is another date, such as a publication, baseline or target year; `unclear` when you cannot tell. Use `null` when `printed.year` is null.
 - `componentOf` is always `null`.
 - `group` is always `null`.
 - `valueKind` is always `"value"`.

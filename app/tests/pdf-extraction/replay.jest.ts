@@ -227,7 +227,7 @@ describe("saved fixtures", () => {
         output,
         pages,
         defaultTextMatch,
-        ghgiAdapter.fields,
+        ghgiAdapter,
       );
       // "Scope1 850.2" and "Scope1 410.8" may each hold one space-grouped
       // number, so code leaves the value and its context inconclusive.

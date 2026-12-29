@@ -10,7 +10,6 @@ import {
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { buildCandidateSchema } from "@/backend/pdf-extraction/contracts";
-import { SCOPE_READINGS } from "@/backend/pdf-extraction/adapters/ghgi-inventory/notation";
 import {
   ghgiAdapter,
   pageTextFromOcrResult,
@@ -74,7 +73,7 @@ function run(
     parsed.output,
     pt.pages,
     defaultTextMatch,
-    adapter.fields,
+    adapter,
   );
   const conversion = convertObservations(parsed, verification, adapter, hint);
   return buildCheckedResult({
@@ -114,7 +113,7 @@ describe("checked evidence for a single observation", () => {
     adapter: ExtractionAdapter = ghgiAdapter,
     interpretation?: Interpretation,
     /** The model's scope reading; defaults to the one the printed scope names. */
-    scope?: Interpretation["scope"],
+    scope?: string | null,
     numberFormatHint?: "en-US" | "de-DE",
     /** The model's unit reading; defaults to the one the printed unit names. */
     unit?: Interpretation["unit"],
@@ -129,6 +128,10 @@ describe("checked evidence for a single observation", () => {
       reference: null,
       ...printed,
     };
+    const reading = interpretation ?? {
+      ...(printed.year == null ? AFFIRMED_AMOUNT : AFFIRMED_AMOUNT_IN_YEAR),
+      sign: signReading(claims.value),
+    };
     const data: CandidateOutput = {
       observations: [
         {
@@ -136,20 +139,19 @@ describe("checked evidence for a single observation", () => {
           valueKind: "value",
           printed: claims,
           claimEvidence: {
-            ...Object.fromEntries(adapter.claims.map((c) => [c, null])),
+            unit: null,
+            ...Object.fromEntries(adapter.attributes.map((a) => [a.id, null])),
             value: valueEvidence.id,
             ...claimEvidence,
           },
           componentOf: null,
           group: null,
           interpretation: {
-            ...(interpretation ?? {
-              ...(printed.year == null
-                ? AFFIRMED_AMOUNT
-                : AFFIRMED_AMOUNT_IN_YEAR),
-              sign: signReading(claims.value),
-            }),
-            scope: scope === undefined ? scopeReading(claims.scope) : scope,
+            ...reading,
+            readings: {
+              ...reading.readings,
+              scope: scope === undefined ? scopeReading(claims.scope) : scope,
+            },
             unit: unit === undefined ? unitReading(claims.unit) : unit,
           },
         },
@@ -196,15 +198,19 @@ describe("checked evidence for a single observation", () => {
   /** The model's reading of an amount of the given kinds. */
   const reading = (
     quantity: Interpretation["quantity"],
-    period: Interpretation["period"] = null,
-  ): Interpretation => ({ ...AFFIRMED_AMOUNT, quantity, period });
+    year: string | null = null,
+  ): Interpretation => ({
+    ...AFFIRMED_AMOUNT,
+    quantity,
+    readings: { scope: "1", year },
+  });
 
   /** One prose observation whose scope claim cites the same sentence. */
   function scoped(
     scope: string | null,
     quote: string,
     adapter: ExtractionAdapter = ghgiAdapter,
-    reading?: Interpretation["scope"],
+    reading?: string | null,
   ) {
     return checkResult(
       quote,
@@ -356,8 +362,7 @@ describe("checked evidence for a single observation", () => {
       fields,
       outputSchema: buildCandidateSchema({
         fields,
-        claims: ghgiAdapter.claims,
-        scopeReadings: SCOPE_READINGS,
+        attributes: ghgiAdapter.attributes,
       }),
     };
     const sentence = (
@@ -1320,7 +1325,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("7+3");
+    ).toBe("8+3");
   });
 
   it("stores the amount and leaves a leading inventory year cited in an overlapping fragment inconclusive", () => {
@@ -1374,7 +1379,7 @@ describe("checked evidence for a single observation", () => {
       { scope },
       { scope: "sentence", unit: "sentence" },
     );
-    expect(checked.interpretation.scope).toBe("combined");
+    expect(checked.interpretation.readings?.scope).toBe("combined");
     expect(checked.verification.fields.scope?.status).toBe("inconclusive");
     expect(checked.normalized?.value).toBe("1.25");
   });
@@ -1401,7 +1406,7 @@ describe("checked evidence for a single observation", () => {
     );
     expect(observation.verification.fields.unit?.status).toBe("verified");
     expect(observation.verification.fields.scope?.issue).toBe(
-      "scope_unresolved",
+      "ghgi.scope_unresolved",
     );
     expect(observation.normalized?.value).toBe("1.25");
   });
@@ -1412,20 +1417,20 @@ describe("checked evidence for a single observation", () => {
     ["Scope 4", "Scope 4 emissions: 1.25 tCO2e"],
     ["Escopo 1+2", "Escopo 1+2 emissões: 1.25 tCO2e"],
   ])(
-    "leaves the GHGI scope %j inconclusive as scope_unresolved",
+    "leaves the GHGI scope %j inconclusive as ghgi.scope_unresolved",
     (scope, quote) => {
       const result = scoped(scope, quote);
       const [observation] = result.observations;
       expect(observation.verification.fields.value?.status).toBe("verified");
       expect(observation.verification.fields.scope).toEqual({
         status: "inconclusive",
-        issue: "scope_unresolved",
+        issue: "ghgi.scope_unresolved",
       });
       expect(observation.verification.status).toBe("inconclusive");
       expect(result.issues).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            code: "scope_unresolved",
+            code: "ghgi.scope_unresolved",
             observationId: "obs_1",
             field: "scope",
           }),
@@ -1444,7 +1449,7 @@ describe("checked evidence for a single observation", () => {
   ])("accepts the GHGI scope %j", (scope) => {
     const quote = `Residential ${scope.trim()} emissions: 1.25 tCO2e`;
     expect(scoped(scope, quote).issues.map((i) => i.code)).not.toContain(
-      "scope_unresolved",
+      "ghgi.scope_unresolved",
     );
   });
 
@@ -1708,14 +1713,14 @@ describe("pipeline", () => {
     });
   });
 
-  it("keeps the printed amount, stores none and reports scope_unresolved for the unresolved-scope variant", () => {
+  it("keeps the printed amount, stores none and reports ghgi.scope_unresolved for the unresolved-scope variant", () => {
     const result = run(unresolvedScopeResponse);
     const commercial = result.observations.find((o) =>
       o.printed.rowLabel?.includes("Commercial"),
     )!;
     expect(commercial.verification.fields.scope).toEqual({
       status: "inconclusive",
-      issue: "scope_unresolved",
+      issue: "ghgi.scope_unresolved",
     });
     // "Scope1 850.2" may hold one space-grouped number: nothing is stored.
     expect(commercial.printed.value).toBe("850.2");
@@ -1723,7 +1728,7 @@ describe("pipeline", () => {
     expect(result.issues).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          code: "scope_unresolved",
+          code: "ghgi.scope_unresolved",
           observationId: commercial.observationId,
           field: "scope",
         }),
@@ -1916,7 +1921,9 @@ describe("pipeline", () => {
       0,
       null,
     ]);
-    const mismatch = result.issues.find((i) => i.code === "total_mismatch");
+    const mismatch = result.issues.find(
+      (i) => i.code === "ghgi.total_mismatch",
+    );
     expect(mismatch).toMatchObject({ observationId: "obs_1" });
     expect(mismatch?.id).toMatch(/^i\d+$/);
     expect(result.issues.map((i) => i.id)).toEqual(
@@ -2288,7 +2295,7 @@ describe("pipeline", () => {
         parsed.output,
         textPage("Residential buildings 1200.5 tCO2e").pages,
         defaultTextMatch,
-        ghgiAdapter.fields,
+        ghgiAdapter,
       ).map((v) => ({
         ...v,
         fields: { ...v.fields, unit: { status: "inconclusive" as const } },
@@ -2507,8 +2514,8 @@ describe("adapter check issues reach the status (R26)", () => {
     const [total, known, unknown] = result.observations;
     expect(result.issues.map((i) => [i.code, i.observationId])).toEqual(
       expect.arrayContaining([
-        ["total_mismatch", "obs_1"],
-        ["unknown_reference", "obs_3"],
+        ["ghgi.total_mismatch", "obs_1"],
+        ["ghgi.unknown_reference", "obs_3"],
       ]),
     );
     expect(total.verification.status).toBe("inconclusive");
@@ -2516,7 +2523,7 @@ describe("adapter check issues reach the status (R26)", () => {
     expect(total.verification.fields.unit?.status).toBe("verified");
     expect(unknown.verification.fields.reference).toEqual({
       status: "inconclusive",
-      issue: "unknown_reference",
+      issue: "ghgi.unknown_reference",
     });
     expect(unknown.verification.status).toBe("inconclusive");
     // A prose reference is always inconclusive, but only the unknown code is
@@ -2589,7 +2596,10 @@ describe("a reported notation instead of a number", () => {
       group: null,
       interpretation: {
         ...(row.valueKind === "notation" ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
-        scope: scopeReading(row.scope === undefined ? "Scope 1" : row.scope),
+        readings: {
+          scope: scopeReading(row.scope === undefined ? "Scope 1" : row.scope),
+          year: null,
+        },
         unit: unitReading(row.unit),
       },
     })),
@@ -2649,7 +2659,7 @@ describe("a reported notation instead of a number", () => {
       tablePage([["Residential", "NE"]]),
     );
     expect(result.issues.map((i) => [i.code, i.field])).toEqual([
-      ["scope_unresolved", "scope"],
+      ["ghgi.scope_unresolved", "scope"],
     ]);
     expect(result.observations[0].verification.status).toBe("inconclusive");
   });
@@ -2774,7 +2784,10 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
           // The scope and unit readings name what is printed.
           interpretation: {
             ...interpretation,
-            scope: scopeReading(full.scope),
+            readings: {
+              ...interpretation.readings,
+              scope: scopeReading(full.scope),
+            },
             unit: unitReading(full.unit),
           },
         },
@@ -3058,7 +3071,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       );
       expect(kinds(result)).toEqual([
         ["interpretation_flagged", "value", "excluded"],
-        ["scope_unresolved", "scope", "excluded"],
+        ["ghgi.scope_unresolved", "scope", "excluded"],
       ]);
       expect(flags(result)).toEqual({
         reviewRequired: false,
@@ -3109,7 +3122,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       );
       expect(kinds(result)).toEqual([
         ["interpretation_flagged", "value", "processing"],
-        ["scope_unresolved", "scope", "processing"],
+        ["ghgi.scope_unresolved", "scope", "processing"],
       ]);
       expect(flags(result)).toEqual({
         reviewRequired: false,
@@ -3164,14 +3177,14 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it.each<[string, Interpretation["period"]]>([
+    it.each<[string, string]>([
       ["another date", "other"],
       ["an unclear date", "unclear"],
-    ])("gives a year read as %s the kind processing", (_case, period) => {
+    ])("gives a year read as %s the kind processing", (_case, year) => {
       const result = sentence(
         "In 2023 Scope 1 emissions were 1200 tCO2e.",
         { year: "2023" },
-        { ...AFFIRMED_AMOUNT, period },
+        { ...AFFIRMED_AMOUNT, readings: { scope: "1", year } },
       );
       expect(kinds(result)).toEqual([
         OPEN_SCOPE,
@@ -3291,10 +3304,10 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("gives scope_unresolved the kind processing", () => {
+    it("gives ghgi.scope_unresolved the kind processing", () => {
       const result = run(unresolvedScopeResponse);
       expect(kinds(result)).toContainEqual([
-        "scope_unresolved",
+        "ghgi.scope_unresolved",
         "scope",
         "processing",
       ]);
@@ -3320,7 +3333,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       expect(kinds(result)).toEqual([
         OPEN_SCOPE,
         ["visual_review_required", "reference", "processing"],
-        ["unknown_reference", "reference", "processing"],
+        ["ghgi.unknown_reference", "reference", "processing"],
       ]);
     });
 
@@ -3328,7 +3341,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       const saved = clone(sampleResponse);
       (saved.envelope.data as CandidateOutput).observations[2].componentOf = 0;
       const mismatch = run(saved).issues.find(
-        (i) => i.code === "total_mismatch",
+        (i) => i.code === "ghgi.total_mismatch",
       );
       expect(mismatch).toMatchObject({
         observationId: "obs_1",

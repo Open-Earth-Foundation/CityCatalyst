@@ -18,7 +18,7 @@ import {
   crvaLikeAdapter,
   displayKey,
 } from "./fixtures/crva-like-adapter";
-import { AFFIRMED_TEXT, withoutScopeAndUnit } from "./fixtures/interpretations";
+import { TEXT_ONLY } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
 type Evidence = CandidateOutput["evidence"][number];
@@ -58,12 +58,11 @@ const observation = (
 ): Observation => ({
   fieldId,
   valueKind: "value",
-  printed: { value, scale: null },
-  claimEvidence: { value: evidenceId },
+  printed: { value, category: null },
+  claimEvidence: { value: evidenceId, category: null },
   componentOf: null,
   group,
-  // This adapter has no scope claim, so its reading has no scope.
-  interpretation: withoutScopeAndUnit(AFFIRMED_TEXT),
+  interpretation: TEXT_ONLY,
 });
 
 const MERI_DESCRIPTION =
@@ -131,7 +130,7 @@ function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
     parsed.output,
     pageText.pages,
     defaultTextMatch,
-    adapter.fields,
+    adapter,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
@@ -549,5 +548,82 @@ describe("the CRVA-like test adapter", () => {
       issue: "quote_not_on_page",
     });
     expect(o.verification.status).toBe("failed");
+  });
+
+  it("verifies a factor and its category, the label of its row", () => {
+    const table = {
+      id: "t1",
+      headers: ["Category", "Enabling factor"],
+      rows: [["Socio-economic", "Community networks"]],
+    };
+    const result = run(
+      {
+        observations: [
+          {
+            ...observation(
+              "D1.1a.factor",
+              "Community networks",
+              "ev_factor",
+              null,
+            ),
+            printed: {
+              value: "Community networks",
+              category: "Socio-economic",
+            },
+            claimEvidence: { value: "ev_factor", category: "ev_factor" },
+            interpretation: {
+              ...TEXT_ONLY,
+              readings: { category: "socio_economic" },
+            },
+          },
+        ],
+        evidence: [
+          {
+            ...evidence("ev_factor", 20, "Community networks"),
+            kind: "table",
+            locator: {
+              rowLabel: "Socio-economic",
+              columnHeader: "Enabling factor",
+            },
+          },
+        ],
+        pagesReviewed: [{ fieldId: "D1.1a.factor", pages: [20] }],
+      },
+      {
+        pages: new Map([[20, { page: 20, text: "...", tables: [table] }]]),
+        documentPages: 20,
+        producer: "test",
+      },
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields).toEqual({
+      value: { status: "verified", method: "exact_cell" },
+      category: { status: "verified", method: "row_label" },
+    });
+    expect(o.parsed).toBeNull();
+    expect(result.issues).toEqual([]);
+  });
+
+  it("verifies a data source and its year, both text, from one sentence", () => {
+    const source = "Flood maps come from the Riverton Climate Atlas (2019).";
+    const result = run(
+      candidates(
+        [
+          observation("A1.2a.name", "Riverton Climate Atlas", "ev_source", 0),
+          observation("A1.2a.year", "2019", "ev_source", 0),
+        ],
+        [evidence("ev_source", 9, source)],
+      ),
+      {
+        pages: new Map([[9, { page: 9, text: source, tables: [] }]]),
+        documentPages: 9,
+        producer: "test",
+      },
+    );
+    expect(result.observations.map((o) => o.verification.fields)).toEqual([
+      { value: { status: "verified", method: "in_quote" } },
+      { value: { status: "verified", method: "in_quote" } },
+    ]);
+    expect(result.issues).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
+  ExtractionAdapter,
   Interpretation,
   NumberFormat,
 } from "@/backend/pdf-extraction/contracts";
@@ -28,7 +29,7 @@ import {
   AFFIRMED_AMOUNT,
   AFFIRMED_AMOUNT_IN_YEAR,
   AFFIRMED_TEXT,
-  withoutScopeAndUnit,
+  forTwoFields,
 } from "./fixtures/interpretations";
 
 type Observation = CandidateOutput["observations"][number];
@@ -65,8 +66,7 @@ function observation(
     claimEvidence,
     componentOf: null,
     group: null,
-    // This adapter has no scope claim, so its reading has no scope.
-    interpretation: withoutScopeAndUnit(
+    interpretation: forTwoFields(
       fieldId === "hazard"
         ? AFFIRMED_TEXT
         : claims.year === null
@@ -102,7 +102,7 @@ function run(
     parsed.output,
     pageText.pages,
     defaultTextMatch,
-    adapter.fields,
+    adapter,
   );
   const conversion = convertObservations(parsed, verification, adapter, hint);
   return buildCheckedResult({
@@ -252,7 +252,7 @@ describe("the two-field test adapter", () => {
     ).toThrow(expect.objectContaining({ code: "invalid_model_output" }));
   });
 
-  it("rejects a scope claim, which this adapter does not declare", () => {
+  it("rejects a printed scope, which this adapter does not declare", () => {
     const hazard = observation("hazard", "Flooding", "ev_2");
     expect(() =>
       run(
@@ -644,7 +644,7 @@ describe("an unconverted population amount", () => {
           {
             ...observation("population", "100", "ev_1"),
             interpretation: {
-              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              ...forTwoFields(AFFIRMED_AMOUNT),
               quantity,
             },
           },
@@ -791,7 +791,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", "ev_1"),
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
-              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              ...forTwoFields(AFFIRMED_AMOUNT),
               multiplier,
             },
           },
@@ -863,7 +863,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", "ev_1"),
             printed: { value: "5", unit: null, year: null, scale: "residents" },
             interpretation: {
-              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              ...forTwoFields(AFFIRMED_AMOUNT),
               multiplier: 1_000_000,
             },
           },
@@ -897,7 +897,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "125", "ev_1"),
             printed: { value: "125", unit: null, year: null, scale: "'000" },
             interpretation: {
-              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              ...forTwoFields(AFFIRMED_AMOUNT),
               multiplier: 1000,
             },
           },
@@ -967,7 +967,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
             ...observation("population", "5", evidenceId),
             printed: { value: "5", unit: null, year: null, scale },
             interpretation: {
-              ...withoutScopeAndUnit(AFFIRMED_AMOUNT),
+              ...forTwoFields(AFFIRMED_AMOUNT),
               multiplier: 1_000_000,
             },
           },
@@ -1051,7 +1051,7 @@ describe("two-field adapter, digits glued to a label", () => {
   // digits glued to the letters may also start a space-grouped number
   // ("2 125,000", "1 125,000"). Code does not decide which, for any adapter.
   const valueIn = (
-    fields: typeof twoFieldAdapter.fields,
+    adapter: ExtractionAdapter,
     fieldId: string,
     quote: string,
   ) =>
@@ -1065,7 +1065,7 @@ describe("two-field adapter, digits glued to a label", () => {
             claimEvidence: { value: "ev_1" },
             componentOf: null,
             group: null,
-            interpretation: withoutScopeAndUnit(AFFIRMED_AMOUNT),
+            interpretation: forTwoFields(AFFIRMED_AMOUNT),
           },
         ],
         evidence: [textEvidence("ev_1", quote)],
@@ -1073,7 +1073,7 @@ describe("two-field adapter, digits glued to a label", () => {
       },
       onPage(quote).pages,
       defaultTextMatch,
-      fields,
+      adapter,
     )[0].fields.value;
 
   it.each([
@@ -1082,7 +1082,7 @@ describe("two-field adapter, digits glued to a label", () => {
   ])(
     "leaves the amount in %j inconclusive for the population field",
     (quote) => {
-      expect(valueIn(twoFieldAdapter.fields, "population", quote)).toEqual({
+      expect(valueIn(twoFieldAdapter, "population", quote)).toEqual({
         status: "inconclusive",
         issue: "visual_review_required",
       });
@@ -1093,14 +1093,14 @@ describe("two-field adapter, digits glued to a label", () => {
     ["Sensor CO2 125,000 readings"],
     ["District I.1 125,000 residents"],
   ])("leaves the amount in %j inconclusive for the GHGI field", (quote) => {
-    expect(valueIn(ghgiAdapter.fields, "ghgi.emissions_cell", quote)).toEqual({
+    expect(valueIn(ghgiAdapter, "ghgi.emissions_cell", quote)).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
   });
 });
 
-describe("two-field adapter, no scope claim", () => {
+describe("two-field adapter, no scope attribute", () => {
   it("loads a prompt that says nothing about scopes", () => {
     const { text } = loadAdapterPrompt(twoFieldAdapter);
     expect(text).not.toMatch(/scope/i);
@@ -1108,6 +1108,6 @@ describe("two-field adapter, no scope claim", () => {
 
   it("keeps the scope reading in the GHGI prompt", () => {
     const { text } = loadAdapterPrompt(ghgiAdapter);
-    expect(text).toContain("`interpretation.scope`");
+    expect(text).toContain("`interpretation.readings.scope`");
   });
 });

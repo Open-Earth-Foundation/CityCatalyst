@@ -2,10 +2,8 @@ import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  type AdapterField,
   type CandidateOutput,
-  CLAIM_FIELDS,
-  type ClaimField,
+  type ExtractionAdapter,
   type Interpretation,
 } from "@/backend/pdf-extraction/contracts";
 import {
@@ -45,12 +43,12 @@ interface ObsInput {
   kind?: Evidence["kind"];
   locator?: Evidence["locator"];
   /** Overrides the default claimEvidence (every non-null claim cites ev_1); claims left out cite null. */
-  claimEvidence?: Partial<Record<ClaimField, string>>;
+  claimEvidence?: Partial<Record<string, string>>;
   extraEvidence?: Evidence[];
   /** Defaults to an affirmed amount, with a reporting period when a year is printed. */
   interpretation?: Interpretation;
   /** The model's scope reading; defaults to the one the printed scope names. */
-  scopeReading?: Interpretation["scope"];
+  scopeReading?: string | null;
   /** The model's unit reading; defaults to the one the printed unit names. */
   unitReading?: Interpretation["unit"];
 }
@@ -58,8 +56,8 @@ interface ObsInput {
 const verify = (
   output: CandidateOutput,
   pages: Map<number, PageText>,
-  fields: readonly AdapterField[] = ghgiAdapter.fields,
-) => verifyObservations(output, pages, defaultTextMatch, fields);
+  adapter: ExtractionAdapter = ghgiAdapter,
+) => verifyObservations(output, pages, defaultTextMatch, adapter);
 
 const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
 
@@ -73,16 +71,27 @@ function observation(input: ObsInput): Observation {
     rowLabel: input.rowLabel ?? null,
     reference: input.reference ?? null,
   };
+  const { scale: _scale, ...claims } = printed;
   const claimEvidence = Object.fromEntries(
-    CLAIM_FIELDS.map((field) => [
-      field,
+    Object.entries(claims).map(([claim, text]) => [
+      claim,
       input.claimEvidence
-        ? (input.claimEvidence[field] ?? null)
-        : printed[field] === null
+        ? (input.claimEvidence[claim] ?? null)
+        : text === null
           ? null
           : "ev_1",
     ]),
   );
+  const interpretation =
+    input.interpretation ??
+    (input.valueKind === "notation"
+      ? AFFIRMED_TEXT
+      : {
+          ...(printed.year === null
+            ? AFFIRMED_AMOUNT
+            : AFFIRMED_AMOUNT_IN_YEAR),
+          sign: signReading(printed.value),
+        });
   return {
     fieldId: "ghgi.emissions_cell",
     valueKind: input.valueKind ?? "value",
@@ -91,19 +100,14 @@ function observation(input: ObsInput): Observation {
     componentOf: null,
     group: null,
     interpretation: {
-      ...(input.interpretation ??
-        (input.valueKind === "notation"
-          ? AFFIRMED_TEXT
-          : {
-              ...(printed.year === null
-                ? AFFIRMED_AMOUNT
-                : AFFIRMED_AMOUNT_IN_YEAR),
-              sign: signReading(printed.value),
-            })),
-      scope:
-        input.scopeReading === undefined
-          ? scopeReading(printed.scope)
-          : input.scopeReading,
+      ...interpretation,
+      readings: {
+        ...interpretation.readings,
+        scope:
+          input.scopeReading === undefined
+            ? scopeReading(printed.scope)
+            : input.scopeReading,
+      },
       unit:
         input.unitReading === undefined
           ? unitReading(printed.unit)
@@ -1407,7 +1411,7 @@ describe("table context", () => {
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual({
       status: "inconclusive",
-      issue: "visual_review_required",
+      issue: "interpretation_flagged",
     });
   });
 
@@ -1538,12 +1542,12 @@ describe("table context", () => {
     });
   });
 
-  // The model reads "Scope 1 + 2" as combined, which the field does not accept.
+  // The model reads "Scope 1 + 2" as combined, which the adapter does not accept.
   it.each([
     ["Scope 1", { status: "verified", method: "column_header" }],
     [
       "Scope 1 + 2",
-      { status: "inconclusive", issue: "visual_review_required" },
+      { status: "inconclusive", issue: "interpretation_flagged" },
     ],
   ])(
     "checks the scope %j under a combined Scope 1 + 2 header",
@@ -2024,19 +2028,17 @@ describe("verifyObservations, what is printed around a unit or an amount", () =>
   });
 });
 
-describe("verifyObservations, scope readings of the field", () => {
-  // The GHGI field supplies which scope readings verify; the core knows none.
-  const [ghgiField] = ghgiAdapter.fields;
+describe("verifyObservations, scope readings of the adapter", () => {
+  // The GHGI adapter supplies which scope readings verify; the core knows none.
   const INCONCLUSIVE = {
     status: "inconclusive",
     issue: "visual_review_required",
   };
 
-  it("verifies the scope only under a reading the field accepts", () => {
-    const { acceptedScopes: _accepted, ...noScopes } = ghgiField;
+  it("verifies the scope only under a reading the adapter accepts", () => {
     // In a table: in running text no scope verifies, whatever its reading.
     const columnHeader = "Scope 1 (tCO2e)";
-    const scopeUnder = (fields?: readonly AdapterField[]) =>
+    const scopeUnder = (accepted: string[]) =>
       verify(
         obs({
           quote: "1,200",
@@ -2054,16 +2056,21 @@ describe("verifyObservations, scope readings of the field", () => {
             },
           ],
         }),
-        fields,
+        {
+          ...ghgiAdapter,
+          attributes: ghgiAdapter.attributes.map((attribute) =>
+            attribute.id === "scope" ? { ...attribute, accepted } : attribute,
+          ),
+        },
       )[0].fields.scope;
-    expect(scopeUnder()).toEqual({
+    expect(scopeUnder(["1"])).toEqual({
       status: "verified",
       method: "column_header",
     });
-    expect(scopeUnder([noScopes])).toEqual(INCONCLUSIVE);
-    expect(scopeUnder([{ ...ghgiField, acceptedScopes: ["2"] }])).toEqual(
-      INCONCLUSIVE,
-    );
+    expect(scopeUnder(["2"])).toEqual({
+      status: "inconclusive",
+      issue: "interpretation_flagged",
+    });
   });
 
   it("leaves a scope inconclusive in a sentence that names another", () => {
@@ -2430,8 +2437,10 @@ describe("a scope claim has no special rule in the verifier", () => {
         pageMap({ page: 1, text, tables: [] }),
       );
       expect(v.fields.value?.status).toBe("verified");
-      expect(v.fields.scope?.issue).not.toBe("scope_unresolved");
-      expect(v.issues.map((i) => i.code)).not.toContain("scope_unresolved");
+      expect(v.fields.scope?.issue).not.toBe("ghgi.scope_unresolved");
+      expect(v.issues.map((i) => i.code)).not.toContain(
+        "ghgi.scope_unresolved",
+      );
     },
   );
 });
@@ -2886,7 +2895,10 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
   // it is printed; where an unknown unit ends and whether it is a rate is the
   // model's reading.
   const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
-  const plainFields: AdapterField[] = [ghgiField];
+  const unconverted: ExtractionAdapter = {
+    ...ghgiAdapter,
+    fields: [ghgiField],
+  };
   const INCONCLUSIVE = {
     status: "inconclusive",
     issue: "visual_review_required",
@@ -2926,7 +2938,7 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
       const [v] = verify(
         energyCell(header, cell),
         energyTable(header, cell),
-        plainFields,
+        unconverted,
       );
       expect(v.fields.value?.status).toBe("verified");
       expect(v.fields.unit).toEqual(unit);
@@ -2940,14 +2952,14 @@ describe("verifyObservations, unit of a field without conversion (R50)", () => {
   const prosePage = pageMap({ page: 1, text: scopeProse, tables: [] });
 
   it("verifies a prose unit that stops before CO2e: where a unit ends is the model's reading", () => {
-    const [v] = verify(proseObs("t"), prosePage, plainFields);
+    const [v] = verify(proseObs("t"), prosePage, unconverted);
     expect(v.fields.value?.status).toBe("verified");
     expect(v.fields.scope).toEqual(INCONCLUSIVE);
     expect(v.fields.unit).toEqual({ status: "verified", method: "in_quote" });
   });
 
   it("verifies the same amount without a unit claim", () => {
-    const [v] = verify(proseObs(null), prosePage, plainFields);
+    const [v] = verify(proseObs(null), prosePage, unconverted);
     expect(v.fields.unit).toBeUndefined();
     expect(v.fields.value?.status).toBe("verified");
   });
@@ -3022,7 +3034,7 @@ describe("a reported notation instead of a number", () => {
       interpretation: AFFIRMED_TEXT,
     });
     output.observations[0].fieldId = "hazard";
-    const [v] = verify(output, onPage(quote), twoFieldAdapter.fields);
+    const [v] = verify(output, onPage(quote), twoFieldAdapter);
     expect(v.fields.value).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
@@ -4413,4 +4425,105 @@ describe("context in running text", () => {
       verify(output, pageMap({ page: 1, text, tables: [] }))[0].fields.unit,
     ).toEqual(UNSURE);
   });
+});
+
+describe("attributes in a table", () => {
+  // One row and two value columns; the value is in the second column.
+  const outcomeOf = (
+    [corner, own, other]: string[],
+    rowLabel: string,
+    attribute: "scope" | "year" | "rowLabel" | "reference",
+    input: ObsInput,
+  ) =>
+    verify(
+      obs({
+        quote: "1,200",
+        kind: "table",
+        locator: { rowLabel, columnHeader: own },
+        scope: null,
+        ...input,
+      }),
+      pageMap({
+        page: 1,
+        text: "...",
+        tables: [
+          {
+            id: "t1",
+            headers: [corner, own, other],
+            rows: [[rowLabel, "1,200", "800"]],
+          },
+        ],
+      }),
+    )[0].fields[attribute];
+  const ROW_LABEL = { status: "verified", method: "row_label" };
+  const COLUMN_HEADER = { status: "verified", method: "column_header" };
+  const UNSURE = { status: "inconclusive", issue: "visual_review_required" };
+  const FLAGGED = { status: "inconclusive", issue: "interpretation_flagged" };
+  const EMISSIONS = ["Source", "Emissions (tCO2e)", "Share"];
+
+  it.each([
+    [
+      "a scope that is the whole row label",
+      EMISSIONS,
+      "Scope 1",
+      "scope",
+      { scope: "Scope 1" },
+      ROW_LABEL,
+    ],
+    [
+      "a year that is the whole row label",
+      EMISSIONS,
+      "2022",
+      "year",
+      { year: "2022" },
+      ROW_LABEL,
+    ],
+    [
+      "a row label printed in the value's column header",
+      ["Gas", "Residential (tCO2e)", "Commercial (tCO2e)"],
+      "CO2",
+      "rowLabel",
+      { rowLabel: "Residential" },
+      COLUMN_HEADER,
+    ],
+    [
+      "a reference printed in the value's column header",
+      ["Gas", "I.1.1 (tCO2e)", "I.2.1 (tCO2e)"],
+      "CO2",
+      "reference",
+      { reference: "I.1.1" },
+      COLUMN_HEADER,
+    ],
+    [
+      "a scope that is part of the row label",
+      EMISSIONS,
+      "Scope 1 total",
+      "scope",
+      { scope: "Scope 1" },
+      UNSURE,
+    ],
+    [
+      "a scope printed in the header of another column",
+      ["Sector", "Scope 2 (tCO2e)", "Scope 1 (tCO2e)"],
+      "Residential",
+      "scope",
+      { scope: "Scope 1" },
+      UNSURE,
+    ],
+    [
+      "a combined scope printed in the value's column header",
+      ["Sector", "Scope 1 + 2 (tCO2e)", "Scope 3 (tCO2e)"],
+      "Residential",
+      "scope",
+      { scope: "Scope 1 + 2", scopeReading: "combined" },
+      FLAGGED,
+    ],
+  ] as const)(
+    "decides %s",
+    (_case, headers, rowLabel, attribute, input, outcome) => {
+      expect(outcomeOf([...headers], rowLabel, attribute, input)).toEqual(
+        outcome,
+      );
+    },
+  );
 });

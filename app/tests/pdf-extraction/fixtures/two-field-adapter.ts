@@ -1,9 +1,9 @@
 import path from "node:path";
 import * as z from "zod/v4";
 import {
+  type AdapterAttribute,
   type AdapterField,
   buildCandidateSchema,
-  type ClaimField,
   type ExtractionAdapter,
 } from "@/backend/pdf-extraction/contracts";
 
@@ -12,7 +12,9 @@ import {
  * one text field, no conversion and no scope. It shows the core is not shaped
  * around the GHGI adapter.
  */
-const CLAIMS: readonly ClaimField[] = ["value", "unit", "year"];
+const ATTRIBUTES: readonly AdapterAttribute[] = [
+  { id: "year", options: ["reporting", "other"], accepted: ["reporting"] },
+];
 const FIELDS: readonly AdapterField[] = [
   { id: "population", valueKind: "number", acceptedQuantities: ["absolute"] },
   { id: "hazard", valueKind: "text" },
@@ -27,10 +29,13 @@ export const twoFieldAdapter: ExtractionAdapter = {
   ),
   matches: [{ module: "test", category: "two_fields" }],
   contextSchema: z.unknown(),
-  outputSchema: buildCandidateSchema({ fields: FIELDS, claims: CLAIMS }),
+  outputSchema: buildCandidateSchema({
+    fields: FIELDS,
+    attributes: ATTRIBUTES,
+  }),
   prompt: "prompt.md",
   additionalPrompts: [],
   fields: FIELDS,
-  claims: CLAIMS,
+  attributes: ATTRIBUTES,
   checks: [],
 };

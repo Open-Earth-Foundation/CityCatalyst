@@ -9,8 +9,7 @@ export const AFFIRMED_AMOUNT: Interpretation = {
   statement: "affirmed",
   quantity: ["absolute"],
   sign: "positive",
-  period: null,
-  scope: "1",
+  readings: { scope: "1", year: null },
   unit: "t_CO2e",
   multiplier: null,
   reason: "The text states the amount.",
@@ -23,7 +22,7 @@ export const AFFIRMED_AMOUNT: Interpretation = {
  */
 export const AFFIRMED_AMOUNT_IN_YEAR: Interpretation = {
   ...AFFIRMED_AMOUNT,
-  period: "reporting",
+  readings: { scope: "1", year: "reporting" },
 };
 
 /** The same for a text value or a notation, which carry no quantity or unit. */
@@ -35,16 +34,27 @@ export const AFFIRMED_TEXT: Interpretation = {
 };
 
 /**
- * The same reading for an adapter without the scope claim and without a
- * conversion, whose schema has no `interpretation.scope` and no
- * `interpretation.unit`.
+ * The same reading for the two-field test adapter, whose only attribute is the
+ * year and which has no conversion: no scope reading and no unit reading.
  */
-export function withoutScopeAndUnit(
-  interpretation: Interpretation,
-): Interpretation {
-  const { scope: _scope, unit: _unit, ...rest } = interpretation;
-  return rest;
+export function forTwoFields({
+  unit: _unit,
+  ...interpretation
+}: Interpretation): Interpretation {
+  const year = interpretation.readings?.year ?? null;
+  return { ...interpretation, readings: { year } };
 }
+
+/**
+ * The reading of a plainly stated text for the CRVA-like test adapter, which
+ * has no number field, with no printed category.
+ */
+export const TEXT_ONLY: Interpretation = {
+  statement: "affirmed",
+  readings: { category: null },
+  reason: "The text states the value.",
+  reasonQuote: null,
+};
 
 /**
  * The scope a careful reader gives a printed scope in tests: the one scope
@@ -53,11 +63,11 @@ export function withoutScopeAndUnit(
  */
 export function scopeReading(
   printedScope: string | null | undefined,
-): Interpretation["scope"] {
+): string | null {
   if (printedScope == null) return null;
   const digits = new Set(printedScope.match(/[123]/g) ?? []);
   if (digits.size === 0) return "unclear";
-  return digits.size > 1 ? "combined" : ([...digits][0] as "1" | "2" | "3");
+  return digits.size > 1 ? "combined" : [...digits][0];
 }
 
 /**

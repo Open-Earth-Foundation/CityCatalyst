@@ -17,7 +17,6 @@ import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
-  ClaimField,
   FieldStatus,
   Interpretation,
 } from "@/backend/pdf-extraction/contracts";
@@ -55,7 +54,7 @@ export type EvalCase = {
    * issue codes. Null for examples added after the rules were removed.
    */
   regexBaseline: {
-    current: Partial<Record<ClaimField, FieldStatus>>;
+    current: Partial<Record<string, FieldStatus>>;
     observation: { status: FieldStatus; issues: string[] };
   } | null;
 };
@@ -86,7 +85,7 @@ export function loadCases(): EvalCase[] {
 
 /**
  * The shipped GHGI adapter, scope check included: the check takes the scope
- * from the reading (`interpretation.scope`), so a Portuguese or Spanish row
+ * from the reading (`interpretation.readings.scope`), so a Portuguese or Spanish row
  * ("Escopo 1", "Alcance 1") resolves like an English one. Population cases use
  * the two-field test adapter.
  */
@@ -139,7 +138,7 @@ export function observationVerdict(
     parsed.output,
     page.pages,
     defaultTextMatch,
-    evalAdapter.fields,
+    evalAdapter,
   );
   const result = buildCheckedResult({
     runId: "run-1",

@@ -1,8 +1,5 @@
 import Decimal from "decimal.js";
-import type {
-  CheckedObservation,
-  Interpretation,
-} from "@/backend/pdf-extraction/contracts";
+import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
 import { convert } from "@/backend/pdf-extraction/normalize";
 import {
   checkComparableTotals,
@@ -31,7 +28,7 @@ function obs(
     componentOf?: number | null;
     scope?: string | null;
     /** The model's scope reading; defaults to the one the printed scope names. */
-    scopeReading?: Interpretation["scope"];
+    scopeReading?: string | null;
     year?: string | null;
     reference?: string | null;
     notation?: string;
@@ -59,10 +56,13 @@ function obs(
       : null,
     interpretation: {
       ...(opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
-      scope:
-        opts.scopeReading === undefined
-          ? scopeReading(scope)
-          : opts.scopeReading,
+      readings: {
+        scope:
+          opts.scopeReading === undefined
+            ? scopeReading(scope)
+            : opts.scopeReading,
+        year: null,
+      },
     },
     verification: { status: "verified", fields: {}, ruleVersion: "6+3" },
   };
@@ -78,7 +78,7 @@ describe("checkComparableTotals", () => {
     ]);
     expect(issues).toEqual([
       expect.objectContaining({
-        code: "total_mismatch",
+        code: "ghgi.total_mismatch",
         observationId: "obs_1",
         detail: {
           reportedTotal: "100",
@@ -154,7 +154,7 @@ describe("checkComparableTotals", () => {
     ]);
     expect(issues).toEqual([
       expect.objectContaining({
-        code: "total_mismatch",
+        code: "ghgi.total_mismatch",
         observationId: "obs_3",
         detail: {
           reportedTotal: "50",
@@ -196,7 +196,7 @@ describe("createGpcReferenceCheck", () => {
   it("flags a GPC reference that is not in the reference table", () => {
     expect(check([obs(1, "1", { reference: "Z.9.9" })])).toEqual([
       expect.objectContaining({
-        code: "unknown_reference",
+        code: "ghgi.unknown_reference",
         field: "reference",
       }),
     ]);
@@ -209,7 +209,7 @@ describe("createGpcReferenceCheck", () => {
   it("checks the reference of a notation", () => {
     expect(
       check([obs(1, null, { notation: "NE", reference: "Z.9.9" })]),
-    ).toEqual([expect.objectContaining({ code: "unknown_reference" })]);
+    ).toEqual([expect.objectContaining({ code: "ghgi.unknown_reference" })]);
   });
 
   it("ignores observations without a reference", () => {
@@ -218,7 +218,7 @@ describe("createGpcReferenceCheck", () => {
 });
 
 describe("checkScopeResolved", () => {
-  it.each<[string | null, Interpretation["scope"]]>([
+  it.each<[string | null, string | null]>([
     [null, null],
     ["Scope 1+2", "combined"],
     ["Escopo 1 e 2", "combined"],
@@ -233,14 +233,14 @@ describe("checkScopeResolved", () => {
     ).toEqual([
       {
         id: "i1",
-        code: "scope_unresolved",
+        code: "ghgi.scope_unresolved",
         observationId: "obs_1",
         field: "scope",
       },
     ]);
   });
 
-  it.each<[string, Interpretation["scope"]]>([
+  it.each<[string, string]>([
     ["Scope 1", "1"],
     ["scope1", "1"],
     ["SCOPE 3", "3"],

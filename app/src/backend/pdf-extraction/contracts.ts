@@ -3,32 +3,22 @@
 import * as z from "zod/v4";
 
 export const CONTRACT_VERSION = "1";
-export const CLAIM_FIELDS = [
-  "value",
-  "unit",
-  "scope",
-  "year",
-  "rowLabel",
-  "reference",
-] as const;
-export type ClaimField = (typeof CLAIM_FIELDS)[number];
 /**
  * What code established about a claim or an observation. `inconclusive`: code
  * could not establish whether the page supports it; the `kind` of its issue
  * says who resolves it.
  */
 export type FieldStatus = "verified" | "inconclusive" | "failed";
-export type IssueCode =
+type CoreIssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
   | "ambiguous_number_format"
   | "unsupported_unit"
-  | "scope_unresolved"
   | "visual_review_required"
-  | "unknown_reference"
-  | "total_mismatch"
   | "interpretation_flagged"
   | "interpretation_unsupported";
+/** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
+export type IssueCode = CoreIssueCode | `${string}.${string}`;
 export type NumberFormat = "en-US" | "de-DE";
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type FailureCode =
@@ -105,20 +95,16 @@ export const INTERPRETATION_SIGNS = [
   "negative",
   "unclear",
 ] as const;
-export const INTERPRETATION_PERIODS = [
-  "reporting",
-  "other",
-  "unclear",
-] as const;
 
 /**
  * How the model reads the sentence or cell around a value: whether the
  * document states it, denies it or makes it depend on something, what kinds
- * of amount a number is, whether the document prints it as negative, what its
- * printed year is to it, for an adapter with a scope claim, which scope its
- * printed scope names and, for a field with a conversion, which of its units
- * the printed unit is. Code cannot read natural language reliably, so it only
- * checks the words the model cites and leaves anything unusual inconclusive.
+ * of amount a number is, whether the document prints it as negative, which
+ * option each printed attribute is and, for a field with a conversion, which of
+ * its units the printed unit is. Code cannot read natural language reliably, so
+ * it only checks the words the model cites and leaves anything unusual
+ * inconclusive. The schema of an adapter without a number field has no
+ * `quantity`, `sign` or `multiplier`.
  */
 export interface Interpretation {
   statement: (typeof INTERPRETATION_STATEMENTS)[number];
@@ -127,36 +113,27 @@ export interface Interpretation {
    * per resident" is approximate, range and per_unit); empty when the model
    * cannot tell. Null for text values and notations.
    */
-  quantity: readonly InterpretationQuantity[] | null;
+  quantity?: readonly InterpretationQuantity[] | null;
   /**
    * Number values only: whether the document prints the amount as negative,
    * with a minus sign or, in accounting notation, in brackets; "unclear" when
    * the model cannot tell. Null for text values and notations.
    */
-  sign: (typeof INTERPRETATION_SIGNS)[number] | null;
+  sign?: (typeof INTERPRETATION_SIGNS)[number] | null;
   /**
-   * What the printed year is to the value: the period it covers, another date
-   * (publication, baseline, target year) or unclear. Null when no year is
-   * printed. The year claim verifies only as the reporting period, and only in a
-   * table: a year in running text is always inconclusive.
+   * Only for an adapter with an attribute that has `options`: for each such
+   * attribute, which option the printed text is, in whatever language it is
+   * printed, or `READING_UNCLEAR`. Null when the attribute is not printed. An
+   * attribute with `options` verifies only under a reading it accepts
+   * (`AdapterAttribute.accepted`).
    */
-  period: (typeof INTERPRETATION_PERIODS)[number] | null;
+  readings?: Record<string, string | null>;
   /**
-   * Only for an adapter that declares the scope claim: which of its scope
-   * readings (`buildCandidateSchema`'s `scopeReadings`) the printed scope
-   * names, in whatever language it is printed. Null when no scope is printed.
-   * The scope claim verifies only under a reading its field accepts
-   * (`AdapterField.acceptedScopes`), and only in a table: a scope in running
-   * text is always inconclusive.
-   */
-  scope?: string | null;
-  /**
-   * Only for an adapter that declares the unit claim and has a field with a
-   * conversion: which of the field's units (the keys of
-   * `UnitConversion.rules`) the printed unit is, in whatever language or
-   * abbreviation it is printed. `UNIT_READING_OTHER` is a unit the list does
-   * not have, `UNIT_READING_UNCLEAR` one the model cannot tell. Null when no
-   * unit is printed or the field has no conversion.
+   * Only for an adapter that has a field with a conversion: which of the
+   * field's units (the keys of `UnitConversion.rules`) the printed unit is, in
+   * whatever language or abbreviation it is printed. `UNIT_READING_OTHER` is a
+   * unit the list does not have, `READING_UNCLEAR` one the model cannot tell.
+   * Null when no unit is printed or the field has no conversion.
    */
   unit?: string | null;
   /**
@@ -165,7 +142,7 @@ export interface Interpretation {
    * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
    * printed. Code checks the scale is printed with the value and multiplies.
    */
-  multiplier: number | null;
+  multiplier?: number | null;
   /** One short sentence. */
   reason: string;
   /** Words copied from the quote the value cites, or null. */
@@ -174,8 +151,8 @@ export interface Interpretation {
 
 /** The unit reading of a printed unit the field's conversion does not list. */
 export const UNIT_READING_OTHER = "other";
-/** The unit reading of a printed unit the model cannot tell. */
-export const UNIT_READING_UNCLEAR = "unclear";
+/** The reading of a printed unit or attribute the model cannot tell. */
+export const READING_UNCLEAR = "unclear";
 
 /**
  * The units the model picks from in `interpretation.unit`: the keys of every
@@ -193,23 +170,6 @@ export const SCALE_MULTIPLIERS = Array.from(
   (_, i) => 10 ** (i + 1),
 );
 
-// The keys of the interpretation in the order the model writes them; a scope
-// and a unit reading go between `period` and `multiplier`.
-const interpretationHead = {
-  statement: z.enum(INTERPRETATION_STATEMENTS),
-  // A repeated kind is flagged by checkInterpretation: one slip in the
-  // model's reading must not fail the whole run.
-  quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
-  sign: z.enum(INTERPRETATION_SIGNS).nullable(),
-  period: z.enum(INTERPRETATION_PERIODS).nullable(),
-};
-const interpretationTail = {
-  // An enum, so strict structured output cannot return any other number.
-  multiplier: z.literal(SCALE_MULTIPLIERS as [number, ...number[]]).nullable(),
-  reason: z.string(),
-  reasonQuote: z.string().nullable(),
-};
-
 export interface CandidateOutput {
   observations: Array<{
     fieldId: string;
@@ -218,13 +178,16 @@ export interface CandidateOutput {
      * `scale` is not a claim: it is the scale word or symbol printed with the
      * value ("million", "millones"), exactly as printed, or null. It must be
      * in the value's quote; `interpretation.multiplier` says what it is worth.
-     * Optional in this type like the claims; the output schema requires it.
+     * Every other key is an attribute the adapter declares. All are optional in
+     * this type; the output schema requires those the adapter has.
      */
-    printed: { value: string; scale?: string | null } & Partial<
-      Record<Exclude<ClaimField, "value">, string | null>
-    >;
-    /** An evidence id per declared claim; null when the claim has none. */
-    claimEvidence: Partial<Record<ClaimField, string | null>>;
+    printed: {
+      value: string;
+      unit?: string | null;
+      scale?: string | null;
+    } & Record<string, string | null | undefined>;
+    /** An evidence id per claim; null when the claim has none. */
+    claimEvidence: Partial<Record<string, string | null>>;
     componentOf: number | null;
     /** Position, from 0, of the group item a grouped field's value belongs to; null otherwise. */
     group: number | null;
@@ -236,33 +199,34 @@ export interface CandidateOutput {
 }
 
 /**
- * The strict output schema of one adapter: only its field IDs and the claims it
- * declares. Every object is strict and requires every property it declares, so
- * the JSON Schema has `additionalProperties: false` and a full `required` list
- * at every level, as strict structured-output modes need. A claim the page does
- * not give, and the evidence id of such a claim, are null. `valueKind` offers
- * "notation" only when a field accepts one; with several fields, parsing
- * rejects a notation on a field that does not. `interpretation.scope` exists
- * only with the scope claim, and offers the adapter's `scopeReadings`;
- * `interpretation.unit` exists only with the unit claim and a field with a
- * conversion, and offers the units of the conversions (`unitReadings`), "other"
- * and "unclear".
+ * The strict output schema of one adapter: only its field IDs and the
+ * attributes it declares. Every object is strict and requires every property it
+ * declares, so the JSON Schema has `additionalProperties: false` and a full
+ * `required` list at every level, as strict structured-output modes need. A
+ * claim the page does not give, and the evidence id of such a claim, are null.
+ * `valueKind` offers "notation" only when a field accepts one; with several
+ * fields, parsing rejects a notation on a field that does not. The keys about
+ * amounts (`unit` and `scale` in `printed`, `unit` in `claimEvidence`,
+ * `quantity`, `sign` and `multiplier` in `interpretation`) exist only with a
+ * number field; `interpretation.readings` only with an attribute that has
+ * `options`; `interpretation.unit` only with a field that has a conversion, and
+ * it offers the units of the conversions (`unitReadings`), "other" and "unclear".
  */
 export function buildCandidateSchema(input: {
   fields: readonly AdapterField[];
-  claims: readonly ClaimField[];
-  scopeReadings?: readonly string[];
+  attributes: readonly AdapterAttribute[];
 }): z.ZodType<CandidateOutput> {
-  const scopeReadings = input.scopeReadings ?? [];
-  if (input.claims.includes("scope") !== scopeReadings.length > 0)
-    throw new Error("scopeReadings go with the scope claim, and only with it");
-  const units = input.claims.includes("unit") ? unitReadings(input.fields) : [];
-  const printed: Record<string, z.ZodType> = { scale: z.string().nullable() };
-  const claimEvidence: Record<string, z.ZodType> = {};
-  for (const claim of input.claims) {
-    printed[claim] = claim === "value" ? z.string() : z.string().nullable();
-    claimEvidence[claim] = z.string().nullable();
-  }
+  const amounts = input.fields.some((f) => f.valueKind === "number");
+  const units = unitReadings(input.fields);
+  const text = z.string().nullable();
+  const attributes = Object.fromEntries(
+    input.attributes.map(({ id }) => [id, text]),
+  );
+  const readings = Object.fromEntries(
+    input.attributes.flatMap(({ id, options }) =>
+      options ? [[id, z.enum([...options, READING_UNCLEAR]).nullable()]] : [],
+    ),
+  );
   const fieldId = z.enum(
     input.fields.map((f) => f.id) as [string, ...string[]],
   );
@@ -272,23 +236,50 @@ export function buildCandidateSchema(input: {
   const observation = z.strictObject({
     fieldId,
     valueKind: z.enum(valueKinds),
-    printed: z.strictObject(printed),
-    claimEvidence: z.strictObject(claimEvidence),
+    printed: z.strictObject({
+      value: z.string(),
+      ...(amounts ? { unit: text, scale: text } : {}),
+      ...attributes,
+    }),
+    claimEvidence: z.strictObject({
+      value: text,
+      ...(amounts ? { unit: text } : {}),
+      ...attributes,
+    }),
     componentOf: z.number().int().nullable(),
     group: z.number().int().nullable(),
+    // The keys in the order the model writes them.
     interpretation: z.strictObject({
-      ...interpretationHead,
-      ...(scopeReadings.length > 0
-        ? { scope: z.enum(scopeReadings as [string, ...string[]]).nullable() }
+      statement: z.enum(INTERPRETATION_STATEMENTS),
+      ...(amounts
+        ? {
+            // A repeated kind is flagged by checkInterpretation: one slip in
+            // the model's reading must not fail the whole run.
+            quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
+            sign: z.enum(INTERPRETATION_SIGNS).nullable(),
+          }
+        : {}),
+      ...(Object.keys(readings).length > 0
+        ? { readings: z.strictObject(readings) }
         : {}),
       ...(units.length > 0
         ? {
             unit: z
-              .enum([...units, UNIT_READING_OTHER, UNIT_READING_UNCLEAR])
+              .enum([...units, UNIT_READING_OTHER, READING_UNCLEAR])
               .nullable(),
           }
         : {}),
-      ...interpretationTail,
+      ...(amounts
+        ? {
+            // An enum, so strict structured output cannot return any other
+            // number.
+            multiplier: z
+              .literal(SCALE_MULTIPLIERS as [number, ...number[]])
+              .nullable(),
+          }
+        : {}),
+      reason: z.string(),
+      reasonQuote: text,
     }),
   });
   return z.strictObject({
@@ -334,13 +325,6 @@ export interface AdapterField {
    */
   acceptedQuantities?: readonly InterpretationQuantity[];
   /**
-   * The scope readings (`interpretation.scope`) under which the scope claim
-   * verifies; without a list no reading does. Which scope a printed scope
-   * names is the model's reading, which readings name an accepted scope is
-   * the adapter's.
-   */
-  acceptedScopes?: readonly string[];
-  /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core
    * keeps one string per value: each part has its own outcome, and the adapter
@@ -351,6 +335,15 @@ export interface AdapterField {
    * items proves no pairing: every part citing it is inconclusive.
    */
   group?: string;
+}
+
+/** The context of a value, named by the adapter. */
+export interface AdapterAttribute {
+  id: string;
+  /** What the printed text may be read as; the core adds READING_UNCLEAR. */
+  options?: readonly string[];
+  /** The options under which the attribute verifies. Goes with `options`. */
+  accepted?: readonly string[];
 }
 
 export function acceptsNotation(field: AdapterField): boolean {
@@ -410,14 +403,18 @@ export interface Issue {
   code: IssueCode;
   kind: IssueKind;
   observationId?: string;
-  field?: ClaimField;
+  /** The claim it is about: `value`, `unit` or an attribute. */
+  field?: string;
   /**
    * Context for whoever resolves the issue: the second reading or, for
    * `human_judgment`, a person. Interpretation issues carry the model's
    * reading; group issues carry `check` and the field or group they concern
    * (see `checkGroups` in pipeline.ts).
    */
-  detail?: Record<string, string | number | readonly string[] | null>;
+  detail?: Record<
+    string,
+    string | number | readonly string[] | Record<string, string | null> | null
+  >;
 }
 
 /**
@@ -459,7 +456,8 @@ export interface CheckedObservation {
   interpretation: Interpretation;
   verification: {
     status: FieldStatus;
-    fields: Partial<Record<ClaimField, FieldOutcome>>;
+    /** By claim: `value`, `unit` and each attribute. */
+    fields: Partial<Record<string, FieldOutcome>>;
     ruleVersion: string;
   };
 }
@@ -573,8 +571,8 @@ export interface ExtractionAdapter<Ctx = unknown> {
   additionalPrompts: string[];
   /** The fields this adapter extracts; each observation names one. */
   fields: readonly AdapterField[];
-  /** The claims each observation prints; always includes "value". */
-  claims: readonly ClaimField[];
+  /** The context each observation prints next to its value and unit. */
+  attributes: readonly AdapterAttribute[];
   checks: Array<(observations: CheckedObservation[]) => IssueDraft[]>;
 }
 

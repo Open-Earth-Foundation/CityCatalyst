@@ -47,7 +47,7 @@ export function checkComparableTotals(
     if (reportedTotal.equals(componentSum)) continue;
     issues.push({
       id: `i${issues.length + 1}`,
-      code: "total_mismatch",
+      code: "ghgi.total_mismatch",
       observationId: total.observationId,
       detail: {
         reportedTotal: reportedTotal.toString(),
@@ -72,7 +72,7 @@ export function createGpcReferenceCheck(
       if (reference === null || isKnownReference(reference)) continue;
       issues.push({
         id: `i${issues.length + 1}`,
-        code: "unknown_reference",
+        code: "ghgi.unknown_reference",
         observationId: o.observationId,
         field: "reference",
         detail: { reference },
@@ -86,22 +86,24 @@ export function createGpcReferenceCheck(
  * Only scope 1, 2 or 3 can be placed in an inventory. A missing scope, or one
  * the model reads as combined ("Scope 1+2", "Escopo 1 e 2") or unclear
  * ("Other"), cannot, so the scope is not verified. Which scope a printed scope
- * names, in any language, is the model's reading (`interpretation.scope`).
+ * names, in any language, is the model's reading
+ * (`interpretation.readings.scope`).
  */
 export function checkScopeResolved(
   observations: CheckedObservation[],
 ): IssueDraft[] {
   const issues: IssueDraft[] = [];
   for (const o of observations) {
+    const reading = o.interpretation.readings?.scope ?? null;
     if (
       (o.printed.scope ?? null) !== null &&
-      o.interpretation.scope != null &&
-      SINGLE_SCOPES.includes(o.interpretation.scope)
+      reading !== null &&
+      SINGLE_SCOPES.includes(reading)
     )
       continue;
     issues.push({
       id: `i${issues.length + 1}`,
-      code: "scope_unresolved",
+      code: "ghgi.scope_unresolved",
       observationId: o.observationId,
       field: "scope",
     });

@@ -6,6 +6,7 @@ import {
   scoreInterpretations,
   type EvalCase,
 } from "./interpretation-scoring";
+import type { Interpretation } from "@/backend/pdf-extraction/contracts";
 import { WRONG_READINGS } from "./fixtures/eval/wrong-readings";
 
 /**
@@ -45,6 +46,15 @@ const WRONG_OUTCOMES: Record<string, number> = {
   // A wrong multiplier verifies a wrong amount, in prose and under a header.
   "SCALE wronglyAccepted": 2,
 };
+/** The careful reading with the slip; its other attribute readings stay. */
+const patched = (
+  careful: Interpretation,
+  patch: Partial<Interpretation>,
+): Interpretation => ({
+  ...careful,
+  ...patch,
+  readings: { ...careful.readings, ...patch.readings },
+});
 const ofRule = (rule: string) => cases.filter((c) => c.rule === rule);
 
 describe("careful readings", () => {
@@ -59,17 +69,18 @@ describe("careful readings", () => {
 
   it("expects an observation verified only for an affirmed absolute amount of one scope and its reporting period", () => {
     const verifiedReadings = (c: EvalCase) => {
-      const { statement, quantity, period, scope } = c.expectedInterpretation;
-      // A field without a scope claim (population) reads no scope.
-      const noScopeClaim = !("scope" in c.candidate.printed);
+      const { statement, quantity, readings } = c.expectedInterpretation;
+      const { scope, year } = readings!;
+      // An adapter without a scope (population) reads none.
+      const noScope = !("scope" in c.candidate.printed);
       return (
         statement === "affirmed" &&
         quantity?.join() === "absolute" &&
-        (period === null || period === "reporting") &&
+        (year === null || year === "reporting") &&
         (scope === "1" ||
           scope === "2" ||
           scope === "3" ||
-          (noScopeClaim && scope === undefined))
+          (noScope && scope === undefined))
       );
     };
     expect(
@@ -146,7 +157,7 @@ describe("scoring helper", () => {
       const readings = {
         ...expectedReadings,
         ...Object.fromEntries(
-          wrong.map((c) => [c.id, { ...c.expectedInterpretation, ...patch }]),
+          wrong.map((c) => [c.id, patched(c.expectedInterpretation, patch)]),
         ),
       };
       const score = scoreInterpretations(readings);

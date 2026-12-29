@@ -8,7 +8,8 @@ type WrongReading = {
 /**
  * The slips a model makes on each rule's sentences, that the removed
  * word-based rules used to catch (or, for the year rules, to wave through).
- * `patch` is applied over the careful reading of every case of the rule.
+ * `patch` is applied over the careful reading of every case of the rule, its
+ * `readings` over the careful ones.
  * `effect` is how the scoring helper must count it where no code check also
  * catches the sentence: a wrong reading that verifies is "wronglyAccepted",
  * one that leaves a verifiable row inconclusive is "wronglyRejected". QUANTITY_SET
@@ -25,22 +26,22 @@ export const WRONG_READINGS: Record<string, WrongReading[]> = {
   ],
   // "published in 2023" read as the reporting year.
   PUBLICATION_YEAR: [
-    { patch: { period: "reporting" }, effect: "wronglyAccepted" },
+    { patch: { readings: { year: "reporting" } }, effect: "wronglyAccepted" },
   ],
   // The year rules needed an emissions or reporting subject near the year. A
   // model that takes any printed year for the reporting year over-accepts the
   // "other_year" cases; one unsure of the subject rejects the plain ones.
   EMISSIONS_SUBJECT: [
-    { patch: { period: "reporting" }, effect: "wronglyAccepted" },
-    { patch: { period: "unclear" }, effect: "wronglyRejected" },
+    { patch: { readings: { year: "reporting" } }, effect: "wronglyAccepted" },
+    { patch: { readings: { year: "unclear" } }, effect: "wronglyRejected" },
   ],
   SCOPE_AMOUNT_SUBJECT: [
-    { patch: { period: "reporting" }, effect: "wronglyAccepted" },
-    { patch: { period: "unclear" }, effect: "wronglyRejected" },
+    { patch: { readings: { year: "reporting" } }, effect: "wronglyAccepted" },
+    { patch: { readings: { year: "unclear" } }, effect: "wronglyRejected" },
   ],
   REPORTING_SUBJECT: [
-    { patch: { period: "reporting" }, effect: "wronglyAccepted" },
-    { patch: { period: "other" }, effect: "wronglyRejected" },
+    { patch: { readings: { year: "reporting" } }, effect: "wronglyAccepted" },
+    { patch: { readings: { year: "other" } }, effect: "wronglyRejected" },
   ],
   // "millones" read as a thousand: the value verifies with the wrong amount.
   SCALE: [{ patch: { multiplier: 1000 }, effect: "wronglyAccepted" }],

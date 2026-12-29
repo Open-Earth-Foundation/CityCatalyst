@@ -27,6 +27,17 @@ function objectNodes(
   return found;
 }
 
+/** The property names of the object node whose path ends with the suffix, in order. */
+function properties(
+  nodes: Map<string, JsonSchemaNode>,
+  suffix: string,
+): string[] {
+  const [node] = [...nodes]
+    .filter(([at]) => at.endsWith(suffix))
+    .map(([, n]) => n);
+  return Object.keys(node.properties);
+}
+
 describe.each([
   ["GHGI", ghgiAdapter, ["value", "notation"]],
   ["two-field", twoFieldAdapter, ["value"]],
@@ -59,23 +70,34 @@ describe.each([
       }
     });
 
-    it("asks for a scope reading only when the adapter declares the scope claim", () => {
-      const [interpretation] = [...nodes]
-        .filter(([at]) => at.endsWith(".interpretation"))
-        .map(([, node]) => node);
-      expect("scope" in interpretation.properties).toBe(
-        adapter.claims.includes("scope"),
+    it("asks for a reading of each attribute with options, and only of those", () => {
+      expect(properties(nodes, ".readings")).toEqual(
+        adapter.attributes.filter((a) => a.options).map((a) => a.id),
       );
     });
 
-    it("declares every claim in claimEvidence", () => {
-      const [claimEvidence] = [...nodes]
-        .filter(([at]) => at.endsWith(".claimEvidence"))
-        .map(([, node]) => node);
-      expect(Object.keys(claimEvidence.properties).sort()).toEqual(
-        [...adapter.claims].sort(),
-      );
+    it("declares every attribute in printed and claimEvidence", () => {
+      const ids = adapter.attributes.map((a) => a.id);
+      for (const suffix of [".printed", ".claimEvidence"])
+        expect(properties(nodes, suffix).slice(-ids.length)).toEqual(ids);
     });
+
+    it("offers a notation only when a field accepts one", () => {
+      const [observation] = [...nodes]
+        .filter(([at]) => at.endsWith(".observations.items"))
+        .map(([, node]) => node);
+      expect(observation.properties.valueKind.enum).toEqual(valueKinds);
+    });
+  },
+);
+
+describe.each([
+  ["GHGI", ghgiAdapter],
+  ["two-field", twoFieldAdapter],
+] as const)(
+  "the %s candidate schema, with a number field",
+  (_, adapter: ExtractionAdapter) => {
+    const nodes = objectNodes(z.toJSONSchema(adapter.outputSchema));
 
     it("requires the sign of an amount: one of the three readings or null", () => {
       const [interpretation] = [...nodes]
@@ -110,15 +132,23 @@ describe.each([
         anyOf: [{ type: "string" }, { type: "null" }],
       });
     });
-
-    it("offers a notation only when a field accepts one", () => {
-      const [observation] = [...nodes]
-        .filter(([at]) => at.endsWith(".observations.items"))
-        .map(([, node]) => node);
-      expect(observation.properties.valueKind.enum).toEqual(valueKinds);
-    });
   },
 );
+
+describe("the CRVA-like candidate schema", () => {
+  const nodes = objectNodes(z.toJSONSchema(crvaLikeAdapter.outputSchema));
+
+  it("has no key about amounts when no field is a number", () => {
+    expect(properties(nodes, ".printed")).toEqual(["value", "category"]);
+    expect(properties(nodes, ".claimEvidence")).toEqual(["value", "category"]);
+    expect(properties(nodes, ".interpretation")).toEqual([
+      "statement",
+      "readings",
+      "reason",
+      "reasonQuote",
+    ]);
+  });
+});
 
 describe("strict candidate output", () => {
   const evidence = {
@@ -142,7 +172,7 @@ describe("strict candidate output", () => {
           statement: "affirmed",
           quantity: ["absolute"],
           sign: "positive",
-          period: "reporting",
+          readings: { year: "reporting" },
           multiplier: null,
           reason: "The sentence states the number of residents.",
           reasonQuote: null,
@@ -196,22 +226,26 @@ describe("strict candidate output", () => {
     );
   });
 
-  it.each(["statement", "quantity", "sign", "period", "reason", "reasonQuote"])(
-    "rejects an interpretation that omits %s",
-    (key) => {
-      const [observation] = output.observations;
-      const {
-        [key as keyof typeof observation.interpretation]: _omitted,
-        ...interpretation
-      } = observation.interpretation;
-      expect(() =>
-        parse({
-          ...output,
-          observations: [{ ...observation, interpretation }],
-        }),
-      ).toThrow(invalid);
-    },
-  );
+  it.each([
+    "statement",
+    "quantity",
+    "sign",
+    "readings",
+    "reason",
+    "reasonQuote",
+  ])("rejects an interpretation that omits %s", (key) => {
+    const [observation] = output.observations;
+    const {
+      [key as keyof typeof observation.interpretation]: _omitted,
+      ...interpretation
+    } = observation.interpretation;
+    expect(() =>
+      parse({
+        ...output,
+        observations: [{ ...observation, interpretation }],
+      }),
+    ).toThrow(invalid);
+  });
 
   it.each<[string, unknown]>([
     ["statement", "affirmed"],
@@ -231,9 +265,9 @@ describe("strict candidate output", () => {
     ["sign", "negative"],
     ["sign", "unclear"],
     ["sign", null],
-    ["period", "other"],
-    ["period", "unclear"],
-    ["period", null],
+    ["readings", { year: "other" }],
+    ["readings", { year: "unclear" }],
+    ["readings", { year: null }],
   ])("accepts an interpretation whose %s is %j", (key, value) => {
     const [observation] = output.observations;
     const interpretation = { ...observation.interpretation, [key]: value };
@@ -248,10 +282,12 @@ describe("strict candidate output", () => {
     ["quantity", ["estimate"]],
     ["quantity", "absolute"],
     ["sign", "minus"],
-    ["period", "baseline"],
-    // This adapter has no scope claim, so its reading has no scope at all.
-    ["scope", null],
-    ["scope", "1"],
+    ["readings", null],
+    ["readings", {}],
+    ["readings", { year: "baseline" }],
+    // This adapter has no scope, so it has no reading of one.
+    ["readings", { year: null, scope: null }],
+    ["readings", { year: null, scope: "1" }],
     // Nor does a field of it convert units, so its reading has no unit.
     ["unit", null],
     ["unit", "other"],
@@ -281,38 +317,43 @@ describe("strict candidate output", () => {
   });
 });
 
-describe("the GHGI scope reading", () => {
-  // The model names the scope with one of the adapter's readings; the printed
-  // text ("Scope 1") stays in printed.scope.
-  it("offers exactly the GHGI readings, or null, and requires one", () => {
-    const [interpretation] = [
-      ...objectNodes(z.toJSONSchema(ghgiAdapter.outputSchema)),
-    ]
-      .filter(([at]) => at.endsWith(".interpretation"))
-      .map(([, node]) => node);
-    expect(interpretation.required).toContain("scope");
-    // The model writes the keys in this order, the scope and unit before its
-    // reason and the scale's multiplier between them.
-    expect(Object.keys(interpretation.properties)).toEqual([
+describe("the GHGI attribute readings", () => {
+  const nodes = objectNodes(z.toJSONSchema(ghgiAdapter.outputSchema));
+
+  it("writes the interpretation keys in order, the readings before the reason", () => {
+    expect(properties(nodes, ".interpretation")).toEqual([
       "statement",
       "quantity",
       "sign",
-      "period",
-      "scope",
+      "readings",
       "unit",
       "multiplier",
       "reason",
       "reasonQuote",
     ]);
-    const branches = interpretation.properties.scope.anyOf;
-    expect(branches).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          enum: ["1", "2", "3", "combined", "unclear"],
-        }),
-        expect.objectContaining({ type: "null" }),
-      ]),
-    );
+  });
+
+  // The model names the scope with one of the adapter's options; the printed
+  // text ("Scope 1") stays in printed.scope.
+  it("offers exactly the options of the scope and the year, unclear or null", () => {
+    const [readings] = [...nodes]
+      .filter(([at]) => at.endsWith(".readings"))
+      .map(([, node]) => node);
+    expect(readings.required).toEqual(["scope", "year"]);
+    expect(readings.properties).toEqual({
+      scope: {
+        anyOf: [
+          { type: "string", enum: ["1", "2", "3", "combined", "unclear"] },
+          { type: "null" },
+        ],
+      },
+      year: {
+        anyOf: [
+          { type: "string", enum: ["reporting", "other", "unclear"] },
+          { type: "null" },
+        ],
+      },
+    });
   });
 });
 

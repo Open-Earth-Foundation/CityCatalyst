@@ -1,8 +1,8 @@
 import path from "node:path";
 import {
+  type AdapterAttribute,
   type AdapterField,
   buildCandidateSchema,
-  CLAIM_FIELDS,
   type ExtractionAdapter,
 } from "../../contracts";
 import {
@@ -10,7 +10,7 @@ import {
   checkScopeResolved,
   createGpcReferenceCheck,
 } from "./checks";
-import { SCOPE_READINGS, SINGLE_SCOPES } from "./notation";
+import { SCOPE_OPTIONS, SINGLE_SCOPES } from "./notation";
 import { ghgiContextSchema, type GhgiContext } from "./schemas";
 import { co2eConversion } from "./units";
 
@@ -34,8 +34,15 @@ const FIELDS: readonly AdapterField[] = [
     conversion: co2eConversion,
     notations: ["NE", "NO", "IE", "NA", "C"],
     acceptedQuantities: ["absolute"],
-    acceptedScopes: SINGLE_SCOPES,
   },
+];
+
+// The prompt says what each option means.
+const ATTRIBUTES: readonly AdapterAttribute[] = [
+  { id: "scope", options: SCOPE_OPTIONS, accepted: SINGLE_SCOPES },
+  { id: "year", options: ["reporting", "other"], accepted: ["reporting"] },
+  { id: "rowLabel" },
+  { id: "reference" },
 ];
 
 export function createGhgiAdapter(deps: {
@@ -49,13 +56,12 @@ export function createGhgiAdapter(deps: {
     contextSchema: ghgiContextSchema,
     outputSchema: buildCandidateSchema({
       fields: FIELDS,
-      claims: CLAIM_FIELDS,
-      scopeReadings: SCOPE_READINGS,
+      attributes: ATTRIBUTES,
     }),
     prompt: "prompt.md",
     additionalPrompts: [],
     fields: FIELDS,
-    claims: CLAIM_FIELDS,
+    attributes: ATTRIBUTES,
     checks: [
       checkComparableTotals,
       checkScopeResolved,

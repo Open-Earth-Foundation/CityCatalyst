@@ -83,7 +83,7 @@ app.add_exception_handler(RateLimitExceeded, generic_rate_limit_handler)
 @app.get("/")
 @limiter.limit("60/minute")
 async def root(request: Request):
-    logger.info("Health check endpoint called")
+    logger.debug("Health check endpoint called")
     return {
         "message": "High Impact Actions Prioritizer API",
         "docs_url": "/docs",
